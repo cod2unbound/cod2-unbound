@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import errno
 import ipaddress
+import logging
 import os
 import re
 import secrets
@@ -21,6 +22,7 @@ from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, T
 from yarl import URL
 
 import game_messages
+from relay_counts import BROKEN_OFF, Counts, journal, refusal
 from release_files import ReleaseFiles
 from server_directory import LOWEST_PORT, OOB, ServerDirectory, ipv4, public_info
 
@@ -284,6 +286,7 @@ async def stream_archive(request, http, target, headers, public_files, archive_s
                 await response.write(chunk)
         except (ClientError, OSError):
             # Never finish a truncated response as a successful download.
+            request[BROKEN_OFF] = True
             if request.transport is not None:
                 request.transport.close()
         return response
@@ -399,11 +402,17 @@ class Workload:
     here, so counting sockets alone does not show what the relay carries.
     """
 
-    def __init__(self, most):
+    def __init__(self, most, counts):
         self.most = most
+        self.counts = counts
         self.busy = False
+        self.percent = 0
 
     def measured(self, share):
+        self.percent = round(100 * share)
+        self.counts.reached('busy_percent', self.percent)
+        if self.most is None:
+            return
         # Open again only with some room, or the answer would change back and forth.
         self.busy = share >= (self.most - 10 if self.busy else self.most) / 100
 
@@ -450,6 +459,10 @@ KEY_LIFETIME = 900
 KEYS = 6
 KEY_RENEWAL = 7200
 KEY_MEMORY = KEYS * KEY_RENEWAL
+# The privacy page promises that an ID is gone after KEY_MEMORY. So whatever
+# has run out is thrown away this often, whether or not anybody else comes, and
+# an ID that would run out before the next time goes too.
+FORGET_INTERVAL = 60
 # The key travels on its own connection. The game repeats its request every
 # two or three seconds, so an early one is only left out.
 KEY_WAIT = 2.5
@@ -549,12 +562,17 @@ class Person:
         self.new_keys = Allowance(1 / KEY_RENEWAL, KEYS)
 
     def shows_key(self, authorization, now):
-        """Remember the ID of the key in this packet. The key itself is not kept."""
+        """Remember the ID of the key in this packet, and say what became of it. The key itself is not kept."""
         self.seen = now
-        self.keys = {player: shown for player, shown in self.keys.items() if now - shown < KEY_MEMORY}
+        self.forget(now)
         player = game_messages.player_id(authorization)
-        if player and (player in self.keys or self.new_keys.take(1, now)):
-            self.keys[player] = now
+        if not player:
+            return 'unreadable'
+        known = player in self.keys
+        if not known and not self.new_keys.take(1, now):
+            return 'too_many'
+        self.keys[player] = now
+        return 'known' if known else 'new'
 
     def holds(self, request, now):
         """Whether a connection request carries the ID of a key this person showed, once."""
@@ -568,7 +586,7 @@ class Person:
         stays valid for a while. Nothing else in the request is believed.
         """
         self.seen = now
-        self.files = {url: named for url, named in self.files.items() if now - named[1] < FILE_LIFETIME}
+        self.forget(now)
         if target not in self.files:
             if not self.joining or not self.lookups.take(1, now):
                 return None
@@ -578,11 +596,15 @@ class Person:
             self.files[target] = size, now
         return self.files[target][0]
 
+    def forget(self, now):
+        self.keys = {player: shown for player, shown in self.keys.items() if now - shown < KEY_MEMORY - FORGET_INTERVAL}
+        self.files = {url: named for url, named in self.files.items() if now - named[1] < FILE_LIFETIME}
+        self.asked = {server: sent for server, sent in self.asked.items() if now - sent < NEW_SERVERS_WINDOW}
+
     def settled(self, now):
-        """Whether forgetting this person gives them nothing back."""
-        fetched, shown = self.fetched.updated, self.new_keys.updated
-        return not (self.routes or self.fetching or now - self.seen < NEW_SERVERS_WINDOW or
-                    shown is not None and now - shown < KEY_MEMORY or
+        """Whether forgetting this person gives them nothing back. A key they could show as a new one is still known."""
+        fetched = self.fetched.updated
+        return not (self.routes or self.fetching or self.keys or self.files or now - self.seen < NEW_SERVERS_WINDOW or
                     fetched is not None and now - fetched < FILE_BURST / FILE_RATE)
 
     def sends(self, data, now):
@@ -592,7 +614,7 @@ class Person:
     def asks(self, server, now):
         """Asking the same server again is no new one. Its own limit covers that."""
         self.seen = now
-        self.asked = {known: sent for known, sent in self.asked.items() if now - sent < NEW_SERVERS_WINDOW}
+        self.forget(now)
         if server not in self.asked and len(self.asked) >= NEW_SERVERS:
             return False
         self.asked[server] = now
@@ -607,12 +629,26 @@ class People:
         now = asyncio.get_running_loop().time()
         key = person_at(address)
         if key not in self.known:
-            # Leaving and coming back must not refill anything.
-            self.known = {other: person for other, person in self.known.items()
-                          if not person.settled(now)}
             self.known[key] = Person()
             self.known[key].seen = now
         return self.known[key]
+
+    def forget(self, now):
+        for person in self.known.values():
+            person.forget(now)
+        # Leaving and coming back must not refill anything.
+        self.known = {key: person for key, person in self.known.items() if not person.settled(now)}
+
+
+async def forget_regularly(tables, counts):
+    while True:
+        await asyncio.sleep(FORGET_INTERVAL)
+        for table in tables:
+            try:
+                table.forget(asyncio.get_running_loop().time())
+            except Exception as error:
+                # The others still have to be cleaned, and this one again in a minute.
+                counts.error(error)
 
 
 class OpenServers:
@@ -639,6 +675,10 @@ class OpenServers:
         for question in self.questions.values():
             question.cancel()
         self.names.shutdown(wait=False, cancel_futures=True)
+
+    def forget(self, now):
+        self.answered = {known: heard for known, heard in self.answered.items() if now - heard <= ANSWER_LIFETIME}
+        self.targets = {known: limit for known, limit in self.targets.items() if now - limit.updated < NEW_SERVERS_WINDOW}
 
     async def find(self, person, host, port):
         """Resolve and ask one server for a player. Returns the result and its address."""
@@ -710,8 +750,6 @@ class OpenServers:
                 (person and not person.asks(address, now))):
             return None
         if ip not in self.targets:
-            self.targets = {known: limit for known, limit in self.targets.items()
-                            if now - limit.updated < NEW_SERVERS_WINDOW}
             # One machine can run many servers, but nobody hears more than this.
             self.targets[ip] = Allowance(1, 30)
         if not self.targets[ip].take(1, now) or not self.asking.take(1, now):
@@ -752,9 +790,7 @@ class OpenServers:
                 return
             finally:
                 sending.cancel()
-        now = loop.time()
-        self.answered = {known: heard for known, heard in self.answered.items() if now - heard <= ANSWER_LIFETIME}
-        self.answered[address] = now
+        self.answered[address] = loop.time()
 
 
 class MatchPeer:
@@ -782,6 +818,7 @@ class MatchVisitor:
     def __init__(self):
         self.asking = Allowance(10, 20)
         self.replying = Allowance(2048, 10240)
+        self.seen = 0
 
 
 class MatchVisitors:
@@ -791,7 +828,7 @@ class MatchVisitors:
         self.ip = ip
         self.known = {}
 
-    def __getitem__(self, address):
+    def get(self, address, now):
         # Players of the site's own server list all arrive from this machine.
         # Each has a socket with limits of its own, so tell them apart by port.
         key = address if address[0] == self.ip else address[0]
@@ -800,7 +837,12 @@ class MatchVisitors:
             del self.known[next(iter(self.known))]
         # The longest silent one is first, and the first to be forgotten.
         self.known[key] = visitor
+        visitor.seen = now
         return visitor
+
+    def forget(self, now):
+        # Both allowances are full again long before.
+        self.known = {key: visitor for key, visitor in self.known.items() if now - visitor.seen <= VISITOR_LIFETIME}
 
 
 class BrowserMatch(asyncio.DatagramProtocol):
@@ -810,8 +852,9 @@ class BrowserMatch(asyncio.DatagramProtocol):
     trusted either. It can only answer addresses that wrote to this port.
     """
 
-    def __init__(self, host, ip, visitors=None):
+    def __init__(self, host, ip, visitors=None, counts=None):
         self.host = host
+        self.counts = counts or Counts()
         self.ip = ip
         self.visitors = visitors or MatchVisitors(ip)
         self.address = None
@@ -876,7 +919,7 @@ class BrowserMatch(asyncio.DatagramProtocol):
                 return False
             peer.seen = now
         else:
-            visitor = self.visitors[address]
+            visitor = self.visitors.get(address, now)
             if peer and peer.joining and data.rstrip(b'\0\r\n') == OOB + peer.word:
                 peer.player = True
                 peer.seen = now
@@ -917,6 +960,8 @@ class BrowserMatch(asyncio.DatagramProtocol):
             message = re.match(OOB + br'ipAuthorize (-?[0-9]{1,10}) ', data)
             if len(data) > 2048 or not message or self.pending.pop(message[1], 0) <= now:
                 return
+            answer = data[message.end():].split(None, 1)[:1]
+            self.counts.add('match_keys', {b'accept': 'accepted', b'deny': 'denied'}.get(b''.join(answer).lower(), 'other'))
             frame = HOST_AUTH_ADDRESS + data
         elif self.accepts(data, address, now):
             frame = self.header(address) + data
@@ -961,7 +1006,7 @@ class BrowserMatch(asyncio.DatagramProtocol):
             # of bytes, also while somebody is joining. A forged sender
             # address gains nothing worth forging.
             if not peer.owed or not (peer.joining or data.startswith(OOB)) or \
-                    not self.visitors[address].replying.take(len(data), now) or \
+                    not self.visitors.get(address, now).replying.take(len(data), now) or \
                     not self.replying.take(len(data), now):
                 return False
             peer.owed -= 1
@@ -1024,8 +1069,9 @@ class BrowserMatch(asyncio.DatagramProtocol):
 class BrowserMatches:
     """The matches that browsers host on this machine's public ports."""
 
-    def __init__(self, origin, ip, ports, masters=(), forward_authorization=False):
+    def __init__(self, origin, ip, ports, masters=(), forward_authorization=False, counts=None):
         self.origin = origin
+        self.counts = counts or Counts()
         self.ip = str(ip)
         self.ports = deque(ports)
         self.places = frozenset(ports)
@@ -1039,6 +1085,12 @@ class BrowserMatches:
 
     def owns(self, address):
         return address in self.open
+
+    def forget(self, now):
+        self.visitors.forget(now)
+        for match in self.open.values():
+            for address in list(match.peers):
+                match.peer(address, now)
 
     def reserves(self, address):
         """Whether this address is only ever a match of this site.
@@ -1087,6 +1139,7 @@ class BrowserMatches:
         await ws.prepare(request)
         if request.get(SITE_FULL):
             # The same answer as with no port left, so the page can say why.
+            self.counts.add('matches', 'site_full')
             await ws.close(code=1013)
             return ws
         person = proxy_peer(request)
@@ -1094,6 +1147,7 @@ class BrowserMatches:
             # One home has a whole network of these.
             person = ipaddress.ip_network((person, 64), strict=False)
         if self.hosts.get(person, 0) >= MATCHES_PER_HOST:
+            self.counts.add('matches', 'too_many_from_one_address')
             await ws.close(code=1008)
             return ws
         self.hosts[person] = self.hosts.get(person, 0) + 1
@@ -1106,7 +1160,7 @@ class BrowserMatches:
         return ws
 
     async def play(self, ws, edition, listed):
-        match = BrowserMatch(ws, self.ip, self.visitors)
+        match = BrowserMatch(ws, self.ip, self.visitors, self.counts)
         masters = []
         try:
             if self.forward_authorization:
@@ -1114,18 +1168,24 @@ class BrowserMatches:
             if listed:
                 masters = [await ipv4(*master) for master in self.masters[edition]]
         except OSError:
+            self.counts.add('matches', 'failed')
             await ws.close(code=1011)
             return
         port = await self.bind(match)
         if port is None:
+            self.counts.add('matches', 'no_port')
             await ws.close(code=1013)
             return
         tasks = [asyncio.create_task(match.deliver())]
         try:
             await ws.send_json({'address': '%s:%d' % match.address, 'listed': bool(masters)})
             self.open[match.address] = match
+            self.counts.add('matches', 'opened')
+            self.counts.reached('matches', len(self.open))
             if masters:
                 tasks.append(asyncio.create_task(match.announce(masters)))
+            for task in tasks:
+                task.add_done_callback(self.counts.task_ended)
             await match.serve()
         except ConnectionError:
             pass
@@ -1163,6 +1223,10 @@ async def run(args, *, stop=None):
                 not urlsplit(args.origin).hostname or getattr(args, 'join_site', None) or
                 getattr(args, 'host_site', None) or args.host_port is not None):
             raise ValueError('A proxy socket requires an HTTPS origin and a shared game relay')
+    # On somebody's own computer an error may say everything. On a site it says where it was, and no more.
+    counts = Counts(None if proxy is None else journal)
+    if proxy is not None:
+        asyncio.get_running_loop().set_exception_handler(counts.loop_error)
     lan = None
     if getattr(args, 'join_site', None) or getattr(args, 'host_site', None):
         from lan_site import prepare
@@ -1208,13 +1272,13 @@ async def run(args, *, stop=None):
         if not getattr(args, 'match_ports', None):
             raise ValueError('Browser matches require --match-ports')
         matches = BrowserMatches(args.origin, args.browser_matches, args.match_ports,
-                                 getattr(args, 'announce', ()), args.forward_authorization)
+                                 getattr(args, 'announce', ()), args.forward_authorization, counts)
     connections = {}
     most = getattr(args, 'connections', None) or CONNECTIONS
-    workload = Workload(args.busy_at) if getattr(args, 'busy_at', None) else None
+    workload = Workload(getattr(args, 'busy_at', None), counts)
 
     def full():
-        return sum(connections.values()) >= most or bool(workload and workload.busy)
+        return sum(connections.values()) >= most or workload.busy
 
     people = People()
 
@@ -1239,8 +1303,11 @@ async def run(args, *, stop=None):
         if closed and request.path == '/authorize' and people[peer_address(request)].routes:
             closed = False
         if closed or connections.get(peer, 0) >= CONNECTIONS_PER_PERSON:
+            counts.add('matches' if request.path == '/match' else 'joins',
+                       'site_full' if closed else 'too_many_from_one_address')
             raise web.HTTPTooManyRequests()
         connections[peer] = connections.get(peer, 0) + 1
+        counts.reached('connections', sum(connections.values()))
         try:
             return await handler(request)
         finally:
@@ -1302,11 +1369,13 @@ async def run(args, *, stop=None):
         except UnicodeDecodeError:
             server = None
         if server is None:
+            counts.add('server_checks', 'invalid')
             return web.json_response({'result': 'invalid'}, headers=headers)
         # Say so before the game starts and loads for a minute. Somebody whose
         # game is connected already has a place.
         person = people[peer_address(request)]
         if full() and not person.routes:
+            counts.add('server_checks', 'full')
             return web.json_response({'result': 'full'}, headers=headers)
         result, address = 'listed', server
         if not listed(server):
@@ -1317,6 +1386,7 @@ async def run(args, *, stop=None):
                 if not listed(server):
                     same = any(ip == server[0] for ip, _ in directory.servers)
                     result, address = 'port' if same else 'address', None
+        counts.add('server_checks', result)
         reply = {'result': result}
         if address:
             reply['address'] = '%s:%d' % address
@@ -1361,6 +1431,21 @@ async def run(args, *, stop=None):
             udp.setblocking(False)
             contacted = set()
             joining = match = download = nameless = None
+            # The server this player asks to be let in by, until it is known how that ended.
+            trying = None
+
+            def ended(outcome):
+                nonlocal trying
+                if trying:
+                    counts.add('joins', outcome)
+                trying = None
+
+            def tries(addr):
+                nonlocal trying
+                if trying != addr:
+                    ended('unanswered')
+                    trying = addr
+
             # Reuse replies from ordinary player refreshes on this route.
             pending_info = {}
             pending_status = {}
@@ -1377,6 +1462,10 @@ async def run(args, *, stop=None):
                     if download and sender == download.server and len(data) <= 1400:
                         download.packets.append(data)
                     if sender in contacted and (0 < len(data) <= 2048 or status or voice_packet(data, from_server=True)):
+                        if sender == trying and data.startswith(OOB + b'connectResponse'):
+                            ended('worked')
+                        elif sender == trying and data.startswith(OOB + b'error'):
+                            ended(refusal(data))
                         if sender == joining and data.startswith(OOB + b'connectResponse'):
                             if public_files:
                                 joined.add(ws)
@@ -1408,14 +1497,21 @@ async def run(args, *, stop=None):
                             pending_info[addr] = (challenge, loop.time())
                     elif data.startswith(OOB + b'getstatus'):
                         remember_status(data, pending_status, addr, loop.time())
+                    # The game asks for a number first, and repeats that and its request until it hears something.
+                    if data.startswith(OOB + b'getchallenge'):
+                        tries(addr)
                     if named_player(data) and not person.holds(data, loop.time()):
                         if not nameless or nameless[0] != addr:
                             nameless = addr, loop.time()
+                            tries(addr)
                         elif loop.time() - nameless[1] >= KEY_WAIT:
+                            ended('no_key_seen')
                             await ws.send_bytes(msg.data[:6] + OOB + NO_KEY)
                         continue
                     if data.startswith(OOB + b'connect '):
                         nameless = None
+                        if addr != joining:
+                            tries(addr)
                         joined.discard(ws)
                         if match and match.address != addr:
                             match.guests.discard(ws)
@@ -1438,6 +1534,7 @@ async def run(args, *, stop=None):
                 for task in done:
                     task.result()
             finally:
+                ended('unanswered')
                 joined.discard(ws)
                 person.joining.discard(download)
                 if match:
@@ -1626,7 +1723,7 @@ async def run(args, *, stop=None):
                         if loop.time() < next_authorization:
                             continue
                         next_authorization = loop.time() + 1
-                        person.shows_key(msg.data, loop.time())
+                        counts.add('keys', person.shows_key(msg.data, loop.time()))
                     elif (not budget.accepts(msg.data, loop.time()) or
                           named_player(msg.data) and not person.holds(msg.data, loop.time())):
                         continue
@@ -1649,14 +1746,30 @@ async def run(args, *, stop=None):
                 await asyncio.gather(*tasks, return_exceptions=True)
         return client
 
-    app = web.Application(middlewares=[limit_sockets])
-    if workload:
-        async def watch_workload(app):
-            worker = asyncio.create_task(workload.watch())
-            yield
-            worker.cancel()
+    async def count(request):
+        """Only for a program on this machine that has the relay's own socket. The web server names a player to every request."""
+        if proxy is None or 'X-Real-IP' in request.headers or 'Origin' in request.headers:
+            raise web.HTTPNotFound()
+        return web.json_response(counts.report(connections=sum(connections.values()),
+                                               matches=len(matches.open) if matches else 0,
+                                               busy_percent=workload.percent), headers={'Cache-Control': 'no-store'})
 
-        app.cleanup_ctx.append(watch_workload)
+    app = web.Application(middlewares=[counts.requests, limit_sockets])
+
+    async def watch_workload(app):
+        worker = asyncio.create_task(workload.watch())
+        worker.add_done_callback(counts.task_ended)
+        yield
+        worker.cancel()
+
+    app.cleanup_ctx.append(watch_workload)
+
+    async def forget_people(app):
+        worker = asyncio.create_task(forget_regularly([table for table in (people, open_servers, matches) if table], counts))
+        yield
+        worker.cancel()
+
+    app.cleanup_ctx.append(forget_people)
     if matches:
         app.add_routes(matches.routes)
         app.on_cleanup.append(matches.stop)
@@ -1671,6 +1784,7 @@ async def run(args, *, stop=None):
     if getattr(args, 'warm_directory', False):
         async def warm_directory(app):
             worker = asyncio.create_task(directory.keep_fresh())
+            worker.add_done_callback(counts.task_ended)
             try:
                 yield
             finally:
@@ -1679,6 +1793,7 @@ async def run(args, *, stop=None):
                     await worker
 
         app.cleanup_ctx.append(warm_directory)
+    app.router.add_get('/counts', count)
     app.router.add_get('/ping', ping)
     app.router.add_get('/servers', servers)
     app.router.add_post('/servers', find_server)
@@ -1695,7 +1810,12 @@ async def run(args, *, stop=None):
     app.router.add_options('/archive', archive)
     # A player can cancel while the mirror is silent. Stop the upstream
     # read on disconnect so a stale request cannot hold a download slot.
-    runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files or server_files or releases))
+    quiet = {}
+    if proxy is not None:
+        # The library would write an error with its message, which can hold a player's key.
+        quiet['logger'] = logging.getLogger('site-relay')
+        quiet['logger'].disabled = True
+    runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files or server_files or releases), **quiet)
     listener_context = proxy_listener(proxy) if proxy is not None else nullcontext()
     with listener_context as listener:
         async with archive_session(public_files, archive_socket, server_files) as http:
@@ -1788,7 +1908,11 @@ if __name__ == "__main__":
         parser.error("select --server, --list-server, --master, --any-server, --browser-matches or --host-port")
     try:
         asyncio.run(run_cli(args))
-    except (ValueError, OSError) as error:
-        parser.error(str(error))
+    except Exception as error:
+        if args.proxy_socket:
+            Counts(journal).error(error)
+        if isinstance(error, (ValueError, OSError)):
+            parser.error(str(error))
+        raise
     except KeyboardInterrupt:
         pass

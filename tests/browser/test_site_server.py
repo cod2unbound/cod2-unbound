@@ -38,7 +38,9 @@ class FakeServer(site.Server):
         if self.log_line() in main.split('\n'):
             assert 'log default' in self.read(self.log_file())
             logs = {'default': {'exclude': ['http.handlers.reverse_proxy', 'http.log.error.cod2_web']},
-                    'cod2-web-proxy': {'encoder': {'format': 'filter'}}, 'cod2_web': {'writer': {'output': 'discard'}}}
+                    'cod2-web-proxy': {'encoder': {'format': 'filter'}}}
+        if re.search(r'log cod2_web \{\s+output discard', hosts.get(HOST, '')):
+            logs['cod2_web'] = {'writer': {'output': 'discard'}}
         routes = [{'match': [{'host': [host]}], 'handle': [{'text': text}]} for host, text in hosts.items()]
         if self.world.get('interferes') and HOST in hosts:
             routes[0]['handle'] = []
@@ -61,6 +63,8 @@ class FakeServer(site.Server):
         if name == 'systemctl' and action in ('is-active', 'is-enabled'):
             on = command[2] in self.world['running']
             return {'is-active': 'active', 'is-enabled': 'enabled'}[action] if on else 'inactive'
+        if name == 'systemctl' and action == 'show':
+            return '2\n'
         if name == 'ss' and command[1] == '-xH':
             return ''.join(f'u_str ESTAB 0 0 /run/{service}/proxy/browser.sock 1 * 2\n' * count
                            for service, count in self.world.get('players', {}).items())
@@ -73,6 +77,9 @@ class FakeServer(site.Server):
         if name == 'journalctl':
             return self.world.get('journal', '')
         return ''
+
+    def counts(self, revision):
+        return self.world.get('counts')
 
     def answers(self, revision):
         return site.service_name(revision) in self.world['running'] and not self.world.get('silent')
@@ -239,6 +246,36 @@ class SiteServer(unittest.TestCase):
             self.do('check', first)
         self.assertNotIn('192.0.2.77', str(found.exception))
 
+    def test_the_owner_may_leave_the_main_settings_alone(self):
+        first = self.prepare(FIRST, quiet_proxy_errors=False)
+        main = self.root / 'etc/caddy/Caddyfile'
+        # Then not even log settings of the owner's own are in the way.
+        own = MAIN.replace('email', 'log default {\n\t\tlevel WARN\n\t}\n\temail')
+        main.write_text(own)
+        self.do('install', first)
+        self.assertEqual(main.read_text(), own)
+        self.assertFalse((self.root / 'etc/caddy/cod2-web-log.caddy').exists())
+        said = re.sub(r'\s+', ' ', (first / 'RUNS.txt').read_text())
+        self.assertIn("leaves the visitor's address and the file's path in the web server's log", said)
+        self.assertNotIn('nothing. No visits', said)
+        self.assertIn('by choice', self.do('check', first))
+        # The choice belongs to a version, so it comes and goes with it.
+        main.write_text(MAIN)
+        self.do('install', self.prepare(SECOND))
+        self.assertIn('import /etc/caddy/cod2-web-log.caddy', main.read_text())
+        self.do('back', first)
+        self.assertEqual(main.read_text(), MAIN)
+
+    def test_the_check_shows_the_numbers(self):
+        first = self.prepare(FIRST)
+        self.do('install', first)
+        self.world['counts'] = {'seconds': 90061, 'now': {'connections': 3}, 'most': {'connections': 40},
+                                'joins': {'worked': 7, 'password': 2, 'other': 0}, 'errors': {'unexpected': 0}}
+        said = self.do('check', first)
+        for line in ('1 d 1 h 1 min ago, restarted by the system 2 times', 'connections: 3 now, 40 at most',
+                     'joins: 7 worked, 2 password', 'errors: none'):
+            self.assertIn(line, said)
+
     def test_the_line_in_the_main_settings_comes_and_goes(self):
         line = '\timport /etc/caddy/cod2-web-log.caddy'
         for text in (MAIN, 'import sites-enabled/*\n', '{\n}\nimport sites-enabled/*\n', 'a.example.org {\n\tlog {\n\t}\n}\n'):
@@ -258,9 +295,15 @@ class SiteServer(unittest.TestCase):
         for option in ('--any-server', '--server-downloads', '--forward-authorization', '--browser-matches', '--busy-at'):
             self.assertIn(option, options)
         self.assertIn('StandardError=null', unit)
+        # Only what the relay says itself reaches the journal, and it says nothing but places in its code.
+        self.assertIn('StandardOutput=journal', unit)
+        for name in site.RELAY_FILES:
+            said = re.findall(r'^.*\bprint\(.*$', (folder / 'relay' / name).read_text(), re.M)
+            self.assertLessEqual({line.strip() for line in said}, {'print(line, flush=True)', 'print(lan.links, flush=True)'})
         caddy = (folder / 'server/site.caddy').read_text()
-        for route in ('/ping', '/servers', '/route', '/authorize', '/match', '/archive'):
-            self.assertRegex(caddy, rf'@relay path .*{route}\b')
+        relay = re.search('@relay path (.*)', caddy)[1].split()
+        self.assertEqual(relay, ['/ping', '/servers', '/route', '/authorize', '/match', '/archive', '/release/*'])
+        self.assertIn('--release-files', options)
         self.assertIn('@notpages not path', caddy)
         self.assertEqual(caddy.count('{'), caddy.count('}'))
         # Every module the relay needs is there.
@@ -271,7 +314,7 @@ class SiteServer(unittest.TestCase):
 
     def test_wrong_values_are_refused(self):
         for values in ({'address': '192.168.1.4'}, {'host': 'play'}, {'match_ports': '80-90'}, {'busy_at': 0},
-                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'unknown': 1}):
+                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'zpam': 'yes'}, {'unknown': 1}):
             given = self.tmp / 'wrong.json'
             given.write_text(json.dumps({**VALUES, **values}))
             with self.subTest(values=values), self.assertRaises(ValueError):
