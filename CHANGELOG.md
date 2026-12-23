@@ -31,6 +31,8 @@ fixes for Mac and Windows.
 - Check-up judges your loadout again after you have played, and so does the
   check before you join a server. Before, one of the game's own keys made both
   give up.
+- After the first game with a loadout, History no longer lists the settings and
+  keys that the game only wrote down as they were.
 - A menu file with mistakes, from a mod or a server, no longer crashes the game.
 - When the game can't start or join, for example because no CD key is stored, a
   message says why. Before, the Windows game closed without a word, and the Mac
@@ -57,6 +59,8 @@ fixes for Mac and Windows.
   so. Before, Windows offered to delete it for good.
 - "Launching Call of Duty 2…" goes away when the game has closed. Before, the
   line could stay on the Hosting and Servers pages.
+- The check before you join a server no longer counts settings that the server
+  sets itself.
 
 ### Known limitations
 

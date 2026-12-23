@@ -66,7 +66,10 @@ internal sealed class IwdDirectory
         Exact = Word(tail, end + 8) == count && !(offset + 4 <= directory.Length && Dword(directory, offset) == 0x02014b50);
     }
 
-    internal string? ReadText(Stream file, string name, int limit = 65_536)
+    internal string? ReadText(Stream file, string name, int limit = 65_536) =>
+        Read(file, name, limit) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
+
+    internal byte[]? Read(Stream file, string name, int limit = 65_536)
     {
         if (!entries.TryGetValue(name, out var entry) || entry.Method is not (0 or 8) ||
             entry.Expanded > limit || entry.Compressed > limit || entry.Offset + 30L > file.Length)
@@ -82,12 +85,12 @@ internal sealed class IwdDirectory
             byte[] body = new byte[(int)entry.Compressed];
             file.ReadExactly(body);
             if (entry.Method == 0)
-                return Encoding.UTF8.GetString(body);
+                return body;
             using var compressed = new MemoryStream(body);
             using var inflater = new DeflateStream(compressed, CompressionMode.Decompress);
             byte[] expanded = new byte[(int)entry.Expanded];
             inflater.ReadExactly(expanded);
-            return inflater.ReadByte() == -1 ? Encoding.UTF8.GetString(expanded) : null;
+            return inflater.ReadByte() == -1 ? expanded : null;
         }
         catch (Exception error) when (error is IOException or InvalidDataException)
         {

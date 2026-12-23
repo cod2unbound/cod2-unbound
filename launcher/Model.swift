@@ -447,6 +447,8 @@ struct MediaEntry: Identifiable {
         studio.onTabChanged = { [weak self] in
             if let self, self.discover.page == nil { self.recordUsageConfigsPage() }
         }
+        studio.gameFolder = { [weak self] in self?.dataPath ?? "" }
+        studio.gameKeyFiles = { GameKeyFiles.read($0) }
         studio.onLoadoutCreated = { [weak self] in self?.recordUsage(.loadoutMade) }
         studio.onSaveFailure = { [weak self] in self?.recordUsage(.errorShown(.saveLoadout)) }
         hosting.dataPath = { [weak self] in self?.dataPath ?? "" }

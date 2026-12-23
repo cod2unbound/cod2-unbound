@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.Json;
 
 namespace CoD2Unbound.Core.Tests;
@@ -154,6 +156,31 @@ internal static partial class Program
                 item.GetProperty("after").GetString()!)), changes.Select(item => (item.Id, item.Label, item.Before, item.After)));
             Equal(row.GetProperty("summary").GetString(), ConfigDiff.Sentence(changes));
         });
+        var history = root.GetProperty("history");
+        foreach (var game in history.GetProperty("games").EnumerateArray())
+            Check("the game's own keys: " + game.GetProperty("name").GetString(), () =>
+            {
+                var source = new ArchiveFolder(game.GetProperty("archives").EnumerateObject()
+                    .ToDictionary(item => "main/" + item.Name, item => item.Value.GetBytesFromBase64()));
+                Sequence(game.GetProperty("keys").EnumerateObject().Select(item => (item.Name, item.Value.GetString()!)).Order(),
+                    GameKeys.Keys(GameKeys.Files(source, "game"), ConfigDialect.Cod2x)
+                        .Select(item => (item.Key.ToString(CultureInfo.InvariantCulture), item.Value)).Order());
+            });
+        Check("History counts only what the player or the game changed", () =>
+        {
+            var own = GameKeys.Keys(ImmutableDictionary<string, byte[]>.Empty.Add("default_mp.cfg",
+                [.. ImportBytes(history.GetProperty("own").GetString()!)]), ConfigDialect.Cod2x);
+            foreach (var row in history.GetProperty("changes").EnumerateArray())
+            {
+                var changes = ConfigDiff.Changes(new(ImportBytes(row.GetProperty("from").GetString()!), null),
+                    new(ImportBytes(row.GetProperty("to").GetString()!), null), ConfigDialect.Cod2x, catalog,
+                    row.GetProperty("keys").GetBoolean() ? own : null);
+                Sequence(row.GetProperty("changes").EnumerateArray().Select(item => (
+                    item.GetProperty("id").GetString()!, item.GetProperty("label").GetString()!, item.GetProperty("before").GetString()!,
+                    item.GetProperty("after").GetString()!)), changes.Select(item => (item.Id, item.Label, item.Before, item.After)));
+                Equal(row.GetProperty("summary").GetString(), ConfigDiff.Sentence(changes));
+            }
+        });
         foreach (var row in root.GetProperty("duration").EnumerateArray())
             Check("Swift recorded match duration", () => Equal(row.GetProperty("result").GetString(), MatchFacts.Duration(row.GetProperty("seconds").GetDouble())));
         foreach (var row in root.GetProperty("contrast").EnumerateArray())
@@ -208,5 +235,11 @@ internal static partial class Program
         try { read(); }
         catch (InvalidDataException) { return; }
         throw new Exception("Invalid data was accepted.");
+    }
+
+    private sealed class ArchiveFolder(Dictionary<string, byte[]> archives) : IGameFileSource
+    {
+        public ImmutableArray<GameFile> List(string root) => [.. archives.Select(item => new GameFile(item.Key, item.Value.Length, default))];
+        public Stream Open(string root, string relativePath) => new MemoryStream(archives[relativePath], writable: false);
     }
 }
