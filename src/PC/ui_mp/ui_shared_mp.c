@@ -3,6 +3,9 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "PC/cgame_mp/cg_demo_bar.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "ui_cod2x_menu.h"
+#endif
 
 #include <stdlib.h>
 #include <string.h>
@@ -962,6 +965,9 @@ float Item_Slider_ThumbPosition(itemDef_t *item)
     else
         baseX = (((rectDef_t*)(it))->x);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!UI_Cod2xGetItemNumber(item->dvar, &value))
+#endif
     value = Dvar_GetFloat(item->dvar);
     minVal = (((editFieldDef_s*)(editDef))->minVal);
     maxVal = *((float *)editDef + 1);
@@ -971,6 +977,10 @@ float Item_Slider_ThumbPosition(itemDef_t *item)
     else if (value > maxVal)
         value = maxVal;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (maxVal == minVal)
+        return 5.0f + 1.0f + baseX;
+#endif
     return ((value - minVal) / (maxVal - minVal)) * 84.0f + 5.0f + 1.0f + baseX;
 }
 
@@ -1165,6 +1175,10 @@ static void Scroll_Slider_SetThumbPos_impl(byte *dc, byte *item)
     thumbFrac = thumbPos / usableWidth;
     minVal = (((editFieldDef_s*)(editDef))->minVal);
     maxVal = (((editFieldDef_s*)(editDef))->maxVal);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (UI_Cod2xSetItemNumber(((itemDef_t *)item)->dvar, minVal + (maxVal - minVal) * thumbFrac))
+        return;
+#endif
     Dvar_SetFromStringByName(((itemDef_t *)item)->dvar,
                              va("%g", (double)(minVal + (maxVal - minVal) * thumbFrac)));
 }
@@ -1249,6 +1263,11 @@ void Menus_CloseAll(displayContextDef_t *dc)
 #endif
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* The value being measured of an edit field, whose codes show as characters. Its label keeps its codes. */
+static const char *cod2xFieldValue;
+#endif
+
 void Item_SetTextExtents(itemDef_t *item, int *width, int *height, const char *text)
 {
     byte *it = (byte *)item;
@@ -1282,6 +1301,11 @@ compute:;
     FontHandle font = UI_GetFontHandle(((itemDef_t *)it)->fontEnum, ((itemDef_t *)it)->textscale);
     float scale = ((itemDef_t *)it)->textscale;
     originalWidth = UI_TextWidth(textPtr, 0, font, scale);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    int literalWidth = text && text == cod2xFieldValue ? (int)UI_Cod2xLiteralWidth(text, 0x7fffffff, font, scale) : -1;
+    if (literalWidth >= 0)
+        originalWidth = literalWidth;
+#endif
 
     int itemType = (((itemDef_s*)(it))->type);
     if (itemType == 8) {
@@ -1295,6 +1319,11 @@ compute:;
 #endif
     } else if (itemType <= 0x12 && ((1 << itemType) & 0x70210)) {
         if ((((itemDef_s*)(it))->textalignment) == 1 && (*(void **)&((itemDef_t *)it)->dvar)) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            if (itemType == 4)
+                originalWidth += (int)UI_Cod2xLiteralWidth(Dvar_GetVariantString(item->dvar), 0x7fffffff, font, scale);
+            else
+#endif
             originalWidth += UI_TextWidth(Dvar_GetVariantString(item->dvar), 0, font, scale);
         }
     }
@@ -1303,6 +1332,10 @@ compute:;
         originalWidth += UI_TextWidth(text, 0, font, scale);
 
     *width = UI_TextWidth(textPtr, 0, font, scale);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (literalWidth >= 0)
+        *width = literalWidth;
+#endif
     *height = UI_TextHeight(font, scale);
 
     float textW = (float)*width;
@@ -2409,8 +2442,13 @@ void Menus_Open(displayContextDef_t *dc, menuDef_t *menu)
         *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
         Item_RunScript(dc, (itemDef_t *)tempItem, ((menuDef_t *)m)->onOpen);
     }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (menu->soundName)
+        UI_Cod2xPlayMenuLoop(menu);
+#else
     if ((*(void **)&((menuDef_t *)m)->soundName))
         UI_PlayLocalSoundAliasByName(((menuDef_t *)m)->soundName);
+#endif
     openCount = (((displayContextDef_s*)(d))->openMenuCount);
     for (i = openCount - 1; i >= 0; i--) {
         byte *om = *(byte **)((char *)&((displayContextDef_s *)d)->menuStack[i]);
@@ -2956,6 +2994,12 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
 #ifdef COD2_X64
         if (item->type == 17) {
             const dvar_t *numeric = Dvar_FindVar(item->dvar);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            float number;
+            if (UI_Cod2xGetItemNumber(item->dvar, &number))
+                Com_LocalizedFloatToString(number, buff, sizeof(buff), 2);
+            else
+#endif
             if (numeric && numeric->type == 1)
                 Com_LocalizedFloatToString(numeric->current.value, buff, sizeof(buff), 2);
         } else {
@@ -2969,7 +3013,13 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
 #endif
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    cod2xFieldValue = item->type == 4 ? buff : NULL;
+#endif
     Item_SetTextExtents(item, &width, &height, buff);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    cod2xFieldValue = NULL;
+#endif
 #if defined(COD2_X64)
     if ((item->window.dynamicFlags[0] & 6) == 6) {
         float lowLight[4];
@@ -3049,6 +3099,14 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
             cursorPos = textLen - paintOffset;
         }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (item->type == 4) {
+            UI_Cod2xDrawLiteral(text, maxChars, font, x, item->textRect[0].y, item->window.rect[0].horzAlign,
+                                item->window.rect[0].vertAlign, item->textscale, newColor, item->textStyle,
+                                cursorPos < 0 ? 0 : cursorPos, cursorChar);
+            return;
+        }
+#endif
         UI_DrawTextWithCursor(
             text,
             maxChars,
@@ -3065,6 +3123,13 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
         return;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (item->type == 4) {
+        UI_Cod2xDrawLiteral(text, maxChars, font, x, item->textRect[0].y, item->window.rect[0].horzAlign,
+                            item->window.rect[0].vertAlign, item->textscale, newColor, item->textStyle, -1, 0);
+        return;
+    }
+#endif
     UI_DrawText(
         text,
         maxChars,
@@ -3489,6 +3554,13 @@ qboolean Item_Slider_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key
 
     const char *valStr = Dvar_GetVariantString(((itemDef_t *)it)->dvar);
     float value = (float)atof(valStr);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* A whole-number dvar moves by at least one. */
+    float wholeStep = UI_Cod2xItemNumberStep(((itemDef_t *)it)->dvar);
+    if (step < wholeStep)
+        step = wholeStep;
+    UI_Cod2xGetItemNumber(((itemDef_t *)it)->dvar, &value);
+#endif
 
     if (key == 0x9c || key == 0xa4) {
 
@@ -3504,6 +3576,10 @@ qboolean Item_Slider_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key
         return 0;
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (UI_Cod2xSetItemNumber(((itemDef_t *)it)->dvar, value))
+        return 1;
+#endif
     Dvar_SetFromStringByName(((itemDef_t *)it)->dvar, va("%g", (double)value));
     return 1;
 }
@@ -3787,7 +3863,11 @@ void Script_SetFocus(displayContextDef_t *dc, itemDef_t *item, const char **args
         Item_SetCursorPos((itemDef_t *)focusItem, 0);
         g_editingField = 1;
         g_editItem = (itemDef_t *)focusItem;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        UI_Cod2xBeginEdit(g_editItem);
+#else
         Key_SetOverstrikeMode(1);
+#endif
     }
 }
 
@@ -5117,6 +5197,9 @@ qboolean Menu_HandleMouseMove(displayContextDef_t *dc, menuDef_t *menu, float x,
 extern int ___toupper(int c);
 qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key)
 {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    return UI_Cod2xEditKey(dc, item, key);
+#else
     byte *it = (byte *)item;
     char buff[0x400];
     int len;
@@ -5355,6 +5438,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
     }
 
     return 1;
+#endif
 }
 
 extern int inHandleKey;
@@ -5541,10 +5625,20 @@ resume_menu:
                 if (ep)
                     ep->paintOffset = 0;
                 Item_SetCursorPos((itemDef_t *)focusedItem, 0);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                g_editingField = 1;
+                g_editItem = (itemDef_t *)focusedItem;
+                if (key == 0xc8)
+                    UI_Cod2xClickEdit(dc, g_editItem);
+                else
+                    UI_Cod2xBeginEdit(g_editItem);
+                return;
+#else
                 g_editingField = 1;
                 g_editItem = (itemDef_t *)focusedItem;
                 Key_SetOverstrikeMode(1);
                 return;
+#endif
             }
         }
 
@@ -5562,7 +5656,11 @@ resume_menu:
             Item_SetCursorPos((itemDef_t *)focusedItem, 0);
             g_editingField = 1;
             g_editItem = (itemDef_t *)focusedItem;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            UI_Cod2xBeginEdit(g_editItem);
+#else
             Key_SetOverstrikeMode(1);
+#endif
         } else if (focusedItem) {
             if (((itemDef_s *)focusedItem)->action)
                 Item_RunScript(dc, (itemDef_t *)focusedItem, ((itemDef_s *)focusedItem)->action);
@@ -5976,8 +6074,13 @@ void Menu_Paint(displayContextDef_t *dc, menuDef_t *menu, qboolean forcePaint)
         }
     }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (menu->soundName)
+        UI_Cod2xPlayMenuLoop(menu);
+#else
     if ((*(void **)&((menuDef_t *)m)->soundName))
         UI_PlayLocalSoundAliasByName(((menuDef_t *)m)->soundName);
+#endif
 
     float fadeAmount = (((menuDef_t*)(m))->blurRadius);
     if (fadeAmount != 0.0f) {

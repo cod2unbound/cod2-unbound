@@ -132,6 +132,8 @@ if(COD2_CODX_147)
     message(FATAL_ERROR "COD2_CODX_147 requires COD2_CODX (-DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1)")
   endif()
   add_compile_definitions(COD2_CODX_147=1)
+else()
+  set_source_files_properties(src/PC/ui_mp/ui_cod2x_menu.c PROPERTIES HEADER_FILE_ONLY TRUE)
 endif()
 # export-end
 

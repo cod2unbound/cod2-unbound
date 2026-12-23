@@ -9242,6 +9242,9 @@ struct menuDef_t {
     vec4_t focusColor;
     vec4_t disableColor;
     itemDef_t * *items;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    const char *soundLoopDvar;   /* the volume of soundName; NULL for a plain soundLoop */
+#endif
 };
 
 struct refdef_s {

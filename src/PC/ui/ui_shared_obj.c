@@ -1,5 +1,8 @@
 #include "common_types.h"
 #include "imports.h"
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/ui_mp/ui_cod2x_menu.h"
+#endif
 #include <stdint.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -475,6 +478,10 @@ qboolean MenuParse_soundLoop(const char (*item)[4], int handle)
 
     if (!PC_ReadTokenHandle(handle, &token))
         return 0;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (token.string[0])
+        ((menuDef_t *)item)->soundLoopDvar = NULL;
+#endif
     if (token.string[0])
         ((menuDef_t *)item)->soundName = String_Alloc(token.string);
     return 1;
@@ -2196,7 +2203,11 @@ keywordHash_t menuParseKeywords[35] = {
     { (char *)&str_002b3f54, (qboolean(*)())&MenuParse_execKeyInt, 0x0 },
     { (char *)&str_002b4010, (qboolean(*)())&MenuParse_blurWorld, 0x0 },
     { (char *)&str_002b401c, (qboolean(*)())&MenuParse_legacySplitScreenScale, 0x0 },
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    { (char *)"soundLoopDvar", (qboolean(*)())&MenuParse_soundLoopDvar, 0x0 },
+#else
     { 0, 0, 0x0 },
+#endif
     { 0, 0, 0x0 },
     { 0 }
 };
