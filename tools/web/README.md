@@ -399,10 +399,9 @@ server ends, so a launcher in another tab knows where it runs. The last 2,000
 lines of the console are kept as the server's log, without its password.
 
 zPAM's releases are listed by its project on GitHub, which does not let another
-site's page read the downloads. The launcher asks its own site instead, at
-`/zpam/release/<tag>/<archive>`, and checks the size and the SHA-256 that the
-project publishes. A site that does not pass these on answers 404, and the page
-says that it can't get zPAM. Nothing serves this address yet.
+site's page read the downloads. The launcher therefore asks its own site for the
+archive and checks the size and the SHA-256 that the project publishes. No site
+passes the archive on yet, so the page says that it can't get zPAM.
 
 ### Host a LAN match with a paired site
 

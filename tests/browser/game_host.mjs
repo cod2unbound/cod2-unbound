@@ -381,6 +381,17 @@ test('the card about an ended server is ready before the connection is lost, and
   assert.equal(frames.length, 1);
 });
 
+test('a failed start from the launcher shows in the middle of a match too, until it is read', () => {
+  const {view, control, frames, setFree} = panel('closed');
+  setFree(false);
+  control.state = {phase:'closed', problem:'offline', startFailed:true};
+  view.show();
+  assert.equal(frames[0]?.hidden, false);
+  control.state = {phase:'closed', problem:'offline', startFailed:false};
+  view.show();
+  assert.equal(frames[0].hidden, true);
+});
+
 test('the notice after a reload shows over the main menu only', () => {
   const {view, control, frames, setMenu} = panel('none');
   control.state = {phase:'none', notice:'reloaded'};

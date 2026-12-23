@@ -138,6 +138,26 @@ test('removing a file takes its maps, its game type and the mod along, and its c
   assert.deepEqual(shown(hosting, id), []);
 });
 
+test('a running server keeps the files it uses, and one deleted during a copy keeps none', async () => {
+  const {hosting, id, where} = await server();
+  await hosting.addFiles(mapSources([named('one.iwd', await mapPack('mp_one'))]), never);
+  hosting.state = {...hosting.state, phases: {[id]: {at: 'running'}}};
+  await hosting.removeFile(hosting.content(id)[0]);
+  await hosting.addFiles(mapSources([named('two.iwd', await mapPack('mp_two')), named('one.iwd', await mapPack('mp_new'))]), never);
+  assert.match(hosting.state.filesProblem.title, /“one\.iwd” is in use/);
+  assert.deepEqual(shown(hosting, id), ['map one.iwd: mp_one', 'map two.iwd: mp_two']);
+  hosting.create();
+  let go;
+  where.copying = () => new Promise(done => { go = done; });
+  const adding = hosting.addFiles(mapSources([named('late.iwd', await mapPack('mp_late'))]), never);
+  await until(() => go);
+  hosting.cancelDraft();
+  go();
+  await adding;
+  await until(() => where.files.size === 2);
+  assert.deepEqual([...where.values.keys()], ['hosted:' + id]);
+});
+
 test('a copied server has the same files without a second copy, and deletes only its own', async () => {
   const {hosting, id, where, tab} = await server({name: 'One'});
   await hosting.addFiles(mapSources([named('one.iwd', await mapPack('mp_one'))]), never);
