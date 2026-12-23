@@ -41,6 +41,8 @@ RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py', 'rele
 KEPT = '*.ttf *.webp'
 NAME = 'cod2-web'
 LOG = 'cod2_web'
+# The kinds of messages that the site's log settings take out of Caddy's own log.
+QUIET = ('http.handlers.reverse_proxy', f'http.log.error.{LOG}', f'http.log.access.{LOG}')
 DEFAULTS = {
     # The folders and names of a usual Caddy on Ubuntu.
     'folder': '/srv/cod2-web', 'state': '/var/lib/cod2-web', 'caddyfile': '/etc/caddy/Caddyfile',
@@ -282,7 +284,7 @@ def caddy_log():
     """
     return f'''# Made by site_server.py. Read inside the first block of the main settings.
 log default {{
-	exclude http.handlers.reverse_proxy http.log.error.{LOG} http.log.access.{LOG}
+	exclude {' '.join(QUIET)}
 }}
 log {NAME}-proxy {{
 	output stderr
@@ -330,6 +332,20 @@ def without_log(text, line):
     return text.replace('{\n' + line + '\n}\n\n', '', 1).replace(line + '\n', '', 1)
 
 
+def reads_folder(text, values):
+    """Whether the main settings read every file of the folder with the sites."""
+    at = Path(values['caddyfile']).parent
+    return any(os.path.normpath(at / name) == values['caddy_sites']
+               for name in re.findall(r'^\s*import\s+(\S+)/\*\s*(?:#.*)?$', text, re.M))
+
+
+def without_end(text, added):
+    """Take out what this script put at the end, also when the owner has written more below it."""
+    if added and text.endswith(added):
+        return text[:-len(added)]
+    return text.replace(added.lstrip('\n'), '', 1) if added else text
+
+
 # --- Prepare a version ------------------------------------------------------------------------------------------------
 
 
@@ -356,7 +372,8 @@ def runs(values, revision):
 For that, the web server's messages about interrupted requests leave out the visitor and the address they asked
 for. It cannot do so for one site alone: messages of this kind about the other sites on this server lose them too."""
     else:
-        settings += "   the site's settings. The main settings stay as they are"
+        settings += f"""   the site's settings
+  {values['caddyfile']} stays as it is, but for the line below"""
         recorded = """Recorded about players: no visits, keys or names. But an interrupted download on this site, or any request that
 fails half way, leaves the visitor's address and the file's path in the web server's log. That path names the server
 they joined. The Privacy page may then not say that no record of it is kept."""
@@ -370,6 +387,7 @@ Folders
   {release_folder(values, revision)}   pages, relay and its Python packages, never written to while running
   {values['state']}   which version is on, and the web server's settings as they were before
 {settings}
+  if {values['caddyfile']} does not read that folder yet, one line at its end does, and goes with the site
 
 Open to the internet
   TCP 80 and 443   the web server, open already
@@ -564,6 +582,21 @@ class Server:
     def log_line(self):
         return f'\timport {self.log_file()}'
 
+    def site_folder(self):
+        return self.path(self.values['caddy_sites'])
+
+    def added(self):
+        """What the main settings still need at their end to read the folder with the sites."""
+        main = self.read(self.values['caddyfile'])
+        if reads_folder(main, self.values):
+            return ''
+        return ('' if main.endswith('\n') else '\n') + f'\nimport {self.values["caddy_sites"]}/*\n'
+
+    def neighbours(self):
+        """Files of other sites in the folder."""
+        folder = self.site_folder()
+        return sorted(path.name for path in folder.iterdir() if path.name != self.values['host']) if folder.is_dir() else []
+
     def adapted(self):
         text = self.run('caddy', 'adapt', '--config', str(self.path(self.values['caddyfile'])), '--adapter', 'caddyfile')
         return json.loads(text)
@@ -584,7 +617,12 @@ class Server:
                 return [each for each in kept if each != {}]
             return value
 
-        return strip(self.adapted().get('apps') or {})
+        settings = self.adapted()
+        logs = {name: dict(log) for name, log in (settings.get('logging', {}).get('logs') or {}).items()
+                if name not in (LOG, f'{NAME}-proxy')}
+        if 'exclude' in logs.get('default', {}):
+            logs['default']['exclude'] = sorted(set(logs['default']['exclude']) - set(QUIET))
+        return strip({'apps': settings.get('apps') or {}, 'logs': logs})
 
     def saved(self):
         """The three files this site has in the web server's settings, as they are now."""
@@ -612,7 +650,9 @@ class Server:
         """What the three files become. With no version the site is off."""
         main = self.read(self.values['caddyfile'])
         if revision is None:
-            return {self.values['caddyfile']: without_log(main, self.log_line()), self.site_file(): None,
+            # Sites that came into the folder since are read through that line too, so then it stays.
+            mine = '' if self.neighbours() else self.state().get('added', '')
+            return {self.values['caddyfile']: without_log(without_end(main, mine), self.log_line()), self.site_file(): None,
                     self.log_file(): None}
         quiet = self.read(self.release(revision) + '/server/log.caddy')
         changed = without_log(main, self.log_line()) if quiet is None else with_log(main, self.log_line())
@@ -620,7 +660,7 @@ class Server:
             raise Stop(f'{self.values["caddyfile"]} has log settings of its own. Join them with '
                        f'{self.release(revision)}/server/log.caddy by hand first')
         return {self.log_file(): quiet,
-                self.values['caddyfile']: changed,
+                self.values['caddyfile']: changed + self.added(),
                 self.site_file(): self.read(self.release(revision) + '/server/site.caddy')}
 
     # The firewall
@@ -654,8 +694,11 @@ def ready(server, revision):
         if not shutil.which(name):
             raise Stop(f'{name} is not on this server')
     main = server.read(values['caddyfile'])
-    if main is None or not re.search(r'^\s*import\s+\S*' + re.escape(Path(values['caddy_sites']).name) + r'/\*', main, re.M):
-        raise Stop(f'{values["caddyfile"]} does not read {values["caddy_sites"]}/*')
+    if main is None:
+        raise Stop(f'{values["caddyfile"]} is not on this server')
+    if server.added() and server.neighbours():
+        raise Stop(f'{values["caddyfile"]} does not read {values["caddy_sites"]}, and files are in there: '
+                   f'{", ".join(server.neighbours())}. Reading the folder would put them on the web too')
     state = server.state()
     if server.read(server.site_file()) is not None and not state['current']:
         raise Stop(f'{server.site_file()} is there already and not from this script')
@@ -711,10 +754,18 @@ def install(server, folder, revision):
     stamp = time.strftime('%Y%m%d-%H%M%S')
     server.step(f'save the web server\'s settings to {server.values["state"]}/saved-{stamp}.json',
                 lambda: server.write(f'{server.values["state"]}/saved-{stamp}.json', json.dumps(before, indent=2) + '\n'))
+    folder_made, added = state.get('folder_made', False), server.added()
+    if not server.site_folder().is_dir():
+        server.step(f'make the folder {server.values["caddy_sites"]}', lambda: server.site_folder().mkdir(mode=0o755),
+                    lambda: server.site_folder().rmdir())
+        folder_made = True
+    if added:
+        print(f'  {server.values["caddyfile"]} does not read that folder. The next step puts this at its end: {added.strip()}')
     server.step('add the site to the web server: compare all other sites, test, then load',
                 lambda: server.show(server.settings(revision)), lambda: server.put_back(before))
     server.step('note which version is on',
-                lambda: server.keep({'current': revision, 'before': state['current'], 'ports': ports}),
+                lambda: server.keep({'current': revision, 'before': state['current'], 'ports': ports,
+                                     'added': added or state.get('added', ''), 'folder_made': folder_made}),
                 lambda: server.keep(state))
     server.step('look at the result', lambda: must_be_right(server))
     server.undo = []
@@ -742,6 +793,12 @@ def off(server):
     server.step('take the site out of the web server: compare all other sites, test, then load',
                 lambda: server.show(server.settings(None)), lambda: server.put_back(before))
     server.undo = []
+    if server.neighbours():
+        if state.get('added'):
+            print(f'- {server.values["caddyfile"]} goes on reading {server.values["caddy_sites"]}, for: '
+                  f'{", ".join(server.neighbours())}')
+    elif state.get('folder_made'):
+        server.step(f'delete the empty folder {server.values["caddy_sites"]}', lambda: server.site_folder().rmdir())
     for service in server.services():
         server.step(f'end {service}, with every game on it', lambda service=service: server.end(service))
     for ports in state['ports']:
