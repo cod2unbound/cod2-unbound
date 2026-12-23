@@ -921,8 +921,13 @@ void UI_AddMenuList(displayContextDef_t *dc, MenuList *menuList)
         return;
 
     for (i = 0; i < menuList->menuCount; i++) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (dc->menuCount >= UI_MAX_MENUS)
+            Com_Error(1, "UI_AddMenu: Maximum number of menus %d exceeded.", UI_MAX_MENUS);
+#else
         if (dc->menuCount > 0x7f)
             Com_Error(1, "UI_AddMenu: Maximum number of menus %d exceeded.", 0x80);
+#endif
         dc->Menus[dc->menuCount] = menuList->menus[i];
         dc->menuCount += 1;
     }

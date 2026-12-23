@@ -181,7 +181,11 @@ MenuList *UI_LoadMenu(const char *menuFile, int imageTrack);
 static loadAssets_t s_ui_loadAssets;
 static MenuList     s_ui_menuList;
 static itemDef_t   *s_ui_itemStorage[256];   /* itemCount capped at 0xff */
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static menuDef_t   *s_ui_menuStorage[UI_MAX_MENUS];
+#else
 static menuDef_t   *s_ui_menuStorage[128];   /* menuCount capped at 0x7f */
+#endif
 static inline loadAssets_t *UI_LoadAssets(void)      { return &s_ui_loadAssets; }
 static inline MenuList     *UI_MenuList(void)         { return &s_ui_menuList; }
 static inline itemDef_t   **UI_MenuItemStorage(void) { return s_ui_itemStorage; }
@@ -955,11 +959,19 @@ static Bool __attribute_regparm__(2) Menu_New(int handle, int imageTrack)
 
     Menu_PostParse(menu);
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (menuList->menuCount >= UI_MAX_MENUS) {
+        /* The error leaves this function: only 64 menu files can be open at a time. */
+        PC_FreeSourceHandle(handle);
+        Com_Error(ERR_DROP, "\025Menu_New: \024EXE_ERR_OUT_OF_MEMORY");
+    }
+#else
     if (menuList->menuCount > 0x7f)
 #if defined(COD2_X64)
         Com_Error(ERR_DROP, "\025Menu_New: \024EXE_ERR_OUT_OF_MEMORY");
 #else
         Com_Error(ERR_DROP, "too many menus");
+#endif
 #endif
 
     menuList->menus[menuList->menuCount] = menu;
