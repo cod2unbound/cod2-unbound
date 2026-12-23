@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {base64, bytes, cases, core, fixture, single, text} from './core_cases.mjs';
+import {base64, bytes, cases, core, fixture, record, text} from './core_cases.mjs';
 
 const {ConfigDocument} = await core('config-document');
 const {ConfigChainMachine} = await core('chain-machine');
@@ -8,14 +8,14 @@ const profileRules = await core('profile');
 
 // chains.json
 {
-  const {traces, compiled} = fixture('chains');
-  cases('chains', 'traces', traces, row => {
+  const {compiled} = fixture('chains');
+  cases('chains', 'traces', row => {
     const trace = new ConfigChainMachine(row.cod2x ? 'cod2x' : 'stock').execute(bytes(row.input));
     assert.equal(trace.complete, row.trace.complete);
     assert.deepEqual(trace.issues.map(issue => issue.problem), row.trace.issues);
     assert.deepEqual(trace.commands.map(tokens => tokens.map(token => token.text)), row.trace.commands);
   });
-  single('chains', 'managed binds, conflicts and the Windows export', () => {
+  record('chains', 'compiled', () => {
     const document = new ConfigDocument(bytes(compiled.input), 'cod2x');
     const loadout = (version, metadata) => ({
       profile: {id: 'Chains', displayName: 'Chains', isActive: false},

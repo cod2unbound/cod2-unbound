@@ -10,36 +10,57 @@ const folder = process.env.CORE_PARITY_FIXTURES
 
 export const core = name => import(new URL('src/web/launcher/src/core/' + name + '.ts', repository));
 export const resource = name => JSON.parse(readFileSync(new URL('launcher/Resources/' + name + '.json', repository), 'utf8'));
-export const fixture = name => JSON.parse(readFileSync(new URL(name + '.json', folder), 'utf8'));
+const files = new Map();
+export function fixture(name) {
+  const data = JSON.parse(readFileSync(new URL(name + '.json', folder), 'utf8'));
+  files.set(name, {data, ran: new Set(['swiftRevision']), leftOut: new Map()});
+  return data;
+}
 export const bytes = text => new Uint8Array(Buffer.from(text, 'base64'));
 export const text = value => new TextEncoder().encode(value);
 export const base64 = value => value && Buffer.from(value).toString('base64');
 export const span = value => value && [value.start, value.end];
 
-// Every list of cases in a file is either run or named here with the reason. The count is printed at the end.
-const counts = new Map();
-export function count(file, ran, leftOut = 0, reason = '') {
-  const entry = counts.get(file) ?? {ran: 0, leftOut: 0, reasons: []};
-  entry.ran += ran;
-  entry.leftOut += leftOut;
-  if (leftOut) entry.reasons.push(`${leftOut} ${reason}`);
-  counts.set(file, entry);
+// Runs every entry of one list of a file.
+export function cases(file, key, run, name = row => row.id ?? row.name ?? row.query ?? row.setting) {
+  const {data, ran} = files.get(file);
+  ran.add(key);
+  rows(`${file}: ${key}`, data[key], run, name);
 }
 
-export function cases(file, name, rows, run) {
-  test(`${file}: ${name}`, async t => {
-    for (const [index, row] of rows.entries())
-      await t.test(String(row.id ?? row.name ?? row.query ?? row.setting ?? index), () => run(row));
+// Runs one case that a file writes as an object, or as several entries next to each other.
+export function record(file, keys, run) {
+  for (const key of [keys].flat()) files.get(file).ran.add(key);
+  test(`${file}: ${keys}`, run);
+}
+
+// Names the lists of a file that cannot hold in a page.
+export function leaveOut(file, keys, reason) {
+  const {data, leftOut} = files.get(file);
+  for (const key of keys) if (key in data) leftOut.set(key, reason);
+}
+
+// Checks of our own, and the parts of a record. They are not in the count.
+export function rows(title, list, run, name = row => row.id ?? row.name ?? row.query) {
+  test(title, async t => {
+    for (const [index, row] of list.entries()) await t.test(String(name(row) ?? index), () => run(row));
   });
-  count(file, rows.length);
 }
+export const check = test;
 
-export function single(file, name, run) {
-  test(`${file}: ${name}`, run);
-  count(file, 1);
-}
-
+// The count comes from the file, not from the tests: an entry of a list is a case, and so is an object. An entry of
+// the file that is neither run nor named above fails the test, so a newer file cannot bring cases that nobody sees.
 after(() => {
-  for (const [file, {ran, leftOut, reasons}] of counts)
-    console.log(`${file}: ${ran} of ${ran + leftOut} cases${reasons.length ? '; left out: ' + reasons.join('; ') : ''}`);
+  for (const [file, {data, ran, leftOut}] of files) {
+    const size = key => Array.isArray(data[key]) ? data[key].length : typeof data[key] === 'object' ? 1 : 0;
+    const sum = keys => keys.reduce((total, key) => total + size(key), 0);
+    const keys = Object.keys(data);
+    const reasons = Map.groupBy([...leftOut.keys()], key => leftOut.get(key));
+    const named = [...reasons].map(([reason, list]) => `${sum(list)} (${list.join(', ')}): ${reason}`);
+    console.log(`${file}: ${sum(keys.filter(key => ran.has(key)))} of ${sum(keys)} cases${named.length ? '; left out ' + named.join('; ') : ''}`);
+    const missing = keys.filter(key => !ran.has(key) && !leftOut.has(key));
+    if (missing.length === 0) continue;
+    console.error(`${file}: nobody runs ${missing.join(', ')}`);
+    process.exitCode = 1;
+  }
 });
