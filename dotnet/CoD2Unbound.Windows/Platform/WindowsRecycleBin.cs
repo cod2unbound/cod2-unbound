@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using CoD2Unbound.Core;
 
 namespace CoD2Unbound.Windows.Platform;
 
@@ -36,6 +37,8 @@ internal static class WindowsRecycleBin
                 throw new IOException(message);
             return sink.ItemId;
         }
+        // Without this answer the Shell would delete the item for good; the sink stopped it.
+        catch (Exception error) when (sink.Unrecyclable && (error is IOException or COMException)) { throw new NoRecycleBinException(message); }
         catch (COMException error) { throw new IOException(message, error); }
         finally
         {
@@ -119,10 +122,12 @@ internal static class WindowsRecycleBin
         private const int Cancel = unchecked((int)0x80004004);
         internal string? ItemId { get; private set; }
         internal bool Restored { get; private set; }
+        internal bool Unrecyclable { get; private set; }
 
         public int PreDeleteItem(uint flags, nint item)
         {
             const uint recycleIfPossible = 0x80;
+            Unrecyclable |= (flags & recycleIfPossible) == 0;
             return (flags & recycleIfPossible) == 0 ? Cancel : 0;
         }
 

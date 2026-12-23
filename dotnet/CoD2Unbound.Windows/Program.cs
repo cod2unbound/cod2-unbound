@@ -25,6 +25,9 @@ internal static class Program
             return 2;
         }
 #endif
+        // Before anything of the launcher starts: the uninstaller waits for this and there is no window.
+        if (WindowsUninstall.Run([.. Environment.GetCommandLineArgs().Skip(1)]) is { } uninstall)
+            return uninstall;
         StartupTrace.Mark("managed entry");
 #if UPDATE_FIXTURES
         if (Environment.GetCommandLineArgs().Skip(1).ToArray() is ["--style-parts", .. var options])

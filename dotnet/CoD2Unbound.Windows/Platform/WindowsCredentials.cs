@@ -111,6 +111,29 @@ internal sealed class WindowsCredentials : ISecretStore
         }
     }
 
+    /// <summary>Deletes every password a server was remembered with. Windows lists them by name; none is read.</summary>
+    internal static void DeleteServerPasswords()
+    {
+        if (!CredEnumerate(Target("server-password/*"), 0, out int count, out nint list))
+        {
+            int error = Marshal.GetLastPInvokeError();
+            if (error != NotFound)
+                throw Failure(error);
+            return;
+        }
+        try
+        {
+            string prefix = Target("server-password/");
+            for (int index = 0; index < count; index++)
+            {
+                var credential = Marshal.PtrToStructure<Credential>(Marshal.ReadIntPtr(list, index * nint.Size));
+                if (credential.Type == Generic && credential.TargetName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    Delete(credential.TargetName);
+            }
+        }
+        finally { CredFree(list); }
+    }
+
     private static void Write(string target, string value, bool ascii)
     {
         nint blob = ascii ? Marshal.StringToCoTaskMemAnsi(value) : Marshal.StringToCoTaskMemUni(value);
@@ -160,6 +183,10 @@ internal sealed class WindowsCredentials : ISecretStore
     [DllImport("advapi32.dll", EntryPoint = "CredDeleteW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CredDelete(string target, uint type, uint flags);
+
+    [DllImport("advapi32.dll", EntryPoint = "CredEnumerateW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CredEnumerate(string filter, uint flags, out int count, out nint credentials);
 
     [DllImport("advapi32.dll", ExactSpelling = true)]
     private static extern void CredFree(nint credential);
