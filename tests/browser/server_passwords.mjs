@@ -178,8 +178,12 @@ test('a locked server asks first, and only the encrypted store ever holds the pa
   for (const text of [...p.data.values(), ...p.moves, JSON.stringify(p.starts), JSON.stringify(p.browser.state)])
     assert(!text.includes(secret), text);
   assert(!holds(p.db, secret));
+  // Nothing is kept before the server has answered.
+  assert.equal(await p.passwords.load(address), '');
+  const join = await p.passwords.takeJoin(p.starts[0][4]);
+  assert.deepEqual({...join}, {password: secret, keep: true});
+  await p.passwords.answered(address, join, true);
   assert.equal(await p.passwords.load(address), secret);
-  assert.equal(await p.passwords.take(p.starts[0][4]), secret);
 
   // The next join offers the saved one. Unticking forgets it, and still joins.
   p.browser.start(address);
@@ -189,6 +193,41 @@ test('a locked server asks first, and only the encrypted store ever holds the pa
   await settle();
   assert.equal(p.starts.length, 2);
   assert.equal(await p.passwords.load(address), '');
+  assert.equal((await p.passwords.takeJoin(p.starts[1][4])).keep, false);
+});
+
+test('a refused password is forgotten, and another one kept for that server is not', async () => {
+  const {passwords} = launcher();
+  await passwords.answered(address, {password: 'wrong', keep: true}, false);
+  assert.equal(await passwords.load(address), '');
+  await passwords.save(address, secret);
+  await passwords.answered(address, {password: 'wrong', keep: true}, false);
+  assert.equal(await passwords.load(address), secret);
+  await passwords.answered(address, {password: secret, keep: true}, false);
+  assert.equal(await passwords.load(address), '');
+  await passwords.answered(address, {password: secret, keep: false}, true);
+  assert.equal(await passwords.load(address), '');
+});
+
+test('the game page tells the store the first answer of the server it was opened for', () => {
+  const shell = load('shell.html');
+  const start = shell.indexOf('function passwordAnswer(join) {');
+  const code = shell.slice(start, shell.indexOf('// A server the player saved in the launcher and started.', start));
+  const run = (...states) => {
+    const told = [];
+    const gameLaunch = {address};
+    const passwordAnswer = runInNewContext(`${code}; passwordAnswer`, {
+      gameLaunch, console, ServerPasswords: class { async answered(...args) { told.push(args); } },
+    });
+    gameLaunch.answered = passwordAnswer({password: secret, keep: true});
+    for (const [state, refused] of states) gameLaunch.answered?.(state, refused);
+    return JSON.stringify(told.map(([server, join, right]) => [server, join.password, join.keep, right]));
+  };
+  const answer = right => JSON.stringify([[address, secret, true, right]]);
+  assert.equal(run([0], [3], [4], [5], [8], [0]), answer(true));
+  assert.equal(run([0], [3], [4], [0, true]), answer(false));
+  // No answer, a full server, or the player gave up: nothing is known, and the next server is another one.
+  assert.equal(run([0], [3], [0, false], [3], [5]), '[]');
 });
 
 test('an open server starts at once and hands nothing over', async () => {
@@ -237,13 +276,13 @@ test('the version question keeps the password that was already given', async () 
   p.server.extended = true;
   p.browser.start(address);
   await settle();
-  await p.browser.answerPassword(secret, false);
-  assert(p.browser.state.switchJoin);
+  await p.browser.answerPassword(secret, true);
+  assert.equal(p.browser.state.switchJoin.keep, true);
   assert.equal(p.starts.length, 0);
   p.browser.answerSwitch(true);
   await settle();
   assert.equal(p.starts[0][2], 'cod2x');
-  assert.equal(await p.passwords.take(p.starts[0][4]), secret);
+  assert.deepEqual({...await p.passwords.takeJoin(p.starts[0][4])}, {password: secret, keep: true});
 });
 
 test('Connect to Address takes a password by hand or from a desktop link', async () => {
@@ -282,8 +321,8 @@ test('the game page passes the password on before the game starts, and stops wit
   const run = async (stored, accepted = 1) => {
     const calls = [];
     await runInNewContext(`(async () => { ${code} })()`, {
-      gameLaunch: {password: 'name'}, ServerPasswords: class { async take(id) { assert.equal(id, 'name'); return stored; } },
-      Module: {ccall: (...args) => { calls.push(args); return accepted; }}, Error,
+      gameLaunch: {password: 'name'}, ServerPasswords: class { async takeJoin(id) { assert.equal(id, 'name'); return {password: stored, keep: true}; } },
+      Module: {ccall: (...args) => { calls.push(args); return accepted; }}, Error, passwordAnswer: () => null,
     });
     return calls;
   };

@@ -425,6 +425,15 @@ static void WebGameFrame(void)
     bool receiving = downloading && clc->downloadCount > 0;
     /* A needcdkey reply changes the connection message without advancing
      * the state. Pass only the engine's status, never server-supplied text. */
+    /* The page forgets a saved password that the server refused. Compare with the game's own
+     * sentence, which is what the player reads. The server's text goes no further. */
+    extern const char *Dvar_GetString(const char *name);
+    extern const char *SEH_LocalizeTextMessage(const char *msg, const char *context, int flag);
+    bool refusedPassword = false;
+    if (state == CA_DISCONNECTED && lastState >= CA_CONNECTING && lastState < CA_CONNECTED) {
+        const char *refusal = SEH_LocalizeTextMessage("GAME_INVALIDPASSWORD", "error message", 1);
+        refusedPassword = !strcmp(Dvar_GetString("com_errorMessage"), refusal ? refusal : "GAME_INVALIDPASSWORD");
+    }
     bool awaitingKey = state == CA_CONNECTING && !strcmp(clc->serverMessage, "EXE_AWAITINGCDKEYAUTH");
     if (lastState != state || handled || downloading != wasDownloading || receiving != wasReceiving ||
         awaitingKey != wasAwaitingKey) {
@@ -439,9 +448,9 @@ static void WebGameFrame(void)
         const char *mode = info ? Info_ValueForKey(info, "g_gametype") : NULL;
         MAIN_THREAD_EM_ASM({
             Module['clientState']?.($0, $1 ? UTF8ToString($1) : null, !!$3, !!$4,
-                                    $5 ? UTF8ToString($5) : null, $6 ? UTF8ToString($6) : null, !!$7);
+                                    $5 ? UTF8ToString($5) : null, $6 ? UTF8ToString($6) : null, !!$7, !!$8);
             if ($2) Module['connectionEventComplete']?.();
-        }, state, peer, handled, (int)downloading, (int)receiving, map, mode, (int)awaitingKey);
+        }, state, peer, handled, (int)downloading, (int)receiving, map, mode, (int)awaitingKey, (int)refusedPassword);
     }
     wasDownloading = downloading;
     wasReceiving = receiving;

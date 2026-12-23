@@ -102,7 +102,7 @@ export interface ServerState {
   sort: { key: "ping" | "players" | "name"; reverse: boolean }
   invite: { address: string; name: string } | null
   waiting: string | null
-  switchJoin: { address: string; options: LaunchPreferences; password: string } | null
+  switchJoin: { address: string; options: LaunchPreferences; password: string; keep: boolean } | null
   /** The locked server whose password is being asked for. */
   password: {
     address: string

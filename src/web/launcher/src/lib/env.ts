@@ -85,8 +85,8 @@ declare global {
     save(address: string, password: string): Promise<void>;
     forget(address: string): Promise<void>;
     /** Keep a password, or a server to host, for one start of the game. The launch request carries only the name
-     *  this returns. */
-    hand(text: string): Promise<string>;
+     *  this returns. With `keep` the game page saves a password for its server, once that has let the player in. */
+    hand(text: string, keep?: boolean): Promise<string>;
   }
   class HostedPasswords {
     load(id: string): Promise<{join: string; admin: string} | null>;

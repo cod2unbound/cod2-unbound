@@ -740,7 +740,9 @@
         }
         // export-end
         if (gameLaunch?.password) {
-          const password = await new ServerPasswords().take(gameLaunch.password).catch(() => '');
+          const join = await new ServerPasswords().takeJoin(gameLaunch.password).catch(() => ({password:''}));
+          const {password} = join;
+          gameLaunch.answered = passwordAnswer(join);
           if (!password || !Module.ccall('cod2_set_server_password', 'number', ['string'], [password]))
             throw Error('The server password could not be read. Join again from the launcher.');
         }
@@ -753,6 +755,19 @@
           startupError(error);
         }
       }
+    }
+
+    // Waits for the server's first answer to the password this page was opened with.
+    function passwordAnswer(join) {
+      let asked = false;
+      return (state, refused) => {
+        asked ||= state >= 3;
+        if (!asked || state === 3 || state === 4) return;
+        gameLaunch.answered = null; // Another server joined from here has nothing to do with it.
+        if (state >= 5 || refused)
+          new ServerPasswords().answered(gameLaunch.address, join, state >= 5)
+            .catch(() => console.warn('The server password could not be kept or forgotten.'));
+      };
     }
 
     // A server the player saved in the launcher and started. It can be read once.
@@ -1704,8 +1719,9 @@
           catch { setMsg('Could not clear the pending config import.', true); }
         }
       },
-      clientState: function (state, address, downloading, receivingFromServer, map, mode, awaitingKey) {
+      clientState: function (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword) {
         connectionState = state;
+        gameLaunch?.answered?.(state, refusedPassword);
         if (receivingFromServer || state === 3 || state === 8) Module.dismissDownloadError?.();
         if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address, map, mode);
         if (state === 8 && address && gameLaunch) {
