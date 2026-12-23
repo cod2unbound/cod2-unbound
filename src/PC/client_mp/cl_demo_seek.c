@@ -69,7 +69,7 @@ extern void CG_StopAllRumbles(void);
 
 enum {
     EFFECTS_MSEC = 5000,     /* how long before the target effects, marks and kill lines come back */
-    STEP_MSEC = 50,
+    STEP_MSEC = 8,           /* about a drawn frame; 50 put a weapon's animation 90 ms ahead at a round's start */
     FIRST_SLICE_MSEC = 300,  /* a jump longer than this lets the window live and shows how far it is */
     NEXT_SLICE_MSEC = 100,
     FACTS_MESSAGES = 50,     /* read between two looks at the clock */
