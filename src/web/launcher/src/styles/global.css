@@ -181,7 +181,7 @@
   --color-art-edge: rgb(255 255 255 / 0.08);
   --color-art-dot: rgb(255 255 255 / 0.38);
   --grid-template-columns-home: minmax(0, 1.3fr) minmax(0, 0.9fr);
-  --grid-template-columns-home-wide: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.95fr);
+  --grid-template-columns-home-wide: minmax(0, 1.35fr) minmax(0, 0.8fr) minmax(0, 0.95fr);
   /* Quarters of a letter key: 58 for the main block, 71 with the arrows' block, 88 with the number pad. */
   --grid-template-columns-keyboard: repeat(58, minmax(0, 1fr));
   --grid-template-columns-keyboard-wide: repeat(71, minmax(0, 1fr));
@@ -232,6 +232,14 @@
 /* A sheet opens near the top of the page, and moves up before it scrolls. */
 @utility sheet-top {
   --sheet-start: clamp(--spacing(4), 100dvh - --spacing(160), --spacing(19));
+  max-block-size: calc(100dvh - var(--sheet-start) - --spacing(4));
+  &[data-slot="dialog-content"] {
+    inset-block-start: var(--sheet-start);
+  }
+}
+/* The sheets of Servers and Hosting open lower, as on their boards. */
+@utility sheet-lower {
+  --sheet-start: clamp(--spacing(4), 100dvh - --spacing(140), --spacing(37.5));
   max-block-size: calc(100dvh - var(--sheet-start) - --spacing(4));
   &[data-slot="dialog-content"] {
     inset-block-start: var(--sheet-start);

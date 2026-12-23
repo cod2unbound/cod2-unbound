@@ -465,7 +465,7 @@ test('server and roster colours survive discovery without changing plain names o
     assert.equal(unnamed.displayName,undefined);
     assert.deepEqual({...servers.readName('^\t2')},{name:''});
     assert.deepEqual({...servers.readName('^1' + 'a'.repeat(100))},{name:'a'.repeat(96)});
-    assert.match(serverLabel(row),/^Maple Club, Toujane, Search and Destroy/);
+    assert.match(serverLabel(row),/^Maple Club, Toujane, Search & Destroy/);
     view.setFilter('search','maple club');
     assert.deepEqual(view.state.rows.map(r => r.address),[address]);
     assert.equal(view.state.details.hostname,row.displayName);
@@ -489,15 +489,19 @@ test('a selected directory address acquires its map, mode and roster from the re
     assert.equal(view.state.selected, address);
     assert.equal(view.state.details.unresolved, false);
     assert.equal(view.state.details.canJoin, true);
-    assert.equal(view.state.details.map, 'Beltot, France · Team Deathmatch');
+    assert.equal(view.state.details.map, 'Farmhouse · Team Deathmatch');
     assert.deepEqual({...view.state.details.roster[0]}, {name:'Guest', score:'-1', ping:'48'});
   } finally { servers.stop(); }
 });
 
-test('server map titles use the in-game names and still handle custom maps', async () => {
-  const {mapName} = await launcherLib('names.ts');
-  assert.equal(mapName('mp_farmhouse'), 'Beltot, France');
-  assert.equal(mapName('MP_DECOY'), 'El Alamein, Egypt');
+test('every page calls a map and a game type the same, and search knows the place too', async () => {
+  const {mapName, mapPlace, modeName, shortMode} = await launcherLib('names.ts');
+  const own = await import(new URL('../../src/web/launcher/src/core/maps.ts', import.meta.url));
+  assert.equal(mapName, own.mapName);
+  assert.equal(modeName('sd'), own.modeName('sd'));
+  assert.deepEqual([mapName('mp_farmhouse'), mapPlace('mp_farmhouse')], ['Farmhouse', 'Beltot, France']);
+  assert.deepEqual([mapName('MP_DECOY'), mapPlace('MP_DECOY')], ['Decoy', 'El Alamein, Egypt']);
+  assert.deepEqual([modeName(''), shortMode('sd'), mapPlace('mp_custom_park')], ['Unknown mode', 'S&D', '']);
   assert.equal(mapName('mp_custom_park'), 'Custom Park');
   assert.equal(mapName(''), 'Unknown map');
 });

@@ -3,7 +3,7 @@ import {
   BugIcon, CheckIcon, CopyIcon, DownloadIcon, ExternalLinkIcon, FileTextIcon, FolderIcon, GlobeIcon, InfoIcon, LayersIcon, LightbulbIcon, LockIcon,
   MonitorIcon, SettingsIcon, SlidersHorizontalIcon, UsersIcon, XIcon,
 } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type * as React from "react"
 
 import type { Launcher } from "@/app-state"
@@ -36,9 +36,12 @@ const icons = {
 export function SettingsDialog({ launcher }: { launcher: Launcher }) {
   const page = useStore(launcher.page)
   const close = () => launcher.page.set({ settingsOpen: false })
+  const dialog = useRef<HTMLDivElement>(null)
   return (
     <Dialog open={page.settingsOpen} onOpenChange={open => { if (!open) close() }}>
       <DialogContent
+        ref={dialog}
+        initialFocus={() => dialog.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")}
         showCloseButton={false}
         className={cn(
           dialogPanel,

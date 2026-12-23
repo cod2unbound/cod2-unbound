@@ -125,7 +125,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       {onServers ? (
         // Setup can open over Servers too, when a join link is the first visit: nothing behind it takes focus.
         <div
-          className={`relative flex h-screen flex-col overflow-hidden ${!onHosting && servers.rows.length && !servers.invite ? "min-h-120" : "min-h-150"}`}
+          className={`relative flex h-screen flex-col overflow-clip ${!onHosting && servers.rows.length && !servers.invite ? "min-h-120" : "min-h-150"}`}
           inert={!!cardState || setup.open}
         >
           <Contours />
@@ -137,12 +137,12 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
           </div>
         </div>
       ) : onLibrary ? (
-        <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
+        <div className="relative flex h-screen min-h-150 flex-col overflow-clip" inert={!!cardState || setup.open}>
           {top}
           <LibraryDoor launcher={launcher} onWatch={watch} />
         </div>
       ) : onConfigs ? (
-        <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
+        <div className="relative flex h-screen min-h-150 flex-col overflow-clip" inert={!!cardState || setup.open}>
           <Contours />
           {top}
           <ConfigsDoor launcher={launcher} />
