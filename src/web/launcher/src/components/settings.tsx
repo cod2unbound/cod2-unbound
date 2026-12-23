@@ -25,6 +25,7 @@ import { copyText } from "@/lib/copy.ts"
 import { settingsPanes, type PaneName } from "@/lib/jump.ts"
 import { reportLines } from "@/lib/report.ts"
 import { helpAddress, newsPageAddress, releaseNotesAddress } from "@/lib/sites.ts"
+import { tips } from "@/lib/tips.ts"
 import { useStore } from "@/lib/use-store"
 
 const icons = {
@@ -358,6 +359,13 @@ function About({ launcher }: { launcher: Launcher }) {
         <Button size="md" aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "acknowledgements" })}><UsersIcon aria-hidden />Acknowledgements</Button>
         {link(helpAddress, <LightbulbIcon aria-hidden />, "Help")}
       </div>
+      {tips.page !== null && (
+        <Group>
+          <Row title={tips.title} detail={`${tips.before}${tips.link}${tips.after} ${tips.opens}`}>
+            <a className={buttonVariants({ size: "md" })} href={tips.page} target="_blank" rel="noopener noreferrer">{tips.action}</a>
+          </Row>
+        </Group>
+      )}
       <Section title="Built on">
         <Group>
           {builtOn.map(({ name, what, licence }) => (

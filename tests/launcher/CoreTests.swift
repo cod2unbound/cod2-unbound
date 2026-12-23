@@ -209,6 +209,14 @@ import Foundation
         precondition(GameEngine.original.canJoin(stock) && !GameEngine.original.canJoin(codx))
         precondition(GameEngine.cod2x.canJoin(stock) && GameEngine.cod2x.canJoin(codx))
         let secret = try LaunchLink.direct("203.0.113.24:28960", password: "hunter2")
+        precondition(TipPage.page("") == nil && (TipPage.link == nil) == TipPage.address.isEmpty, "no address, no tip page")
+        precondition(TipPage.page("https://ko-fi.com/example")?.absoluteString == "https://ko-fi.com/example")
+        for wrong in ["example", "http://ko-fi.com/example", "https://ko-fi.com/", "https://ko-fi.com.example.org/a", "https://ko-fi.com/a?b", "https://ko-fi.com/a\n"] {
+            precondition(TipPage.page(wrong) == nil, "not a tip page: \(wrong)")
+        }
+        let tipLine = TipPage.line(URL(string: "https://ko-fi.com/example")!)
+        precondition(String(tipLine.characters) == TipPage.body && tipLine.runs.filter { $0.link != nil }.map { String(tipLine[$0.range].characters) } == ["leave a tip"],
+                     "the words “leave a tip” are the link")
         precondition(GameEngine.cod2x.check(server: codx, lookedUp: false) == .go)
         precondition(GameEngine.cod2x.check(server: stock, lookedUp: false) == .go)
         precondition(GameEngine.cod2x.check(server: nil, lookedUp: false) == .go)

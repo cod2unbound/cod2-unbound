@@ -1,6 +1,8 @@
 // Settings › Privacy: every address this page or the game talks to, and when. Each line is a promise. A part that
 // starts talking to someone new adds its line here, and one that stops takes it away.
 
+import { tips } from "./tips.ts"
+
 export interface Contact {
   readonly who: string
   readonly when: string
@@ -18,6 +20,7 @@ export const contacts = ({ crash, usage }: { readonly crash: boolean; readonly u
   { who: "zPAM’s and CoD2x’s downloads", when: "Through this site, which gets them from their projects’ releases on GitHub. It looks up the newest zPAM when a server you host has competitive rules. zPAM, and CoD2x’s menus and icons, are fetched only when you choose to get them. GitHub sees this site’s network address, not yours." },
   { who: "GitHub", when: "The list of player setups and the setup you look at, when you open Player Setups, Saved or a setup in Configs. When you choose Report a Problem, it opens a GitHub form in a new tab with the page and game versions, your browser, your system, your graphics choice and the size of the window already filled in." },
   { who: "An address you type", when: "Only when you import a config from a link in Configs. The server at that address is asked for the file and sees your network address." },
+  ...(tips.page === null ? [] : [tips.contact]),
   ...(crash ? [{ who: "Crash reports", when: "Only with the crash reports switch above on, when the game crashed. They go to Sentry, hosted in the EU." }] : []),
   ...(usage ? [{ who: "PostHog, in the EU", when: "While you use this page, only if usage data is on. What you open and use, never who you are." }] : []),
 ]

@@ -11,6 +11,7 @@ import { hasPage, pageLabels } from "@/lib/pages.ts"
 import { browserName, displaySize, graphicsName, issueAddress, reportLines, systemName, type ReportFacts } from "@/lib/report.ts"
 import { isMac, shortcutRows } from "@/lib/shortcuts.ts"
 import { newsPageAddress, openSite } from "@/lib/sites.ts"
+import { tips } from "@/lib/tips.ts"
 import { useStore } from "@/lib/use-store"
 
 /* The sheets behind Help and What's New. */
@@ -81,6 +82,11 @@ export function NewsSheet({ launcher, onClose }: { launcher: Launcher; onClose: 
           )
         })}
       </Group>
+      {tips.page !== null && (
+        <p className="t-help m-0 px-1.5">
+          {tips.before}<a href={tips.page} target="_blank" rel="noopener noreferrer">{tips.link}</a>{tips.after}
+        </p>
+      )}
     </Sheet>
   )
 }

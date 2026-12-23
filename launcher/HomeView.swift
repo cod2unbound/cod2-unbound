@@ -806,6 +806,9 @@ struct HomeNewsSheet: View {
             .frame(maxHeight: 380)
             .background(palette.well, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.wellStroke, lineWidth: 1))
+            if let link = TipPage.link {
+                Text(TipPage.line(link)).font(.system(size: 12)).foregroundStyle(palette.tertiary).tint(palette.link).padding(.horizontal, 6)
+            }
         }
     }
 }
