@@ -64,6 +64,22 @@ export class IwdDirectory {
 
   /** A short text, or null when it is missing, too long or damaged. */
   async text(name: string, limit = 65_536): Promise<string | null> {
+    const packed = await this.#packed(name, limit)
+    if (packed === null) return null
+    if (packed.method === 0) return utf8Text(new Uint8Array(await packed.body.arrayBuffer()))
+    const expanded = await inflated(packed.body, packed.expanded)
+    return expanded && utf8Text(expanded)
+  }
+
+  /** A whole file, or null when it is missing, larger than the limit or damaged. */
+  async file(name: string, limit: number): Promise<Blob | null> {
+    const packed = await this.#packed(name, limit)
+    if (packed === null || packed.method === 0) return packed && packed.body
+    const expanded = await inflated(packed.body, packed.expanded)
+    return expanded && new Blob([expanded as Uint8Array<ArrayBuffer>])
+  }
+
+  async #packed(name: string, limit: number): Promise<{ method: number; body: Blob; expanded: number } | null> {
     const entry = this.#entries.get(name.toLowerCase())
     if (entry === undefined || (entry.method !== 0 && entry.method !== 8)) return null
     if (entry.expanded > limit || entry.compressed > limit || entry.offset + 30 > this.#file.size) return null
@@ -71,10 +87,7 @@ export class IwdDirectory {
     if (header.getUint32(0, true) !== 0x04034b50 || (header.getUint16(6, true) & 1) !== 0) return null
     const start = entry.offset + 30 + header.getUint16(26, true) + header.getUint16(28, true)
     const body = this.#file.slice(start, start + entry.compressed)
-    if (body.size !== entry.compressed) return null
-    if (entry.method === 0) return utf8Text(new Uint8Array(await body.arrayBuffer()))
-    const expanded = await inflated(body, entry.expanded)
-    return expanded && utf8Text(expanded)
+    return body.size === entry.compressed ? { method: entry.method, body, expanded: entry.expanded } : null
   }
 }
 

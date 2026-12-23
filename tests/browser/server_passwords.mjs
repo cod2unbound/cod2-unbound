@@ -265,10 +265,12 @@ test('Connect to Address takes a password by hand or from a desktop link', async
   assert.equal(await p.passwords.load(address), '');
 });
 
-test('a launch request with anything but a stored password’s name is refused', () => {
+test('a launch request with anything but the name of a stored password or server is refused', () => {
   const {GameLaunch, data} = launcher();
   assert.throws(() => GameLaunch.launch(address, {name: 'Pat'}, 'stock', undefined, secret), /Invalid launch request/);
   assert.throws(() => GameLaunch.launch(null, {name: 'Pat'}, 'stock', undefined, crypto.randomUUID()), /Invalid launch request/);
+  for (const [server, hosted] of [[null, secret], [address, crypto.randomUUID()], [null, null]])
+    assert.throws(() => GameLaunch.launch(server, {name: 'Pat'}, 'stock', undefined, undefined, undefined, hosted), /Invalid launch request/);
   assert(![...data.values()].some(text => text.includes(secret)));
 });
 

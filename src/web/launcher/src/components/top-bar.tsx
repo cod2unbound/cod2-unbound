@@ -2,6 +2,7 @@ import { cn } from "cn"
 import { CircleQuestionMarkIcon, FilmIcon, HouseIcon, LayersIcon, RadioIcon, RefreshCwIcon, SearchIcon, SettingsIcon } from "lucide-react"
 
 import type { SheetName } from "@/app-state"
+import { useConfirm, type Ask } from "@/components/confirm"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { pageLabels, pages, type PageName } from "@/lib/pages.ts"
@@ -11,20 +12,25 @@ const icons = { home: HouseIcon, servers: RadioIcon, library: FilmIcon, configs:
 
 /* The bar on every page: the logo at the left, one centred switch with everything a player can go to, and at the right
    the line about a newer version, Jump to and Help. Settings opens over the page and is marked while it is open. In a
-   narrow window the word mark and the words of the newer version go; the names stay. */
+   narrow window the word mark and the words of the newer version go, then its button leaves only its symbol, so nothing
+   ever lies over the names. */
 export function TopBar({
   current,
   newer,
   onSettings,
   onSheet,
   onReload,
+  reloadAsk,
 }: {
   current: PageName | "settings"
   newer: boolean
   onSettings: () => void
   onSheet: (sheet: SheetName) => void
   onReload: () => void
+  /** What a reload would end, asked about first. */
+  reloadAsk?: Ask | null
 }) {
+  const confirm = useConfirm()
   const item =
     "flex h-9 items-center gap-2 rounded-capsule px-4.5 text-control font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-highlight aria-pressed:bg-button-hover aria-pressed:text-heading max-xl:px-3.25 [&_svg]:size-4"
   return (
@@ -54,15 +60,20 @@ export function TopBar({
       </nav>
       <div className="flex-1" />
       {newer && (
-        <div role="status" className="glass flex h-11 items-center gap-3 rounded-capsule pe-1 ps-4 max-xl:gap-2 max-xl:ps-3">
+        <div role="status" className="glass flex h-11 max-lg:hidden items-center gap-3 rounded-capsule pe-1 ps-4 max-xl:gap-2 max-xl:ps-3">
           <RefreshCwIcon aria-hidden className="size-4 text-brand" />
           <span className="text-control max-xl:sr-only">A new version is ready</span>
-          <Button size="md" onClick={onReload}>
+          <Button size="md" onClick={async () => { if (!reloadAsk || await confirm(reloadAsk)) onReload() }}>
             Reload
           </Button>
         </div>
       )}
       <div role="group" aria-label="Search and help" className="glass flex h-11 items-center gap-0.5 rounded-capsule px-1">
+        {newer && (
+          <Button variant="icon" size="icon" aria-label="A new version is ready. Reload" title="A new version is ready. Reload" className="text-brand lg:hidden" onClick={onReload}>
+            <RefreshCwIcon aria-hidden className="size-4.25" />
+          </Button>
+        )}
         <Button variant="icon" size="icon" aria-haspopup="dialog" aria-label="Jump to a page, a server, a loadout or a setting" onClick={() => onSheet("jump")}>
           <SearchIcon aria-hidden className="size-4.25" />
         </Button>

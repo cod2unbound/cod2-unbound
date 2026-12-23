@@ -9,6 +9,21 @@ if(COD2_WEB_WORKERFS)
   set(WEB_STORAGE "direct")
 endif()
 file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../../../RELEASE_VERSION" WEB_VERSION LIMIT_COUNT 1)
+# Where crash reports and usage data go, from the environment of the build as for the desktop launchers. Without
+# them the page has nowhere to send to, so it asks nothing and sends nothing. The values are never shown.
+set(WEB_CRASH_REPORTS "$ENV{COD2_SENTRY_DSN}")
+set(WEB_USAGE_KEY "$ENV{COD2_POSTHOG_KEY}")
+# A stand-in on this computer for tests.
+set(WEB_USAGE_ADDRESS "$ENV{COD2_USAGE_URL}")
+if(WEB_CRASH_REPORTS AND NOT WEB_CRASH_REPORTS MATCHES "^https?://[A-Za-z0-9]+@[A-Za-z0-9.:-]+(/[A-Za-z0-9_-]+)*/[0-9]+$")
+  message(FATAL_ERROR "COD2_SENTRY_DSN is not a project address.")
+endif()
+if(WEB_USAGE_KEY AND NOT WEB_USAGE_KEY MATCHES "^phc_[A-Za-z0-9_-]+$")
+  message(FATAL_ERROR "COD2_POSTHOG_KEY is not a public project key.")
+endif()
+if(WEB_USAGE_ADDRESS AND NOT WEB_USAGE_ADDRESS MATCHES "^http://127\\.0\\.0\\.1:[0-9]+/?$")
+  message(FATAL_ERROR "COD2_USAGE_URL is only for a stand-in on 127.0.0.1.")
+endif()
 # How the page is split into files is the packager's own business, so whatever it made is taken.
 file(GLOB launcher_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_LIST_DIR}/dist" "${CMAKE_CURRENT_LIST_DIR}/dist/home*")
 foreach(asset ${launcher_files})
@@ -35,6 +50,12 @@ foreach(asset ${launcher_files} ConfigCatalog.json ConfigRulesets.json
   file(SHA256 "${CMAKE_BINARY_DIR}/${asset}" asset_hash)
   string(APPEND launcher_hashes "${asset_hash}")
 endforeach()
-string(SHA256 WEB_LAUNCHER_REVISION "${launcher_hashes}${WEB_STORAGE}${WEB_VERSION}")
+# The reader of recordings is made by the build itself, so what it is made from stands for it.
+foreach(source cmake/demofacts.cmake tools/demofacts/demofacts.c tools/demofacts/engine_parts.c
+               src/PC/qcommon/demo_facts.c src/PC/qcommon/demo_facts.h src/PC/qcommon/msg_mp.c src/PC/qcommon/huffman.c)
+  file(SHA256 "${CMAKE_SOURCE_DIR}/${source}" source_hash)
+  string(APPEND launcher_hashes "${source_hash}")
+endforeach()
+string(SHA256 WEB_LAUNCHER_REVISION "${launcher_hashes}${WEB_STORAGE}${WEB_VERSION}${WEB_CRASH_REPORTS}${WEB_USAGE_KEY}${WEB_USAGE_ADDRESS}")
 file(WRITE "${CMAKE_BINARY_DIR}/launcher-revision.txt" "${WEB_LAUNCHER_REVISION}\n")
 configure_file(src/web/launcher/dist/index.html "${CMAKE_BINARY_DIR}/index.html" @ONLY)

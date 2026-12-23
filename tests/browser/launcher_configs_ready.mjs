@@ -197,17 +197,16 @@ test('a start waits for its choice, drops extra options it decides and says why 
   const choices = new JoinChoices(env);
   const options = {extraOptions: 'com_maxfps 333\ncg_fov 80'};
   const start = to => new Promise(done => {
-    choices.launch(to, options, 'cod2x', null, undefined, undefined, done);
-    setTimeout(done, 20);
+    choices.launch(to, options, 'cod2x', null, undefined, undefined, {started: () => done('started'), failed: done});
   });
-  await start(address);
+  assert.equal(await start(address), 'started');
   assert.equal(launched.pop()[1].extraOptions, options.extraOptions);
   choices.set({address, label: null, begin: async () => ({id: 'ticket', settings: ['com_maxFPS']})});
   await start(address);
-  const [to, given, , , , , id] = launched.pop();
+  const [to, given, , , , , , id] = launched.pop();
   assert.deepEqual([to, given.extraOptions, id], [address, 'cg_fov 80', 'ticket']);
   await start('203.0.113.42:28960');
-  assert.equal(launched.pop()[6], undefined);
+  assert.equal(launched.pop()[7], undefined);
   choices.set({address, label: null, begin: async () => { throw Error('Gone.'); }});
   assert.equal(await start(address), 'Gone.');
   assert.equal(launched.length, 0);

@@ -1,0 +1,282 @@
+"""The site's server script against a made-up server in a temporary folder. Nothing is installed or contacted."""
+import io
+import json
+from contextlib import redirect_stdout
+from pathlib import Path
+import re
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
+import site_server as site
+
+HOST = 'play.example.org'
+# The script takes public addresses only, so no documentation address passes. Nothing here is contacted.
+VALUES = {'host': HOST, 'address': '1.1.1.1', 'python': sys.executable}
+FIRST, SECOND = 'a' * 40, 'b' * 40
+MAIN = '# The owner\'s notes\n{\n\temail someone@example.org\n}\n\nimport sites-enabled/*\n'
+OTHER = 'other.example.org {\n\trespond "still here"\n}\n'
+
+
+class FakeServer(site.Server):
+    """A server whose services, firewall and web server are lists in memory."""
+
+    def __init__(self, values, dry, root, world):
+        super().__init__(values, dry, root)
+        self.world = world
+
+    def adapt(self):
+        """What matters of Caddy's reading: one route for each site, and the logs."""
+        main = self.read('/etc/caddy/Caddyfile')
+        hosts, logs = {}, {}
+        for path in sorted(self.path('/etc/caddy/sites-enabled').glob('*')):
+            text = path.read_text()
+            hosts[text[:text.index(' {')].split('\n')[-1]] = text
+        if self.log_line() in main.split('\n'):
+            assert 'log default' in self.read(self.log_file())
+            logs = {'default': {'exclude': ['http.handlers.reverse_proxy', 'http.log.error.cod2_web']},
+                    'cod2-web-proxy': {'encoder': {'format': 'filter'}}, 'cod2_web': {'writer': {'output': 'discard'}}}
+        routes = [{'match': [{'host': [host]}], 'handle': [{'text': text}]} for host, text in hosts.items()]
+        if self.world.get('interferes') and HOST in hosts:
+            routes[0]['handle'] = []
+        return {'logging': {'logs': logs}, 'apps': {'http': {'servers': {'srv0': {
+            'listen': [':443'], 'routes': routes, 'logs': {'logger_names': {HOST: ['cod2_web']}, 'skip_hosts': ['x']}}}}}}
+
+    def run(self, *command, check=True):
+        self.world['commands'].append(command)
+        name, action = command[0], command[1]
+        if name == 'caddy' and action == 'adapt':
+            return json.dumps(self.adapt())
+        if name == 'caddy' and self.world.get('invalid') and self.read(self.site_file()):
+            raise site.Stop('caddy validate failed: line 7')
+        if name == 'systemctl' and action == 'reload':
+            self.world['loaded'] = self.saved()
+        if name == 'systemctl' and action == 'enable':
+            self.world['running'].add(command[3])
+        if name == 'systemctl' and action == 'disable':
+            self.world['running'].discard(command[3])
+        if name == 'systemctl' and action in ('is-active', 'is-enabled'):
+            on = command[2] in self.world['running']
+            return {'is-active': 'active', 'is-enabled': 'enabled'}[action] if on else 'inactive'
+        if name == 'ss' and command[1] == '-xH':
+            return ''.join(f'u_str ESTAB 0 0 /run/{service}/proxy/browser.sock 1 * 2\n' * count
+                           for service, count in self.world.get('players', {}).items())
+        if name == 'ss':
+            return 'UNCONN 0 0 0.0.0.0:%d 0.0.0.0:*\n' % self.world.get('port', 53)
+        if name == 'ufw' and action == 'status':
+            return 'Status: active'
+        if name == 'ufw':
+            self.world['open'] = command[1] == 'allow'
+        if name == 'journalctl':
+            return self.world.get('journal', '')
+        return ''
+
+    def answers(self, revision):
+        return site.service_name(revision) in self.world['running'] and not self.world.get('silent')
+
+
+class SiteServer(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name)
+        self.root = self.tmp / 'root'
+        (self.root / 'etc/caddy/sites-enabled').mkdir(parents=True)
+        (self.root / 'etc/systemd/system').mkdir(parents=True)
+        (self.root / 'etc/caddy/Caddyfile').write_text(MAIN)
+        (self.root / 'etc/caddy/sites-enabled/other').write_text(OTHER)
+        self.world = {'commands': [], 'running': set()}
+        for name, stand_in in ((('shutil', 'which'), lambda name: name), (('time', 'sleep'), lambda _: None),
+                               (('served',), lambda server, revision: iter(()))):
+            target = site if len(name) == 1 else getattr(site, name[0])
+            patcher = patch.object(target, name[-1], stand_in)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def prepare(self, revision, **values):
+        made = self.tmp / f'site-{revision[:4]}'
+        (made / 'stock').mkdir(parents=True)
+        (made / 'index.html').write_text('<script>home()</script>')
+        (made / 'stock/cod2.html').write_text('<script>game()</script>')
+        runtime = self.tmp / f'runtime-{revision[:4]}'
+        (runtime / 'aiohttp').mkdir(parents=True)
+        (runtime / 'aiohttp/__init__.py').write_text('')
+        given = self.tmp / 'values.json'
+        given.write_text(json.dumps({**VALUES, **values}))
+        out = self.tmp / f'out-{revision[:4]}'
+        with redirect_stdout(io.StringIO()):
+            site.prepare(SimpleNamespace(values=given, site=made, runtime=runtime, out=out, revision=revision))
+        return out
+
+    def do(self, command, folder, dry=False):
+        values, revision = site.package_values(folder)
+        server = FakeServer(values, dry, self.root, self.world)
+        said = io.StringIO()
+        with redirect_stdout(said):
+            try:
+                if command == 'install':
+                    site.install(server, folder, revision)
+                else:
+                    getattr(site, command)(server)
+            except BaseException:
+                server.undone()
+                raise
+        return said.getvalue()
+
+    def files(self):
+        return {path.relative_to(self.root).as_posix(): path.read_bytes()
+                for path in self.root.rglob('*') if path.is_file() and 'saved-' not in path.name}
+
+    def current(self):
+        return json.loads((self.root / 'var/lib/cod2-web/state.json').read_text())
+
+    def test_install_update_back_and_off(self):
+        before = self.files()
+        first = self.prepare(FIRST)
+        self.do('install', first)
+        self.assertIn('ok     the relay answers', self.do('check', first))
+        self.assertTrue(self.world['open'])
+        shown = (self.root / f'etc/caddy/sites-enabled/{HOST}').read_text()
+        self.assertIn(f'unix//run/{site.service_name(FIRST)}/proxy/browser.sock', shown)
+        second = self.prepare(SECOND)
+        self.world['players'] = {site.service_name(FIRST): 3}
+        self.do('install', second)
+        # Whoever plays stays on the first version, which can also come back.
+        self.assertEqual(self.world['running'], {site.service_name(FIRST), site.service_name(SECOND)})
+        self.assertEqual(self.current()['before'], FIRST)
+        self.do('back', second)
+        self.assertEqual((self.root / f'etc/caddy/sites-enabled/{HOST}').read_text(), shown)
+        self.assertEqual(self.current()['current'], FIRST)
+        self.do('off', second)
+        self.assertFalse(self.world['running'])
+        self.assertFalse(self.world['open'])
+        for name in ('etc/caddy/Caddyfile', 'etc/caddy/sites-enabled/other'):
+            self.assertEqual(self.files()[name], before[name])
+        self.assertIsNone(self.world['loaded'][f'/etc/caddy/sites-enabled/{HOST}'])
+        self.do('remove', second)
+        self.assertEqual(self.files(), before)
+
+    def test_a_version_nobody_uses_ends_and_a_used_one_goes_on(self):
+        third = 'c' * 40
+        for revision in (FIRST, SECOND):
+            self.do('install', self.prepare(revision))
+        self.world['players'] = {site.service_name(FIRST): 2}
+        self.assertIn('still has 2 connections', self.do('install', self.prepare(third)))
+        self.assertIn(site.service_name(FIRST), self.world['running'])
+        self.world['players'] = {}
+        self.do('install', self.prepare('d' * 40))
+        self.assertEqual(self.world['running'], {site.service_name(third), site.service_name('d' * 40)})
+
+    def test_a_dry_run_changes_nothing(self):
+        before, first = self.files(), self.prepare(FIRST)
+        said = self.do('install', first, dry=True)
+        self.assertEqual(self.files(), before)
+        self.assertFalse(self.world['running'])
+        self.assertFalse([command for command in self.world['commands'] if command[:2] in (
+            ('systemctl', 'reload'), ('systemctl', 'enable'), ('ufw', 'allow'))])
+        self.assertIn('would: start the relay', said)
+        self.do('install', first)
+        there = self.files()
+        for command in ('off', 'remove'):
+            self.do(command, first, dry=True)
+            self.assertEqual(self.files(), there)
+
+    def test_a_failed_step_undoes_the_ones_before(self):
+        before, first = self.files(), self.prepare(FIRST)
+        for fault, reason in (('silent', 'did not answer'), ('invalid', 'line 7'), ('interferes', 'Another site')):
+            self.world[fault] = True
+            with self.subTest(fault=fault), self.assertRaisesRegex(site.Stop, reason):
+                self.do('install', first)
+            self.world[fault] = False
+            self.assertEqual(self.files(), before, fault)
+            self.assertFalse(self.world['running'], fault)
+            self.assertFalse(self.world.get('open'), fault)
+        self.assertNotIn(HOST, json.dumps(self.world.get('loaded', {}).get(f'/etc/caddy/sites-enabled/{HOST}')))
+
+    def test_a_failed_update_leaves_the_running_version(self):
+        self.do('install', self.prepare(FIRST))
+        before = self.files()
+        self.world['invalid'] = True
+        second = self.prepare(SECOND)
+        with self.assertRaises(site.Stop):
+            # The settings of the first version pass, those of the second do not.
+            real = FakeServer.run
+
+            def run(server, *command, **options):
+                self.world['invalid'] = SECOND[:12] in (server.read(server.site_file()) or '')
+                return real(server, *command, **options)
+
+            with patch.object(FakeServer, 'run', run):
+                self.do('install', second)
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.world['running'], {site.service_name(FIRST)})
+
+    def test_it_stops_before_the_first_change(self):
+        first = self.prepare(FIRST)
+        main = self.root / 'etc/caddy/Caddyfile'
+        for text, reason in ((MAIN.replace('import sites-enabled/*', ''), 'does not read'),
+                             (MAIN.replace('email', 'log default {\n\t\tlevel WARN\n\t}\n\temail'), 'log settings')):
+            main.write_text(text)
+            with self.assertRaisesRegex(site.Stop, reason):
+                self.do('install', first)
+        main.write_text(MAIN)
+        self.world['port'] = 28965
+        with self.assertRaisesRegex(site.Stop, '28965'):
+            self.do('install', first)
+        self.assertFalse(self.world['running'])
+        (first / 'site/index.html').write_text('changed')
+        with self.assertRaisesRegex(site.Stop, 'differ from the prepared version'):
+            self.do('install', first)
+
+    def test_the_check_finds_a_visitor_in_the_messages(self):
+        first = self.prepare(FIRST)
+        self.do('install', first)
+        self.world['journal'] = json.dumps({'request': {'remote_ip': '192.0.2.77', 'host': HOST, 'uri': '/archive?url=x'}})
+        with self.assertRaisesRegex(site.Stop, 'wrong') as found:
+            self.do('check', first)
+        self.assertNotIn('192.0.2.77', str(found.exception))
+
+    def test_the_line_in_the_main_settings_comes_and_goes(self):
+        line = '\timport /etc/caddy/cod2-web-log.caddy'
+        for text in (MAIN, 'import sites-enabled/*\n', '{\n}\nimport sites-enabled/*\n', 'a.example.org {\n\tlog {\n\t}\n}\n'):
+            changed = site.with_log(text, line)
+            self.assertEqual(changed.count(line), 1)
+            self.assertIn(line, site.global_block(changed))
+            self.assertEqual(site.with_log(changed, line), changed)
+            self.assertEqual(site.without_log(changed, line), text)
+
+    def test_the_settings_say_what_the_relay_takes(self):
+        folder = self.prepare(FIRST, announce=['stock=master.example.org:20710'])
+        unit = (folder / 'server/relay.service').read_text()
+        command = re.search('^ExecStart=(.*)$', unit, re.M)[1].split()
+        options = {word for word in command if word.startswith('--')}
+        known = set(re.findall(r'add_argument\("(--[a-z0-9-]+)"', (folder / 'relay/game_relay.py').read_text()))
+        self.assertLessEqual(options, known)
+        for option in ('--any-server', '--server-downloads', '--forward-authorization', '--browser-matches', '--busy-at'):
+            self.assertIn(option, options)
+        self.assertIn('StandardError=null', unit)
+        caddy = (folder / 'server/site.caddy').read_text()
+        for route in ('/ping', '/servers', '/route', '/authorize', '/match', '/archive'):
+            self.assertRegex(caddy, rf'@relay path .*{route}\b')
+        self.assertIn('@notpages not path', caddy)
+        self.assertEqual(caddy.count('{'), caddy.count('}'))
+        # Every module the relay needs is there.
+        for name in site.RELAY_FILES:
+            for module in re.findall(r'^(?:import|from) ([a-z_]+)', (folder / 'relay' / name).read_text(), re.M):
+                if (Path(site.__file__).parent / f'{module}.py').is_file():
+                    self.assertIn(f'{module}.py', site.RELAY_FILES)
+
+    def test_wrong_values_are_refused(self):
+        for values in ({'address': '192.168.1.4'}, {'host': 'play'}, {'match_ports': '80-90'}, {'busy_at': 0},
+                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'unknown': 1}):
+            given = self.tmp / 'wrong.json'
+            given.write_text(json.dumps({**VALUES, **values}))
+            with self.subTest(values=values), self.assertRaises(ValueError):
+                site.values_from(given)
+
+
+if __name__ == '__main__':
+    unittest.main()

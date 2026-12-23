@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import {
   BugIcon, CheckIcon, CopyIcon, DownloadIcon, ExternalLinkIcon, FileTextIcon, FolderIcon, GlobeIcon, InfoIcon, LayersIcon, LightbulbIcon, LockIcon,
-  MonitorIcon, SettingsIcon, SlidersHorizontalIcon, XIcon,
+  MonitorIcon, SettingsIcon, SlidersHorizontalIcon, UsersIcon, XIcon,
 } from "lucide-react"
 import { useState } from "react"
 import type * as React from "react"
@@ -15,10 +15,12 @@ import { Banner, Group, Mark, Row, Section, Status } from "@/components/parts"
 import { Advanced } from "@/components/settings-advanced"
 import { GameData } from "@/components/settings-data"
 import { Privacy } from "@/components/settings-privacy"
+import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { reportWords } from "@/core/problem-report-words"
 import { copyText } from "@/lib/copy.ts"
 import { settingsPanes, type PaneName } from "@/lib/jump.ts"
 import { reportLines } from "@/lib/report.ts"
@@ -303,6 +305,13 @@ function Updates({ launcher }: { launcher: Launcher }) {
   )
 }
 
+const builtOn = [
+  { name: "opencod2", what: "The reconstructed engine this port is built on.", licence: "No licence" },
+  { name: "CoD2x", what: "The community patch multiplayer runs on. Rebuilt from how it behaves; none of its code ships.", licence: "" },
+  { name: "React and Base UI", what: "The parts these pages are built from.", licence: "MIT" },
+  { name: "Typefaces", what: "Big Shoulders Stencil and Courier Prime.", licence: "OFL-1.1" },
+]
+
 function About({ launcher }: { launcher: Launcher }) {
   const [copied, setCopied] = useState("")
   const [details] = useState(() => reportFacts(launcher))
@@ -328,6 +337,7 @@ function About({ launcher }: { launcher: Launcher }) {
               <CopyIcon aria-hidden />
               {copied || "Copy Version Info"}
             </Button>
+            <Button size="sm" aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "saveReport" })}><BugIcon aria-hidden />{reportWords.action}</Button>
           </span>
           <p className="t-sub m-0 max-w-130">Call of Duty 2 multiplayer, on every platform. Free and open source. You bring your own copy of the game.</p>
         </div>
@@ -345,8 +355,20 @@ function About({ launcher }: { launcher: Launcher }) {
         {link(newsPageAddress, <FileTextIcon aria-hidden />, "Release Notes")}
         {link("https://cod2unbound.com", <GlobeIcon aria-hidden />, "Website")}
         <Button size="md" aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "report" })}><BugIcon aria-hidden />Report a Problem…</Button>
+        <Button size="md" aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "acknowledgements" })}><UsersIcon aria-hidden />Acknowledgements</Button>
         {link(helpAddress, <LightbulbIcon aria-hidden />, "Help")}
       </div>
+      <Section title="Built on">
+        <Group>
+          {builtOn.map(({ name, what, licence }) => (
+            <div key={name} className="flex min-h-10.5 items-center gap-3.5 px-5 py-2.25">
+              <span className="w-42.5 shrink-0 text-sm font-semibold">{name}</span>
+              <span className="flex-1 text-control text-muted-foreground">{what}</span>
+              {licence && <Badge>{licence}</Badge>}
+            </div>
+          ))}
+        </Group>
+      </Section>
       <p className="t-help m-0 px-1.5">
         Call of Duty is a registered trademark of Activision Publishing, Inc. CoD2 Unbound is a community project and is not affiliated with or endorsed by
         Activision. No game content is included.

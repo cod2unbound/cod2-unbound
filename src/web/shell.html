@@ -302,6 +302,24 @@
       Module.importedConfig = null;
     }
 
+    // export-begin: app
+    // The launcher's record of this game: its log, how it ended, and a report when it crashed. The game never waits for
+    // it, and plays on without it.
+    function keepRecord() {
+      const early = [];
+      Module.gameWrote = line => { if (early.length < 5000) early.push(line); };
+      const mounted = new Promise(resolve => { Module.homeMounted = resolve; });
+      import(new URL('home-game-record.js', gameLaunch.home).href).then(() => {
+        const record = new CoD2GameRecord(gameLaunch.scope);
+        early.forEach(line => record.line(line));
+        Module.gameWrote = line => record.line(line);
+        Module.gameStopped = reason => record.stopped(reason, !!Module._cod2_set_local_identity);
+        Module.gameClosed = () => record.closed();
+        return mounted.then(() => record.open());
+      }).catch(() => { Module.gameWrote = null; });
+    }
+    // export-end
+
     let leavingFor;
     async function returnHome() {
       try {
@@ -310,6 +328,8 @@
             FS.syncfs(false, error => error ? reject(error) : resolve()));
         }
         finishConfigImport();
+        await Module.gameClosed?.();
+        globalThis.cod2HostedServer?.running(false);
         location.replace(leavingFor || gameLaunch.home);
       } catch {
         setMsg('Could not save your profile. Keep this tab open and try again.', true);
@@ -322,6 +342,8 @@
 
     var homeReady;
     let opfsHome;
+    // What the mounted installation holds, by path.
+    let installFiles = [];
 
     async function hasActiveProfile() {
       if (!opfsHome) {
@@ -337,6 +359,17 @@
         throw error;
       }
     }
+
+    // export-begin: codx
+    // CoD2x's own menus and icons, when the player has them: there for CoD2x, away for the original game. An
+    // installation with its own keeps those in charge.
+    async function placeCod2xFiles() {
+      if (!opfsHome) return;
+      try { await Cod2Fs.cod2xFiles.place(opfsHome, !!Module._cod2_set_local_identity && !Cod2Fs.cod2xFiles.isIn(installFiles)); }
+      // Without them the game still runs, with the plain menus.
+      catch (error) { console.warn('CoD2x menus and icons: ' + error.message); }
+    }
+    // export-end
 
     function setupHome() {
       if (!homeReady) homeReady = acquireHome().catch(error => {
@@ -357,6 +390,7 @@
           clearTimeout(notice);
           await mountHome();
           resolve();
+          Module.homeMounted?.();
           // The browser releases this lock when it destroys the document.
           await new Promise(() => {});
         }).catch(error => {
@@ -402,6 +436,7 @@
     // The game worker reads the selected files. Only the player home uses OPFS.
     async function mountDirect(files) {
       await setupHome();
+      installFiles = files;
       FS_BASEPATH = '/install';
       buildArgs();
       setMsg('Mounting ' + files.length + ' files (read-only, no copy)…');
@@ -413,6 +448,7 @@
     // MEMFS   -> stream each cached file from OPFS into MEMFS once.
     async function mountAssets(meta) {
       await setupHome();
+      installFiles = meta.files;
       if (isWasmfsBuild()) {
         FS_BASEPATH = '/install';
         buildArgs();
@@ -514,9 +550,11 @@
       if (failed) return;
       failed = true;
       globalThis.cod2HostPanel?.remove();
+      globalThis.cod2HostedServer?.failed();
       // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
       if (started && gameLaunch) {
         try { sessionStorage.setItem(gameLaunch.scope + 'stopped', '1'); } catch { /* Only the notice on Home is lost. */ }
+        Module.gameStopped?.(reason);
       }
       overlay.style.display = 'grid';
       showBar(false);
@@ -667,6 +705,9 @@
         }
         if (opfsHome && !await Cod2Fs.settleConnection(opfsHome, gameLaunch?.loadout) && gameLaunch?.loadout)
           throw Error('The loadout chosen for this server is gone. Join again from the launcher.');
+        // export-begin: codx
+        await placeCod2xFiles();
+        // export-end
         if (!await hasActiveProfile()) {
           for (const [name,value] of Object.entries(GameConfig.firstRun)) {
             if (!Module.importedConfig?.script.includes('seta ' + name + ' '))
@@ -677,6 +718,7 @@
         const binds = opfsHome && await Cod2Fs.advancedBinds(opfsHome);
         if (binds) GAME_ARGS.push('+exec', binds);
         if (gameLaunch) GAME_ARGS.push(...gameLaunch.args);
+        if (gameLaunch?.hosted) await prepareSavedServer();
         Module.prepareHosting?.();
         FS.chdir(FS_BASEPATH);
         try {
@@ -706,6 +748,17 @@
           startupError(error);
         }
       }
+    }
+
+    // A server the player saved in the launcher and started. It can be read once.
+    async function prepareSavedServer() {
+      const text = await new ServerPasswords().take(gameLaunch.hosted).catch(() => '');
+      const hosted = isWasmfsBuild() ? CoD2HostedServer.read(text, {scope:gameLaunch.scope, storage:Cod2Fs.hosted}) : null;
+      if (!hosted) throw Error('The server could not be read. Start it again in Servers › Hosting.');
+      if (!await hosted.claim()) throw Error('“' + hosted.server.name + '” already runs in another tab of this browser.');
+      hosted.mount(FS);
+      GAME_ARGS.push(...hosted.args);
+      globalThis.cod2HostedServer = hosted;
     }
 
     // ---- Buttons --------------------------------------------------------
@@ -816,6 +869,7 @@
           setMsg('Preparing multiplayer archives…');
           showBar(true);
           await setupHome();
+          installFiles = hosted.files;
           const diskBacked = isWasmfsBuild();
           if (diskBacked) {
             FS_BASEPATH = '/hosted';
@@ -951,12 +1005,15 @@
       let shared = false;
       try { shared = !!sessionStorage.getItem(note); sessionStorage.removeItem(note); }
       catch { /* Only the notice after a reload is lost. */ }
+      const reloaded = shared && gameLaunch.reloaded;
+      if (reloaded) CoD2HostedServer.told(gameLaunch.scope);
+      const savedServer = globalThis.cod2HostedServer;
       gameHost = new CoD2GameHost({
         transport, command:gameCommand, kickPlayer:(id, session) => Module._cod2_web_kick?.(id, session),
         // export-begin: codx
         edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
         // export-end
-        link:serverLink, notice:shared && gameLaunch.reloaded ? 'reloaded' : '',
+        link:serverLink, notice:reloaded ? 'reloaded' : '', start:savedServer ? {listed:!!savedServer.server.listed} : null,
         changed({phase}) {
           if (!leavingPage) {
             try { phase === 'open' ? sessionStorage.setItem(note, '1') : sessionStorage.removeItem(note); }
@@ -996,6 +1053,8 @@
     async function localServerState(running, startWorker) {
       localServerRunning = running;
       if (!hostedHostRelay) {
+        // A page that is being left ends its server too, and the launcher tells about that.
+        if (!leavingPage) globalThis.cod2HostedServer?.running(running);
         gameHost?.serverRunning(running);
         return;
       }
@@ -1102,6 +1161,7 @@
       // cache. Give the local relay its own deadline for this match only.
       if (event?.persisted) transport.workerHost?.leave();
       voiceInput.reset();
+      globalThis.cod2HostedServer?.save();
       stopBackgroundClock();
       transport.suspended = true;
       if (disconnectPending) return;
@@ -1623,8 +1683,8 @@
       onAbort: startupError,
       canvas: canvas,
       arguments: GAME_ARGS,
-      print: function (t) { console.log(t); },
-      printErr: function (t) { console.error(t); },
+      print: function (t) { console.log(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
+      printErr: function (t) { console.error(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
       onRuntimeInitialized: function () {
         const updateVisibility = () => {
           Module._Sys_WebSetPageHidden(document.hidden ? 1 : 0);
@@ -1687,6 +1747,9 @@
         verifiedFile('cod2.js', js), verifiedFile('cod2.wasm', wasm)
       ]);
       gameLaunch = GameLaunch.prepare();
+      // export-begin: app
+      if (gameLaunch) keepRecord();
+      // export-end
       // A second URL fetch for a pthread could straddle a site update.
       // All workers use the same verified script as the page.
       const source = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import type * as React from "react"
 
 import type { JoinChoices } from "@/lib/join-choice"
+import { loadPart } from "@/lib/load-part"
 import type { ServerClaims } from "@/lib/server-state"
 
 export interface ReadyProps {
@@ -21,7 +22,7 @@ export function ReadyDoor(props: ReadyProps) {
   useEffect(() => {
     if (opened) return
     let here = true
-    import("@/components/configs").then(({ openReady }) => openReady()).then(part => {
+    loadPart(() => import("@/components/configs")).then(({ openReady }) => openReady()).then(part => {
       opened = part
       if (here) setReady(true)
     }, () => undefined)

@@ -9,7 +9,8 @@ needs neither Node nor these packages: CMake copies `dist/` beside the game.
 Configs loads when it is opened: its own script, then `ConfigCatalog.json` and
 `ConfigRulesets.json` from `launcher/Resources`, the lists every launcher uses.
 The Library loads the same way. A worker, `home-recording-worker.js`, runs the
-reader of recordings (`tools/demofacts`).
+reader of recordings (`tools/demofacts`). The build makes `demofacts.js` and
+`demofacts.wasm` from it (`cmake/demofacts.cmake`).
 The build and `tools/web/pair_site.py` take every `home*` file that `dist/`
 holds. A new list also belongs in `assets.cmake` and in `HOME` in that script.
 
@@ -222,10 +223,37 @@ files, close the game and reopen the launcher to retry cleanup. Choosing
 **Keep all downloads** stops future cleanup. It cannot restore
 deleted files. Resumable partial transfers have a separate 512 MiB limit.
 
+## Logs, crash reports and usage data
+
+The game page loads `home-game-record.js` when the launcher started the game. A
+worker writes what the game says to `home/logs/game.log`, one file of at most
+4 MB that begins anew with each game, with keys, passwords and addresses
+blanked. A game that crashes leaves a short report beside it; five are kept.
+**Save Problem Report…** packs these with the settings into one file for the
+player to hand on. Nothing sends it.
+
+Sending needs a build made with these variables in its environment, as for the
+desktop launchers. They are checked by their form and never shown.
+
+| Variable | What it is |
+| --- | --- |
+| `COD2_SENTRY_DSN` | the project address for crash reports |
+| `COD2_POSTHOG_KEY` | the public key for usage data |
+| `COD2_USAGE_URL` | a stand-in on 127.0.0.1 in place of the usage service, for tests |
+
+Without them setup asks nothing, the switches in Settings › Privacy are off and
+say why, and nothing is sent. With them, nothing is sent before a yes. A no
+stops what is on its way and deletes what waits, in every tab. What can be
+recorded is a closed list in `src/lib/usage-events.ts`: a new event or a new
+value has to be added there, and in what See What's Sent… says
+(`src/lib/questions.ts`). `tests/browser/launcher_sending.mjs` checks both
+bodies field by field against a stand-in.
+
 ## First visit
 
 Open the root URL without a fragment to start setup: welcome, game files,
-CD key, name and config, ready. Escape closes it and opens Home. To revisit
+CD key, name and config, the two questions about crash reports and usage
+data in a build that can send them, ready. Escape closes it and opens Home. To revisit
 these steps, go to **Settings › Game Data › Set Up Again…**. Direct links to
 Home, Servers, Favorites and Recent open the requested page.
 
@@ -240,8 +268,11 @@ The CD key step checks a typed key against the game's own checksum, then
 stores it with the game page's encrypted key store (`player_key.js`) in this
 browser. The page shows only its last four characters afterwards; Settings ›
 Privacy can replace or forget it. Skip for Now leaves the key for the game to
-ask for. The next step takes an optional config and player name. Continue
-saves those choices. Skip for Now keeps the previously saved name and config.
+ask for. The next step takes the player's name, how the game opens, and an
+optional config: a text file, or a player profile found in the chosen game
+folder. It goes through the same review as an import in Configs, and becomes
+the loadout Main, in use, when setup ends. A folder without all sixteen game
+archives is refused before anything is copied.
 
 ## Starting the game
 

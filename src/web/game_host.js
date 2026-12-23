@@ -9,13 +9,15 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   static editions = ['stock'];
   static poll = 3000;
 
-  constructor({transport, command, kickPlayer, link, changed, edition = 'stock', notice = ''}) {
+  // `start` opens the first server by itself: the player asked for that in the launcher.
+  constructor({transport, command, kickPlayer, link, changed, edition = 'stock', notice = '', start = null}) {
     this.transport = transport;
     this.command = command;
     this.kickPlayer = kickPlayer;
     this.link = link;
     this.changed = changed;
     this.edition = edition;
+    this.start = start;
     this.run = 0;
     this.state = {...this.empty(), phase:'none', listing:false, available:false, notice};
   }
@@ -37,17 +39,27 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
       return;
     }
     if (this.state.phase !== 'none' || location.protocol !== 'https:') return;
-    const run = ++this.run;
-    let reply;
-    try {
-      reply = await fetch(new URL('/match', location.origin), {method:'HEAD', cache:'no-store', credentials:'omit',
-        redirect:'error', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(8000)});
-    } catch { return; }
-    if (run !== this.run || reply.status !== 204 || reply.headers.get('X-CoD2-Matches') !== '1') return;
+    const run = ++this.run, {start} = this;
+    this.start = null;
+    const lists = await this.askSite();
+    if (run !== this.run || (!lists && !start)) return;
     const available = CoD2GameHost.editions.includes(this.edition);
-    const listing = available && (reply.headers.get('X-CoD2-Listing') || '').split(',').includes(this.edition);
+    const listing = available && !!lists?.includes(this.edition);
     this.set({...this.empty(), phase:'closed', available, listing, edition:this.edition});
-    if (available) this.learnLock(run);
+    if (!available) return;
+    if (!lists) return this.set({problem:'offline', startFailed:true, wanted:start.listed});
+    await this.learnLock(run);
+    if (start && run === this.run) await this.open(start.listed, '', true);
+  }
+
+  // The editions this site can put on the public list, or null when it gives no addresses.
+  async askSite() {
+    try {
+      const reply = await fetch(new URL('/match', location.origin), {method:'HEAD', cache:'no-store', credentials:'omit',
+        redirect:'error', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(8000)});
+      if (reply.status !== 204 || reply.headers.get('X-CoD2-Matches') !== '1') return null;
+      return (reply.headers.get('X-CoD2-Listing') || '').split(',');
+    } catch { return null; }
   }
 
   // Whether players need a password already, before the match is opened.
@@ -62,11 +74,12 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   }
 
   empty() {
-    return {address:'', link:'', listed:false, locked:false, status:null, players:[], rotation:false, rotating:false, problem:'', notice:''};
+    return {address:'', link:'', listed:false, locked:false, status:null, players:[], rotation:false, rotating:false, problem:'', notice:'',
+      startFailed:false, wanted:false};
   }
 
   // An empty password leaves the server as it is.
-  async open(listed, password = '') {
+  async open(listed, password = '', start = false) {
     if (this.state.phase !== 'closed' || !this.state.available || !CoD2GameHost.passwordFits(password)) return;
     const run = ++this.run;
     this.set({...this.empty(), phase:'opening', listed:!!listed && this.state.listing, locked:this.state.locked || !!password});
@@ -81,7 +94,8 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
       this.refresh(run);
     } catch {
       if (run !== this.run) return;
-      this.set({...this.empty(), phase:'closed', locked:this.state.locked, problem:this.transport.roomProblem || 'offline'});
+      this.set({...this.empty(), phase:'closed', locked:this.state.locked, problem:this.transport.roomProblem || 'offline',
+        startFailed:start, wanted:!!listed});
     }
   }
 
@@ -120,7 +134,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 
   // The player has read the last notice.
   dismiss() {
-    if (this.state.notice) this.set({notice:''});
+    if (this.state.notice || this.state.startFailed) this.set({notice:'', startFailed:false});
   }
 
   nextMap() {
@@ -164,6 +178,124 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   }
 };
 
+/* A server that the player saved in the launcher and started here: its files and its settings for the game, its log,
+ * and a word for the launcher when it ends without being stopped. */
+globalThis.CoD2HostedServer ??= class CoD2HostedServer {
+  // The game reads it as its third place for files (fs_cdpath), apart from its own folder and the player's. A site
+  // that brings its own game files has them in /hosted.
+  static folder = '/server';
+  static config = 'unbound_server.cfg';
+  static lines = 2000;
+  static pause = 10000;
+
+  // What the launcher put into the encrypted store, or null.
+  static read(text, options) {
+    let server;
+    try { server = JSON.parse(text); } catch { return null; }
+    const folder = name => /^[A-Za-z0-9_-]{1,32}$/.test(name);
+    const good = server && /^[\w-]{1,64}$/.test(server.id) && typeof server.name === 'string' && typeof server.config === 'string' &&
+      (server.mod === '' || folder(server.mod)) && Array.isArray(server.secrets) && server.files &&
+      Object.entries(server.files).every(([path, stored]) => {
+        const [top, ...rest] = path.split('/');
+        return folder(top) && rest.length && rest.every(part => part && part !== '.' && part !== '..') && /^[0-9a-f-]{36}$/.test(stored);
+      });
+    return good ? new CoD2HostedServer(server, options) : null;
+  }
+
+  constructor(server, {scope, storage}) {
+    this.server = server;
+    this.scope = scope;
+    this.storage = storage;
+    this.log = [];
+  }
+
+  // One tab runs a server at a time, and the launcher in another tab sees which. False when another tab has it.
+  claim() {
+    return new Promise((resolve, reject) => {
+      navigator.locks.request('cod2-hosting:' + this.server.id, {ifAvailable:true}, lock => {
+        resolve(!!lock);
+        if (!lock) return;
+        this.claimed = true;
+        this.tell();
+        return new Promise(done => { this.release = done; });
+      }).then(() => this.tell(), reject);
+    });
+  }
+  // Another tab's launcher looks again when this changes.
+  tell() {
+    try { localStorage.setItem(this.scope + 'hosting-run', String(Date.now())); } catch { /* It looks again when it is shown. */ }
+  }
+
+  // The files stay where the browser keeps them. The settings hold a password, so they are only in memory.
+  mount(FS) {
+    const {folder, config} = CoD2HostedServer;
+    FS.mkdirTree(folder + '/main');
+    for (const [path, stored] of Object.entries(this.server.files)) {
+      const place = folder + '/' + path;
+      FS.mkdirTree(place.slice(0, place.lastIndexOf('/')));
+      FS.symlink('/opfs/' + this.storage.directory + '/' + stored, place);
+    }
+    // One byte for each letter, as the game reads them.
+    FS.writeFile(folder + '/main/' + config, Uint8Array.from(this.server.config, letter => {
+      const code = letter.charCodeAt(0);
+      return code < 256 ? code : 63;
+    }));
+  }
+  get args() {
+    const {folder, config} = CoD2HostedServer;
+    return ['+set', 'fs_cdpath', folder, ...(this.server.mod ? ['+set', 'fs_game', this.server.mod] : []), '+exec', config];
+  }
+
+  note(value) {
+    const key = this.scope + 'hosting-ended';
+    try { value ? sessionStorage.setItem(key, JSON.stringify({id:this.server.id, ...value})) : sessionStorage.removeItem(key); }
+    catch { /* Only the launcher's word about the end is lost. */ }
+  }
+  // This page has told the player already.
+  static told(scope) {
+    try {
+      const key = scope + 'hosting-ended';
+      if (!JSON.parse(sessionStorage.getItem(key))?.error) sessionStorage.removeItem(key);
+    } catch { /* As above. */ }
+  }
+
+  // The game started or ended its server. Whatever it starts afterwards is not this one.
+  running(on) {
+    if (this.over || on === !!this.ran) return;
+    if (on) {
+      this.ran = true;
+      // Taken back when the server is stopped. A reload can't do that.
+      this.note({});
+    } else this.end();
+  }
+  failed() {
+    if (this.over || !this.claimed) return;
+    this.end();
+    if (this.ran) this.note({error:true});
+  }
+  end() {
+    this.over = true;
+    this.note(null);
+    this.release?.();
+    this.save();
+  }
+
+  // The server's log for the player: without color codes, and never with a password in it.
+  add(line) {
+    if (this.over) return;
+    let text = String(line).replace(/\^[0-9]/g, '');
+    for (const secret of this.server.secrets) text = text.replaceAll(secret, '•••');
+    this.log.push(text);
+    if (this.log.length > CoD2HostedServer.lines) this.log.shift();
+    this.timer ??= setTimeout(() => this.save(), CoD2HostedServer.pause);
+  }
+  save() {
+    clearTimeout(this.timer);
+    this.timer = null;
+    if (this.log.length) this.storage.saveLog(this.server.id, this.log.join('\n') + '\n').catch(() => {});
+  }
+};
+
 /* The launcher's page `?host` over the game: a bar while the game's own menu is
  * open, a sheet above the whole page when the player asks for one, and a card
  * that says why a server the player was on is gone. */
@@ -186,7 +318,7 @@ globalThis.CoD2HostPanel ??= class CoD2HostPanel {
     const reloaded = state.phase === 'none' && state.notice === 'reloaded';
     if (state.phase === 'none' && !this.ended) this.wide = false;
     // An open sheet stays until the player closes it.
-    const visible = !!this.ended || (state.phase !== 'none' && (this.free() || this.wide)) || (reloaded && this.menu());
+    const visible = !!this.ended || (state.phase !== 'none' && (this.free() || this.wide || state.startFailed)) || (reloaded && this.menu());
     if (visible && !this.frame) this.load();
     if (!this.frame) return;
     this.frame.hidden = !visible;

@@ -6,6 +6,10 @@ import { useConfirm } from "@/components/confirm"
 import { Group, Row, Section } from "@/components/parts"
 import { RemoveAllSheet } from "@/components/remove-all"
 import { Button } from "@/components/ui/button"
+import { withoutColors } from "@/core/text"
+import { copyText } from "@/lib/copy.ts"
+import { lastLog, logEnd } from "@/lib/game-logs.ts"
+import { saveToComputer } from "@/lib/save-files.ts"
 import { useStore } from "@/lib/use-store"
 
 export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
@@ -27,6 +31,7 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
       <LaunchOptions launcher={launcher} />
       <Section title="Troubleshooting">
         <Group>
+          <Logs onProblem={setProblem} />
           <Row title="Settings of this page" detail="Returns everything in this window to how it started. Loadouts, recordings, screenshots and your CD key stay.">
             <Button variant="danger" onClick={reset}>Reset Settings…</Button>
           </Row>
@@ -53,6 +58,21 @@ export function Advanced({ launcher, onClose }: { launcher: Launcher; onClose: (
         />
       )}
     </>
+  )
+}
+
+function Logs({ onProblem }: { onProblem: (problem: string) => void }) {
+  const [copied, setCopied] = useState("")
+  const withLog = async (use: (log: File) => void | Promise<void>) => {
+    const log = await lastLog()
+    onProblem(log ? "" : "There’s no game log yet. Launch the game once, then try again.")
+    if (log) await use(log)
+  }
+  return (
+    <Row title="Logs" detail="What the game wrote the last time it ran, without passwords, keys and addresses.">
+      <Button onClick={() => withLog(log => saveToComputer(log, "CoD2 Unbound game log.txt"))}>Save to Computer…</Button>
+      <Button onClick={() => withLog(async log => setCopied(await copyText(withoutColors(await logEnd(log))) ? "Copied" : "Couldn’t Copy"))}>{copied || "Copy Last Game Log"}</Button>
+    </Row>
   )
 }
 

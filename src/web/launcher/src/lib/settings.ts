@@ -18,6 +18,8 @@ export interface PageSettings {
   usageData: Answer;
 }
 
+type Choices = {preferences: LaunchPreferences; page: PageSettings};
+
 interface SettingsEnvironment {
   GameLaunch: Pick<typeof GameLaunch, 'scope' | 'settings'>;
   GameConfig: Pick<typeof GameConfig, 'pending'>;
@@ -40,6 +42,8 @@ export class LauncherSettings {
   readonly key;
   readonly listeners = new Set<() => void>();
   problem = '';
+  /** Told of each change made on this page, with what was there before. */
+  saved: ((before: Choices, after: Choices) => void) | null = null;
   preferences: LaunchPreferences;
   page: PageSettings;
 
@@ -112,18 +116,6 @@ export class LauncherSettings {
 
   pending() { return this.env.GameConfig.pending(this.env.GameLaunch.scope); }
 
-  recordProfileReset() {
-    // Keep newer choices from another tab, including a replacement queued
-    // while the browser was removing the file.
-    const current = this.read();
-    const page = fields(current.page);
-    if (!current.pending) page.configName = '';
-    this.env.localStorage.setItem(this.key, JSON.stringify({...current, page, previousConfigName: undefined}));
-    this.page = this.pageSettings(page);
-    this.preferences = this.launchSettings(current);
-    this.emit();
-  }
-
   cancelImport() {
     const current = this.read();
     if (!current.pending) return;
@@ -150,8 +142,10 @@ export class LauncherSettings {
       previousConfigName = current.pending ? current.previousConfigName : this.pageSettings(current.page).configName;
     }
     this.env.localStorage.setItem(this.key, JSON.stringify({...next, page, pending: config?.script, previousConfigName}));
+    const before = {preferences: this.preferences, page: this.page};
     this.preferences = next;
     this.page = this.pageSettings(page);
+    this.saved?.(before, {preferences: this.preferences, page: this.page});
     this.emit();
   }
 

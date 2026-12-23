@@ -2,12 +2,13 @@ import { BugIcon, InfoIcon, KeyboardIcon } from "lucide-react"
 import { useState } from "react"
 
 import type { Launcher } from "@/app-state"
-import { Banner, Group, Mark } from "@/components/parts"
+import { Banner, Group, Mark, Row } from "@/components/parts"
 import { KeyCap, Sheet, SheetButton } from "@/components/sheet"
+import { reportWords } from "@/core/problem-report-words"
 import { copyText } from "@/lib/copy.ts"
 import type { NewsItem } from "@/lib/news.ts"
 import { hasPage, pageLabels } from "@/lib/pages.ts"
-import { browserName, graphicsName, issueAddress, reportLines, systemName, type ReportFacts } from "@/lib/report.ts"
+import { browserName, displaySize, graphicsName, issueAddress, reportLines, systemName, type ReportFacts } from "@/lib/report.ts"
 import { isMac, shortcutRows } from "@/lib/shortcuts.ts"
 import { newsPageAddress, openSite } from "@/lib/sites.ts"
 import { useStore } from "@/lib/use-store"
@@ -85,6 +86,7 @@ export function NewsSheet({ launcher, onClose }: { launcher: Launcher; onClose: 
 }
 
 export function reportFacts({ paired, edition, settings }: Launcher): ReportFacts {
+  const { width, height } = displaySize(window)
   return {
     version: document.body.dataset.version ?? "",
     editions: paired ? ["CoD2x 1.4.6.8", "Original 1.3"] : [edition === "CoD2x" ? "CoD2x 1.4.6.8" : "Original 1.3"],
@@ -92,6 +94,7 @@ export function reportFacts({ paired, edition, settings }: Launcher): ReportFact
     system: systemName(navigator),
     graphics: graphicsName(settings.preferences.renderer),
     window: `${innerWidth} × ${innerHeight}`,
+    display: `${width} × ${height}`,
   }
 }
 
@@ -117,6 +120,11 @@ export function ReportSheet({ launcher, onClose }: { launcher: Launcher; onClose
       <div className="flex flex-col rounded-well border border-input bg-muted px-3.5 py-3 font-mono text-xs leading-relaxed text-muted-foreground">
         {lines.map(line => <span key={line}>{line}</span>)}
       </div>
+      <Group inGlass>
+        <Row tight title="Add the logs" detail="Save a problem report first: one file with the logs, names and passwords blanked. Drop it into the issue yourself.">
+          <SheetButton size="default" aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "saveReport" })}>{reportWords.action}</SheetButton>
+        </Row>
+      </Group>
       <span className="t-help ps-1.5">Never includes your CD key or your name.</span>
     </Sheet>
   )

@@ -49,19 +49,23 @@ export class JoinChoices {
     for (const listener of this.#listeners) listener()
   }
 
-  /** Starts the game. A choice for this server is made to stand first; `failed` hears why it couldn't. */
+  /** Starts the game. A choice for this server is made to stand first. */
   launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password: string | undefined,
-    recording: WatchedRecording | undefined, failed: (reason: string) => void): void {
+    recording: WatchedRecording | undefined, told: { started: () => void; failed: (reason: string) => void }): void {
     const { choice } = this.state
     const begin = choice?.address === address ? choice?.begin : null
-    if (!begin) return this.#env.GameLaunch.launch(address, options, folder, relay, password, recording)
+    if (!begin) {
+      this.#env.GameLaunch.launch(address, options, folder, relay, password, recording)
+      return told.started()
+    }
     this.starting = true
     // A game whose tab was closed can have left the choice of another join behind.
     settleJoin(this.#env).then(begin).then(({ id, settings }) => {
-      this.#env.GameLaunch.launch(address, this.#without(options, settings), folder, relay, password, recording, id)
+      this.#env.GameLaunch.launch(address, this.#without(options, settings), folder, relay, password, recording, undefined, id)
+      told.started()
     }).catch((error: unknown) => {
       this.starting = false
-      failed(error instanceof Error ? error.message : "Couldn’t start the game with this choice. Try again.")
+      told.failed(error instanceof Error ? error.message : "Couldn’t start the game with this choice. Try again.")
     })
   }
 

@@ -395,12 +395,14 @@ function Chip({ icon: Icon, children }: { icon: LucideIcon; children: React.Reac
 }
 
 /** The review itself. It needs no more of the page around it than the importer, so Setup can show it too. */
-export function ReviewSheet({ importer, configs, catalog, review, onDone }: {
+/** `onKeep` is for Setup, which writes the import itself when it ends: the sheet then only keeps what is ticked. */
+export function ReviewSheet({ importer, configs, catalog, review, onDone, onKeep }: {
   importer: Importer
   configs: Configs
   catalog: ConfigCatalog
   review: ImportReview
-  onDone: (id: string) => void
+  onDone?: (id: string) => void
+  onKeep?: () => void
 }) {
   const { loadouts, running } = useStore(configs)
   const confirm = useConfirm()
@@ -409,18 +411,20 @@ export function ReviewSheet({ importer, configs, catalog, review, onDone }: {
   const ready = phase === "ready" || phase === "applying"
   const everything = mode === "everything"
   const chosen = items.filter(({ selected }) => selected).length
-  const blocked = running ? "Configs are read-only while Call of Duty 2 is running." : chosen === 0 ? "Tick at least one change to import." : null
+  const blocked = running ? "Configs are read-only while Call of Duty 2 is running." : chosen === 0 && !onKeep ? "Tick at least one change to import." : null
   const targets = loadouts.filter(loadout => loadout.problem === null).map(({ id, displayName }) => ({ value: `loadout:${id}`, label: displayName }))
 
   const apply = async () => {
     const question = confirmWords(items, everything, { name: into?.name ?? name, isNew: into === null })
     if (question && !await confirm({ ...question, action: "Import" })) return
+    if (onKeep) return onKeep()
     const id = await importer.apply()
-    if (id !== null) onDone(id)
+    if (id !== null) onDone?.(id)
   }
+  const close = onKeep ? () => void apply() : () => importer.close()
 
   return (
-    <Dialog open onOpenChange={open => { if (!open && phase !== "applying") importer.close() }}>
+    <Dialog open onOpenChange={open => { if (!open && phase !== "applying") close() }}>
       <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "review-sheet w-250 translate-y-0 sm:max-w-dialog")}>
         <header className={cn(sheetHead, "shrink-0 max-lg:flex-wrap")}>
           <span aria-hidden className={sheetSymbol}><DownloadIcon /></span>
@@ -439,7 +443,7 @@ export function ReviewSheet({ importer, configs, catalog, review, onDone }: {
             <span aria-hidden className="t-sub">Into</span>
             <PopUp
               label="Import into"
-              disabled={phase !== "ready" || running}
+              disabled={phase !== "ready" || running || onKeep !== undefined}
               value={into ? `loadout:${into.id}` : newLoadout}
               options={[{ value: newLoadout, label: `New loadout “${name}”` }, ...targets]}
               onPick={value => void importer.into(value === newLoadout ? null : value.slice("loadout:".length))}
@@ -474,10 +478,10 @@ export function ReviewSheet({ importer, configs, catalog, review, onDone }: {
         </div>
         <footer className="flex shrink-0 items-center gap-2">
           <span role="status" className="t-help me-auto">
-            {ready && (blocked ?? (into ? `This changes ${into.name} itself. A snapshot is saved first, so you can undo it from History.` : "Nothing applies until you confirm. You can undo it from History."))}
+            {ready && (blocked ?? (into ? `This changes ${into.name} itself. A snapshot is saved first, so you can undo it from History.` : onKeep ? "Nothing is written until setup ends." : "Nothing applies until you confirm. You can undo it from History."))}
           </span>
-          <SheetButton disabled={phase === "applying"} onClick={() => importer.close()}>{phase === "failed" ? "Close" : "Cancel"}</SheetButton>
-          {ready && <SheetButton variant="prominent" className="tabular-nums" disabled={blocked !== null || phase === "applying"} onClick={() => void apply()}>{phase === "applying" ? "Importing…" : applyWords(items, everything)}</SheetButton>}
+          {!onKeep && <SheetButton disabled={phase === "applying"} onClick={close}>{phase === "failed" ? "Close" : "Cancel"}</SheetButton>}
+          {ready && <SheetButton variant="prominent" className="tabular-nums" disabled={blocked !== null || phase === "applying"} onClick={() => void apply()}>{phase === "applying" ? "Importing…" : onKeep ? "Done" : applyWords(items, everything)}</SheetButton>}
         </footer>
       </DialogContent>
     </Dialog>

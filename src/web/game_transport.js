@@ -110,6 +110,10 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     }
     // A server that is slow to answer can still answer the game itself.
     if (['listed', 'answered', 'silent', 'busy'].includes(reply.result)) return;
+    if (reply.result === 'full') {
+      if (refused) return;
+      throw Error('All places for players on this site are taken right now. Try again in a few minutes.');
+    }
     const reason = reply.result === 'port' ? 'port' : 'address';
     if (refused) {
       // Never interrupt a running attempt unless the relay refuses it.

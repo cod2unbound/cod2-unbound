@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {BrowserStorage} from './launcher_hosting_storage.mjs';
 
 // Servers > Hosting in the browser launcher: what is kept of a server, and where.
 const root = new URL('../../', import.meta.url);
 const {Hosting, hostEngines, nameLength, passwordFits} = await import(new URL('src/web/launcher/src/lib/hosting.ts', root));
 const key = 'cod2:/:hosting', secret = 'mapletree7';
-const settle = async () => { for (let turn = 0; turn < 5; turn++) await new Promise(done => setImmediate(done)); };
+const settle = async () => { for (let turn = 0; turn < 12; turn++) await new Promise(done => setImmediate(done)); };
 
 /* One browser: its plain storage and its encrypted store, for as many tabs as a test opens. */
 function browser({plain = new Map(), kept = new Map()} = {}) {
@@ -22,15 +23,20 @@ function browser({plain = new Map(), kept = new Map()} = {}) {
     async save(id, value) { calls.save++; await wait('save'); if (broken.save) throw Error('blocked'); kept.set(id, structuredClone(value)); }
     async forget(id) { if (broken.forget) throw Error('blocked'); kept.delete(id); }
   }
+  const storage = new BrowserStorage(), handed = new Map(), session = new Map();
+  class ServerPasswords { async hand(text) { handed.set('start', text); return 'start'; } }
+  const site = {answer: () => new Response(null, {status: 204, headers: {'X-CoD2-Matches': '1'}}), asked: []};
+  const fetch = async (url, options) => { site.asked.push([String(url), options.method ?? 'GET']); return site.answer(String(url), options); };
+  const sessionStorage = {getItem: name => session.get(name) ?? null, removeItem: name => session.delete(name)};
   const tab = (options = {}) => {
-    const notices = [], location = {hash: '#hosting'};
+    const notices = [], location = {hash: '#hosting', href: 'https://game.example/index.html#hosting'};
     const hosting = new Hosting({
-      env: {GameLaunch: {scope: 'cod2:/:'}, HostedPasswords, localStorage, location},
+      env: {GameLaunch: {scope: 'cod2:/:'}, HostedPasswords, ServerPasswords, localStorage, sessionStorage, location, fetch, ...storage.tab()},
       notify: message => notices.push(message), ...options,
     });
     return {hosting, notices, location};
   };
-  return {plain, kept, calls, broken, held, tab, list: () => JSON.parse(plain.get(key) ?? '[]')};
+  return {plain, kept, calls, broken, held, storage, handed, session, site, tab, started: () => JSON.parse(handed.get('start')).config, list: () => JSON.parse(plain.get(key) ?? '[]')};
 }
 /* A saved server, with its passwords kept. */
 async function saved(where, patch = {}, options) {
@@ -158,7 +164,7 @@ test('a server that lost its password can’t start until it has one or is opene
   await settle();
   const [server] = hosting.state.servers;
   assert.equal(hosting.blocker(server), 'lost');
-  hosting.start();
+  await hosting.start();
   assert.equal(started.length, 0);
   const copy = hosting.duplicate(server.id);
   assert.equal(hosting.blocker(hosting.state.servers.find(one => one.id === copy)), 'lost');
@@ -169,8 +175,9 @@ test('a server that lost its password can’t start until it has one or is opene
   hosting.select(server.id);
   hosting.update(server.id, {joinPassword: ''});
   await settle();
-  hosting.start();
-  assert.equal(started[0].joinPassword, '');
+  await hosting.start();
+  assert.equal(started.length, 1);
+  assert(where.started().includes('set g_password ""\n'));
   assert.equal(where.list()[0].locked, false);
 });
 
@@ -180,8 +187,9 @@ test('a password this browser can’t keep is said, used here, and missed on the
   const started = [];
   const {hosting, notices} = await saved(where, {joinPassword: secret}, {play: server => started.push(server)});
   assert.match(notices.join(), /passwords couldn’t be saved/);
-  hosting.start();
-  assert.equal(started[0].joinPassword, secret);
+  await hosting.start();
+  assert.equal(started.length, 1);
+  assert(where.started().includes(`set g_password "${secret}"\n`));
   const later = where.tab().hosting;
   later.navigate();
   await settle();
@@ -203,18 +211,73 @@ test('an old password that stayed behind never comes back after a failed save', 
 });
 
 test('Start on a new server saves it and hands it over with its passwords', async () => {
-  const where = browser(), started = [], {hosting} = where.tab({play: server => started.push(server)});
+  const where = browser(), started = [], {hosting} = where.tab({play: name => started.push(name)});
   hosting.create();
-  hosting.update(hosting.state.draft.id, {name: '  ', joinPassword: secret, adminPassword: ''});
-  hosting.start();
-  assert.equal(started.length, 1);
-  assert.equal(started[0].joinPassword, secret);
-  assert.equal(started[0].name, 'My Server');
-  assert.deepEqual(Object.keys(started[0]).filter(field => field === 'locked' || field === 'saved'), []);
-  assert.equal(started[0].adminPassword.length, 16);
+  hosting.update(hosting.state.draft.id, {name: '  ', joinPassword: secret, adminPassword: '', reach: 'listed'});
+  const start = hosting.start();
+  assert.equal(hosting.phase(hosting.state.selection).at, 'starting');
+  await start;
+  assert.deepEqual(started, ['start']);
+  assert.deepEqual(where.site.asked, [['https://game.example/match', 'HEAD']]);
+  const {id, name, config, mod, listed, files, secrets} = JSON.parse(where.handed.get('start'));
+  assert.deepEqual([id, name, mod, listed, files, secrets], [hosting.state.selection, 'My Server', '', true, {}, [secret]]);
+  assert(config.includes(`set g_password "${secret}"\n`));
+  // Nobody needs it in this tab, so nobody can try it.
+  assert(config.includes('set rcon_password ""\n'));
+  assert.equal(hosting.state.servers[0].adminPassword.length, 16);
   assert.equal(hosting.state.draft, null);
-  assert.equal(hosting.state.selection, started[0].id);
   assert.equal(where.list().length, 1);
+  // The page is left at once: everything is kept by then.
+  assert.equal(where.kept.get(id).join, secret);
+  // The browser's Back button shows the page as it was left.
+  hosting.reload(null);
+  assert.equal(hosting.phase(id).at, 'stopped');
+});
+
+test('a site that gives no addresses starts nothing and says so', async () => {
+  const where = browser(), started = [], {hosting, id, notices} = await saved(where, {}, {play: name => started.push(name)});
+  for (const answer of [() => { throw TypeError('offline'); }, () => new Response(null, {status: 404}), () => new Response(null, {status: 204})]) {
+    where.site.answer = answer;
+    await hosting.start();
+    assert.deepEqual(hosting.phase(id), {at: 'failed', why: 'offline'});
+  }
+  assert.deepEqual([started.length, where.handed.size, notices.length], [0, 0, 0]);
+  const bare = await saved(browser());
+  await bare.hosting.start();
+  assert.equal(bare.hosting.phase(bare.id).at, 'stopped');
+  assert.match(bare.notices.join(), /can’t start a server/);
+});
+
+test('a server in another tab is seen, and its end too', async () => {
+  const where = browser(), {hosting, id} = await saved(where);
+  where.storage.held.add('cod2-hosting:' + id);
+  hosting.reload(key + '-run');
+  await settle();
+  assert.equal(hosting.phase(id).at, 'elsewhere');
+  assert.equal(hosting.blocker(hosting.current()), 'elsewhere');
+  where.storage.held.clear();
+  await hosting.followRuns();
+  assert.equal(hosting.phase(id).at, 'stopped');
+});
+
+test('how the last server ended is told once', async () => {
+  const where = browser(), {id} = await saved(where, {name: 'One'});
+  const {id: other} = await saved(where, {name: 'Two'});
+  for (const [note, phase, front] of [
+    [{id: other}, {at: 'reloaded'}, other], [{id: other, error: true}, {at: 'failed', why: 'error'}, other], [{id: 'gone'}, {at: 'stopped'}, id], [7, {at: 'stopped'}, id],
+  ]) {
+    where.session.set(key + '-ended', JSON.stringify(note));
+    const {hosting} = where.tab();
+    hosting.navigate();
+    assert.deepEqual([hosting.phase(other), hosting.state.selection], [phase, front]);
+    assert.equal(where.session.size, 0);
+  }
+  where.storage.values.set('hosted-log:' + id, 'Server: mp_toujane\n');
+  const {hosting, notices} = where.tab();
+  const log = await hosting.log(hosting.state.servers[0]);
+  assert.deepEqual([log.name, await log.data.text()], ['one-log.txt', 'Server: mp_toujane\n']);
+  assert.equal(await hosting.log(hosting.state.servers[1]), null);
+  assert.equal(notices.length, 1);
 });
 
 test('what keeps a server from starting', async () => {
@@ -230,7 +293,7 @@ test('what keeps a server from starting', async () => {
   hosting.state.contents[id] = [{kind: 'mod', name: 'Northwind', maps: [], gameTypes: []}];
   assert.equal(why({}), null);
   assert.equal(why({rules: 'zpam'}), 'zpam');
-  hosting.state.zpam = {at: 'ready', version: '3.36'};
+  hosting.state.zpam = {3: {at: 'ready', version: '3.36'}};
   assert.equal(why({}), null);
   assert.equal(why({engine: 'cod2x'}), 'edition');
   hosting.update(id, {engine: 'original'});
