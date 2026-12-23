@@ -2,6 +2,8 @@
 // field a set list of values, so nothing a player types, and no server, can be in one. The desktop launchers send the
 // same events under the same names; what a page doesn't have isn't here.
 
+import { renderScales } from "./render-scale.ts"
+
 const games = ["CoD2x", "Original 1.3"] as const
 const renderers = ["Direct3D 9", "DirectX 7"] as const
 const displayModes = ["full screen", "in the tab"] as const
@@ -54,6 +56,7 @@ const settingValues = {
   "Appearance": ["system", "light", "dark"],
   "Open the game": displayModes,
   "Graphics": renderers,
+  "Render scale": renderScales,
   "Refresh the server list when Servers opens": "switch",
   "Tell me when a newer version is ready": "switch",
   "Send crash reports to CoD2 Unbound": "switch",
@@ -61,7 +64,7 @@ const settingValues = {
   "Extra launch options": null,
   "CoD2x menus and icons": null,
   "CD key": null,
-} as const satisfies Readonly<Record<string, readonly string[] | "switch" | null>>
+} as const satisfies Readonly<Record<string, readonly (string | number)[] | "switch" | null>>
 
 type Vocabulary = typeof vocabulary
 export type UsageName = keyof Vocabulary
@@ -80,13 +83,14 @@ export type ErrorShown = UsageFields<"error shown">["kind"]
 export type JoinSource = NonNullable<UsageFields<"server joined">["how"]>
 export type ScreenName = UsageFields<"screen opened">["screen"]
 
-const has = (list: readonly string[], value: unknown): boolean => typeof value === "string" && list.includes(value)
+const has = (list: readonly (string | number)[], value: unknown): boolean =>
+  (typeof value === "string" || typeof value === "number") && list.includes(value)
 
 function fits(rule: unknown, value: unknown, fields: Readonly<Record<string, unknown>>): boolean {
   if (Array.isArray(rule)) return has(rule, value)
   if (rule instanceof RegExp) return typeof value === "string" && rule.test(value)
   if (rule === "count") return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-  const settings: Readonly<Record<string, readonly string[] | "switch" | null>> = settingValues
+  const settings: Readonly<Record<string, readonly (string | number)[] | "switch" | null>> = settingValues
   if (rule === "setting") return typeof value === "string" && Object.hasOwn(settings, value)
   const choices = typeof fields.setting === "string" && Object.hasOwn(settings, fields.setting) ? settings[fields.setting] : null
   return choices === "switch" ? typeof value === "boolean" : Array.isArray(choices) && has(choices, value)

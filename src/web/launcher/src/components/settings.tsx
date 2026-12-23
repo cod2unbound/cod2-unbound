@@ -15,6 +15,7 @@ import { Banner, Group, Mark, Row, Section, Status } from "@/components/parts"
 import { Advanced } from "@/components/settings-advanced"
 import { GameData } from "@/components/settings-data"
 import { Privacy } from "@/components/settings-privacy"
+import { PopUp } from "@/components/configs-parts"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -23,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { reportWords } from "@/core/problem-report-words"
 import { copyText } from "@/lib/copy.ts"
 import { settingsPanes, type PaneName } from "@/lib/jump.ts"
+import { renderScales, scaleName } from "@/lib/render-scale.ts"
 import { reportLines } from "@/lib/report.ts"
 import { helpAddress, newsPageAddress, releaseNotesAddress } from "@/lib/sites.ts"
 import { useStore } from "@/lib/use-store"
@@ -179,9 +181,9 @@ function General({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
 }
 
 /* The screen with the game on it: over all of it, or inside the page under the browser's own bar. */
-function ScreenPicture({ inTab }: { inTab: boolean }) {
+function ScreenPicture({ inTab, scale }: { inTab: boolean; scale: number }) {
   return (
-    <div className="flex w-75 shrink-0 flex-col items-center justify-center gap-3 rounded-panel border bg-card p-4.5" role="img" aria-label={`Preview: the game ${inTab ? "inside this page" : "fills the screen"}`}>
+    <div className="flex w-75 shrink-0 flex-col items-center justify-center gap-3 rounded-panel border bg-card p-4.5" role="img" aria-label={`Preview: the game ${inTab ? "inside this page" : "fills the screen"}${scale === 100 ? "" : `, with the 3D picture drawn at ${scale}%`}`}>
       <div className="relative h-42 w-60">
         <svg viewBox="0 0 240 168" aria-hidden className="block size-full">
           <rect x="6" y="6" width="228" height="134" rx="10" className="fill-none stroke-muted-foreground" strokeWidth="2" />
@@ -198,6 +200,7 @@ function ScreenPicture({ inTab }: { inTab: boolean }) {
         <span className={cn("absolute inset-x-2.75 flex h-31 flex-col items-center justify-center gap-1.25", inTab ? "inset-bs-5.5" : "inset-bs-2.75")}>
           <span className="stencil text-empty leading-none whitespace-nowrap text-brand">{inTab ? "In This Tab" : "Full Screen"}</span>
           <span className="text-caption text-muted-foreground">{inTab ? "inside the page" : "fills the screen"}</span>
+          {scale !== 100 && <span className="text-caption font-semibold text-brand">3D picture at {scale}%</span>}
         </span>
       </div>
       <span className="t-help text-center">The screen this window is on</span>
@@ -207,14 +210,14 @@ function ScreenPicture({ inTab }: { inTab: boolean }) {
 
 function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const { settings } = launcher
-  const { display, renderer } = useStore(settings, () => settings.preferences)
+  const { display, renderer, renderScale } = useStore(settings, () => settings.preferences)
   const { problem, save } = useSave(launcher)
   const inTab = display === "window"
   return (
     <>
       <div className="flex items-stretch gap-5 max-lg:flex-col max-lg:items-center">
-        <ScreenPicture inTab={inTab} />
-        <Section className="flex-1" foot="The game has no control for these two, so they are set here and apply to every loadout.">
+        <ScreenPicture inTab={inTab} scale={renderScale} />
+        <Section className="flex-1" foot="The game has no control for these three, so they are set here and apply to every loadout.">
           <Group>
             <Row
               title="Open the game"
@@ -237,6 +240,14 @@ function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
                 options={[{ value: "dx9", label: "Direct3D 9" }, { value: "dx7", label: "DirectX 7" }]}
               />
             </Row>
+            <Row title="Render scale" detail="Draws the 3D picture with fewer pixels, then scales it up to fit. The HUD, text and menus stay sharp. Meant for 4K and 5K displays.">
+              <PopUp
+                label="Render scale"
+                value={String(renderScale)}
+                options={renderScales.map(scale => ({ value: String(scale), label: scaleName(scale) }))}
+                onPick={value => save({ renderScale: Number(value) })}
+              />
+            </Row>
           </Group>
         </Section>
       </div>
@@ -249,7 +260,7 @@ function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
       {problem || (
         <div className="flex items-center justify-between gap-3">
           <span className="t-help flex items-center gap-1.5"><CheckIcon aria-hidden className="size-3.25" />Saved. Applies the next time the game starts.</span>
-          <Button disabled={!inTab && renderer !== "dx7"} onClick={() => save({ display: "fullscreen", renderer: "dx9" })}>Restore Defaults</Button>
+          <Button disabled={!inTab && renderer !== "dx7" && renderScale === 100} onClick={() => save({ display: "fullscreen", renderer: "dx9", renderScale: 100 })}>Restore Defaults</Button>
         </div>
       )}
     </>

@@ -59,6 +59,8 @@ export interface LaunchPreferences {
   name: string
   display: "" | "window" | "fullscreen"
   renderer: "" | "dx7" | "dx9"
+  /** How much of the display's size the 3D picture is drawn with, in percent: one of lib/render-scale.ts. */
+  renderScale: number
   preferExtended: boolean
   /** One "dvar value" per line, as typed in Settings › Advanced. */
   extraOptions: string

@@ -244,6 +244,9 @@ test('settings are named, and only a choice from a set list goes with them', () 
   assert.deepEqual(change({extraOptions: '+set rcon_password hunter2'}), [{setting: 'Extra launch options'}]);
   assert.deepEqual(change({renderer: 'dx7'}, {appearance: 'dark', crashReports: 'yes'}),
     [{setting: 'Graphics', value: 'DirectX 7'}, {setting: 'Appearance', value: 'dark'}, {setting: 'Send crash reports to CoD2 Unbound', value: true}]);
+  assert.deepEqual(change({renderScale: 67}), [{setting: 'Render scale', value: 67}]);
+  assert(isUsageEvent('setting changed', {setting: 'Render scale', value: 67}));
+  for (const value of [60, '67', true, null]) assert(!isUsageEvent('setting changed', {setting: 'Render scale', value}), String(value));
   for (const event of [...change({display: 'window', preferExtended: false, matchSummaries: false}, {autoRefresh: false, newerNotice: false})]) assert(isUsageEvent('setting changed', event), JSON.stringify(event));
   assert.equal(configsScreen('#configs/loadout/Sgt_Morrow/binds'), 'Configs › Binds');
   assert.equal(configsScreen('#configs/loadout/Sgt_Morrow'), 'Configs › Loadout settings');

@@ -1084,8 +1084,13 @@ static CompatProgram *ensure_program(enum SurfaceProgramKind kind)
 static GLuint scene_target, scene_color, scene_depth;
 static int scene_width, scene_height;
 static GLuint resolved_target, resolved_color;
-static int scene_samples;
+static int scene_samples, scene_rgba;
+/* Render scale: the scene's buffer is smaller than the canvas and holds the scene alone.
+ * Outside the scene the canvas itself is bound. */
+static int scene_scaled, scene_open;
+static int canvas_width, canvas_height;
 static GLuint scene_copy_framebuffer;
+static GLuint sky_depth, sky_framebuffer, depth_program; /* the scaled scene's depth as a texture */
 static GLuint filter_framebuffer;
 static GLint filter_previous_read, filter_previous_draw;
 static GLuint filter_texture, attached_depth;
@@ -1190,8 +1195,11 @@ int webgl2_set_float_z_texture(unsigned texture, int width, int height)
     return 1;
 }
 
-void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
+/* The scene's buffers, scene_width by scene_height. Smaller than the canvas, the scene
+ * always has a buffer of its own; else only for alpha or anti-aliasing. */
+static void set_scene(int requested, int full_width, int full_height, int width, int height, int scene_alpha)
 {
+    const int scaled = width > 0 && height > 0 && (width != full_width || height != full_height);
     webgl2_set_filter_texture(0);
     complete_count = 0;
     glDeleteRenderbuffers(1, &cookie_depth);
@@ -1220,8 +1228,15 @@ void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
         glDeleteRenderbuffers(1, &resolved_color);
         resolved_target = 0;
     }
-    scene_samples = 0;
-    if (width <= 0 || height <= 0 || (!scene_alpha && requested <= 1)) return;
+    if (sky_framebuffer) {
+        glDeleteFramebuffers(1, &sky_framebuffer);
+        glDeleteTextures(1, &sky_depth);
+        sky_framebuffer = sky_depth = 0;
+    }
+    scene_samples = scene_rgba = scene_scaled = scene_open = 0;
+    canvas_width = full_width;
+    canvas_height = full_height;
+    if (width <= 0 || height <= 0 || (!scene_alpha && !scaled && requested <= 1)) return;
 
     GLint alpha_bits;
     glGetIntegerv(GL_ALPHA_BITS, &alpha_bits);
@@ -1241,19 +1256,20 @@ void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
             return best;
         }, requested, color_format);
     }
-    if (!scene_alpha && !samples) return;
+    if (!scene_alpha && !scaled && !samples) return;
 
     /* WebGL requires a matching format and size for an MSAA resolve. Keep
-     * the DX9 resolve in RGBA until the final copy to the opaque canvas. */
-    if (scene_alpha && samples) {
+     * the DX9 resolve in RGBA until the final copy to the opaque canvas.
+     * A smaller scene is resolved first and stretched after. */
+    if ((scene_alpha || scaled) && samples) {
         glGenFramebuffers(1, &resolved_target);
         glBindFramebuffer(GL_FRAMEBUFFER, resolved_target);
         glGenRenderbuffers(1, &resolved_color);
         glBindRenderbuffer(GL_RENDERBUFFER, resolved_color);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height);
+        glRenderbufferStorage(GL_RENDERBUFFER, color_format, width, height);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, resolved_color);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            webgl2_set_samples(1, width, height, scene_alpha);
+            set_scene(1, full_width, full_height, width, height, scene_alpha);
             return;
         }
     }
@@ -1270,17 +1286,50 @@ void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         fprintf(stderr, "Could not allocate the scene framebuffer at %dx%d (%d samples).\n", width, height, samples);
-        webgl2_set_samples(1, width, height, samples && scene_alpha);
+        if (samples)
+            set_scene(1, full_width, full_height, width, height, scene_alpha);
+        else
+            set_scene(1, full_width, full_height, full_width, full_height, 0);
         return;
     }
     scene_samples = samples;
     scene_width = width;
     scene_height = height;
+    scene_rgba = color_format == GL_RGBA8;
+    scene_scaled = scaled;
+    if (scaled) glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+static int next_width, next_height;
+
+/* The next webgl2_set_samples makes the scene this size. */
+void webgl2_scale_scene(int width, int height)
+{
+    next_width = width;
+    next_height = height;
+}
+
+void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
+{
+    const int own = next_width > 0 && next_height > 0;
+    set_scene(requested, width, height, own ? next_width : width, own ? next_height : height, scene_alpha);
+    next_width = next_height = 0;
+}
+
+int webgl2_scene_scaled(void)
+{
+    return scene_scaled;
+}
+
+int webgl2_scene_is_open(void)
+{
+    return scene_open;
 }
 
 int webgl2_scene_has_alpha(void)
 {
     GLint bits = 0;
+    if (scene_scaled) return scene_rgba;
     glGetIntegerv(GL_ALPHA_BITS, &bits);
     return scene_target && bits >= 8;
 }
@@ -1296,9 +1345,165 @@ static GLuint resolved_scene(void)
     return resolved_target;
 }
 
+/* What is drawn from here on goes to this framebuffer. While one of the engine's
+ * textures is the target, it takes effect when that is left. */
+static void bind_frame(GLuint framebuffer)
+{
+    if (filter_texture) {
+        glBindFramebuffer(GL_FRAMEBUFFER, filter_framebuffer);
+        filter_previous_read = filter_previous_draw = framebuffer;
+    } else {
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    }
+}
+
+void webgl2_scene_begin(void)
+{
+    if (!scene_scaled || scene_open) return;
+    scene_open = 1;
+    bind_frame(scene_target);
+}
+
+/* Stretch the scene over the canvas. Its depth doesn't fit there, so what follows
+ * finds none in its way. */
+void webgl2_scene_end(void)
+{
+    if (!scene_open) return;
+    scene_open = 0;
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST), depth_mask;
+    GLint stencil_mask;
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &depth_mask);
+    glGetIntegerv(GL_STENCIL_WRITEMASK, &stencil_mask);
+    if (scissor) glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, resolved_scene());
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, canvas_width, canvas_height,
+                      GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    glDepthMask(GL_TRUE);
+    glStencilMask(0xffffffffu);
+    glClearBufferfi(GL_DEPTH_STENCIL, 0, 1.0f, 0);
+    glDepthMask(depth_mask);
+    glStencilMask((GLuint)stencil_mask);
+    bind_frame(0);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+}
+
+/* The smaller scene's depth, copied into a texture of its size: neither the scene's buffer nor
+ * its samples can be read by a shader. */
+static void copy_scene_depth(void)
+{
+    if (!sky_framebuffer) {
+        GLint texture;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+        glGenTextures(1, &sky_depth);
+        glBindTexture(GL_TEXTURE_2D, sky_depth);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_DEPTH24_STENCIL8, scene_width, scene_height);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glGenFramebuffers(1, &sky_framebuffer);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sky_framebuffer);
+        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, sky_depth, 0);
+    }
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, scene_target);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sky_framebuffer);
+    glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, scene_width, scene_height,
+                      GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+}
+
+static int prepare_depth_program(void)
+{
+    static const char *vertex =
+        "#version 300 es\n"
+        "void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
+        "gl_Position=vec4(p*2.0-1.0,0.0,1.0); }";
+    static const char *fragment =
+        "#version 300 es\nprecision highp float;\n"
+        "uniform highp sampler2D depth; uniform vec2 share;"
+        "void main(){ gl_FragDepth=texelFetch(depth,min(ivec2(gl_FragCoord.xy*share),"
+        "textureSize(depth,0)-1),0).r; }";
+    if (depth_program) return 1;
+    GLuint vs = glCreateShader(GL_VERTEX_SHADER), fs = glCreateShader(GL_FRAGMENT_SHADER);
+    GLint linked = 0;
+    glShaderSource(vs, 1, &vertex, NULL);
+    glShaderSource(fs, 1, &fragment, NULL);
+    glCompileShader(vs);
+    glCompileShader(fs);
+    depth_program = glCreateProgram();
+    glAttachShader(depth_program, vs);
+    glAttachShader(depth_program, fs);
+    glLinkProgram(depth_program);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    glGetProgramiv(depth_program, GL_LINK_STATUS, &linked);
+    if (linked) return 1;
+    glDeleteProgram(depth_program);
+    depth_program = 0;
+    return 0;
+}
+
+/* Once the scene is on the canvas: give the canvas the scene's depth too, for a pass that has
+ * to tell the sky from the world (CoD2x's film). Nothing to do when the scene was drawn at
+ * the canvas's size, with its depth. */
+void webgl2_scene_depth_to_canvas(void)
+{
+    static const GLenum caps[] = {GL_SCISSOR_TEST, GL_STENCIL_TEST, GL_BLEND, GL_CULL_FACE, GL_POLYGON_OFFSET_FILL};
+    GLboolean enabled[sizeof(caps) / sizeof(caps[0])], depth_test, depth_mask, color_mask[4];
+    GLint read, draw, program, active, texture, sampler, depth_func, viewport[4];
+    if (!scene_scaled || scene_open || !prepare_depth_program()) return;
+    for (unsigned i = 0; i < sizeof(caps) / sizeof(caps[0]); ++i) {
+        enabled[i] = glIsEnabled(caps[i]);
+        if (enabled[i]) glDisable(caps[i]);
+    }
+    depth_test = glIsEnabled(GL_DEPTH_TEST);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &depth_mask);
+    glGetBooleanv(GL_COLOR_WRITEMASK, color_mask);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    glGetIntegerv(GL_DEPTH_FUNC, &depth_func);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
+
+    copy_scene_depth();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glUseProgram(depth_program);
+    glBindTexture(GL_TEXTURE_2D, sky_depth);
+    glBindSampler(0, 0);
+    glUniform2f(glGetUniformLocation(depth_program, "share"), (float)scene_width / canvas_width,
+                (float)scene_height / canvas_height);
+    glViewport(0, 0, canvas_width, canvas_height);
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_ALWAYS);
+    glDepthMask(GL_TRUE);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindSampler(0, sampler);
+    glActiveTexture(active);
+    glUseProgram(program);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    glColorMask(color_mask[0], color_mask[1], color_mask[2], color_mask[3]);
+    glDepthMask(depth_mask);
+    glDepthFunc(depth_func);
+    if (!depth_test) glDisable(GL_DEPTH_TEST);
+    for (unsigned i = 0; i < sizeof(caps) / sizeof(caps[0]); ++i)
+        if (enabled[i]) glEnable(caps[i]);
+}
+
 void webgl2_resolve_for_present(void)
 {
     if (!scene_target) return;
+    if (scene_scaled) { /* the canvas has the picture already */
+        webgl2_scene_end();
+        return;
+    }
     GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
     if (scissor) glDisable(GL_SCISSOR_TEST);
     GLuint source = resolved_scene();
@@ -1314,7 +1519,7 @@ void webgl2_resolve_for_present(void)
 
 void webgl2_resume_after_present(void)
 {
-    if (scene_target) glBindFramebuffer(GL_FRAMEBUFFER, scene_target);
+    if (scene_target && !scene_scaled) glBindFramebuffer(GL_FRAMEBUFFER, scene_target);
 }
 
 /* StretchRect receives top-to-bottom D3D surfaces. A full GPU-to-GPU
@@ -1330,11 +1535,18 @@ int webgl2_copy_backbuffer(unsigned texture, int level, int rgba8,
     GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
     if (scissor) glDisable(GL_SCISSOR_TEST);
 
+    const int caster = cookie_depth && attached_depth == cookie_depth;
+    if (scene_scaled && scene_open && !caster) { /* the engine names the back buffer's size */
+        srcWidth = scene_width;
+        srcHeight = scene_height;
+    }
     /* Both blur passes copy the currently bound caster, even with MSAA. */
     GLuint source;
-    if (cookie_depth && attached_depth == cookie_depth) {
+    if (caster) {
         source = filter_framebuffer;
-    } else if (resolved_target && rgba8 && level == 0 &&
+    } else if (scene_scaled && !scene_open) {
+        source = 0;
+    } else if (resolved_target && scene_rgba && rgba8 && level == 0 &&
                srcWidth == scene_width && srcHeight == scene_height &&
                width == srcWidth && height == srcHeight) {
         /* DX9 MSAA and the full-size RGBA8 texture match. Resolve into it

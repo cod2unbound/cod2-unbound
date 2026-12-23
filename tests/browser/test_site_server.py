@@ -15,7 +15,7 @@ import site_server as site
 
 HOST = 'play.example.org'
 # The script takes public addresses only, so no documentation address passes. Nothing here is contacted.
-VALUES = {'host': HOST, 'address': '1.1.1.1', 'python': sys.executable}
+VALUES = {'host': HOST, 'address': '1.1.1.1', 'python': sys.executable, 'quiet_proxy_errors': True}
 FIRST, SECOND = 'a' * 40, 'b' * 40
 MAIN = '# The owner\'s notes\n{\n\temail someone@example.org\n}\n\nimport sites-enabled/*\n'
 OTHER = 'other.example.org {\n\trespond "still here"\n}\n'
@@ -48,9 +48,17 @@ class FakeServer(site.Server):
         if any('\tlog {' in text for host, text in hosts.items() if host != HOST) and not self.world.get('loses log'):
             logs['log0'] = {'writer': {'output': 'file'}, 'include': ['http.log.access.log0']}
             logs.setdefault('default', {}).setdefault('exclude', []).append('http.log.access.log0')
-        routes = [{'match': [{'host': [host]}], 'handle': [{'text': text}]} for host, text in hosts.items()]
+        routes, groups = [], 0
+        for host, text in sorted(hosts.items()):
+            # The handle blocks of one site exclude each other, so they share a group. Its number counts through all sites.
+            blocks = re.findall(r'^\thandle.*$', text, re.M)
+            inner = [{'group': f'group{groups}', 'handle': [{'text': block}]} for block in blocks]
+            groups += bool(blocks)
+            if self.world.get('splits') and HOST in hosts and host != HOST and inner:
+                inner[-1]['group'] = f'group{groups}'
+            routes.append({'match': [{'host': [host]}], 'handle': [{'text': text}, {'routes': inner}]})
         if self.world.get('interferes') and HOST in hosts:
-            routes[0]['handle'] = []
+            next(route for route in routes if route['match'] != [{'host': [HOST]}])['handle'] = []
         return {'logging': {'logs': logs}, 'apps': {'http': {'servers': {'srv0': {
             'listen': [':443'], 'routes': routes, 'logs': {'logger_names': {HOST: ['cod2_web']}, 'skip_hosts': ['x']}}}}}}
 
@@ -328,6 +336,23 @@ class SiteServer(unittest.TestCase):
             self.world[fault] = False
             self.assertEqual((self.files(), folder.exists()), (before, False))
 
+    def test_shifted_group_numbers_are_no_change_and_a_split_group_is_one(self):
+        first = self.prepare(FIRST)
+        folder, main = self.one_site(self.ONE_SITE.replace('\trespond "shop"\n', '\thandle /a {\n\t}\n\thandle /b {\n\t}\n\thandle {\n\t}\n'))
+        before, server = self.files(), FakeServer(site.package_values(first)[0], False, self.root, self.world)
+        self.assertIn('"group": "group0"', json.dumps(server.adapt()))
+        self.world['splits'] = True
+        with self.assertRaisesRegex(site.Stop, 'Another site'):
+            self.do('install', first)
+        self.assertEqual((self.files(), folder.exists()), (before, False))
+        self.world['splits'] = False
+        self.do('install', first)
+        shop = next(route for route in server.adapt()['apps']['http']['servers']['srv0']['routes']
+                    if route['match'] == [{'host': ['shop.example.org']}])
+        self.assertIn('"group": "group1"', json.dumps(shop))
+        self.do('remove', first)
+        self.assertEqual((self.files(), folder.exists()), (before, False))
+
     def test_another_sites_log_is_compared_too(self):
         first = self.prepare(FIRST)
         folder, main = self.one_site()
@@ -401,9 +426,17 @@ class SiteServer(unittest.TestCase):
                 if (Path(site.__file__).parent / f'{module}.py').is_file():
                     self.assertIn(f'{module}.py', site.RELAY_FILES)
 
+    def test_the_owners_choice_has_to_be_made(self):
+        given = self.tmp / 'values.json'
+        given.write_text(json.dumps({key: value for key, value in VALUES.items() if key != 'quiet_proxy_errors'}))
+        out = self.tmp / 'out'
+        with self.assertRaisesRegex(ValueError, '^quiet_proxy_errors: the owner of the server decides'):
+            site.prepare(SimpleNamespace(values=given, site=self.tmp, runtime=self.tmp, out=out, revision=FIRST))
+        self.assertFalse(out.exists())
+
     def test_wrong_values_are_refused(self):
         for values in ({'address': '192.168.1.4'}, {'host': 'play'}, {'match_ports': '80-90'}, {'busy_at': 0},
-                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'zpam': 'yes'}, {'unknown': 1}):
+                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'zpam': 'yes'}, {'quiet_proxy_errors': None}, {'unknown': 1}):
             given = self.tmp / 'wrong.json'
             given.write_text(json.dumps({**VALUES, **values}))
             with self.subTest(values=values), self.assertRaises(ValueError):

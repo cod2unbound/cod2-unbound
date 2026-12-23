@@ -72,10 +72,11 @@ and [request placeholders](https://caddyserver.com/docs/caddyfile/concepts#place
 ## Put the whole site on a server
 
 `site_server.py` makes every setting from one file of values and installs a
-version next to other sites. Two values have no default.
+version next to other sites. Three values have no default. The owner of the server
+decides the third, `quiet_proxy_errors`, because it also changes other sites' messages (see below).
 
 ```json
-{"host": "play.example.org", "address": "192.0.2.10", "match_ports": "28960-28971", "connections": 200}
+{"host": "play.example.org", "address": "192.0.2.10", "quiet_proxy_errors": true, "match_ports": "28960-28971", "connections": 200}
 ```
 
 ```sh

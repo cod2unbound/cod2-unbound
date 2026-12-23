@@ -29,7 +29,7 @@ export function Jump({ list, catalog, current, onPick, onClose }: {
   const chosen = useRef<HTMLDivElement>(null)
   const results = list.search(query)
   const option = (index: number) => `${id}-${index}`
-  useEffect(() => chosen.current?.scrollIntoView({ block: "nearest" }), [at])
+  useEffect(() => { void chosen.current?.scrollIntoView({ block: "nearest" }) }, [at])
 
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose() }}>

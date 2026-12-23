@@ -843,7 +843,7 @@ void RB_InitSceneViewport(void)
     be->sceneViewport.height = vc->height;
 }
 
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
 /* Render scale. The engine keeps the scene's viewport in display pixels. While the
  * target bound is one of the scene's own, made smaller than the display
  * (r_rendertarget.c: R_SceneWidth), the viewport is put onto it edge by edge, so that
@@ -886,7 +886,7 @@ Bool RB_GetViewport(GfxViewport *outViewport)
         outViewport->y = be->sceneViewport.y;
         outViewport->width = be->sceneViewport.width;
         outViewport->height = be->sceneViewport.height;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
         RB_SceneScaleViewport(outViewport);
 #endif
     }
@@ -1254,7 +1254,7 @@ void RB_UpdateViewportConstants(void)
         viewport.height = dxState.renderTargetHeight;
     } else {
         viewport = backEnd.sceneViewport;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
         RB_SceneScaleViewport(&viewport);
 #endif
     }
@@ -1715,7 +1715,7 @@ void RB_UpdateViewport(void)
         viewport.height = dxState.renderTargetHeight;
     } else {
         viewport = be->sceneViewport;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
         RB_SceneScaleViewport(&viewport);
 #endif
     }

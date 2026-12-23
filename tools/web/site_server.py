@@ -54,18 +54,20 @@ DEFAULTS = {
     'match_ports': '28960-28971', 'connections': 200, 'busy_at': 70, 'memory_mib': 512,
     # zPAM for players who join, and zPAM and CoD2x's menus and icons for the site's own pages.
     'zpam': True, 'release_files': True,
-    # Leave visitors out of the web server's messages about interrupted requests. It cannot do that for one site
-    # alone, so this is the owner's to decide: with it, other sites' messages of this kind lose the visitor too.
-    'quiet_proxy_errors': True,
 }
+# These depend on the server and on its owner, so nobody else chooses them.
+REQUIRED = ('host', 'address', 'quiet_proxy_errors')
 
 
 def values_from(path):
     given = json.loads(Path(path).read_text('utf-8'))
-    unknown = set(given) - set(DEFAULTS) - {'host', 'address'}
+    unknown = set(given) - set(DEFAULTS) - set(REQUIRED)
     if unknown:
         raise ValueError(f'Unknown values: {", ".join(sorted(unknown))}')
     values = {**DEFAULTS, **given}
+    if 'quiet_proxy_errors' not in values:
+        raise ValueError('quiet_proxy_errors: the owner of the server decides whether the web server\'s messages about '
+                         'interrupted requests leave out the visitor, for every site on it (true), or stay as they are (false)')
     if not re.fullmatch(r'[a-z0-9-]+(\.[a-z0-9-]+)+', values.get('host', '')):
         raise ValueError('host: the name of the site, such as play.example.org')
     ip = ipaddress.IPv4Address(values.get('address', ''))
@@ -604,10 +606,14 @@ class Server:
     def other_sites(self):
         """Caddy's own reading of everything that is not this site."""
         host = self.values['host']
+        # Caddy numbers the groups of routes through all sites, so this site shifts the numbers of the others.
+        # Counted again from the first one seen, they still say which routes share a group.
+        groups = {}
 
         def strip(value):
             if isinstance(value, dict):
-                kept = {key: strip(each) for key, each in value.items() if key not in (host, 'skip_hosts')}
+                kept = {key: groups.setdefault(each, len(groups)) if key == 'group' and 'handle' in value else strip(each)
+                        for key, each in value.items() if key not in (host, 'skip_hosts')}
                 if 'listen' in kept and not kept.get('routes'):
                     return {}  # A server that has nothing but this site.
                 return {key: each for key, each in kept.items() if each not in ({}, [])}

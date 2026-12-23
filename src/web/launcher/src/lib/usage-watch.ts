@@ -52,6 +52,7 @@ export function settingChanges(before: Choices, after: Choices): readonly UsageF
   compare(before.preferences.preferExtended, after.preferences.preferExtended, { setting: "Game version", value: gameNames(after.preferences.preferExtended) })
   compare(before.preferences.display, after.preferences.display, { setting: "Open the game", value: openedNames(after.preferences.display) })
   compare(before.preferences.renderer, after.preferences.renderer, { setting: "Graphics", value: graphicsName(after.preferences.renderer) })
+  compare(before.preferences.renderScale, after.preferences.renderScale, { setting: "Render scale", value: after.preferences.renderScale })
   compare(before.preferences.matchSummaries, after.preferences.matchSummaries, { setting: "Match summaries", value: after.preferences.matchSummaries })
   compare(before.preferences.extraOptions, after.preferences.extraOptions, { setting: "Extra launch options" })
   compare(before.page.appearance, after.page.appearance, { setting: "Appearance", value: after.page.appearance })

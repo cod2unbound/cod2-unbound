@@ -291,4 +291,3 @@ export function standing({ policy, rulesetIds, tuneFor }: ConfigCheckupReport, t
           : { title: "Nothing to suggest", text: `These settings already match every suggestion for ${play} play under these rules.` }
   return { status, more: broken + disagreeing + open + advised > 0, empty }
 }
-

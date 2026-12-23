@@ -4,16 +4,20 @@ import stencil from "../../../../../launcher/Resources/Fonts/OFL-BigShouldersSte
 import courier from "../../../../../launcher/Resources/Fonts/OFL-CourierPrime.txt?raw"
 import unbound from "../../../../../LICENSE?raw"
 import minimp3 from "../../../../../third_party/minimp3/LICENSE?raw"
+import standardSchema from "../../node_modules/.pnpm/node_modules/@standard-schema/utils/LICENSE?raw"
 import floating from "../../node_modules/.pnpm/node_modules/@floating-ui/core/LICENSE?raw"
 import clsx from "../../node_modules/.pnpm/node_modules/clsx/license?raw"
+import resolvers from "../../node_modules/@hookform/resolvers/LICENSE?raw"
 import baseUi from "../../node_modules/@base-ui/react/LICENSE?raw"
 import variance from "../../node_modules/class-variance-authority/LICENSE?raw"
 import cn from "../../node_modules/cn/LICENSE?raw"
 import lucide from "../../node_modules/lucide-react/LICENSE?raw"
 import react from "../../node_modules/react/LICENSE?raw"
+import hookForm from "../../node_modules/react-hook-form/LICENSE?raw"
 import shadcn from "../../node_modules/shadcn/LICENSE.md?raw"
 import tailwind from "../../node_modules/tailwindcss/LICENSE?raw"
 import animate from "../../node_modules/tw-animate-css/LICENSE?raw"
+import zod from "../../node_modules/zod/LICENSE?raw"
 import jpeg from "../licences/jpeg.txt?raw"
 import sdl from "../licences/sdl.txt?raw"
 import speex from "../licences/speex.txt?raw"
@@ -48,6 +52,9 @@ export const acknowledgements: readonly Acknowledgement[] = [
   { name: "cn", author: "shadcn", licence: "MIT", role: "Puts styles together.", text: cn },
   { name: "class-variance-authority", author: "Joe Bell", licence: "Apache-2.0", role: "Styles of the buttons.", text: variance },
   { name: "clsx", author: "Luke Edwards", licence: "MIT", role: "Puts styles together.", text: clsx },
+  { name: "React Hook Form", author: "Bill Luo and contributors", licence: "MIT", role: "The form of Report a Problem.", text: `${hookForm}\n\n${resolvers}` },
+  { name: "Zod", author: "Colin McDonnell", licence: "MIT", role: "Checks a report before it is sent.", text: zod },
+  { name: "Standard Schema", author: "Fabian Hiller", licence: "MIT", role: "Joins the form to its checks.", text: standardSchema },
   { name: "Tailwind CSS", author: "Tailwind Labs", licence: "MIT", role: "The styles of these pages.", text: tailwind },
   { name: "tw-animate-css", author: "Wombosvideo", licence: "MIT", role: "How things appear and go.", text: animate },
   { name: "Lucide", author: "Lucide contributors", licence: "ISC", role: "The symbols.", text: lucide },
