@@ -4,6 +4,7 @@
 @import "./tokens.css";
 /* Only the app supplies utilities. Documentation and previous bundles must not seed the next build. */
 @source "../**/*.{ts,tsx}";
+@source not "../core";
 @source "../../index.html";
 
 /*
