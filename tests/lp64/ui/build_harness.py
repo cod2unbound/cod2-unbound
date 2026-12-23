@@ -30,8 +30,9 @@ def function(name):
             if not depth:
                 return source[match.start():match.start() + token.end()] + '\n'
     raise ValueError(name)
-(out / 'listbox_production.h').write_text(function('Item_ListBox_HandleKey'))
-(out / 'listpaint_production.h').write_text(function('Item_List_Paint'))
+fits = function('Item_ListBox_Fits') if 'int Item_ListBox_Fits(' in source else ''
+(out / 'listbox_production.h').write_text(fits + function('Item_ListBox_HandleKey'))
+(out / 'listpaint_production.h').write_text((fits if 'Item_ListBox_Fits(' in function('Item_List_Paint') else '') + function('Item_List_Paint'))
 exe = out / 'listbox'
 subprocess.run([*flags, str(ROOT / 'tests/lp64/ui/listbox_test.c'), '-o', str(exe)], cwd=ROOT, check=True)
 subprocess.run([str(exe)], cwd=out, check=True)

@@ -4,7 +4,7 @@
 #include "bytematch.h"
 #include "PC/cgame_mp/cg_demo_bar.h"
 #if defined(COD2_CODX_147) && COD2_CODX_147
-#include "ui_cod2x_menu.h"
+#include "PC/ui_mp/ui_cod2x_menu.h"
 #endif
 
 #include <stdlib.h>

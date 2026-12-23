@@ -40,7 +40,9 @@ def function(source, name):
     raise ValueError(name)
 
 
-keys = function(active('src/PC/client_mp/cl_keys_mp.c'), 'CL_KeyEvent')
+key_source = active('src/PC/client_mp/cl_keys_mp.c')
+key_names = re.search(r'^enum \{[^}]*\bK_UPARROW\b[^}]*\};', key_source, re.M)[0]
+keys = function(key_source, 'CL_KeyEvent')
 start = keys.index('bypassUi = 0;')
 route = keys[start:keys.index('if (keyCatchers & 0x10)', start)]
 start = keys.index('if (repeated) {\n')
@@ -80,6 +82,7 @@ static void Menu_HandleKey(displayContextDef_t *dc,menuDef_t *m,int key,int down
 { (void)dc; assert(m == expectedMenu && key == 0xc8 && down); handled++; }
 static void route(int key) { int down = 1, keyCatchers = 8, bypassUi;
 ''' + route + '''gameplay++; }
+''' + key_names + '''
 static void again(int key, int repeated, clientActive_t *cl, int *passed) { int keyCatchers;
 ''' + repeats + '''
   *passed = 1; }
