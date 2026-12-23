@@ -33,6 +33,7 @@ enum ReadyParity {
             ("different replies", base, ["g_competitive"], text, [], .cod2x, 1, true),
             ("wait bind", base, [], text + "bind MOUSE5 \"+attack; wait; -attack\"\n", [], .cod2x, 2, true),
             ("dynamic bind", base, [], text + "bind MOUSE5 \"vstr script\"\n", [], .cod2x, 2, true),
+            ("the game's own Pause key", base, [], text + "bind PAUSE \"toggle cl_paused\"\n", [], .cod2x, 2, true),
             ("missing value", base, [], "seta com_maxfps 250\n", [], .cod2x, 2, true),
         ]
         for (name, fields) in [("no protocol", [:]), ("no competitive flag", ["protocol":"120", "fs_game":""]),

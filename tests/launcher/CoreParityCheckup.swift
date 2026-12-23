@@ -18,6 +18,8 @@ enum CheckupParity {
             ("stock rules", text, ["stock-1.3"], .balanced, .stock, [], [], false),
             ("unknown", text, ["pam"], .competitive, .cod2x, [], [], false),
             ("unresolved", text + "exec missing.cfg\n", ["public-cod2x"], .balanced, .cod2x, [], [], false),
+            ("the game's own Pause key", text + "bind PAUSE \"toggle cl_paused\"\n", ["public-cod2x"], .balanced, .cod2x, [], [], false),
+            ("a key that runs a variable", text + "bind PAUSE \"vstr script\"\n", ["public-cod2x"], .balanced, .cod2x, [], [], false),
             ("texture locked", text + "seta r_picmip_manual \"0\"\n", ["public-cod2x"], .bestLooking, .cod2x, ["R_PICMIP_MANUAL"], [], false),
             ("dismissed", text, ["public-cod2x"], .balanced, .cod2x, [], ["unfiltered-aim"], false),
         ]

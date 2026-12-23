@@ -129,7 +129,7 @@ struct ConfigScriptReview {
     init(profile: ConfigProfileRead, catalog: ConfigCatalog) {
         self.catalog = catalog
         let document = profile.document
-        review(document, managed: false, topLevel: true)
+        review(document, topLevel: true)
         var owned: ConfigChainEdit?
         if let definitions = profile.metadata.chainDefinitions {
             do {
@@ -148,19 +148,20 @@ struct ConfigScriptReview {
                owned.document.effectiveBindBytes(key: key) == binding {
                 // prepare already validated every step's single-byte encoding.
                 switch chain.behavior {
-                case .commands(let steps): for step in steps { review(ConfigDocument(data: Data(step.unicodeScalars.map { UInt8($0.value) }), dialect: document.dialect), managed: true) }
+                case .commands(let steps): for step in steps { review(ConfigDocument(data: Data(step.unicodeScalars.map { UInt8($0.value) }), dialect: document.dialect)) }
                 case .commandCycle(let states):
-                    for step in states.flatMap({ $0 }) { review(ConfigDocument(data: Data(step.unicodeScalars.map { UInt8($0.value) }), dialect: document.dialect), managed: true) }
+                    for step in states.flatMap({ $0 }) { review(ConfigDocument(data: Data(step.unicodeScalars.map { UInt8($0.value) }), dialect: document.dialect)) }
                 case .settingCycle(let name, _): changedSettings.insert(name.lowercased())
                 }
             } else {
-                review(ConfigDocument(data: binding, dialect: document.dialect), managed: false)
+                review(ConfigDocument(data: binding, dialect: document.dialect))
             }
         }
     }
-    private mutating func review(_ document: ConfigDocument, managed: Bool, topLevel: Bool = false) {
+    private mutating func review(_ document: ConfigDocument, topLevel: Bool = false) {
+        // On a key these change only the setting they name. The game itself puts "toggle cl_paused" on Pause.
         if !document.diagnostics.isEmpty || document.unresolvedCommands.contains(where: {
-            !managed || !["toggle", "togglep", "reset"].contains($0.tokens.first?.text.lowercased() ?? "")
+            topLevel || !["toggle", "togglep", "reset"].contains($0.tokens.first?.text.lowercased() ?? "")
         }) { unresolved = true }
         for command in document.commands {
             let argv = command.tokens.map(\.value)

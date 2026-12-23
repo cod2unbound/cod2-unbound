@@ -28,6 +28,9 @@ fixes for Mac and Windows.
 - Kick on a server you host works for every player. The list of players also
   says when they can join again: after 5 minutes, or at once in Original 1.3 on
   your own network.
+- Check-up judges your loadout again after you have played, and so does the
+  check before you join a server. Before, one of the game's own keys made both
+  give up.
 - A menu file with mistakes, from a mod or a server, no longer crashes the game.
 - When the game can't start or join, for example because no CD key is stored, a
   message says why. Before, the Windows game closed without a word, and the Mac
