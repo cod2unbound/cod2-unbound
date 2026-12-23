@@ -199,6 +199,8 @@ void Cod2x_Init(void)
         if (!Sys_Cod2xHwidRetry(code, error))
             exit(1);
     }
+#elif COD2_HOSTED
+    Cod2x_WebIdentity();
 #else
     if (!Cod2x_ReadMachineHwid(cod2x_hwid))
         Com_Printf("CoD2x: machine identity unavailable; CoD2x servers will reject this client.\n");
@@ -276,6 +278,9 @@ void Cod2x_PrepareConnect(void)
     /* A previous server may have used an internal cvar command. Always send
        this machine's identity and the implemented revision on a new connection. */
     Dvar_SetInt(cod2x_revision, COD2X_REVISION);
+#if COD2_HOSTED
+    Cod2x_WebIdentity();
+#endif
     Dvar_SetString(cod2x_identity, cod2x_hwid);
 }
 
