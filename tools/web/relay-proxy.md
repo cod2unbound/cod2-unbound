@@ -50,6 +50,10 @@ handle @multiplayer {
 With `--server-downloads`, add `/archive` to the paths. Its replies are files
 of any size, so leave response buffering and caching off for it.
 
+With `--release-files`, add `/release/*` too, on the site's own address. The
+relay then needs to reach `api.github.com`, `github.com` and GitHub's file hosts
+over HTTPS. A zPAM release can be close to 200 MB for each player who hosts with it.
+
 The relay expects exactly one IPv4 or IPv6 address on WebSocket upgrades.
 IPv4 and its IPv4-mapped IPv6 form count together. If another proxy sits in
 front of Caddy, the example counts that proxy. Verify the client address at
