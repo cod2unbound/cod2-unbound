@@ -19,7 +19,7 @@ const dvar_t *cg_hudDamageIconTime;
 void *imp_legacyHacks;
 static snapshot_t old_snapshot, new_snapshot;
 static int events, notifications, solid_lists, clones;
-static int snapshot_number, reads, interpolations;
+static int snapshot_number, reads, interpolations, number_checks;
 static snapshot_t incoming_snapshot;
 static jmp_buf process_error;
 static int expect_time_error, expect_initial, initializations, clears;
@@ -49,6 +49,14 @@ void I_strncpyz(char *dst, const char *src, int size)
 void CL_ResetSkeletonCache(int value) { assert(value == 0); }
 void CG_SetFrameInterpolation(void) { ++interpolations; }
 void CG_ExecuteNewServerCommands(int seq) { assert(seq == 42); }
+/* The numbers of a snapshot are checked before its events and its solid list are used: once,
+   or as the first snapshot and then again as the next one when the game starts over. */
+void CG_CheckSnapshotNumbers(snapshot_t *snap, qboolean first)
+{
+    assert(snap && snap->serverCommandSequence == 42 && first == (expect_initial && !number_checks));
+    assert(events == 0 && solid_lists == 0);
+    ++number_checks;
+}
 void CG_CheckOpenWaitingScriptMenu(void) {}
 void CG_BuildSolidList(void) { ++solid_lists; }
 void CG_ClearSolidList(void) { assert(expect_initial); ++clears; }
@@ -127,7 +135,7 @@ static void process_case(const char *which)
         memset(&old_snapshot, 0, sizeof(old_snapshot));
         memset(&new_snapshot, 0, sizeof(new_snapshot));
         memset(&incoming_snapshot, 0, sizeof(incoming_snapshot));
-        reads = interpolations = solid_lists = initializations = clears = 0;
+        reads = interpolations = solid_lists = initializations = clears = number_checks = 0;
         expect_initial = restart && !replace;
         imp_legacyHacks = &legacy_hacks_ptr;
         old_snapshot.serverTime = 900;
@@ -158,7 +166,7 @@ static void process_case(const char *which)
         assert(cg->snap == (transition_expected ? pending : &cg->activeSnapshots[0]));
         assert(cg->nextSnap == pending);
         assert(reads == incoming && cgs->processedSnapshotNum == snapshot_number);
-        assert(solid_lists == incoming);
+        assert(solid_lists == incoming && number_checks == incoming + expect_initial);
         assert(initializations == expect_initial && clears == expect_initial);
         assert(interpolations == 1 + incoming);
         assert(cg->bgs.latestSnapshotTime == 1200);
@@ -192,7 +200,7 @@ static void transition(const char *which)
     else assert(!strcmp(which, "transition-ordinary"));
     CG_SetNextSnap(&new_snapshot);
     assert(cg->nextSnap == &new_snapshot && cg->snap == &old_snapshot);
-    assert(solid_lists == 1);
+    assert(solid_lists == 1 && number_checks == 1);
     assert(events == expected && notifications == expected);
     assert(cg->attackerTime == (expected ? 1000 : 0));
     assert(cg->v_dmg_time == (expected ? 1500 : 0));

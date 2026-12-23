@@ -35,12 +35,22 @@ void Dvar_SetInt(const dvar_t *dvar, int value)
 void Dvar_SetBool(dvar_t *dvar, int value) { dvar->current.enabled = value; }
 void *Z_VirtualAllocInternal(int size) { return calloc(1, size); }
 
+/* The number of players stays within the clients just allocated. */
+static int sizedLimit;
+void Dvar_SetSizedLimit(const char *name, int limit)
+{
+    assert(!strcmp(name, "sv_maxclients"));
+    sizedLimit = limit;
+}
+
 int main(void)
 {
     for (int mode = 0; mode < 2; mode++) {
         memset(&server, 0, sizeof(server));
         dedicated.current.integer = mode;
+        sizedLimit = 0;
         SV_Startup();
+        assert(sizedLimit == 4);
         assert(server.initialized && running.current.enabled);
         assert(server.clients);
         server.clients[3].name[0] = 'x';

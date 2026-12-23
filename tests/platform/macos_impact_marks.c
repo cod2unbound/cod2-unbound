@@ -1,5 +1,6 @@
 /* Exercise actual mark allocation/copy with the renderer's full buffer contract. */
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include <assert.h>
 #include <math.h>
 #include <stdarg.h>
@@ -15,6 +16,8 @@ const dvar_t *cg_marks = &enabled, *cg_marksLimit = &limit;
 void *imp_theFxHelper;
 static Material material;
 static int axisOnly, fragmentCalls, polyCalls;
+
+demoSeekStage_t cl_demoSeekStage; /* no recording jumps here */
 
 extern void CG_InitMarkPolys(void);
 extern void CG_AddMarks(void);

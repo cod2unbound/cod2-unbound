@@ -44,6 +44,10 @@ static float death_width, death_height;
 static int death_flip, lerp_count;
 
 WeaponDef *BG_GetWeaponDef(int n) { assert(n >= 0 && n < 128); return &definitions[n]; }
+/* Every weapon, surface and effect of these events exists, and no recording jumps. */
+int BG_GetNumWeapons(void) { return 127; }
+void CG_WrongServerNumber(const char *what, int number) { (void)what; (void)number; abort(); }
+demoSeekStage_t cl_demoSeekStage;
 int BG_WeaponIsClipOnly(int weapon) { (void)weapon; return 0; }
 int CG_PlayEntitySoundAlias(int ent, snd_alias_list_t *alias)
 { assert(heard_count < 8); heard_entity[heard_count] = ent; heard[heard_count++] = alias; return 1; }
