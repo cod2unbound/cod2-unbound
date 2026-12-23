@@ -48,12 +48,14 @@ export function Home({
   launcher: Launcher
   light: boolean
   onLaunch: () => void
-  stopped: boolean
+  /** The mark that the last game left when it stopped by itself. "key": it lacked a CD key. */
+  stopped: string | null
   onDismissStopped: () => void
   inert: boolean
   children: React.ReactNode
 }) {
   const { running } = useStore(launcher.gameTab)
+  const { lastFour } = useStore(launcher.playerKey)
   // The list, the favorites and the recent servers are all the server browser's.
   useStore(launcher.servers)
   const { match, emptied } = useStore(launcher.page)
@@ -100,9 +102,18 @@ export function Home({
       {stopped && !emptied && (
         <div role="status" className="glass fixed inset-be-6 inset-s-1/2 z-30 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pe-3 ps-4.5 text-control">
           <TriangleAlertIcon aria-hidden className="size-4 text-brand" />
-          <span>The game closed unexpectedly. Your settings and loadouts are safe.{status && ` ${status}`}</span>
-          <Button aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "log" })}>Show Game Log</Button>
-          <Button disabled={running} onClick={onLaunch}>Launch Again</Button>
+          {stopped === "key" ? (
+            <>
+              <span>{lastFour ? "The game couldn’t use your CD key. It needs one to join servers." : "No CD key. The game needs one to join servers."}</span>
+              <Button aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "key" })}>{lastFour ? "Replace CD Key…" : "Enter CD Key…"}</Button>
+            </>
+          ) : (
+            <>
+              <span>The game closed unexpectedly. Your settings and loadouts are safe.{status && ` ${status}`}</span>
+              <Button aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "log" })}>Show Game Log</Button>
+              <Button disabled={running} onClick={onLaunch}>Launch Again</Button>
+            </>
+          )}
           <Button variant="icon" size="icon-sm" aria-label="Dismiss" onClick={onDismissStopped}>
             <XIcon aria-hidden />
           </Button>

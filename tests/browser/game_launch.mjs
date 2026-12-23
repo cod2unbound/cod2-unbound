@@ -876,9 +876,7 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
     });
     assert.match(message, expected);
     if (String(failure).includes('EXE_ERR_INVALID_CD_KEY')) {
-      assert.equal(card.setup, true);
-      assert.match(card.text, /Set Up Again/);
-      assert.doesNotMatch(card.text, /Reload/);
+      assert.deepEqual(card, {text: 'No CD key. The game needs one to join servers.', setup: 'key'});
     } else {
       assert.deepEqual(card, {text: message, setup: false});
     }
@@ -901,6 +899,21 @@ test('a game that stops after it started leaves the flag Home reads, once, and a
     });
     // Home lives at the site root, the game page in an edition folder: the flag goes under Home's scope.
     assert.deepEqual([...stored.keys()], started ? ['cod2:/:stopped'] : []);
+  }
+});
+
+test('a game that only lacks a CD key says so to Home, and is no crash', () => {
+  const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  for (const [reason, mark, end] of [['EXE_ERR_INVALID_CD_KEY', 'key', 'closed'], ['Checksum mismatch', '1', 'stopped']]) {
+    const stored = new Map(), ends = [];
+    runInNewContext(code + '\nstartupError(new Error(reason))', {
+      reason, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
+      document:{getElementById:() => ({hidden:true})}, showBar() {}, setMsg() {}, location:{},
+      Module:{gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }},
+      started:true, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'},
+      sessionStorage:{setItem:(k, v) => stored.set(k, v)},
+    });
+    assert.deepEqual([[...stored], ends], [[['cod2:/:stopped', mark]], [end]]);
   }
 });
 
