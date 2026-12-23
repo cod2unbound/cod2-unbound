@@ -23,6 +23,7 @@ const {ConfigRules} = await core('config-rules');
 const {applyFixes} = await core('checker');
 
 const catalog = new ConfigCatalog(resource('ConfigCatalog'));
+const bindRules = {catalog, gameKeys: new Map()};
 const rules = new ConfigRules(resource('ConfigRulesets'));
 const data = {catalog, rules};
 const words = bytes => new TextDecoder().decode(bytes);
@@ -90,12 +91,12 @@ test('rules say what they limit and what fits', () => {
 test('a key goes to an action, and a key in use asks first', async () => {
   const configs = await loadout('bind f "+smoke"\n');
   const {current} = configs.state;
-  const free = binds.changeKey(current, catalog, slot('+forward'), 119);
+  const free = binds.changeKey(current, bindRules, slot('+forward'), 119);
   assert.equal(free.conflict, null);
   await save(configs, free);
   assert.match(content(configs), /bind w "\+forward"/);
 
-  const taken = binds.changeKey(configs.state.current, catalog, slot('+activate'), 102);
+  const taken = binds.changeKey(configs.state.current, bindRules, slot('+activate'), 102);
   assert.equal(taken.conflict.text, '+smoke');
   await save(configs, taken);
   assert.match(content(configs), /bind f "\+activate"/);
@@ -104,13 +105,13 @@ test('a key goes to an action, and a key in use asks first', async () => {
 
   await configs.undo();
   assert.equal(taken.canShare, false, 'the game would never let go of the second held action');
-  await save(configs, binds.changeKey(configs.state.current, catalog, slot('+activate'), 102, true));
+  await save(configs, binds.changeKey(configs.state.current, bindRules, slot('+activate'), 102, true));
   assert.match(content(configs), /bind f "\+activate"/);
 });
 
 test('actions done at once can share a key', async () => {
   const configs = await loadout('bind f "weapnext"\n');
-  const change = binds.changeKey(configs.state.current, catalog, slot('gocrouch'), 102, true);
+  const change = binds.changeKey(configs.state.current, bindRules, slot('gocrouch'), 102, true);
   assert.equal(change.canShare, true);
   await save(configs, change);
   assert.match(content(configs), /bind f "weapnext; gocrouch"/);
@@ -118,13 +119,13 @@ test('actions done at once can share a key', async () => {
   assert.deepEqual(binds.sharedKeys(both, 'weapnext'), [102]);
   assert.deepEqual(binds.sharedKeys(both, 'gocrouch'), [102]);
   assert.deepEqual(binds.otherEntries(both, '', true).map(({key}) => key), [102], 'a key with two actions is listed with the others');
-  assert.equal(binds.changeKey(configs.state.current, catalog, slot('+attack'), 102).canShare, false);
+  assert.equal(binds.changeKey(configs.state.current, bindRules, slot('+attack'), 102).canShare, false);
 });
 
 test('two quick changes both stay', async () => {
   const configs = await loadout();
-  const first = save(configs, binds.changeKey(configs.state.current, catalog, slot('+forward'), 119));
-  const second = save(configs, binds.changeKey(configs.state.current, catalog, slot('+back'), 115));
+  const first = save(configs, binds.changeKey(configs.state.current, bindRules, slot('+forward'), 119));
+  const second = save(configs, binds.changeKey(configs.state.current, bindRules, slot('+back'), 115));
   await Promise.all([first, second]);
   await configs.settled();
   assert.equal(configs.state.failure, null);
@@ -134,12 +135,12 @@ test('two quick changes both stay', async () => {
 
 test('keys move, clear and take an action', async () => {
   const configs = await loadout('bind x "say hello"\n');
-  await save(configs, binds.changeKey(configs.state.current, catalog, {kind: 'move', key: 120}, 122));
+  await save(configs, binds.changeKey(configs.state.current, bindRules, {kind: 'move', key: 120}, 122));
   assert.match(content(configs), /bind z "say hello"/);
   assert.equal(new ConfigBindings(configs.state.current.document, catalog).entry(120), null);
-  await save(configs, binds.changeKey(configs.state.current, catalog, {kind: 'move', key: 122}, null));
+  await save(configs, binds.changeKey(configs.state.current, bindRules, {kind: 'move', key: 122}, null));
   assert.equal(new ConfigBindings(configs.state.current.document, catalog).entry(122), null);
-  await save(configs, binds.giveAction(catalog, 206, 'weapnext'));
+  await save(configs, binds.giveAction(bindRules, 206, 'weapnext'));
   assert.match(content(configs), /bind mwheelup "weapnext"/i);
 });
 

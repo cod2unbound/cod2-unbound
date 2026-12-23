@@ -36,6 +36,8 @@ async function start(reply, {page = browser(), few = false} = {}) {
 
 test('a setup is sent only on request, without the name and passwords, and can be taken back', async () => {
   const {sent, sharing, configs, page} = await start(count => count === 1 ? json(receipt, 201) : json({state: 'withdrawn'}, 200));
+  const heard = [];
+  configs.count = (...event) => heard.push(event);
   await sharing.open('Main');
   assert.equal(sent.length, 0);
   const {prepared, notice} = sharing.state.sheet;
@@ -47,6 +49,7 @@ test('a setup is sent only on request, without the name and passwords, and can b
   assert.equal(sent.length, 0, 'not without a name');
   sharing.rename('morrow');
   await sharing.send();
+  assert.deepEqual(heard, [['setup shared', {}]]);
   const [{url, method, credentials, redirect, body}] = sent;
   assert.deepEqual([url, method, credentials, redirect], ['https://cod2unbound.com/api/configs/share', 'POST', 'omit', 'error']);
   assert.equal(body.app, '0.6.0');
@@ -61,7 +64,9 @@ test('a setup is sent only on request, without the name and passwords, and can b
   const again = await start(() => json({state: 'withdrawn'}, 200), {page});
   await again.sharing.remember();
   assert.equal(again.sharing.status('Main', null).phase, 'waiting');
+  again.configs.count = configs.count;
   await again.sharing.stop('Main', 'Main');
+  assert.deepEqual(heard.at(-1), ['setup withdrawn', {}]);
   assert.equal(again.sent[0].body.token, receipt.token);
   assert.equal(again.configs.state.notice.text, 'Main is no longer shared.');
   assert.equal(again.sharing.status('Main', null).phase, 'notShared');

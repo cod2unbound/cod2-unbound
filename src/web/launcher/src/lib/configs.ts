@@ -6,9 +6,10 @@ import { copyName, profileIdentifier, profileNameProblem } from "../core/profile
 import { ConfigProfileStore } from "../core/profile-store.ts"
 import type { ConfigProfileListing, RemovedProfile } from "../core/profile-store.ts"
 import type { ConfigImportReceipt, ConfigImportSession } from "../core/import-session.ts"
-import { ConfigProfileError, sameVersion } from "../core/profile.ts"
-import type { ConfigHistoryEntry, ConfigMetadata, ConfigProfileRead, ConfigProfileVersion } from "../core/profile.ts"
+import { ConfigProfileError, encodeMetadata, sameVersion } from "../core/profile.ts"
+import type { ConfigHistoryEntry, ConfigHistorySource, ConfigMetadata, ConfigProfileRead, ConfigProfileVersion } from "../core/profile.ts"
 import type { SavedFolders } from "../core/saved-files.ts"
+import type { CountConfigs } from "./usage-events.ts"
 
 // The loadouts as the Configs page shows them. Every change goes through one queue: the page shows it at once, and it
 // is applied again to the saved files when its turn comes.
@@ -47,6 +48,8 @@ export interface ConfigsState {
 export interface ConfigEdit {
   readonly document?: ConfigDocument
   readonly metadata?: ConfigMetadata
+  /** The helper file of the advanced binds. Null takes it away. */
+  readonly chain?: Uint8Array | null
 }
 export type ConfigEditor = (read: ConfigProfileRead) => ConfigEdit | null
 
@@ -154,6 +157,7 @@ export class Configs {
       const id = profileIdentifier(displayName, await this.#files.exclusive(() => this.#files.folders(players)))
       if (from === null) await this.#store.create(id, displayName, this.#firstDocument())
       else await this.#store.duplicate(from, id, displayName, (await this.#store.read(from)).version)
+      this.count("loadout made", {})
       await this.#store.adopt().catch(expect("chooseLoadout"))
       await this.#list()
       await this.#show(id)
@@ -192,7 +196,7 @@ export class Configs {
   }
 
   /** Changes the loadout on the page. The editor may run twice: on what is shown and on what is saved. */
-  edit(summary: string, editor: ConfigEditor): Promise<unknown> {
+  edit(summary: string, editor: ConfigEditor, source: ConfigHistorySource = "you"): Promise<unknown> {
     const id = this.state.current?.profile.id
     if (id === undefined) return Promise.resolve()
     this.#pending.push(editor)
@@ -202,7 +206,8 @@ export class Configs {
         const saved = this.#saved
         const edit = saved?.profile.id === id ? editor(saved) : null
         if (!saved || !edit) return
-        const entry = await this.#store.update(id, edit.document ?? saved.document, saved.version, edit.metadata ?? null, summary)
+        if (edit.document && edit.document.dialect !== this.dialect) throw new ConfigProfileError("conflict")
+        const entry = await this.#store.updateVersion(id, edited(saved, edit).version, saved.version, summary, source)
         this.#remember(entry, id)
         await this.#read(id)
       } finally {
@@ -284,6 +289,9 @@ export class Configs {
     this.#set({ failure: null, notice: null })
   }
 
+  /** Tells usage data what was done here. Without a yes it does nothing. */
+  count: CountConfigs = () => undefined
+
   fail(title: string, error: unknown): void {
     this.#set({ failure: { title, message: messageOf(error) } })
   }
@@ -341,9 +349,7 @@ export class Configs {
       if (!shown) break
       try {
         const edit = editor(shown)
-        if (!edit) continue
-        const document = edit.document ?? shown.document
-        shown = { ...shown, document, metadata: edit.metadata ?? shown.metadata, version: { ...shown.version, config: document.bytes } }
+        if (edit) shown = edited(shown, edit)
       } catch (error) {
         // The same change fails again when it is saved, and the page says so then.
         if (!(error instanceof Error)) throw error
@@ -376,6 +382,7 @@ export class Configs {
       try {
         return await action()
       } catch (error) {
+        this.count("error shown", { kind: "a loadout could not be saved" })
         this.#set({ failure: { title, message: messageOf(error) }, running: this.#files.gameIsRunning })
         failed()
         return null
@@ -388,6 +395,13 @@ export class Configs {
   #set(patch: Partial<ConfigsState>): void {
     this.state = { ...this.state, ...patch }
     for (const listener of this.#listeners) listener()
+  }
+}
+
+function edited(read: ConfigProfileRead, { document = read.document, metadata, chain = read.version.chain }: ConfigEdit): ConfigProfileRead {
+  return {
+    ...read, document, metadata: metadata ?? read.metadata,
+    version: { config: document.bytes, metadata: metadata ? encodeMetadata(metadata) : read.version.metadata, chain },
   }
 }
 

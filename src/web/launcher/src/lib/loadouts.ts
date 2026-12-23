@@ -1,5 +1,5 @@
 import type { DisplaySize } from "../core/game-settings.ts"
-import { member, parseJson } from "../core/json.ts"
+import { isObject, member, parseJson } from "../core/json.ts"
 import { isProfileId } from "../core/profile.ts"
 import { pageEnv } from "./env.ts"
 
@@ -37,6 +37,19 @@ function displayName(metadata: string | null, id: string): string {
   }
 }
 
+const madeForServer = /^csconn[0-9a-f]{32}$/
+
+async function sourceOf(players: FileSystemDirectoryHandle, copy: string): Promise<string | undefined> {
+  try {
+    const metadata = await textOf(await players.getDirectoryHandle(copy), "studio.json")
+    const origin = metadata === null ? undefined : member(parseJson(metadata), "origin")
+    const source = isObject(origin) ? member(origin, "source") : undefined
+    return typeof source === "string" ? source.toLowerCase() : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** The last r_mode the file sets, as the game reads it. */
 function pictureSize(config: string): DisplaySize | null {
   const mode = [...config.matchAll(/^[ \t]*seta?[ \t]+r_mode[ \t]+"?([^"\s;]*)/gim)].at(-1)?.[1] ?? ""
@@ -49,9 +62,11 @@ export async function loadoutChoices(env: LoadoutEnvironment = pageEnv): Promise
   try {
     let players = await env.Cod2Fs.opfsHomeDir(false)
     for (const name of ["main", "players"]) players = await players.getDirectoryHandle(name)
-    const active = (await textOf(players, "active.txt"))?.trim().toLowerCase()
+    const chosen = (await textOf(players, "active.txt"))?.trim().toLowerCase()
+    // While a game plays with a copy made for one server, the loadout in use is the one it was made of.
+    const active = chosen !== undefined && madeForServer.test(chosen) ? await sourceOf(players, chosen) : chosen
     for await (const [id, entry] of players.entries()) {
-      if (entry.kind !== "directory" || !isProfileId(id)) continue
+      if (entry.kind !== "directory" || !isProfileId(id) || madeForServer.test(id)) continue
       const folder = entry as FileSystemDirectoryHandle
       const config = await textOf(folder, "config_mp.cfg")
       // One that is still being copied carries this file and doesn't count yet.

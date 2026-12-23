@@ -50,6 +50,7 @@ export async function deleteSummaries(env: MatchEnvironment = pageEnv): Promise<
 }
 
 export interface LastMatch {
+  readonly endedAt: string
   readonly map: string
   readonly title: string
   readonly when: string
@@ -61,6 +62,7 @@ export function lastMatch(matches: readonly MatchSummary[], now = new Date()): L
   const [match] = matches
   if (!match) return null
   return {
+    endedAt: match.endedAt,
     map: match.map,
     title: [mapName(match.map), modeName(match.mode)].join(" · "),
     when: [matchDay(match.endedAt, now), matchDuration(match.durationSeconds)].filter(part => part !== "").join(" · "),

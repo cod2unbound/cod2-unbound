@@ -708,6 +708,8 @@
           try { Module.importedConfig = GameConfig.pending(gameLaunch.scope); }
           catch { setMsg('Could not read the pending config. Using the game profile.', true); }
         }
+        if (opfsHome && !await Cod2Fs.settleConnection(opfsHome, gameLaunch?.loadout) && gameLaunch?.loadout)
+          throw Error('The loadout chosen for this server is gone. Join again from the launcher.');
         // export-begin: codx
         await placeCod2xFiles();
         // export-end
@@ -718,6 +720,8 @@
           }
         }
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
+        const binds = opfsHome && await Cod2Fs.advancedBinds(opfsHome);
+        if (binds) GAME_ARGS.push('+exec', binds);
         if (gameLaunch) GAME_ARGS.push(...gameLaunch.args);
         if (gameLaunch?.hosted) await prepareSavedServer();
         Module.prepareHosting?.();

@@ -1326,3 +1326,14 @@ test('a late reply leaves time for fallback and a version retry, and refresh res
   servers.stop();
   assert.equal(timers.size,0);
 });
+
+test('a row keeps what the server said, and marks what its two replies disagree on', () => {
+  const {servers} = fixture();
+  const status = new Map([['sv_hostname','Old Guard'],['g_competitive','1'],['mapname','mp_toujane']]);
+  const info = new Map([['g_competitive','0'],['mapname','mp_toujane'],['protocol','118']]);
+  const {fields, conflicts, observedAt} = servers.claims({info, status});
+  assert.deepEqual({...fields}, {sv_hostname:'Old Guard', g_competitive:'0', mapname:'mp_toujane', protocol:'118'});
+  assert.deepEqual([...conflicts], ['g_competitive']);
+  assert.equal(typeof observedAt, 'number');
+  assert.deepEqual([...servers.claims({status}).conflicts], []);
+});
