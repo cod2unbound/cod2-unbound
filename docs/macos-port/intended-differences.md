@@ -808,9 +808,9 @@ The game works the value out at each connection, so a new key counts from the ne
 
 A CoD2x match hosted in a page makes the desktop host's join checks in the same order: game version, CoD2x version, a 32-character `cl_hwid2`, the challenge, then bans. A player older than the host is refused and a newer one is let in. Bans follow a number made from `cl_hwid2`, not the key server's number. The host's own player may join without a key, which the desktop never needs because it always has an identity. When the key server is silent, a player gets in after five seconds. `sv_cracked`, `unbanAll` and `showPacketStrings` work, and `getstatus` reports protocol 120.
 
-Scripts can use `getHWID`, `getIp`, `getCDKeyHash`, `getAuthorizationStatus`, `getStance`, `getViewOrigin`, `isUsingTurret` and `stripColorCodes`. Player names in script, say and leave messages lose their colour codes. `sv_playerBroadcastLimit`, 40 updates a second, the leg timer after a grenade throw and `sv_wallbang` follow the desktop. The Original edition is unchanged.
+Scripts can use `getHWID`, `getIp`, `getCDKeyHash`, `getAuthorizationStatus`, `getStance`, `getViewOrigin`, `isUsingTurret` and `stripColorCodes`. Player names in script, say and leave messages lose their colour codes, and `obituary` sends the kill feed icons a script gives it. `sv_playerBroadcastLimit`, 40 updates a second, the leg timer after a grenade throw and `sv_wallbang` follow the desktop. The Original edition is unchanged.
 
-Not shared yet: kill feed icons passed to `obituary`, and the rule that sends only zPAM's own files to the web when a host's downloads are off.
+Not shared: the rule that sends only zPAM's own files to the web when a host's downloads are off. It belongs to the desktop's built-in zPAM, which the page does not have.
 
 `tests/browser/cod2x_host.c`, `cod2x_host_script.c`, `cod2x_host_names.c`, `cod2x_host_players.c`, `cod2x_leg_timer.c` and `cod2x_wallbang.c` run this code as wasm32. No match between two browsers has been played with it, so the relay and the page still offer only Original 1.3 matches.
 
@@ -1900,7 +1900,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "e4c3b07d705f11571313dc1a3f9172fb943c1491",
-      "reviewed": "a8065e958b07c7c9bbc8a9e0eac848b9c11014f9",
+      "reviewed": "f6d403dbe5d3ee0d9e92fc1f2a21dc176b5f2336",
       "dependencies": [],
       "sources": [
         "src/PC/bgame/bg_animation_mp.c",
