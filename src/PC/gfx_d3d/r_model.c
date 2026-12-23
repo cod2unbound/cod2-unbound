@@ -1658,7 +1658,7 @@ static void R_SkinXSurfaceSkinned(struct GfxModelSkinnedSurface *skinnedSurf,
             pos[0] = (v->offset[0] * mat->axis[0][0] + v->offset[1] * mat->axis[1][0]) + (v->offset[2] * mat->axis[2][0] + mat->origin[0]);
             pos[1] = (v->offset[0] * mat->axis[0][1] + v->offset[1] * mat->axis[1][1]) + (v->offset[2] * mat->axis[2][1] + mat->origin[1]);
             pos[2] = (v->offset[0] * mat->axis[0][2] + v->offset[1] * mat->axis[1][2]) + (v->offset[2] * mat->axis[2][2] + mat->origin[2]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             pos[3] = (v->offset[0] * mat->axis[0][3] + v->offset[1] * mat->axis[1][3]) + (v->offset[2] * mat->axis[2][3] + mat->origin[3]);
 #endif
             nrm[0] = v->normal[0] * mat->axis[0][0] + v->normal[1] * mat->axis[1][0] + v->normal[2] * mat->axis[2][0];
@@ -1678,7 +1678,7 @@ static void R_SkinXSurfaceSkinned(struct GfxModelSkinnedSurface *skinnedSurf,
                 pos[0] *= scale;
                 pos[1] *= scale;
                 pos[2] *= scale;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 pos[3] *= scale;
 #endif
                 for (j = 0; j < w; j++, b++) {
