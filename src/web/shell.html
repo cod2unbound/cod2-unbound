@@ -1255,10 +1255,10 @@
       setTimeout(() => { freesMouse.hidden = true; }, 8000);
     }
 
-    let watchingRecording = false;
-    function setGameMouseCapture(wanted, raw, movement, recording = false) {
+    // The game says so before it asks for the mouse.
+    let recordingCamera = false;
+    function setGameMouseCapture(wanted, raw, movement) {
       gameWantsMouse = wanted;
-      watchingRecording = recording;
       rawMouse = raw;
       globalThis.cod2HostPanel?.show();
       movementBindings = wanted ? movement : undefined;
@@ -1274,7 +1274,7 @@
       }
       // The free camera is chosen with a key as well, and takes the mouse back
       // when the bar has gone. If the browser refuses, a movement key asks again.
-      if (wanted && recording && !captureAttempt && !document.pointerLockElement && document.activeElement === canvas) {
+      if (wanted && recordingCamera && !captureAttempt && !document.pointerLockElement && document.activeElement === canvas) {
         captureAttempt = {fromMenu:true, selectionKey:true, movement};
         requestCapture(captureAttempt, rawMouse);
       }
@@ -1394,7 +1394,7 @@
         document.exitPointerLock();
         return;
       }
-      tellFreesMouse(locked && watchingRecording);
+      tellFreesMouse(locked && recordingCamera);
       const openedMenu = hadPointerLock && !locked && !gameWantsMouse && !!document.fullscreenElement;
       escapeReleaseArmed = !escapePressed && (locked || openedMenu);
       if (locked) usedPointerLock = true;
@@ -1507,6 +1507,7 @@
       renderFrame: frameMeter(),
       setGameMouseCapture,
       recordingStarted,
+      recordingCamera(on) { recordingCamera = on; },
       showRecording,
       configureFullscreen,
       fitCanvas,

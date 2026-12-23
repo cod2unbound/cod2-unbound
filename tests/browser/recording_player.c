@@ -10,7 +10,9 @@
 #include <emscripten/emscripten.h>
 #undef MAIN_THREAD_EM_ASM_INT
 #define MAIN_THREAD_EM_ASM_INT(...) (++asked, page_needs_click)
-static int asked, page_needs_click;
+#undef MAIN_THREAD_EM_ASM
+#define MAIN_THREAD_EM_ASM(code, camera) (page_camera = (camera), ++page_told)
+static int asked, page_needs_click, page_camera, page_told;
 #include "src/web/recording_player.c"
 #include <assert.h>
 #include <stdio.h>
@@ -90,7 +92,7 @@ static void begin(int playing)
     keys['p'].binding = "screenshotJPEG";
     keys[0xaf].binding = "vstr f9"; /* F9 */
     *commands = 0;
-    menu = console = cancelled = jump_running = said_next = menu_keys = asked = page_needs_click = 0;
+    menu = console = cancelled = jump_running = said_next = menu_keys = asked = page_needs_click = page_told = 0;
     now_ms += 60000;
 }
 
@@ -209,6 +211,22 @@ static void test_free_camera(void)
     assert(CG_DemoBarShown() && !Host_RecordingWantsMouse());
 }
 
+static void test_capture(void)
+{
+    /* A match: what the game wants, and nothing told. */
+    begin(0);
+    assert(Host_RecordingCapture(1) == 1 && Host_RecordingCapture(0) == 0 && !page_told);
+    /* A recording: only the free camera, told once and before the mouse is asked for. */
+    begin(1);
+    assert(!Host_RecordingCapture(1) && !page_told);
+    cl_demoControl.cameraMode = DEMO_CAMERA_FREE;
+    assert(Host_RecordingCapture(1) == 1 && page_camera && Host_RecordingCapture(1) == 1 && page_told == 1);
+    assert(!Host_RecordingCapture(0) && !page_camera && page_told == 2); /* the window lost the keyboard */
+    assert(Host_RecordingCapture(1) == 1 && page_told == 3);
+    begin(0); /* the recording ended */
+    assert(Host_RecordingCapture(1) == 1 && !page_camera);
+}
+
 static void test_pointer(void)
 {
     begin(1);
@@ -225,15 +243,15 @@ static void test_first_click(void)
     page_needs_click = 1;
     Host_RecordingStarted(1);
     assert(asked == 1 && cl_demoControl.active && cl_demoControl.paused);
-    Host_RecordingFrame();
+    Host_RecordingCapture(0);
     assert(cl_demoControl.paused);
     cod2_web_watch();
-    Host_RecordingFrame();
+    Host_RecordingCapture(0);
     assert(!cl_demoControl.paused);
     /* Only once: a pause later is the player's. */
     cl_demoControl.paused = 1;
     cod2_web_watch();
-    Host_RecordingFrame();
+    Host_RecordingCapture(0);
     assert(cl_demoControl.paused);
 
     /* The page had its click: it plays, and a stray key does not leave. */
@@ -248,7 +266,7 @@ static void test_first_click(void)
     begin(1);
     page_needs_click = 1;
     Host_RecordingStarted(1);
-    Host_RecordingFrame();
+    Host_RecordingCapture(0);
     assert(cl_demoControl.paused);
 
     /* From the game's own menu: as it was. */
@@ -272,6 +290,7 @@ int main(void)
     test_untouched();
     test_controlled();
     test_free_camera();
+    test_capture();
     test_pointer();
     test_first_click();
     test_leave();

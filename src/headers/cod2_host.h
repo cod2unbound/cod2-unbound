@@ -40,7 +40,7 @@ void Host_Quit(int exitCode);
 int Host_RecordingPlays(void);
 int Host_RecordingWantsMouse(void);
 void Host_RecordingStarted(int withGame);
-void Host_RecordingFrame(void);
+int Host_RecordingCapture(int wanted); /* once a frame; whether the game takes the mouse */
 int Host_RecordingKey(int key, int down, int repeated, unsigned int time); /* 1: it was the recording's */
 #endif
 

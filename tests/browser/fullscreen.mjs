@@ -64,7 +64,7 @@ function shell(keyboard, userActivation) {
     overlay:{style:{display:'none'}}, started:true, failed:false,
     connectionState:8, hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
-  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, onAbort:startupError, '+quit+'});', scope);
+  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, recordingCamera(on) { recordingCamera = on; }, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
   return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope, elements};
 }
@@ -831,8 +831,10 @@ test('the free camera takes the mouse by key and says once how to get it back', 
   };
   Module.setGameMouseCapture(true,false,new Uint8Array(256));
   assert.equal(requests,0, 'a match asks for it with a click');
-  Module.setGameMouseCapture(false,false,null,true);
-  Module.setGameMouseCapture(true,false,new Uint8Array(256),true);
+  Module.recordingCamera(false);
+  Module.setGameMouseCapture(false,false);
+  Module.recordingCamera(true);
+  Module.setGameMouseCapture(true,false,new Uint8Array(256));
   assert.equal(requests,1);
   assert(elements.freesMouse.hidden, 'not before the browser gave it');
   lock(canvas);
@@ -840,8 +842,10 @@ test('the free camera takes the mouse by key and says once how to get it back', 
   for (const [hide,ms] of timers) if (ms===8000) hide();
   assert(elements.freesMouse.hidden);
   lock(null);
-  Module.setGameMouseCapture(false,false,null,true);
-  Module.setGameMouseCapture(true,false,new Uint8Array(256),true);
+  Module.recordingCamera(false);
+  Module.setGameMouseCapture(false,false);
+  Module.recordingCamera(true);
+  Module.setGameMouseCapture(true,false,new Uint8Array(256));
   assert.equal(requests,2, 'the bar has gone');
   lock(canvas);
   assert(elements.freesMouse.hidden, 'said once');
@@ -859,7 +863,8 @@ test('a refused free camera gets the mouse with a movement key', async () => {
   canvas.requestPointerLock=()=>{ requests++; return Promise.reject(Error('refused')); };
   const movement=new Uint8Array(256);
   movement[87]=1;
-  Module.setGameMouseCapture(true,false,movement,true);
+  Module.recordingCamera(true);
+  Module.setGameMouseCapture(true,false,movement);
   await new Promise(setImmediate);
   for (const [again,ms] of [...timers]) if (ms===1100) { timers.delete(again); again(); }
   await new Promise(setImmediate);

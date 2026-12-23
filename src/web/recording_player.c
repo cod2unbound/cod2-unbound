@@ -55,12 +55,21 @@ EMSCRIPTEN_KEEPALIVE void cod2_web_watch(void)
     atomic_store(&clicked, 1);
 }
 
-void Host_RecordingFrame(void)
+int Host_RecordingCapture(int wanted)
 {
-    if (!held || !atomic_load(&clicked))
-        return;
-    held = 0;
-    cl_demoControl.paused = 0;
+    static int told;
+    const int camera = wanted && Host_RecordingWantsMouse();
+
+    if (held && atomic_load(&clicked)) {
+        held = 0;
+        cl_demoControl.paused = 0;
+    }
+    /* The page asks for the mouse without a click then, and says how to free it. */
+    if (camera != told) {
+        told = camera;
+        MAIN_THREAD_EM_ASM({ Module['recordingCamera']?.(!!$0); }, camera);
+    }
+    return Host_RecordingPlays() ? camera : wanted;
 }
 
 /* The order of the desktop's CL_KeyEvent, for the keys that mean something else in a recording. */
