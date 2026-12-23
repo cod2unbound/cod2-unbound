@@ -73,6 +73,8 @@ rows('hosting: custom.serverLines', custom.serverLines,
 leaveOut('hosting', ['updateHosting', 'updateInstalled'],
   'the desktop launchers stop servers to install an update of themselves; the page is always the newest one');
 
+leaveOut('hosting', ['kicks'], 'the desktop launchers find a player by two answers of the server side by side; the page kicks through its own engine');
+
 const refused = async (run, failure) => assert.rejects(run, error => error.failure === failure && error.message === `${error.title} ${error.detail}`);
 check('Files that a server cannot take are refused before they are copied', async () => {
   const good = chosen[0].file;
