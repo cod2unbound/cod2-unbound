@@ -1340,4 +1340,7 @@ test('a row keeps what the server said, and marks what its two replies disagree 
   assert.deepEqual([...conflicts], ['g_competitive']);
   assert.equal(typeof observedAt, 'number');
   assert.deepEqual([...servers.claims({status}).conflicts], []);
+  const both = (full, short) => { const {fields, conflicts} = servers.claims({status:new Map([['protocol',full]]), info:new Map([['protocol',short]])}); return [fields.protocol, ...conflicts]; };
+  assert.deepEqual(both('120', '118'), ['120'], 'a CoD2x server');
+  assert.deepEqual(both('118', '120'), ['120', 'protocol']);
 });

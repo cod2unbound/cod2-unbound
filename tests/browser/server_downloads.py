@@ -364,11 +364,23 @@ class NamedByServer(ServerDownloads):
             self.assertEqual((await self.fetch(url, **headers))[0], 403)
         async with self.client.head(self.url + '/archive', params={'url': url}) as reply:
             self.assertEqual(reply.status, 403)
-        async with ClientSession() as plain, plain.get(self.url + '/archive', params={'url': url}) as reply:
-            self.assertEqual(reply.status, 403)
+        async with ClientSession() as plain:
+            for headers in ({}, {'Sec-Fetch-Site': 'cross-site'}, {'Sec-Fetch-Site': 'same-site'}, {'Sec-Fetch-Site': 'none'},
+                            {'Sec-Fetch-Site': 'same-origin', 'Origin': 'https://other.test'}):
+                async with plain.get(self.url + '/archive', params={'url': url}, headers=headers) as reply:
+                    self.assertEqual(reply.status, 403)
         async with self.client.options(self.url + '/archive', params={'url': url}) as reply:
             self.assertEqual(reply.status, 204)
         self.assertEqual(self.requests, [])
+
+    async def test_a_page_on_the_relays_own_address_names_no_origin(self):
+        url = self.named()
+        await self.start()
+        await self.join()
+        async with ClientSession() as plain:
+            async with plain.get(self.url + '/archive', params={'url': url},
+                                 headers={'Sec-Fetch-Site': 'same-origin'}) as reply:
+                self.assertEqual(reply.status, 200)
 
     async def test_only_archives_pass(self):
         url = self.named()

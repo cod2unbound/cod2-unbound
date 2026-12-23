@@ -2017,6 +2017,14 @@ static void RB_SetViewportCmd(GfxRenderCommandExecState *execState)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
 
+#if COD2_RECONCILED
+    /* RB_UpdateViewportConstants marks the state as 3D. After a flat picture (glow, the sun's
+     * glare) the flat matrices would stay behind that mark, and head icons and objective
+     * markers would be drawn with them, off the screen. The client sends this command before
+     * them whenever the display's width or height is odd: its view is rounded to even. */
+    if (backEnd.projection2D && backEnd.viewParms)
+        RB_Set3D();
+#endif
     backEnd.sceneViewport = cmd->viewport;
     backEnd.viewportIsDirty = 1;
     RB_UpdateViewportConstants();
@@ -2996,8 +3004,8 @@ static void RB_Set2D(void)
         }
     }
 
-#if defined(COD2_X64)
-    /* The native matrix records have no i386 alignment padding (260 rather
+#if COD2_RECONCILED
+    /* These matrix records have no i386 alignment padding (260 rather
      * than 272 bytes). A 0x110 copy from world into view corrupts projection. */
     {
         GfxCodeMatrices *matrices = (GfxCodeMatrices *)am;
@@ -3032,7 +3040,7 @@ static void RB_Set2D(void)
 
         MatrixMultiply44((vec4_t *)(OGLWorldView), (vec4_t *)(OGLProjection), (vec4_t *)(((char *)am + offsetof(GfxCodeMatrices, OGLworldViewProjection))));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         {
             GfxCodeMatrices *matrices = (GfxCodeMatrices *)am;
             matrices->normalizedWorld = matrices->world;

@@ -349,6 +349,12 @@ def proxy_peer(request):
     return address
 
 
+def own_page(request, origin):
+    """Whether the site's own page asks. A browser names no origin when a page reads from its own address."""
+    return request.headers.getall('Origin', []) == [origin] or (
+        'Origin' not in request.headers and request.headers.getall('Sec-Fetch-Site', []) == ['same-origin'])
+
+
 def person_at(address):
     """One home has a whole network of IPv6 addresses. Count it as one person."""
     ip = ipaddress.ip_address(address)
@@ -1196,16 +1202,16 @@ class BrowserMatches:
             match.ended = True
             for master in masters:
                 match.transport.sendto(OOB + b'heartbeat flatline\n', master)
-            ending = asyncio.create_task(self.finish(match, port))
+            # A task of its own. This request can be cut off as soon as the host's connection is gone.
+            ending = asyncio.create_task(self.finish(match, port, MATCH_ENDINGS.get(ws.close_code, HOST_GONE)))
             self.closing.add(ending)
             ending.add_done_callback(self.closing.discard)
             await asyncio.gather(*tasks, return_exceptions=True)
-            code = MATCH_ENDINGS.get(ws.close_code, HOST_GONE)
-            await asyncio.gather(*(guest.close(code=code) for guest in list(match.guests)), return_exceptions=True)
 
-    async def finish(self, match, port):
+    async def finish(self, match, port, code):
         try:
-            await match.farewell()
+            await asyncio.gather(match.farewell(), *(guest.close(code=code) for guest in list(match.guests)),
+                                 return_exceptions=True)
         finally:
             match.transport.close()
             self.ports.append(port)
@@ -1575,10 +1581,10 @@ async def run(args, *, stop=None):
             raise web.HTTPForbidden()
         raw = request.query.get('url', '')
         if server_files:
-            if request.headers.getall('Origin', []) != [args.origin] or request.method == 'HEAD':
+            if not own_page(request, args.origin) or request.method == 'HEAD':
                 raise web.HTTPForbidden()
         elif public_files:
-            if request.headers.get('Origin') != args.origin or not joined or request.method == 'HEAD':
+            if not own_page(request, args.origin) or not joined or request.method == 'HEAD':
                 raise web.HTTPForbidden()
             try:
                 target = file_url(raw)

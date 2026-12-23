@@ -144,7 +144,7 @@ int main(void)
     static void *methods[64];
     static void **device = methods;
     methods[0x88 / 4] = (void *)stretch;
-    dx.device = (IDirect3DDevice9 *)&device;
+    dx.device = (void *)&device;
     for (int i = 0; i < 16; ++i)
         if (i < (int)(sizeof(dx.renderTargets) / sizeof(*dx.renderTargets)))
             dx.renderTargets[i].image = &target[i];

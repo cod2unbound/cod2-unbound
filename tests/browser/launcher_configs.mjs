@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {ConfigsMemory, browser, fillDisk} from './configs_files.mjs';
 import {core, resource, text} from './core_cases.mjs';
@@ -6,7 +7,8 @@ import {core, resource, text} from './core_cases.mjs';
 const lib = name => import(new URL('../../src/web/launcher/src/lib/' + name + '.ts', import.meta.url));
 const {ProfileFiles} = await lib('configs-files');
 const {Configs} = await lib('configs');
-const {loadConfigsData} = await lib('configs-data');
+const {forBrowser, loadConfigsData} = await lib('configs-data');
+const {settingSpec} = await core('config-values');
 const route = await lib('configs-route');
 const door = await lib('configs-door');
 const {ConfigCatalog} = await core('config-catalog');
@@ -17,6 +19,15 @@ const catalog = new ConfigCatalog(resource('ConfigCatalog'));
 const words = bytes => new TextDecoder().decode(bytes);
 const set = (name, value) => ({document}) => ({document: document.setSetting(name, value)});
 const setting = (configs, name) => configs.state.current.document.effectiveSetting(name);
+
+test('the frame rate cap starts as the game in a browser starts it', () => {
+  const engine = readFileSync(new URL('../../src/PC/qcommon/common.c', import.meta.url), 'utf8');
+  const starts = /#if COD2_HOSTED\n\s*com_maxfps = Dvar_RegisterInt\("com_maxfps", (\d+),/.exec(engine)[1];
+  const cap = data => ['stock', 'cod2x'].map(dialect => settingSpec(new ConfigCatalog(data).setting('com_maxfps'), dialect).defaultText);
+  const data = resource('ConfigCatalog');
+  assert.deepEqual(cap(forBrowser(data)), [starts, starts]);
+  assert.deepEqual(cap(data), ['85', '85'], 'the list itself stays the desktop game’s');
+});
 
 test('loadouts live in the folder the game reads', async () => {
   const page = browser();

@@ -520,71 +520,74 @@ function Details({
         </div>
       ) : (
         <>
-          <div className="relative h-37.5 min-h-0 overflow-hidden rounded-well short-window:hidden">
-            {!details.unresolved && !details.unavailable && <Scene kind={scene(details.mapKey || "")} />}
-            <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-black/50" />
-          </div>
-          <div className="flex flex-col gap-1.5 px-1.5 short-window:gap-0.5">
-            {details.map && <span className="eyebrow text-xs tracking-notice short-window:truncate" title={details.map}>{details.map}</span>}
-            <span className="line-clamp-2 text-section leading-panel font-bold wrap-anywhere text-heading" title={colourRuns(details.hostname).map(run => run.text).join("")}>
-              <GameName runs={colourRuns(details.hostname)} />
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="font-mono text-control text-address">{details.address}</span>
-              <Button
-                variant="icon"
-                className="size-6 rounded-full p-0"
-                aria-label={copied ? "Address copied" : "Copy address"}
-                onClick={() => navigator.clipboard?.writeText(details.address).then(() => setCopied(true), () => {})}
-              >
-                <CopyIcon aria-hidden className="size-3.25" />
-              </Button>
-            </span>
-          </div>
-          {details.facts.length > 0 && (
-            <dl className="m-0 grid grid-cols-2 gap-2 px-1.5 short-window:gap-y-1">
-              {details.facts.map(([key, value]) => (
-                <div key={key} className="flex flex-col gap-0.75">
-                  <dt className="text-caption text-tertiary">{key}</dt>
-                  <dd className="m-0 truncate text-control font-semibold">{value}</dd>
+          {/* What doesn’t fit scrolls, so that Join stays in the panel. */}
+          <div className="-m-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1 max-lg:gap-2 short-window:gap-1.5">
+            <div className="relative h-37.5 min-h-0 overflow-hidden rounded-well short-window:hidden">
+              {!details.unresolved && !details.unavailable && <Scene kind={scene(details.mapKey || "")} />}
+              <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-black/50" />
+            </div>
+            <div className="flex flex-col gap-1.5 px-1.5 short-window:gap-0.5">
+              {details.map && <span className="eyebrow text-xs tracking-notice short-window:truncate" title={details.map}>{details.map}</span>}
+              <span className="line-clamp-2 text-section leading-panel font-bold wrap-anywhere text-heading" title={colourRuns(details.hostname).map(run => run.text).join("")}>
+                <GameName runs={colourRuns(details.hostname)} />
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="font-mono text-control text-address">{details.address}</span>
+                <Button
+                  variant="icon"
+                  className="size-6 rounded-full p-0"
+                  aria-label={copied ? "Address copied" : "Copy address"}
+                  onClick={() => navigator.clipboard?.writeText(details.address).then(() => setCopied(true), () => {})}
+                >
+                  <CopyIcon aria-hidden className="size-3.25" />
+                </Button>
+              </span>
+            </div>
+            {details.facts.length > 0 && (
+              <dl className="m-0 grid grid-cols-2 gap-2 px-1.5 short-window:gap-y-1">
+                {details.facts.map(([key, value]) => (
+                  <div key={key} className="flex flex-col gap-0.75">
+                    <dt className="text-caption text-tertiary">{key}</dt>
+                    <dd className="m-0 truncate text-control font-semibold">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {details.files && (
+              <p role="note" className="m-0 flex items-start gap-2 px-1.5 text-xs leading-help text-muted-foreground short-window:hidden">
+                <DownloadIcon aria-hidden className="mbs-0.25 size-3.5 shrink-0 text-tertiary" />
+                {details.files}
+              </p>
+            )}
+            {state.asking === details.address ? (
+              <Status tone="none" icon={<RefreshCwIcon aria-hidden />} className="px-1.5">Asking this server again…</Status>
+            ) : details.canJoin && (
+              <>
+                {details.full && <Status tone="none" icon={<UsersIcon aria-hidden />} className="px-1.5">This server is full.</Status>}
+                {checks && details.claims && (
+                  <ReadyDoor
+                    target={{ address: details.address, name: plainName(details.hostname), dialect: details.extended ? "cod2x" : "stock", claims: details.claims }}
+                    choices={choices}
+                    onAgain={() => void browser.refreshServer(details.address)}
+                  />
+                )}
+              </>
+            )}
+            <div className="mx-1.5 h-0.25 bg-separator" />
+            <div className="flex items-center justify-between px-1.5">
+              <span className="eyebrow text-xs tracking-section text-tertiary">Roster · {details.rosterCount}</span>
+              <span className="text-caption text-tertiary">Score · Ping</span>
+            </div>
+            <div className="flex min-h-16 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 short-window:min-h-8">
+              {details.rosterNote && <span className="text-control text-muted-foreground">{details.rosterNote}</span>}
+              {details.roster.map((player, index) => (
+                <div key={index} className="flex h-6.5 shrink-0 items-center gap-2.5 text-control tabular-nums">
+                  <span className="min-w-0 flex-1 truncate"><GameName runs={colourRuns(player.displayName || player.name)} /></span>
+                  <span className="w-8.5 text-end font-semibold">{player.score}</span>
+                  <span className="w-8.5 text-end text-tertiary">{player.ping}</span>
                 </div>
               ))}
-            </dl>
-          )}
-          {details.files && (
-            <p role="note" className="m-0 flex items-start gap-2 px-1.5 text-xs leading-help text-muted-foreground short-window:hidden">
-              <DownloadIcon aria-hidden className="mbs-0.25 size-3.5 shrink-0 text-tertiary" />
-              {details.files}
-            </p>
-          )}
-          {state.asking === details.address ? (
-            <Status tone="none" icon={<RefreshCwIcon aria-hidden />} className="px-1.5">Asking this server again…</Status>
-          ) : details.canJoin && (
-            <>
-              {details.full && <Status tone="none" icon={<UsersIcon aria-hidden />} className="px-1.5">This server is full.</Status>}
-              {checks && details.claims && (
-                <ReadyDoor
-                  target={{ address: details.address, name: plainName(details.hostname), dialect: details.extended ? "cod2x" : "stock", claims: details.claims }}
-                  choices={choices}
-                  onAgain={() => void browser.refreshServer(details.address)}
-                />
-              )}
-            </>
-          )}
-          <div className="mx-1.5 h-0.25 bg-separator" />
-          <div className="flex items-center justify-between px-1.5">
-            <span className="eyebrow text-xs tracking-section text-tertiary">Roster · {details.rosterCount}</span>
-            <span className="text-caption text-tertiary">Score · Ping</span>
-          </div>
-          <div className="flex min-h-16 flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 short-window:min-h-8">
-            {details.rosterNote && <span className="text-control text-muted-foreground">{details.rosterNote}</span>}
-            {details.roster.map((player, index) => (
-              <div key={index} className="flex h-6.5 shrink-0 items-center gap-2.5 text-control tabular-nums">
-                <span className="min-w-0 flex-1 truncate"><GameName runs={colourRuns(player.displayName || player.name)} /></span>
-                <span className="w-8.5 text-end font-semibold">{player.score}</span>
-                <span className="w-8.5 text-end text-tertiary">{player.ping}</span>
-              </div>
-            ))}
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 px-1.5 pbe-1.5">
             <Button variant="prominent" size="md" className="flex-1" disabled={!details.canJoin} onClick={() => browser.join()}>
