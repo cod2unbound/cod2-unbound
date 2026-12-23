@@ -9,6 +9,7 @@ import secrets
 import signal
 import socket
 import struct
+import zlib
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager, nullcontext, suppress
@@ -18,6 +19,7 @@ from urllib.parse import quote, unquote, urlsplit
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSMsgType, web
 from yarl import URL
 
+import game_messages
 from server_directory import LOWEST_PORT, OOB, ServerDirectory, ipv4, public_info
 
 
@@ -157,30 +159,64 @@ def file_url(value, previous=None):
     return url
 
 
-async def open_public_file(http, target, headers):
+def server_file_url(value, previous=None):
+    """A file address as a game server may name it, and what it may redirect to."""
+    url = file_url(value, previous)
+    # The rest below are services that a request could disturb.
+    if url.port not in (80, 443) and url.port < LOWEST_PORT:
+        raise ValueError
+    return url
+
+
+def server_file_socket(address):
+    # One family, so no address of the other can stand for one of this network.
+    family, kind, proto, _, peer = address
+    if family != socket.AF_INET or not public_server(peer[0]) or own_address(peer[0]):
+        raise OSError('Expected a public file host')
+    return socket.socket(family, kind, proto)
+
+
+async def open_public_file(http, target, headers, check=file_url):
     for _ in range(6):
         result = await http.get(target, headers=headers, allow_redirects=False)
         if result.status not in (301, 302, 303, 307, 308):
             return result
         result.close()
-        target = file_url(result.headers.get('Location'), target)
+        target = check(result.headers.get('Location'), target)
     raise ValueError
 
 
-def archive_session(public_files, archive_socket=None):
+def archive_session(public_files, archive_socket=None, server_files=False):
     if archive_socket:
         from aiohttp import UnixConnector
         connector = UnixConnector(path=archive_socket, limit=2)
+    elif server_files:
+        connector = TCPConnector(socket_factory=server_file_socket, family=socket.AF_INET, limit=FILES_AT_ONCE)
     elif public_files:
         connector = TCPConnector(socket_factory=public_file_socket, limit=2)
     else:
         connector = None
-    return ClientSession(connector=connector, cookie_jar=DummyCookieJar() if public_files else None,
+    return ClientSession(connector=connector, cookie_jar=DummyCookieJar() if public_files or server_files else None,
                          timeout=ClientTimeout(total=None, sock_connect=10, sock_read=30),
                          auto_decompress=False, headers={'Accept-Encoding': 'identity'})
 
 
-async def stream_archive(request, http, target, headers, public_files, archive_socket=None):
+async def archive_start(upstream):
+    """The first bytes of a file when they are those of an IWD, a ZIP archive. None for a web page or anything else."""
+    start = b''
+    while len(start) < 64 and not upstream.content.at_eof():
+        start += await upstream.content.readany()
+    coding = upstream.headers.get('Content-Encoding', 'identity').lower()
+    try:
+        first = (start if coding == 'identity' else
+                 zlib.decompressobj(47).decompress(start, 4) if coding in ('gzip', 'deflate') else b'')
+    except zlib.error:
+        return None
+    return start if first[:4] == b'PK\x03\x04' else None
+
+
+async def stream_archive(request, http, target, headers, public_files, archive_socket=None, size=None):
+    """Pass one file through. With `size`, a game server named the file and that many bytes are the most it gets."""
     resume = {}
     if 'Range' in request.headers or 'If-Range' in request.headers:
         offset = request.headers.get('Range', '')
@@ -200,7 +236,8 @@ async def stream_archive(request, http, target, headers, public_files, archive_s
             # Only the game edition selects the fixed product name.
             cod2x = target.scheme == 'https' and request.query.get('edition') == 'cod2x'
             agent = 'CoD2x' if cod2x else 'CoD2 wwwdl'
-            upstream = await open_public_file(http, target, {**resume, 'User-Agent': agent})
+            check = {} if size is None else {'check': server_file_url}
+            upstream = await open_public_file(http, target, {**resume, 'User-Agent': agent}, **check)
         else:
             upstream = await http.get(target, allow_redirects=False, headers=resume)
     except (ClientError, OSError, ValueError):
@@ -215,8 +252,18 @@ async def stream_archive(request, http, target, headers, public_files, archive_s
             return web.Response(status=upstream.status, headers=headers)
         if upstream.status != 200 and not (resume and upstream.status == 206):
             return web.Response(status=404, headers=headers)
-        if public_files and (upstream.content_length or 0) > 2147483647:
-            return web.Response(status=413, headers=headers)
+        # A mirror that compresses again adds a little to an archive.
+        most = 2147483647 if size is None else min(size + size // 1000 + 1024, 2147483647)
+        if public_files and (upstream.content_length or 0) > most:
+            return web.Response(status=413 if size is None else 404, headers=headers)
+        start = b''
+        if size is not None and upstream.status == 200:
+            try:
+                start = await archive_start(upstream)
+            except (ClientError, OSError):
+                return web.Response(status=502, headers=headers)
+            if start is None or len(start) > most:
+                return web.Response(status=404, headers=headers)
         # The relay streams the wire bytes unchanged. Keep their coding so
         # Fetch can decode mirrors that compress despite requesting identity.
         for field in ('Content-Length', 'Content-Encoding', 'Content-Range', 'ETag'):
@@ -224,11 +271,13 @@ async def stream_archive(request, http, target, headers, public_files, archive_s
                 headers[field] = upstream.headers[field]
         response = web.StreamResponse(status=upstream.status, headers=headers)
         await response.prepare(request)
-        sent = 0
+        sent = len(start)
         try:
+            if start:
+                await response.write(start)
             async for chunk in upstream.content.iter_chunked(65536):
                 sent += len(chunk)
-                if public_files and sent > 2147483647:
+                if public_files and sent > most:
                     raise ConnectionError
                 await response.write(chunk)
         except (ClientError, OSError):
@@ -349,6 +398,13 @@ class Allowance:
         return True
 
 
+# Maps and mods that game servers name. A person's allowance holds several
+# large mods and then refills at one megabyte a second.
+FILES_AT_ONCE = 16
+FILES_PER_PERSON = 2
+FILE_LIFETIME = 1800
+FILE_RATE = 1024 * 1024
+FILE_BURST = 4 * 1024 ** 3
 DEFAULT_PORT = 28960
 # Thirty recent servers and a few typed addresses fit into a minute. Trying
 # every address of even a small network this way takes hours.
@@ -400,6 +456,31 @@ def own_address(ip):
             return False
 
 
+class Joining:
+    """The server a player connects to, and what it last said to that player."""
+
+    def __init__(self, server, challenge):
+        self.server = server
+        self.challenge = challenge
+        self.packets = deque(maxlen=32)
+
+    def names(self, address, target):
+        """The size when this server told this player to fetch `target`, or None."""
+        files = set()
+        for path in (address, unquote(address)):
+            parts = path.split('/')
+            files.update('/'.join(parts[-n:]) for n in (1, 2, 3))
+        for packet in reversed(self.packets):
+            for file in files:
+                offer = game_messages.web_download(packet, self.challenge, file.encode('latin-1', 'replace'))
+                if not offer:
+                    continue
+                with suppress(ValueError):
+                    if server_file_url(offer[0]) == target:
+                        return offer[1]
+        return None
+
+
 class Person:
     """What everything that comes from one home may send and ask together."""
 
@@ -410,6 +491,34 @@ class Person:
         # Eight players behind one address at the game's highest packet rate.
         self.packets = Allowance(1000, 1000)
         self.size = Allowance(256 * 1024, 256 * 1024)
+        self.joining = set()
+        self.files = {}
+        self.fetching = 0
+        self.lookups = Allowance(1, 10)
+        self.fetched = Allowance(FILE_RATE, FILE_BURST)
+
+    def file_size(self, address, target, now):
+        """The size of a file that the server this person joins named, or None.
+
+        A server can disconnect the player for the download, so what it named
+        stays valid for a while. Nothing else in the request is believed.
+        """
+        self.seen = now
+        self.files = {url: named for url, named in self.files.items() if now - named[1] < FILE_LIFETIME}
+        if target not in self.files:
+            if not self.joining or not self.lookups.take(1, now):
+                return None
+            size = next(filter(None, (server.names(address, target) for server in self.joining)), None)
+            if size is None:
+                return None
+            self.files[target] = size, now
+        return self.files[target][0]
+
+    def settled(self, now):
+        """Whether forgetting this person gives them nothing back."""
+        fetched = self.fetched.updated
+        return not (self.routes or self.fetching or now - self.seen < NEW_SERVERS_WINDOW or
+                    fetched is not None and now - fetched < FILE_BURST / FILE_RATE)
 
     def sends(self, data, now):
         self.seen = now
@@ -435,7 +544,7 @@ class People:
         if key not in self.known:
             # Leaving and coming back must not refill anything.
             self.known = {other: person for other, person in self.known.items()
-                          if person.routes or now - person.seen < NEW_SERVERS_WINDOW}
+                          if not person.settled(now)}
             self.known[key] = Person()
             self.known[key].seen = now
         return self.known[key]
@@ -1002,6 +1111,10 @@ async def run(args, *, stop=None):
     archive_socket = getattr(args, 'archive_socket', None)
     if archive_socket and not public_files:
         raise ValueError('An archive worker requires the local Internet file route')
+    server_files = getattr(args, 'server_downloads', False)
+    if server_files and (base or public_files):
+        raise ValueError('Use one of --server-downloads, --public-downloads and --download-base')
+    fetching = 0
     joined = set()
     seeds = list(args.list_server)
     if args.server:
@@ -1113,10 +1226,11 @@ async def run(args, *, stop=None):
     async def route(request):
         if request.headers.get('Origin') != args.origin:
             raise web.HTTPForbidden()
-        protocols = ['cod2.route.files.v1'] if base or public_files else []
+        files = base or public_files or server_files
+        protocols = ['cod2.route.files.v1'] if files else []
         protocols.append('cod2.route.v1')
         if identity:
-            protocols.insert(0, 'cod2x.local.route.files.v1' if base or public_files else 'cod2x.local.route.v1')
+            protocols.insert(0, 'cod2x.local.route.files.v1' if files else 'cod2x.local.route.v1')
         ws = web.WebSocketResponse(protocols=protocols, compress=False, max_msg_size=ADDRESSED_FRAME_LIMIT,
                                    heartbeat=20)
         if not ws.can_prepare(request).protocol:
@@ -1142,7 +1256,7 @@ async def run(args, *, stop=None):
             udp.bind(('0.0.0.0', 0))
             udp.setblocking(False)
             contacted = set()
-            joining = match = None
+            joining = match = download = None
             # Reuse replies from ordinary player refreshes on this route.
             pending_info = {}
             pending_status = {}
@@ -1156,6 +1270,8 @@ async def run(args, *, stop=None):
                     # request even if this particular roster is small.
                     status = (data.startswith(OOB + b'statusResponse') and
                               requested_status(data, pending_status, sender, loop.time()))
+                    if download and sender == download.server and len(data) <= 1400:
+                        download.packets.append(data)
                     if sender in contacted and (0 < len(data) <= 2048 or status or voice_packet(data, from_server=True)):
                         if sender == joining and data.startswith(OOB + b'connectResponse'):
                             if public_files:
@@ -1172,7 +1288,7 @@ async def run(args, *, stop=None):
                         await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
 
             async def transmit():
-                nonlocal joining
+                nonlocal joining, download
                 budget = GamePacketBudget()
                 async for msg in ws:
                     if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 6 + GAME_PAYLOAD:
@@ -1193,6 +1309,15 @@ async def run(args, *, stop=None):
                         if match and match.address != addr:
                             match.guests.discard(ws)
                         joining = addr
+                        if server_files:
+                            challenge = game_messages.one_value(game_messages.connect_info(data), b'challenge') or b''
+                            number = int(challenge) if re.fullmatch(br'-?[0-9]{1,11}', challenge) else None
+                            # The player repeats the request until the server answers.
+                            if number is not None and (not download or
+                                                       (download.server, download.challenge) != (addr, number)):
+                                person.joining.discard(download)
+                                download = Joining(addr, number)
+                                person.joining.add(download)
                     contacted.add(addr)
                     await loop.sock_sendto(udp, data, addr)
 
@@ -1203,17 +1328,46 @@ async def run(args, *, stop=None):
                     task.result()
             finally:
                 joined.discard(ws)
+                person.joining.discard(download)
                 if match:
                     match.guests.discard(ws)
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
 
+    async def server_file(request, headers):
+        """Pass on a map or mod that the server a player joins named, and nothing else."""
+        nonlocal fetching
+        person = people[proxy_peer(request) if proxy is not None else request.remote]
+        raw = request.query.get('url', '')
+        try:
+            target = server_file_url(raw)
+        except ValueError:
+            raise web.HTTPNotFound(headers=headers)
+        now = asyncio.get_running_loop().time()
+        size = person.file_size(raw.partition('://')[2], target, now)
+        if size is None:
+            raise web.HTTPForbidden(headers=headers)
+        have = re.match(r'bytes=([0-9]{1,15})-', request.headers.get('Range', ''))
+        rest = max(0, size - int(have[1])) if have else size
+        if fetching >= FILES_AT_ONCE or person.fetching >= FILES_PER_PERSON or not person.fetched.take(rest, now):
+            raise web.HTTPTooManyRequests(headers=headers)
+        fetching += 1
+        person.fetching += 1
+        try:
+            return await stream_archive(request, http, target, headers, True, size=size)
+        finally:
+            fetching -= 1
+            person.fetching -= 1
+
     async def archive(request):
         if request.headers.get('Origin') not in (args.origin, None):
             raise web.HTTPForbidden()
         raw = request.query.get('url', '')
-        if public_files:
+        if server_files:
+            if request.headers.getall('Origin', []) != [args.origin] or request.method == 'HEAD':
+                raise web.HTTPForbidden()
+        elif public_files:
             if request.headers.get('Origin') != args.origin or not joined or request.method == 'HEAD':
                 raise web.HTTPForbidden()
             try:
@@ -1237,6 +1391,8 @@ async def run(args, *, stop=None):
         if request.method == 'OPTIONS':
             return web.Response(status=204, headers={**headers, 'Access-Control-Allow-Methods': 'GET',
                                                       'Access-Control-Allow-Headers': 'Range, If-Range'})
+        if server_files:
+            return await server_file(request, headers)
         return await stream_archive(request, http, target, headers, public_files, archive_socket)
 
     # A cached page can freeze its worker before the socket closes. Only
@@ -1412,10 +1568,10 @@ async def run(args, *, stop=None):
     app.router.add_options('/archive', archive)
     # A player can cancel while the mirror is silent. Stop the upstream
     # read on disconnect so a stale request cannot hold a download slot.
-    runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files))
+    runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files or server_files))
     listener_context = proxy_listener(proxy) if proxy is not None else nullcontext()
     with listener_context as listener:
-        async with archive_session(public_files, archive_socket) as http:
+        async with archive_session(public_files, archive_socket, server_files) as http:
             await runner.setup()
             try:
                 if listener is not None:
@@ -1483,6 +1639,8 @@ if __name__ == "__main__":
     parser.add_argument("--download-base",
                         help="Server's HTTP(S) IWD directory (trailing slash optional for LAN sites). "
                              "With --host-site, print the game settings and guest option for an existing file server.")
+    parser.add_argument("--server-downloads", action="store_true",
+                        help="Pass on the maps and mods that the server a player joins names, and nothing else")
     parser.add_argument("--public-downloads", action="store_true",
                         help="Allow server IWD redirects for a local player joining master-listed servers")
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",

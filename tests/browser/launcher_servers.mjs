@@ -406,6 +406,15 @@ test('a complete Recent address excludes other servers with the same prefix', as
   assert.deepEqual(rows(saved, 'servers').sort(), [longer, saved].sort());
 });
 
+test('a server with its own mod or map says so before the join', async () => {
+  const {customFiles} = await launcherLib('names.ts');
+  assert.equal(customFiles({mod: '', map: 'mp_toujane'}), '');
+  assert.equal(customFiles({mod: '', map: ''}), '');
+  assert.match(customFiles({mod: 'mods/northwind', map: 'mp_saltmarsh'}), /^Runs the mod northwind and the custom map Saltmarsh\. The game downloads/);
+  assert.match(customFiles({mod: 'northwind', map: 'mp_Toujane'}), /^Runs the mod northwind\. /);
+  assert.match(customFiles({mod: '', map: 'mp_saltmarsh'}), /^Runs the custom map Saltmarsh\. /);
+});
+
 test('server row names include the mode, edition, mod and access icon without colour codes', async () => {
   const {serverLabel} = await launcherLib('names.ts');
   const row = {name:'^3Maple ^12', address, map:'mp_toujane', mode:'ctf', mod:'Field test',

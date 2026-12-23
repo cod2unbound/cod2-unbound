@@ -1,7 +1,7 @@
 import { Checkbox } from "@base-ui/react/checkbox"
 import { ContextMenu } from "@base-ui/react/context-menu"
 import { cn } from "cn"
-import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CheckIcon, CircleEllipsisIcon, CopyIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, SquareIcon, StarIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CheckIcon, CircleEllipsisIcon, CopyIcon, DownloadIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, SquareIcon, StarIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react"
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
@@ -570,6 +570,12 @@ function Details({
                 </div>
               ))}
             </dl>
+          )}
+          {details.files && (
+            <p role="note" className="m-0 flex items-start gap-2 px-1.5 text-xs leading-help text-muted-foreground short-window:hidden">
+              <DownloadIcon aria-hidden className="mbs-0.25 size-3.5 shrink-0 text-tertiary" />
+              {details.files}
+            </p>
           )}
           {state.asking === details.address ? (
             <Status tone="none" icon={<RefreshCwIcon aria-hidden />} className="px-1.5">Asking this server again…</Status>

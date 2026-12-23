@@ -3,7 +3,7 @@
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
 import {canonicalAddress, defaultPort, parseServer, passwordProblem} from '../core/server-address.ts';
 import {pageEnv} from './env.ts';
-import {editionName, hasRoom, isFull, mapName, mapPlace, modeName, requirements, version} from './names.ts';
+import {customFiles, editionName, hasRoom, isFull, mapName, mapPlace, modeName, requirements, version} from './names.ts';
 import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
 
 const pageSize = 512;
@@ -241,6 +241,7 @@ export class ServerBrowser {
           ['Version', version(server)], ['Mod', server.mod || (server.pending ? '–' : 'None')],
           ['Access', requirements(server) || (server.pending ? '–' : 'Open')], ['Ping, relay included', server.ping + ' ms'],
         ],
+        files: customFiles(server),
         rosterCount: String(server.players ?? server.roster?.length ?? '–'),
         roster: server.roster || [],
         rosterNote: server.roster?.length ? '' : server.pending ? 'Waiting for roster…' :

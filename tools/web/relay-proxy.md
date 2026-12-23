@@ -47,6 +47,9 @@ handle @multiplayer {
 }
 ```
 
+With `--server-downloads`, add `/archive` to the paths. Its replies are files
+of any size, so leave response buffering and caching off for it.
+
 The relay expects exactly one IPv4 or IPv6 address on WebSocket upgrades.
 IPv4 and its IPv4-mapped IPv6 form count together. If another proxy sits in
 front of Caddy, the example counts that proxy. Verify the client address at
@@ -69,8 +72,8 @@ accept a native download while omitting the cross-origin header a browser
 needs. To serve those requests on the game's HTTPS origin, add the following
 handlers before the static site handler. Build both editions with
 `-DCOD2_WEB_ZPAM_PROXY=ON` so they share the same launcher. The option
-defaults to off. A relay that already provides archive downloads takes
-precedence.
+defaults to off. The site's own handler is used even if the relay passes on
+server downloads, because the game asks for these two archives itself.
 
 ```caddyfile
 @zpam {

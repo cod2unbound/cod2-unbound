@@ -216,6 +216,29 @@ transfer still apply. Keep using `--download-base` for a fixed directory
 or a shared relay. Run `python3 -B tests/browser/server_downloads.py`
 in the relay environment for a local transfer test.
 
+#### Pass on the files that a joined server names
+
+A shared relay can serve players on servers with their own maps and mods. Start
+it with `--server-downloads`, with or without `--any-server`. It is off by
+default and is no general proxy: the relay reads the web address in the
+message the server sends to that player, so a changed page cannot name
+another one.
+
+| Rule | Reason |
+| --- | --- |
+| Only the exact address that the server a person is joining named, for 30 minutes | Nobody picks what the relay fetches |
+| Only names ending in `.iwd` and only data that starts as a ZIP archive | No web pages, no other files |
+| At most the size that the server named, and never over 2 GiB | A file host cannot send without end |
+| Two files at once and 4 GiB for each person, then 1 MiB a second, 16 files in all | Several large mods in a row, no mirror for everybody |
+| One look at a new address a second, 10 at once | Guessing addresses is slow |
+| Internet addresses only, ports 80, 443 and from 1024, not the relay's own | No reach into a private network |
+| Every redirect is checked by the same rules | A file host cannot send the relay elsewhere |
+
+The file passes through and is never stored. The file host sees the relay's
+address and the game's name for its downloader, with no cookies and nothing
+about the player. A server whose message does not fit into one packet, or one
+that names no web address, sends its files over the game connection as before.
+
 WasmFS keeps incomplete HTTP downloads with a strong ETag and a known
 length in a private OPFS directory. The server address, port and original
 URL identify a partial file. Another server can install an archive with

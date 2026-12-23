@@ -81,3 +81,9 @@ export function dayOf(time?: number) {
 export function isFull({players, capacity}: {players: number | null; capacity: number | null}) {
   return players !== null && capacity !== null && capacity > 0 && players >= capacity;
 }
+
+/** What a server runs that the game does not come with, or an empty text. */
+export function customFiles({mod, map}: {mod: string; map: string}) {
+  const parts = [mod && `the mod ${mod.replace(/^mods\//i, '')}`, map && !maps.has(map.toLowerCase()) && `the custom map ${mapName(map)}`].filter(Boolean);
+  return parts.length ? `Runs ${parts.join(' and ')}. The game downloads what you don’t have when you join, and keeps it in this browser.` : '';
+}

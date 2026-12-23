@@ -33,6 +33,7 @@ interface ServerDetails {
   unresolved: boolean
   canJoin: boolean
   full: boolean
+  files?: string
   join: string
   favorite: boolean
   facts: [string, string][]
