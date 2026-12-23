@@ -104,7 +104,9 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
 
     /// <summary>Where a path leads in Windows' own spelling, with links, short names and substituted drives followed.
     /// Null when nothing is there, or its drive or server isn't; throws when Windows can't say.</summary>
-    internal static string? RealPath(string path)
+    internal static string? RealPath(string path) => RealPath(path, linksLeft: 32);
+
+    private static string? RealPath(string path, int linksLeft)
     {
         const string local = @"\\?\", network = @"\\?\UNC\";
         path = Path.GetFullPath(path);
@@ -114,6 +116,11 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         {
             // Not found, no such drive, not ready, and no such server or share.
             int error = Marshal.GetLastPInvokeError();
+            // The uninstaller runs with Windows' redirection guard, and so does the launcher it starts: a link that an
+            // ordinary account made is not followed. It can still be read.
+            const int untrustedMountPoint = 448;
+            if (error == untrustedMountPoint && linksLeft > 0 && FollowFirstLink(path) is { } next)
+                return RealPath(next, linksLeft - 1);
             return error is 2 or 3 or 15 or 21 or 53 or 67 ? null : throw FileError(error);
         }
         var buffer = new char[32_768];
@@ -124,6 +131,24 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         if (real.StartsWith(network, StringComparison.OrdinalIgnoreCase))
             return @"\\" + real[network.Length..];
         return real.StartsWith(local, StringComparison.Ordinal) ? real[local.Length..] : real;
+    }
+
+    /// <summary>The path with its first link replaced by what the link says. Null when it has none that names a folder.</summary>
+    private static string? FollowFirstLink(string path)
+    {
+        string at = Path.GetPathRoot(path)!;
+        string[] names = path[at.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        for (int index = 0; index < names.Length; index++)
+        {
+            string parent = at;
+            at = Path.Join(at, names[index]);
+            if ((File.GetAttributes(at) & FileAttributes.ReparsePoint) == 0 || new DirectoryInfo(at).LinkTarget is not { Length: > 0 } target)
+                continue;
+            if (target.StartsWith("Volume{", StringComparison.OrdinalIgnoreCase)) // A mounted drive has no path to go on with.
+                return null;
+            return Path.Join([Path.GetFullPath(target, parent), .. names[(index + 1)..]]);
+        }
+        return null;
     }
 
     internal static FileStream OpenExclusiveLock(string path)

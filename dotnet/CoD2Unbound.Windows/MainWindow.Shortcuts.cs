@@ -370,7 +370,7 @@ public sealed partial class MainWindow
     private async Task LaunchFromShellAsync()
     {
         if (session.Game.State.Running)
-            ShowShellNotice("Call of Duty 2 is already running.", InfoBarSeverity.Informational);
+            ShowShellNotice(GameRunningNotice, InfoBarSeverity.Informational);
         else
             await RunGameStartAsync(session.Settings.Working.Engine, () => session.LaunchAsync());
         if (ContentFrame.Content is HomePage home)
@@ -379,9 +379,9 @@ public sealed partial class MainWindow
 
     private async Task JoinFromShellAsync(string address)
     {
-        string? problem = await JoinServerAsync(new(address, null), UsageJoin.List, lookupUnknown: true);
-        if (problem is not null && !session.Game.State.Running)
-            throw new IOException(problem);
+        var status = await JoinServerAsync(new(address, null), UsageJoin.List, lookupUnknown: true);
+        if (status is { Game: null } && !session.Game.State.Running)
+            throw new IOException(status.Text);
         if (ContentFrame.Content is HomePage home)
             await home.RefreshPlayHistoryAsync();
     }

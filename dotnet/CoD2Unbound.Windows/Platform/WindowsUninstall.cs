@@ -50,7 +50,15 @@ internal static class WindowsUninstall
     {
         private readonly WindowsCredentials credentials = new();
 
-        public void Recycle(string path) => WindowsRecycleBin.Recycle(path, owner: 0);
+        private long moved;
+
+        public void Recycle(string path)
+        {
+            // The files can go in several pieces: a later one must not push an earlier one out of the bin.
+            long size = WindowsRecycleBin.Room(path, moved);
+            WindowsRecycleBin.Recycle(path, owner: 0);
+            moved += size;
+        }
 
         public string? RealPath(string path) => WindowsFiles.RealPath(path);
 

@@ -15,7 +15,13 @@ public sealed record UninstallFacts(string Folder, bool FolderThere, long Bytes,
     IReadOnlyList<string> ServerFiles, bool ServerRunning, bool GameUnclear = false);
 
 /// <summary>The recycler couldn't keep the item: a drive without a Recycle Bin, or not enough room in it.</summary>
-public sealed class NoRecycleBinException(string message) : IOException(message);
+/// <param name="settingsChanged">It has the room now, but Windows still goes by the settings from when the launcher opened.</param>
+public sealed class NoRecycleBinException(bool settingsChanged = false) : IOException(settingsChanged
+    ? "You changed the Recycle Bin’s settings. Quit CoD2 Unbound, open it again, then try once more."
+    : Uninstall.Reason(UninstallReason.NoRecycleBin))
+{
+    public bool SettingsChanged => settingsChanged;
+}
 
 public interface IUninstallPlatform
 {
@@ -125,11 +131,25 @@ public static class Uninstall
     /// <param name="Kept">What stays when the files are moved; null when the game folder can't be told apart from them.</param>
     private sealed record Game(string Path, IReadOnlyList<string>? Kept);
 
-    /// <summary>The Call of Duty 2 folder the launcher remembers. Only a missing file means that none was chosen: with
-    /// one that can't be read or followed, the game may be anywhere, this folder included.</summary>
+    /// <summary>The Call of Duty 2 folder the launcher remembers, with its own files or, from older versions, at the
+    /// top. Whatever either file names stays, though the launcher uses only the first.</summary>
     private static Game FindGame(string folder, IUninstallPlatform platform)
     {
-        string marker = Path.Join(folder, SetupSession.DataPathFile);
+        string launcher = Path.Join(folder, "launcher");
+        string[] markers = [Path.Join(launcher, SetupSession.DataPathFile), Path.Join(folder, SetupSession.DataPathFile)];
+        Game[] games = [IsLink(launcher) ? new("", null) : ReadGame(folder, markers[0], platform), ReadGame(folder, markers[1], platform)];
+        string path = games[0].Path.Length != 0 ? games[0].Path : games[1].Path;
+        if (games.Any(game => game.Kept is null))
+            return new(path, null);
+        string[] kept = [.. games.SelectMany(game => game.Kept!)];
+        // The files stay with the game, so that the next removal knows about it too.
+        return new(path, kept.Length == 0 ? [] : [.. kept, .. markers]);
+    }
+
+    /// <summary>What one of the files says. Only a missing file means that none was chosen: with one that can't be read
+    /// or followed, the game may be anywhere, this folder included.</summary>
+    private static Game ReadGame(string folder, string marker, IUninstallPlatform platform)
+    {
         string path = "";
         try
         {
@@ -152,8 +172,7 @@ public static class Uninstall
             // Inside but not there, or the very same folder: nothing says what is the game's and what is the player's.
             if (game is null || Same(home, game) || !Holds(home, game))
                 return new(path, null);
-            // The file stays with the game, so that the next removal knows about it too.
-            return new(path, [Path.Join(folder, Path.GetRelativePath(home, game)), marker]);
+            return new(path, [Path.Join(folder, Path.GetRelativePath(home, game))]);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
