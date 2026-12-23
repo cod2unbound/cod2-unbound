@@ -126,7 +126,7 @@ export function HostingRunning({ hosting, server, live }: { hosting: Hosting; se
         </section>
       </div>
       <Dialog open={all} onOpenChange={setAll}>
-        <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "max-h-dialog")}>
+        <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop)}>
           <div className={sheetHead}>
             <span className={sheetSymbol}><UserIcon aria-hidden /></span>
             <div className="flex min-w-0 flex-col gap-1">

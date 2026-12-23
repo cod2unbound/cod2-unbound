@@ -62,6 +62,7 @@ const settingValues = {
   "Send crash reports to CoD2 Unbound": "switch",
   "Match summaries": "switch",
   "Extra launch options": null,
+  "CoD2x menus and icons": null,
   "CD key": null,
 } as const satisfies Readonly<Record<string, readonly (string | number)[] | "switch" | null>>
 

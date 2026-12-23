@@ -196,7 +196,7 @@ function Result({ checker, state, rules, problem, importer, running }: {
   const fixable = fixableFindings(report).filter(({ id }) => !fixed.has(id))
   const shown = marked ? lines.filter(({ mark }) => mark !== null) : lines
   const result = () => applyFixes(report, fixed)
-  useEffect(() => line.current?.scrollIntoView({ block: "nearest" }), [chosen, marked])
+  useEffect(() => { void line.current?.scrollIntoView({ block: "nearest" }) }, [chosen, marked])
   useEffect(() => setCopied(false), [fixed])
 
   const copy = async () => {

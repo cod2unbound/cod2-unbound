@@ -1,7 +1,8 @@
+import { mapName, mapScenery, modeName as knownMode } from "../core/maps.ts"
 import type { ServerReply, ServerRow } from "./server-state"
 
-const modes = new Map([['tdm', 'Team Deathmatch'], ['sd', 'Search and Destroy'],
-  ['hq', 'Headquarters'], ['ctf', 'Capture the Flag'], ['dm', 'Deathmatch']]);
+export { mapName }
+
 const shortModes = new Map([['tdm', 'TDM'], ['sd', 'S&D'], ['hq', 'HQ'], ['ctf', 'CTF'], ['dm', 'DM']]);
 
 export const requirements = (server: Pick<ServerReply, "locked" | "punkbuster">) => [server.locked && 'Password', server.punkbuster && 'PunkBuster']
@@ -12,14 +13,14 @@ export function version(server: Pick<ServerReply, "extended" | "checkingEdition"
   if (server.extended === null) return 'Unknown';
   return editionName(server.extended) + (server.lastKnownEdition ? ' (last confirmed)' : '');
 }
-export const modeName = (key: string) => modes.get(key) || key || 'Unknown mode';
+export const modeName = (key: string) => key ? knownMode(key) : 'Unknown mode';
 export const shortMode = (key: string) => shortModes.get(key) || modeName(key);
 // A missing public count can mean every slot is reserved. A preview
 // without a player count also cannot confirm a free slot.
 export const hasRoom = ({players, capacity}: Pick<ServerReply, "players" | "capacity">) =>
   players !== null && capacity !== null && Number.isInteger(players) && Number.isInteger(capacity) && players < capacity;
-// The server sends an ID. Show the English titles from mp/CoD2maps.arena.
-const maps = new Map([
+// The game's own menus call the maps by their place. Search finds them by it too.
+const places = new Map([
   ['mp_breakout', 'Villers-Bocage, France'],
   ['mp_brecourt', 'Brécourt, France'],
   ['mp_burgundy', 'Burgundy, France'],
@@ -36,25 +37,22 @@ const maps = new Map([
   ['mp_toujane', 'Toujane, Tunisia'],
   ['mp_trainstation', 'Caen, France'],
 ]);
-export const mapName = (key: string) => maps.get(key.toLowerCase())
-  || key.replace(/^mp_/i, '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Unknown map';
-/** The map's place without its country, as the rows show it ("Toujane"). */
-export const mapPlace = (key: string) => mapName(key).split(',')[0];
+export const mapPlace = (key: string) => places.get(key.toLowerCase()) ?? '';
 /** Announce the same facts as the visible row, including its icons and badges. */
 export function serverLabel(server: ServerRow) {
   if (server.unresolved) return [server.lastName, server.address, server.reason || 'waiting for reply'].filter(Boolean).join(', ');
   const name = server.name.replace(/\^\d/g, '').trim() || server.address;
   return [
-    name, mapPlace(server.map), modeName(server.mode), version(server), server.mod,
+    name, mapName(server.map), modeName(server.mode), version(server), server.mod,
     server.locked && 'Password required',
     (server.players ?? 'unknown') + ' of ' + (server.capacity || 'unknown') + ' players',
     server.ping + ' milliseconds',
   ].filter(Boolean).join(', ');
 }
 
+const scenes = { desert: 'desert', europe: 'village', winter: 'winter' } as const;
 /** Which drawn scene stands in for a map's picture. */
-export const scene = (key: string) => /toujane|matmata|decoy|elalamein|desert/.test(key) ? 'desert'
-  : /leningrad|stalingrad|moscow|railyard|harbor/.test(key) ? 'winter' : 'village';
+export const scene = (key: string) => scenes[mapScenery(key)];
 
 /** A name without the game's colour codes. */
 export const plainName = (name: string) => name.replace(/\^\d/g, '');
@@ -87,7 +85,7 @@ export function isFull({players, capacity}: {players: number | null; capacity: n
 
 /** What a server runs that the game does not come with, or an empty text. */
 export function customFiles({mod, map}: {mod: string; map: string}) {
-  const parts = [mod && `the mod ${mod.replace(/^mods\//i, '')}`, map && !maps.has(map.toLowerCase()) && `the custom map ${mapName(map)}`].filter(Boolean);
+  const parts = [mod && `the mod ${mod.replace(/^mods\//i, '')}`, map && !places.has(map.toLowerCase()) && `the custom map ${mapName(map)}`].filter(Boolean);
   return parts.length ? `Runs ${parts.join(' and ')}. The game downloads what you don’t have when you join, and keeps it in this browser.` : '';
 }
 

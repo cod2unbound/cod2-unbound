@@ -348,7 +348,7 @@ test('the contact list says what this build does, and what the relay really keep
   assert.deepEqual(who({crash: true, usage: true}).filter(name => !who({crash: false, usage: false}).includes(name)), ['Crash reports', 'PostHog, in the EU']);
   // What Configs asks for has its lines too.
   const all = contacts({crash: true, usage: true}).map(({who: name, when}) => name + ' ' + when).join('\n');
-  for (const name of ['player setups', 'share a loadout', 'Report a Problem', 'An address you type']) assert(all.includes(name), name);
+  for (const name of ['player setups', 'share a loadout', 'Report a Problem', 'An address you type', 'Servers you host']) assert(all.includes(name), name);
   const relay = source('tools/web/game_relay.py');
   const seconds = name => Number(new RegExp(`^${name} = (\\d+)$`, 'm').exec(relay)[1]);
   assert.match(relay, /^KEY_MEMORY = KEYS \* KEY_RENEWAL$/m);

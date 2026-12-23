@@ -16,7 +16,7 @@ import { saveFile } from "@/lib/save-file"
 export function ExportSheet({ hosting, server, open, onClose }: { hosting: Hosting; server: HostedServer; open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onOpenChange={next => { if (!next) onClose() }}>
-      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "max-h-dialog w-140 overflow-y-auto")}>
+      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "w-140")}>
         <Export hosting={hosting} server={server} onClose={onClose} />
       </DialogContent>
     </Dialog>

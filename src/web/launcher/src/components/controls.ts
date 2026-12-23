@@ -44,8 +44,8 @@ export const paneContent = "flex flex-col gap-5 text-interface"
    It sits below the top of the page rather than in the middle, as the boards draw it. */
 export const sheetPanel =
   "flex w-130 flex-col gap-4 rounded-panel border border-(--system-sheet-edge) bg-(--system-sheet) p-5.5 shadow-sheet sheet-tone"
-/* The dialog is placed by its top edge, so only the same property moves it. */
-export const sheetTop = "top-37.5 translate-y-0 short-window:top-4"
+/* Near the top of the page, and scrolled when the window is too short for it. */
+export const sheetTop = "sheet-lower translate-y-0 overflow-y-auto"
 export const sheetHead = "flex items-start gap-3.5"
 export const sheetSymbol = "flex size-11 shrink-0 items-center justify-center rounded-well bg-selection text-brand [&_svg]:size-5.5"
 /* Buttons on a sheet are flat: no glow, the gold one a plain mix of its two golds. */
