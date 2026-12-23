@@ -327,7 +327,7 @@ static void SCR_UpdateFrame(void)
 
     UI_UpdateTime((((clientStatic_t *)(cls))->realtime));
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (connstate >= 3 && connstate <= 8 && UI_GetActiveMenu() == 1) {
         UI_SetActiveMenu(0);
     }
@@ -341,7 +341,7 @@ static void SCR_UpdateFrame(void)
         connstate = clc->state;
 
         if (connstate < 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(0, "\x15SCR_DrawScreenField: bad clc->state");
 #else
             Com_Error(0, "SCR_DrawScreenField: bad clc->state");
@@ -361,7 +361,7 @@ static void SCR_UpdateFrame(void)
             }
             goto check_ui;
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(0, "\x15SCR_DrawScreenField: bad clc->state");
 #else
             Com_Error(0, "SCR_DrawScreenField: bad clc->state");
@@ -373,7 +373,7 @@ static void SCR_UpdateFrame(void)
         connstate = clc->state;
 
         if ((unsigned int)connstate > 8) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(0, "\x15SCR_DrawScreenField: bad clc->state");
 #else
             Com_Error(0, "SCR_DrawScreenField: bad clc->state");
@@ -384,7 +384,7 @@ static void SCR_UpdateFrame(void)
         case 0:
             SND_StopSounds((snd_stopsounds_arg_t)0);
             if (Sys_IsMainThread()) {
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
                 if (((clientStatic_t *)cls)->wwwDlDisconnected) {
                     UI_Refresh();
                     UI_DrawConnectScreen();
@@ -424,7 +424,7 @@ static void SCR_UpdateFrame(void)
             clientActive_t *dv = *(clientActive_t **)dvar_ptr_195ee78;
             int serverTime = dv->serverTime;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!CG_DrawActiveFrame(serverTime, needRender, 0, 0, 1))
                 CL_SendCmdInternal();
 #else
@@ -511,7 +511,7 @@ check_ui:
             ++uiTraceCount;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((dv->keyCatchers & 8) &&
             (*(clientConnection_t **)clc_ptr_195ee8c)->state != 1)
 #else

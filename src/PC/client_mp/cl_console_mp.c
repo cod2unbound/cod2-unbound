@@ -6,7 +6,7 @@
 #include "PC/qcommon/cod2x.h"
 #include "PC/qcommon/cod2x_features.h"
 #endif
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x.h"
 #include "PC/qcommon/cod2x_features.h"
 #define CON_MATCH_NAME_CHARS 40
@@ -70,7 +70,7 @@ extern const char *Dvar_DisplayableValue(const dvar_t *dvar);
 extern const char *Dvar_DisplayableLatchedValue(const dvar_t *dvar);
 extern const char *Dvar_DisplayableResetValue(const dvar_t *dvar);
 extern const char *Dvar_GetVariantString(const char *dvarName);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const char * Dvar_DomainToString_GetLines(unsigned char, DvarLimits, char *, int, int *);
 #else
 extern void Dvar_DomainToString_GetLines(int type, int v0, int v1, char *outBuf, int outBufSize, int *outLineCount);
@@ -87,7 +87,7 @@ extern void CL_LookupColor(int colorIndex, float *color);
 extern void SCR_DrawSmallStringExt(int x, int y, const char *str, const float *color);
 extern void SCR_DrawConsoleString(int x, int y, const short int *text, int len, const float *color);
 extern int SEH_PrintStrlen(const char *str);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern qboolean Language_IsAsian(void);
 extern unsigned int SEH_ReadCharFromString(const char **text, qboolean *trailingPunctuation);
 #endif
@@ -294,7 +294,7 @@ void Con_Bottom(void)
     con.display = con.currentLine;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void Con_Dump_f(void)
 {
     int f;
@@ -982,7 +982,7 @@ static int Con_MessageLineScrollOffset(MessageWindow *msgwnd, MessageLine *line,
     if (remaining <= 0)
         return 0;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     return (int)__builtin_rintf(((float)remaining / (float)msgwnd->scrolltime) * (float)charHeight);
 #else
     return (int)floorf(((float)remaining / (float)msgwnd->scrolltime) * (float)charHeight + 0.5f);
@@ -1103,7 +1103,7 @@ static void Con_DrawMessageWindowBottomUp(MessageWindow *msgwnd, int x, int y, i
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void Con_DrawMessageWindow(MessageWindow *msgwnd, int x, int y, int charHeight, int horzAlign, int vertAlign, float alpha, float msgwndScale, msgwnd_mode_t mode)
 {
     clientActive_t *cl = *(clientActive_t **)imp_cl;
@@ -1548,7 +1548,7 @@ static void Con_OneTimeInit(void)
     con.initialized = 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int CL_ConsolePrint_AddLine(print_msg_type_t type, const char *txt, int duration, int linewidth, int color)
 {
     const char *buf = txt;
@@ -1831,21 +1831,21 @@ void CL_ConsolePrint(print_msg_type_t type, const char *txt, int duration, int l
     if (!duration) {
         switch (type) {
         case PMSG_CONSOLE:
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             duration = (int)__builtin_rintf(con_minicontime->current.value * 1000.0f);
 #else
             duration = (int)floorf(con_minicontime->current.value * 1000.0f + 0.5f);
 #endif
             break;
         case PMSG_GAME:
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             duration = (int)__builtin_rintf(con_gamemessagetime->current.value * 1000.0f);
 #else
             duration = (int)floorf(con_gamemessagetime->current.value * 1000.0f + 0.5f);
 #endif
             break;
         case PMSG_BOLDGAME:
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             duration = (int)__builtin_rintf(con_boldgamemessagetime->current.value * 1000.0f);
 #else
             duration = (int)floorf(con_boldgamemessagetime->current.value * 1000.0f + 0.5f);
@@ -1921,7 +1921,7 @@ static inline __attribute__((always_inline)) void ConDrawInput_NextLine(void)
     conDrawInputGlob.x = conDrawInputGlob.leftX;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void ConDrawInput_DrawHintBox(int lineCount, float width)
 {
     float x = conDrawInputGlob.x - 6.0f;
@@ -1949,7 +1949,7 @@ static void ConDrawInput_DrawHintBox(int lineCount, float width)
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void ConDrawInput_AutoCompleteArg(const char **strings, int stringCount)
 {
     FontHandle font = cls.consoleFont;
@@ -2121,7 +2121,7 @@ static void ConDrawInput_DetailedDvarMatch(const char *str)
         return;
 
     hasLatchedValue = Dvar_HasLatchedValue(dvar);
-#ifdef COD2_X64
+#if COD2_RECONCILED
     lineCount = hasLatchedValue ? 3 : 2;
     ConDrawInput_DrawHintBox(lineCount, 0.0f);
     ConDrawInput_DrawText(str, CON_MATCH_NAME_CHARS, con_inputDvarMatchColor);
@@ -2194,7 +2194,7 @@ static void ConDrawInput_DetailedCmdMatch(const char *str)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static BM_NOINLINE void Con_DrawInput(void)
 {
     clientActive_t *cl = *(clientActive_t **)imp_cl;
@@ -2415,14 +2415,14 @@ static void CL_WriteConsoleEncodedByte(int info, int value)
     if (con.linewidth <= 0 || con.totallines <= 0)
         return;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (con.lineOffset >= con.linewidth)
         return;
 #endif
 
     row = con.currentLine % con.totallines;
     textIndex = row * con.linewidth + con.lineOffset;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac icon metadata can cross a logical row, but never invent storage
      * beyond the actual native ring allocation. */
     if ((unsigned int)textIndex >= sizeof(con.textBuffer) / sizeof(con.textBuffer[0]))
@@ -2467,12 +2467,12 @@ static void CL_WriteDeathMessageText(const char *text, int color)
 {
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     int ch, currentColor = color < 0 ? 7 : color;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     char clean[256];
 #endif
     if (!text)
         return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* CoD2x text.cpp: names in the team colour lose every code, doubles and CoD2x codes too. */
     if (color >= 0 && Cod2x_TextEnabled()) {
         SV_Cod2xStripTextCodes(text, clean, sizeof(clean));
@@ -2624,7 +2624,7 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
            then the extra ones while there is room for the victim behind them. The victim
            wraps by its length without codes, or when the line would pass cg_gameMessageWidth. */
         extern const dvar_t *cg_gameMessageWidth;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int limit = initialLinewidth > 78 && Cod2x_TextEnabled() ? 78 : initialLinewidth, i;
 #else
         int limit = initialLinewidth, i;
@@ -2641,7 +2641,7 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
         }
         CL_WriteDeathMessageText(" ", defaultColor);
         CL_AddConsoleInfoColor(0x0a, victimColor);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (Cod2x_TextEnabled())
             SV_Cod2xStripTextCodes(victimName ? victimName : "", cleanVictim, sizeof(cleanVictim));
         else

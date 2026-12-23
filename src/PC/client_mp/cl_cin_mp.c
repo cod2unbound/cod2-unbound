@@ -13,7 +13,7 @@ extern void ROQ_StopCinematic(void);
 extern void ROQ_UploadCinematicFromHandle(int handle);
 extern void ROQ_CloseAllVideos(void);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static Bool cin_skippable = 1;
 #endif
 
@@ -44,13 +44,13 @@ void CIN_DrawCinematic(int handle)
 
 void CL_PlayCinematic_f(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cin_skippable = 1;
 #endif
     ROQ_PlayCinematic_f();
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void CL_PlayUnskippableCinematic_f(void)
 {
     cin_skippable = 0;
@@ -70,7 +70,7 @@ void SCR_RunCinematic(void)
 
 void SCR_StopCinematic(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!cin_skippable)
         return;
 #endif

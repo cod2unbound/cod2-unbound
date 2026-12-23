@@ -57,8 +57,11 @@ extern void Cmd_ForEach(void (*callback)(const char *));
 extern void Dvar_ForEach(void (*callback)(const char *));
 extern void SCR_UpdateScreen(void);
 extern Bool CL_AllLocalClientsDisconnected(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int CL_ClearStaticDownload(void);
+#endif
+#if defined(__EMSCRIPTEN__)
+extern int DL_InProgress(void);
 #endif
 
 extern FontHandle UI_GetFontHandle(int fontEnum, float scale);
@@ -132,7 +135,7 @@ enum {
     K_END = 0xa6,
     K_F1 = 0xa7,
     K_F15 = 0xb5,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     K_KP_UPARROW = 0xb7,
     K_KP_DOWNARROW = 0xbd,
 #endif
@@ -242,7 +245,7 @@ compute_visible: {
             scroll = edit->scroll;
             goto compute_visible;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (0.0f >= lineWidth)
             goto compute_visible;
 #else
@@ -843,7 +846,7 @@ void Field_KeyDownEvent(field_t *edit, int key)
         if (edit->cursor > 0)
             edit->cursor--;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (Key_IsDown(K_CTRL)) {
             while (edit->cursor > 0 && Field_IsWordChar(edit->buffer[edit->cursor - 1]))
                 edit->cursor--;
@@ -1014,7 +1017,7 @@ static void Console_HistoryDown(void)
     Field_AdjustScroll(&g_consoleField);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void Console_CompleteArgument(const char *argument, const char *completed)
 {
     if (completed[0]) {
@@ -1150,7 +1153,7 @@ static void Console_CompleteCommand(void)
 
 void Console_Key(int key)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x console.cpp Console_Key: with NumLock on, keypad 8 and 2 type their
        digit and do not walk the history. A Mac keypad has no NumLock state and
        always types the digit, so that is always the case here. */
@@ -1176,7 +1179,7 @@ void Console_Key(int key)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (key == K_UPARROW || key == K_KP_UPARROW || (tolower(key) == 0x70 && Key_IsDown(K_CTRL)) ||
 #else
     if (key == K_UPARROW || (tolower(key) == 0x70 && Key_IsDown(K_CTRL)) ||
@@ -1186,7 +1189,7 @@ void Console_Key(int key)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (key == K_DOWNARROW || key == K_KP_DOWNARROW || (tolower(key) == 0x6e && Key_IsDown(K_CTRL)) ||
 #else
     if (key == K_DOWNARROW || (tolower(key) == 0x6e && Key_IsDown(K_CTRL)) ||
@@ -1212,7 +1215,7 @@ void Console_Key(int key)
 
     if (key == K_PGUP || key == K_MWHEELUP) {
         Con_PageUp();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (key == K_MWHEELUP && Key_IsDown(K_CTRL)) {
             Con_PageUp();
             Con_PageUp();
@@ -1226,7 +1229,7 @@ void Console_Key(int key)
 
     if (key == K_PGDN || key == K_MWHEELDOWN) {
         Con_PageDown();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (key == K_MWHEELDOWN && Key_IsDown(K_CTRL)) {
             Con_PageDown();
             Con_PageDown();
@@ -1343,7 +1346,7 @@ static inline __attribute__((always_inline)) void CL_ExecuteKeyBinding(int key, 
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) void CL_HandleEscapeKey(qboolean down)
 {
     clientActive_t *cl = *(clientActive_t **)imp_cl;
@@ -1471,7 +1474,7 @@ static inline __attribute__((always_inline)) void CL_HandleConsoleToggleKey(qboo
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
 {
     clientActive_t *cl;
@@ -1504,8 +1507,13 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     if (down && !repeated && (key < 0xcf || key > 0xde))
         CL_Gamepad_NoteKbmActive();
 #endif
+#if COD2_HOSTED
+    if (Host_RecordingKey(key, down, repeated, time))
+        return;
+#else
     if (CL_DemoBarKeyEvent(key, down, repeated))
         return;
+#endif
     if (CL_BoxKeyEvent(key, down, repeated, time))
         return;
 
