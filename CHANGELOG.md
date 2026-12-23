@@ -8,9 +8,27 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ### For players
 
+#### New
+
 - Uninstall CoD2 Unbound on a Mac from Settings › Advanced. On both systems it
   asks what should happen to your files: keep them, or move them to the Trash or
   Recycle Bin. Removing your CD key is a separate choice.
+
+#### Fixed
+
+- When an update is offered, What's New lists what it brings. Before, the button
+  was missing.
+
+**On Mac**
+
+- The launcher always returns to the recording's page after you watch it.
+  Before, it sometimes stayed on Home.
+- A recording with a space in its name now plays without being renamed first.
+
+**On Windows**
+
+- Watching a recording with a space in its name no longer leaves a second one in
+  Library.
 
 ## [0.5.2] - 2026-12-23
 

@@ -244,20 +244,23 @@ enum PlayerNameRules {
         guard !gameRunning else { notice = "Close the game before watching a recording."; return }
         recordings.watched = nil
         let folder = home.appendingPathComponent("main/demos")
+        if url.standardizedFileURL.deletingLastPathComponent().path == folder.standardizedFileURL.path {
+            navigate(to: .library)
+            play(demo: folder.appendingPathComponent(url.lastPathComponent))
+            return
+        }
         // The copy gets a name the game can play (a browser's “round (1).dm_1” becomes “round__1_.dm_1”).
         let base = DemoName.playableName(url.deletingPathExtension().lastPathComponent)
         var target = folder.appendingPathComponent(base + ".dm_1")
-        if url.standardizedFileURL.deletingLastPathComponent().path != folder.standardizedFileURL.path {
-            do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                var index = 2
-                while FileManager.default.fileExists(atPath: target.path) {
-                    if FileManager.default.contentsEqual(atPath: target.path, andPath: url.path) { break }
-                    target = folder.appendingPathComponent("\(base)-\(index).dm_1"); index += 1
-                }
-                if !FileManager.default.fileExists(atPath: target.path) { try FileManager.default.copyItem(at: url, to: target) }
-            } catch { notice = "“\(url.lastPathComponent)” couldn’t be added to your demos. \(error.localizedDescription)"; return }
-        }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var index = 2
+            while FileManager.default.fileExists(atPath: target.path) {
+                if FileManager.default.contentsEqual(atPath: target.path, andPath: url.path) { break }
+                target = folder.appendingPathComponent("\(base)-\(index).dm_1"); index += 1
+            }
+            if !FileManager.default.fileExists(atPath: target.path) { try FileManager.default.copyItem(at: url, to: target) }
+        } catch { notice = "“\(url.lastPathComponent)” couldn’t be added to your demos. \(error.localizedDescription)"; return }
         navigate(to: .library)
         play(demo: target)
     }

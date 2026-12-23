@@ -159,7 +159,7 @@ public sealed partial record GameLaunchPlan(ImmutableArray<string> Arguments, La
 
         if (request.Demo is { } demo)
         {
-            if (!MediaName.Playable(demo))
+            if (!MediaName.Playable(demo) && demo != DemoPlayback.Name)
                 throw new LaunchPlanException("Rename this demo using letters, numbers, dots, underscores or hyphens before playback.");
             arguments.AddRange(new[] { "+demo", demo });
             if (request.DemoTime is > 0 and var time)

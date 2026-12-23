@@ -64,14 +64,21 @@ struct WhatsNewSheet: View {
     @Environment(\.palette) private var palette
     var body: some View {
         if let offer = model.updateOffer, !model.updateNotes.isEmpty {
+            // A long list scrolls, so that Install stays on a small screen.
             SheetScaffold(icon: .mark, title: "What’s new in \(offer.version)",
                           message: "You have \(model.version). This update is \(SettingsText.bytes(Int64(offer.archiveSize))).",
+                          scrollHeight: model.updateNotes.count > 5 ? 460 : nil,
                           actions: [.cancel("Later") { model.dismissSheet() },
                                     .primary("Install and Relaunch", enabled: !model.gameRunning && !model.installingUpdate) {
                                         model.dismissSheet(); model.installUpdate()
                                     }]) {
-                FormGroup {
-                    ForEach(Array(model.updateNotes.enumerated()), id: \.offset) { _, item in NoteRow(item: item) }
+                ForEach(Array(NoteGroup.all(model.updateNotes).enumerated()), id: \.offset) { _, group in
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let name = group.name { GroupLabel(name) }
+                        FormGroup {
+                            ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in NoteRow(item: item) }
+                        }
+                    }
                 }
                 if model.gameRunning {
                     Text("Quit the game to install. The update replaces the app, so it can’t run while you play.")
@@ -98,13 +105,26 @@ struct WhatsNewSheet: View {
     }
 }
 
-/// One change in What's New: its kind, a line, and a line of detail.
+/// The changes under one name in What's New. Changes that only have a kind stay together, without a name.
+private struct NoteGroup {
+    var name: String?
+    var items: [ReleaseNoteItem]
+    static func all(_ items: [ReleaseNoteItem]) -> [NoteGroup] {
+        items.reduce(into: []) { groups, item in
+            let name = item.tag.isEmpty || ReleaseNotes.isKind(item.tag) ? nil : item.tag
+            if let last = groups.last, last.name == name { groups[groups.count - 1].items.append(item) }
+            else { groups.append(NoteGroup(name: name, items: [item])) }
+        }
+    }
+}
+
+/// One change in What's New: its kind if it has one, a line, and a line of detail.
 private struct NoteRow: View {
     var item: ReleaseNoteItem
     @Environment(\.palette) private var palette
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Badge(item.tag, tone: .accent).frame(width: 64, alignment: .leading)
+            if ReleaseNotes.isKind(item.tag) { Badge(item.tag, tone: .accent).frame(width: 64, alignment: .leading) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.text).fixedSize(horizontal: false, vertical: true)
                 if !item.detail.isEmpty {
