@@ -431,7 +431,7 @@ int DObjGetSurfaces(const DObj *obj, DSurface *surfaces, int *partBits, char *lo
         int targBoneIndex;
         int targWord;
         int targBit;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         const unsigned int *surfPartBits;
 #else
         int *surfPartBits;
@@ -474,7 +474,7 @@ int DObjGetSurfaces(const DObj *obj, DSurface *surfaces, int *partBits, char *lo
         targBoneIndex = obj->matOffset[modelIndex];
         targWord = targBoneIndex >> 5;
         targBit = targBoneIndex & 31;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         surfPartBits = (const unsigned int *)surfs->partBits;
 #else
         surfPartBits = surfs->partBits;
@@ -547,7 +547,7 @@ static void __attribute_regparm__(1) DObjCreateDuplicateParts(const DObj *obj)
             int parentIndex = DObjFindBoneIndexForTag(obj, (unsigned int)name);
             int globalBoneIndex = boneIndex + localBoneIndex;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Only a bone before this one: with two bones of one name in this
                model the lookup finds the later one, and if that hangs on this
                one the walk up to the root never ended. */
@@ -759,7 +759,7 @@ void DObjSetLocalTagInternal(const DObj *obj, const vec_t *trans, const vec_t *a
     rotTrans = &obj->skel->mat[boneIndex];
 
     if (angles) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         const double halfDegToRad = 0.008726646259971648;
         float sy = sinf((float)((double)angles[1] * halfDegToRad));
         float cy = cosf((float)((double)angles[1] * halfDegToRad));
@@ -1432,7 +1432,7 @@ static void DObjTraceBuildAxesLocal(const DObjAnimMat *mat, float axis[3][3])
     const float zz = sz * z;
     const float zw = sz * w;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     axis[0][0] = 1.0f - (yy + zz);
 #else
     axis[0][0] = 1.0f - yy - zz;
@@ -1440,7 +1440,7 @@ static void DObjTraceBuildAxesLocal(const DObjAnimMat *mat, float axis[3][3])
     axis[0][1] = xy + zw;
     axis[0][2] = xz - yw;
     axis[1][0] = xy - zw;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     axis[1][1] = 1.0f - (xx + zz);
 #else
     axis[1][1] = 1.0f - xx - zz;
@@ -1448,7 +1448,7 @@ static void DObjTraceBuildAxesLocal(const DObjAnimMat *mat, float axis[3][3])
     axis[1][2] = yz + xw;
     axis[2][0] = xz + yw;
     axis[2][1] = yz - xw;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     axis[2][2] = 1.0f - (xx + yy);
 #else
     axis[2][2] = 1.0f - xx - yy;
@@ -1475,7 +1475,7 @@ static void DObjTraceTransformPointLocal(const DObjAnimMat *mat, const vec3_t in
     const float zz = sz * z;
     const float zw = sz * w;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     out[0] = (1.0f - (yy + zz)) * in[0] + (xy - zw) * in[1] + (xz + yw) * in[2] + mat->trans[0];
     out[1] = (xy + zw) * in[0] + (1.0f - (xx + zz)) * in[1] + (yz - xw) * in[2] + mat->trans[1];
     out[2] = (xz - yw) * in[0] + (yz + xw) * in[1] + (1.0f - (xx + yy)) * in[2] + mat->trans[2];
@@ -1507,7 +1507,7 @@ static int DObjTraceLineAabbLocal(const vec3_t start, const vec3_t end,
                                   int *hitAxis, float *hitSign,
                                   int *startSolid, int *endSolid)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float enter = 0.0f, leave = limit;
     int bStartSolid = 1, bEndSolid = 1;
     int side, axis;
@@ -1634,7 +1634,7 @@ static void DObjTraceSetStartSolidNormalLocal(const vec3_t start, const vec3_t d
         trace->normal[0] = start[0];
         trace->normal[1] = start[1];
         lenSq = trace->normal[0] * trace->normal[0] + trace->normal[1] * trace->normal[1];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float len = sqrtf(lenSq);
         if (len != 0.0f) {
             float invLen = 1.0f / len;
@@ -1770,7 +1770,7 @@ void DObjTraceline(DObj *obj, vec_t *start, vec_t *end, unsigned char *priorityM
             startToCenter[2] = start[2] - center[2];
             closestT = -(delta[0] * startToCenter[0] + delta[1] * startToCenter[1] + delta[2] * startToCenter[2]) * invLenSq;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!(closestT < 1.0f)) {
 #else
             if (closestT >= 1.0f) {
@@ -1802,7 +1802,7 @@ void DObjTraceline(DObj *obj, vec_t *start, vec_t *end, unsigned char *priorityM
 
             DObjTraceInversePointLocal(boneMatrix, start, startLocal);
             DObjTraceInversePointLocal(boneMatrix, end, endLocal);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!DObjTraceLineAabbLocal(startLocal, endLocal, boneInfo->bounds[0], boneInfo->bounds[1],
                                         traceLimit, &frac, &axis, &hitSign, &startSolid, &endSolid)) {
 #else
@@ -1838,7 +1838,7 @@ void DObjTraceline(DObj *obj, vec_t *start, vec_t *end, unsigned char *priorityM
             trace->partGroup = classification;
             lowestPriority = currentPriority;
             hitAxis = axis;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             hitSign = sign;
 #endif
             hitBoneMatrix = boneMatrix;
