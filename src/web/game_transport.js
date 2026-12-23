@@ -5,8 +5,11 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     this.suspended = false;
     this.authSocket = null;
     this.incoming = [];
-    this.lastGuestPort = 28960;
   }
+
+  // The page asks the server in this tab from an address that no packet from
+  // outside can carry. It is reserved, and never leaves this page.
+  static pagePeer = Uint8Array.of(192, 0, 2, 3, 0, 1);
 
   // The verified worker script runs from a blob URL with the page's origin.
   get pageHost() {
@@ -169,7 +172,36 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return result.length;
   }
 
+  // One question at a time for each kind of answer. A stopped server says nothing.
+  askServer(command, timeout = 1000) {
+    const packet = Uint8Array.from('\xff\xff\xff\xff' + command, c => c.charCodeAt(0));
+    packet.peer = CoD2GameTransport.pagePeer;
+    const kind = command.startsWith('rcon ') ? 'print' : 'statusResponse';
+    this.answers ??= new Map();
+    this.answers.get(kind)?.(null);
+    return new Promise(resolve => {
+      const answer = text => {
+        clearTimeout(timer);
+        if (this.answers.get(kind) === answer) this.answers.delete(kind);
+        resolve(text);
+      };
+      const timer = setTimeout(() => answer(null), timeout);
+      this.answers.set(kind, answer);
+      this.incoming.push(packet);
+      this.onPacket?.();
+    });
+  }
+
+  answerPage(bytes) {
+    // The bytes can live in the game's shared memory.
+    const text = String.fromCharCode(...bytes.slice(0, 8196));
+    const kind = /^\xff{4}(\w+)\n/.exec(text)?.[1];
+    this.answers?.get(kind)?.(text.slice(4));
+    return true;
+  }
+
   sendAddressed(bytes, address) {
+    if (CoD2GameTransport.pagePeer.every((value, i) => value === address[i])) return this.answerPage(bytes);
     if (this.workerHost || this.workerRoute) return false;
     if (this.hosting) return this.sendToPeer(bytes, address);
     if (this.room && (!this.roomPeer || !this.roomPeer.every((value,i) => value === address[i]))) return false;
@@ -259,8 +291,15 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return {1000:'stopped', 4001:'match', 1001:'host'}[code] || 'offline';
   }
 
-  async hostRoom() {
-    return this.openRoom(null);
+  // Resolves to the invitation, the public address and whether the match is listed.
+  async hostRoom({edition = 'stock', listed = false} = {}) {
+    return this.openRoom(null, new URLSearchParams({edition, listed:listed ? '1' : '0'}));
+  }
+
+  static peerFor(address) {
+    const [, ip, port] = /^(\d{1,3}(?:\.\d{1,3}){3}):([1-9]\d{0,4})$/.exec(address) || [];
+    if (!ip || +port > 65535 || !ip.split('.').every(n => String(+n) === n && +n <= 255)) return null;
+    return Uint8Array.of(...ip.split('.').map(Number), +port >> 8, +port & 255);
   }
 
   async joinRoom(invitation) {
@@ -269,20 +308,15 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return this.openRoom(invitation);
   }
 
-  async openRoom(invitation) {
+  async openRoom(invitation, options = '') {
     if (this.suspended) throw Error('Game connection is closing.');
     const hosting = invitation === null;
-    const url = new URL(hosting ? '/match' : '/join', location.origin);
+    const url = new URL(hosting ? '/match?' + options : '/join', location.origin);
     if (url.protocol !== 'https:') throw Error('Private matches require HTTPS.');
     url.protocol = 'wss:';
     this.close();
     this.room = true;
     this.roomEnd = undefined;
-    this.roomTraffic = new Map();
-    // The relay restarts guest ports at 28961 for every invitation. The
-    // listen server survives Stop sharing, so its peer addresses must not
-    // restart with the relay. Keep one offset for the life of each room.
-    if (hosting) this.roomPortOffset = this.lastGuestPort - 28960;
     const protocol = hosting ? 'cod2.host.v1' : 'cod2.route.v1';
     const connected = this.open(url, [protocol]);
     const socket = this.socket;
@@ -304,19 +338,23 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
         };
         socket.onmessage = ({data}) => {
           if (socket !== this.socket || typeof data !== 'string') return refuse();
+          let result = data;
           if (hosting) {
-            if (!/^[0-9a-f]{32}$/.test(data)) return refuse();
+            try {
+              const {invite, address, listed} = JSON.parse(data);
+              if (!/^[0-9a-f]{32}$/.test(invite) || !CoD2GameTransport.peerFor(address)) return refuse();
+              result = {invite, address, listed:listed === true};
+            } catch { return refuse(); }
           } else {
-            const match = /^(\d{1,3}(?:\.\d{1,3}){3}):28960$/.exec(data);
-            if (!match || !match[1].split('.').every(n => String(+n) === n && +n <= 255))
-              return refuse();
+            const peer = CoD2GameTransport.peerFor(data);
+            if (!peer) return refuse();
             this.roomAddress = data;
-            this.roomPeer = Uint8Array.of(...match[1].split('.').map(Number), 28960 >> 8, 28960 & 255);
+            this.roomPeer = peer;
             this.routeReady = true;
           }
           opened = true;
           socket.onmessage = onMessage;
-          resolve(data);
+          resolve(result);
         };
       });
       const [, result] = await Promise.all([connected, accepted]);
@@ -332,19 +370,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     } finally {
       clearTimeout(timer);
     }
-  }
-
-  // Friends in the match: the guests the server still sends game updates to.
-  // A player who is loading gets one a second. One who left gets none after
-  // the server frees their place, about two seconds later.
-  roomPlayers() {
-    const now = performance.now();
-    let players = 0;
-    for (const [port, sent] of this.roomTraffic || []) {
-      if (now - sent < 5000) ++players;
-      else this.roomTraffic.delete(port);
-    }
-    return players;
   }
 
   // An idle host sends nothing, so a connection that died while the computer
@@ -406,19 +431,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
         this.socket.bufferedAmount > 262144) return false;
     const packet = new Uint8Array(6 + bytes.length);
     packet.set(address);
-    if (this.room) {
-      const port = (packet[4] << 8) | packet[5];
-      if (port > 28960) {
-        const relayPort = port - this.roomPortOffset;
-        if (relayPort <= 28960 || port > this.lastGuestPort) return false;
-        packet[4] = relayPort >> 8;
-        packet[5] = relayPort & 255;
-        // The server sends numbered packets only to clients it has admitted.
-        // Connectionless replies also go to guests who are just looking.
-        if (bytes.subarray(0, 4).some(n => n !== 255))
-          this.roomTraffic.set(port, performance.now());
-      }
-    }
     packet.set(bytes, 6);
     this.socket.send(packet);
     return true;
@@ -433,18 +445,10 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       let packet = new Uint8Array(event.data);
       if (this.hosting || socket.protocol.includes('.route.')) {
         if (packet.length < 7 || packet.length > 65513) return;
-        if (this.room && this.hosting) {
-          const port = (packet[4] << 8) | packet[5];
-          if (port > 28960) {
-            const guestPort = port + this.roomPortOffset;
-            if (guestPort > 65535) return;
-            this.lastGuestPort = Math.max(this.lastGuestPort, guestPort);
-            packet[4] = guestPort >> 8;
-            packet[5] = guestPort & 255;
-          }
-        }
         const payload = packet.subarray(6);
         payload.peer = packet.subarray(0, 6);
+        // Nobody outside may speak as this page.
+        if (CoD2GameTransport.pagePeer.every((value, i) => value === payload.peer[i])) return;
         packet = payload;
       } else if (packet.length > 65507) return;
       if (this.incoming.length >= 128) this.incoming.shift();
@@ -593,7 +597,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
 
   close(code) {
     this.room = false;
-    this.roomTraffic = undefined;
     this.roomAddress = this.roomPeer = undefined;
     if (this.workerRoute) {
       this.workerRoute.control(this.workerRoute.id, -1);
@@ -615,5 +618,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     else this.socket?.close();
     this.socket = null;
     this.incoming.length = 0;
+    for (const answer of [...this.answers?.values() || []]) answer(null);
   }
 };
