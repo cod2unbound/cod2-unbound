@@ -137,7 +137,7 @@ internal sealed partial class WindowsHosting
     }
 
     internal Task<bool> NextMapAsync(string id) => session.NextMapAsync(id);
-    internal Task<bool> KickAsync(string id, HostedStatusPlayer player) => session.KickAsync(id, player);
+    internal Task<HostedKickOutcome> KickAsync(string id, HostedStatusPlayer player) => session.KickAsync(id, player);
 
     internal async Task<string> ExportAsync(HostedServer server, string parent, bool passwords, bool matchSettings)
     {

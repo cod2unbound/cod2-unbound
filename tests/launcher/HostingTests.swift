@@ -715,6 +715,71 @@ import Network
             try archive.write(to: mismatch)
             check(IWDDirectory.read(mismatch, name) == nil, "metadata whose expanded size does not match the ZIP directory is ignored")
         }
+        // MARK: Kick, through the model and a stand-in server that cuts its answers and drops hasty commands like the engine
+        do {
+            let manager = FileManager.default, place = scratch.appendingPathComponent("kick")
+            let programs = place.appendingPathComponent("Game.app/Contents/MacOS"), data = place.appendingPathComponent("data"), said = place.appendingPathComponent("said.txt")
+            try manager.createDirectory(at: programs, withIntermediateDirectories: true)
+            try manager.createDirectory(at: data.appendingPathComponent("main"), withIntermediateDirectories: true)
+            try Data().write(to: data.appendingPathComponent("main/iw_00.iwd"))
+            let program = programs.appendingPathComponent("cod2_macos_ded_stock")
+            try Data("""
+            #!/usr/bin/python3
+            import os, socket, sys, time
+            port, parent, last = int(sys.argv[sys.argv.index("net_port") + 1]), os.getppid(), 0
+            names = {n: b"Player number %d of twenty" % n for n in range(20)}
+            names[7], names[9] = b" all", b"Andr\\xe9"
+            mark, server = b"\\xff" * 4, socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            server.bind(("127.0.0.1", port)); server.settimeout(0.5)
+            while os.getppid() == parent:
+                try: packet, peer = server.recvfrom(2048)
+                except socket.timeout: continue
+                command = packet[4:]
+                if command == b"getstatus":
+                    server.sendto(mark + b"statusResponse\\n\\\\mapname\\\\mp_toujane\\n" + b"".join(b'0 40 "%s"\\n' % name for name in names.values()), peer); continue
+                now, hasty = time.monotonic(), time.monotonic() - last < 0.5
+                with open("\(said.path)", "ab") as log: log.write((b"HASTY " if hasty else b"") + command.split(b" ", 2)[2] + b"\\n")
+                if hasty: continue
+                last, text = now, b""
+                if command.endswith(b" status"):
+                    text = b"map: mp_toujane\\nnum score ping guid   name            lastmsg address               qport rate\\n"
+                    text += b"--- ----- ---- ------ --------------- ------- --------------------- ----- -----\\n"
+                    for number, name in names.items():
+                        text += b"%3d %5d %4d %6d %s^7%s%7d %-22s%5d %5d\\n" % (number, 0, 40, 0, name, b" " * (16 - len(name)), 50, b"127.0.0.1:28970", 1, 25000)
+                    text += b"\\n"
+                elif b" tempBanClient " in command: names.pop(int(command.split()[-1]))
+                for start in range(0, max(1, len(text)), 1294): server.sendto(mark + b"print\\n" + text[start:start + 1294], peer)
+
+            """.utf8).write(to: program)
+            try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+            let model = HostingModel(folder: place.appendingPathComponent("hosting"), gameBundle: place.appendingPathComponent("Game.app"), bindAddress: "127.0.0.1")
+            model.dataPath = { data.path }
+            var notices: [String] = []
+            model.notify = { notices.append($0) }
+            var server = HostedServer.new(name: "Kick", engine: .original)
+            server.port = (40100...40200).first { HostingNetwork.portFree($0) }!
+            model.draft = server
+            let saved = model.saveDraft()!
+            model.start(saved)
+            func wait(_ what: String, _ done: () -> Bool) async throws {
+                for _ in 0..<120 { if done() { return }; try await Task.sleep(for: .milliseconds(100)) }
+                require(false, "waited for \(what): \(notices) \((try? String(contentsOf: said, encoding: .isoLatin1)) ?? "")")
+            }
+            try await wait("the stand-in server") { model.statuses[saved.id]?.players.count == 20 }
+            let all = model.statuses[saved.id]!.players[7], accent = model.statuses[saved.id]!.players[9]
+            require(all.name == " all" && accent.name == "Andr\u{e9}" && accent.shown == "Andr\u{e9}", "names arrive as the game holds them: \(all.name) \(accent.name)")
+            model.kick(all, from: saved); model.kick(all, from: saved); model.kick(accent, from: saved)
+            try await wait("both to go") { model.statuses[saved.id]?.players.count == 18 }
+            model.kick(all, from: saved)
+            try await wait("the notice") { !notices.isEmpty }
+            let commands = (try? String(contentsOf: said, encoding: .isoLatin1)) ?? ""
+            require(commands == "status\ntempBanClient 7\nstatus\ntempBanClient 9\nstatus\n" || commands == "status\ntempBanClient 7\nstatus\ntempBanClient 9\n",
+                    "the players go by number, once each, and the pace is kept: \(commands)")
+            require(notices == [HostedKick.notice(.gone)!], "the one who left is told of: \(notices)")
+            require(HostedStatus.Player(id: 0, name: "Andr\u{c3}\u{a9}^1!", score: 0, ping: 0).shown == "Andr\u{e9}!", "a UTF-8 name is shown as it was meant")
+            model.stopAllAndWait()
+        }
+
         require(regressions.isEmpty, regressions.joined(separator: "\n"))
         print("PASS: hosted servers: server.cfg writing and its escaping, zPAM template merge, launch arguments, release listing checks, status parsing, export, saved list, custom maps and mods (archives read, refusals, record, adoption, downloads, web address, words), server downloads list")
 
