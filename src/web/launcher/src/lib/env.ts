@@ -13,6 +13,8 @@ declare global {
   const GameLaunch: {
     scope: string;
     settings(options?: unknown): LaunchPreferences;
+    /** The extra options as the game gets them. Throws with the reason when it can't take one. */
+    launchOptions(text: string): readonly (readonly string[])[];
     launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string): void;
     cancelStart(gameURL: string): string;
     readList(name: 'favorites' | 'recent'): string[];
@@ -86,6 +88,8 @@ export const pageEnv = {
   get Element() { return globalThis.Element; },
   get AbortController() { return globalThis.AbortController; },
   get localStorage() { return globalThis.localStorage; },
+  get indexedDB() { return globalThis.indexedDB; },
+  get caches() { return globalThis.caches; },
   get sessionStorage() { return globalThis.sessionStorage; },
   get matchMedia() { return globalThis.matchMedia?.bind(globalThis); },
   get fetch() { return globalThis.fetch.bind(globalThis); },

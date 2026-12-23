@@ -6,12 +6,16 @@ import type {LaunchPreferences} from './server-state.ts';
 import type {PlayerConfig} from './profile-config.ts';
 
 export type Appearance = 'light' | 'dark' | 'system';
+/** Empty until the player was asked. */
+export type Answer = 'yes' | 'no' | '';
 
-interface PageSettings {
+export interface PageSettings {
   appearance: Appearance;
   autoRefresh: boolean;
   newerNotice: boolean;
   configName: string;
+  crashReports: Answer;
+  usageData: Answer;
 }
 
 interface SettingsEnvironment {
@@ -20,6 +24,8 @@ interface SettingsEnvironment {
   localStorage: Pick<Storage, 'getItem' | 'setItem'>;
   matchMedia?: typeof matchMedia;
 }
+
+const answer = (value: unknown): Answer => value === 'yes' || value === 'no' ? value : '';
 
 function fields(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? {...value} : {};
@@ -40,7 +46,7 @@ export class LauncherSettings {
   constructor(env: SettingsEnvironment = pageEnv) {
     this.env = env;
     this.key = env.GameLaunch.scope + 'preferences';
-    this.preferences = env.GameLaunch.settings();
+    this.preferences = this.launchSettings();
     this.page = this.pageSettings();
     this.reload();
   }
@@ -48,7 +54,7 @@ export class LauncherSettings {
   reload() {
     try {
       const record = this.read();
-      this.preferences = this.env.GameLaunch.settings(record);
+      this.preferences = this.launchSettings(record);
       this.page = this.pageSettings(record.page);
       this.problem = '';
     } catch {
@@ -56,6 +62,12 @@ export class LauncherSettings {
       return;
     }
     this.emit();
+  }
+
+  /* Until the player chooses, the game opens in full screen with its newer graphics. */
+  private launchSettings(record?: unknown): LaunchPreferences {
+    const {display, renderer, ...rest} = this.env.GameLaunch.settings(record);
+    return {...rest, display: display || 'fullscreen', renderer: renderer || 'dx9'};
   }
 
   private read() {
@@ -80,7 +92,17 @@ export class LauncherSettings {
       // The file name of the config loaded last, shown on Home. The download limit stays out of memory on
       // purpose: it is read from storage each time, so a stale tab can never set it back.
       configName: typeof page.configName === 'string' ? page.configName.slice(0, 255) : '',
+      crashReports: answer(page.crashReports),
+      usageData: answer(page.usageData),
     };
+  }
+
+  /* Back to how the Settings window started. A config that waits for the next game and the answers already given
+     stay; crash reports go back to off. */
+  reset() {
+    const {configName, crashReports, usageData} = this.page;
+    this.save(this.launchSettings(), undefined,
+      {...this.pageSettings(), configName, crashReports: crashReports && 'no', usageData, downloadLimit: 0});
   }
 
   storedLimit() {
@@ -98,7 +120,7 @@ export class LauncherSettings {
     if (!current.pending) page.configName = '';
     this.env.localStorage.setItem(this.key, JSON.stringify({...current, page, previousConfigName: undefined}));
     this.page = this.pageSettings(page);
-    this.preferences = this.env.GameLaunch.settings(current);
+    this.preferences = this.launchSettings(current);
     this.emit();
   }
 
@@ -106,12 +128,12 @@ export class LauncherSettings {
     const current = this.read();
     if (!current.pending) return;
     const configName = typeof current.previousConfigName === 'string' ? current.previousConfigName : '';
-    this.save(this.env.GameLaunch.settings(current), null, {...this.pageSettings(current.page), configName});
+    this.save(this.launchSettings(current), null, {...this.pageSettings(current.page), configName});
   }
 
   // Omit config to keep the queued import. Pass null to cancel it.
   save(options: LaunchPreferences, config?: PlayerConfig | null, page: PageSettings & {downloadLimit?: number} = this.page) {
-    const next = this.env.GameLaunch.settings(options);
+    const next = this.launchSettings(options);
     // A reset or import in another tab can precede its storage event.
     // Keep the stored name with the queued file on unrelated edits.
     if (config === undefined) {
