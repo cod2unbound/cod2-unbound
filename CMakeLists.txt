@@ -188,6 +188,7 @@ if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
     src/PC/qcommon/cod2x_policy.c src/PC/qcommon/cod2x_demo.c
     src/PC/qcommon/cod2x_text.c src/PC/qcommon/cod2x_pose.c
     src/PC/cgame_mp/cg_cod2x_radar.c src/PC/cgame_mp/cg_cod2x_spectator.c
+    src/PC/server_mp/cod2x_server.c
     PROPERTIES HEADER_FILE_ONLY FALSE)
   list(APPEND WEB_C src/web/cod2x_film.c src/web/cod2x_player_identity.c tools/shadergen/sha256.c)
 endif()

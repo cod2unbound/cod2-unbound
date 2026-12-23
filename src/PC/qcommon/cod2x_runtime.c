@@ -45,7 +45,7 @@ int Cod2x_HostRevision(void)
 #endif
 }
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 const char *Cod2x_HostRelease(void)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
@@ -131,7 +131,9 @@ int Cod2x_ServerActive(void)
 {
     return cod2x_serverActive;
 }
+#endif
 
+#if COD2_RECONCILED
 int Cod2x_ServerGameVersion(void)
 {
     return cod2x_serverActive ? COD2X_HOST_REVISION : 0;

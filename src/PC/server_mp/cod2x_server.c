@@ -1,7 +1,9 @@
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_server.h"
+#if COD2_X64
 #include "../qcommon/cod2x_http.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 
@@ -26,14 +28,18 @@ extern const dvar_t *com_dedicated;
 extern serverStatic_t svs;
 extern void G_Cod2xWallbangInit(void);
 
+#if COD2_X64
 /* Masters as on a CoD2x server: Activision and CoD2x fixed, a third for the admin. */
 static const dvar_t *sv_cod2xMasters[COD2X_MASTER_COUNT];
 static netadr_t sv_cod2xMasterAddresses[COD2X_MASTER_COUNT];
+#endif
 static const dvar_t *sv_cracked, *sv_showPacketStrings, *sv_hideServerIp;
+#if COD2_X64
 /* When to ask the CoD2x master for this server's public address; 0 when not. */
 static int sv_cod2xIpTime;
 
 static void SV_Cod2xRequestIp(void);
+#endif
 
 /* Removes ban.txt from the home folder of the running game. */
 static void SV_Cod2xUnbanAll(void)
@@ -48,32 +54,45 @@ static void SV_Cod2xUnbanAll(void)
 
 void SV_Cod2xServerInit(void)
 {
+#if COD2_X64
     sv_cod2xMasters[0] = Dvar_RegisterString("sv_master1", "cod2master.activision.com", 0x1040);
     sv_cod2xMasters[1] = Dvar_RegisterString("sv_master2", "master.cod2x.me", 0x1040);
     sv_cod2xMasters[2] = Dvar_RegisterString("sv_master3", "", 0x1000);
+#endif
     sv_cracked = Dvar_RegisterBool("sv_cracked", 0, 0x1000);
     sv_showPacketStrings = Dvar_RegisterBool("showPacketStrings", 0, 0x1000);
     /* Tells CoD2x clients to hide this server's address, for streamed matches. */
     sv_hideServerIp = Dvar_RegisterBool("sv_hideServerIp", 0, 0x1004);
+#if COD2_X64
     G_Cod2xWallbangInit();
     SV_Cod2xZpamInit();
     SV_Cod2xUpdaterInit();
+#endif
+#if COD2_X64 || COD2_FEATURE_SCRIPT_NET
     SV_Cod2xMatchInit();
+#endif
+#if COD2_X64
     Cod2x_HttpInit();
+#endif
     Cmd_AddCommand("unbanAll", SV_Cod2xUnbanAll);
+#if COD2_X64
     Cmd_AddCommand("getIp", SV_Cod2xRequestIp);
+#endif
 }
 
+#if COD2_X64
 void SV_Cod2xServerSpawned(void)
 {
     sv_cod2xIpTime = svs.time + 4000;
 }
+#endif
 
 int SV_Cod2xCracked(void)
 {
     return sv_cracked && sv_cracked->current.enabled;
 }
 
+#if COD2_X64
 /* Resolved once, and again after the dvar changes. A failed lookup leaves the
    address bad until then. Every master uses port 20710, as on CoD2x servers,
    even when the name carries another port. */
@@ -166,6 +185,15 @@ void SV_Cod2xMasterHeartbeat(const char *name)
     }
 }
 
+#else
+/* In the browser the relay announces matches, so no master server asks here. */
+int SV_Cod2xIsMasterAddress(netadr_t from)
+{
+    (void)from;
+    return 0;
+}
+#endif
+
 static int SV_Cod2xIsStyleCode(char prefix, char c)
 {
     return (prefix == '$' && (c == '*' || c == '-')) ||
@@ -246,12 +274,14 @@ static void SV_Cod2xPacketPeer(char *out, size_t size, netadr_t address)
         snprintf(out, size, "%s (authorize)", "cod2master.activision.com");
         return;
     }
+#if COD2_X64
     for (int i = 0; i < COD2X_MASTER_COUNT; ++i) {
         if (sv_cod2xMasters[i] && NET_CompareAdr(address, sv_cod2xMasterAddresses[i])) {
             snprintf(out, size, "%s (sv_master%i)", sv_cod2xMasters[i]->current.string, i + 1);
             return;
         }
     }
+#endif
 }
 
 void SV_Cod2xShowPacket(int sent, netadr_t address, const void *text, int length, int size)
