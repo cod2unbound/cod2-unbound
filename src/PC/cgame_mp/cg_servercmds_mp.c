@@ -1410,7 +1410,7 @@ void CG_ServerCommand(void)
     case 'v': {
         char dvarName[150];
         I_strncpyz(dvarName, CG_Argv(1), sizeof(dvarName));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (COD2_NATIVE_TRACE_ENABLED())
 #endif
         if (strncmp(dvarName, "ui_allow_join", 13) == 0) {

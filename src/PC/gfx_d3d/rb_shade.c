@@ -161,7 +161,7 @@ static int RB_MaterialNameContains(const Material *material, const char *needle)
 static void RB_X64TraceEndSurface(const char *stage, const Material *material,
                                   const MaterialTechnique *technique, const materialCommands_t *mc)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED())
         return;
 #endif
@@ -226,7 +226,7 @@ static void RB_X64TraceEndSurface(const char *stage, const Material *material,
 static void RB_X64TraceSampler(const char *stage, const Material *material, int argType, int dest,
                                const char *sourceName, int codeTexture, GfxImage *image, int samplerState)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED())
         return;
 #endif
@@ -2467,11 +2467,11 @@ void RB_EndSurface(void)
         if (!lockSlot) {
             static int lockslot_warn = 0;
             if (lockslot_warn++ < 5)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 COD2_NATIVE_TRACE_ONLY(
 #endif
                 fprintf(stderr, "[EndSurf] lockSlot NULL at dx->dynamicVertexBuffer, skipping draw\n");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 )
 #endif
             goto cleanup;

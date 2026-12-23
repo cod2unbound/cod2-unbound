@@ -3681,7 +3681,7 @@ void UI_Refresh(void)
     if (Menu_Count(&uiInfo->uiDC) <= 0)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (COD2_NATIVE_TRACE_ENABLED() && fileTraceCount < 40) {
 #elif COD2_HOSTED
     if (fileTraceCount < 40 && COD2_DEBUG_ENV("MTRACE")) {
@@ -3707,7 +3707,7 @@ void UI_Refresh(void)
         fileTraceCount++;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (COD2_NATIVE_TRACE_ENABLED() && refreshTraceCount < 80 && (uiInfo->currentMenuType || uiInfo->uiDC.openMenuCount > 0)) {
 #elif COD2_HOSTED
     if (refreshTraceCount < 80 && COD2_DEBUG_ENV("MTRACE") && (uiInfo->currentMenuType || uiInfo->uiDC.openMenuCount > 0)) {
@@ -3715,7 +3715,7 @@ void UI_Refresh(void)
     if (refreshTraceCount < 80 && (uiInfo->currentMenuType || uiInfo->uiDC.openMenuCount > 0)) {
 #endif
         int i;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (COD2_NATIVE_TRACE_ENABLED())
 #else
         if (COD2_DEBUG_ENV("MTRACE"))

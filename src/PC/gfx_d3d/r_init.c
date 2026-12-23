@@ -830,11 +830,11 @@ static Bool R_CreateForInitOrReset(void)
     ((ri_fn)ri.Printf)(0, "R_InitStaticModelCache");
 #endif
     R_InitStaticModelCache();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); Com_Printf("[dr] after staticmodelcache=%d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 #if COD2_RECONCILED
@@ -934,11 +934,11 @@ static Bool R_CreateForInitOrReset(void)
     }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); Com_Printf("[dr] after stateblock=%d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 #if COD2_RECONCILED
@@ -947,11 +947,11 @@ static Bool R_CreateForInitOrReset(void)
     ((ri_fn)ri.Printf)(0, "Initial state");
 #endif
     RB_SetInitialState();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); Com_Printf("[dr] after setinitialstate=%d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
     return 1;
@@ -1613,11 +1613,11 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
     /* Map changes keep the device and its render targets and buffer pools. */
     Bool createResources = dx.device == NULL;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); Com_Printf("[disrend] after R_InitDrawGroups = %d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 
@@ -1785,11 +1785,11 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
         Win_GraphicsProbeStage(WIN_GRAPHICS_SHADERS_READY);
 #endif
     memcpy(vidConfigOut, imp_vidConfig, 44);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); Com_Printf("[disrend] R_Init end = %d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 }

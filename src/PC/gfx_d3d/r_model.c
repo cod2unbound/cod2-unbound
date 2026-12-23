@@ -1514,12 +1514,12 @@ static void R_SkinXSurfaceSkinned(struct GfxModelSkinnedSurface *skinnedSurf,
     {
         static int n;
         if ((n++ % 200) == 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             fprintf(stderr, "[skin] call#%d xsurf=%p cachedOff=%d bone=%p\n",
                     n, (void *)xsurf, cachedOffset, (void *)boneMatrix);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
         fflush(stderr);

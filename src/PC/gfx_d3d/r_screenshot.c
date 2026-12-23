@@ -1,6 +1,4 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include "common_types.h"
 #if defined(COD2_X64)
 #include "PC/gfx_d3d/r_log.h"
@@ -243,7 +241,7 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     glReadBuffer(0x0405);
@@ -256,7 +254,7 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
               readBuffer, drawBuffer,
               centerBack[0], centerBack[1], centerBack[2], centerBack[3],
               centerFront[0], centerFront[1], centerFront[2], centerFront[3]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 
@@ -1025,36 +1023,36 @@ static void R_CaptureScreenshotNow(GfxScreenshotType type, const char *filename,
         height = vidConfig.height;
 
         buffer = (byte *)ri.Z_MallocInternal(width * height * 3);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         COD2_NATIVE_TRACE_ONLY(
 #endif
         ri.Printf(0, "[screenshot-trace] jpg filename='%s' size=%dx%d buffer=%p\n",
                   filename, width, height, buffer);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         )
 #endif
         if (R_GetFrontBufferData(width, height, 3, buffer)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             ri.Printf(0, "[screenshot-trace] readback ok, saving '%s'\n", filename);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
             R_SaveJpg(filename, 90, width, height, buffer);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             ri.Printf(0, "[screenshot-trace] save requested '%s'\n", filename);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             ri.Printf(0, "[screenshot-trace] readback failed '%s'\n", filename);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
         }
@@ -1139,12 +1137,12 @@ void R_ScreenshotCommand(GfxScreenshotType type)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     ri.Printf(0, "[screenshot-trace] command type=%d argc=%d arg1='%s'\n",
               type, ri.Cmd_Argc(), ri.Cmd_Argv(1));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 
@@ -1223,11 +1221,11 @@ queue_screenshot:;
     if (pendingScreenshotTail) pendingScreenshotTail->next = request;
     else pendingScreenshotHead = request;
     pendingScreenshotTail = request;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     ri.Printf(0, "[screenshot-trace] queued '%s' type=%d\n", filename, type);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 }

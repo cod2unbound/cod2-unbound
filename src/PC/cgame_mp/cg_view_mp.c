@@ -5,9 +5,7 @@
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "cg_demo_camera.h"
 #include <math.h>
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #include "PC/qcommon/cod2x.h"
@@ -646,7 +644,7 @@ static void CG_CalcViewValues(int detachedCamera)
         {
             float vbob = BG_GetVerticalBobFactor(ps, bobCycle, speed, bobMax);
             cg->refdef.vieworg[2] += vbob;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (COD2_NATIVE_TRACE_ENABLED())
                 Com_Printf("[move-view] time=%d msec=%d xyspeed=%.6f bob=%d cycle=%.9f applied=%.9f max=%.6f\n",
                            cg->time, cg->frametime, (double)speed, ps->bobCycle, (double)bobCycle, (double)vbob, (double)bobMax);
