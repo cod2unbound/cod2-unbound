@@ -28,6 +28,7 @@ import type { FolderLook, FoundProfile } from "@/lib/configs-folder"
 import type { Importer, ImportFrom, ImportReview, LinkStep } from "@/lib/configs-import"
 import { applyWords, confirmWords, consequencesOf, reviewGroups, reviewSummary } from "@/lib/configs-review"
 import type { ReviewItem } from "@/lib/configs-review"
+import { sendToLibrary } from "@/lib/library-door"
 import { keyIsTaken } from "@/lib/shortcuts"
 import { useStore } from "@/lib/use-store"
 
@@ -118,25 +119,28 @@ export function DropArea({ importer, disabled }: { importer: Importer; disabled:
   const busy = useStore(importer).step !== null || disabled
   // Something picked up on the page itself, such as a link, is not an import.
   const own = useRef(false)
+  // A place on the page that takes the event itself has already answered it.
   const paste = useEffectEvent((event: ClipboardEvent) => {
     const text = event.clipboardData?.getData("text/plain") ?? ""
-    if (busy || text.trim() === "" || keyIsTaken(event.target, document)) return
+    if (event.defaultPrevented || busy || text.trim() === "" || keyIsTaken(event.target, document)) return
     event.preventDefault()
     void importer.text(text)
   })
   const drop = useEffectEvent((event: DragEvent) => {
-    if (own.current) return
+    if (own.current || event.defaultPrevented) return
     event.preventDefault()
     setOver(false)
     if (busy) return
-    const file = event.dataTransfer?.files[0]
+    const files = [...event.dataTransfer?.files ?? []]
+    if (sendToLibrary(files)) return
+    const file = files[0]
     const text = event.dataTransfer?.getData("text/plain") ?? ""
     if (file) void importer.file(file)
     else if (text.trim() !== "") void importer.text(text, "drop")
   })
   const hold = useEffectEvent((event: DragEvent) => {
     const { dataTransfer } = event
-    if (own.current || !dataTransfer || ![...dataTransfer.types].some(type => type === "Files" || type === "text/plain")) return
+    if (own.current || event.defaultPrevented || !dataTransfer || ![...dataTransfer.types].some(type => type === "Files" || type === "text/plain")) return
     event.preventDefault()
     dataTransfer.dropEffect = busy ? "none" : "copy"
     if (!busy) setOver(true)
@@ -169,7 +173,7 @@ export function DropArea({ importer, disabled }: { importer: Importer; disabled:
       <div role="status" className="flex w-155 max-w-full flex-col items-center gap-3 rounded-window border-2 border-dashed border-selection-stroke bg-card px-10 py-13.5 text-center">
         <DownloadIcon aria-hidden strokeWidth={1.2} className="size-11 text-brand" />
         <span className="stencil text-page tracking-stencil text-heading">Drop to review</span>
-        <p className="t-sub m-0 max-w-105">A config opens in the review first. Nothing changes until you choose Import. Files are read in this browser only.</p>
+        <p className="t-sub m-0 max-w-105">A config opens in the review first. Nothing changes until you choose Import. A recording goes to your Library. Files are read in this browser only.</p>
       </div>
     </div>
   )
