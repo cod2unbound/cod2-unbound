@@ -129,13 +129,18 @@ public static class Uninstall
     /// one that can't be read or followed, the game may be anywhere, this folder included.</summary>
     private static Game FindGame(string folder, IUninstallPlatform platform)
     {
-        string marker = Path.Join(folder, SetupSession.DataPathFile);
         string path = "";
         try
         {
-            FileAttributes attributes;
-            try { attributes = File.GetAttributes(marker); }
-            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return new("", []); }
+            // The launcher keeps it with its own files and reads one at the top, from older versions, only without that.
+            string marker = Path.Join(folder, "launcher", SetupSession.DataPathFile);
+            if (Attributes(marker) is not { } attributes)
+            {
+                marker = Path.Join(folder, SetupSession.DataPathFile);
+                if (Attributes(marker) is not { } older)
+                    return new("", []);
+                attributes = older;
+            }
             if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0 || new FileInfo(marker).Length > 32_768)
                 return new("", null);
             string text = File.ReadAllText(marker, new UTF8Encoding(false, throwOnInvalidBytes: true)).Trim();
@@ -159,6 +164,13 @@ public static class Uninstall
         {
             return new(path, null);
         }
+    }
+
+    /// <summary>Null only when nothing is there.</summary>
+    private static FileAttributes? Attributes(string path)
+    {
+        try { return File.GetAttributes(path); }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
     /// <summary>Where a path that isn't there would be: its last part that exists, followed, and the rest as written.</summary>

@@ -141,10 +141,10 @@ uninstaller says so.
   folder the Recycle Bin can't hold is left and named, never deleted for good. A
   link in the folder's place is not followed.
 - **The game folder** never moves. If it lies inside the player's folder, it
-  stays with `data-path.txt`, the file that remembers it, and the rest moves. If
-  that file can't be read, or names a folder that can't be followed and may lie
-  inside, nothing moves and the step says so before the choice. Only a missing
-  file means that no game folder was chosen.
+  stays with `launcher\data-path.txt`, the file that remembers it, and the rest
+  moves. If that file can't be read, or names a folder that can't be followed and
+  may lie inside, nothing moves and the step says so before the choice. Only a
+  missing file means that no game folder was chosen.
 - **CD key** is the `CoD2 Unbound/CD Key` credential. A key the original game's
   installer stored belongs to that game and stays.
 - **A server from the server download** uses the same folder unless it was given
