@@ -34,6 +34,34 @@ internal static partial class Program
                 Equal(row.GetProperty("newer").GetBoolean(), ReleaseNotes.IsNewer(row.String("candidate")!, row.String("current")!)));
         foreach (var row in root.GetProperty("release").EnumerateArray())
             Check($"release feed {row.Int("id")}", () => ReleaseEqual(row, ReleaseNotes.Parse(Encoding.UTF8.GetBytes(row.String("json")!))));
+        foreach (var (row, id) in root.GetProperty("releaseTexts").EnumerateArray().Select((row, id) => (row, id)))
+            Check($"release text {id}", () =>
+            {
+                string text = row.String("text")!;
+                Sequence(Notes(row, "notes"), ReleaseNotes.Items(text));
+                Sequence(Notes(row, "three"), ReleaseNotes.Items(text, limit: 3, length: 30));
+            });
+        Check("What's New has the points for players of our real releases", () =>
+        {
+            // The published texts of four releases and their entries in CHANGELOG.md. CoreTests.swift has the same table.
+            string[] groups = ["A player for your recordings", "Custom maps and mods", "Game files and setups", "Joining and playing",
+                "On Mac", "On Windows", "Getting help"];
+            (int Count, string[] Groups, string First)[] expected =
+            [
+                (5, [""], "Setup can find a complete game copy in the standard CrossOver and Wine folders"),
+                (6, [""], "CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs"),
+                (10, [""], "On Windows, the game's resolution list now comes from your display, as in the original game"),
+                (12, groups, "Library › Demos opens a recording")
+            ];
+            foreach (var (row, id) in root.GetProperty("releaseTexts").EnumerateArray().Take(8).Select((row, id) => (row, id)))
+            {
+                var items = ReleaseNotes.Items(row.String("text")!);
+                Equal(expected[id / 2].Count, items.Length);
+                Sequence(expected[id / 2].Groups, items.Select(item => item.Tag).Distinct());
+                Equal(expected[id / 2].First, items[0].Title);
+                Equal(false, items.Any(item => item.Title.Contains('<') || item.Detail.Contains('<') || item.Title.Contains("**", StringComparison.Ordinal)));
+            }
+        });
         foreach (var row in root.GetProperty("offers").EnumerateArray())
             Check($"release offer {row.String("id")}", () =>
                 Equal(row.GetProperty("offered").GetBoolean(), ReleasePackage.Offer(row.String("version")!, row.String("archive")!,
@@ -132,12 +160,14 @@ internal static partial class Program
     private static ReleaseAsset Asset(JsonElement asset) =>
         new(asset.String("name")!, asset.GetProperty("size").GetInt64(), new(asset.String("url")!, UriKind.RelativeOrAbsolute));
 
+    private static IEnumerable<ReleaseNoteItem> Notes(JsonElement row, string name) => row.GetProperty(name).EnumerateArray()
+        .Select(note => new ReleaseNoteItem(note.String("tag")!, note.String("title")!, note.String("detail")!));
+
     private static void ReleaseEqual(JsonElement expected, ReleaseFeed actual)
     {
         Equal(expected.String("latestVersion"), actual.LatestVersion);
         Sequence(expected.GetProperty("assets").EnumerateArray().Select(Asset), actual.LatestAssets);
-        Sequence(expected.GetProperty("notes").EnumerateArray().Select(note =>
-            new ReleaseNoteItem(note.String("tag")!, note.String("title")!, note.String("detail")!)), actual.LatestNotes);
+        Sequence(Notes(expected, "notes"), actual.LatestNotes);
 
         var dispatches = expected.GetProperty("dispatches").EnumerateArray().Select(dispatch =>
         {

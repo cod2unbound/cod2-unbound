@@ -799,6 +799,7 @@ import Foundation
         let library = try JSONDecoder().decode(LauncherLibrary.self, from: Data(#"{"favorites":["192.0.2.1:28960"],"recent":[],"cache":[]}"#.utf8))
         precondition(library.favorites.count == 1 && library.dispatches.isEmpty)
 
+        try releaseTexts(fixtures: fixtures)
         // Release notes: drafts hidden, Markdown reduced to a sentence, only github.com links kept.
         var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
         let feed = try ReleaseNotes.parse(try Data(contentsOf: fixtures.appendingPathComponent("releases.json")), calendar: utc)
@@ -939,6 +940,37 @@ import Foundation
         try settingsChecks()  // ship-settings
     }
 
+    /// The published texts of four releases and their entries in CHANGELOG.md, as they are. SettingsCases.cs has the same table.
+    static func releaseTexts(fixtures: URL) throws {
+        let groups = ["A player for your recordings", "Custom maps and mods", "Game files and setups", "Joining and playing", "On Mac", "On Windows", "Getting help"]
+        let expected: [(version: String, count: Int, groups: [String], first: String)] = [
+            ("0.4.9", 5, [""], "Setup can find a complete game copy in the standard CrossOver and Wine folders"),
+            ("0.5.0", 6, [""], "CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs"),
+            ("0.5.1", 10, [""], "On Windows, the game's resolution list now comes from your display, as in the original game"),
+            ("0.5.2", 12, groups, "Library › Demos opens a recording"),
+        ]
+        let changelog = try String(contentsOf: fixtures.appendingPathComponent("../../../CHANGELOG.md"), encoding: .utf8)
+        for (version, count, groups, first) in expected {
+            let published = try String(contentsOf: fixtures.appendingPathComponent("release-notes/\(version).md"), encoding: .utf8)
+            let entry = try requireValue(changelog.components(separatedBy: "\n## [").first { $0.hasPrefix(version + "]") })
+            for text in [published, entry] {
+                let items = ReleaseNotes.items(text)
+                let seen = items.map(\.tag).reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
+                precondition(items.count == count && seen == groups && items.first?.title == first, "\(version): \(items)")
+                precondition(!items.contains { ($0.title + $0.detail).contains("<") || $0.title.contains("**") }, "\(version) shows markup")
+                precondition(!items.contains { $0.title.contains("same signature and revision") || $0.title.hasPrefix("Recordings have no sound") }, "\(version) shows another part")
+            }
+        }
+        // The form that 0.5.2 reads as well: “New”, “Changed” or “Fixed” below “For players”, bold group names below those.
+        let both = ReleaseNotes.items("## For players\n\n### New\n\n**Recordings**\n\n- One.\n\n<picture><img src=\"x\"></picture>\n\n### Fixed\n\n- Two.\n\n## Known limitations\n\n- Three.\n\n## Technical\n\n### Fixed\n\n- Four.")
+        precondition(both == [ReleaseNoteItem(tag: "Recordings", title: "One", detail: ""), ReleaseNoteItem(tag: "Fixed", title: "Two", detail: "")], "\(both)")
+        // Without a part for players: everything before the other parts.
+        let plain = ReleaseNotes.items("## CoD2 Unbound 9\n- One.\n![a picture](x)\n### Hosting\n- Two <b>bold</b>.\n### Technical\n- Three.")
+        precondition(plain == [ReleaseNoteItem(tag: "", title: "One", detail: ""), ReleaseNoteItem(tag: "Hosting", title: "Two <b>bold</b>", detail: "")], "\(plain)")
+        // A long group leaves room for the ones after it.
+        let shared = ReleaseNotes.items("## For players\n**A**\n" + String(repeating: "- a\n", count: 9) + "**B**\n- b\n- b\n**C**\n- c", limit: 6)
+        precondition(shared.map(\.tag) == ["A", "A", "A", "B", "B", "C"], "\(shared)")
+    }
     static func requireValue<T>(_ value: T?) throws -> T {
         guard let value else { throw LauncherError(message: "Missing expected value") }
         return value
