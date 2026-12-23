@@ -88,6 +88,7 @@ There, as root and inside that folder, `python3 site_server.py install` puts it
 on, `check` looks at it, `back` returns to the version before and `off` takes
 the site off. With `--dry-run` each says its steps and does nothing.
 
+* A main file that does not read `caddy_sites` yet gets one `import` line at its end, and the folder if it is missing. `off` takes both away again, unless other sites have moved in there since.
 * A step that fails undoes the ones before. Caddy's settings are saved, tested and compared: when any other site would change, they are not loaded.
 * A game stays on the version it began with. A version that nobody uses ends at the next install.
 * The relay has to be one process. The key check, the hosted matches and the limits of each player are in its memory only.
