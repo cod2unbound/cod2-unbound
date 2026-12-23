@@ -54,6 +54,7 @@ bindings when a controller uses them so script retries can finish first and
 errors from blocked storage reach the controller's error handling.
 Run the controller tests from the repository root with
 `node --test --test-concurrency=1 tests/browser/launcher_*.mjs`.
+The tests of Report a Problem need this folder's packages (`pnpm install`).
 
 Fonts: SF Pro is the system font and is not shipped. Big Shoulders Stencil
 Display and Courier Prime come from `launcher/Resources/Fonts`, with their
@@ -68,7 +69,8 @@ fetched on 18 December 2026 with the `shadcn` tool this folder pins (4.23.0):
 for the files as the tool writes them into this project (its alias and icon
 rewrites), which are the files kept. Nothing else came down and no package
 was installed. The segmented control is the registry's toggle group, which
-needs its toggle.
+needs its toggle. The form's parts (field, label, separator, textarea and
+checkbox) followed in the same way on 23 December 2026.
 
 | File | Registry item | SHA-256 of the file kept |
 | --- | --- | --- |
@@ -78,6 +80,11 @@ needs its toggle.
 | `progress.tsx` | `https://ui.shadcn.com/r/styles/base-nova/progress.json` | `2c104695a495968e9ee426039e291abc4fb2ff32f36b5faa4e8b450c2a4cc14c` |
 | `tabs.tsx` | `https://ui.shadcn.com/r/styles/base-nova/tabs.json` | `04c251a62bddfe55d09bf157ce150b1fc527b1fcfdbb10d51188b1e36dd3e3c0` |
 | `toggle-group.tsx` | `https://ui.shadcn.com/r/styles/base-nova/toggle-group.json` | `ea72fb41374a94a1585e282cc77b4c90de0c50715f912286646ec24f4c092c2d` |
+| `field.tsx` | `https://ui.shadcn.com/r/styles/base-nova/field.json` | `d7c372e8df76de0b4714c02497fefba29299e6baefb7c12fba289a2a374362bb` |
+| `label.tsx` | `https://ui.shadcn.com/r/styles/base-nova/label.json` | `86232709f634da7f357a8aaec0e815f3f562604bb67202c88997fae97659b450` |
+| `separator.tsx` | `https://ui.shadcn.com/r/styles/base-nova/separator.json` | `9a80ff8c110e0c55489509f4f82ebcc929c0174b59544047147b7134f86a54e7` |
+| `textarea.tsx` | `https://ui.shadcn.com/r/styles/base-nova/textarea.json` | `82601c91ffc6c727d924162c78d7cb853114bcced4e2eb922a68ca12d4239c0f` |
+| `checkbox.tsx` | `https://ui.shadcn.com/r/styles/base-nova/checkbox.json` | `d1b341a2b439da009e42388cde8a829adcf55ecb0d447449271aacad752e73ba` |
 | `toggle.tsx` | `https://ui.shadcn.com/r/styles/base-nova/toggle.json` | `039be815aed401e7e652271040fad53286ffa734743381a65f84ac61cb2ea4db` |
 
 These files stay as they came, so a later fetch can be compared with them.
@@ -267,6 +274,29 @@ recorded is a closed list in `src/lib/usage-events.ts`: a new event or a new
 value has to be added there, and in what See What's Sent… says
 (`src/lib/questions.ts`). `tests/browser/launcher_sending.mjs` checks both
 bodies field by field against a stand-in.
+
+## Report a Problem
+
+The form asks what happened, shows the issue as it will read and sends it to
+`https://cod2unbound.com/api/reports`, which posts it on GitHub. The player
+needs no account. `react-hook-form` and `zod` come with this part only; it
+loads when the form is opened.
+
+`src/core/player-report.ts` holds the fields, their limits, the cleaning and
+the issue's text. The service runs a copy of that file and of the three it
+imports, so the page shows exactly what will be posted. `tests/browser/launcher_player_report.mjs`
+compares their checksums with the ones the website has. After a change, copy
+the four files and `tests/browser/player_report_cases.json` to
+`src/lib/report/launcher/` in the website, and write the new checksums in both.
+
+| Address | When |
+| --- | --- |
+| `https://cod2unbound.com/api/reports` | GET when the form opens (does it take reports?), POST on **Send Report** |
+| `https://api.github.com/search/issues` | **Look on GitHub**, with up to five words of the text |
+
+When the form is switched off or can't load, the page offers GitHub's own form
+(`.github/ISSUE_TEMPLATE/browser_bug_report.yml`) instead. The address has to
+be among the website's `SHARE_ORIGINS`, as for sharing a setup.
 
 ## First visit
 

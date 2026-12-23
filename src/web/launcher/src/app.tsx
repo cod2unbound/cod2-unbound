@@ -163,7 +163,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       {page.sheet === "jump" && <JumpPalette launcher={launcher} onClose={closeSheet} onGo={go} />}
       {page.sheet === "shortcuts" && <ShortcutsSheet onClose={closeSheet} />}
       {page.sheet === "news" && <NewsSheet launcher={launcher} onClose={closeSheet} />}
-      {page.sheet === "report" && <ReportSheet launcher={launcher} onClose={closeSheet} />}
+      {page.sheet === "report" && <ReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
       {page.sheet === "key" && <KeySheet launcher={launcher} onClose={closeSheet} />}
       {page.sheet === "saveReport" && <ProblemReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
       {page.sheet === "log" && <LogSheet overDialog={page.settingsOpen} onClose={closeSheet} onReport={() => launcher.page.set({ sheet: "saveReport" })} />}
