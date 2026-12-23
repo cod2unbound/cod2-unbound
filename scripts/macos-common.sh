@@ -94,7 +94,7 @@ build_app() {
     run_build cmake -S "$root" -B "$build/client-stock-metal" -DCOD2_FEATURE_CFLAGS= \
         "${configure[@]}" "${metal[@]}" "-DCOD2_TYPED_DATA_DIR=$build/typed-stock-metal"
     # Each engine also builds its dedicated server, which Servers › Hosting starts.
-    run_build cmake --build "$build/client" --target cod2_macos cod2_macos_ded cod2_shadergen --parallel "${COD2_BUILD_JOBS:-$(/usr/sbin/sysctl -n hw.ncpu)}"
+    run_build cmake --build "$build/client" --target cod2_macos cod2_macos_ded cod2_shadergen cod2_demofacts --parallel "${COD2_BUILD_JOBS:-$(/usr/sbin/sysctl -n hw.ncpu)}"
     run_build cmake --build "$build/client-stock" --target cod2_macos cod2_macos_ded --parallel "${COD2_BUILD_JOBS:-$(/usr/sbin/sysctl -n hw.ncpu)}"
     run_build cmake --build "$build/client-metal" --target cod2_macos --parallel "${COD2_BUILD_JOBS:-$(/usr/sbin/sysctl -n hw.ncpu)}"
     run_build cmake --build "$build/client-stock-metal" --target cod2_macos --parallel "${COD2_BUILD_JOBS:-$(/usr/sbin/sysctl -n hw.ncpu)}"
@@ -109,7 +109,7 @@ build_app() {
         --metal-engine "$build/client-metal/cod2_macos" --stock-metal-engine "$build/client-stock-metal/cod2_macos" \
         --d3d9metal "$build/d3d9metal/install" \
         --server-engine "$build/client/cod2_macos_ded" --stock-server-engine "$build/client-stock/cod2_macos_ded" \
-        --shadergen "$build/client/cod2-shadergen" --vkd3d "$build/vkd3d/install" --version "$version" \
+        --demofacts "$build/client/demofacts" --shadergen "$build/client/cod2-shadergen" --vkd3d "$build/vkd3d/install" --version "$version" \
         "${component_args[@]}" \
         ${COD2_SENTRY_DSN:+--sentry-dsn "$COD2_SENTRY_DSN"} \
         ${COD2_POSTHOG_KEY:+--posthog-key "$COD2_POSTHOG_KEY"}

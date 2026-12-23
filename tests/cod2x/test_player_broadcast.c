@@ -22,6 +22,9 @@ static int weapon_count;
 static int guard_frames, stats_frames;
 void SV_Cod2xMapChangeFrameDone(void) { assert(guard_frames == stats_frames); ++guard_frames; }
 void SV_Cod2xUdpStats(void) { assert(guard_frames == stats_frames + 1); ++stats_frames; }
+/* The spectator information is revision 7's; a server run as 1.4.6.8 is revision 6. */
+static int server_revision = 7;
+int Cod2x_ServerGameVersion(void) { return server_revision; }
 static svEntity_t visibility;
 #define SCR_CONST() (&scr_const)
 
@@ -203,6 +206,11 @@ static void player_info(void)
         ps->ammoclip[8] = 1;
         ps->ammo[9] = ps->ammoclip[10] = 15;
     }
+    server_revision = 6;
+    frame();
+    for (int i = 0; i < 64; ++i)
+        CHECK(g_entities[i].s.surfType == 0 && g_entities[i].s.dmgFlags == 0);
+    server_revision = 7;
     /* Upstream wire layout: primary 11, secondary 73, frags 5, smokes 3. */
     frame();
     for (int i = 0; i < 64; ++i) {

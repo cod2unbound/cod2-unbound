@@ -363,7 +363,7 @@ final class Watchdog: @unchecked Sendable {
     }
     /// Labels each screen must expose to VoiceOver, so an empty or unbuilt tree can't pass.
     @MainActor static var expectedLabels: [String: [String]] {
-        [exampleLabels, homeLibraryLabels, serversLabels, settingsLabels, ConfigsPreview.expectedLabels].reduce(into: [:]) { all, unit in all.merge(unit) { first, _ in first } }
+        [exampleLabels, homeLibraryLabels, recordingLabels, serversLabels, settingsLabels, ConfigsPreview.expectedLabels].reduce(into: [:]) { all, unit in all.merge(unit) { first, _ in first } }
     }
     /// Shared examples: the Foundations gallery (also with a popover open), and a sheet over each window.
     static let exampleScreens = ["foundations", "foundations-popover", "sheet-keyboard-shortcuts", "settings-sheet-acknowledgements"]
@@ -374,7 +374,7 @@ final class Watchdog: @unchecked Sendable {
     /// A window-driving check run by `--suite NAME`; snapshots.py runs every suite `--list-suites`
     /// prints, each with a private HOME below its output folder.
     struct Suite: Sendable { let name: String; let run: @MainActor @Sendable (URL) async -> Bool }
-    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions)] }
+    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions), Suite(name: "recording-page", run: RecordingChecks.run)] }
 
     /// The screens `--group pages` renders: the page screens and every Home, Servers, Library, Settings and About screen.
     static func inPagesGroup(_ screen: String) -> Bool {

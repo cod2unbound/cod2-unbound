@@ -107,8 +107,10 @@ struct ColumnHeaders: View {
             if compact {
                 header("Server", .name)
                 Spacer(minLength: 12)
-                header("Players", .players)
-                header("Ping", .ping)
+                HStack(spacing: RowMetrics.figureSpacing) {
+                    header("Players", .players).frame(width: RowMetrics.compactPlayers, alignment: .trailing)
+                    header("Ping", .ping).frame(width: RowMetrics.compactPing, alignment: .trailing)
+                }
             } else {
                 Text("Map").frame(width: 80, alignment: .leading).accessibilityHidden(true)
                 header("Server", .name).frame(maxWidth: .infinity, alignment: .leading)
@@ -155,9 +157,11 @@ struct ServerRow: View {
     var body: some View {
         let facts = ServerFacts(server)
         Group {
-            if !server.hasReply {
-                HStack(spacing: compact ? 12 : 16) {
-                    ServerPlate(size: compact ? .card : .row, radius: RowMetrics.artRadius)
+            if compact {
+                compactRow(facts)
+            } else if !server.hasReply {
+                HStack(spacing: 16) {
+                    ServerPlate(size: .row, radius: RowMetrics.artRadius)
                     VStack(alignment: .leading, spacing: 6) {
                         serverName
                         if let status {
@@ -165,30 +169,9 @@ struct ServerRow: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    noFigure.frame(width: compact ? nil : 80, alignment: .trailing)
-                    noFigure.frame(width: compact ? nil : 84, alignment: .trailing)
+                    noFigure.frame(width: 80, alignment: .trailing)
+                    noFigure.frame(width: 84, alignment: .trailing)
                     favoriteButton
-                }
-            } else if compact {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        serverName
-                        Spacer(minLength: 8)
-                        favoriteButton
-                    }
-                    HStack(alignment: .bottom, spacing: 12) {
-                        MapArtFrame(map: server.map, image: image, size: .card, radius: RowMetrics.artRadius)
-                        VStack(alignment: .leading, spacing: 8) {
-                            mapAndMode(lines: 2)
-                            HStack(spacing: 12) {
-                                badges
-                                players(facts, size: 15, small: 12).fixedSize()
-                                ping.fixedSize()
-                            }
-                        }
-                        .font(.system(size: 12))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
                 }
             } else {
                 HStack(spacing: 16) {
@@ -196,7 +179,7 @@ struct ServerRow: View {
                     VStack(alignment: .leading, spacing: 6) {
                         serverName
                         HStack(spacing: 8) {
-                            mapAndMode(lines: 1)
+                            mapAndMode
                             badges
                         }
                         .font(.system(size: 12))
@@ -224,6 +207,40 @@ struct ServerRow: View {
         .accessibilityAction(named: favorite ? "Remove from Favorites" : "Add to Favorites", toggleFavorite)
     }
 
+    /// The small window's row (ServersSilent board, picture 5): one layout and fixed heights for a server that
+    /// answered and one that didn't, so an answer never moves the rows below it.
+    private func compactRow(_ facts: ServerFacts) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                serverName
+                Spacer(minLength: 8)
+                favoriteButton
+            }
+            .frame(height: 22)
+            HStack(alignment: .bottom, spacing: 12) {
+                if server.hasReply { MapArtFrame(map: server.map, image: image, size: .card, radius: RowMetrics.artRadius) }
+                else { ServerPlate(size: .card, radius: RowMetrics.artRadius) }
+                VStack(alignment: .leading, spacing: 8) {
+                    if server.hasReply { mapAndMode } else { Text(status ?? " ").foregroundStyle(palette.secondary).lineLimit(1) }
+                    HStack(spacing: 12) {
+                        HStack(spacing: 8) { if server.hasReply { badges } }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: RowMetrics.figureSpacing) {
+                            Group { if server.hasReply { players(facts, size: 15, small: 12).lineLimit(1).fixedSize() } else { noFigure } }
+                                .frame(width: RowMetrics.compactPlayers, alignment: .trailing)
+                            Group { if server.hasReply { ping.lineLimit(1).fixedSize() } else { noFigure } }
+                                .frame(width: RowMetrics.compactPing, alignment: .trailing)
+                        }
+                    }
+                    .frame(height: 20)
+                }
+                .font(.system(size: 12))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: 48, alignment: .bottom)
+        }
+    }
+
     private var accessibilityName: String {
         let name = QuakeColors.plain(server.name)
         let starred = favorite ? ", favorite" : ""
@@ -237,16 +254,16 @@ struct ServerRow: View {
     private var noFigure: some View {
         Text("—").font(.system(size: 13)).foregroundStyle(palette.tertiary).accessibilityHidden(true)
     }
-    private func mapAndMode(lines: Int) -> some View {
+    private var mapAndMode: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(MapCatalog.displayName(server.map)).lineLimit(lines)
+            Text(MapCatalog.displayName(server.map)).lineLimit(1)
             Text("· \(server.gametype.lowercased() == "sd" ? "S&D" : GameModes.short(server.gametype))").fixedSize()
         }
         .foregroundStyle(palette.secondary)
     }
     @ViewBuilder private var badges: some View {
-        Badge(ServerVersion.label(server), tone: ServerFacts(server).isCoD2x ? .accent : .neutral)
-        if !server.mod.isEmpty { Badge(server.mod) }
+        Badge(ServerVersion.label(server), tone: ServerFacts(server).isCoD2x ? .accent : .neutral, shortens: compact).layoutPriority(compact ? 1 : 0)
+        if !server.mod.isEmpty { Badge(server.mod, shortens: compact) }
     }
     private func players(_ facts: ServerFacts, size: CGFloat, small: CGFloat) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {

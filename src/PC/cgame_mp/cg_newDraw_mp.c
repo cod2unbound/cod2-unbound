@@ -28,6 +28,7 @@ extern const dvar_t *hud_fade_compass;
 extern const dvar_t *hud_fade_stance;
 extern const dvar_t *hud_fade_offhand;
 extern const dvar_t *hud_health_startpulse_injured;
+extern void CG_MenuShowNotify(int menuToShow);
 extern const dvar_t *hud_health_startpulse_critical;
 extern const dvar_t *hud_health_pulserate_injured;
 extern const dvar_t *hud_health_pulserate_critical;
@@ -1968,6 +1969,18 @@ static inline __attribute__((always_inline)) void CG_DrawLowHealthOverlay(const 
         return;
     CL_DrawStretchPic(rect->x, rect->y, rect->w, rect->h, rect->horzAlign, rect->vertAlign,
                       0.0f, 0.0f, 1.0f, 1.0f, color, material);
+}
+
+/* A frame that is not drawn (a jump in a recording): what drawing the HUD would have moved on. */
+void CG_StepHealthDisplay(void)
+{
+    const float health = CG_CalcPlayerHealth();
+
+    if (health == 0.0f)
+        return;
+    if (hud_health_startpulse_injured->current.value > health)
+        CG_MenuShowNotify(0);
+    CG_PulseLowHealthOverlay(health);
 }
 #else
 static inline __attribute__((always_inline)) void CG_DrawLowHealthOverlay(const rectDef_t *rect, MaterialHandle material, vec_t *color)

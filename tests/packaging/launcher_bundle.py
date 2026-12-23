@@ -35,13 +35,13 @@ fonts = {p.name for p in (app / 'Contents/Resources/Fonts').iterdir()}
 assert fonts == {'BigShouldersStencilDisplay.ttf', 'CourierPrime-Regular.ttf', 'CourierPrime-Bold.ttf',
                  'OFL-BigShouldersStencilDisplay.txt', 'OFL-CourierPrime.txt'}, fonts
 binaries = [app / 'Contents/MacOS/CoD2Launcher', *sorted((game / 'Contents/MacOS').iterdir()),
-            game / 'Contents/Helpers/cod2-shadergen']
+            game / 'Contents/Helpers/cod2-shadergen', game / 'Contents/Helpers/demofacts']
 binaries += [p for p in (game / 'Contents/Frameworks').glob('*.dylib') if not p.is_symlink()]
 # Both engines: CoD2x (the helper's executable) and the original 1.3 beside it, chosen in Settings,
 # each built twice: drawing with OpenGL, and with Metal through libd3d9metal.
 # And each one's dedicated server, which Servers > Hosting starts.
 assert sorted(p.name for p in binaries) == ['CoD2Launcher', 'cod2-shadergen', 'cod2_macos', 'cod2_macos_ded', 'cod2_macos_ded_stock',
-                                            'cod2_macos_metal', 'cod2_macos_stock', 'cod2_macos_stock_metal',
+                                            'cod2_macos_metal', 'cod2_macos_stock', 'cod2_macos_stock_metal', 'demofacts',
                                             'libSDL2-2.0.0.dylib', 'libSDL3.0.dylib', 'libd3d9metal.dylib', 'libvkd3d-shader.1.dylib'], binaries
 symbols = {p.name: subprocess.check_output(['nm', '-g', str(p)], text=True) for p in (game / 'Contents/MacOS').iterdir()}
 clients = ('cod2_macos', 'cod2_macos_stock', 'cod2_macos_metal', 'cod2_macos_stock_metal')
@@ -69,6 +69,13 @@ for name, identifier in (('cod2_macos_stock', '.game.stock'), ('cod2_macos_metal
     assert plistlib.loads(held.stdout) == {'com.apple.security.device.audio-input': True}, (name, held.stdout)
     signature = subprocess.run(['codesign', '-dv', str(game / 'Contents/MacOS' / name)], capture_output=True, text=True, check=True).stderr
     assert 'Identifier=' + info['CFBundleIdentifier'] + identifier + '\n' in signature, signature
+# The reader of recordings: a stranger's file goes in, so it holds no entitlements and has a name of its own.
+reader = game / 'Contents/Helpers/demofacts'
+held = subprocess.run(['codesign', '-d', '--entitlements', '-', '--xml', str(reader)], capture_output=True, check=True).stdout
+assert not held or plistlib.loads(held) == {}, held
+signed = subprocess.run(['codesign', '-dv', str(reader)], capture_output=True, text=True, check=True).stderr
+assert 'Identifier=' + info['CFBundleIdentifier'] + '.demofacts\n' in signed, signed
+assert (app / 'Contents/Resources/WeaponNames.json').is_file()
 for path in binaries:
     subprocess.run(['lipo', str(path), '-verify_arch', 'arm64'], check=True)
     build = subprocess.check_output(['vtool', '-show-build', str(path)], text=True)
@@ -82,4 +89,4 @@ for path in app.rglob('*'):
     assert path.suffix not in {'.iwd', '.py', '.dm_1', '.dm_2'}, path
     assert path.name not in {'preferences', 'manifest.json', 'data-path.txt'}, path
 subprocess.run(['codesign', '--verify', '--deep', '--strict', str(app)], check=True)
-print('PASS: launcher + isolated Game Mode helper with CoD2x and original 1.3 engines, one URL owner, each also drawing with Metal, both dedicated servers, twelve arm64/macOS26 Mach-Os, portable links, deep signature, no game content, the app icon in both apps, OFL fonts with licences')
+print('PASS: launcher + isolated Game Mode helper with CoD2x and original 1.3 engines, one URL owner, each also drawing with Metal, both dedicated servers, the reader of recordings, thirteen arm64/macOS26 Mach-Os, portable links, deep signature, no game content, the app icon in both apps, OFL fonts with licences')

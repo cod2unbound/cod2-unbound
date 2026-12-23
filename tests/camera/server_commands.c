@@ -6,6 +6,9 @@
 #include <stdarg.h>
 #include <strings.h>
 
+/* No jump in a recording runs here. */
+demoSeekStage_t cl_demoSeekStage;
+
 int cod2_native_trace_enabled;
 cg_t cgArray[1];
 unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));
@@ -22,7 +25,7 @@ void *imp_cgDC = &context;
 static WeaponDef definitions[4];
 static menuDef_t offhand_menu;
 static const char *arguments[8];
-static int argument_count, diagnostics, room_calls, last_room, menu_calls, lookup_calls, command_calls;
+static int argument_count, diagnostics, room_calls, last_room, menu_calls, lookup_calls, command_calls, wrong_numbers;
 
 int Cmd_Argc(void) { return argument_count; }
 void Cmd_ArgvBuffer(int index, char *dest, int capacity)
@@ -32,6 +35,11 @@ int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 void Com_Printf(const char *fmt, ...) { (void)fmt; ++diagnostics; }
 void SND_SetRoomtype(int room) { ++room_calls; last_room = room; }
 WeaponDef *BG_GetWeaponDef(int n) { assert(n > 0 && n < 128); ++lookup_calls; return n < 4 ? &definitions[n] : NULL; }
+int BG_GetNumWeapons(void) { return 127; }
+void CG_WrongServerNumber(const char *what, int number)
+{ assert(!strcmp(what, "weapon") && number == 128); ++wrong_numbers; }
+void CL_DemoRememberDvar(const char *name) { (void)name; abort(); }
+void CL_DemoSeekMusic(const char *alias) { (void)alias; abort(); }
 int CL_GetLocalClientActiveCount(void) { return 1; }
 menuDef_t *Menus_FindByName(displayContextDef_t *dc, const char *name)
 { assert(dc == &context && !strcmp(name, "offhandinfo")); return &offhand_menu; }
@@ -99,13 +107,14 @@ const char *UI_GetMapDisplayNameFromPartialLoadNameMatch(const char *name, int *
 { (void)name; (void)length; abort(); }
 #if defined(COD2_CODX) && COD2_CODX
 int Cod2x_SetClientDvar(const char *name, const char *value) { (void)name; (void)value; abort(); }
+int Cod2x_EscapeChatPlaceholder(const char *text, char *out, size_t size) { (void)text; (void)out; (void)size; abort(); }
 #endif
 
 static void Reset(void)
 {
     memset(cgArray, 0, sizeof(cgArray)); memset(cgsArray, 0, sizeof(cgsArray));
     memset(&g_snd, 0, sizeof(g_snd)); memset(definitions, 0, sizeof(definitions));
-    diagnostics = room_calls = menu_calls = lookup_calls = command_calls = 0;
+    diagnostics = room_calls = menu_calls = lookup_calls = command_calls = wrong_numbers = 0;
     last_room = -1;
     cg->time = 100; cg->equippedOffHand = 3;
     definitions[1].offhandClass = 0; definitions[2].offhandClass = 1; definitions[3].offhandClass = 2;
@@ -168,6 +177,13 @@ static void OffhandReject(void)
     CG_ServerCommand();
     assert(cg->equippedOffHand == 3 && cg->offhandFadeTime == 0);
     assert(menu_calls == 0 && lookup_calls == 1 && diagnostics == 0);
+    assert(wrong_numbers == 0);
+
+    /* A number past the last weapon is refused before the weapon is looked up. */
+    Reset(); arguments[0] = "C"; arguments[1] = "128"; argument_count = 2;
+    CG_ServerCommand();
+    assert(cg->equippedOffHand == 3 && cg->offhandFadeTime == 0);
+    assert(menu_calls == 0 && lookup_calls == 0 && wrong_numbers == 1);
 }
 
 static void OffhandUnregistered(void)

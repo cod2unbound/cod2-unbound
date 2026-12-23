@@ -8846,5 +8846,96 @@
     "count": 1,
     "classification": "safe",
     "reason": "Text behind the slash that strrchr has just found; at the least its terminating zero."
+  },
+  {
+    "file": "src/PC/cgame_mp/cg_demo_bar.c",
+    "text": "Bar_Gold(center - U(text * 0.5f + 20.0f), y + U(22.75f), U(text + 40.0f), 0.0f, 1.0f);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "The gold line in the tip over the time line: half a text width and a margin, floats; text is a width here, no address."
+  },
+  {
+    "file": "src/PC/cgame_mp/cg_demo_bar.c",
+    "text": "Bar_Gold(center - U(text * 0.5f + 26.0f), y + U(25.75f), U(text + 52.0f), 0.0f, 1.0f);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "The gold line in a notice: half a text width and a margin, floats."
+  },
+  {
+    "file": "src/PC/cgame_mp/cg_demo_bar.c",
+    "text": "const float w = U(text + 112.0f), h = U(sub[0] ? 45.5f : 28.5f), y = barAt.top + U(2.0f) - h;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Width of the tip over the time line: the measured text plus its margins, floats."
+  },
+  {
+    "file": "src/PC/cgame_mp/cg_demo_bar.c",
+    "text": "return U(54.0f + text + 72.0f);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Width of the camera menu: the longest entry between its two margins, floats."
+  },
+  {
+    "file": "src/PC/cgame_mp/cg_demo_bar.c",
+    "text": "shown = I_strnicmp(map, \"mp_\", 3) ? map : map + 3;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Steps over the three characters mp_ that the comparison before it has just found at the start of the name."
+  },
+  {
+    "file": "src/PC/cgame_mp/cg_demo_bar.c",
+    "text": "w = U(62.0f + text + 16.0f);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Width of the keys panel: its two columns between the margins, floats."
+  },
+  {
+    "file": "src/PC/cgame_mp/cg_demo_bar.c",
+    "text": "w = U(text + 148.0f);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Width of a notice: its longest line plus the margins, floats."
+  },
+  {
+    "file": "src/PC/cgame_mp/cg_demo_camera.c",
+    "text": "binding = *end ? end + 1 : end;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Steps over the separator that ended this command; at the terminating zero it stays."
+  },
+  {
+    "file": "src/PC/client_mp/cl_demo_seek.c",
+    "text": "time = CL_DemoTime(facts->parts[part].end - 1);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "A time in milliseconds, one before the end of the part, no address."
+  },
+  {
+    "file": "src/PC/qcommon/demo_facts.c",
+    "text": "const char *name = info + 1;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Steps over the backslash the loop's condition has just read; at the least the terminating zero follows."
+  },
+  {
+    "file": "src/PC/qcommon/demo_facts.c",
+    "text": "copy = (char *)malloc(length + 1);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Length of a text and its zero byte. The line before stops when the config strings together would pass MAX_GAMESTATE_CHARS, so the sum is bounded."
+  },
+  {
+    "file": "src/PC/qcommon/demo_facts.c",
+    "text": "memcpy(&messageNum, header, 4);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "The first of the two 32 bit numbers before each message of a recording; header holds the eight bytes just read in full."
+  },
+  {
+    "file": "src/PC/qcommon/demo_facts.c",
+    "text": "memcpy(&length, header + 4, 4);",
+    "count": 1,
+    "classification": "safe",
+    "reason": "The second of those two numbers, bytes 4 to 7 of the eight byte header; the length is checked against the packet before it is used."
   }
 ]

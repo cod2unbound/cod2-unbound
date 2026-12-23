@@ -39,7 +39,14 @@ public sealed partial class LibraryPage : Page
             textSettings.TextScaleFactorChanged += OnTextScaleChanged;
             AdaptToolbar();
         };
-        Unloaded += (_, _) => textSettings.TextScaleFactorChanged -= OnTextScaleChanged;
+        Unloaded += (_, _) =>
+        {
+            textSettings.TextScaleFactorChanged -= OnTextScaleChanged;
+            session.RecordingRows.Changed -= OnRecordingRowsChanged;
+            StopReading();
+        };
+        session.RecordingRows.Changed += OnRecordingRowsChanged;
+        PrepareRecording();
         foreach (var banner in new[] { SummariesOff, RecycleNotice, Notice })
         {
             banner.Visibility = Visibility.Collapsed;
@@ -89,6 +96,7 @@ public sealed partial class LibraryPage : Page
         Notice.IsOpen = false;
         RecycleNotice.IsOpen = false;
         recycled = null;
+        CloseRecording();
         Files.SelectedItem = Screenshots.SelectedItem = null;
         if (!ClearSearch())
             TryRender();
@@ -118,6 +126,8 @@ public sealed partial class LibraryPage : Page
             Render();
         else if (running)
             DeleteSummaries.IsEnabled = false;
+        if (ended)
+            ReturnFromWatching();
     }
 
     internal void Render()
@@ -130,8 +140,9 @@ public sealed partial class LibraryPage : Page
         DeleteSummaries.Visibility = IsVisible(matches);
         SectionTitle.Text = matches ? "Matches" : demos ? "Demos" : "Screenshots";
         SectionDetail.Text = matches ? "How your recent matches ran: ping and connection."
-            : demos ? "Recorded matches play back in the game, from any point."
+            : demos ? "Recorded matches play back in the game, from any point. Open one for its rounds and kills."
             : "Screenshots you take in a match, kept in your CoD2 Unbound folder.";
+        ShowRecordingPage(demos && !matches && openRecording is not null);
         if (matches)
         {
             ScreenshotGallery.Visibility = FileTable.Visibility = Visibility.Collapsed;
@@ -147,11 +158,25 @@ public sealed partial class LibraryPage : Page
         MediaRow[] rows;
         try
         {
-            rows = library.List(kind, Search.Text)
-                .Select(file => new MediaRow(kind, file, MediaFacts.From(file, TimeZoneInfo.Local), canPlay)).ToArray();
+            if (demos)
+            {
+                // What the files say doesn't depend on the search.
+                var all = library.List(kind);
+                _ = session.RecordingRows.UpdateAsync(all);
+                if (openRecording is not null)
+                {
+                    FollowRecording(all, canPlay);
+                    if (openRecording is not null)
+                        return;
+                }
+            }
+            rows = library.List(kind, Search.Text).Select(file => new MediaRow(kind, file, MediaFacts.From(file, TimeZoneInfo.Local), canPlay,
+                demos ? session.RecordingRows.Of(file) : null)).ToArray();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            CloseRecording();
+            ShowRecordingPage(false);
             ScreenshotGallery.Visibility = FileTable.Visibility = Visibility.Collapsed;
             Empty.Visibility = Visibility.Visible;
             EmptyBody.Content = LibraryEmpty("Library unavailable",
@@ -187,8 +212,11 @@ public sealed partial class LibraryPage : Page
     {
         foreach (var item in args.RemovedItems.Concat(args.AddedItems))
             if (Files.ContainerFromItem(item) is ListViewItem { ContentTemplateRoot: Grid row } &&
-                row.FindName("DemoMenuButton") is Button menu)
+                row.FindName("DemoMenuButton") is Button menu && row.FindName("DemoOpenButton") is Button open)
+            {
                 StyleDemoMenu(menu);
+                StyleDemoMenu(open);
+            }
     }
 
     private void StyleDemoMenu(Button menu)
@@ -200,7 +228,7 @@ public sealed partial class LibraryPage : Page
     private void ShowDemoArt(Image image)
     {
         if (image.DataContext is MediaRow row)
-            _ = previews.FillAsync(image, row.Facts.Map ?? row.Name, squareAsFourByThree: true);
+            _ = previews.FillAsync(image, row.Header?.Map ?? row.Facts.Map ?? row.Name, squareAsFourByThree: true);
         else
         {
             image.Tag = null;
@@ -263,8 +291,13 @@ public sealed partial class LibraryPage : Page
     private Task OpenFileAsync(MediaRow row)
     {
         string path = files.Existing(row.Kind, row.File.Name);
-        return row.Kind == MediaKind.Screenshot ? OpenAsync(path) : PlayDemoAsync(path);
+        if (row.Kind == MediaKind.Screenshot)
+            return OpenAsync(path);
+        OpenRecording(row.File);
+        return Task.CompletedTask;
     }
+
+    private Task WatchAsync(string name, long? time = null) => PlayDemoAsync(files.Existing(MediaKind.Demo, name), time);
 
     internal Task PlayOpenedDemoAsync(string path)
     {
@@ -272,7 +305,7 @@ public sealed partial class LibraryPage : Page
         return PlayDemoAsync(path);
     }
 
-    private async Task PlayDemoAsync(string path)
+    private async Task PlayDemoAsync(string path, long? time = null)
     {
         if (session.ClientIsRunning)
             throw new IOException(MediaRow.PlayBlocked);
@@ -289,29 +322,36 @@ public sealed partial class LibraryPage : Page
         string name = Path.GetFileNameWithoutExtension(fileName);
         if (!MediaName.Playable(name))
             name = await library.PrepareDemoAsync(new Uri(path), fileName);
-        var result = await shell.RunGameStartAsync(edition, () => session.LaunchAsync(edition: edition, demo: name));
+        var result = await shell.RunGameStartAsync(edition, () => session.LaunchAsync(edition: edition, demo: name, demoTime: time));
         if (result is GameStartState.AlreadyRunning or GameStartState.Attached)
             throw new IOException(MediaRow.PlayBlocked);
     }
 
 }
 
-internal sealed class MediaRow(MediaKind kind, MediaFile file, MediaFacts facts, bool canPlay) : INotifyPropertyChanged
+internal sealed class MediaRow(MediaKind kind, MediaFile file, MediaFacts facts, bool canPlay,
+    RecordingHeader? header = null) : INotifyPropertyChanged
 {
-    internal const string PlayBlocked = "Close the game before playing a recording.";
+    internal const string PlayBlocked = "Close the game before watching a recording.";
     internal MediaKind Kind { get; } = kind;
     internal MediaFile File { get; } = file;
     internal MediaFacts Facts { get; } = facts;
+    /// <summary>What the file itself says; null while it isn't read yet, or can't be.</summary>
+    internal RecordingHeader? Header { get; private set; } = header;
     public bool CanPlay { get; private set; } = canPlay;
     public string Name => File.Name;
     public string ScreenshotTitle => Facts.Map is { } map ? MapCatalog.DisplayName(map) : Path.GetFileNameWithoutExtension(Name);
     public string ScreenshotName => $"Screenshot, {ScreenshotTitle}, {Stamp}";
-    public string DemoName => $"Demo {Name}, {DemoDetail}, {Stamp}, {Size}";
-    public string PlayName => $"Play {Name}";
+    public string DemoName => $"Demo {Name}, {DemoDetail}, file date {DemoStamp}, {Size}";
+    public string PlayName => $"Watch {Name}";
+    public string OpenName => $"Open {Name}";
     public string PlaybackHint => CanPlay ? "" : PlayBlocked;
     public string MenuName => $"More actions for {Name}";
-    public string DemoDetail => Facts.Map is { } map ? $"{MapCatalog.DisplayName(map)} · Recorded match" : "Recorded match";
+    public string DemoDetail => Header is { } known
+        ? string.Join(" · ", new[] { RecordingText.Place(known.Map, known.Mode), RecordingText.Plain(known.Server) }.Where(words => words.Length > 0))
+        : Facts.Map is { } map ? $"{MapCatalog.DisplayName(map)} · Recorded match" : "Recorded match";
     public string Stamp => Facts.Stamp;
+    public string DemoStamp => Facts.ReadableStamp;
     public string Size => Facts.Size;
     public override string ToString() => Name;
 
@@ -327,6 +367,17 @@ internal sealed class MediaRow(MediaKind kind, MediaFile file, MediaFacts facts,
             PropertyChanged?.Invoke(this, new(nameof(CanPlay)));
             PropertyChanged?.Invoke(this, new(nameof(PlaybackHint)));
         }
+        _ = Learn(incoming.Header);
         return this;
+    }
+
+    /// <summary>True when the row has something new to show.</summary>
+    internal bool Learn(RecordingHeader? header)
+    {
+        if (Header == header)
+            return false;
+        Header = header;
+        PropertyChanged?.Invoke(this, new(nameof(DemoName)));
+        return true;
     }
 }

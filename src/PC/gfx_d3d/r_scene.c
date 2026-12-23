@@ -225,8 +225,12 @@ static int R_CompareDrawSurfs(const void *drawSurf0, const void *drawSurf1)
     return 0;
 }
 
+#if defined(COD2_X64)
 /* The game module runs a frame that nobody sees (a jump in a recording). */
 Bool r_skipScene;
+#else
+#define r_skipScene 0
+#endif
 
 void R_ClearScene(void)
 {

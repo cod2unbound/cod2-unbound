@@ -25,6 +25,7 @@ import SwiftUI
         }
         try await homeIdle()
         guard try await serverDownloads() else { exit(1) }
+        guard try wayBackToRecording() else { exit(1) }
     }
 
     @MainActor private static func displayDefaults(expected: String) throws -> Bool {
@@ -85,6 +86,52 @@ import SwiftUI
         expect(LauncherModel().settings.fullscreen == "borderless", "Existing settings without fullscreen keep Borderless.")
         try files.removeItem(at: settings)
         expect(LauncherModel().settings.fullscreen == "borderless", "A legacy completion marker alone keeps Borderless.")
+        return failures == 0
+    }
+
+    /// After a recording that was watched from Library the launcher goes back there, and nowhere else.
+    @MainActor private static func wayBackToRecording() throws -> Bool {
+        let model = LauncherModel(), files = FileManager.default
+        let folder = model.home.appendingPathComponent("main/demos"), file = folder.appendingPathComponent("way-back.dm_1")
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("recording".utf8).write(to: file)
+        defer { try? files.removeItem(at: file) }
+        let answer = #"{"format":1,"readable":true,"stopped":"end","edition":"original","version":"1.3","length":9000,"players":[],"parts":[{"map":"mp_toujane","mode":"sd","server":"","start":0,"end":9000,"recorder":null,"rounds":[{"number":1,"start":0,"end":8000,"until":9000,"allies":1,"axis":0}],"kills":[],"killCams":[],"scoreboard":null}]}"#
+        let reading = RecordingReading(.init(output: Data(answer.utf8), status: 0))
+        var failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        /// What a watched recording leaves behind while its game runs: Home, and the page closed.
+        func started(fromPage: Bool, kill: Int? = 4) {
+            model.onboard = false; model.gameRunning = false; model.libraryTab = .demos; model.page = .library; model.loadMedia()
+            var page = RecordingsModel.Page(file: RecordingFile(url: file))
+            page.reading = reading; page.content = RecordingPage(reading, weapons: .bundled); page.round = .init(part: 0, number: 1); page.kill = kill; page.side = .players
+            model.recordings.watched = .init(url: file, page: fromPage ? page : nil)
+            model.recordings.close(); model.selectedMedia = nil; model.page = .home; model.recordings.cameBack = false
+        }
+        expect(RecordingPage(reading, weapons: .bundled) != nil, "The made-up recording has a page.")
+        started(fromPage: true); model.returnToRecording(endedNormally: true)
+        let back = model.recordings.page
+        expect(model.page == .library && back?.round == .init(part: 0, number: 1) && back?.kill == 4 && back?.side == .players && back?.reading == reading,
+               "After watching from its page, the page is back with the same round, kill and side, not read again.")
+        started(fromPage: false); model.returnToRecording(endedNormally: true)
+        expect(model.page == .library && model.recordings.page == nil && model.selectedMedia?.lastPathComponent == "way-back.dm_1" && model.recordings.cameBack,
+               "After Watch in the Demos list, the list is back with the recording selected.")
+        model.page = .home; model.returnToRecording(endedNormally: true)
+        expect(model.page == .home, "A game that no recording started leaves the launcher at Home.")
+        started(fromPage: true); model.returnToRecording(endedNormally: false)
+        let stayed = model.page == .home && model.recordings.page == nil
+        model.returnToRecording(endedNormally: true)
+        expect(stayed && model.page == .home, "After a crash Home stays, also after the next game.")
+        started(fromPage: true); model.page = .configs; model.returnToRecording(endedNormally: true)
+        expect(model.page == .configs && model.recordings.page == nil, "A player who went elsewhere isn't moved.")
+        started(fromPage: true); try Data("another recording".utf8).write(to: file); model.returnToRecording(endedNormally: true)
+        expect(model.recordings.page?.reading == .loading && model.recordings.page?.round == nil, "A recording that changed is read again.")
+        started(fromPage: true); try files.removeItem(at: file); model.returnToRecording(endedNormally: true)
+        expect(model.page == .library && model.recordings.page == nil && model.selectedMedia == nil, "A recording that is gone leaves the Demos list.")
+        model.recordings.close()
         return failures == 0
     }
 

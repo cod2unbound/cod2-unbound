@@ -25,6 +25,8 @@ EXE_NAMES = ("cod2_win32.exe", "cod2_win32_ded.exe")
 OBJ = "x86_64-w64-mingw32-"
 LAUNCHER_NAME = "CoD2Unbound.Windows.exe"
 LAUNCHER_CATALOG = "payload.cat"
+# The reader of recordings: the launcher starts it, so it lies beside the launcher and not in the server ZIP.
+READER = "demofacts.exe"
 
 
 def checked(command, log):
@@ -206,6 +208,16 @@ def build_engine(edition, is_client, tree, work, version, company, jobs):
     check_version(binary, version, company, build_version=os.environ["COD2_PRODUCT_VERSION"])
 
 
+def stage_reader(client_build, tree, version, company):
+    """Every client build makes the same reader; one of them goes beside the launcher."""
+    exe = client_build / READER
+    check_pe(exe, WINDOWS / "pe-imports/demofacts.txt")
+    binary = tree / "launcher" / READER
+    subprocess.run([OBJ + "strip", "--strip-all", "-o", binary, exe], check=True)
+    check_version(binary, version, company, build_version=os.environ["COD2_PRODUCT_VERSION"])
+    return f"launcher/{READER}"
+
+
 def stage(tree, work, version, company, jobs, launcher=None):
     work.mkdir(parents=True)
     # Prebuilt MinGW curl and SDL2 mounted at /deps (COD2_WINDOWS_ENGINE_DEPS)
@@ -220,6 +232,8 @@ def stage(tree, work, version, company, jobs, launcher=None):
         (tree / edition).mkdir(parents=True)
         for is_client in (True, False):
             build_engine(edition, is_client, tree, work, version, company, jobs)
+    if launcher is not None:
+        expected.add(stage_reader(work / "original-client", tree, version, company))
 
     (tree / "RELEASE_VERSION").write_text(f"{version}\n")
     for name in ("LICENSE", "NOTICE.md", "CREDITS.md"):

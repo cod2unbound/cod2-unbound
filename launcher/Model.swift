@@ -123,6 +123,8 @@ struct MediaEntry: Identifiable {
         }
     }
     let artwork: MapArtworkStore
+    /// Library › Demos: what each recording's file says, and the one whose page is open.
+    let recordings: RecordingsModel
     /// The maps the catalogue's setups show; Discover sets it when the catalogue loads.
     var discoverMaps: [String] = []
     let home: URL
@@ -245,6 +247,7 @@ struct MediaEntry: Identifiable {
     @Published var launchProblem: LaunchProblem?
     /// The recording a failed launch was starting, so the sheet's Try Again plays it again.
     var failedDemo: URL?
+    var failedDemoTime: Int?
     var failedMenuLaunch = false
 
     // MARK: - ship-settings state (settings saving, CoD2x files, updates)
@@ -406,6 +409,8 @@ struct MediaEntry: Identifiable {
         self.snapshot = snapshot
         home = URL(fileURLWithPath: snapshot ? "/Preview/CoD2 Unbound" : LauncherHome())
         artwork = MapArtworkStore(home: home)
+        recordings = RecordingsModel(tool: RecordingProgram.tool(in: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app")),
+                                     cacheURL: snapshot ? nil : home.appendingPathComponent("recording-headers.json"))
         preferences = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".cod2/preferences")
         let gameApp = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app")
         installedEngines = snapshot ? Set(GameEngine.allCases) : GameEngine.installed(in: gameApp)
@@ -428,6 +433,7 @@ struct MediaEntry: Identifiable {
                                                                                   cacheURL: home.appendingPathComponent("directory/index.json")))
         hosting = HostingModel(folder: home.appendingPathComponent("hosting"),
                                gameBundle: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app"))
+        recordings.headersChanged = { [weak self] in self?.loadLibraryArtwork() }
         discover.landsOnHome = !snapshot
         discover.notify = { [weak self] in self?.notice = $0 }
         discover.recordUsage = { [weak self] in self?.recordUsage($0) }
@@ -863,7 +869,8 @@ struct MediaEntry: Identifiable {
         }
         if wasRunning && !isRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
     }
-    func play(demo: URL? = nil, atMenu: Bool = false) {
+    /// demo: a recording to watch, from its beginning or from `time`, in milliseconds.
+    func play(demo: URL? = nil, at time: Int? = nil, atMenu: Bool = false) {
         if atMenu {
             guard !gameRunning else { return }
             pendingLink = nil; fastPlay = false
@@ -871,16 +878,18 @@ struct MediaEntry: Identifiable {
             matchEngine = nil; followEngine()
         }
         if let demo {
-            guard !gameRunning else { mediaError = true; mediaMessage = "Close the game before playing a recording."; return }
+            guard !gameRunning else { mediaError = true; mediaMessage = "Close the game before watching a recording."; return }
             guard mediaFileExists(demo) else { return }
             pendingLink = nil
         }
         guard !snapshot, !gameRunning else { return }
         refreshDisplay()
         flushSettings()
-        if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, atMenu: atMenu) }; return }
+        if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, at: time, atMenu: atMenu) }; return }
+        if demo == nil { recordings.watched = nil }
         if attachExistingGame() {
-            if demo != nil { mediaError = true; mediaMessage = "Close the game before playing a recording." }
+            recordings.watched = nil
+            if demo != nil { mediaError = true; mediaMessage = "Close the game before watching a recording." }
             if let link = pendingLink { pendingLink = nil; do { try openLink(link) } catch { notice = error.localizedDescription } }
             return
         }
@@ -926,7 +935,7 @@ struct MediaEntry: Identifiable {
                 connectionExpectedVersion: connectionExpectedVersion, connectionChainBytes: connectionChainBytes)
             let loadout = ConfigDocument.launchLoadout(home: home, profileID: configLaunch?.profileID)
             let plan = try GameLaunchPlan(settings: settings, dataPath: dataPath, homePath: home.path, link: pendingLink,
-                demo: demo?.deletingPathExtension().lastPathComponent, forwarded: forwardedArguments, configStudio: configLaunch, connection: connectionLaunch,
+                demo: demo?.deletingPathExtension().lastPathComponent, demoTime: time, forwarded: forwardedArguments, configStudio: configLaunch, connection: connectionLaunch,
                 loadout: { loadout?.effectiveSetting(named: $0) }, metal: renderer == .metal, engine: gameEngine)
             let process = Process(); process.executableURL = executable; process.arguments = plan.arguments
             process.currentDirectoryURL = home
@@ -974,7 +983,7 @@ struct MediaEntry: Identifiable {
             sessionLog?.finish(); sessionLog = nil
             // ship-shell: the Game Couldn't Start sheet says why and offers the fix (ModelShell.swift).
             do { try configStudio?.cancelLaunch() } catch { notice = error.localizedDescription }
-            launchFailed(error, demo: demo, atMenu: atMenu)
+            launchFailed(error, demo: demo, at: time, atMenu: atMenu)
         }
     }
     /// Gives the game keyboard and mouse focus. Since macOS 14 an app can only take focus when
@@ -1041,6 +1050,7 @@ struct MediaEntry: Identifiable {
         loadMedia()
         if pendingLink != nil { play() }
         else if exitAfterGame { NSApp.terminate(nil) }
+        else { returnToRecording(endedNormally: closed && !outcome.unexpected) }
     }
 
     /// New crash and freeze reports, classified now (before another game can start and send CoD2x's own),

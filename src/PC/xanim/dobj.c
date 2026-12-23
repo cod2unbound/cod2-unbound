@@ -492,7 +492,9 @@ int DObjGetSurfaces(const DObj *obj, DSurface *surfaces, int *partBits, char *lo
                     (surfPartBits[i] >> invTargBit) | (surfPartBits[i + 1] << targBit);
             }
 
-            partBits[targWord + numBoneBits] |= surfPartBits[numBoneBits] >> invTargBit;
+            /* Nothing is left for a fifth word: DObjCreate allows 127 bones, and the callers have room for four. */
+            if (targWord + numBoneBits < 4)
+                partBits[targWord + numBoneBits] |= surfPartBits[numBoneBits] >> invTargBit;
         } else if (numBoneBits >= 0) {
             int i;
 

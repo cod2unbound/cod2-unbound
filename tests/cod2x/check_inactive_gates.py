@@ -66,6 +66,10 @@ def configure(tree, build, evidence, side):
     for entry in entries:
         source = Path(entry['file'])
         mode = 'dedicated' if '-DDEDICATED' in shlex.split(entry['command']) else 'client'
+        # The reader of recordings is a program of its own beside the game and shares
+        # sources with the client: its units are compared under its own name.
+        if 'CMakeFiles/cod2_demofacts.dir/' in entry['command']:
+            mode = 'demofacts'
         path = ('@build/' + str(source.relative_to(build)) if source.is_relative_to(build)
                 else str(source.relative_to(tree)))
         key = mode + ':' + path

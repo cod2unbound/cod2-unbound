@@ -88,6 +88,8 @@ void UI_LoadIngameMenus(void) {}
 int Cod2x_GameVersion(void) { return 0; }
 void Cod2x_Disconnect(void) {}
 #endif
+/* A jump in a recording puts back what the server set; no recording runs here. */
+void CL_DemoRememberDvar(const char *name) { (void)name; }
 
 void Com_DPrintf(const char *format, ...) { (void)format; }
 void Com_Memset(void *p, int value, int size) { memset(p, value, size); }

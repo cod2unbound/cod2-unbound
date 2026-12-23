@@ -11,6 +11,36 @@ app's or the game's own code, with no window.
 
 ## For players
 
+### A player for your recordings
+
+**Library › Demos opens a recording with its rounds, kills and last
+scoreboard, and you watch from any of them.** The rounds, kills and players of
+ten recordings made for this test, in both editions, are read the same on the
+Mac and on Windows; damaged copies are refused or listed up to the damage,
+under a memory checker. On the Mac, eight starts from the launcher (a kill, a
+round, Watch, and Watch in the list, in both editions) began at the right
+moment, and the page was back with the same round and kill. In the virtual
+machine the same was seen for a kill in both editions and for a round and
+Watch in Original 1.3. The page was pictured on both systems in dark and
+light, in the smallest window, and on Windows with text at 200 percent.
+VoiceOver and Narrator were not listened to.
+
+**A bar with the time line, pause, steps, speeds, rounds and cameras.** On the
+Mac, a scripted player went through 117 steps with the keys and the mouse in
+each edition, with Metal and with OpenGL. The bar was pictured from 640 x 480
+to 5120 x 2880. In a live match it never appears.
+
+**Going to another moment.** In both editions, what is on the screen after a
+jump equals the recording played straight to that moment, for eight
+recordings; only when a message or a fade began can differ, by less than 0.2
+seconds. 200 jumps to random moments, and jumps in 60 damaged files, ran
+under a memory checker. In a recording of an hour with 36 test players, a jump
+to minute 59 takes about half a second.
+
+**If you leave the mouse alone, a recording plays as before.** Every camera
+position of an untouched recording is the same as without the player, 1,269 in
+Original 1.3 and 459 in CoD2x.
+
 ### Custom maps and mods
 
 **Add your own maps and a mod to a server you host, from the launcher.** On
@@ -62,6 +92,39 @@ fixed one downloaded it once, played, and played again on rejoining.
 **Your Allow Downloading setting stays as you set it.** On the Mac, in both
 editions, a server script that tried to switch it on left it off.
 
+**Hosting says about how long players wait when your maps and mods come from
+the game server.** Tests hold both launchers to the same times and sentences,
+and the page was pictured in both. No transfer between two computers was
+timed.
+
+**A faulty or damaged custom map, model, effect or image no longer crashes or
+freezes the game or a server.** In the virtual machine, both editions loaded
+five maps made by players, a damaged map and an effect that names itself with
+Direct3D 9: every game ended normally and the server stayed up. On the Mac, a
+map whose tree loops hung a dedicated server before and is refused now, and
+the next map loads. Tests feed damaged maps, models, animations, effects and
+images to the game's own loaders under a memory checker, in both editions.
+All 4,899 images of the game and 1,901 from maps made by players reach the
+graphics library as before, byte for byte. No game window was opened with a
+damaged model or image.
+
+### Game files and setups
+
+**Setup checks that your Call of Duty 2 folder is complete, and Settings ›
+Game Data › Verify Game Files reads every file in full.** In the virtual
+machine a real copy of the game, 28 files and 3.7 GB, was found undamaged:
+the quick look took up to 0.2 seconds and the full check 19. Missing and
+damaged files were pictured in both launchers with made-up archives. None of
+75 archives made by players was called damaged. A check that stops because a
+file cannot be read was seen in tests and preview pictures only.
+
+**When you share or import a setup, a key that does several things keeps its
+main one.** Tests in both launchers; the sentence in Share Your Setup was
+pictured on the Mac.
+
+**Loadout folders you copied over before the first start are used, or
+offered.** Tests in both launchers.
+
 ### Joining and playing
 
 **Joining an Original 1.3 server from CoD2x no longer switches your
@@ -93,11 +156,19 @@ Mac, with made-up voice data from a client on connection number 45000, the
 earlier server passed on none of 60 frames and the fixed one all 60, with
 mute and unmute working.
 
+**When a server wants to open a web page, the game asks you first.** On the
+Mac, both editions in a window and in full screen, 14 of 14 steps each:
+nothing opened by itself, Enter and Escape meant No, Yes opened the address
+shown, the game kept running, and an address with a name before the host or
+one that is no web address brought no question. The page went to a stand-in
+program, not to a browser.
+
 **The launcher's server list opens with your saved servers and refreshes much
-sooner; you can stop a refresh.** With 250 stand-in servers, 50 of them
-silent, a refresh finished in 4.8 seconds on the Mac and in the Windows core,
-against 44 and 41 before. Tests show that a stopped refresh keeps what
-answered. Real master servers were not asked.
+sooner; you can stop a refresh or quit during one.** With 250 stand-in
+servers, 50 of them silent, a refresh finished in 4.8 seconds on the Mac and
+in the Windows core, against 44 and 41 before. Tests show that a stopped
+refresh, and quitting during one, keep what answered. Real master servers
+were not asked.
 
 **A favorite or recent server that doesn't answer stays in your list, says
 so, and can be refreshed on its own.** Seen in the Windows launcher in the
@@ -110,7 +181,8 @@ showed an empty list.
 **The game's local server list asks on every network your computer is on.** A
 test of the game's own code shows the question going to each network's
 broadcast address, in both editions; the code before it fails 8 checks. A
-refresh between two computers was not run.
+second test shows a server that answers on two networks listed once. A
+refresh between two computers, or on two real networks, was not run.
 
 **A new or imported loadout no longer makes Original 1.3 ask to set optimal
 settings.** A test compares the three values the launcher writes with what
@@ -146,6 +218,25 @@ the mouse captured. Tests cover a new setup and each saved choice.
 **In macOS Full Screen, the game takes the mouse back after Mission
 Control.** Failed before and passed after, in both editions.
 
+**Switching to another app from Fullscreen no longer leaves the game's window
+on top of it.** Seen in Original 1.3 with Metal at 1920 x 1080, three times
+in a row, with a small stand-in program. Before, the game's window lay over
+it.
+
+**Quitting the game from the launcher or the Dock closes it down properly.**
+On a local server, the player was gone after 0.1 to 0.3 seconds in Original
+1.3 with Metal and OpenGL and in CoD2x with Metal; before, the server kept
+the player for 240 seconds. Quitting while a map loads ends the game once,
+after the load. In CoD2x, a recording that was being sent still went through
+first. After a forced end, Original 1.3 still asks about safe mode.
+
+**In the smallest launcher window, the server count and Refresh stay in
+sight.** Pictured with a list of 1,200 made-up servers.
+
+**If a server on your local network doesn't answer, its details name the
+macOS switch that may be off.** A test of when the sentence is shown. The
+switch itself was not turned off.
+
 **In the CoD2x edition, you can keep turning while a quick message menu is
 open.** Seen in a window with injected mouse movement; the pause menu still
 frees the pointer.
@@ -178,9 +269,9 @@ Over a minute on Home with no game running, its processor time fell from
 machine, seven of seven: closed and started again 0.1, 0.4 and 0.8 seconds
 later, and closed 0.3, 1, 3 and 5 seconds after its window appeared and
 started again 0.7 seconds later. A second start still brings the open window
-forward, and a server link still reaches it. What stays: a start that arrives
-while the close is already going through, for example while hosted servers
-stop, is dropped with the closing launcher.
+forward, and a server link still reaches it. A start that arrives while the
+close is already going through opens the launcher once it is done; that was
+seen with a stand-in for servers that stop slowly, not with real ones.
 
 **If the game can't start its graphics, Home says why and offers the next
 step.** Every message was pictured in the virtual machine, in light and dark,
@@ -239,8 +330,14 @@ two-chip line and the hardware line name what was not tried.
 - **Downloads follow only http and https, never write through a link, never
   grow past the announced size.** Download tests in both editions; a Windows
   build ran them under Wine.
-- **A server can no longer make the game open a web page and quit.** Test in
-  both editions; the earlier code fails it.
+- **Numbers from a server and from its players.** Tests in both editions; the
+  earlier code fails them. On the Mac a real client stayed in the match
+  through port changes, 40 % packet loss and a map change.
+- **`sv_maxclients` raised during a match.** On the Mac a dedicated server of
+  either edition crashed before and stays up now.
+- **A typed resolution the display doesn't offer.** Test in both editions.
+- **Edge settings of bloom and fog.** Test of the game's own code.
+- **Passwords typed in the console.** Tests in both launchers.
 - **`unbound_server.cfg`.** Live servers of both editions kept the host's
   password and download settings with a mod's `server.cfg` in place, on the
   Mac and the PC.
