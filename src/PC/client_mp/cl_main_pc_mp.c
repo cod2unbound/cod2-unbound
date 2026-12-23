@@ -222,7 +222,7 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
     int i;
     ping_t *pinglist;
     ping_t *entry;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     char info[1025];
 #else
     char info[1024];
@@ -283,7 +283,7 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
 
     cls = (clientStatic_t *)imp_cls;
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (cls->pingUpdateSource)
 #else
     if (cls->waitglobalserverresponse)
@@ -327,7 +327,7 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
             server->requestCount = 0;
             server->netType = (byte)from.type;
             server->clients = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
             server->maxClients = 0;
             server->consoleDisabled = 0;
 #endif
@@ -337,7 +337,7 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
                 return;
 
             len = strlen(info);
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
             if (info[len - 1] != '\n') {
 #else
             if (info[len - 2] != '\n') {
@@ -494,7 +494,7 @@ void CL_Rcon_f(void)
     }
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int msgLen = strlen(message) + 1;
 #else
         int msgLen = strlen(message);
@@ -534,14 +534,14 @@ found_status:
         while (*line) {
             for (infoField = 0; infoField < 2; infoField++) {
                 int j = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
                 if (!*line)
                     break;
 #endif
                 if (*line == '\\')
                     line++;
                 while (*line && *line != '\\' && j < 0x3ff) {
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
                     info[j++] = *line;
                     if (j == 0x3ff)
                         break;

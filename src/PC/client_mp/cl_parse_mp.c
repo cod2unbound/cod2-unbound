@@ -199,7 +199,7 @@ void CL_SystemInfoChanged(void)
 
     FS_PureServerSetReferencedIwds(s, Info_ValueForKey(systemInfo, "sv_referencedIwdNames"));
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Mac 1.3 (0x1d5472) tests whether a server runs here, so a host does
      * not apply its own server's values a second time. */
     extern const dvar_t *com_sv_running;
@@ -272,7 +272,7 @@ void CL_ParseGamestate(msg_t *msg)
         if (cmd == 2) {
 
             i = MSG_ReadShort(msg);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((unsigned int)i > 0x7ff) {
 #else
             if (i > 0x7ff) {
@@ -298,7 +298,7 @@ void CL_ParseGamestate(msg_t *msg)
         } else if (cmd == 3) {
 
             newnum = MSG_ReadBits(msg, 10);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((unsigned int)newnum > 0x3ff) {
 #else
             if (newnum > 0x3ff) {
@@ -315,7 +315,7 @@ void CL_ParseGamestate(msg_t *msg)
                                 newnum);
         } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15"
                          "CL_ParseGamestate: bad command byte (GameState may exceed MAX_GAMESTATE_CHARS, or packet may exceed MAX_MSGLEN)");
 #else
@@ -1020,7 +1020,7 @@ void CL_WWWDownload(void)
 static byte *CL_EntitySlot(byte *base, int num)
 {
     int idx = num & 0x7ff;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return (byte *)&((clientActive_t *)base)->parseEntities[idx];
 #else
     return base + 0xd30e0 + idx * 240;
@@ -1030,7 +1030,7 @@ static byte *CL_EntitySlot(byte *base, int num)
 static byte *CL_ClientSlot(byte *base, int num)
 {
     int idx = num & 0x7ff;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return (byte *)&((clientActive_t *)base)->parseClients[idx];
 #else
     return base + 0x14b0e0 + idx * 92;
@@ -1040,7 +1040,7 @@ static byte *CL_ClientSlot(byte *base, int num)
 static byte *CL_SnapSlot(byte *base, int messageNum)
 {
     int idx = messageNum & 0x1f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return (byte *)&((clientActive_t *)base)->snapshots[idx];
 #else
     return base + 0x495e0 + idx * 0x26d8;
@@ -1145,7 +1145,7 @@ void CL_ParseSnapshot(msg_t *msg)
     }
 
     if (CL_ShowNetValue() > 1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("%3i:%s\n", msg->readcount - 1, "packet entities");
 #else
         Com_Printf("%3i:%s\n", msg->readcount - 1, "packet clients");
@@ -1573,7 +1573,7 @@ void CL_ParseServerMessage(msg_t *msg)
         }
 
         if (CL_ShowNetValue() > 1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* MSG_ReadByte returns -1 on truncation. Mac's preceding table
                word is null; do not depend on native linker placement. */
             if (cmd < 0 || svc_strings[cmd] == NULL) {

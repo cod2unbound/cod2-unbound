@@ -71,7 +71,7 @@ extern void FS_Printf(int handle, const char *fmt, ...);
 extern int Hunk_Used(void);
 extern void *Z_MallocInternal(int size);
 extern void Z_FreeInternal(void *ptr);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void LargeLocal_LargeLocal(const LargeLocal *_this, int size);
 extern void *LargeLocal_GetBuf(const LargeLocal *_this);
 extern void ZN10LargeLocalD1Ev(LargeLocal *_this);
@@ -268,7 +268,7 @@ qboolean CL_GetUserCmd(int cmdNumber, usercmd_t *ucmd)
     int currentCmd = cl->cmdNumber;
 
     if (currentCmd < cmdNumber) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_GetUserCmd: %i >= %i", cmdNumber, currentCmd);
 #else
         Com_Error(ERR_DROP, "CL_GetUserCmd: %i >= %i", cmdNumber, currentCmd);
@@ -305,7 +305,7 @@ qboolean CL_GetSnapshot(int snapshotNumber, snapshot_t *snapshot)
     int i;
 
     if (cl->snap.messageNum < snapshotNumber) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_GetSnapshot: snapshotNumber > cl->snapshot.messageNum");
 #else
         Com_Error(ERR_DROP, "CL_GetSnapshot: snapshotNumber > cl.snap.messageNum");
@@ -340,7 +340,7 @@ qboolean CL_GetSnapshot(int snapshotNumber, snapshot_t *snapshot)
     count = clSnap->numEntities;
     if (count > 256) {
         if ((com_statmon)->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             StatMon_Warning(4, 3000, "gfx/2d/warning@snapshotents.jpg");
 #else
             StatMon_Warning(4, 3000, "CL_GetSnapshot: truncated entities");
@@ -393,7 +393,7 @@ void CL_AddCgameCommand(const char *cmdName)
 
 void CL_ConfigstringModified(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     LargeLocal oldGsStorage;
     gameState_t *oldGs;
     int index;
@@ -529,7 +529,7 @@ qboolean CL_GetServerCommand(int serverCommandNumber)
         if (clui->demoplaying) {
             return 0;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("===== CL_GetServerCommand =====\n");
 #else
         Com_Printf("CL_GetServerCommand: a]command was lost\n");
@@ -542,7 +542,7 @@ qboolean CL_GetServerCommand(int serverCommandNumber)
                 Com_Printf("cmd %5d: %s\n", j, clui2->serverCommands[j & 0x7f]);
             }
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_GetServerCommand: \x14" "EXE_ERR_RELIABLE_CYCLED_OUT");
 #else
         Com_Error(ERR_DROP, "CL_GetServerCommand: too many missed");
@@ -551,7 +551,7 @@ qboolean CL_GetServerCommand(int serverCommandNumber)
 
     clui = CLUI_STATE;
     if (serverCommandNumber > clui->serverCommandSequence) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_GetServerCommand: \x14" "EXE_ERR_NOT_RECEIVED");
 #else
         Com_Error(ERR_DROP, "CL_GetServerCommand: requested beyond last");
@@ -985,7 +985,7 @@ void CL_LoadSoundAliases(const char *loadspec)
 
 qboolean CL_Popup(const char *menu)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     clientConnection_t *clui = CLUI_STATE;
     if (clui->state != 8 || clui->demoplaying || UI_IsFullscreen())
         return 0;
@@ -1044,7 +1044,7 @@ qboolean CL_Popup(const char *menu)
 
 void CL_ClosePopup(const char *menu)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (UI_IsFullscreen())
         return;
     if (I_stricmp(menu, "UIMENU_SCRIPT_POPUP_NO_MOUSE") == 0 && UI_GetActiveMenu() == 9) {
@@ -1161,7 +1161,7 @@ void CL_UpdateLevelHunkUsage(void)
                 if (memusage == atoi(token)) {
                     Z_FreeInternal(buf);
                     Z_FreeInternal(outbuf);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     return;
 #else
                     goto write_new;
@@ -1176,7 +1176,7 @@ void CL_UpdateLevelHunkUsage(void)
 
         token = Com_Parse(&buftrav);
         if (!token || *token == '\0') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "EXE_ERR_HUNGUSAGE_CORRUPT");
 #else
             Com_Error(ERR_DROP, "CL_UpdateLevelHunkUsage: bad hunkusage.dat");
@@ -1208,7 +1208,7 @@ write_new:
 
     len = FS_FOpenFileByMode("hunkusage.dat", &handle, 2);
     if (!handle) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "EXE_ERR_HUNKUSAGE_CANT_WRITE");
 #else
         Com_Error(ERR_DROP, "CL_UpdateLevelHunkUsage: cannot open for append");
@@ -1341,7 +1341,7 @@ void CL_AdjustTimeDelta(void)
         cl->oldServerTime = cl->snap.serverTime;
         cl->serverTime = cl->snap.serverTime;
         if ((cl_showTimeDelta)->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("<RESET> ");
 #else
             Com_Printf("cl_showTimeDelta: reset\n");
@@ -1353,7 +1353,7 @@ void CL_AdjustTimeDelta(void)
     if (deltaDiff > 100) {
 
         if ((cl_showTimeDelta)->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("<FAST> ");
 #else
             Com_Printf("cl_showTimeDelta: average\n");

@@ -216,7 +216,7 @@ void CL_Netchan_SendOOBPacket(int iLength, const void *pData, netadr_t to)
     NetProf_AddPacket(&((clientConnection_t *)clc_base)->pOOBProf->send, iLength, 0);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int Dvar_GetInt(const char *dvarName);
 
 static void CL_Netchan_ProfileLine(const char *line, qboolean console, int *y, int step)

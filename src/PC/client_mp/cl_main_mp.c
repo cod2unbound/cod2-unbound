@@ -20,7 +20,7 @@ extern int com_runningStartCommands;
 #if COD2_HOSTED
 #include "cl_main_mp/01.inc"
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "PC/universal/windows_number.h"
 #endif
 #if COD2_SYSTEM_SDK
@@ -170,7 +170,7 @@ extern void SCR_StopCinematic(void);
 extern void Con_Init(void);
 extern void Con_Close(void);
 extern void CL_PlayCinematic_f(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void CL_PlayUnskippableCinematic_f(void);
 #endif
 extern void CL_Connect_f(void);
@@ -1011,7 +1011,7 @@ void CL_InitRenderer(void)
 
     cls.whiteMaterial = re.RegisterMaterial("white", 3, 3);
     cls.consoleMaterial = re.RegisterMaterial("console", 3, 3);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         extern int SEH_GetCurrentLanguage(void);
         const char *fontName;
@@ -1515,7 +1515,7 @@ void CL_InitOnceForAllClients(void)
     Cmd_SetAutoComplete("demo", "demos", "dm_1");
     Cmd_SetAutoComplete("timedemo", "demos", "dm_1");
     Cmd_AddCommand("cinematic", CL_PlayCinematic_f);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Cmd_AddCommand("unskippablecinematic", CL_PlayUnskippableCinematic_f);
 #endif
     Cmd_SetAutoComplete("cinematic", "video", "roq");
@@ -2197,7 +2197,7 @@ void CL_CheckForResend(void)
     if (conn->state != CA_CONNECTING && conn->state != CA_CHALLENGING)
         return;
 
-#if COD2_APPLE_SDK && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     /* Mac 1.3 retransmits connection requests every 2000 ms (0x14ad5a). */
     if (cls.realtime - conn->connectTime < 2000)
         return;
@@ -2369,7 +2369,7 @@ void CL_PlayLogo_f(void)
     SND_FadeAllSounds(1.0f, 0);
 
     name = Cmd_Argv(1);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     cls.logo.fadein = (int)Q_WindowsScaleDoubleToInt(atof(Cmd_Argv(2)), 1000);
     cls.logo.duration = (int)Q_WindowsScaleDoubleToInt(atof(Cmd_Argv(3)), 1000);
     cls.logo.fadeout = (int)Q_WindowsScaleDoubleToInt(atof(Cmd_Argv(4)), 1000);
@@ -2492,7 +2492,7 @@ void CL_RunOncePerClientFrame(int msec)
 {
 
     if (UI_IsFullscreen()) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         CL_SyncGpu();
 #else
         re.SyncGpu();
@@ -2717,7 +2717,7 @@ Bool CL_ConnectionlessPacket(netadr_t from, msg_t *msg, int time)
         const char *text = MSG_ReadBigString(msg);
 
         I_strncpyz(conn->serverMessage, text, sizeof(conn->serverMessage));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_sprintf(printBuf, MAX_MSGLEN, (const char *)"%s", text);
 #else
         Com_sprintf(printBuf, 0x4000, (const char *)"%s", text);
@@ -3473,7 +3473,7 @@ void CL_MapLoading(const char *mapname)
         conn->lastPacketSentTime = -9999;
     } else {
         Dvar_SetString(nextmap, (const char *)"");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         I_strncpyz(cls.servername, (const char *)"localhost", sizeof(cls.servername));
         CL_Disconnect();
 #else
@@ -3483,7 +3483,7 @@ void CL_MapLoading(const char *mapname)
         UI_CloseAll();
 
         conn->state = CA_CHALLENGING;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ((clientConnection_t *)conn)->connectTime = -2000;
 #else
         ((clientConnection_t *)conn)->connectTime = -3000;
@@ -3501,7 +3501,7 @@ void CL_MapLoading(const char *mapname)
 void CL_DemoCompleted(void)
 {
     clientConnection_t *conn = (clientConnection_t *)clc;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     connstate_t oldState;
 #endif
 
@@ -3670,7 +3670,7 @@ void CL_ForwardCommandToServer(const char *string)
     if (!cmd || cmd[0] == '-')
         return;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (CG_IsConsoleCommandName(cmd))
         return;
 #endif
@@ -3807,7 +3807,7 @@ void CL_DownloadsComplete(void)
 
     Dvar_SetInt(cl_paused, 1);
     CL_InitCGame();
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     Dvar_SetInt(cl_paused, 0);
 #endif
 
@@ -3968,7 +3968,7 @@ void CL_InitDownloads(void)
     const dvar_t *svRunning;
     char missingFiles[1024];
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (((clientConnection_t *)clc)->demoplaying) {
 #if COD2_IS_PATCH_13
         CL_ClearStaticDownload();
