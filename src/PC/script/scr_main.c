@@ -400,7 +400,7 @@ void Scr_FreeScripts(int sys)
         Scr_EndLoadAnimTrees();
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 1.3 Scr_FreeScripts always releases the game strings (user 1) and
        resets the program state. The sys == 0 test never matched the game's
        Scr_FreeScripts(1), so each level's game strings stayed allocated into
