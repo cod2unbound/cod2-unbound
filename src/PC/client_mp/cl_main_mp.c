@@ -2967,7 +2967,9 @@ void CL_Frame(int msec)
 #if defined(COD2_CODX) && COD2_CODX && !defined(COD2_X64)
     Cod2x_Frame(clc_p->state >= CA_PRIMED, clc_p->demoplaying);
 #if COD2_HOSTED
+    Cod2x_FeaturesClientState(clc_p->state);
     Cod2x_HideServerIpFrame(clc_p->state >= CA_CONNECTED ? CL_GetConfigString(0) : NULL);
+    Cod2x_IwdFrame(clc_p->state);
     CG_Cod2xRadarFrame();
     Cod2x_DemoClientFrame();
 #endif
