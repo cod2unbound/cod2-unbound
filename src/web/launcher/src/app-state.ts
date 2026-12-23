@@ -2,6 +2,7 @@
 import { isConfigsHash } from "@/lib/configs-door"
 import { attention, type Attention } from "@/lib/attention.ts"
 import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
+import type { WatchedRecording } from "@/lib/env"
 import { GameTab } from "@/lib/game-tab.ts"
 import type { PaneName } from "@/lib/jump.ts"
 import { lastMatch, matchSummaries, type LastMatch } from "@/lib/last-match.ts"
@@ -33,6 +34,8 @@ class PageState {
     revisionTime: "",
     revisionOnOpen: false,
     versionMenu: false,
+    /** The recording that is about to start. */
+    watching: null as WatchedRecording | null,
     // Everything was removed since the page opened, so the game isn’t set up any more.
     emptied: false,
     // What Home says about the next game and the last one.
@@ -64,8 +67,8 @@ export function createLauncher() {
     preferences: () => settings.preferences,
     autoRefresh: () => settings.page.autoRefresh,
     setupOpen: () => setup.state.open,
-    launch: (address, options, folder, relay, password) =>
-      GameLaunch.launch(address, options, folder, relay, password),
+    launch: (address, options, folder, relay, password, recording) =>
+      GameLaunch.launch(address, options, folder, relay, password, recording),
   })
   const news = new NewsFeed()
   const gameTab = new GameTab()

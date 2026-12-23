@@ -107,6 +107,14 @@ export function saveToComputer(file: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
 
+/** Each file as a download of its own. Browsers drop one that starts together with another. */
+export async function saveEach(files: readonly File[]): Promise<void> {
+  for (const [index, file] of files.entries()) {
+    if (index > 0) await new Promise(resolve => setTimeout(resolve, 300))
+    saveToComputer(file, file.name)
+  }
+}
+
 /** One ZIP with the player's files, named after today. Answers how many went into it. */
 export async function saveAll(kinds: readonly SavedKind[]): Promise<number> {
   const files = await savedFiles(kinds)

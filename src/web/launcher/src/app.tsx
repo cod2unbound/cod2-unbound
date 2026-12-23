@@ -16,6 +16,7 @@ import { SettingsDialog } from "@/components/settings"
 import { CantRun, SetupPage } from "@/components/setup"
 import { StartCard, type StartState } from "@/components/start-card"
 import { TopBar } from "@/components/top-bar"
+import type { WatchedRecording } from "@/lib/env"
 import { useStore } from "@/lib/use-store"
 
 function useLight() {
@@ -69,7 +70,10 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
     if (!starting) return
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        launcher.servers.start(null)
+        const { watching } = launcher.page.state
+        launcher.page.set({ watching: null })
+        if (watching) launcher.servers.watch(watching)
+        else launcher.servers.start(null)
         if (launcher.servers.state.notice) setStarting(null)
       })
     })
@@ -83,6 +87,10 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const launch = () => {
     dismissStopped()
     setStarting({ progress: 0 })
+  }
+  const watch = (recording: WatchedRecording) => {
+    launcher.page.set({ watching: recording })
+    launch()
   }
   const busy = !!start || !!starting || setup.open || launcher.phone || !!launcher.unsupported
   const go = useCommands(launcher, { enabled: !busy, launch })
@@ -125,7 +133,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       ) : onLibrary ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
           {top}
-          <LibraryDoor launcher={launcher} />
+          <LibraryDoor onWatch={watch} />
         </div>
       ) : onConfigs ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
