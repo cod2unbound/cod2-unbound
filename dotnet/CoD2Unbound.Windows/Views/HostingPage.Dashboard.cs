@@ -273,7 +273,7 @@ public sealed partial class HostingPage
             var count = Caption("");
             updateModal = roster =>
             {
-                count.Text = $"{roster.Length} of {status.MaxPlayers}. A player you kick can join again{(server.Reach == HostedReach.Listed ? " after 5 minutes" : "")}.";
+                count.Text = $"{roster.Length} of {status.MaxPlayers}. A player you kick {HostedKick.JoinAgain(server)}.";
                 empty.Visibility = IsVisible(roster.IsEmpty);
                 UpdateRoster(rows, roster, int.MaxValue);
             };

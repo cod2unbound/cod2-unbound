@@ -6,13 +6,19 @@ namespace CoD2Unbound.Core;
 public enum HostedKickOutcome { Kicked, Gone, Alike, Changed, NoAnswer }
 
 /// <summary>Kick on a running server. A player goes by number: a name can hold anything, <c>all</c> and a
-/// made-up row included. <c>tempBanClient</c> is the engine's <c>kick</c> with a number: the player is out, and on
-/// a listed server stays out for <c>sv_kickBanTime</c>, 5 minutes. The Mac launcher's HostedKick has the same rules.</summary>
+/// made-up row included. <c>tempBanClient</c> is the engine's <c>kick</c> with a number: the player is out, and stays
+/// out for <c>sv_kickBanTime</c>, 5 minutes, when the server knows who comes back. A CoD2x server always does, by the
+/// number each player's machine sends. An Original 1.3 server knows players by their CD key, which nobody checks on the
+/// local network. The Mac launcher's HostedKick has the same rules.</summary>
 public static partial class HostedKick
 {
     internal const string ListEnd = "\n\n";
     private const string Ruler = "--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n";
     private const string RowEndPattern = @"\^7 *-?[0-9]+ +[^ \n]+ +-?[0-9]+ +-?[0-9]+\n";
+
+    /// <summary>When a kicked player can join again, as the end of a sentence.</summary>
+    public static string JoinAgain(HostedServer server) =>
+        "can join again" + (server.Engine == GameEdition.Cod2x || server.Reach == HostedReach.Listed ? " after 5 minutes" : "");
 
     /// <summary>What the host is told; nothing when the player was kicked.</summary>
     public static string? Notice(HostedKickOutcome outcome) => outcome switch
