@@ -186,18 +186,6 @@
     return entries.some(e => /^main\/[^/]+\.iwd$/i.test(e.rel || e.path));
   }
 
-  // The game's sixteen archives, main/iw_00.iwd to main/iw_15.iwd.
-  function missingArchives(entries) {
-    const found = new Set(entries.map(e => e.rel.toLowerCase()));
-    return Array.from({length: 16}, (_, i) => 'main/iw_' + String(i).padStart(2, '0') + '.iwd')
-      .filter(name => !found.has(name));
-  }
-  function requireWhole(entries) {
-    const missing = missingArchives(entries);
-    if (missing.length) throw Object.assign(new Error('Some game archives are missing: ' + missing.join(', ')),
-      {name: 'InstallPartError', missing});
-  }
-
   // Hash bounded slices so large mod archives do not need a full-size JS buffer.
   // Fixed chunk boundaries make this key independent of stream scheduling.
   async function objectKey(file, signal) {
@@ -505,18 +493,18 @@
     hasOpfs: hasOpfs,
 
     folderFiles: folderFiles,
-    // `whole` refuses a folder without all of the game's own archives, before anything is copied.
-    async cacheFolderFiles(files, onProgress, {whole = false, signal} = {}) {
+    // `check` looks at the files of a folder and refuses it before anything is copied or remembered.
+    async cacheFolderFiles(files, onProgress, {check, signal} = {}) {
       const entries = files.filter(e => isInstallPath(e.path) && !emptyArchive(e.path, e.file.size))
         .map(e => ({rel: e.path, file: e.file, size: e.file.size}));
       if (!looksLikeInstall(entries)) throw new Error('No nonempty main/*.iwd archive found.');
-      if (whole) requireWhole(entries);
+      await check?.(entries.map(({rel, file}) => ({path: rel, file})));
       return copyToOpfs(entries, onProgress, undefined, signal);
     },
     inspectInstall,
-    async enumerateInstall(handle, {whole = false} = {}) {
+    async enumerateInstall(handle, {check} = {}) {
       const install = await inspectInstall(handle);
-      if (whole) requireWhole(install.files.map(file => ({rel: file.path})));
+      await check?.(install.files);
       await idbWrite(store => store.put(handle, KEY_DIR_HANDLE));
       return install;
     },
@@ -560,14 +548,14 @@
       return global.showDirectoryPicker({ id: 'cod2', mode: 'read' });
     },
 
-    async ingestHandle(handle, onProgress, {whole = false, signal} = {}) {
+    async ingestHandle(handle, onProgress, {check, signal} = {}) {
       if (onProgress) onProgress({ phase: 'scan' });
       var entries = await scanInstall(handle);
       if (!looksLikeInstall(entries)) {
         throw new Error('That folder does not look like a CoD2 install ' +
           '(no main/*.iwd found). Pick the folder that contains "main".');
       }
-      if (whole) requireWhole(entries);
+      await check?.(entries.map(({rel, file}) => ({path: rel, file})));
       var meta = await copyToOpfs(entries, onProgress, handle, signal);
       if (onProgress) onProgress({ phase: 'done', fileCount: entries.length });
       return meta;

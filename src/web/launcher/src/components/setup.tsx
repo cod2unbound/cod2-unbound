@@ -24,6 +24,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input"
 import { capsuleInput } from "@/components/controls"
 import { Progress } from "@/components/ui/progress"
+import { newestArchive, refusedRow, refusedTitle, type FolderFaults } from "@/lib/game-archives.ts"
 import { bytes } from "@/lib/game-data.ts"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.ts"
 import { colourRuns } from "@/lib/names"
@@ -37,7 +38,6 @@ import { useStore } from "@/lib/use-store"
 const heads: Record<string, [string, string]> = {
   data: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
   copying: ["Copying your game files", "From your folder into this browser’s storage on this computer. Nothing is uploaded."],
-  dataError: ["That folder isn’t the game", "Nothing was copied. Choose again."],
   dataFull: ["Not enough room in this browser", "The files are copied into this browser’s storage on this computer, and it is short of space."],
   key: ["Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers."],
   yours: ["Make it yours", "Your own config if you have one, and the name other players see. Skip this and you start with the game’s defaults."],
@@ -61,8 +61,8 @@ export function SetupBackdrop({ light }: { light: boolean }) {
   )
 }
 
-function Head({ eyebrow, view }: { eyebrow: string; view: string }) {
-  const [title, sub] = heads[view]
+function Head({ eyebrow, view, refused = null }: { eyebrow: string; view: string; refused?: FolderFaults | null }) {
+  const [title, sub] = refused ? [refusedTitle(refused), "Nothing was copied. Choose again."] : heads[view]
   return (
     <>
       <span className="eyebrow">{eyebrow}</span>
@@ -166,7 +166,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
             </span>
           </>
         ) : (
-          <Head eyebrow={stepNames[group]} view={view} />
+          <Head eyebrow={stepNames[group]} view={view} refused={state.missing} />
         )}
 
         {group === "data" && (
@@ -260,13 +260,13 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               <Row tight icon={<FolderIcon aria-hidden className="text-negative" />}>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.75">
                   <span className="font-mono text-sm font-bold">{state.missing.folder}</span>
-                  <span className="t-help">{state.missing.names.length > 0 ? `${16 - state.missing.names.length} of 16 game archives found` : "No game archives found"}</span>
+                  <span className="t-help">{refusedRow(state.missing)}</span>
                 </div>
                 <Button disabled={state.busy} onClick={pick}>Choose Folder…</Button>
               </Row>
             </Group>
             <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
-              <MissingFiles names={state.missing.names} />
+              <FolderAdvice faults={state.missing} />
             </Banner>
           </div>
         )}
@@ -589,23 +589,27 @@ function Profiles({ profiles, disabled, onUse }: { profiles: readonly ProfileOff
   )
 }
 
-const newest = "main/iw_15.iwd"
 /** Why a folder can't be used and what to do, as the desktop launchers say it. */
-function MissingFiles({ names }: { names: readonly string[] }) {
+function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }) {
   const file = (name: string) => <span className="font-mono">{name}</span>
+  const list = (names: readonly string[]) => names.length > 5
+    ? <>{file(names.slice(0, 5).join(", "))} and {names.length - 5} more</> : file(new Intl.ListFormat("en-GB").format(names))
   const range = <>Choose the Call of Duty 2 folder itself, the one that contains “main” with {file("iw_00.iwd")} through {file("iw_15.iwd")}.</>
-  const [first = ""] = names
-  if (names.length === 0) return <>This folder has none of the game’s archives. {range}</>
-  if (names.length > 5) return <>This folder is missing {file(first)} and {names.length - 1} more game archives. {range}</>
-  if (names.length === 1 && first === newest)
-    return <>This is an older version of the game: {file(newest)} comes with the 1.3 update. Install the official 1.3 update, or let Steam verify the game, then choose the folder again.</>
+  const [first = ""] = missing
+  const again = "then choose the folder again."
+  if (missing.length + damaged.length === 0 || missing.length === 16) return <>This folder has none of the game’s archives. {range}</>
+  if (missing.length > 5) return <>This folder is missing {file(first)} and {missing.length - 1} more game archives. {range}</>
+  if (missing.length === 1 && first === newestArchive)
+    return <>This is an older version of the game: {file(newestArchive)} comes with the 1.3 update. Install the official 1.3 update, or let Steam verify the game, {again}</>
+  const names = missing.length > 0 ? missing : damaged
   const one = names.length === 1
-  return (
-    <>
-      {one ? "This file is" : "These files are"} missing: {file(new Intl.ListFormat("en-GB").format(names))}. Copy {one ? "it" : "them"} from your disc or let Steam verify the game, then
-      choose the folder again.{names.includes(newest) && <> {file(newest)} comes with the official 1.3 update, not the disc.</>}
-    </>
-  )
+  const them = one ? "it" : "them"
+  const note = names.includes(newestArchive) && <> {file(newestArchive)} comes with the official 1.3 update, not the disc.</>
+  if (missing.length > 0)
+    return <>{one ? "This file is" : "These files are"} missing: {list(names)}. Copy {them} from your disc or let Steam verify the game, {again}{note}</>
+  const damage = <>{list(names)} {one ? "is damaged or wasn’t" : "are damaged or weren’t"} copied completely, so parts of the game are missing.</>
+  if (one && names[0] === newestArchive) return <>{damage} Install the official 1.3 update again, or let Steam verify the game, {again}</>
+  return <>{damage} Copy {them} again from your disc or let Steam verify the game, {again}{note}</>
 }
 
 function timeLeft(seconds: number): string {

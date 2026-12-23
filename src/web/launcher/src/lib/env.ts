@@ -46,7 +46,7 @@ declare global {
     getCacheMeta(): Promise<Install | null>;
     readCached(file: FileEntry): Promise<File>;
     clearCache(): Promise<void>;
-    enumerateInstall(handle: FileSystemDirectoryHandle, options?: Pick<CopyOptions, 'whole'>): Promise<Install>;
+    enumerateInstall(handle: FileSystemDirectoryHandle, options?: Pick<CopyOptions, 'check'>): Promise<Install>;
     ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>;
     folderFiles(files: FileList): ImportFile[];
     cacheFolderFiles(entries: ImportFile[], progress: OnCopy, options?: CopyOptions): Promise<Install>;

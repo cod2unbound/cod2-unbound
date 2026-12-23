@@ -11,6 +11,8 @@ const load = name => readFileSync(new URL(name, root), 'utf8');
 const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.ts', root));
 const {browserCheck, measureRoom} = await import(new URL('launcher/src/lib/setup.ts', root));
 const {SetupImport} = await import(new URL('launcher/src/lib/setup-import.ts', root));
+const {FolderFaultsError, refusedRow, refusedTitle, requireArchives} = await import(new URL('launcher/src/lib/game-archives.ts', root));
+const {zipFile} = await core('zip');
 const {Configs} = await import(new URL('launcher/src/lib/configs.ts', root));
 const catalog = new (await core('config-catalog')).ConfigCatalog(resource('ConfigCatalog'));
 const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.ts', root));
@@ -296,7 +298,7 @@ test('Cancel stops a copy, and a folder with archives missing names them', async
   const {setup, s} = page({fs: {
     folderFiles: files => files,
     cacheFolderFiles: (files, report, options) => new Promise((done, fail) => {
-      assert(options.whole);
+      assert.equal(options.check, requireArchives);
       ({signal} = options);
       signal.addEventListener('abort', () => fail(signal.reason));
       report({phase: 'progress', bytesTotal: 100, bytesDone: 10, fileName: 'main/iw_00.iwd', fileIndex: 1, fileCount: 16});
@@ -311,9 +313,9 @@ test('Cancel stops a copy, and a folder with archives missing names them', async
   await copy;
   assert(signal.aborted);
   assert.deepEqual([s().view, s().busy, s().ready, s().problem, s().missing], ['data', false, '', '', null]);
-  setup.env.Cod2Fs.cacheFolderFiles = async () => { throw Object.assign(Error('missing'), {name: 'InstallPartError', missing: ['main/iw_15.iwd']}); };
+  setup.env.Cod2Fs.cacheFolderFiles = async () => { throw new FolderFaultsError({missing: ['main/iw_15.iwd'], damaged: []}); };
   await setup.selectFolder(async () => ({files: [{size: 100, webkitRelativePath: 'Old copy/main/iw_00.iwd'}]}));
-  assert.deepEqual(s().missing, {folder: 'Old copy', names: ['main/iw_15.iwd']});
+  assert.deepEqual(s().missing, {folder: 'Old copy', missing: ['main/iw_15.iwd'], damaged: []});
 });
 
 test('Find a Server on the last step closes setup on Servers; Skip for Now on the name step keeps the old name', async () => {
@@ -356,7 +358,7 @@ test('picker cancellation, too little room, a folder that isn’t the game and a
   assert.deepEqual(s().short, {need: 3_700_000_000, room: 2e9});
   assert.equal(s().view, 'data');
   await pick();
-  assert.deepEqual(s().missing, {folder: 'cod2-backup', names: []});
+  assert.deepEqual(s().missing, {folder: 'cod2-backup', missing: [], damaged: []});
   await pick();
   assert.match(s().ready, /in this browser’s storage/);
   assert(!s().missing && !s().short);
@@ -463,7 +465,7 @@ test('direct access, a folder input and an existing cache follow their own paths
   none.setup.open();
   await none.setup.next();
   await none.setup.selectFolder(async () => ({files: [{size: 1, webkitRelativePath: 'Downloads/readme.txt'}]}));
-  assert.deepEqual(none.s().missing, {folder: 'Downloads', names: []});
+  assert.deepEqual(none.s().missing, {folder: 'Downloads', missing: [], damaged: []});
   const cached = page({fs: {getCacheMeta: async () => ({files: [{size: 999}]})}});
   cached.setup.open();
   await cached.setup.next();
@@ -578,4 +580,21 @@ test('the room for the game is called enough only after it was measured', async 
   const rows = browserCheck(none);
   assert.equal(rows.at(-1).state, 'Missing');
   assert.equal(await measureRoom(rows, none), rows);
+});
+
+test('a refused folder is named for what it is: not the game, an older copy, or one with files missing or damaged', async () => {
+  const archive = new Blob([await zipFile([{name: 'maps/mp/a.txt', data: bytesOf('a'), modified: new Date()}])]);
+  const all = Array.from({length: 16}, (_, i) => ({path: 'main/IW_' + String(i).padStart(2, '0') + '.iwd', file: archive}));
+  const look = async files => {
+    const error = await requireArchives(files).then(() => null, found => found);
+    return error && [refusedTitle(error), refusedRow(error)];
+  };
+  assert.equal(await look(all), null);
+  assert.deepEqual(await look([{path: 'main/other.iwd', file: archive}]), ['That folder isn’t the game', 'No game archives found']);
+  assert.deepEqual([refusedTitle({missing: [], damaged: []}), refusedRow({missing: [], damaged: []})], ['That folder isn’t the game', 'No game archives found']);
+  assert.deepEqual(await look(all.slice(0, 15)), ['This copy needs the 1.3 update', '15 of 16 game archives found']);
+  assert.deepEqual(await look(all.slice(1)), ['Some game files are missing', '15 of 16 game archives found']);
+  assert.deepEqual(await look(all.slice(0, 4)), ['Some game files are missing', '4 of 16 game archives found']);
+  const cut = all.with(7, {...all[7], file: archive.slice(0, archive.size - 30)});
+  assert.deepEqual(await look(cut), ['Some game files are missing', 'All 16 game archives present, one of them incomplete']);
 });

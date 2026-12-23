@@ -371,16 +371,18 @@ test('blocked install storage explains how to retry and preserves other database
   await assert.rejects(read(rejectOpen(full)), error => error === full);
 });
 
-test('a folder with archives missing is refused before anything is written, and all sixteen are enough', async () => {
+test('a folder that its check refuses is neither copied nor remembered', async () => {
   const storage = objectStore();
   const api = fixture(null, storage);
-  const all = Array.from({length: 16}, (_, i) => ({path: 'MAIN/iw_' + String(i).padStart(2, '0') + '.iwd', file: new Blob([String(i)])}));
-  await assert.rejects(api.cacheFolderFiles(all.slice(0, 15), null, {whole: true}),
-    error => error.name === 'InstallPartError' && [...error.missing].join() === 'main/iw_15.iwd');
+  const input = [{path: 'MAIN/iw_00.iwd', file: new Blob(['0'])}, {path: 'main/players/a/config_mp.cfg', file: new Blob(['never'])}];
+  const refuse = async files => { throw Error(Array.from(files, ({path}) => path).join()); };
+  await assert.rejects(api.cacheFolderFiles(input, null, {check: refuse}), {message: 'MAIN/iw_00.iwd'});
+  await assert.rejects(api.enumerateInstall(directory(['main/iw_00.iwd']), {check: refuse}), {message: 'main/iw_00.iwd'});
+  await assert.rejects(api.ingestHandle(directory(['main/iw_00.iwd']), null, {check: refuse}), {message: 'main/iw_00.iwd'});
   assert.equal(storage.files.size, 0);
   assert.equal(await api.getCacheMeta(), null);
-  assert.equal((await api.cacheFolderFiles(all, null, {whole: true})).files.length, 16);
-  assert.equal(storage.files.size, 16);
+  assert(!await api.getSavedHandle());
+  assert.equal((await api.cacheFolderFiles(input, null, {check: async () => {}})).files.length, 1);
 });
 
 test('a cancelled copy takes back what it wrote and keeps the install from before', async () => {

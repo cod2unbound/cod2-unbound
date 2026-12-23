@@ -5,6 +5,7 @@
 import {room} from './attention.ts';
 import type {LauncherSettings} from './settings.ts';
 import {pageEnv} from './env.ts';
+import {FolderFaultsError, requireArchives, type FolderFaults} from './game-archives.ts';
 import {bytes} from './game-data.ts';
 import {normalizeKey, validKey} from './key.ts';
 
@@ -63,8 +64,8 @@ type CopyEvent = {phase: 'scan' | 'done'; bytesTotal?: never} | {
 };
 export type OnCopy = (info: CopyEvent) => void;
 export interface CopyOptions {
-  /** Refuse a folder that lacks one of the game's sixteen archives. */
-  whole?: boolean;
+  /** Looks at the files of the folder, and refuses it by throwing. */
+  check?(files: readonly {path: string; file: Blob}[]): Promise<void>;
   signal?: AbortSignal;
 }
 
@@ -88,8 +89,8 @@ interface SetupState {
   ready: string; hosted: boolean; inspected: boolean; problem: string; status: string;
   /** `left` is about how many seconds the copy still takes, once that can be told. */
   progress: {done: number; total: number; file: string; index: number; count: number; left: number | null} | null;
-  /** A folder that isn't the whole game. `names` are the archives it lacks; empty when it has none at all. */
-  missing: {folder: string; names: readonly string[]} | null;
+  /** A folder that isn't the whole game. Without any fault named it has nothing of the game. */
+  missing: ({folder: string} & FolderFaults) | null;
   /** What this browser can give this site, when it says. */
   room: number | null;
   short: {need: number; room: number} | null;
@@ -405,14 +406,14 @@ export class Setup {
         folder = handle.name;
         chosen = {handle};
         if (this.direct) {
-          const install = await fs.enumerateInstall(handle, {whole: true});
+          const install = await fs.enumerateInstall(handle, {check: requireArchives});
           this.dataReady(describe(install.files) + ' in the selected folder.');
           this.folderChosen(chosen);
           return;
         }
         if (!fs.hasOpfs()) throw Error('Browser storage is unavailable. Choose the folder at launch.');
         this.copying = new AbortController();
-        meta = await fs.ingestHandle(handle, progress, {whole: true, signal: this.copying.signal});
+        meta = await fs.ingestHandle(handle, progress, {check: requireArchives, signal: this.copying.signal});
       } else {
         if (this.direct) throw Error('Choose your folder when the game starts on this browser.');
         if (!fs.hasOpfs()) throw Error('Browser storage is unavailable. Choose the folder at launch.');
@@ -421,11 +422,11 @@ export class Setup {
         // The field empties its own list as soon as it is cleared.
         chosen = {files: Array.from(selection.files)};
         if (!wanted.length) {
-          this.set({status: this.state.ready, missing: {folder: folder || 'That folder', names: []}});
+          this.set({status: this.state.ready, missing: {folder: folder || 'That folder', missing: [], damaged: []}});
           return;
         }
         this.copying = new AbortController();
-        meta = await fs.cacheFolderFiles(wanted, progress, {whole: true, signal: this.copying.signal});
+        meta = await fs.cacheFolderFiles(wanted, progress, {check: requireArchives, signal: this.copying.signal});
       }
       this.dataReady(describe(meta.files) + ' in this browser’s storage.');
       this.folderChosen(chosen);
@@ -441,10 +442,10 @@ export class Setup {
         const {quota, usage} = estimate;
         const room = quota === undefined || usage === undefined ? 0 : Math.max(0, quota - usage);
         this.set({status: this.state.ready || '', short: {need: this.state.progress?.total || 0, room}});
-      } else if (error.name === 'InstallPartError' && 'missing' in error && Array.isArray(error.missing)) {
-        this.set({status: this.state.ready || '', missing: {folder: folder || 'That folder', names: error.missing.map(String)}});
+      } else if (error instanceof FolderFaultsError) {
+        this.set({status: this.state.ready || '', missing: {folder: folder || 'That folder', missing: error.missing, damaged: error.damaged}});
       } else if (/does not look like|No game archives|No nonempty/.test(error.message)) {
-        this.set({status: this.state.ready || '', missing: {folder: folder || 'That folder', names: []}});
+        this.set({status: this.state.ready || '', missing: {folder: folder || 'That folder', missing: [], damaged: []}});
       } else this.set({status: this.state.ready || '', problem: error.message});
     } finally {
       this.copying = null;
