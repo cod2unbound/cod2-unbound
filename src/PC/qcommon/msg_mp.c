@@ -578,6 +578,56 @@ int MSG_WriteBitsCompress(byte *from, byte *to, int size)
 #if COD2_NET_BOUNDS
 extern int Huff_offsetReceiveLimit(nodetype *node, int *ch, byte *fin, int *offset, int maxoffset);
 #endif
+#if COD2_NET_BOUNDS
+/* Set while many messages of a recording are read at once: the codes are then looked up by their first bits
+ * instead of walked bit by bit. The result is the same. Messages of a match never come here. */
+int msg_unpackByTable;
+
+enum { UNPACK_BITS = 11 };
+
+/* Decodes while eight more bytes can be read, and leaves the rest to the loop that checks every bit. */
+static byte *MSG_UnpackByTable(const byte *from, byte *to, const byte *end, int *bit, int bits)
+{
+    static unsigned short table[1 << UNPACK_BITS]; /* the code's length << 8 | its byte; 0: a longer code */
+    static int made;
+
+    if (!made) {
+        for (int first = 0; first < 1 << UNPACK_BITS; ++first) {
+            byte code[4] = { (byte)first, (byte)(first >> 8), 0, 0 };
+            int symbol, length = 0;
+            if (Huff_offsetReceiveLimit((nodetype *)msgHuff.decompressor.tree, &symbol, code, &length, UNPACK_BITS))
+                table[first] = (unsigned short)(length << 8 | (symbol & 0xff));
+        }
+        made = 1;
+    }
+
+    while (bits - *bit >= 64 + 8 && end - to >= 4) {
+        const byte *at = from + (*bit >> 3);
+        uint64_t next = 0;
+        int used = *bit & 7;
+
+        for (int i = 0; i < 8; ++i)
+            next |= (uint64_t)at[i] << (8 * i);
+        next >>= used;
+        /* At least 57 bits are there, and four codes take 44 at most. */
+        for (int i = 0; i < 4; ++i) {
+            const unsigned int code = table[next & ((1 << UNPACK_BITS) - 1)];
+            if (!code) {
+                int symbol;
+                if (!Huff_offsetReceiveLimit((nodetype *)msgHuff.decompressor.tree, &symbol, (byte *)from, bit, bits))
+                    return to;
+                *to++ = (byte)symbol;
+                break;
+            }
+            *to++ = (byte)code;
+            *bit += code >> 8;
+            next >>= code >> 8;
+        }
+    }
+    return to;
+}
+#endif
+
 int MSG_ReadBitsCompress(byte *from, byte *to, int size)
 {
     int bits = size * 8;
@@ -589,6 +639,8 @@ int MSG_ReadBitsCompress(byte *from, byte *to, int size)
     /* Stop where the input ends instead of finishing a code from the bytes
        after it, and where every caller's MAX_MSG_DECOMPRESS_BYTES buffer ends:
        a peer can make each byte decode to as many as four. */
+    if (__builtin_expect(msg_unpackByTable, 0))
+        data = MSG_UnpackByTable(from, to, to + MAX_MSG_DECOMPRESS_BYTES, &bit, bits);
     while (bits > bit && data - to < MAX_MSG_DECOMPRESS_BYTES) {
         if (!Huff_offsetReceiveLimit((nodetype *)msgHuff.decompressor.tree, &get, from, &bit, bits))
             break;

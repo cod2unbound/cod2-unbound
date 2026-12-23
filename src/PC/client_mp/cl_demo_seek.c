@@ -17,6 +17,7 @@ extern clientActive_t clients[1];
 extern clientStatic_t cls;
 extern LegacyHacks *legacyHacks;
 extern Bool r_skipScene;
+extern int msg_unpackByTable;
 
 extern int Cmd_Argc(void);
 extern char *Cmd_Argv(int arg);
@@ -44,6 +45,8 @@ extern qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType, CubemapSho
                                    qboolean renderScreen);
 extern void CG_SafeDObjFree(int entNum);
 extern void CG_InitLocalEntities(void);
+extern void CG_ResetLowHealthOverlay(void);
+extern void CG_StepHealthDisplay(void);
 extern void CG_InitMarkPolys(void);
 extern void CG_ParseCodinfo(void);
 extern void CG_ParseFog(void);
@@ -159,16 +162,17 @@ static const demoFacts_t *CL_DemoReadFacts(int msec)
         }
     }
 
+    msg_unpackByTable = 1;
     do {
         if (!DemoFacts_Read(seek.facts, FACTS_MESSAGES)) {
             DemoFacts_Finish(seek.facts);
             FS_FCloseFile(seek.factsFile);
             seek.factsFile = 0;
             seek.factsReady = 1;
-            return seek.facts;
         }
-    } while (Sys_Milliseconds() - end < 0);
-    return NULL;
+    } while (!seek.factsReady && Sys_Milliseconds() - end < 0);
+    msg_unpackByTable = 0;
+    return seek.factsReady ? seek.facts : NULL;
 }
 
 void CL_DemoFactsFrame(void)
@@ -472,7 +476,9 @@ static int CL_DemoReadNext(void)
 {
     if (CL_DemoAtEnd())
         return 0;
+    msg_unpackByTable = 1;
     CL_ReadDemoMessage();
+    msg_unpackByTable = 0;
     return cl_demoControl.seeking && clientConnections[0].state >= CA_PRIMED;
 }
 
@@ -582,6 +588,8 @@ static int CL_DemoSeekStep(int time)
     CG_DrawActiveFrame(time, DEMO_TYPE_CLIENT, (CubemapShot)0, 0, 1);
     r_skipScene = 0;
     cl_demoSeekStepping = 0;
+    if (cg->nextSnap)
+        CG_StepHealthDisplay();
     return cl_demoControl.seeking;
 }
 
@@ -617,6 +625,7 @@ void CL_DemoSeekFrame(void)
         if (seek.skipped && cg->snap) { /* smoke outlives the seconds that follow */
             *(void **)imp_bgs = &cg->bgs;
             CG_PlaySmokeGrenadesAtTime(cg->time);
+            CG_ResetLowHealthOverlay();
             *(void **)imp_bgs = 0;
         }
     }
@@ -758,6 +767,7 @@ void CL_DemoSeekReset(void)
     cl_demoSeekStage = DEMO_SEEK_NONE;
     cl_demoSeekStepping = 0;
     r_skipScene = 0;
+    msg_unpackByTable = 0;
     cl_demoControl.seeking = 0;
     if (seek.factsFile)
         FS_FCloseFile(seek.factsFile);
