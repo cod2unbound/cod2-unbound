@@ -796,6 +796,14 @@ These parts of the desktop's CoD2x edition stay out of the browser:
 
 Six tests, `tests/browser/cod2x_*.c`, and the pose test run the browser's code as wasm32. They fail on the revision before the change. The controls have not been seen in a running browser yet, including whether the bullet and pose lines are drawn.
 
+## Browser CoD2x player identity
+
+A CoD2x server refuses a player whose `cl_hwid2` is not 32 characters long and makes its ban entry from it. A page cannot read the serial numbers a desktop build uses, so the browser's value belongs to the player key: `c0d2eb` and 26 hexadecimal digits of a SHA-256 over a fixed line and the key's 16 characters in capitals. The same key gives the same value in every browser and on every computer, and clearing the site changes nothing. `cl_hwid` comes from the same digest. The start marks a browser player, so a server can recognise or refuse one and never mistakes the value for a machine's.
+
+The game works the value out at each connection, so a new key counts from the next one. Neither the key nor the value is stored or printed. Without a valid key the value is empty and a CoD2x server refuses the player. On loopback, the relay's identity helper keeps its place. A person banned by machine on a desktop has one more identity in the browser, bound to their key, as with a second computer.
+
+`tests/browser/cod2x_player_identity.c` checks the value, the refused keys and each connection against `tests/browser/cod2x_player_identity.json`, which was computed separately and which the relay's check shares. No server has accepted a browser player with this value yet.
+
 ## Browser menu field declarations
 
 The browser follows the Mac parser's edit-field initialization order. A menu can name the variable before specifying a numeric field or declare the slider range before its type. In Chrome 156 on macOS, both editions kept the first four digits of five entered in all eight score and time fields across Deathmatch, Team Deathmatch, Capture the Flag and Headquarters. The live game variables returned 4321 and 1342 after typing 43219 and 13426. A separate test menu declared a 20–220 range before the slider type. Mouse clicks yielded 20, 220 and 119.606 near the midpoint in both editions. The retail Record Level slider declares its type first.
@@ -1882,7 +1890,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls",
       "base": "e4c3b07d705f11571313dc1a3f9172fb943c1491",
-      "reviewed": "568f07da5d12806e06dad2eaa91b06363ab00514",
+      "reviewed": "092996c84d45912d55872637c59d43d3f9f07166",
       "dependencies": [],
       "sources": [
         "src/PC/bgame/bg_animation_mp.c",
@@ -1897,6 +1905,7 @@ and their reviewed commit.
         "src/PC/qcommon/cod2x_features.h",
         "src/PC/qcommon/cod2x_pose.c",
         "src/PC/qcommon/cod2x_runtime.c",
+        "src/web/seams/cod2x_runtime/01.inc",
         "src/web/seams/linux_input/01.inc",
         "src/web/seams/linux_input/02.inc"
       ]
