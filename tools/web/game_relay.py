@@ -286,6 +286,10 @@ def remember_status(data, pending, address, now):
 
 
 HOST_AUTHORITY = ('cod2master.activision.com', 20700)
+# Close codes a guest can tell apart. The host's page closes with 1000 when it
+# stops sharing and 4001 when its match ends. Anything else means it went away.
+MATCH_ENDINGS = (1000, 4001)
+MATCH_GUESTS = 64
 HOST_AUTH_ADDRESS = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
 
 
@@ -356,8 +360,12 @@ class BrowserMatch:
                 peer[1].put_nowait(self.server + data)
 
     async def join(self, guest):
-        if self.host.closed or len(self.guests) >= 64 or self.port > 65535:
+        if self.host.closed or self.port > 65535:
             await guest.close(code=1008)
+            return
+        if len(self.guests) >= MATCH_GUESTS:
+            # The invitation still works once someone leaves.
+            await guest.close(code=1013)
             return
         # Ports identify connections within this room. Never recycle a departed
         # player's address, even if a late reply is still queued in the game.
@@ -447,7 +455,8 @@ def browser_match_routes(origin, address, forward_authorization=False):
                 if responses:
                     responses.cancel()
                     await asyncio.gather(responses, return_exceptions=True)
-                await asyncio.gather(*(guest.close(code=1001) for guest, _ in room.guests.values()),
+                ending = ws.close_code if ws.close_code in MATCH_ENDINGS else 1001
+                await asyncio.gather(*(guest.close(code=ending) for guest, _ in room.guests.values()),
                                      return_exceptions=True)
         else:
             try:

@@ -273,6 +273,37 @@ class ProxyRelay(LoopbackRelay):
                 self.assertEqual((await asyncio.wait_for(guest.receive(), 2)).type, relay.WSMsgType.CLOSE)
             self.assertFalse(other.closed)
 
+    async def test_guests_learn_why_the_match_closed(self):
+        self.args.browser_matches = '198.51.100.1'
+        await self.start_proxy()
+        # The page closes with 1000 for Stop Sharing and 4001 when the match ends.
+        # A closed tab, a lost connection or any other code reads as a host that left.
+        for sent, expected in ((1000, 1000), (4001, 4001), (3999, 1001), (None, 1001)):
+            async with AsyncExitStack() as stack:
+                host, invitation = await self.open_match(stack)
+                guest = await self.join_match(stack, invitation)
+                await guest.receive_str(timeout=2)
+                if sent is None:
+                    host._response.connection.transport.abort()
+                else:
+                    await host.close(code=sent)
+                closed = await guest.receive(timeout=2)
+                self.assertEqual((closed.type, closed.data), (relay.WSMsgType.CLOSE, expected))
+                late = await self.join_match(stack, invitation)
+                self.assertEqual((await late.receive(timeout=2)).data, 1008)
+
+    async def test_a_full_match_does_not_read_as_a_dead_link(self):
+        self.args.browser_matches = '198.51.100.1'
+        await self.start_proxy()
+        async with AsyncExitStack() as stack:
+            _, invitation = await self.open_match(stack)
+            with patch.object(relay, 'MATCH_GUESTS', 1):
+                guest = await self.join_match(stack, invitation)
+                await guest.receive_str(timeout=2)
+                extra = await self.join_match(stack, invitation)
+                self.assertEqual((await extra.receive(timeout=2)).data, 1013)
+            self.assertFalse(guest.closed)
+
     async def test_proxy_counts_each_address_and_releases_slots(self):
         await self.start_proxy()
         async with AsyncExitStack() as stack:
