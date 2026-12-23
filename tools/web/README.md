@@ -381,6 +381,29 @@ timeout. A port that was just used is the last to be used again. Run
 stand-ins for the key server and the masters. The checks run in the
 `web-relay-venv` environment: Python 3.12 with `aiohttp` 3.14.5.
 
+### Servers saved in the launcher
+
+Servers › Hosting keeps its list in the page's plain storage and each server's
+passwords in the encrypted store. Maps and mods are copied into the browser's
+own files under `hosting/`, apart from the installation and the player's
+folder. A record in IndexedDB says which copy stands for which path, so a
+change is complete or has not happened, a duplicated server shares its files,
+and a copy that no record names is deleted.
+
+Start and Play hands the server's settings, its files and its reach to the game
+page through the encrypted store. The launch request carries only the name of
+that entry, which can be read once. The game page puts links to the files and
+the settings into `/hosted` in memory, names it `fs_cdpath`, and opens the match
+as soon as the server runs. It holds the lock `cod2-hosting:<id>` until the
+server ends, so a launcher in another tab knows where it runs. The last 2,000
+lines of the console are kept as the server's log, without its password.
+
+zPAM's releases are listed by its project on GitHub, which does not let another
+site's page read the downloads. The launcher asks its own site instead, at
+`/zpam/release/<tag>/<archive>`, and checks the size and the SHA-256 that the
+project publishes. A site that does not pass these on answers 404, and the page
+says that it can't get zPAM. Nothing serves this address yet.
+
 ### Host a LAN match with a paired site
 
 Run the following on the host computer with Python 3.11 or later and

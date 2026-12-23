@@ -1,11 +1,13 @@
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react"
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import type * as React from "react"
 
 import { Choice } from "@/components/choice"
 import { fieldInput, switchLook } from "@/components/controls"
+import { PlayerDownloads } from "@/components/hosting-files"
 import { Rotation } from "@/components/hosting-maps"
+import { Problem, WideRow, type SettingsProps } from "@/components/hosting-rows"
 import { Banner, Group, Row, Section, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -25,36 +27,9 @@ import { Switch } from "@/components/ui/switch"
 import { activeMod, contentSummary, fileSize, hostedFileTitle, modDetail, modNamed, modsOf, serverGameTypes } from "@/core/hosted-content"
 import type { HostedReach, HostedServer } from "@/core/hosted-server"
 import { gameTypes, matchModes, tidyName } from "@/core/hosted-server"
+import { saveFile } from "@/lib/save-file"
 import { hostEngines, hostStart, nameLength, passwordFits, passwordLength, playerCounts, type Hosting } from "@/lib/hosting"
 import { useStore } from "@/lib/use-store"
-
-/* A row with its control beside the title and its help under both. */
-function WideRow({ title, detail, detailId, children, dimmed = false }: {
-  title: string
-  detail?: React.ReactNode
-  detailId?: string
-  children?: React.ReactNode
-  dimmed?: boolean
-}) {
-  return (
-    <div className={cn("flex min-h-13 flex-col justify-center gap-1.5 px-5 py-2.25", dimmed && "opacity-45")}>
-      <div className="flex items-center justify-between gap-3.5">
-        <span className="text-sm whitespace-nowrap text-foreground">{title}</span>
-        {children}
-      </div>
-      {detail && <span id={detailId} className="t-help">{detail}</span>}
-    </div>
-  )
-}
-
-function Problem({ children }: { children: React.ReactNode }) {
-  return (
-    <span role="alert" className="flex items-start gap-1.5 text-negative">
-      <TriangleAlertIcon aria-hidden className="mbs-0.25 size-3.5 shrink-0" />
-      <span>{children}</span>
-    </span>
-  )
-}
 
 interface Option { id: string; title: string }
 
@@ -106,11 +81,13 @@ const failures = {
 } as const
 
 /* The settings of the server in front. A new one is kept when it starts; a saved one with every change. */
-export function HostingForm({ hosting, server, onDelete }: { hosting: Hosting; server: HostedServer; onDelete: () => void }) {
+export function HostingForm({ hosting, server, onDelete, onFiles }: { hosting: Hosting; server: HostedServer; onDelete: () => void; onFiles: () => void }) {
   const state = useStore(hosting)
   const isNew = state.selection === null
   const phase = hosting.phase(server.id)
-  const running = phase.at === "running" || phase.at === "starting"
+  // One that starts in the game leaves this page. One beside it can be edited while it runs.
+  const running = !!state.live && (phase.at === "running" || phase.at === "starting")
+  const opening = !running && phase.at === "starting"
   const blocker = hosting.blocker(server)
   const other = hosting.running()
   const update = (patch: Partial<Omit<HostedServer, "id">>) => hosting.update(server.id, patch)
@@ -119,7 +96,7 @@ export function HostingForm({ hosting, server, onDelete }: { hosting: Hosting; s
     : {
         edition: "This server can’t start in a browser yet.",
         password: "", lost: "It needs its password first.", mod: "The mod is missing.", second: "", elsewhere: "",
-        zpam: state.zpam.at === "getting" ? "Start is ready when zPAM is." : "Competitive rules need zPAM first.",
+        zpam: hosting.zpam(server).at === "getting" ? "Start is ready when zPAM is." : "Competitive rules need zPAM first.",
         none: hostStart.hint,
       }[blocker ?? "none"]
   return (
@@ -137,7 +114,7 @@ export function HostingForm({ hosting, server, onDelete }: { hosting: Hosting; s
           ) : (
             <>
               {isNew ? <Button onClick={() => hosting.cancelDraft()}>Cancel</Button> : <Button onClick={onDelete}>Delete Server…</Button>}
-              <Button variant="prominent" size="md" disabled={!!blocker || state.reading} onClick={() => hosting.start()}>{hostStart.label}</Button>
+              <Button variant="prominent" size="md" disabled={!!blocker || state.reading || state.copying || opening} onClick={() => void hosting.start()}>{opening ? "Starting…" : hostStart.label}</Button>
             </>
           )}
         </div>
@@ -146,7 +123,12 @@ export function HostingForm({ hosting, server, onDelete }: { hosting: Hosting; s
         <Banner tone="bad" role="alert" icon={<TriangleAlertIcon aria-hidden />} className="items-center">
           <div className="flex items-center gap-3">
             <Told title={failures[phase.why][0]} text={failures[phase.why][1]} />
-            {phase.why !== "error" && <Button disabled={!!blocker || state.reading} onClick={() => hosting.start()}>Try Again</Button>}
+            {phase.why === "error" ? (
+              <Button onClick={async () => {
+                const log = await hosting.log(server)
+                if (log) saveFile(log)
+              }}>Download Log</Button>
+            ) : <Button disabled={!!blocker || state.reading || state.copying} onClick={() => void hosting.start()}>Try Again</Button>}
           </div>
         </Banner>
       )}
@@ -166,9 +148,10 @@ export function HostingForm({ hosting, server, onDelete }: { hosting: Hosting; s
       <div className="-m-1 grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-1 @2xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3.5">
           <ServerSettings key={server.id} hosting={hosting} server={server} update={update} />
+          <PlayerDownloads hosting={hosting} server={server} update={update} />
         </div>
         <div className="@container flex min-w-0 flex-col gap-3.5">
-          <MatchSettings hosting={hosting} server={server} update={update} />
+          <MatchSettings hosting={hosting} server={server} update={update} onFiles={onFiles} />
           <Rotation key={server.id} hosting={hosting} server={server} />
         </div>
       </div>
@@ -184,12 +167,6 @@ function Told({ title, text }: { title: string; text: string }) {
       <span className="text-muted-foreground">{text}</span>
     </span>
   )
-}
-
-interface SettingsProps {
-  hosting: Hosting
-  server: HostedServer
-  update: (patch: Partial<Omit<HostedServer, "id">>) => void
 }
 
 function ServerSettings({ hosting, server, update }: SettingsProps) {
@@ -299,11 +276,12 @@ function ServerSettings({ hosting, server, update }: SettingsProps) {
   )
 }
 
-function MatchSettings({ hosting, server, update }: SettingsProps) {
+function MatchSettings({ hosting, server, update, onFiles }: SettingsProps & { onFiles: () => void }) {
   const state = useStore(hosting)
   const id = useId()
   const content = hosting.content(server.id)
   const zpam = server.rules === "zpam"
+  const kept = hosting.zpam(server)
   const mod = activeMod(server, content)
   const missing = !zpam && server.mod !== "" && modNamed(content, server.mod) === null
   const types = serverGameTypes(server, content)
@@ -326,8 +304,7 @@ function MatchSettings({ hosting, server, update }: SettingsProps) {
         <WideRow title="Custom files" detail="Maps and mods for this server only.">
           <span className="flex items-center gap-2.5">
             <span className="text-control text-muted-foreground tabular-nums">{contentSummary(content)}</span>
-            {/* The files themselves come with the next step. */}
-            <Button size="sm" aria-haspopup="dialog" disabled>{content.length ? "Edit…" : "Add…"}</Button>
+            <Button size="sm" aria-haspopup="dialog" disabled={state.reading} onClick={onFiles}>{content.length ? "Edit…" : "Add…"}</Button>
           </span>
         </WideRow>
         <WideRow
@@ -344,13 +321,13 @@ function MatchSettings({ hosting, server, update }: SettingsProps) {
             disabled={zpam}
             value={server.mod}
             title={zpam
-              ? state.zpam.at === "ready" ? `zPAM ${state.zpam.version}` : "zPAM"
+              ? kept.at === "ready" ? `zPAM ${kept.version}` : "zPAM"
               : server.mod === "" ? "None" : mod ? hostedFileTitle(mod) : tidyName(server.mod)}
             options={[{ id: "", title: "None" }, ...modsOf(content).map(file => ({ id: file.name, title: hostedFileTitle(file) }))]}
             onChoose={next => hosting.chooseMod(next)}
           >
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="ps-7.5" disabled>Add Maps or Mods…</DropdownMenuItem>
+            <DropdownMenuItem className="ps-7.5" disabled={state.reading} onClick={onFiles}>Add Maps or Mods…</DropdownMenuItem>
           </PopUp>
         </WideRow>
         {zpam ? (
@@ -382,16 +359,18 @@ function MatchSettings({ hosting, server, update }: SettingsProps) {
 
 /* zPAM for a server with competitive rules: get it, wait for it, then its own settings. */
 function ZpamRows({ hosting, server, update }: SettingsProps) {
-  const { zpam } = useStore(hosting)
+  useStore(hosting)
+  const zpam = hosting.zpam(server)
+  useEffect(() => void hosting.lookUpZpam(server), [hosting, server.engine])
   if (zpam.at === "missing") {
     const size = zpam.bytes ? `${fileSize(zpam.bytes)} with its map pack, from` : "It comes with its map pack from"
     return (
       <WideRow
         title="zPAM isn’t in this browser yet"
-        detail={`The match mod competitive servers run, made by the author of CoD2x. ${size} its author’s site, cod2x.me. Checked after download and kept in this browser; your game files are not touched.`}
+        detail={zpam.problem ? <Problem>{zpam.problem}</Problem>
+          : `The match mod competitive servers run, made by the author of CoD2x. ${size} its project’s releases on GitHub. Checked after download and kept in this browser; your game files are not touched.`}
       >
-        {/* The download comes with the next step. */}
-        <Button variant="prominent" disabled>{["Get zPAM", zpam.version].filter(Boolean).join(" ")}</Button>
+        <Button variant="prominent" onClick={() => void hosting.getZpam(server)}>{zpam.problem ? "Try Again" : ["Get zPAM", zpam.version].filter(Boolean).join(" ")}</Button>
       </WideRow>
     )
   }
@@ -400,14 +379,19 @@ function ZpamRows({ hosting, server, update }: SettingsProps) {
     return (
       <WideRow title={`Getting zPAM ${zpam.version}…`} detail={`${received.endsWith(" " + unit) ? received.slice(0, -unit.length - 1) : received} of ${fileSize(zpam.bytes)}`}>
         <Progress className="w-45" value={Math.min(100, (zpam.received / Math.max(1, zpam.bytes)) * 100)} aria-label="Downloading zPAM" />
-        <Button size="sm" disabled>Cancel</Button>
+        <Button size="sm" onClick={() => hosting.cancelZpam()}>Cancel</Button>
       </WideRow>
     )
   }
   return (
     <>
-      <WideRow title={`zPAM ${zpam.version}`} detail="In this browser. When there is a newer version, this row offers it.">
-        <Status icon={<CheckIcon aria-hidden />}>Ready</Status>
+      <WideRow
+        title={`zPAM ${zpam.version}`}
+        detail={zpam.problem ? <Problem>{zpam.problem}</Problem>
+          : zpam.newer ? `In this browser. Version ${zpam.newer} is out.` : "In this browser. When there is a newer version, this row offers it."}
+      >
+        {zpam.newer ? <Button onClick={() => void hosting.getZpam(server)}>Get zPAM {zpam.newer}</Button>
+          : <Status icon={<CheckIcon aria-hidden />}>Ready</Status>}
       </WideRow>
       <WideRow title="Match mode" detail="zPAM’s own name for the format.">
         <PopUp label="Match mode" value={server.matchMode} options={matchModes} onChoose={matchMode => update({ matchMode })} />

@@ -56,7 +56,17 @@ function Contours() {
   )
 }
 
-/* "Today", "Yesterday" or the day and month, as on the board. */
+/* A reload ends a server that runs beside the page, and its players with it. */
+function reloadAsk(hosting: Launcher["hosting"]) {
+  const server = hosting.running(), players = hosting.state.live?.host.players.filter(player => !player.host).length ?? 0
+  return server && hosting.state.live && {
+    title: `Stop “${server.name}” and reload?`,
+    body: `${players ? `${players === 1 ? "1 player is" : `${players} players are`} on it and will be disconnected. ` : ""}The server stays stopped after the reload. Start it again in Servers › Hosting.`,
+    action: "Stop and Reload",
+    danger: true,
+  }
+}
+
 /* The page as a whole: Home or Servers under the top bar, Settings over them, setup over everything on a first
    visit, and the starting card after Launch. */
 export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: boolean) => void } }) {
@@ -111,6 +121,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       newer={page.newer && pageSettings.newerNotice && !start}
       onSettings={() => openSettings()}
       onReload={() => location.reload()}
+      reloadAsk={reloadAsk(launcher.hosting)}
     />
   )
   const cardState = start?.state ?? starting

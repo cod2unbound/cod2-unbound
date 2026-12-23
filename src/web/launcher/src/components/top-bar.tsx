@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import { HouseIcon, RadioIcon, RefreshCwIcon, SettingsIcon } from "lucide-react"
 
+import { useConfirm, type Ask } from "@/components/confirm"
 import { Button } from "@/components/ui/button"
 
 /* The bar on both pages: the logo at the left, one centred switch with Home, Servers and Settings, and at the right
@@ -10,12 +11,16 @@ export function TopBar({
   newer,
   onSettings,
   onReload,
+  reloadAsk,
 }: {
   current: "home" | "servers" | "settings"
   newer: boolean
   onSettings: () => void
   onReload: () => void
+  /** What a reload would end, asked about first. */
+  reloadAsk?: Ask | null
 }) {
+  const confirm = useConfirm()
   const item =
     "flex h-9 items-center gap-2 rounded-capsule px-4.5 text-control font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-highlight aria-pressed:bg-button-hover aria-pressed:text-heading [&_svg]:size-4"
   return (
@@ -47,7 +52,7 @@ export function TopBar({
         <div role="status" className="glass flex h-11 items-center gap-3 rounded-capsule pe-1 ps-4">
           <RefreshCwIcon aria-hidden className="size-4 text-brand" />
           <span className="text-control">A new version is ready</span>
-          <Button size="md" onClick={onReload}>
+          <Button size="md" onClick={async () => { if (!reloadAsk || await confirm(reloadAsk)) onReload() }}>
             Reload
           </Button>
         </div>
