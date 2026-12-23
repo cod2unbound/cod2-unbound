@@ -8,9 +8,24 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [0.5.2] - 2026-12-22
 
-Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
+A player for your recordings, custom maps and mods, downloads that resume, and
+fixes for Mac and Windows.
 
 ### For players
+
+**A player for your recordings**
+
+- Library › Demos opens a recording. You see its rounds, every kill with the
+  time, the weapon and the players, and the last scoreboard. Choose a round or
+  a kill to watch from there. When you leave the game, the launcher is back
+  where you were.
+- Move the mouse while a recording plays, and a bar shows its time line with
+  the rounds, kills and bombs. Pause, go back or forward, go to the next
+  round, or play from a tenth of the speed to four times as fast.
+- Watch as the player who recorded it, follow another player, or move the
+  camera freely. Other players can be missing: a recording holds only what
+  the server sent to its player.
+- If you leave the mouse alone, a recording plays as before.
 
 **Custom maps and mods**
 
@@ -135,6 +150,9 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 
 ### Known limitations
 
+- Recordings have no sound below half and above twice the speed.
+- A recording may lack kills that happened while its player watched a kill
+  cam.
 - On Windows, a server you join with the game closed appears in Recent as
   soon as the game starts, even if the join doesn't go through.
 - On a Windows laptop with two graphics chips, a new loadout may still raise
@@ -148,6 +166,9 @@ Custom maps and mods, downloads that resume, and fixes for Mac and Windows.
 
 ### Technical
 
+- `demo <name> <milliseconds>` starts a recording at that time. While one
+  plays, `demo_seek`, `demo_round`, `demo_pause`, `demo_step`, `demo_speed`
+  and `demo_camera` do what the bar does.
 - Downloads follow only http and https addresses, never write through a link,
   and never grow past the size the server announced.
 - The game checks the numbers a server sends, and a server those its players

@@ -2,8 +2,8 @@
   "items": [
     {
       "date": "2026-12-22",
-      "title": "Your own maps and mods on servers you host",
-      "summary": "Host servers with your own maps and mods. Downloads resume, retry and say why they failed. On Mac, sound dropouts are fixed. On Windows, Home says why graphics didn’t start.",
+      "title": "A player for your recordings",
+      "summary": "Open a recording to see its rounds and kills, and watch from any of them, with a bar to pause, go back and move the camera. Host servers with your own maps and mods. Downloads resume.",
       "open": "updates"
     },
     {
