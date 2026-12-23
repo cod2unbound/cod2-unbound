@@ -350,7 +350,7 @@ test('the contact list says what this build does, and what the relay really keep
   const seconds = name => Number(new RegExp(`^${name} = (\\d+)$`, 'm').exec(relay)[1]);
   assert.match(relay, /^KEY_MEMORY = KEYS \* KEY_RENEWAL$/m);
   const hours = seconds('KEYS') * seconds('KEY_RENEWAL') / 3600;
-  assert(contacts({crash: false, usage: false}).some(({when}) => when.includes(`works out an ID from your CD key to check it, and keeps that ID in memory for up to ${hours} hours.`)));
+  assert(contacts({crash: false, usage: false}).some(({when}) => when.includes(`works out an ID from your CD key to check it, and keeps that ID in memory for up to ${hours} hours after you last play.`)));
 });
 
 test('one event of each kind reads as the service expects', () => {
