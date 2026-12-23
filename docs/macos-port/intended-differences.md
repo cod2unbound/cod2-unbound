@@ -319,6 +319,10 @@ the launcher records a join only once the game has acted on it. Original 1.3 sti
 checks the saved machine settings. CoD2x keeps its existing behavior of
 recording the current hardware without prompting.
 
+| Entry | Source | Mac behavior |
+| --- | --- | --- |
+| Quit from the launcher or Dock | [`macos_window.m`](../../src/platform/macos_window.m), `MacGameApplication` | macOS quit requests run the game's normal shutdown at the next available frame. That lets the game tell the server it has left and prevents Original 1.3 from asking about Safe Mode after a normal quit. [Issue 1149](https://github.com/cod2unbound/cod2-unbound/issues/1149) |
+
 ## Checking the record
 
 Each entry names a source file and any Linux i386 objects with a code or data

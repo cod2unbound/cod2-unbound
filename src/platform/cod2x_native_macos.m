@@ -10,6 +10,13 @@
 #include <libproc.h>
 #include <stdlib.h>
 #include <unistd.h>
+
+static void Cod2xNativeApp_UseGameApplication(void)
+{
+    /* Only the game links its window bridge. The setup code can also run on
+     * its own and create an ordinary NSApplication. */
+    [NSClassFromString(@"MacGameApplication") sharedApplication];
+}
 #endif
 
 extern int Cbuf_TryAddText(const char *text);
@@ -70,8 +77,10 @@ static int Cod2xNativeApp_BundleArguments(char *buffer, int capacity)
     if (![arguments isKindOfClass:NSString.class])
         return 0;
 #if !defined(COD2_ENGINE_ONLY)
-    if ([[NSBundle.mainBundle objectForInfoDictionaryKey:@"CoD2AutomaticShaderSetup"] boolValue])
+    if ([[NSBundle.mainBundle objectForInfoDictionaryKey:@"CoD2AutomaticShaderSetup"] boolValue]) {
+        Cod2xNativeApp_UseGameApplication();
         return Cod2xSetupAppArguments(NSBundle.mainBundle, arguments, buffer, capacity);
+    }
 #endif
     int length = snprintf(buffer, capacity, "%s", [arguments UTF8String]);
     return length >= 0 && length < capacity ? length : -1;
@@ -131,9 +140,11 @@ int Cod2xNativeApp_Arguments(char *buffer, int capacity)
         fflush(stderr);
         NSString *launcher = Cod2xNativeApp_PackagedLauncher();
         if (!Cod2xNoninteractive() && !isatty(STDERR_FILENO) && launcher &&
-            [NSFileManager.defaultManager isExecutableFileAtPath:launcher])
+            [NSFileManager.defaultManager isExecutableFileAtPath:launcher]) {
+            Cod2xNativeApp_UseGameApplication();
             Cod2xSetupAlert(@"Open CoD2 Unbound to play",
                 @"This is the game program that CoD2 Unbound starts. It cannot start by itself.");
+        }
         exit(MAC_SHADER_REFUSED_STATUS);
     }
 #endif
