@@ -878,6 +878,274 @@
       "dismissed" : [
 
       ],
+      "id" : "the game's own Pause key",
+      "ids" : [
+        "public-cod2x"
+      ],
+      "input" : "Ly8ga2VlcCBieXRlcw0Kc2V0YSBjb21fbWF4ZnBzICIzMzMiDQpzZXRhIG1fZmlsdGVyICIxIg0Kc2V0YSBjbF9tb3VzZUFjY2VsICIyIg0Kc2V0YSByYXRlICI1MDAwIg0Kc2V0YSBzbmFwcyAiMjAiDQpzZXRhIGNsX21heHBhY2tldHMgIjMwIg0Kc2V0YSByX3BpY21pcCAiMyINCnNldGEgcl9kcmF3U3VuICIxIg0Kc2V0YSBjZ19mb3YgIjkwIg0KYmluZCBGMSAid2FpdDsgK2F0dGFjayINCmJpbmQgUEFVU0UgInRvZ2dsZSBjbF9wYXVzZWQiCg==",
+      "limitations" : [
+        "Advice uses direct config values and cited code. Performance and compatibility beyond the listed rules are not assessed.",
+        "Config commands or binds can change the listed settings; their runtime values are not assessed.",
+        "Packet loss: Not measured."
+      ],
+      "locks" : [
+
+      ],
+      "mode" : "cod2x",
+      "policy" : [
+        {
+          "name" : "cl_maxpackets",
+          "reason" : "Matches the cited setting rules. Updates you send: use a value in the supported CoD2x range (10–125).",
+          "status" : "ok"
+        },
+        {
+          "name" : "cl_mouseaccel",
+          "reason" : "Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0).",
+          "status" : "ok"
+        },
+        {
+          "name" : "com_maxfps",
+          "reason" : "Matches the cited setting rules. Frame rate cap: use a value in the supported CoD2x range (0–1000).",
+          "status" : "ok"
+        },
+        {
+          "name" : "m_filter",
+          "reason" : "Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off.",
+          "status" : "ok"
+        },
+        {
+          "name" : "r_picmip",
+          "reason" : "Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3).",
+          "status" : "ok"
+        },
+        {
+          "name" : "r_picmip_manual",
+          "reason" : "No direct value is available. Runtime or script state is not assessed.",
+          "status" : "unknown"
+        },
+        {
+          "name" : "rate",
+          "reason" : "Matches the cited setting rules. Connection speed: use a value in the supported CoD2x range (1000–25000).",
+          "status" : "ok"
+        },
+        {
+          "name" : "snaps",
+          "reason" : "Matches the cited setting rules. Updates you receive: use a value in the supported CoD2x range (1–40).",
+          "status" : "ok"
+        }
+      ],
+      "suggestions" : [
+        {
+          "area" : "aim",
+          "changes" : [
+            {
+              "name" : "m_filter",
+              "new" : "0",
+              "old" : "1"
+            }
+          ],
+          "id" : "unfiltered-aim",
+          "notice" : "A more direct response to each mouse movement, with the same sensitivity.",
+          "title" : "Turn off mouse smoothing",
+          "why" : "Smoothing averages two mouse movements. Turning it off uses each movement as it arrives."
+        },
+        {
+          "area" : "aim",
+          "changes" : [
+            {
+              "name" : "cl_mouseAccel",
+              "new" : "0",
+              "old" : "2"
+            }
+          ],
+          "id" : "constant-aim-scale",
+          "notice" : "The same mouse distance produces the same turn, with the usual adjustments when aiming.",
+          "title" : "Keep mouse speed consistent",
+          "why" : "With acceleration off, moving the mouse faster does not add extra sensitivity."
+        },
+        {
+          "area" : "connection",
+          "changes" : [
+            {
+              "name" : "rate",
+              "new" : "25000",
+              "old" : "5000"
+            }
+          ],
+          "id" : "connection-rate",
+          "notice" : "Your download allowance for game updates becomes 25,000 bytes per second.",
+          "title" : "Allow more game updates",
+          "why" : "A connection limit of 25,000 bytes per second lets the game request its supported maximum. The server may send less."
+        },
+        {
+          "area" : "connection",
+          "changes" : [
+            {
+              "name" : "snaps",
+              "new" : "40",
+              "old" : "20"
+            }
+          ],
+          "id" : "connection-snapshots",
+          "notice" : "You request more frequent updates. The server determines how many arrive.",
+          "title" : "Request more server updates",
+          "why" : "Original 1.3 supports up to 30 server updates per second; CoD2x supports up to 40. This uses the value allowed by your selected rules."
+        },
+        {
+          "area" : "connection",
+          "changes" : [
+            {
+              "name" : "cl_maxpackets",
+              "new" : "125",
+              "old" : "30"
+            }
+          ],
+          "id" : "connection-packets",
+          "notice" : "The game can send your actions more frequently, up to the selected limit.",
+          "title" : "Send more frequent updates",
+          "why" : "Original 1.3 supports up to 100 outgoing updates per second; CoD2x supports up to 125. Your frame rate also affects how often they are sent."
+        },
+        {
+          "area" : "visibility",
+          "changes" : [
+            {
+              "name" : "r_picmip",
+              "new" : "2",
+              "old" : "3"
+            },
+            {
+              "name" : "r_picmip_manual",
+              "new" : "1",
+              "old" : null
+            }
+          ],
+          "id" : "conservative-texture-detail",
+          "notice" : "Textures become more detailed after reloading. Manual texture quality is enabled.",
+          "title" : "Use more detailed textures",
+          "why" : "zPAM’s authors warn that the lowest texture detail can give an unfair advantage. This chooses a more detailed level and keeps your other texture choices."
+        }
+      ],
+      "tune" : "balanced",
+      "undone" : null,
+      "unresolved" : false
+    },
+    {
+      "applied" : null,
+      "dials" : [
+        {
+          "area" : "movement",
+          "unit" : "ms (p99)",
+          "value" : 8
+        },
+        {
+          "area" : "aim",
+          "unit" : "Hz",
+          "value" : null
+        },
+        {
+          "area" : "connection",
+          "unit" : "ms (ping)",
+          "value" : 42
+        },
+        {
+          "area" : "visibility",
+          "unit" : null,
+          "value" : null
+        }
+      ],
+      "dismissed" : [
+
+      ],
+      "id" : "a key that runs a variable",
+      "ids" : [
+        "public-cod2x"
+      ],
+      "input" : "Ly8ga2VlcCBieXRlcw0Kc2V0YSBjb21fbWF4ZnBzICIzMzMiDQpzZXRhIG1fZmlsdGVyICIxIg0Kc2V0YSBjbF9tb3VzZUFjY2VsICIyIg0Kc2V0YSByYXRlICI1MDAwIg0Kc2V0YSBzbmFwcyAiMjAiDQpzZXRhIGNsX21heHBhY2tldHMgIjMwIg0Kc2V0YSByX3BpY21pcCAiMyINCnNldGEgcl9kcmF3U3VuICIxIg0Kc2V0YSBjZ19mb3YgIjkwIg0KYmluZCBGMSAid2FpdDsgK2F0dGFjayINCmJpbmQgUEFVU0UgInZzdHIgc2NyaXB0Igo=",
+      "limitations" : [
+        "Advice uses direct config values and cited code. Performance and compatibility beyond the listed rules are not assessed.",
+        "Scripts, external configs or parser diagnostics prevent a complete static review. Resolve them before applying advice.",
+        "Packet loss: Not measured."
+      ],
+      "locks" : [
+
+      ],
+      "mode" : "cod2x",
+      "policy" : [
+        {
+          "name" : "cl_maxpackets",
+          "reason" : "Only direct assignments are visible; unresolved scripts or parser diagnostics prevent a policy judgment.",
+          "status" : "unknown"
+        },
+        {
+          "name" : "cl_mouseaccel",
+          "reason" : "Only direct assignments are visible; unresolved scripts or parser diagnostics prevent a policy judgment.",
+          "status" : "unknown"
+        },
+        {
+          "name" : "com_maxfps",
+          "reason" : "Only direct assignments are visible; unresolved scripts or parser diagnostics prevent a policy judgment.",
+          "status" : "unknown"
+        },
+        {
+          "name" : "m_filter",
+          "reason" : "Only direct assignments are visible; unresolved scripts or parser diagnostics prevent a policy judgment.",
+          "status" : "unknown"
+        },
+        {
+          "name" : "r_picmip",
+          "reason" : "Only direct assignments are visible; unresolved scripts or parser diagnostics prevent a policy judgment.",
+          "status" : "unknown"
+        },
+        {
+          "name" : "r_picmip_manual",
+          "reason" : "Only direct assignments are visible; unresolved scripts or parser diagnostics prevent a policy judgment.",
+          "status" : "unknown"
+        },
+        {
+          "name" : "rate",
+          "reason" : "Only direct assignments are visible; unresolved scripts or parser diagnostics prevent a policy judgment.",
+          "status" : "unknown"
+        },
+        {
+          "name" : "snaps",
+          "reason" : "Only direct assignments are visible; unresolved scripts or parser diagnostics prevent a policy judgment.",
+          "status" : "unknown"
+        }
+      ],
+      "suggestions" : [
+
+      ],
+      "tune" : "balanced",
+      "undone" : null,
+      "unresolved" : true
+    },
+    {
+      "applied" : null,
+      "dials" : [
+        {
+          "area" : "movement",
+          "unit" : "ms (p99)",
+          "value" : 8
+        },
+        {
+          "area" : "aim",
+          "unit" : "Hz",
+          "value" : null
+        },
+        {
+          "area" : "connection",
+          "unit" : "ms (ping)",
+          "value" : 42
+        },
+        {
+          "area" : "visibility",
+          "unit" : null,
+          "value" : null
+        }
+      ],
+      "dismissed" : [
+
+      ],
       "id" : "texture locked",
       "ids" : [
         "public-cod2x"
@@ -2024,5 +2292,5 @@
       "unresolved" : false
     }
   ],
-  "swiftRevision" : "d7f9915c46299c2057f4b1fc8f2a20ebbe0b0fde"
+  "swiftRevision" : "57c9669abceb8af0963e3e96fd8114a603fc0eb1"
 }
