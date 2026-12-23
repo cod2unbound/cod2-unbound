@@ -11,4 +11,9 @@
             int width = 0, height = 0, x, y;
             if (window) SDL_GetWindowSize(window, &width, &height);
             MacInput_RenderToUI(ev.motion.x, ev.motion.y, width, height, &x, &y);
+#if COD2_HOSTED
+            /* Over a recording the free mouse is the bar's pointer: its place counts, not its way there. */
+            if (Host_RecordingPlays() && !Host_RecordingWantsMouse())
+                ev.motion.xrel = ev.motion.yrel = 0;
+#endif
             CL_MouseEventAbsolute(x, y, ev.motion.xrel, ev.motion.yrel);

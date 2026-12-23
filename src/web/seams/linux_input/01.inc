@@ -1,4 +1,7 @@
 /* Included by src/unix/linux_input.c in the browser build (COD2_HOSTED). */
+#if COD2_HOSTED
+#include "cod2_host.h"
+#endif
 static int sdl_to_keynum(SDL_Keycode sym);
 
 /* Safari needs a synchronous answer inside keydown. Publish only which
@@ -55,6 +58,9 @@ static void WebInput_UpdateCapture(int wanted)
     if (!wanted && cl_bypassMouseInput && cl_bypassMouseInput->current.enabled &&
         CL_GetKeyCatchers() == 8)
         wanted = 1;
+#if COD2_HOSTED
+    wanted = Host_RecordingCapture(wanted);
+#endif
 
     extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
     extern const dvar_t *Dvar_FindVar(const char *);

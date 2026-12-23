@@ -1,6 +1,6 @@
 /* See cl_demo_seek.h. */
-#if defined(COD2_X64) && !defined(DEDICATED)
 #include "common_types.h"
+#if COD2_RECONCILED && !defined(DEDICATED)
 #include "imports.h"
 #include "cod2_feature_config.h"
 #include "headers/PC/cgame_mp/cg_local.h"
@@ -74,7 +74,7 @@ enum {
     NEXT_SLICE_MSEC = 100,
     FACTS_MESSAGES = 50,     /* read between two looks at the clock */
     FACTS_SLICE_MSEC = 3,    /* a frame */
-    FACTS_WAIT_MSEC = 5000,  /* the longest a jump waits; reading goes on in the frames after it */
+    FACTS_WAIT_MSEC = COD2_HOSTED ? 100 : 5000,  /* the longest a jump waits; reading goes on in the frames after it */
     ROUND_START_MSEC = 3000, /* later than this in a round, "previous" means its own start */
     MOST_DVARS = 4096
 };
@@ -606,10 +606,17 @@ static int CL_DemoSeekStep(int time)
     return cl_demoControl.seeking;
 }
 
+#if COD2_HOSTED
+#include "cl_demo_seek/01.inc"
+#endif
 void CL_DemoSeekFrame(void)
 {
     clientActive_t *cl = &clients[0];
 
+#if COD2_HOSTED
+    if (CL_DemoJumpWaits())
+        return;
+#endif
     seek.slice = Sys_Milliseconds() + (seek.begun ? NEXT_SLICE_MSEC : FIRST_SLICE_MSEC);
     if (!seek.begun) {
         seek.begun = 1;
@@ -677,6 +684,10 @@ int CL_DemoSeek(int time)
 
     if (!clientConnections[0].demoplaying || clientConnections[0].isTimeDemo)
         return 0;
+#if COD2_HOSTED
+    if (CL_DemoJumpLater(ASKED_PLACE, time))
+        return 1;
+#endif
     facts = CL_DemoFactsToJump();
     if (!facts)
         return 0;
@@ -714,6 +725,10 @@ void CL_DemoStartAt(const char *text)
     char *end;
     const long time = strtol(text, &end, 10);
 
+#if COD2_HOSTED
+    if (CL_DemoStartLater(text))
+        return;
+#endif
     if (*text < '0' || *text > '9' || *end || clientConnections[0].state < CA_PRIMED || !CL_DemoReadFacts(FACTS_WAIT_MSEC))
         return;
     if (time < CL_DemoLength())
@@ -745,6 +760,10 @@ int CL_DemoSeekRound(int next)
 
     if (!clientConnections[0].demoplaying || clientConnections[0].isTimeDemo)
         return 0;
+#if COD2_HOSTED
+    if (CL_DemoJumpLater(ASKED_ROUND, next))
+        return 1;
+#endif
     facts = CL_DemoFactsToJump();
     if (!facts)
         return 0;

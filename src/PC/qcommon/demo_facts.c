@@ -1,8 +1,8 @@
 /* See demo_facts.h. The game's own decoder (msg_mp.c, huffman.c) reads the fields; this file does what
  * CL_ParseServerMessage and the game module do around it, on a state of its own and with every value checked. */
-#if defined(COD2_X64) && !defined(DEDICATED)
-#include "demo_facts.h"
 #include "common_types.h"
+#if COD2_RECONCILED && !defined(DEDICATED)
+#include "demo_facts.h"
 #include "net_hardening.h"
 #include <limits.h>
 #include <stdio.h>
