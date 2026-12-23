@@ -27,6 +27,20 @@ void R_AddCmdDrawStretchPic(float x, float y, float w, float h, float s0,
     ++draws; drawnWidth = w; height = h; sLeft = s0; sRight = s1;
     memcpy(drawnColor, color, sizeof(drawnColor)); drawnMaterial = mat;
 }
+#if defined(COD2_CODX) && COD2_CODX
+/* CoD2x looks at every line for addresses to hide and for its own colours. These cells hold
+ * neither, so they must come back as they are and take the engine's own path below. */
+r_global_permanent_t rgp;
+static int hideCalls;
+const short *Cod2x_HideIpCells(const short *cells, int count, short *buffer, int size)
+{ assert(count == 7 && size == 1024); ++hideCalls; return cells; }
+int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
+int Cod2x_ShadeColor(char code, float *rgb) { assert(!"no CoD2x colour in these cells"); return 0; }
+void RB_LookupColor(int c, byte *color) { assert(!"no CoD2x colour in these cells"); }
+void R_AddCmdDrawTextCmd(const char *text, int maxChars, FontHandle font, float x, float y, float xScale,
+    float yScale, const vec_t *color, int style, int cursorPos, int cursor)
+{ assert(!"icon-only input must not submit text"); }
+#endif
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -51,6 +65,9 @@ int main(int argc, char **argv)
             assert(drawnColor[3] == 0.5f);
         }
     }
+#if defined(COD2_CODX) && COD2_CODX
+    assert(hideCalls == 1);
+#endif
     puts("console icon command and operand passed");
     return 0;
 }
