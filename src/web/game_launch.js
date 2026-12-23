@@ -149,7 +149,7 @@ const GameLaunch = (() => {
         root.pathname.endsWith('/' + reloadEdition + '/'))) return null;
     const home = page(reloadEdition ? '../index.html' : 'index.html');
     const homeScope = scopeFor(home);
-    return {args:[], address:null, relay:null, home:home.href, scope:homeScope,
+    return {args:[], address:null, relay:null, home:home.href, scope:homeScope, reloaded:true,
       commit() {
         reloadEdition = undefined;
         recentScope = homeScope;

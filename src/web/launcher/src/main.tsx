@@ -21,7 +21,7 @@ function mount() {
   const launcher = createLauncher()
   const root = createRoot(document.getElementById("launcher")!)
 
-  /* `?host` is the panel over a running game for the player whose tab runs the match. The page is transparent, and the
+  /* `?host` is the panel over a running game: who can join the match in this tab, and why a server is gone. The page is transparent, and the
      game page reports the match through `cod2Host.update`.
      `?start` is the launcher drawn inside the game page while the game starts: Home, inert and dimmed, under the
      starting card. The game page reports progress through `cod2Start.update`; nothing else on the page runs. */
@@ -45,7 +45,7 @@ function mount() {
         },
         () => shown
       )
-      return state && actions && state.phase !== "none" ? <HostPanel state={state} actions={actions} /> : null
+      return state && actions ? <HostPanel state={state} actions={actions} /> : null
     }
     root.render(<StrictMode><Host /></StrictMode>)
   } else if (query.has("start")) {
