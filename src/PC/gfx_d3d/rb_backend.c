@@ -2021,7 +2021,7 @@ static void RB_SetViewportCmd(GfxRenderCommandExecState *execState)
     /* RB_UpdateViewportConstants marks the state as 3D. After a flat picture (glow, the sun's
      * glare) the flat matrices would stay behind that mark, and head icons and objective
      * markers would be drawn with them, off the screen. The client sends this command before
-     * them whenever the display's width or height is odd: its view is rounded to even. */
+     * them whenever its view is smaller than the display (cg_viewsize). */
     if (backEnd.projection2D && backEnd.viewParms)
         RB_Set3D();
 #endif
