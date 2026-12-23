@@ -4,7 +4,7 @@
 #include "bytematch.h"
 #include <stdlib.h>
 #include <string.h>
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/server_mp/cod2x_stop_gametype.h"
 #include "PC/server_mp/cod2x_server.h"
 #endif
@@ -2682,7 +2682,7 @@ static void Scr_XenonStub(void)
 }
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* stripColorCodes(text): the text without colour and style codes. */
 static void GScr_Cod2xStripColorCodes(void)
 {
@@ -2716,7 +2716,7 @@ BuiltinFunction Scr_GetFunction(const char **pName, int *type)
     }
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (I_stricmp(*pName, "stripColorCodes") == 0) {
         *pName = "stripColorCodes";
         *type = 0;
@@ -3589,7 +3589,7 @@ unsigned int Scr_ConstructMessageString(int firstParmIndex, int lastParmIndex, c
             if (!ent->client)
                 Scr_ParamError(parmIndex, "Entity is not a player");
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             {
                 /* The name without colour codes, as CoD2x sends it. */
                 char cleanName[64];
@@ -3622,7 +3622,7 @@ unsigned int Scr_ConstructMessageString(int firstParmIndex, int lastParmIndex, c
                         Com_Error(6, va("non-localized %s strings are not allowed to have letters in them: \"%s\"",
                                         errorContext, token));
                     } else {
-#if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
+#if !(COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX)
                         Com_Printf("^3WARNING: Non-localized %s string is not allowed to have letters in it. Must be changed over to a localized string: \"%s\"\n",
                                    errorContext, token);
 #endif

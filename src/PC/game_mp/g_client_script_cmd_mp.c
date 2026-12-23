@@ -2,7 +2,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/server_mp/cod2x_client_identity.h"
 #if defined(COD2_CODX_147) && COD2_CODX_147
 #include "PC/server_mp/cod2x_server.h"
@@ -1570,7 +1570,7 @@ void PlayerCmd_GetWeaponSlotAmmo(scr_entref_t entref)
         Scr_AddInt(pSelf->client->ps.ammo[BG_AmmoForWeapon(weaponIndex)]);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 extern void G_GetPlayerViewOrigin(const gentity_t *ent, vec_t *origin);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
@@ -1686,8 +1686,7 @@ extern void GScr_Cod2xTestPlayerGetName(scr_entref_t entref);
 BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type)
 {
     static const BuiltinMethodDef extensionMethods[] = {
-#if COD2_X64
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
         { "test_playerGetName", (BuiltinMethod)GScr_Cod2xTestPlayerGetName, 0 },
 #endif
         { "getIp", (BuiltinMethod)PlayerCmd_Cod2xGetIp, 0 },
@@ -1700,7 +1699,6 @@ BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type)
         { "getViewOrigin", (BuiltinMethod)PlayerCmd_Cod2xGetViewOrigin, 0 },
         { "getStance", (BuiltinMethod)PlayerCmd_Cod2xGetStance, 0 },
         { "isUsingTurret", (BuiltinMethod)PlayerCmd_Cod2xIsUsingTurret, 0 },
-#endif
         { "matchPlayerGetData", (BuiltinMethod)GScr_Cod2xMatchPlayerGetData, 0 },
         { "matchPlayerSetData", (BuiltinMethod)GScr_Cod2xMatchPlayerSetData, 0 },
         { "matchPlayerIsAllowed", (BuiltinMethod)GScr_Cod2xMatchPlayerIsAllowed, 0 },
