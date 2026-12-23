@@ -1,0 +1,107 @@
+# CoD2 Unbound 0.5.3 verification
+
+Recorded on 23 and 24 December 2026. See the
+[release notes](../../CHANGELOG.md#053---2026-12-24). The changes were seen
+on an Apple silicon Mac and on a Windows 11 x64 virtual machine that draws in
+software; no Windows PC with its own graphics card was used. Each check used
+made-up profiles, names, servers and recordings on the same computer; nothing
+joined an internet server. Mac game windows drew with the original shaders.
+"Test" below means an automated check built from the app's or the game's own
+code, with no window.
+
+The Windows checks ran on three states while faults were being fixed. The
+last one differs from the release only in its version and in its built-in
+What's New line.
+
+## For players
+
+### New
+
+**Uninstall CoD2 Unbound properly, with a choice for your files and one for
+your CD key.** On the Mac, a copy of the app with its own identifier removed
+itself in a private home with "Keep my files": the app went to the Trash, and
+the loadout, the recording, the server list, the key and the game folder were
+still there. "Move my files to the Trash" and the separate choice for the key
+were run by a test of the whole flow with real folders, and pictured in light
+and dark; nobody pressed them in the running app. In the virtual machine the
+finished Setup went through 20 checks with 31 uninstalls: files kept, files in
+the Recycle Bin, the key kept and removed, a game folder inside the launcher's
+own folder left alone, and a bin that is too small or switched off. The
+question was looked at from 100 to 200 percent. A screen reader was not
+listened to.
+
+### Fixed
+
+**When an update is offered, What's New lists what it brings.** Tests in both
+launchers read the notes of 0.4.9 to 0.5.2. In the virtual machine 0.5.3 was
+offered by a stand-in: the groups were named and the Mac's lines left out.
+
+**Kick works for every player, and the list says when they can join again.**
+On the Mac, a server was started from the launcher's window with three stand-in
+players, and Kick was clicked beside one whose name has colours: that player
+was gone from the server and from the list, the other two stayed.
+Ten names with colours, spaces, quotes, brackets, digits only and two players
+of the same name were kicked correctly from a real dedicated server by the
+Mac launcher's own code, with no window. In the virtual machine Kick was
+pressed three times, and the player's game said "Server Disconnected - Player
+kicked." The two sentences about joining again are covered by tests; nobody
+waited the 5 minutes.
+
+**A menu file with mistakes no longer crashes the game.** A test with 30
+broken files crashed or failed in 21 of them before, and passes in both
+editions on the Mac. 360,000 random files did no harm, and the game's own 139
+menu files are read exactly as before. No mod with a broken menu was played.
+
+**When the game can't start or join, a message says why.** In the virtual
+machine, with no CD key stored, a join from Hosting and one from Servers
+brought up the game's own sentence, in a window and in full screen. In
+borderless mode the message is on top but must be clicked first. If the
+English language archive `localized_english_iw09.iwd` is missing, the message
+is still only a short code.
+On the Mac, both editions were started without a key and told to join a
+made-up address: the box shows the same sentence, and the game closes after
+OK.
+
+### On Mac
+
+**A server you host keeps its address, player list, Kick and Next Map when
+you change its port or admin password while it runs.** A test of the
+launcher's code. It was not seen in the window.
+
+**The launcher always returns to the recording's page after you watch it.** A
+recording was played in the real game and both quit and ended by force; the
+page was back each time. A test covers 400 orders in which the game can end.
+
+**A recording with a space in its name plays without being renamed first.**
+Seen with "harbor night" in the real game with the original shaders. Library
+listed it once, and the file was unchanged.
+
+**Tab moves on from the extra launch options.** Seen in the app's window, and
+covered by a test.
+
+### On Windows
+
+**Watching a recording with a space in its name no longer leaves a second one
+in Library.** In the virtual machine, in both editions, with the game quit,
+ended by force and with the launcher closed while it ran.
+
+**A file too big for the Recycle Bin stays where it is, and the launcher says
+so.** In the virtual machine, with a recording and with a hosted server, a bin
+that was too small and one made larger while the launcher was open. Bins
+switched off, set to delete at once and just big enough were tried with the
+uninstaller, which uses the same rule.
+
+**"Launching Call of Duty 2…" goes away when the game has closed.** In the
+virtual machine, on Hosting and on Servers: 0.8 and 0.03 seconds after a join
+that failed, and 0.3 seconds after the game was quit.
+
+## Known limitations
+
+**Installed for all users, uninstalling always keeps your files.** Seen in the
+virtual machine, with windows and silent.
+
+## Technical
+
+- **Core tests.** The Windows launcher's 1,566 tests passed on the Mac at this
+  version; 1,568 passed in the virtual machine on the last build there.
+- **Mac and Windows packages are built from the same release commit.**
