@@ -854,6 +854,18 @@ emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
 node build/web/texture-check/memory.js
 ```
 
+Models, animations and scripts come with the maps and mods of other people's
+servers. Two tests compile the engine's own loaders and script engine with
+`emcc` and run them in Node.js without game files. The first loads model and
+animation files, whole and damaged, under AddressSanitizer. The second
+repeats failing script calls and checks that the interpreter finishes each
+instruction, keeps its stack and leaks no variable.
+
+```sh
+python3 tests/browser/model_files.py
+python3 tests/browser/script_errors.py
+```
+
 To check multiplayer archive installation, run the Wasm fixture. It exercises
 rename and copy, verifies existing file contents and checks that a failed
 install keeps the staged archive available to the client.
