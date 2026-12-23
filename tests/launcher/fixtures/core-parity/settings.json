@@ -481,6 +481,60 @@
           "title" : "On the next public refresh, servers that stayed silent last time are checked after the rest"
         }
       ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Setup can find a complete game copy in the standard CrossOver and Wine folders"
+        },
+        {
+          "detail" : "Launch says the same for a folder you saved earlier.",
+          "tag" : "",
+          "title" : "Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Player Setups can load its signed catalogue from cod2unbound.com when the primary host is unavailable"
+        },
+        {
+          "detail" : "You can cancel and keep hosting.",
+          "tag" : "",
+          "title" : "When you install an update while hosting, the launcher names the servers it will stop and shows how many players will be disconnected when it has a count"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On the next public refresh, servers that stayed silent last time are checked after the rest"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Setup can find a complete game copy in the standard CrossOver and Wine folders"
+        },
+        {
+          "detail" : "Launch says the same for a folder you saved earlier.",
+          "tag" : "",
+          "title" : "Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Player Setups can load its signed catalogue from cod2unbound.com when the primary host is unavailable"
+        },
+        {
+          "detail" : "You can cancel and keep hosting.",
+          "tag" : "",
+          "title" : "When you install an update while hosting, the launcher names the servers it will stop and shows how many players will be disconnected when it has a count"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On the next public refresh, servers that stayed silent last time are checked after the rest"
+        }
+      ],
       "text" : "Setup finds more existing game copies on Mac.\n\n**For players**\n\n- **Setup can find a complete game copy in the standard CrossOver and Wine folders.**\n- Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game. Launch says the same for a folder you saved earlier.\n- Player Setups can load its signed catalogue from cod2unbound.com when the primary host is unavailable.\n- When you install an update while hosting, the launcher names the servers it will stop and shows how many players will be disconnected when it has a count. You can cancel and keep hosting.\n- On the next public refresh, servers that stayed silent last time are checked after the rest.\n\n**Known limitations**\n\n- For Whisky bottles and bottles in a custom location, choose the game folder yourself. Setup does not bring in a profile or CD key from a bottle it finds automatically.\n\n**Technical**\n\n- Both catalogue hosts use the same signature and revision checks.\n- After you confirm, the launcher waits for the hosted servers to stop before requesting the update files.\n- The refresh order changes without changing the number of queries.\n",
       "three" : [
         {
@@ -502,6 +556,60 @@
     },
     {
       "notes" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Setup can find a complete game copy in the standard CrossOver and Wine folders"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Player Setups can load its signed catalogue from cod2unbound.com when the primary host is unavailable"
+        },
+        {
+          "detail" : "You can cancel and keep hosting.",
+          "tag" : "",
+          "title" : "When you install an update while hosting, the launcher names the servers it will stop and shows how many players will be disconnected when it has a count"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On the next public refresh, servers that stayed silent last time are checked after the rest"
+        }
+      ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Setup can find a complete game copy in the standard CrossOver and Wine folders"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Setup asks you to move or copy the game folder to a shorter path when its path is too long for the game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Player Setups can load its signed catalogue from cod2unbound.com when the primary host is unavailable"
+        },
+        {
+          "detail" : "You can cancel and keep hosting.",
+          "tag" : "",
+          "title" : "When you install an update while hosting, the launcher names the servers it will stop and shows how many players will be disconnected when it has a count"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On the next public refresh, servers that stayed silent last time are checked after the rest"
+        }
+      ],
+      "onWindows" : [
         {
           "detail" : "",
           "tag" : "",
@@ -580,6 +688,70 @@
           "title" : "On Mac, this release plays exactly as 0.4.9 did; only the version and What's New change"
         }
       ],
+      "onMac" : [
+        {
+          "detail" : "One signed installer sets up the launcher with both editions, Original 1.3 and CoD2x 1.4.6.8.",
+          "tag" : "",
+          "title" : "CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs"
+        },
+        {
+          "detail" : "Like on Mac, it asks whether to send crash reports and usage data, and Settings › Privacy can change either answer.",
+          "tag" : "",
+          "title" : "On Windows, Setup asks for your copy of the game and can bring in the config from a player profile it finds"
+        },
+        {
+          "detail" : "Ctrl+Enter launches the game and Ctrl+Shift+Enter rejoins the last server.",
+          "tag" : "",
+          "title" : "On Windows, Launch opens the game at its own menu and Join connects to a server, in both editions"
+        },
+        {
+          "detail" : "DirectX 7 stays as a choice in Settings › Display.",
+          "tag" : "",
+          "title" : "On Windows, the game draws with Direct3D 9"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, host a server from the launcher, or run the dedicated server from its own download"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Mac, this release plays exactly as 0.4.9 did; only the version and What's New change"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "One signed installer sets up the launcher with both editions, Original 1.3 and CoD2x 1.4.6.8.",
+          "tag" : "",
+          "title" : "CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs"
+        },
+        {
+          "detail" : "Like on Mac, it asks whether to send crash reports and usage data, and Settings › Privacy can change either answer.",
+          "tag" : "",
+          "title" : "On Windows, Setup asks for your copy of the game and can bring in the config from a player profile it finds"
+        },
+        {
+          "detail" : "Ctrl+Enter launches the game and Ctrl+Shift+Enter rejoins the last server.",
+          "tag" : "",
+          "title" : "On Windows, Launch opens the game at its own menu and Join connects to a server, in both editions"
+        },
+        {
+          "detail" : "DirectX 7 stays as a choice in Settings › Display.",
+          "tag" : "",
+          "title" : "On Windows, the game draws with Direct3D 9"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, host a server from the launcher, or run the dedicated server from its own download"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Mac, this release plays exactly as 0.4.9 did; only the version and What's New change"
+        }
+      ],
       "text" : "CoD2 Unbound comes to Windows.\n\n**For players**\n\n- **CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs.** One signed installer sets up the launcher with both editions, Original 1.3 and CoD2x 1.4.6.8.\n- On Windows, Setup asks for your copy of the game and can bring in the config from a player profile it finds. Like on Mac, it asks whether to send crash reports and usage data, and Settings › Privacy can change either answer.\n- On Windows, Launch opens the game at its own menu and Join connects to a server, in both editions. Ctrl+Enter launches the game and Ctrl+Shift+Enter rejoins the last server.\n- On Windows, the game draws with Direct3D 9. DirectX 7 stays as a choice in Settings › Display.\n- On Windows, host a server from the launcher, or run the dedicated server from its own download.\n- On Mac, this release plays exactly as 0.4.9 did; only the version and What's New change.\n\n**Known limitations**\n\n- This first Windows release is installed with Setup. Updates from inside the Windows launcher start with the next release.\n\n**Technical**\n\n- On Windows, Setup, the launcher, the game and server programs and the server download's catalogue are signed by the project and time-stamped.\n- The Windows launcher is self-contained: it needs no separate .NET or Windows App SDK install.\n- On Windows, the game builds SDL2 and curl into its own programs. Direct3D 9 and its shader compiler come with Windows.\n- The Mac package is built, signed and notarized from the same release commit as the Windows one.\n",
       "three" : [
         {
@@ -601,6 +773,70 @@
     },
     {
       "notes" : [
+        {
+          "detail" : "One signed installer sets up the launcher with both editions, Original 1.3 and CoD2x 1.4.6.8.",
+          "tag" : "",
+          "title" : "CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs"
+        },
+        {
+          "detail" : "Like on Mac, it asks whether to send crash reports and usage data, and Settings › Privacy can change either answer.",
+          "tag" : "",
+          "title" : "On Windows, Setup asks for your copy of the game and can bring in the config from a player profile it finds"
+        },
+        {
+          "detail" : "Ctrl+Enter launches the game and Ctrl+Shift+Enter rejoins the last server.",
+          "tag" : "",
+          "title" : "On Windows, Launch opens the game at its own menu and Join connects to a server, in both editions"
+        },
+        {
+          "detail" : "DirectX 7 stays as a choice in Settings › Display.",
+          "tag" : "",
+          "title" : "On Windows, the game draws with Direct3D 9"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, host a server from the launcher, or run the dedicated server from its own download"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Mac, this release plays exactly as 0.4.9 did; only the version and What's New change"
+        }
+      ],
+      "onMac" : [
+        {
+          "detail" : "One signed installer sets up the launcher with both editions, Original 1.3 and CoD2x 1.4.6.8.",
+          "tag" : "",
+          "title" : "CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs"
+        },
+        {
+          "detail" : "Like on Mac, it asks whether to send crash reports and usage data, and Settings › Privacy can change either answer.",
+          "tag" : "",
+          "title" : "On Windows, Setup asks for your copy of the game and can bring in the config from a player profile it finds"
+        },
+        {
+          "detail" : "Ctrl+Enter launches the game and Ctrl+Shift+Enter rejoins the last server.",
+          "tag" : "",
+          "title" : "On Windows, Launch opens the game at its own menu and Join connects to a server, in both editions"
+        },
+        {
+          "detail" : "DirectX 7 stays as a choice in Settings › Display.",
+          "tag" : "",
+          "title" : "On Windows, the game draws with Direct3D 9"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, host a server from the launcher, or run the dedicated server from its own download"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Mac, this release plays exactly as 0.4.9 did; only the version and What's New change"
+        }
+      ],
+      "onWindows" : [
         {
           "detail" : "One signed installer sets up the launcher with both editions, Original 1.3 and CoD2x 1.4.6.8.",
           "tag" : "",
@@ -704,6 +940,110 @@
           "title" : "A damaged recording is refused instead of crashing the game"
         }
       ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, the game's resolution list now comes from your display, as in the original game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, keypad Page Up and Page Down scroll the scoreboard"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, the r_gpuSync setting works, as in the original game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, Ctrl+Enter and Ctrl+Shift+Enter work right after Settings closes"
+        },
+        {
+          "detail" : "The Mac already did.",
+          "tag" : "",
+          "title" : "On Windows, Setup and Settings refuse a game folder whose path is too long for the game to open, and say what to do"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, Setup's Continue becomes available as soon as the config step shows Ready"
+        },
+        {
+          "detail" : "a saved Game Type filter outside the list no longer crashes the game.",
+          "tag" : "",
+          "title" : "Join Server"
+        },
+        {
+          "detail" : "servers on your local network appear on the first refresh.",
+          "tag" : "",
+          "title" : "Join Server"
+        },
+        {
+          "detail" : "a saved map choice outside the list no longer crashes the game, and after switching to a mod with fewer game types, the game type and map stay within their lists.",
+          "tag" : "",
+          "title" : "Create Server"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "A damaged recording is refused instead of crashing the game"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, the game's resolution list now comes from your display, as in the original game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, keypad Page Up and Page Down scroll the scoreboard"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, the r_gpuSync setting works, as in the original game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, Ctrl+Enter and Ctrl+Shift+Enter work right after Settings closes"
+        },
+        {
+          "detail" : "The Mac already did.",
+          "tag" : "",
+          "title" : "On Windows, Setup and Settings refuse a game folder whose path is too long for the game to open, and say what to do"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, Setup's Continue becomes available as soon as the config step shows Ready"
+        },
+        {
+          "detail" : "a saved Game Type filter outside the list no longer crashes the game.",
+          "tag" : "",
+          "title" : "Join Server"
+        },
+        {
+          "detail" : "servers on your local network appear on the first refresh.",
+          "tag" : "",
+          "title" : "Join Server"
+        },
+        {
+          "detail" : "a saved map choice outside the list no longer crashes the game, and after switching to a mod with fewer game types, the game type and map stay within their lists.",
+          "tag" : "",
+          "title" : "Create Server"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "A damaged recording is refused instead of crashing the game"
+        }
+      ],
       "text" : "Fixes for Windows and Mac.\n\n**For players**\n\n- On Windows, the game's resolution list now comes from your display, as in the original game.\n- On Windows, keypad Page Up and Page Down scroll the scoreboard.\n- On Windows, the `r_gpuSync` setting works, as in the original game.\n- On Windows, Ctrl+Enter and Ctrl+Shift+Enter work right after Settings closes.\n- On Windows, Setup and Settings refuse a game folder whose path is too long for the game to open, and say what to do. The Mac already did.\n- On Windows, Setup's Continue becomes available as soon as the config step shows Ready.\n- Join Server: a saved Game Type filter outside the list no longer crashes the game.\n- Join Server: servers on your local network appear on the first refresh.\n- Create Server: a saved map choice outside the list no longer crashes the game, and after switching to a mod with fewer game types, the game type and map stay within their lists.\n- A damaged recording is refused instead of crashing the game.\n\n**Known limitations**\n\n- This is the first update the Windows launcher installs by itself. Before release it could only be tried with test builds. If the update does not start, download Setup and run it over your copy.\n- On Windows, anti-aliasing now uses the highest quality level the graphics driver offers for both the picture and its depth buffer, and a window opens on the display at its saved position. These were only tried with drivers that offer one quality level and with one display, where nothing changes.\n\n**Technical**\n\n- On Windows, the game log names the graphics card, and a dedicated server says it has no display.\n- On Windows, models skinned outside the skin cache keep their vertex colours, and static-model buffers are locked as the original locks them.\n- On Windows, a 1 ms wait in the game lasts about 1 ms instead of a whole system clock tick.\n- Reading a file: a negative byte count reads nothing, and weapon, sound and damage tables shorter than their header are refused.\n- The Windows server download's README shows how to check the download.\n- Mac and Windows packages are built from the same release commit.\n",
       "three" : [
         {
@@ -725,6 +1065,110 @@
     },
     {
       "notes" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, the game's resolution list now comes from your display, as in the original game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, keypad Page Up and Page Down scroll the scoreboard"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, the r_gpuSync setting works, as in the original game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, Ctrl+Enter and Ctrl+Shift+Enter work right after Settings closes"
+        },
+        {
+          "detail" : "The Mac already did.",
+          "tag" : "",
+          "title" : "On Windows, Setup and Settings refuse a game folder whose path is too long for the game to open, and say what to do"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, Setup's Continue becomes available as soon as the config step shows Ready"
+        },
+        {
+          "detail" : "a saved Game Type filter outside the list no longer crashes the game.",
+          "tag" : "",
+          "title" : "Join Server"
+        },
+        {
+          "detail" : "servers on your local network appear on the first refresh.",
+          "tag" : "",
+          "title" : "Join Server"
+        },
+        {
+          "detail" : "a saved map choice outside the list no longer crashes the game, and after switching to a mod with fewer game types, the game type and map stay within their lists.",
+          "tag" : "",
+          "title" : "Create Server"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "A damaged recording is refused instead of crashing the game"
+        }
+      ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, the game's resolution list now comes from your display, as in the original game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, keypad Page Up and Page Down scroll the scoreboard"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, the r_gpuSync setting works, as in the original game"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, Ctrl+Enter and Ctrl+Shift+Enter work right after Settings closes"
+        },
+        {
+          "detail" : "The Mac already did.",
+          "tag" : "",
+          "title" : "On Windows, Setup and Settings refuse a game folder whose path is too long for the game to open, and say what to do"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "On Windows, Setup's Continue becomes available as soon as the config step shows Ready"
+        },
+        {
+          "detail" : "a saved Game Type filter outside the list no longer crashes the game.",
+          "tag" : "",
+          "title" : "Join Server"
+        },
+        {
+          "detail" : "servers on your local network appear on the first refresh.",
+          "tag" : "",
+          "title" : "Join Server"
+        },
+        {
+          "detail" : "a saved map choice outside the list no longer crashes the game, and after switching to a mod with fewer game types, the game type and map stay within their lists.",
+          "tag" : "",
+          "title" : "Create Server"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "A damaged recording is refused instead of crashing the game"
+        }
+      ],
+      "onWindows" : [
         {
           "detail" : "",
           "tag" : "",
@@ -858,6 +1302,130 @@
           "title" : "Save Problem Report… puts your logs, settings and version details in one file for whoever helps you, with your CD key, passwords and name taken out and the…"
         }
       ],
+      "onMac" : [
+        {
+          "detail" : "You see its rounds, every kill with the time, the weapon and the players, and the last scoreboard. Choose a round or a kill to watch from there.",
+          "tag" : "A player for your recordings",
+          "title" : "Library › Demos opens a recording"
+        },
+        {
+          "detail" : "Pause, go back or forward, go to the next round, or play from a tenth of the speed to four times as fast.",
+          "tag" : "A player for your recordings",
+          "title" : "Move the mouse while a recording plays, and a bar shows its time line with the rounds, kills and bombs"
+        },
+        {
+          "detail" : "Other players can be missing: a recording holds only what the server sent to its player.",
+          "tag" : "A player for your recordings",
+          "title" : "Watch as the player who recorded it, follow another player, or move the camera freely"
+        },
+        {
+          "detail" : "They stay in that server's own folder, and its maps and game types appear in the usual menus.",
+          "tag" : "Custom maps and mods",
+          "title" : "Add your own maps and a mod to a server you host, from the launcher"
+        },
+        {
+          "detail" : "",
+          "tag" : "Custom maps and mods",
+          "title" : "Players who don't have them download them when they join, from your server or from a web address you give"
+        },
+        {
+          "detail" : "If a file is missing or damaged, it names the file and says what to do.",
+          "tag" : "Game files and setups",
+          "title" : "Setup checks that your Call of Duty 2 folder is complete"
+        },
+        {
+          "detail" : "Your game folder is only read, never changed.",
+          "tag" : "Game files and setups",
+          "title" : "Settings › Game Data › Verify Game Files reads every file in full, and Home tells you when one is damaged"
+        },
+        {
+          "detail" : "",
+          "tag" : "Joining and playing",
+          "title" : "Joining an Original 1.3 server from CoD2x no longer switches your edition"
+        },
+        {
+          "detail" : "The page opens only if you choose Yes, and the game keeps running.",
+          "tag" : "Joining and playing",
+          "title" : "When a server wants to open a web page, the game asks you first and shows the address"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "Fixed short sound dropouts during play"
+        },
+        {
+          "detail" : "If you already have CoD2 Unbound, your choice stays.",
+          "tag" : "On Mac",
+          "title" : "New installations open the game in macOS Full Screen"
+        },
+        {
+          "detail" : "The app sends it nowhere.",
+          "tag" : "Getting help",
+          "title" : "Save Problem Report… puts your logs, settings and version details in one file for whoever helps you, with your CD key, passwords and name taken out and the…"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "You see its rounds, every kill with the time, the weapon and the players, and the last scoreboard. Choose a round or a kill to watch from there.",
+          "tag" : "A player for your recordings",
+          "title" : "Library › Demos opens a recording"
+        },
+        {
+          "detail" : "Pause, go back or forward, go to the next round, or play from a tenth of the speed to four times as fast.",
+          "tag" : "A player for your recordings",
+          "title" : "Move the mouse while a recording plays, and a bar shows its time line with the rounds, kills and bombs"
+        },
+        {
+          "detail" : "Other players can be missing: a recording holds only what the server sent to its player.",
+          "tag" : "A player for your recordings",
+          "title" : "Watch as the player who recorded it, follow another player, or move the camera freely"
+        },
+        {
+          "detail" : "They stay in that server's own folder, and its maps and game types appear in the usual menus.",
+          "tag" : "Custom maps and mods",
+          "title" : "Add your own maps and a mod to a server you host, from the launcher"
+        },
+        {
+          "detail" : "",
+          "tag" : "Custom maps and mods",
+          "title" : "Players who don't have them download them when they join, from your server or from a web address you give"
+        },
+        {
+          "detail" : "If a file is missing or damaged, it names the file and says what to do.",
+          "tag" : "Game files and setups",
+          "title" : "Setup checks that your Call of Duty 2 folder is complete"
+        },
+        {
+          "detail" : "Your game folder is only read, never changed.",
+          "tag" : "Game files and setups",
+          "title" : "Settings › Game Data › Verify Game Files reads every file in full, and Home tells you when one is damaged"
+        },
+        {
+          "detail" : "",
+          "tag" : "Joining and playing",
+          "title" : "Joining an Original 1.3 server from CoD2x no longer switches your edition"
+        },
+        {
+          "detail" : "The page opens only if you choose Yes, and the game keeps running.",
+          "tag" : "Joining and playing",
+          "title" : "When a server wants to open a web page, the game asks you first and shows the address"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "The launcher opens again right after you close it, even while the servers you host are still stopping"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "If the game can't start its graphics, Home says why and offers the next step"
+        },
+        {
+          "detail" : "The app sends it nowhere.",
+          "tag" : "Getting help",
+          "title" : "Save Problem Report… puts your logs, settings and version details in one file for whoever helps you, with your CD key, passwords and name taken out and the…"
+        }
+      ],
       "text" : "A player for your recordings, custom maps and mods, downloads that resume, and fixes for Mac and Windows.\n\n## For players\n\n**A player for your recordings**\n\n- Library › Demos opens a recording. You see its rounds, every kill with the time, the weapon and the players, and the last scoreboard. Choose a round or a kill to watch from there. When you leave the game, the launcher is back where you were.\n- Move the mouse while a recording plays, and a bar shows its time line with the rounds, kills and bombs. Pause, go back or forward, go to the next round, or play from a tenth of the speed to four times as fast.\n- Watch as the player who recorded it, follow another player, or move the camera freely. Other players can be missing: a recording holds only what the server sent to its player.\n- If you leave the mouse alone, a recording plays as before.\n\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://raw.githubusercontent.com/cod2unbound/cod2-unbound/e7f7d6e233d9581263c6daaee5d7f73ef8d92429/docs/images/0.5.2/recording-dark.webp\"><img src=\"https://raw.githubusercontent.com/cod2unbound/cod2-unbound/e7f7d6e233d9581263c6daaee5d7f73ef8d92429/docs/images/0.5.2/recording-light.webp\" alt=\"A recording in the Library: its rounds on the left, the kills of round 7 on the right, and Watch.\" width=\"900\"></picture>\n\n<picture><img src=\"https://cod2unbound.com/releases/v0.5.2/player.webp\" alt=\"The player over a recording in the game: a time line with rounds and kills, pause, steps, speed and camera.\" width=\"900\"></picture>\n\n<sub>The player over a recording, in the game. Game art belongs to Activision.</sub>\n\n<picture><img src=\"https://cod2unbound.com/releases/v0.5.2/player-camera.webp\" alt=\"The same player with another camera: several soldiers on the map, the bar below.\" width=\"900\"></picture>\n\n**Custom maps and mods**\n\n- Add your own maps and a mod to a server you host, from the launcher. They stay in that server's own folder, and its maps and game types appear in the usual menus.\n- Players who don't have them download them when they join, from your server or from a web address you give.\n- Server details say when a server runs a mod or a custom map, before you join.\n- Settings › Game Data › Server downloads lists what the game downloads from this version on, and moves any of it to the Trash or the Recycle Bin. Files you added by hand are never listed.\n- A download from a web address resumes after a broken connection, tries again after a short failure, and falls back to the game server. If it still fails, the game says why.\n- A map or mod that changes on the web server while you download it is fetched again whole, and files from web servers that compress them now download.\n- Maps and mods over 64 MB now finish when the game server sends them.\n- In the CoD2x edition, a custom map from a server that doesn't check files (`sv_pure 0`) loads instead of downloading again and again.\n- A map or mod that cannot be saved in the game folder now ends the download with a message. Before, the game fetched it again and again.\n- Your Allow Downloading setting stays as you set it.\n- Hosting says about how long players wait when your maps and mods come from the game server, and what a web address changes.\n- A faulty or damaged custom map, model, effect or image no longer crashes or freezes the game or a server. The game leaves the faulty part out, or returns to the menu and says what is wrong.\n\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://raw.githubusercontent.com/cod2unbound/cod2-unbound/e7f7d6e233d9581263c6daaee5d7f73ef8d92429/docs/images/0.5.2/hosting-dark.webp\"><img src=\"https://raw.githubusercontent.com/cod2unbound/cod2-unbound/e7f7d6e233d9581263c6daaee5d7f73ef8d92429/docs/images/0.5.2/hosting-light.webp\" alt=\"Hosting in the launcher: a server with its own maps, a mod and player downloads.\" width=\"900\"></picture>\n\n**Game files and setups**\n\n- Setup checks that your Call of Duty 2 folder is complete. If a file is missing or damaged, it names the file and says what to do.\n- Settings › Game Data › Verify Game Files reads every file in full, and Home tells you when one is damaged. Your game folder is only read, never changed.\n- When you share or import a setup, a key that does several things keeps its main one, such as moving or firing. Before, the whole key was left out.\n- Loadout folders you copied over before the first start are used, or offered when there are several. Before, the launcher stopped with \"Refresh before saving\".\n\n<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://raw.githubusercontent.com/cod2unbound/cod2-unbound/e7f7d6e233d9581263c6daaee5d7f73ef8d92429/docs/images/0.5.2/game-files-dark.webp\"><img src=\"https://raw.githubusercontent.com/cod2unbound/cod2-unbound/e7f7d6e233d9581263c6daaee5d7f73ef8d92429/docs/images/0.5.2/game-files-light.webp\" alt=\"Settings, Game Data: the game files are complete, with Verify Game Files beside it.\" width=\"900\"></picture>\n\n**Joining and playing**\n\n- Joining an Original 1.3 server from CoD2x no longer switches your edition.\n- When a server wants to open a web page, the game asks you first and shows the address. The page opens only if you choose Yes, and the game keeps running.\n- If the next map never arrives after a match, the game joins the server again by itself.\n- If a server restarts the round while you download, you still get into the match.\n- If a mod or a server's archive carries its own `config_mp.cfg`, your name, controls and other saved settings are kept.\n- If a mod's menus don't load, the game shows the error and returns to the main menu instead of a black screen.\n- In Original 1.3, some players could not be heard in voice chat, depending on their connection. That is fixed.\n- The launcher's server list opens with your saved servers and refreshes much sooner. You can stop a refresh or quit during one, and what already answered is kept.\n- A favorite or recent server that doesn't answer stays in your list, says so, and can be refreshed on its own.\n- In the game's own server list, a server you just added to Favorites is asked for its details even when empty servers are hidden.\n- The game's local server list asks on every network your computer is on, not on one of them only, and lists a server that runs 0.5.2 once.\n- A new or imported loadout no longer makes Original 1.3 ask to set optimal settings.\n- An update no longer sends you back to Setup when your game folder still holds the download tool's leftovers.\n- In Original 1.3, long chat lines fade at the right edge again.\n- A player moving under a mounted machine gun no longer leaves the gunner above the ground.\n- From the next update on, Home says which of your hosted servers the update stopped, and can start them again.\n\n**On Mac**\n\n- Fixed short sound dropouts during play.\n- New installations open the game in macOS Full Screen. If you already have CoD2 Unbound, your choice stays.\n- In macOS Full Screen, the game takes the mouse back after Mission Control.\n- Switching to another app from Fullscreen no longer leaves the game's window on top of it.\n- If you quit the game from the launcher or the Dock during a match, you leave the server at once. Before, your player stayed there for up to four minutes, and Original 1.3 asked about safe mode at the next start.\n- In the smallest launcher window, the server count and Refresh stay in sight.\n- If a server on your local network doesn't answer, its details name the macOS switch that may be off.\n- In the CoD2x edition, you can keep turning while a quick message menu is open.\n- A server you join by starting the game appears in Recent only once the game has taken the link.\n- Each screen choice has one name and one description everywhere.\n- Startup questions show readable text, and a server link you opened meanwhile connects after you answer.\n- With Metal, a blurred screen and the glow at small resolutions are no longer upside down.\n- With Metal, player shadows fall where they do in the original game.\n- The launcher does much less work while it is open and nothing changes.\n\n**On Windows**\n\n- The launcher opens again right after you close it, even while the servers you host are still stopping.\n- If the game can't start its graphics, Home says why and offers the next step.\n- After an update, Home says that it went in. From the next update on, the launcher asks before an update stops a server you host.\n- Setup and Hosting explain what the Windows firewall question is for.\n- Player Setups has a second address for when the first doesn't answer.\n- In the CoD2x edition, the film colour settings work with Direct3D 9.\n- With Direct3D 9, player shadows fall where they do in the original game.\n- With anti-aliasing, the world no longer disappears on graphics drivers that offer several quality levels.\n\n**Getting help**\n\n- Save Problem Report… puts your logs, settings and version details in one file for whoever helps you, with your CD key, passwords and name taken out and the addresses in the logs blanked. The app sends it nowhere.\n\n## Known limitations\n\n- Recordings have no sound below half and above twice the speed.\n- A recording may lack kills that happened while its player watched a kill cam.\n- After you go to another moment, bullet marks and smoke older than five seconds are missing. If you pause right there, a muzzle flash can still be lit.\n- On an older PC, going back near the end of a recording takes up to a second, and about three seconds in a recording of an hour.\n- On Windows, a server you join with the game closed appears in Recent as soon as the game starts, even if the join doesn't go through.\n- On a Windows laptop with two graphics chips, a new loadout may still raise \"Set Optimal Settings?\" once in Original 1.3. This was not tested.\n- In the game's local server list, a server that shares two networks with you and runs an older version is still listed once per network.\n- The anti-aliasing fix on Windows was seen only with the condition forced, because our test drivers offer one quality level.\n- Not tested, for lack of the hardware: a second display, a Windows 11 PC with its own graphics card, NVIDIA cards, and a Mac with a notch.\n\n## Technical\n\n- `demo <name> <milliseconds>` starts a recording at that time. While one plays, `demo_seek`, `demo_round`, `demo_pause`, `demo_step`, `demo_speed` and `demo_camera` do what the bar does.\n- Downloads follow only http and https addresses, never write through a link, and never grow past the size the server announced.\n- The game checks the numbers a server sends, and a server those its players send, before it uses them.\n- Raising `sv_maxclients` during a match takes effect with the next map. Before, it could crash the server.\n- A resolution typed in the console that your display doesn't offer is refused, as in the original.\n- Two edge settings of bloom and fog no longer spoil the picture.\n- A mod's own `server.cfg` no longer replaces the settings of a server you host. The launcher's file is now `unbound_server.cfg`.\n- The game reads and writes `config_mp.cfg`, and a dedicated server `config_mp_server.cfg`, in `main` only. Copies inside a mod's folder are no longer used.\n- A dedicated server also lets a player in when the round restarts while the game server is sending them a file.\n- A kicked test client frees its slot, and running out of effects memory no longer crashes the game.\n- CoD2x recordings find custom maps kept in the `movie` folder.\n- The CoD2x update message says which servers you can still join.\n- On Windows, the CoD2x crash report no longer carries console text, and time the computer spent asleep no longer counts as a freeze.\n- Game logs kept by the launcher hide server and network addresses, and leave out later lines that repeat a password typed in the console.\n- On Windows, script numbers print their exponents as the original does, and absolute mouse reports are ignored.\n- On Mac with OpenGL, decals such as the grime on window glass are drawn at the same depth as on Windows.\n- The Metal library is updated.\n- Mac and Windows packages are built from the same release commit.\n",
       "three" : [
         {
@@ -940,6 +1508,130 @@
           "title" : "Save Problem Report… puts your logs, settings and version details in one file for whoever helps you, with your CD key, passwords and name taken out and the…"
         }
       ],
+      "onMac" : [
+        {
+          "detail" : "You see its rounds, every kill with the time, the weapon and the players, and the last scoreboard. Choose a round or a kill to watch from there.",
+          "tag" : "A player for your recordings",
+          "title" : "Library › Demos opens a recording"
+        },
+        {
+          "detail" : "Pause, go back or forward, go to the next round, or play from a tenth of the speed to four times as fast.",
+          "tag" : "A player for your recordings",
+          "title" : "Move the mouse while a recording plays, and a bar shows its time line with the rounds, kills and bombs"
+        },
+        {
+          "detail" : "Other players can be missing: a recording holds only what the server sent to its player.",
+          "tag" : "A player for your recordings",
+          "title" : "Watch as the player who recorded it, follow another player, or move the camera freely"
+        },
+        {
+          "detail" : "They stay in that server's own folder, and its maps and game types appear in the usual menus.",
+          "tag" : "Custom maps and mods",
+          "title" : "Add your own maps and a mod to a server you host, from the launcher"
+        },
+        {
+          "detail" : "",
+          "tag" : "Custom maps and mods",
+          "title" : "Players who don't have them download them when they join, from your server or from a web address you give"
+        },
+        {
+          "detail" : "If a file is missing or damaged, it names the file and says what to do.",
+          "tag" : "Game files and setups",
+          "title" : "Setup checks that your Call of Duty 2 folder is complete"
+        },
+        {
+          "detail" : "Your game folder is only read, never changed.",
+          "tag" : "Game files and setups",
+          "title" : "Settings › Game Data › Verify Game Files reads every file in full, and Home tells you when one is damaged"
+        },
+        {
+          "detail" : "",
+          "tag" : "Joining and playing",
+          "title" : "Joining an Original 1.3 server from CoD2x no longer switches your edition"
+        },
+        {
+          "detail" : "The page opens only if you choose Yes, and the game keeps running.",
+          "tag" : "Joining and playing",
+          "title" : "When a server wants to open a web page, the game asks you first and shows the address"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "Fixed short sound dropouts during play"
+        },
+        {
+          "detail" : "If you already have CoD2 Unbound, your choice stays.",
+          "tag" : "On Mac",
+          "title" : "New installations open the game in macOS Full Screen"
+        },
+        {
+          "detail" : "The app sends it nowhere.",
+          "tag" : "Getting help",
+          "title" : "Save Problem Report… puts your logs, settings and version details in one file for whoever helps you, with your CD key, passwords and name taken out and the…"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "You see its rounds, every kill with the time, the weapon and the players, and the last scoreboard. Choose a round or a kill to watch from there.",
+          "tag" : "A player for your recordings",
+          "title" : "Library › Demos opens a recording"
+        },
+        {
+          "detail" : "Pause, go back or forward, go to the next round, or play from a tenth of the speed to four times as fast.",
+          "tag" : "A player for your recordings",
+          "title" : "Move the mouse while a recording plays, and a bar shows its time line with the rounds, kills and bombs"
+        },
+        {
+          "detail" : "Other players can be missing: a recording holds only what the server sent to its player.",
+          "tag" : "A player for your recordings",
+          "title" : "Watch as the player who recorded it, follow another player, or move the camera freely"
+        },
+        {
+          "detail" : "They stay in that server's own folder, and its maps and game types appear in the usual menus.",
+          "tag" : "Custom maps and mods",
+          "title" : "Add your own maps and a mod to a server you host, from the launcher"
+        },
+        {
+          "detail" : "",
+          "tag" : "Custom maps and mods",
+          "title" : "Players who don't have them download them when they join, from your server or from a web address you give"
+        },
+        {
+          "detail" : "If a file is missing or damaged, it names the file and says what to do.",
+          "tag" : "Game files and setups",
+          "title" : "Setup checks that your Call of Duty 2 folder is complete"
+        },
+        {
+          "detail" : "Your game folder is only read, never changed.",
+          "tag" : "Game files and setups",
+          "title" : "Settings › Game Data › Verify Game Files reads every file in full, and Home tells you when one is damaged"
+        },
+        {
+          "detail" : "",
+          "tag" : "Joining and playing",
+          "title" : "Joining an Original 1.3 server from CoD2x no longer switches your edition"
+        },
+        {
+          "detail" : "The page opens only if you choose Yes, and the game keeps running.",
+          "tag" : "Joining and playing",
+          "title" : "When a server wants to open a web page, the game asks you first and shows the address"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "The launcher opens again right after you close it, even while the servers you host are still stopping"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "If the game can't start its graphics, Home says why and offers the next step"
+        },
+        {
+          "detail" : "The app sends it nowhere.",
+          "tag" : "Getting help",
+          "title" : "Save Problem Report… puts your logs, settings and version details in one file for whoever helps you, with your CD key, passwords and name taken out and the…"
+        }
+      ],
       "text" : "0.5.2] - 2026-12-23\n\nA player for your recordings, custom maps and mods, downloads that resume, and\nfixes for Mac and Windows.\n\n### For players\n\n**A player for your recordings**\n\n- Library › Demos opens a recording. You see its rounds, every kill with the\n  time, the weapon and the players, and the last scoreboard. Choose a round or\n  a kill to watch from there. When you leave the game, the launcher is back\n  where you were.\n- Move the mouse while a recording plays, and a bar shows its time line with\n  the rounds, kills and bombs. Pause, go back or forward, go to the next\n  round, or play from a tenth of the speed to four times as fast.\n- Watch as the player who recorded it, follow another player, or move the\n  camera freely. Other players can be missing: a recording holds only what\n  the server sent to its player.\n- If you leave the mouse alone, a recording plays as before.\n\n**Custom maps and mods**\n\n- Add your own maps and a mod to a server you host, from the launcher. They\n  stay in that server's own folder, and its maps and game types appear in the\n  usual menus.\n- Players who don't have them download them when they join, from your server\n  or from a web address you give.\n- Server details say when a server runs a mod or a custom map, before you\n  join.\n- Settings › Game Data › Server downloads lists what the game downloads from\n  this version on, and moves any of it to the Trash or the Recycle Bin. Files\n  you added by hand are never listed.\n- A download from a web address resumes after a broken connection, tries\n  again after a short failure, and falls back to the game server. If it still\n  fails, the game says why.\n- A map or mod that changes on the web server while you download it is\n  fetched again whole, and files from web servers that compress them now\n  download.\n- Maps and mods over 64 MB now finish when the game server sends them.\n- In the CoD2x edition, a custom map from a server that doesn't check files\n  (`sv_pure 0`) loads instead of downloading again and again.\n- A map or mod that cannot be saved in the game folder now ends the download\n  with a message. Before, the game fetched it again and again.\n- Your Allow Downloading setting stays as you set it.\n- Hosting says about how long players wait when your maps and mods come from\n  the game server, and what a web address changes.\n- A faulty or damaged custom map, model, effect or image no longer crashes or\n  freezes the game or a server. The game leaves the faulty part out, or\n  returns to the menu and says what is wrong.\n\n**Game files and setups**\n\n- Setup checks that your Call of Duty 2 folder is complete. If a file is\n  missing or damaged, it names the file and says what to do.\n- Settings › Game Data › Verify Game Files reads every file in full, and Home\n  tells you when one is damaged. Your game folder is only read, never changed.\n- When you share or import a setup, a key that does several things keeps its\n  main one, such as moving or firing. Before, the whole key was left out.\n- Loadout folders you copied over before the first start are used, or offered\n  when there are several. Before, the launcher stopped with \"Refresh before\n  saving\".\n\n**Joining and playing**\n\n- Joining an Original 1.3 server from CoD2x no longer switches your edition.\n- When a server wants to open a web page, the game asks you first and shows\n  the address. The page opens only if you choose Yes, and the game keeps\n  running.\n- If the next map never arrives after a match, the game joins the server\n  again by itself.\n- If a server restarts the round while you download, you still get into the\n  match.\n- If a mod or a server's archive carries its own `config_mp.cfg`, your name,\n  controls and other saved settings are kept.\n- If a mod's menus don't load, the game shows the error and returns to the\n  main menu instead of a black screen.\n- In Original 1.3, some players could not be heard in voice chat, depending\n  on their connection. That is fixed.\n- The launcher's server list opens with your saved servers and refreshes much\n  sooner. You can stop a refresh or quit during one, and what already\n  answered is kept.\n- A favorite or recent server that doesn't answer stays in your list, says\n  so, and can be refreshed on its own.\n- In the game's own server list, a server you just added to Favorites is\n  asked for its details even when empty servers are hidden.\n- The game's local server list asks on every network your computer is on, not\n  on one of them only, and lists a server that runs 0.5.2 once.\n- A new or imported loadout no longer makes Original 1.3 ask to set optimal\n  settings.\n- An update no longer sends you back to Setup when your game folder still\n  holds the download tool's leftovers.\n- In Original 1.3, long chat lines fade at the right edge again.\n- A player moving under a mounted machine gun no longer leaves the gunner\n  above the ground.\n- From the next update on, Home says which of your hosted servers the update\n  stopped, and can start them again.\n\n**On Mac**\n\n- Fixed short sound dropouts during play.\n- New installations open the game in macOS Full Screen. If you already have\n  CoD2 Unbound, your choice stays.\n- In macOS Full Screen, the game takes the mouse back after Mission Control.\n- Switching to another app from Fullscreen no longer leaves the game's window\n  on top of it.\n- If you quit the game from the launcher or the Dock during a match, you leave\n  the server at once. Before, your player stayed there for up to four minutes,\n  and Original 1.3 asked about safe mode at the next start.\n- In the smallest launcher window, the server count and Refresh stay in sight.\n- If a server on your local network doesn't answer, its details name the\n  macOS switch that may be off.\n- In the CoD2x edition, you can keep turning while a quick message menu is\n  open.\n- A server you join by starting the game appears in Recent only once the game\n  has taken the link.\n- Each screen choice has one name and one description everywhere.\n- Startup questions show readable text, and a server link you opened\n  meanwhile connects after you answer.\n- With Metal, a blurred screen and the glow at small resolutions are no\n  longer upside down.\n- With Metal, player shadows fall where they do in the original game.\n- The launcher does much less work while it is open and nothing changes.\n\n**On Windows**\n\n- The launcher opens again right after you close it, even while the servers\n  you host are still stopping.\n- If the game can't start its graphics, Home says why and offers the next\n  step.\n- After an update, Home says that it went in. From the next update on, the\n  launcher asks before an update stops a server you host.\n- Setup and Hosting explain what the Windows firewall question is for.\n- Player Setups has a second address for when the first doesn't answer.\n- In the CoD2x edition, the film colour settings work with Direct3D 9.\n- With Direct3D 9, player shadows fall where they do in the original game.\n- With anti-aliasing, the world no longer disappears on graphics drivers that\n  offer several quality levels.\n\n**Getting help**\n\n- Save Problem Report… puts your logs, settings and version details in one\n  file for whoever helps you, with your CD key, passwords and name taken out\n  and the addresses in the logs blanked. The app sends it nowhere.\n\n### Known limitations\n\n- Recordings have no sound below half and above twice the speed.\n- A recording may lack kills that happened while its player watched a kill\n  cam.\n- After you go to another moment, bullet marks and smoke older than five\n  seconds are missing. If you pause right there, a muzzle flash can still be\n  lit.\n- On an older PC, going back near the end of a recording takes up to a second,\n  and about three seconds in a recording of an hour.\n- On Windows, a server you join with the game closed appears in Recent as\n  soon as the game starts, even if the join doesn't go through.\n- On a Windows laptop with two graphics chips, a new loadout may still raise\n  \"Set Optimal Settings?\" once in Original 1.3. This was not tested.\n- In the game's local server list, a server that shares two networks with you\n  and runs an older version is still listed once per network.\n- The anti-aliasing fix on Windows was seen only with the condition forced,\n  because our test drivers offer one quality level.\n- Not tested, for lack of the hardware: a second display, a Windows 11 PC\n  with its own graphics card, NVIDIA cards, and a Mac with a notch.\n\n### Technical\n\n- `demo <name> <milliseconds>` starts a recording at that time. While one\n  plays, `demo_seek`, `demo_round`, `demo_pause`, `demo_step`, `demo_speed`\n  and `demo_camera` do what the bar does.\n- Downloads follow only http and https addresses, never write through a link,\n  and never grow past the size the server announced.\n- The game checks the numbers a server sends, and a server those its players\n  send, before it uses them.\n- Raising `sv_maxclients` during a match takes effect with the next map.\n  Before, it could crash the server.\n- A resolution typed in the console that your display doesn't offer is\n  refused, as in the original.\n- Two edge settings of bloom and fog no longer spoil the picture.\n- A mod's own `server.cfg` no longer replaces the settings of a server you\n  host. The launcher's file is now `unbound_server.cfg`.\n- The game reads and writes `config_mp.cfg`, and a dedicated server\n  `config_mp_server.cfg`, in `main` only. Copies inside a mod's folder are no\n  longer used.\n- A dedicated server also lets a player in when the round restarts while the\n  game server is sending them a file.\n- A kicked test client frees its slot, and running out of effects memory no\n  longer crashes the game.\n- CoD2x recordings find custom maps kept in the `movie` folder.\n- The CoD2x update message says which servers you can still join.\n- On Windows, the CoD2x crash report no longer carries console text, and time\n  the computer spent asleep no longer counts as a freeze.\n- Game logs kept by the launcher hide server and network addresses, and leave\n  out later lines that repeat a password typed in the console.\n- On Windows, script numbers print their exponents as the original does, and\n  absolute mouse reports are ignored.\n- On Mac with OpenGL, decals such as the grime on window glass are drawn at\n  the same depth as on Windows.\n- The Metal library is updated.\n- Mac and Windows packages are built from the same release commit.\n",
       "three" : [
         {
@@ -961,6 +1653,30 @@
     },
     {
       "notes" : [
+        {
+          "detail" : "",
+          "tag" : "Recordings",
+          "title" : "One"
+        },
+        {
+          "detail" : "",
+          "tag" : "Fixed",
+          "title" : "Two"
+        }
+      ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "Recordings",
+          "title" : "One"
+        },
+        {
+          "detail" : "",
+          "tag" : "Fixed",
+          "title" : "Two"
+        }
+      ],
+      "onWindows" : [
         {
           "detail" : "",
           "tag" : "Recordings",
@@ -999,6 +1715,30 @@
           "title" : "Three"
         }
       ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "Changed",
+          "title" : "One"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Three"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "",
+          "tag" : "Changed",
+          "title" : "One"
+        },
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "Three"
+        }
+      ],
       "text" : "**For players**\n### Improved\n* One\n### Hosting\n- Two\n**For players**\n- Three\n**Know before you install**\n- Four",
       "three" : [
         {
@@ -1026,6 +1766,30 @@
           "title" : "Two <b>bold</b>"
         }
       ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "One"
+        },
+        {
+          "detail" : "",
+          "tag" : "Hosting now",
+          "title" : "Two <b>bold</b>"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "One"
+        },
+        {
+          "detail" : "",
+          "tag" : "Hosting now",
+          "title" : "Two <b>bold</b>"
+        }
+      ],
       "text" : "# Title\n- One.\n<b>x</b>\nmore\n### [Hosting](x) `now`\n- Two <b>bold</b>.\n**Known limitations**\n- Three.",
       "three" : [
         {
@@ -1042,6 +1806,30 @@
     },
     {
       "notes" : [
+        {
+          "detail" : "",
+          "tag" : "New",
+          "title" : "One"
+        },
+        {
+          "detail" : "",
+          "tag" : "Fixed",
+          "title" : "Four long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long…"
+        }
+      ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "New",
+          "title" : "One"
+        },
+        {
+          "detail" : "",
+          "tag" : "Fixed",
+          "title" : "Four long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long…"
+        }
+      ],
+      "onWindows" : [
         {
           "detail" : "",
           "tag" : "New",
@@ -1130,6 +1918,130 @@
           "title" : "c"
         }
       ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ",
+          "title" : "b"
+        },
+        {
+          "detail" : "",
+          "tag" : "ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ",
+          "title" : "b"
+        },
+        {
+          "detail" : "",
+          "tag" : "C",
+          "title" : "c"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "A",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ",
+          "title" : "b"
+        },
+        {
+          "detail" : "",
+          "tag" : "ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ",
+          "title" : "b"
+        },
+        {
+          "detail" : "",
+          "tag" : "C",
+          "title" : "c"
+        }
+      ],
       "text" : "## For players\n**A**\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n- a\n**ÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜÜ**\n- b\n- b\n**C**\n- c",
       "three" : [
         {
@@ -1157,6 +2069,20 @@
           "title" : "x"
         }
       ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "x"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "",
+          "tag" : "",
+          "title" : "x"
+        }
+      ],
       "text" : "** **\n****\n- x",
       "three" : [
         {
@@ -1170,9 +2096,193 @@
       "notes" : [
 
       ],
+      "onMac" : [
+
+      ],
+      "onWindows" : [
+
+      ],
       "text" : "",
       "three" : [
 
+      ]
+    },
+    {
+      "notes" : [
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows 11",
+          "title" : "b"
+        },
+        {
+          "detail" : "",
+          "tag" : "On mac",
+          "title" : "c"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "d"
+        }
+      ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "On Windows 11",
+          "title" : "b"
+        },
+        {
+          "detail" : "",
+          "tag" : "On mac",
+          "title" : "c"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "d"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows 11",
+          "title" : "b"
+        },
+        {
+          "detail" : "",
+          "tag" : "On mac",
+          "title" : "c"
+        }
+      ],
+      "text" : "## For players\n**On Windows**\n- a\n**On Windows 11**\n- b\n**On mac**\n- c\n**On Mac**\n- d",
+      "three" : [
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows 11",
+          "title" : "b"
+        },
+        {
+          "detail" : "",
+          "tag" : "On mac",
+          "title" : "c"
+        }
+      ]
+    },
+    {
+      "notes" : [
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "b"
+        }
+      ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "b"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "b"
+        }
+      ],
+      "text" : "## For players\n**On Windows**\n- a\n- b\n## Technical\n- c",
+      "three" : [
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Windows",
+          "title" : "b"
+        }
+      ]
+    },
+    {
+      "notes" : [
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "b"
+        }
+      ],
+      "onMac" : [
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "b"
+        }
+      ],
+      "onWindows" : [
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "b"
+        }
+      ],
+      "text" : "## For players\n### Fixed\n**On Mac**\n- a\n**On Mac**\n- b",
+      "three" : [
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "a"
+        },
+        {
+          "detail" : "",
+          "tag" : "On Mac",
+          "title" : "b"
+        }
       ]
     }
   ],
@@ -1496,7 +2606,7 @@
       "json" : "null"
     }
   ],
-  "swiftRevision" : "72d7332d854ec4aebc44d29602c1494dd65ded6a",
+  "swiftRevision" : "e1cf3906025fb6d924a4c6e8dc68dde10a38a443",
   "tags" : [
     {
       "input" : " Vv0.5.0 \t",
