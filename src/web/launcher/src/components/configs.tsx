@@ -357,7 +357,7 @@ function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
               )}
               {failure && <Failure title={failure.title} message={failure.message} onClose={() => configs.dismiss()} />}
               {tab === "settings" && <Settings configs={configs} view={view} data={data} list={list} current={current} running={running} />}
-              {tab === "binds" && <Binds key={profile.id} configs={configs} view={view} data={data} gameKeys={gameKeys} keyboard={keyboard} current={current} running={running} />}
+              {tab === "binds" && <Binds key={profile.id} configs={configs} view={view} data={data} list={list} gameKeys={gameKeys} keyboard={keyboard} current={current} running={running} />}
               {tab === "history" && <History key={profile.id} configs={configs} current={current} catalog={data.catalog} filter={filter} />}
             </div>
           </>

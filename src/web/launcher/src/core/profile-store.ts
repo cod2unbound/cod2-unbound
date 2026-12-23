@@ -155,8 +155,9 @@ export class ConfigProfileStore implements ConfigImportStore {
   }
 
   /** Saves a version with its helper file, as `chainEditVersion` makes one. */
-  updateVersion(id: string, version: ConfigProfileVersion, expected: ConfigProfileVersion, summary: string): Promise<ConfigHistoryEntry> {
-    return this.#change(() => this.#update(id, expected, version, "you", summary))
+  updateVersion(id: string, version: ConfigProfileVersion, expected: ConfigProfileVersion, summary: string,
+    source: ConfigHistorySource = "you"): Promise<ConfigHistoryEntry> {
+    return this.#change(() => this.#update(id, expected, version, source, summary))
   }
 
   commitReviewed({ profileId, document, metadata, expected, summary, operationId }: ConfigImportWrite): Promise<ConfigImportReceipt> {
