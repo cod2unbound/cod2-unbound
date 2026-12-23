@@ -1,5 +1,6 @@
 /* Wiring: one settings record, one server list and one setup for the page, created once from the page's globals. */
 import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
+import { Hosting } from "@/lib/hosting"
 import { ServerBrowser } from "@/lib/servers"
 import { LauncherSettings, type Appearance } from "@/lib/settings.ts"
 import { browserCheck, firstVisit, phone, Setup } from "@/lib/setup.ts"
@@ -47,6 +48,7 @@ export function createLauncher() {
     launch: (address, options, folder, relay, password) =>
       GameLaunch.launch(address, options, folder, relay, password),
   })
+  const hosting = new Hosting({ notify: notice => page.set({ notice }) })
   if (settings.problem) page.set({ notice: settings.problem })
 
   // Theme: the saved choice, or the system's while "Match System" is chosen.
@@ -61,7 +63,8 @@ export function createLauncher() {
 
   const follow = () => {
     servers.navigate()
-    page.set({ page: servers.page ? "servers" : "home" })
+    hosting.navigate()
+    page.set({ page: servers.page || hosting.state.open ? "servers" : "home" })
   }
 
   const trim = async () => {
@@ -100,6 +103,7 @@ export function createLauncher() {
     page,
     setup,
     servers,
+    hosting,
     unsupported: browserCheck(),
     phone: phone(),
     previewTheme(choice: Appearance | null) {
@@ -111,6 +115,7 @@ export function createLauncher() {
       addEventListener("storage", event => {
         if (event.key === settings.key || event.key === null) settings.reload()
         servers.reloadSaved(event.key)
+        hosting.reload(event.key)
       })
       addEventListener("hashchange", follow)
       addEventListener("pagehide", () => servers.pagehide())
@@ -118,6 +123,7 @@ export function createLauncher() {
         if (event.persisted) {
           settings.reload()
           servers.reloadSaved(null)
+          hosting.reload(null)
           follow()
           trim()
         }

@@ -1,7 +1,7 @@
 # The launcher's screens
 
-Home, Servers, Settings, setup and the starting card are a small React app in
-this folder, built with Vite, Tailwind and shadcn-style components on Base UI,
+Home, Servers with Hosting, Settings, setup and the starting card are a small
+React app in this folder, built with Vite, Tailwind and shadcn-style components on Base UI,
 in the same versions as the website. `dist/` holds the built page
 (`index.html`, `home.js`, `home.css`) and is committed, so building the game
 needs neither Node nor these packages: CMake copies `dist/` beside the game.

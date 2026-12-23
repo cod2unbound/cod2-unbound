@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from "react"
 import type * as React from "react"
 
 import type { Launcher } from "@/app-state"
+import { Choice } from "@/components/choice"
 import { useConfirm } from "@/components/confirm"
 import { Banner, GameName, Group, Mark, Row, Section, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -39,8 +40,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, paneContent, paneList, paneTab, segmentGroup, segmentItem, switchLook } from "@/components/controls"
+import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, paneContent, paneList, paneTab, switchLook } from "@/components/controls"
 import { checkFiles, type FileStatus } from "@/lib/game-files"
 import { type DownloadReview, type ServerArchive, downloadSize, persistence, reviewDownloads, trimDownloads } from "@/lib/game-data.ts"
 import { profileCopy, resetProfileConfig, type PlayerConfig } from "@/lib/profile-config"
@@ -124,34 +124,6 @@ export function SettingsBody({
 
 function useSettings(launcher: Launcher) {
   return useStore(launcher.settings, () => launcher.settings.preferences)
-}
-
-/* One choice of a few, as the registry's toggle group: choosing the chosen segment again keeps it chosen. */
-function Choice<Value extends string>({
-  options,
-  value,
-  onValueChange,
-  ...props
-}: {
-  "aria-label": string
-  options: readonly { value: Value; label: string }[]
-  value: Value
-  onValueChange: (value: Value) => void
-}) {
-  return (
-    <ToggleGroup
-      {...props}
-      className={segmentGroup}
-      value={[value]}
-      onValueChange={next => { if (next[0]) onValueChange(next[0] as Value) }}
-    >
-      {options.map(option => (
-        <ToggleGroupItem key={option.value} value={option.value} className={segmentItem}>
-          {option.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  )
 }
 
 function General({ launcher }: { launcher: Launcher }) {
