@@ -406,6 +406,16 @@ FILE_LIFETIME = 1800
 FILE_RATE = 1024 * 1024
 FILE_BURST = 4 * 1024 ** 3
 DEFAULT_PORT = 28960
+# The game shows its key when it connects and every five minutes in a match.
+# A household has a few keys. Somebody who tries many gets no further IDs.
+KEY_LIFETIME = 900
+KEYS = 8
+KEY_RENEWAL = 600
+# The key travels on its own connection. The game repeats its request every
+# two or three seconds, so an early one is only left out.
+KEY_WAIT = 2.5
+NO_KEY = (b'error\n\x15Your CD key could not be matched to this connection. '
+          b'Check it in Settings, then reload the page and join again.')
 # Thirty recent servers and a few typed addresses fit into a minute. Trying
 # every address of even a small network this way takes hours.
 NEW_SERVERS = 40
@@ -496,6 +506,21 @@ class Person:
         self.fetching = 0
         self.lookups = Allowance(1, 10)
         self.fetched = Allowance(FILE_RATE, FILE_BURST)
+        self.keys = {}
+        self.new_keys = Allowance(1 / KEY_RENEWAL, KEYS)
+
+    def shows_key(self, authorization, now):
+        """Remember the ID of the key in this packet. The key itself is not kept."""
+        self.seen = now
+        self.keys = {player: shown for player, shown in self.keys.items() if now - shown < KEY_LIFETIME}
+        player = game_messages.player_id(authorization)
+        if player and (player in self.keys or self.new_keys.take(1, now)):
+            self.keys[player] = now
+
+    def holds(self, request, now):
+        """Whether a connection request carries the ID of a key this person showed, once."""
+        player = game_messages.one_value(game_messages.connect_info(request), b'cl_hwid2')
+        return player in self.keys and now - self.keys[player] < KEY_LIFETIME
 
     def file_size(self, address, target, now):
         """The size of a file that the server this person joins named, or None.
@@ -516,8 +541,9 @@ class Person:
 
     def settled(self, now):
         """Whether forgetting this person gives them nothing back."""
-        fetched = self.fetched.updated
+        fetched, shown = self.fetched.updated, self.new_keys.updated
         return not (self.routes or self.fetching or now - self.seen < NEW_SERVERS_WINDOW or
+                    shown is not None and now - shown < KEYS * KEY_RENEWAL or
                     fetched is not None and now - fetched < FILE_BURST / FILE_RATE)
 
     def sends(self, data, now):
@@ -1249,6 +1275,11 @@ async def run(args, *, stop=None):
             person.routes -= 1
         return ws
 
+    def named_player(data):
+        """Whether a public relay has to check the player's ID in this packet."""
+        return (not local and re.match(OOB + br'connect[\x00-\x20]', data, re.I) and
+                game_messages.names_player(data))
+
     async def exchange(ws, person, allowed):
         """Carry one player's packets to and from the servers they may reach."""
         loop = asyncio.get_running_loop()
@@ -1256,7 +1287,7 @@ async def run(args, *, stop=None):
             udp.bind(('0.0.0.0', 0))
             udp.setblocking(False)
             contacted = set()
-            joining = match = download = None
+            joining = match = download = nameless = None
             # Reuse replies from ordinary player refreshes on this route.
             pending_info = {}
             pending_status = {}
@@ -1288,7 +1319,7 @@ async def run(args, *, stop=None):
                         await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
 
             async def transmit():
-                nonlocal joining, download
+                nonlocal joining, download, nameless
                 budget = GamePacketBudget()
                 async for msg in ws:
                     if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 6 + GAME_PAYLOAD:
@@ -1304,7 +1335,14 @@ async def run(args, *, stop=None):
                             pending_info[addr] = (challenge, loop.time())
                     elif data.startswith(OOB + b'getstatus'):
                         remember_status(data, pending_status, addr, loop.time())
+                    if named_player(data) and not person.holds(data, loop.time()):
+                        if not nameless or nameless[0] != addr:
+                            nameless = addr, loop.time()
+                        elif loop.time() - nameless[1] >= KEY_WAIT:
+                            await ws.send_bytes(msg.data[:6] + OOB + NO_KEY)
+                        continue
                     if data.startswith(OOB + b'connect '):
+                        nameless = None
                         joined.discard(ws)
                         if match and match.address != addr:
                             match.guests.discard(ws)
@@ -1494,7 +1532,8 @@ async def run(args, *, stop=None):
         await client.prepare(request)
         if identity and not authorize:
             await client.send_str(identity.decode('ascii'))
-        destination = ('cod2master.activision.com', 20700) if authorize else (args.server, args.port)
+        destination = HOST_AUTHORITY if authorize else (args.server, args.port)
+        person = people[proxy_peer(request) if proxy is not None else request.remote]
         loop = asyncio.get_running_loop()
         with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
             udp.setblocking(False)
@@ -1514,7 +1553,9 @@ async def run(args, *, stop=None):
                         if loop.time() < next_authorization:
                             continue
                         next_authorization = loop.time() + 1
-                    elif not budget.accepts(msg.data, loop.time()):
+                        person.shows_key(msg.data, loop.time())
+                    elif (not budget.accepts(msg.data, loop.time()) or
+                          named_player(msg.data) and not person.holds(msg.data, loop.time())):
                         continue
                     await loop.sock_sendall(udp, msg.data)
 

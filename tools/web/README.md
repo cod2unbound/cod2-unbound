@@ -297,6 +297,26 @@ short list of messages applies as for listed servers: game packets, voice,
 HTTPS proxy needs no further route. Earlier relays answer `POST /servers` with
 405, and the page then falls back to the directory.
 
+#### CoD2x servers know a browser player by an ID of the CD key
+
+A CoD2x server makes its bans from the player's `cl_hwid2`. A page cannot read
+a computer's serial numbers, so in the browser this ID is worked out from the
+CD key: `c0d2eb`, then 26 digits of a SHA-256 over the key. The same key gives
+the same ID in every browser. The start is a mark, so an admin can see a
+browser player and turn them away.
+
+A public relay works the ID out itself, from the key in the player's own
+authorization packet, and holds back a connection request to a CoD2x server
+with another ID, two IDs or none. The player gets a sentence in the game. Requests
+of Original 1.3 players are not looked at. The key is read in memory and never
+kept or logged. Its ID stays in memory for 15 minutes after the game last
+showed the key. One address can show eight keys, then one more every ten
+minutes. A relay on `127.0.0.1` does not check.
+
+The relay knows a player by address. Give the site an IPv4 address only, or
+a browser could open one connection over IPv4 and the next over IPv6 and be
+taken for two people.
+
 ### Host a stock multiplayer match
 
 A browser can run the game server and play in the match. The relay binds

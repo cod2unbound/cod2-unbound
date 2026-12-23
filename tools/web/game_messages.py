@@ -1,4 +1,5 @@
 """Read the few parts of the game's own packets that the relay has to check."""
+import hashlib
 import re
 
 OOB = b'\xff' * 4
@@ -84,6 +85,29 @@ def one_value(info, name):
     """A setting that is in the request exactly once, or None."""
     values = [value for key, value in info or () if key == name]
     return values[0] if len(values) == 1 else None
+
+
+def names_player(packet):
+    """Whether a connection request is one that a CoD2x server would accept.
+
+    Those servers refuse a request without a CoD2x version. An Original client
+    sends neither that nor an ID, and nothing of its request is looked at.
+    """
+    text = packet.lower()
+    return b'protocol_cod2x' in text or b'cl_hwid2' in text
+
+
+def player_id(authorization):
+    """The ID that belongs to the CD key in a player's authorization packet, or None.
+
+    It starts with a mark, so a server can tell a browser player from a
+    computer's own ID. The game computes the same (cod2x_identity.c).
+    """
+    request = re.fullmatch(OOB + br'getKeyAuthorize [01] ([0-9A-Za-z]{16}) PB [0-9A-Fa-f]{0,32}[\x00\r\n]*', authorization)
+    if not request:
+        return None
+    digest = hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + request[1].upper()).hexdigest()
+    return b'c0d2eb' + digest[:26].encode('ascii')
 
 
 def web_download(packet, challenge, file):
