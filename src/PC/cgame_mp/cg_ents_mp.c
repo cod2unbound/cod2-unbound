@@ -1106,7 +1106,7 @@ static void CG_CheckPlayerNumbers(playerState_t *ps)
 }
 
 /* The numbers in a snapshot that are followed as indexes, before anything uses them.
-   A CoD2x player's surfType is its health, so surfaces are checked where they are used. */
+   A player's surfType need not be a surface, so surfaces are checked where they are used. */
 void CG_CheckSnapshotNumbers(snapshot_t *snap, qboolean first)
 {
     int i;

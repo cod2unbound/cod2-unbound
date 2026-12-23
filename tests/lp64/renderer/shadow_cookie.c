@@ -1,6 +1,6 @@
 /* A point of the caster must land on the texel the receiver looks up, for a target
  * whose first row is the bottom of the picture (OpenGL) and one whose first row is
- * the top (Windows Direct3D 9, Metal). Uses the production view, lookup and blur ranges. */
+ * the top (COD2_WIN32_D3D9). Uses the production view, lookup and blur ranges. */
 #include "common_types.h"
 #include "imports.h"
 #include <assert.h>

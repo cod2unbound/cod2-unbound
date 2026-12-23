@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix='shadow-cookie-') as tmp:
     production = Path(tmp) / 'PC/gfx_d3d/r_shadowcookie.c'
     production.parent.mkdir(parents=True)
     production.write_text(source('src/PC/gfx_d3d/r_shadowcookie.c'))
-    for name, native, d3d9 in (('opengl', 0, 0), ('windows-d3d9', 1, 1), ('mac-metal', 0, 1)):
+    for name, native, d3d9 in (('opengl', 0, 0), ('windows-d3d9', 1, 1), ('mac-d3d9', 0, 1)):
         defines = ['-DCOD2_X64=1', f'-DCOD2_WINDOWS_NATIVE={native}', f'-DCOD2_WIN32_D3D9={d3d9}']
         exe = Path(tmp) / name
         subprocess.run([

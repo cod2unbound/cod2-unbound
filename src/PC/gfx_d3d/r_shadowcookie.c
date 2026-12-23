@@ -142,7 +142,7 @@ static void R_AddShadowCookie(const GfxViewParms *viewParms, int receiverCount,
 
     cookie->fade = fade;
     cookie->shadowLookupMatrix = shadow->viewProjectionMatrix;
-#if COD2_WIN32_D3D9 /* Windows, and Metal on the Mac */
+#if COD2_WIN32_D3D9 /* a render target starts at its top row */
     /* The target's first row is the top of the picture, so v runs against clip-space y. */
     for (i = 0; i < 4; ++i)
         cookie->shadowLookupMatrix.m[i][1] = -cookie->shadowLookupMatrix.m[i][1];

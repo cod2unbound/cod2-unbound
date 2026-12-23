@@ -1301,7 +1301,7 @@ void RB_UpdateViewportConstants(void)
     verticalScale = (float)viewport.height / potHeight;
 #endif
 
-#if COD2_WIN32_D3D9 /* Windows, and Metal on the Mac */
+#if COD2_WIN32_D3D9 /* a render target starts at its top row */
     /* renderTargetSize holds the target's size in pixels, then its inverse. */
     (void)potWidth;
     (void)potHeight;

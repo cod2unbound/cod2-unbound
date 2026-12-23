@@ -378,8 +378,8 @@ void Win_GraphicsProbePresent(int successful)
     }
     probe.mapDrawn = 0;
 }
-
 #if COD2_WIN_GRAPHICS_FIXTURES
+
 void Win_GraphicsProbeForceFailure(int afterDevice)
 {
     const char *failure = getenv("COD2_UNBOUND_TEST_GRAPHICS_FAILURE");

@@ -61,6 +61,7 @@ tools/windows/README.md
 [codx only]
 src/win32/win_rawmouse.c
 src/win32/win_film.*
+src/win32/win_freeze_watch.h
 *cod2x*
 *Cod2x*
 tests/cod2x/

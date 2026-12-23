@@ -815,11 +815,11 @@ void CL_WWWDownload(void)
     /* A web host can hold an older copy of a file than the game server's.
        Installed, it is still not the server's file, and the next join
        downloads it again, without end. It counts as a failed web download,
-       and the game server is asked for the file. Files from CoD2x's own site
-       keep their own checks. */
+       and the game server is asked for the file. */
     const char *versionReason = NULL;
     if (st == DL_STATUS_DONE
 #if defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+        /* zPAM's files from their own site keep their own checks. */
         && !Cod2x_ZpamDirectActive()
 #endif
         && FS_DownloadMatchesServer(cls.downloadTempName, wwwRemoteName) == 0) {

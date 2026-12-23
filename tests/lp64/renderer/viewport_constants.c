@@ -7,7 +7,7 @@
 
 #include "PC/gfx_d3d/rb_state.c"
 
-/* Windows Direct3D 9 and Metal: the target's first row is the top of the picture, and a pixel's
+/* With COD2_WIN32_D3D9 the target's first row is the top of the picture, and a pixel's
  * centre reads half a texel past the corner its position maps to. */
 #if COD2_WIN32_D3D9
 #define TOP_FIRST 1

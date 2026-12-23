@@ -1026,11 +1026,11 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         }
 #if COD2_IS_PATCH_13
 
-        /* CoD2x: with the server's own downloads switched off, only zPAM's own
-           packs go to the web address (zPAM's site); the host's custom files
-           follow the switch. The original redirects every file there. */
         if (sv_wwwDownload->current.enabled && cl->wwwOk
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+            /* With the server's own downloads switched off, only zPAM's own
+               packs go to the web address (zPAM's site); the host's custom
+               files follow the switch. The original redirects every file there. */
             && ((*(const dvar_t **)imp_sv_allowDownload)->current.enabled ||
                 SV_Cod2xZpamManagedDownload(cl->downloadName))
 #endif
