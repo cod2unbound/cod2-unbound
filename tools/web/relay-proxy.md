@@ -69,6 +69,42 @@ check direct connections, per-address and shared limits, and socket cleanup.
 See [Caddy upstreams and headers](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 and [request placeholders](https://caddyserver.com/docs/caddyfile/concepts#placeholders).
 
+## Put the whole site on a server
+
+`site_server.py` makes every setting from one file of values and installs a
+version next to other sites. Two values have no default.
+
+```json
+{"host": "play.example.org", "address": "192.0.2.10", "match_ports": "28960-28971", "connections": 200}
+```
+
+```sh
+python3 tools/web/site_server.py prepare values.json build/web-site relay-packages new-version
+```
+
+`new-version` then holds the pages, the relay, the packages, the settings, a list
+of what runs (`RUNS.txt`) and the checksums of everything. Copy it to the server.
+There, as root and inside that folder, `python3 site_server.py install` puts it
+on, `check` looks at it, `back` returns to the version before and `off` takes
+the site off. With `--dry-run` each says its steps and does nothing.
+
+* A step that fails undoes the ones before. Caddy's settings are saved, tested and compared: when any other site would change, they are not loaded.
+* A game stays on the version it began with. A version that nobody uses ends at the next install.
+* The relay has to be one process. The key check, the hosted matches and the limits of each player are in its memory only.
+* It runs under an account of its own, writes nothing to disk and reaches no private network.
+* Build both editions with `-DCOD2_WEB_RELAY_PORTS=443 -DCOD2_WEB_ZPAM_PROXY=ON`. `COD2_WEB_HTTP_MIRRORS` stays off, because the relay passes on what a joined server names.
+
+Nothing about a visitor is recorded. Caddy keeps no access log for a site unless
+told to, but it writes the visitor's address and the requested address next to an
+error, and a download that a player interrupts is one. That address names the
+server somebody joined. The settings leave both out. Caddy sorts such messages by
+kind and not by site, so messages of the reverse proxy for other sites on the
+same server lose the visitor too.
+
+All files have the same names in every version, so a browser asks for them again
+at each visit and gets a short "unchanged". Only fonts and the picture are kept
+for a month.
+
 ## Serve direct zPAM downloads
 
 When a CoD2x game requests a missing zPAM archive, the file host can

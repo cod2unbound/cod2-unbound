@@ -297,6 +297,23 @@ short list of messages applies as for listed servers: game packets, voice,
 HTTPS proxy needs no further route. Earlier relays answer `POST /servers` with
 405, and the page then falls back to the directory.
 
+#### A full site says so
+
+One relay uses one processor. `--connections` limits the sockets of all players
+together, 128 without the option. A player holds one, and a second for some
+seconds at each key check. Guests of a hosted match who play without a browser
+hold none, so `--busy-at 70` also closes the door while the relay uses 70
+percent of its processor. Then `POST /servers` answers `full`, the launcher
+says so before the game loads, and a page that wants to host hears that no
+place is left. Whoever is connected plays on, key checks included.
+
+`python -B tests/browser/relay_load.py` measures what a machine carries, on
+loopback alone, with players that send 60 packets a second and get 20
+snapshots. Run it on the machine that will serve the site. On an Apple M6 one
+relay carried 500 players with 99 of 100 packets within 12 milliseconds. At 600
+it got slow. A match of twelve hosted by a browser costs about as much as 20 to
+30 players on servers, because its packets pass the relay twice.
+
 #### CoD2x servers know a browser player by an ID of the CD key
 
 A CoD2x server makes its bans from the player's `cl_hwid2`. A page cannot read
@@ -394,6 +411,8 @@ closes the route of its browser players with 4000 (the host stopped sharing),
 | 256 KB/s to each player and 2 MB/s for a match | A dishonest host page cannot use more than a full match needs |
 | The host reaches only addresses that wrote to its port, never private or reserved ones | A page must not reach into other networks |
 | Two matches for each person, and one port for each match | One person cannot take every port |
+
+| All places for players are taken, or the relay is busy | The page hears that the site is full |
 
 The word travels in the game's own `echo` message, which the original client
 and CoD2x both answer. A single status reply is larger than its question. That is how every server

@@ -9,6 +9,7 @@ import secrets
 import signal
 import socket
 import struct
+import time
 import zlib
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
@@ -379,6 +380,40 @@ HEARTBEAT_INTERVAL = 180
 STATUS_INTERVAL = 600
 # The game leaves on a disconnect notice only after three seconds of silence.
 FAREWELLS = (3.2, 1, 1)
+
+
+# Game, key check and hosting sockets together. A site sets its own number, from
+# what its machine carried in tests/browser/relay_load.py.
+CONNECTIONS = 128
+CONNECTIONS_PER_PERSON = 8
+# After a restart everybody comes back at once.
+WAITING_CONNECTIONS = 1024
+LOAD_INTERVAL = 5
+SITE_FULL = web.RequestKey('site_full', bool)
+
+
+class Workload:
+    """How much of its one processor this relay uses, so that it turns people away before it slows everybody down.
+
+    Guests of a hosted match may play without a browser. They hold no socket
+    here, so counting sockets alone does not show what the relay carries.
+    """
+
+    def __init__(self, most):
+        self.most = most
+        self.busy = False
+
+    def measured(self, share):
+        # Open again only with some room, or the answer would change back and forth.
+        self.busy = share >= (self.most - 10 if self.busy else self.most) / 100
+
+    async def watch(self):
+        clock, used = time.monotonic(), time.process_time()
+        while True:
+            await asyncio.sleep(LOAD_INTERVAL)
+            now, spent = time.monotonic(), time.process_time()
+            self.measured((spent - used) / (now - clock))
+            clock, used = now, spent
 
 
 class Allowance:
@@ -993,6 +1028,7 @@ class BrowserMatches:
         self.origin = origin
         self.ip = str(ip)
         self.ports = deque(ports)
+        self.places = frozenset(ports)
         self.masters = {edition: [master for name, master in masters if name == edition]
                         for edition in MATCH_EDITIONS}
         self.forward_authorization = forward_authorization
@@ -1003,6 +1039,15 @@ class BrowserMatches:
 
     def owns(self, address):
         return address in self.open
+
+    def reserves(self, address):
+        """Whether this address is only ever a match of this site.
+
+        While a new version of the relay takes over, matches of the one before
+        go on. Players who arrive now must still reach them. An ended match
+        is one that does not answer, and no address in somebody's own network.
+        """
+        return address[0] == self.ip and address[1] in self.places
 
     @property
     def routes(self):
@@ -1040,6 +1085,10 @@ class BrowserMatches:
         if not ws.can_prepare(request).protocol:
             raise web.HTTPBadRequest(text='Addressed game transport required')
         await ws.prepare(request)
+        if request.get(SITE_FULL):
+            # The same answer as with no port left, so the page can say why.
+            await ws.close(code=1013)
+            return ws
         person = proxy_peer(request)
         if person.version == 6:
             # One home has a whole network of these.
@@ -1161,19 +1210,35 @@ async def run(args, *, stop=None):
         matches = BrowserMatches(args.origin, args.browser_matches, args.match_ports,
                                  getattr(args, 'announce', ()), args.forward_authorization)
     connections = {}
+    most = getattr(args, 'connections', None) or CONNECTIONS
+    workload = Workload(args.busy_at) if getattr(args, 'busy_at', None) else None
+
+    def full():
+        return sum(connections.values()) >= most or bool(workload and workload.busy)
+
     people = People()
 
     def listed(address):
-        return address in directory.servers or bool(matches and matches.owns(address))
+        return address in directory.servers or bool(matches and matches.reserves(address))
 
     open_servers = OpenServers(listed) if getattr(args, 'any_server', False) else None
+
+    def peer_address(request):
+        return proxy_peer(request) if proxy is not None else request.remote
 
     @web.middleware
     async def limit_sockets(request, handler):
         if request.path not in ('/route', '/game', '/authorize', '/host', '/match'):
             return await handler(request)
-        peer = person_at(proxy_peer(request) if proxy is not None else request.remote)
-        if sum(connections.values()) >= 128 or connections.get(peer, 0) >= 8:
+        peer = person_at(peer_address(request))
+        closed = full()
+        if closed and request.path == '/match' and request.method == 'GET':
+            request[SITE_FULL] = True
+            return await handler(request)
+        # Somebody whose game is connected keeps the key check it needs every few minutes.
+        if closed and request.path == '/authorize' and people[peer_address(request)].routes:
+            closed = False
+        if closed or connections.get(peer, 0) >= CONNECTIONS_PER_PERSON:
             raise web.HTTPTooManyRequests()
         connections[peer] = connections.get(peer, 0) + 1
         try:
@@ -1238,10 +1303,14 @@ async def run(args, *, stop=None):
             server = None
         if server is None:
             return web.json_response({'result': 'invalid'}, headers=headers)
+        # Say so before the game starts and loads for a minute. Somebody whose
+        # game is connected already has a place.
+        person = people[peer_address(request)]
+        if full() and not person.routes:
+            return web.json_response({'result': 'full'}, headers=headers)
         result, address = 'listed', server
         if not listed(server):
             if open_servers:
-                person = people[proxy_peer(request) if proxy is not None else request.remote]
                 result, address = await open_servers.find(person, *server)
             else:
                 await directory.refresh()
@@ -1270,7 +1339,7 @@ async def run(args, *, stop=None):
         if identity and ws.ws_protocol.startswith('cod2x.local.'):
             await ws.send_str(identity.decode('ascii'))
         await directory.refresh()
-        person = people[proxy_peer(request) if proxy is not None else request.remote]
+        person = people[peer_address(request)]
         person.routes += 1
         try:
             await exchange(ws, person,
@@ -1380,7 +1449,7 @@ async def run(args, *, stop=None):
     async def server_file(request, headers):
         """Pass on a map or mod that the server a player joins named, and nothing else."""
         nonlocal fetching
-        person = people[proxy_peer(request) if proxy is not None else request.remote]
+        person = people[peer_address(request)]
         raw = request.query.get('url', '')
         try:
             target = server_file_url(raw)
@@ -1537,7 +1606,7 @@ async def run(args, *, stop=None):
         if identity and not authorize:
             await client.send_str(identity.decode('ascii'))
         destination = HOST_AUTHORITY if authorize else (args.server, args.port)
-        person = people[proxy_peer(request) if proxy is not None else request.remote]
+        person = people[peer_address(request)]
         loop = asyncio.get_running_loop()
         with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
             udp.setblocking(False)
@@ -1581,6 +1650,13 @@ async def run(args, *, stop=None):
         return client
 
     app = web.Application(middlewares=[limit_sockets])
+    if workload:
+        async def watch_workload(app):
+            worker = asyncio.create_task(workload.watch())
+            yield
+            worker.cancel()
+
+        app.cleanup_ctx.append(watch_workload)
     if matches:
         app.add_routes(matches.routes)
         app.on_cleanup.append(matches.stop)
@@ -1626,7 +1702,7 @@ async def run(args, *, stop=None):
             await runner.setup()
             try:
                 if listener is not None:
-                    await web.SockSite(runner, listener).start()
+                    await web.SockSite(runner, listener, backlog=WAITING_CONNECTIONS).start()
                 else:
                     await web.TCPSite(runner, args.bind, args.listen).start()
                 if lan:
@@ -1679,6 +1755,10 @@ if __name__ == "__main__":
     parser.add_argument("--listen", type=int, default=28961)
     parser.add_argument("--proxy-socket", metavar="PATH",
                         help="Listen only on a private Unix socket for an HTTPS proxy supplying X-Real-IP")
+    parser.add_argument("--connections", metavar="NUMBER", type=int, default=CONNECTIONS,
+                        help="Sockets of all players together (default: %(default)s). Beyond it the page says that the site is full")
+    parser.add_argument("--busy-at", metavar="PERCENT", type=int, choices=range(20, 101),
+                        help="Let nobody else in while this relay uses this much of one processor")
     parser.add_argument("--forward-authorization", action="store_true",
                         help="Forward the retail key exchange for the approved HTTPS client origin")
     client = parser.add_mutually_exclusive_group(required=True)
@@ -1699,6 +1779,8 @@ if __name__ == "__main__":
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",
                         help="Use the local player's native identity for the configured CoD2x server")
     args = parser.parse_args()
+    if args.connections < 1:
+        parser.error("--connections must be at least 1")
     if args.invite and not args.host_site:
         parser.error("--invite requires --host-site")
     if not (args.server or args.list_server or args.master or args.browser_matches or args.any_server) and \

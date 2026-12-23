@@ -293,6 +293,10 @@ test('one server is asked for in the body, by address or name, and only a clear 
     await join();
     await join(reason => denied.push(reason));
   }
+  // A full site is said before the game loads. A game that already runs goes on.
+  reply = {result:'full'};
+  await assert.rejects(join(), /places for players/);
+  await join(reason => denied.push(reason));
   assert.deepEqual(denied, []);
   for (const [result, reason] of [['network', 'address'], ['address', 'address'], ['port', 'port']]) {
     reply = {result};
