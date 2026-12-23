@@ -768,7 +768,7 @@ export class ServerBrowser {
 
 const stopped = 'Refresh stopped';
 const listLifetime = 120000;
-const connectChecks = new Set(['ready', 'silent', 'network', 'name', 'port', 'address', 'invalid', 'busy', 'offline']);
+const connectChecks = new Set(['ready', 'silent', 'network', 'name', 'port', 'address', 'invalid', 'busy', 'full', 'offline']);
 
 /** Why there is no server at an address, from the relay's word for it. A link and the sheet say the same. */
 export function serverProblem(result: string, address: string) {
@@ -784,6 +784,8 @@ export function serverProblem(result: string, address: string) {
     case 'address': return {text: 'No server on the public lists has this address.',
       help: 'This site reaches only servers on the public lists. CoD2 Unbound for Mac and Windows can join any address.'};
     case 'busy': return {text: 'Too many servers were asked in a short time.', help: 'Wait a minute, then try again.'};
+    case 'full': return {text: 'All places for players on this site are taken right now.',
+      help: 'Try again in a few minutes. CoD2 Unbound for Mac and Windows can join any time.'};
     case 'offline': return {text: 'The relay didn’t answer.', help: 'Check your connection, then try again.'};
     default: return null;
   }
