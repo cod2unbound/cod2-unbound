@@ -93,7 +93,7 @@ struct UninstallSheet: View {
         ]) {
             FormGroup {
                 ForEach(failures) { failure in
-                    FormRow(PathDisplay.short(failure.path), detail: UninstallWords.reason(failure), monospacedTitle: failure.reason != .keychain) {
+                    FormRow(PathDisplay.short(failure.path), detail: UninstallWords.reason(failure), pathTitle: failure.reason != .keychain) {
                         if failure.reason != .keychain {
                             Button("Show in Finder") { model.showUninstallFailure(failure) }.glassAction().controlSize(.large)
                         }
@@ -106,7 +106,7 @@ struct UninstallSheet: View {
         let folder = PathDisplay.short(model.snapshot ? "/Applications" : Bundle.main.bundleURL.deletingLastPathComponent().path)
         return SheetScaffold(icon: .symbol("exclamationmark.triangle", negative: true), title: UninstallWords.appStayedTitle,
                              message: "macOS didn’t let the app move itself. Drag it from \(folder) to the Trash; Finder may ask for an administrator’s password. Your files are as you chose.",
-                             width: Self.width, actions: [
+                             messagePath: folder, width: Self.width, actions: [
             SheetAction(title: "Quit", action: model.quitUninstalled),
             .primary("Quit and Show in Finder", model.quitAndShowApp)
         ]) { EmptyView() }
