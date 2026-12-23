@@ -758,6 +758,17 @@ emcc -O2 -flto -Isrc/web -DCOD2_HOSTED=1 tests/browser/browser_world_vertices.c 
   -o build/web/draw-check/world_vertices.html
 ```
 
+Check the DX9 scene depth, cutouts and soft particles, the glow materials and
+the Gaussian kernels the same way. Each page ends with a line saying it passed.
+
+```sh
+mkdir -p build/web/filter-check
+for t in float_depth glow gaussian; do
+  emcc -O2 -flto -Isrc/web tests/browser/browser_$t.c src/web/webgl2_compat.c \
+    -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/$t.html
+done
+```
+
 To check the image-filter targets, build the readback fixture and open the
 generated page over HTTP. It writes distinct colors to two textures, switches
 back to the scene and checks a backbuffer copy with a separate read binding
@@ -784,14 +795,16 @@ mkdir -p build/web/render-scale-check
 emcc -O2 -flto -Isrc -Isrc/headers -Isrc/web tests/browser/browser_render_scale.c \
   src/web/webgl2_compat.c src/web/cod2x_film.c \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/render-scale-check/scale.html
-for test in render_scale_size render_scale_commands; do
-  emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
-    tests/browser/$test.c -sENVIRONMENT=node -o build/web/render-scale-check/$test.js
-  node build/web/render-scale-check/$test.js
+emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
+  tests/browser/render_scale_size.c -sENVIRONMENT=node -o build/web/render-scale-check/size.js
+node build/web/render-scale-check/size.js
+for edition in 0 1; do
+  emcc -O2 -flto -fno-strict-aliasing -DCOD2_CODX=$edition -DCOD2_PORT_DEBUG=0 \
+    -Wno-error=incompatible-pointer-types -Isrc -Isrc/headers -Isrc/web/seams \
+    tests/browser/render_scale_commands.c -sERROR_ON_UNDEFINED_SYMBOLS=0 \
+    -Wl,--unresolved-symbols=ignore-all -sENVIRONMENT=node -o build/web/render-scale-check/commands.js
+  node build/web/render-scale-check/commands.js
 done
-emcc -O2 -flto -fno-strict-aliasing -DCOD2_CODX=1 -Isrc -Isrc/headers -Isrc/web/seams \
-  tests/browser/render_scale_commands.c -sENVIRONMENT=node -o build/web/render-scale-check/codx.js
-node build/web/render-scale-check/codx.js
 ```
 
 Run the world sprite command with a pending HUD batch and with the camera
@@ -1011,8 +1024,8 @@ for t in controls debug_bullets third_person mounted_gun commands model_cache pl
     host host_script host_names host_players leg_timer wallbang; do
   emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -DCOD2_FEATURE_SCRIPT_NET=1 \
     -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
-    -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_$t.c \
-    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
+    -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_$t.c -DCOD2_PORT_DEBUG=0 \
+    -Wl,--unresolved-symbols=ignore-all -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
     -o build/web/cod2x-client/$t.js && node build/web/cod2x-client/$t.js || break
 done
 ```
@@ -1025,8 +1038,8 @@ Check the recording player's jumps and its keys, mouse and first click with
 mkdir -p build/web/recording
 for t in state player; do
   emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
-    -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/recording_$t.c \
-    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sINITIAL_MEMORY=128MB -sALLOW_MEMORY_GROWTH=1 \
+    -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/recording_$t.c -DCOD2_PORT_DEBUG=0 \
+    -Wl,--unresolved-symbols=ignore-all -sERROR_ON_UNDEFINED_SYMBOLS=0 -sINITIAL_MEMORY=128MB -sALLOW_MEMORY_GROWTH=1 \
     -sSTACK_SIZE=4MB -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
     -o build/web/recording/$t.js && node build/web/recording/$t.js || break
 done

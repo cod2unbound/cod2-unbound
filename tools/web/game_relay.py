@@ -349,6 +349,12 @@ def proxy_peer(request):
     return address
 
 
+def own_page(request, origin):
+    """Whether the site's own page asks. A browser names no origin when a page reads from its own address."""
+    return request.headers.getall('Origin', []) == [origin] or (
+        'Origin' not in request.headers and request.headers.getall('Sec-Fetch-Site', []) == ['same-origin'])
+
+
 def person_at(address):
     """One home has a whole network of IPv6 addresses. Count it as one person."""
     ip = ipaddress.ip_address(address)
@@ -1575,10 +1581,10 @@ async def run(args, *, stop=None):
             raise web.HTTPForbidden()
         raw = request.query.get('url', '')
         if server_files:
-            if request.headers.getall('Origin', []) != [args.origin] or request.method == 'HEAD':
+            if not own_page(request, args.origin) or request.method == 'HEAD':
                 raise web.HTTPForbidden()
         elif public_files:
-            if request.headers.get('Origin') != args.origin or not joined or request.method == 'HEAD':
+            if not own_page(request, args.origin) or not joined or request.method == 'HEAD':
                 raise web.HTTPForbidden()
             try:
                 target = file_url(raw)
