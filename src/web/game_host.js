@@ -47,11 +47,11 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     if (run !== this.run || reply.status !== 204 || reply.headers.get('X-CoD2-Matches') !== '1') return;
     const listing = CoD2GameHost.listable.includes(this.edition) &&
       (reply.headers.get('X-CoD2-Listing') || '').split(',').includes(this.edition);
-    this.set({...this.empty(), phase:'closed', listing});
+    this.set({...this.empty(), phase:'closed', listing, edition:this.edition});
   }
 
   empty() {
-    return {address:'', link:'', listed:false, status:null, rotation:false, problem:'', notice:''};
+    return {address:'', link:'', listed:false, status:null, rotation:false, rotating:false, problem:'', notice:''};
   }
 
   async open(listed) {
@@ -111,7 +111,12 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   }
 
   nextMap() {
-    if (this.state.phase === 'open' && this.state.rotation) this.command('map_rotate');
+    if (this.state.phase !== 'open' || !this.state.rotation || this.state.rotating) return;
+    const run = this.run;
+    // A second click while the map changes would skip one.
+    this.set({rotating:true});
+    this.command('map_rotate');
+    setTimeout(() => { if (run === this.run) this.set({rotating:false}); }, 5000);
   }
 
   kick(id) {
@@ -147,5 +152,70 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     }
     return {name:CoD2GameHost.plain(fields.get('sv_hostname') || ''), map:fields.get('mapname') || '',
       mode:fields.get('g_gametype') || '', limit:Number.parseInt(fields.get('sv_maxclients'), 10) || 0, players};
+  }
+};
+
+/* The launcher's page `?host` over the game: a bar while the game's own menu is
+ * open, and a sheet above the whole page when the player asks for one. */
+globalThis.CoD2HostPanel ??= class CoD2HostPanel {
+  // free() says whether the mouse belongs to the page and not to the match.
+  constructor({home, control, closed, free}) {
+    this.home = home;
+    this.control = control;
+    this.closed = closed;
+    this.free = free;
+    this.wide = false;
+  }
+
+  show() {
+    if (this.gone) return;
+    const {state} = this.control;
+    if (state.phase === 'none') this.wide = false;
+    // An open sheet stays until the player closes it.
+    const visible = state.phase !== 'none' && (this.free() || this.wide);
+    if (visible && !this.frame) this.load();
+    if (!this.frame) return;
+    this.frame.hidden = !visible;
+    this.frame.classList.toggle('wide', this.wide);
+    try { this.page?.update(state); } catch { /* The panel is gone. */ }
+  }
+
+  load() {
+    const url = new URL(this.home);
+    url.search = 'host';
+    url.hash = '';
+    const frame = this.frame = document.createElement('iframe');
+    frame.id = 'hostPanel';
+    frame.title = 'Who can join this match';
+    frame.src = url.href;
+    frame.addEventListener('load', () => {
+      this.page = frame.contentWindow?.cod2Host;
+      // A launcher without the panel leaves the match as it is.
+      if (!this.page) return this.remove();
+      this.page.connect({
+        open:listed => this.control.open(listed), stop:() => this.control.stop(),
+        nextMap:() => this.control.nextMap(), kick:id => this.control.kick(id),
+        size:(width, height) => {
+          frame.style.setProperty('--bar-width', Math.ceil(width) + 'px');
+          frame.style.setProperty('--bar-height', Math.ceil(height) + 'px');
+        },
+        wide:open => {
+          if (open === this.wide) return;
+          this.wide = open;
+          this.show();
+          if (!open) this.closed();
+        },
+      });
+      this.show();
+    }, {once:true});
+    document.body.append(frame);
+  }
+
+  // The game is over, and an open match with it.
+  remove() {
+    this.gone = true;
+    if (this.control.state.phase !== 'none') this.control.serverRunning(false);
+    this.frame?.remove();
+    this.page = null;
   }
 };

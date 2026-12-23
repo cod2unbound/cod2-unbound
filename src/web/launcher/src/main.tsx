@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client"
 
 import { App } from "@/app"
 import { createLauncher } from "@/app-state"
+import { HostPanel, type HostActions, type HostState } from "@/components/host-panel"
 import type { StartState } from "@/components/start-card"
 
 // A failed classic script can still be loading when the module runs.
@@ -20,9 +21,34 @@ function mount() {
   const launcher = createLauncher()
   const root = createRoot(document.getElementById("launcher")!)
 
-  /* `?start` is the launcher drawn inside the game page while the game starts: Home, inert and dimmed, under the
+  /* `?host` is the panel over a running game for the player whose tab runs the match. The page is transparent, and the
+     game page reports the match through `cod2Host.update`.
+     `?start` is the launcher drawn inside the game page while the game starts: Home, inert and dimmed, under the
      starting card. The game page reports progress through `cod2Start.update`; nothing else on the page runs. */
-  if (new URLSearchParams(location.search).has("start")) {
+  const query = new URLSearchParams(location.search)
+  if (query.has("host")) {
+    let shown: { state?: HostState; actions?: HostActions } = {}
+    const listeners = new Set<() => void>()
+    const set = (patch: typeof shown) => {
+      shown = { ...shown, ...patch }
+      for (const listener of listeners) listener()
+    }
+    window.cod2Host = { connect: actions => set({ actions }), update: state => set({ state }) }
+    document.documentElement.classList.add("bg-transparent", "scheme-dark!")
+    document.body.classList.add("bg-transparent")
+
+    function Host() {
+      const { state, actions } = useSyncExternalStore(
+        listener => {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+        () => shown
+      )
+      return state && actions && state.phase !== "none" ? <HostPanel state={state} actions={actions} /> : null
+    }
+    root.render(<StrictMode><Host /></StrictMode>)
+  } else if (query.has("start")) {
     let state: StartState = { progress: 0 }
     const listeners = new Set<() => void>()
     window.cod2Start = {

@@ -148,6 +148,7 @@ export function Empty({ title, children, className }: { title?: string; children
 
 /** The app mark, with the drop shadow the boards give it. */
 const markShadows = {
+  24: "",
   44: "drop-shadow-start",
   52: "drop-shadow-about",
   56: "drop-shadow-dialog",
@@ -156,7 +157,7 @@ const markShadows = {
   124: "drop-shadow-welcome",
 }
 
-export function Mark({ size, className }: { size: 44 | 52 | 56 | 96 | 112 | 124; className?: string }) {
+export function Mark({ size, className }: { size: 24 | 44 | 52 | 56 | 96 | 112 | 124; className?: string }) {
   return (
     <img
       src="mark.svg"

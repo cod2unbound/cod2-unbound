@@ -71,6 +71,7 @@
   <script src="game_launch.js"></script>
   <script src="game_config.js"></script>
   <script src="game_transport.js"></script>
+  <script src="game_host.js"></script>
   <script src="voice_input.js"></script>
   <script src="cod2_fs.js"></script>
   <script>
@@ -510,6 +511,7 @@
       voiceInput?.reset();
       if (failed) return;
       failed = true;
+      globalThis.cod2HostPanel?.remove();
       // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
       if (started && gameLaunch) {
         try { sessionStorage.setItem(gameLaunch.scope + 'stopped', '1'); } catch { /* Only the notice on Home is lost. */ }
@@ -671,6 +673,7 @@
         }
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
         if (gameLaunch) GAME_ARGS.push(...gameLaunch.args);
+        Module.prepareHosting?.(GAME_ARGS);
         FS.chdir(FS_BASEPATH);
         try {
           const savedKey = await playerKeys.load();
@@ -918,6 +921,30 @@
 
     let localServerRunning = false;
     let hostGeneration = 0;
+    // A server in this tab that others can join through the site's relay. The
+    // page asks it for its players over the admin channel, which needs a
+    // password. It is new for each start and never leaves this page.
+    let gameHost;
+    function prepareHosting(args) {
+      if (!gameLaunch?.home || hostedHostRelay || location.protocol !== 'https:') return;
+      const password = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+      args.push('+set', 'rcon_password', password);
+      gameHost = new CoD2GameHost({
+        transport, password, edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
+        link:address => {
+          const url = new URL(gameLaunch.home);
+          url.search = '';
+          url.hash = 'join=' + address;
+          return url.href;
+        },
+        changed() { enableBackgroundHost(); panel.show(); },
+      });
+      // During play the page draws nothing over the game.
+      const panel = globalThis.cod2HostPanel = new CoD2HostPanel({
+        home:gameLaunch.home, control:gameHost, closed:() => canvas.focus(),
+        free:() => connectionState === 8 && !gameWantsMouse && acceptsGameInput(),
+      });
+    }
     function hostRelayState(generation, state) {
       const host = transport.workerHost;
       if (!host || generation !== hostGeneration) return;
@@ -935,7 +962,10 @@
     }
     async function localServerState(running, startWorker) {
       localServerRunning = running;
-      if (!hostedHostRelay) return;
+      if (!hostedHostRelay) {
+        gameHost?.serverRunning(running);
+        return;
+      }
       const generation = ++hostGeneration;
       const notice = document.getElementById('hostError');
       notice.hidden = true;
@@ -1048,6 +1078,7 @@
     transport.onDisconnect = () => {
       voiceInput.reset();
       stopBackgroundClock();
+      if (localServerRunning) gameHost?.disconnected();
       // A listen server and its local player communicate through engine loopback.
       if (!failed && !transport.suspended && connectionState >= 3 && !localServerRunning)
         requestDisconnect(false);
@@ -1153,6 +1184,7 @@
     function setGameMouseCapture(wanted, raw, movement) {
       gameWantsMouse = wanted;
       rawMouse = raw;
+      globalThis.cod2HostPanel?.show();
       movementBindings = wanted ? movement : undefined;
       if (wanted && captureAttempt?.escape) return waitForMovement();
       if (wanted && captureAttempt?.menu) {
@@ -1384,6 +1416,7 @@
           Module._Sys_WebFrame();
         } else backgroundClock?.postMessage(null);
       },
+      prepareHosting,
       localServerState,
       hostRelayState,
       renderFrame: frameMeter(),
@@ -1433,6 +1466,7 @@
         failed = true;
         stopBackgroundClock();
         ++hostGeneration;
+        globalThis.cod2HostPanel?.remove();
         document.getElementById('hostError').hidden = true;
         document.getElementById('frameMeter').hidden = true;
         transport.suspended = true;
@@ -1516,6 +1550,7 @@
         if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address, map, mode);
         if (state !== 8) voiceInput.reset();
         enableBackgroundHost();
+        globalThis.cod2HostPanel?.show();
         if (failed) return;
         // A direct join borrows the canvas for the transfer. Restore its
         // loading panel while the filesystem and renderer restart. A join
@@ -1539,6 +1574,7 @@
         const revealingGame = overlay.style.display !== 'none';
         overlay.style.display = 'none';
         globalThis.cod2StartCard?.close();
+        globalThis.cod2HostPanel?.show();
         canvas.focus();
         if (revealingGame) refreshHiddenCursor();
       },

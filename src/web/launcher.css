@@ -78,3 +78,8 @@ button:disabled { opacity: .48; cursor: wait; }
    anything that needs a click on this page. */
 #startCard { position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; border: 0; background: #0e0f0d; color-scheme: normal; }
 .starting #overlay { visibility: hidden; }
+/* Who can join the match in this tab: the launcher's page again, as small as its bar until a sheet is open. Both
+   pages name the same color scheme, because a frame is only transparent then. */
+#hostPanel { position: fixed; inset-block-start: 0; inset-inline: 0; margin-inline: auto; z-index: 7; border: 0; background: transparent; color-scheme: dark; inline-size: var(--bar-width, 0); block-size: var(--bar-height, 0); max-inline-size: 100%; }
+#hostPanel.wide { inline-size: 100%; block-size: 100%; }
+#hostPanel[hidden] { display: none; }
