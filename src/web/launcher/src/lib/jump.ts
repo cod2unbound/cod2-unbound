@@ -1,3 +1,4 @@
+import { features } from "./features.ts"
 import { mapPlace } from "./names.ts"
 import { pageLabels, pages } from "./pages.ts"
 import type { PageName } from "./pages.ts"
@@ -14,13 +15,13 @@ export const settingsPanes = [
 export type PaneName = (typeof settingsPanes)[number]["id"]
 
 /** Rows by the names they have in the panes. Keep the two in step. */
-export const settingsRows: readonly (readonly [title: string, pane: PaneName])[] = [
+export const settingsRows: readonly (readonly [string, PaneName])[] = [
   ["Name other players see", "general"], ["Game version", "general"], ["Appearance", "general"], ["Refresh the server list when Servers opens", "general"],
   ["Open the game", "display"], ["Graphics", "display"],
   ["Game files", "data"], ["Kept when space runs low", "data"], ["Room in this browser", "data"], ["Remove the game files", "data"],
   ["Server downloads", "data"], ["Download storage limit", "data"], ["Set up again", "data"],
   ["CD key", "privacy"], ["Send crash reports to CoD2 Unbound", "privacy"], ["Send usage data to CoD2 Unbound", "privacy"],
-  ["Match summaries", "privacy"], ["What CoD2 Unbound contacts", "privacy"],
+  ...(features.matchSummaries ? [["Match summaries", "privacy"]] as const : []), ["What CoD2 Unbound contacts", "privacy"],
   ["Tell me when a newer version is ready", "updates"],
   ["Extra launch options", "advanced"], ["Settings of this page", "advanced"], ["Remove everything from this browser", "advanced"],
 ]

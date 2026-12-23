@@ -3,7 +3,7 @@ import type * as React from "react"
 
 import { dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog"
 
 /* A sheet over the page: a symbol, a title with a sentence, the content, and its buttons at the end. It opens near the
    top of the page and scrolls when the window is too short for it. */
@@ -11,6 +11,7 @@ export function Sheet({
   open,
   onClose,
   closable = true,
+  overDialog = false,
   icon,
   iconClass,
   title,
@@ -22,6 +23,8 @@ export function Sheet({
   open: boolean
   onClose: () => void
   closable?: boolean
+  /** Opened from inside Settings, which has to go dark too. */
+  overDialog?: boolean
   icon: React.ReactNode
   iconClass?: string
   title: string
@@ -32,6 +35,7 @@ export function Sheet({
 }) {
   return (
     <Dialog open={open} onOpenChange={next => { if (!next && closable) onClose() }}>
+      {overDialog && <DialogPortal><DialogOverlay forceRender className="z-54" /></DialogPortal>}
       <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "sheet-top z-55 translate-y-0 overflow-y-auto", className)}>
         <div className={sheetHead}>
           <span className={cn(sheetSymbol, iconClass)}>{icon}</span>
