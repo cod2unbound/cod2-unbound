@@ -679,12 +679,12 @@ class PlayerIds(ProxyRelay):
                 b'\\challenge\\-77\\qport\\1"')
 
     async def passes(self, ws, packet):
-        """Whether this packet reaches the game server. A later question shows that nothing else did."""
+        """Whether this packet reaches the game server. A later question, not one that begins a join, shows that nothing else did."""
         await ws.send_bytes(self.server + packet)
-        await ws.send_bytes(self.server + relay.OOB + b'getchallenge')
+        await ws.send_bytes(self.server + relay.OOB + b'getinfo later')
         first = (await self.receive(self.game))[0]
         if first != packet:
-            self.assertEqual(first, relay.OOB + b'getchallenge')
+            self.assertEqual(first, relay.OOB + b'getinfo later')
             return False
         await self.receive(self.game)
         return True
@@ -782,6 +782,19 @@ class PlayerIds(ProxyRelay):
                 self.assertNotIn(self.ID, told)
                 await self.show()
                 self.assertTrue(await self.passes(ws, self.request(self.ID)))
+
+    async def test_a_second_attempt_has_the_whole_time_again(self):
+        await self.start()
+        with patch.object(relay, 'KEY_WAIT', .3):
+            async with self.connect('192.0.2.9') as ws:
+                self.assertFalse(await self.passes(ws, self.request(self.ID)))
+                await asyncio.sleep(.35)
+                # The player gives up and joins again: a question first, then the request.
+                await ws.send_bytes(self.server + relay.OOB + b'getchallenge')
+                await self.receive(self.game)
+                self.assertFalse(await self.passes(ws, self.request(self.ID)))
+                with self.assertRaises(asyncio.TimeoutError):
+                    await asyncio.wait_for(ws.receive(), .1)
 
     async def test_the_route_to_one_fixed_server_checks_too(self):
         await self.start()
