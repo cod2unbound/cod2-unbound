@@ -28,3 +28,26 @@ test('Native uses the viewport in a tab, without usable screen metrics, or once 
     {screen:{width:1920,height:0}}, {screen:{width:0,height:1080}}, {granted:true}])
     assert.deepEqual(nativeSize(options), [2560,1496]);
 });
+
+const largestCode = source.match(/largest = EM_ASM_INT\(\{([\s\S]+?)\n    \}\);/)[1];
+
+function largest(limits, {started = false, offscreen = true} = {}) {
+  let lost = 0;
+  const names = {MAX_TEXTURE_SIZE:1, MAX_RENDERBUFFER_SIZE:2, MAX_VIEWPORT_DIMS:3};
+  const gl = {...names, getParameter:name => [0, limits.texture, limits.buffer, new Int32Array(limits.viewport)][name],
+    getExtension:() => ({loseContext:() => { lost++; }})};
+  const scope = {GLctx:started ? gl : undefined, Math};
+  if (offscreen) scope.OffscreenCanvas = class { getContext(kind) { return kind === 'webgl2' && offscreen !== 'none' ? gl : null; } };
+  return [runInNewContext('(() => {' + largestCode + '})()', scope), lost];
+}
+
+test('the largest picture is the least of WebGL’s limits, and the context made to ask is given back', () => {
+  const limits = {texture:16384, buffer:8192, viewport:[16384,16384]};
+  assert.deepEqual(largest(limits), [8192, 1]);
+  assert.deepEqual(largest(limits, {started:true}), [8192, 0]);
+  assert.deepEqual(largest({...limits, viewport:[16384,4096]}), [4096, 1]);
+  assert.deepEqual(largest({...limits, texture:2048}), [2048, 1]);
+  // Nothing to ask: the size stays as it is.
+  assert.deepEqual(largest(limits, {offscreen:false}), [0, 0]);
+  assert.deepEqual(largest(limits, {offscreen:'none'}), [0, 0]);
+});
