@@ -26,6 +26,8 @@ python3 tools/web/game_relay.py \
 
 Replace the example origin and destination with the approved ones. Use
 `--master` for a directory or repeat `--list-server` for individual servers.
+Add `--any-server` to let players join [any public server](README.md#let-players-join-any-public-server)
+that answers the relay. It uses the same routes.
 The relay removes its socket on normal shutdown. If an old socket remains
 after an abrupt stop, verify its owner and whether a process is listening
 before retiring it. The relay leaves existing paths alone.

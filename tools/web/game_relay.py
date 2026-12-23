@@ -10,6 +10,7 @@ import signal
 import socket
 import struct
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager, nullcontext, suppress
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -17,7 +18,7 @@ from urllib.parse import quote, unquote, urlsplit
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSMsgType, web
 from yarl import URL
 
-from server_directory import OOB, ServerDirectory, ipv4
+from server_directory import OOB, ServerDirectory, ipv4, public_info
 
 
 def endpoint(value):
@@ -294,6 +295,12 @@ def proxy_peer(request):
     return address
 
 
+def person_at(address):
+    """One home has a whole network of IPv6 addresses. Count it as one person."""
+    ip = ipaddress.ip_address(address)
+    return ipaddress.ip_network((ip, 64), strict=False) if ip.version == 6 else ip
+
+
 def remember_status(data, pending, address, now):
     query = data[len(OOB):].rstrip(b'\x00\r\n')
     if re.fullmatch(br'getstatus(?: [A-Za-z0-9_-]{1,32})?', query):
@@ -340,6 +347,224 @@ class Allowance:
             return False
         self.left -= amount
         return True
+
+
+DEFAULT_PORT = 28960
+# Thirty recent servers and a few typed addresses fit into a minute. Trying
+# every address of even a small network this way takes hours.
+NEW_SERVERS = 40
+NEW_SERVERS_WINDOW = 60
+# A server is asked again while somebody plays there. One that has gone
+# silent, or whose address now belongs to somebody else, gets no more packets.
+ANSWER_LIFETIME = 120
+ANSWER_RENEWAL = 30
+QUESTION_TIMES = (0, 1)
+QUESTION_TIMEOUT = 2.5
+LOCAL_NAMES = ('localhost', 'local', 'lan', 'home', 'internal', 'intranet', 'private', 'corp', 'home.arpa')
+
+
+def server_name(text):
+    """Split an address or a host name with an optional port, or return None."""
+    host, sep, port = text.strip().lower().partition(':')
+    if not sep:
+        port = str(DEFAULT_PORT)
+    if not re.fullmatch(r'[1-9][0-9]{0,4}', port) or int(port) > 65535 or len(host) > 253:
+        return None
+    labels = host.split('.')
+    if not all(re.fullmatch(r'[a-z0-9](?:[a-z0-9_-]{0,61}[a-z0-9])?', label) for label in labels):
+        return None
+    if labels[-1].isdecimal() or labels[-1].startswith('0x'):
+        # The system would read 127.1 or 0x7f000001 as an address too.
+        try:
+            host = str(ipaddress.IPv4Address(host))
+        except ValueError:
+            return None
+    return host, int(port)
+
+
+def public_server(ip):
+    """Whether game packets may go to this address at all."""
+    ip = ipaddress.IPv4Address(ip)
+    return (ip.is_global and not ip.is_multicast and not ip.is_reserved and
+            # Assigned to protocols, not to anybody's computer.
+            ip not in ipaddress.ip_network('192.0.0.0/24') and ip not in ipaddress.ip_network('192.88.99.0/24'))
+
+
+class Person:
+    """What everything that comes from one home may send and ask together."""
+
+    def __init__(self):
+        self.seen = 0
+        self.routes = 0
+        self.asked = {}
+        # Eight players behind one address at the game's highest packet rate.
+        self.packets = Allowance(1000, 1000)
+        self.size = Allowance(256 * 1024, 256 * 1024)
+
+    def sends(self, data, now):
+        self.seen = now
+        return self.packets.take(1, now) and self.size.take(len(data), now)
+
+    def asks(self, server, now):
+        """Asking the same server again is no new one. Its own limit covers that."""
+        self.seen = now
+        self.asked = {known: sent for known, sent in self.asked.items() if now - sent < NEW_SERVERS_WINDOW}
+        if server not in self.asked and len(self.asked) >= NEW_SERVERS:
+            return False
+        self.asked[server] = now
+        return True
+
+
+class People:
+    def __init__(self):
+        self.known = {}
+
+    def __getitem__(self, address):
+        now = asyncio.get_running_loop().time()
+        key = person_at(address)
+        if key not in self.known:
+            # Leaving and coming back must not refill anything.
+            self.known = {other: person for other, person in self.known.items()
+                          if person.routes or now - person.seen < NEW_SERVERS_WINDOW}
+            self.known[key] = Person()
+            self.known[key].seen = now
+        return self.known[key]
+
+
+class OpenServers:
+    """Public servers on no list. Each one must answer the relay before a player's packet goes there.
+
+    The relay asks for the server's public information with a random word that
+    travels only to that address, so nobody can answer for somebody else. A
+    refusal, a closed port and silence look alike to the player, so this finds
+    game servers and nothing else.
+    """
+
+    def __init__(self):
+        self.answered = {}
+        self.questions = {}
+        self.targets = {}
+        # Together, players cannot make the relay a nuisance to anybody.
+        self.asking = Allowance(30, 90)
+        # A name server that never answers holds up other names only.
+        self.names = ThreadPoolExecutor(4, thread_name_prefix='server-name')
+        self.resolving = 0
+
+    def close(self):
+        for question in self.questions.values():
+            question.cancel()
+        self.names.shutdown(wait=False, cancel_futures=True)
+
+    async def find(self, person, host, port):
+        """Resolve and ask one server for a player. Returns the result and its address."""
+        now = asyncio.get_running_loop().time()
+        if host in LOCAL_NAMES or '.' not in host or host.endswith(tuple('.' + name for name in LOCAL_NAMES)):
+            return 'network', None
+        try:
+            ip = str(ipaddress.IPv4Address(host))
+        except ValueError:
+            if not person.asks((host, port), now) or self.resolving >= 16:
+                return 'busy', None
+            ip = await self.resolve(host, port)
+            if ip is None:
+                return 'name', None
+        # Checked after resolving, and the player gets the number, so the name
+        # cannot lead anywhere else later.
+        if not public_server(ip):
+            return 'network', None
+        address = ip, port
+        if not self.current(address):
+            # A name was counted before it was looked up.
+            question = self.ask(address, person if ip == host else None)
+            if question is None:
+                return 'busy', address
+            await asyncio.shield(question)
+        return 'answered' if self.current(address) else 'silent', address
+
+    async def resolve(self, host, port):
+        def look_up():
+            try:
+                return socket.getaddrinfo(host, port, family=socket.AF_INET, type=socket.SOCK_DGRAM)[0][4][0]
+            except (OSError, UnicodeError):
+                return None
+
+        self.resolving += 1
+        lookup = asyncio.get_running_loop().run_in_executor(self.names, look_up)
+        lookup.add_done_callback(self.resolved)
+        try:
+            return await asyncio.wait_for(asyncio.shield(lookup), 5)
+        except TimeoutError:
+            return None
+
+    def resolved(self, lookup):
+        self.resolving -= 1
+
+    def current(self, address):
+        answered = self.answered.get(address)
+        return answered is not None and asyncio.get_running_loop().time() - answered <= ANSWER_LIFETIME
+
+    def permits(self, address, person):
+        """Whether a player's packet may go to this address now. Ask first if it may not."""
+        now = asyncio.get_running_loop().time()
+        current = self.current(address)
+        if not current or now - self.answered[address] > ANSWER_RENEWAL:
+            self.ask(address, None if current else person)
+        return current
+
+    def ask(self, address, person):
+        """Return the question on its way to this address, or None if no more may be asked now."""
+        if address in self.questions:
+            return self.questions[address]
+        now = asyncio.get_running_loop().time()
+        ip = address[0]
+        if not public_server(ip) or not address[1] or (person and not person.asks(address, now)):
+            return None
+        if ip not in self.targets:
+            self.targets = {known: limit for known, limit in self.targets.items()
+                            if now - limit.updated < NEW_SERVERS_WINDOW}
+            # One machine can run many servers, but nobody hears more than this.
+            self.targets[ip] = Allowance(1, 30)
+        if not self.targets[ip].take(1, now) or not self.asking.take(1, now):
+            return None
+        question = self.questions[address] = asyncio.create_task(self.question(address))
+        question.add_done_callback(lambda _: self.questions.pop(address, None))
+        return question
+
+    async def question(self, address):
+        loop = asyncio.get_running_loop()
+        word = secrets.token_hex(8).encode('ascii')
+        started = loop.time()
+        with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
+            udp.setblocking(False)
+            udp.bind(('0.0.0.0', 0))
+
+            async def send():
+                for wait in QUESTION_TIMES:
+                    await asyncio.sleep(started + wait - loop.time())
+                    # A network that refuses is as silent as one that does not.
+                    with suppress(OSError):
+                        await loop.sock_sendto(udp, OOB + b'getinfo ' + word, address)
+
+            async def listen():
+                while True:
+                    try:
+                        data, sender = await loop.sock_recvfrom(udp, 2048)
+                    except OSError:
+                        await asyncio.sleep(.1)
+                        continue
+                    if sender == address and public_info(data, word):
+                        return
+
+            sending = asyncio.create_task(send())
+            try:
+                await asyncio.wait_for(listen(), QUESTION_TIMEOUT)
+            except TimeoutError:
+                return
+            finally:
+                sending.cancel()
+        now = loop.time()
+        self.answered = {known: heard for known, heard in self.answered.items() if now - heard <= ANSWER_LIFETIME}
+        self.answered[address] = now
 
 
 class MatchPeer:
@@ -777,12 +1002,17 @@ async def run(args, *, stop=None):
         matches = BrowserMatches(args.origin, args.browser_matches, args.match_ports,
                                  getattr(args, 'announce', ()), args.forward_authorization)
     connections = {}
+    people = People()
+    open_servers = OpenServers() if getattr(args, 'any_server', False) else None
+
+    def listed(address):
+        return address in directory.servers or bool(matches and matches.owns(address))
 
     @web.middleware
     async def limit_sockets(request, handler):
         if request.path not in ('/route', '/game', '/authorize', '/host', '/match'):
             return await handler(request)
-        peer = proxy_peer(request) if proxy is not None else request.remote
+        peer = person_at(proxy_peer(request) if proxy is not None else request.remote)
         if sum(connections.values()) >= 128 or connections.get(peer, 0) >= 8:
             raise web.HTTPTooManyRequests()
         connections[peer] = connections.get(peer, 0) + 1
@@ -818,7 +1048,7 @@ async def run(args, *, stop=None):
                 host, port = endpoint(address)
             except argparse.ArgumentTypeError:
                 raise web.HTTPBadRequest(headers=headers)
-            if (host, port) in directory.servers or (matches and matches.owns((host, port))):
+            if listed((host, port)):
                 reason = 'listed'
             elif any(ip == host for ip, _ in directory.servers):
                 reason = 'port'
@@ -834,6 +1064,36 @@ async def run(args, *, stop=None):
             response.headers['Access-Control-Expose-Headers'] = 'X-CoD2-Directory-Ms'
             return response
         return web.json_response(sorted(directory.servers), headers=headers)
+
+    async def find_server(request):
+        """Whether a player can reach one server. Its address travels in the body, so no log keeps it."""
+        if request.headers.getall('Origin', []) != [args.origin]:
+            raise web.HTTPForbidden()
+        headers = {'Access-Control-Allow-Origin': args.origin, 'Cache-Control': 'no-store'}
+        if request.content_length is None or request.content_length > 300:
+            raise web.HTTPRequestEntityTooLarge(300, request.content_length or 0, headers=headers)
+        try:
+            server = server_name((await request.read()).decode('ascii'))
+        except UnicodeDecodeError:
+            server = None
+        if server is None:
+            return web.json_response({'result': 'invalid'}, headers=headers)
+        result, address = 'listed', server
+        if not listed(server):
+            if open_servers:
+                person = people[proxy_peer(request) if proxy is not None else request.remote]
+                result, address = await open_servers.find(person, *server)
+                if address and listed(address):
+                    result = 'listed'
+            else:
+                await directory.refresh()
+                if not listed(server):
+                    same = any(ip == server[0] for ip, _ in directory.servers)
+                    result, address = 'port' if same else 'address', None
+        reply = {'result': result}
+        if address:
+            reply['address'] = '%s:%d' % address
+        return web.json_response(reply, headers=headers)
 
     async def route(request):
         if request.headers.get('Origin') != args.origin:
@@ -851,10 +1111,16 @@ async def run(args, *, stop=None):
         if identity and ws.ws_protocol.startswith('cod2x.local.'):
             await ws.send_str(identity.decode('ascii'))
         await directory.refresh()
-        await exchange(ws, lambda addr: addr in directory.servers or (matches and matches.owns(addr)))
+        person = people[proxy_peer(request) if proxy is not None else request.remote]
+        person.routes += 1
+        try:
+            await exchange(ws, person,
+                           lambda addr: listed(addr) or (open_servers and open_servers.permits(addr, person)))
+        finally:
+            person.routes -= 1
         return ws
 
-    async def exchange(ws, allowed):
+    async def exchange(ws, person, allowed):
         """Carry one player's packets to and from the servers they may reach."""
         loop = asyncio.get_running_loop()
         with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
@@ -898,7 +1164,8 @@ async def run(args, *, stop=None):
                         return
                     addr = socket.inet_ntoa(msg.data[:4]), struct.unpack_from('!H', msg.data, 4)[0]
                     data = msg.data[6:]
-                    if not allowed(addr) or not budget.accepts(data, loop.time()):
+                    if (not budget.accepts(data, loop.time()) or not person.sends(data, loop.time()) or
+                            not allowed(addr)):
                         continue
                     if data.startswith(OOB + b'getinfo '):
                         challenge = data[12:].rstrip(b'\x00\r\n')
@@ -1116,6 +1383,7 @@ async def run(args, *, stop=None):
         app.cleanup_ctx.append(warm_directory)
     app.router.add_get('/ping', ping)
     app.router.add_get('/servers', servers)
+    app.router.add_post('/servers', find_server)
     app.router.add_get('/route', route)
     if args.host_port is not None:
         if not local:
@@ -1146,6 +1414,8 @@ async def run(args, *, stop=None):
                 else:
                     await stop.wait()
             finally:
+                if open_servers:
+                    open_servers.close()
                 await runner.cleanup()
 
 
@@ -1170,6 +1440,8 @@ if __name__ == "__main__":
                         help="Include an operator-approved game server (repeatable)")
     parser.add_argument("--master", type=endpoint, action="append", default=[], metavar="HOST:PORT",
                         help="Discover public servers from a trusted UDP game master (repeatable)")
+    parser.add_argument("--any-server", action="store_true",
+                        help="Let players join public servers on no list, once the server answered this relay")
     parser.add_argument("--warm-directory", action="store_true",
                         help="Keep public game info ready for listed servers while this gateway runs")
     parser.add_argument("--browser-matches", metavar="RELAY_IPV4", type=ipaddress.IPv4Address,
@@ -1203,8 +1475,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.invite and not args.host_site:
         parser.error("--invite requires --host-site")
-    if not (args.server or args.list_server or args.master or args.browser_matches) and args.host_port is None:
-        parser.error("select --server, --list-server, --master, --browser-matches or --host-port")
+    if not (args.server or args.list_server or args.master or args.browser_matches or args.any_server) and \
+            args.host_port is None:
+        parser.error("select --server, --list-server, --master, --any-server, --browser-matches or --host-port")
     try:
         asyncio.run(run_cli(args))
     except (ValueError, OSError) as error:
