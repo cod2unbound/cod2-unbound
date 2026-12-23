@@ -169,6 +169,22 @@ const matches = await core('matches');
     assert.deepEqual(changes.map(({id, label, before, after}) => ({id, label, before, after})), diff.changes);
     assert.equal(changeSentence(changes), diff.summary);
   });
+  check('what the game writes out as it already was is no change', async () => {
+    const {configChanges} = await core('config-diff');
+    const {gameKeys} = await core('game-keys');
+    const version = config => ({config: text(config), metadata: null, chain: null});
+    const between = (before, after, keys) =>
+      configChanges(version(before), version(after), 'cod2x', catalog, keys).map(({id, before: from, after: to}) => [id, from, to]);
+    const own = gameKeys(new Map([['default_mp.cfg', text('bind w "+forward"\nbind t "chatmodepublic"\nbind v "mp_QuickMessage"\n')]]), 'cod2x');
+    const made = 'seta m_filter "1"\nbind t ""\n';
+    const saved = 'unbindall\nbind W "+forward"\nbind V "mp_QuickMessage"\nseta cg_blood "1"\nseta m_filter "1"\nseta sensitivity "5"\n';
+    assert.deepEqual(between(made, saved, own), []);
+    assert.deepEqual(between(made, saved), [['binds', '', '2 keys changed']], 'the game files are not in this browser');
+    assert.deepEqual(between(made, saved.replace('bind V', 'bind K').replace('"5"', '"3.5"'), own),
+      [['sensitivity', '5', '3.5'], ['binds', '', '2 keys changed']]);
+    assert.deepEqual(between(made, 'bind t ""\n', own), [['m_filter', 'On', 'Off']]);
+    assert.deepEqual(between('seta m_filter "0"\n', '', own), []);
+  });
   const {checkConfigText} = await core('text-check');
   cases('extras', 'config', row => {
     const {document, issues} = checkConfigText(row.text, 'cod2x', catalog);

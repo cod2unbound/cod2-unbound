@@ -2,6 +2,7 @@ import { compareText, sameBytes } from "./bytes.ts"
 import type { ConfigCatalog } from "./config-catalog.ts"
 import { ConfigDocument, keyNumber, keySpelling } from "./config-document.ts"
 import type { ConfigDialect } from "./config-document.ts"
+import { standingKeys } from "./game-keys.ts"
 import { displaySetting, formatNumber, sameSetting, settingSpec } from "./config-values.ts"
 import { ConfigProfileError, decodeMetadata } from "./profile.ts"
 import type { ConfigMetadata, ConfigProfileVersion } from "./profile.ts"
@@ -17,8 +18,12 @@ export interface ConfigChange {
   readonly after: string
 }
 
+/**
+ * A setting without a line has the game's default, and a key without one keeps what the game gives it (`gameKeys`). The
+ * game writes all of them out when it saves, so a line that says the same is no change.
+ */
 export function configChanges(before: ConfigProfileVersion, after: ConfigProfileVersion, dialect: ConfigDialect,
-  catalog: ConfigCatalog): ConfigChange[] {
+  catalog: ConfigCatalog, gameKeys: ReadonlyMap<number, Uint8Array> = new Map()): ConfigChange[] {
   const old = new ConfigDocument(before.config, dialect)
   const changed = new ConfigDocument(after.config, dialect)
   const commands = [...old.commands, ...changed.commands].filter(({ tokens }) => tokens.length >= 2)
@@ -36,16 +41,22 @@ export function configChanges(before: ConfigProfileVersion, after: ConfigProfile
     const spec = setting && settingSpec(setting, dialect)
     if (!setting) others++
     else if (spec) {
-      if (from !== null && to !== null && sameSetting(spec, from, to)) continue
-      const { defaultText } = spec
-      add(name, setting.title, displaySetting(spec, from ?? defaultText), displaySetting(spec, to ?? defaultText), setting.name)
+      const was = from ?? spec.defaultText
+      const now = to ?? spec.defaultText
+      if (!sameSetting(spec, was, now)) add(name, setting.title, displaySetting(spec, was), displaySetting(spec, now), setting.name)
     } else {
       const shown = (value: string | null): string => value === null ? "Not set" : /password|cdkey|^codkey$/.test(name) ? "Hidden" : value
       add(name, setting.title, shown(from), shown(to), setting.name)
     }
   }
-  const keys = new Set(commands.filter(({ kind }) => kind === "bind" || kind === "unbind").flatMap(({ tokens }) => keyNumber(tokens[1]!.text) ?? []))
-  const binds = [...keys].map(keySpelling).filter(key => old.effectiveBind(key) !== changed.effectiveBind(key)).length
+  const named = commands.filter(({ kind }) => kind === "bind" || kind === "unbind").flatMap(({ tokens }) => keyNumber(tokens[1]!.text) ?? [])
+  const keys = new Set([...gameKeys.keys(), ...named])
+  const runs = (document: ConfigDocument): (key: number) => Uint8Array => {
+    const standing = standingKeys(document, gameKeys)
+    return key => document.effectiveBindBytes(keySpelling(key)) ?? standing.get(key) ?? none
+  }
+  const [ran, run] = [runs(old), runs(changed)]
+  const binds = [...keys].filter(key => !sameBytes(ran(key), run(key))).length
   if (binds > 0) add("binds", "Key bindings", "", binds === 1 ? "1 key changed" : `${binds} keys changed`)
   if (others > 0) add("other", "Other lines", "", others === 1 ? "1 line changed" : `${others} lines changed`)
   if (!sameBytes(before.chain, after.chain)) add("chain", "Advanced binds", "", !before.chain ? "Added" : !after.chain ? "Removed" : "Changed")
@@ -70,6 +81,8 @@ export function changeSentence(changes: readonly ConfigChange[]): string {
   const shown = changes.slice(0, 3).map(({ label, before, after }) => before === "" ? `${label}: ${after}` : `${label} ${before} → ${after}`)
   return `${shown.join(". ")}.${changes.length > 3 ? ` And ${changes.length - 3} more.` : ""}`
 }
+
+const none = new Uint8Array()
 
 const sameItems = (left: readonly string[], right: readonly string[]): boolean =>
   left.length === right.length && left.every(item => right.includes(item))

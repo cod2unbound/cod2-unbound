@@ -389,7 +389,7 @@ function Pages({ tools, dialect, summariesOn, onSummaries }: { tools: Tools; dia
                   onTurnOn={onSummaries}
                 />
               )}
-              {tab === "history" && <History key={profile.id} configs={configs} current={current} catalog={data.catalog} filter={filter} />}
+              {tab === "history" && <History key={profile.id} configs={configs} current={current} catalog={data.catalog} gameKeys={gameKeys} filter={filter} />}
             </div>
           </>
         )}

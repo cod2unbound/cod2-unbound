@@ -22,7 +22,8 @@ const knownTargets: ReadonlyMap<string, readonly string[]> = new Map([
 const changers: ReadonlySet<string> = new Set([
   "toggle", "togglep", "reset", "setfromdvar", "increase", "decrease", "dvar_bool", "dvar_int", "dvar_float",
 ])
-const managedCommands: ReadonlySet<string> = new Set(["toggle", "togglep", "reset"])
+/** What a key can run without hiding anything: each changes only the setting it names. The game binds Pause to one itself. */
+const boundCommands: ReadonlySet<string> = new Set(["toggle", "togglep", "reset"])
 
 export interface ConfigScriptReview {
   /** In lower case. */
@@ -38,8 +39,8 @@ export function reviewScripts(profile: ConfigProfileRead, catalog: ConfigCatalog
   const changedSettings = new Set<string>()
   let unresolved = false
 
-  const review = (text: ConfigDocument, topLevel: boolean, managed = false) => {
-    if (text.diagnostics.length > 0 || text.unresolvedCommands.some(({ name }) => !managed || !managedCommands.has(name))) unresolved = true
+  const review = (text: ConfigDocument, topLevel: boolean) => {
+    if (text.diagnostics.length > 0 || text.unresolvedCommands.some(({ name }) => topLevel || !boundCommands.has(name))) unresolved = true
     for (const { tokens, name, kind } of text.commands) {
       if (tokens.length === 0) continue
       commands.add(name)
@@ -82,7 +83,7 @@ export function reviewScripts(profile: ConfigProfileRead, catalog: ConfigCatalog
     const chain = owned?.chains.find(item => sameKey(item.key, spelling))
     if (!chain || !sameBytes(binding, owned!.document.effectiveBindBytes(spelling))) review(new ConfigDocument(binding, dialect), false)
     else if (chain.behavior.kind === "settingCycle") changedSettings.add(chain.behavior.setting.toLowerCase())
-    else for (const text of behaviorTexts(chain.behavior)) review(new ConfigDocument(encodeConfigText(text), dialect), false, true)
+    else for (const text of behaviorTexts(chain.behavior)) review(new ConfigDocument(encodeConfigText(text), dialect), false)
   }
   return { commands, changedSettings, unresolved }
 }
