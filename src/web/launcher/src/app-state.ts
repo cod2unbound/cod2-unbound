@@ -45,6 +45,8 @@ class PageState {
     watching: null as WatchedRecording | null,
     // Everything was removed since the page opened, so the game isn’t set up any more.
     emptied: false,
+    // Goes up when what Configs keeps was changed outside its page.
+    recordsChanged: 0,
     // What Home says about the next game and the last one.
     attention: null as Attention | null,
     loadouts: [] as LoadoutChoice[],
@@ -229,7 +231,7 @@ export function createLauncher() {
     asked() { page.set({ sheet: page.state.sheet === "crash" && settings.page.crashReports !== "" && owed() === "usage" ? "usage" : null }) },
     /** Everything was removed: the page shows a browser that has nothing. */
     startOver() {
-      page.set({ emptied: true })
+      page.set({ emptied: true, recordsChanged: page.state.recordsChanged + 1 })
       settings.reload()
       servers.reloadSaved(null)
       hosting.reload(null)

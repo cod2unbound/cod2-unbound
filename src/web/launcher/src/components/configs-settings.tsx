@@ -171,7 +171,7 @@ function Expert({ configs, view, data, list, current, running, rules, changed, o
   const names = (specs: readonly ConfigSettingSpec[]) => new Set(specs.map(({ setting }) => setting.name.toLowerCase()))
   const titleOf = (id: string) => data.catalog.data.groups.find(known => known.id === id)?.title ?? id
   const others = loadouts.filter(({ id, problem }) => id !== profile.id && problem === null)
-  const other = others.some(({ id }) => id === compare?.id) ? compare : null
+  const other = compare?.partial || others.some(({ id }) => id === compare?.id) ? compare : null
   const shown = sections.reduce((sum, { specs }) => sum + specs.length, 0)
   const own = new Set(changed)
   const lines = text ? document.commands.length : 0
@@ -210,8 +210,8 @@ function Expert({ configs, view, data, list, current, running, rules, changed, o
         <PopUp
           label="Compare with"
           value={other?.id ?? nobody}
-          options={[{ value: nobody, label: "Nobody" }, ...others.map(({ id, displayName }) => ({ value: id, label: displayName }))]}
-          onPick={id => void compareWith(id)}
+          options={[{ value: nobody, label: "Nobody" }, ...compare?.partial ? [{ value: compare.id, label: `${compare.name}’s setup` }] : [], ...others.map(({ id, displayName }) => ({ value: id, label: displayName }))]}
+          onPick={id => { if (id !== other?.id) void compareWith(id) }}
           before={other && <Diamond />}
         />
         <span className="flex-1" />

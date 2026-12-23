@@ -16,6 +16,8 @@ import type { Configs } from "@/lib/configs"
 import { fixedIds, severityWords, summaryOf } from "@/lib/configs-check"
 import type { CheckState, Checker } from "@/lib/configs-check"
 import type { ConfigsData } from "@/lib/configs-data"
+import type { Importer } from "@/lib/configs-import"
+import { sendToLibrary } from "@/lib/library-door"
 import { fileName, saveToComputer } from "@/lib/configs-save"
 import { useStore } from "@/lib/use-store"
 
@@ -34,11 +36,12 @@ const looks: Readonly<Record<ConfigCheckMark, { readonly icon: LucideIcon; reado
   changed: { icon: CheckIcon, tone: "text-positive", line: "" },
 }
 
-export function CheckerPage({ checker, configs, data }: { checker: Checker; configs: Configs; data: ConfigsData }) {
+export function CheckerPage({ checker, configs, data, importer }: { checker: Checker; configs: Configs; data: ConfigsData; importer: Importer }) {
   const state = useStore(checker)
   const problem = useStore(checker, () => checker.problem)
   const dialect = useStore(checker, () => checker.dialect)
   const ruleset = useStore(checker, () => checker.ruleset)
+  const { running } = useStore(configs)
   const rulesets = data.rules.data.rulesets.filter(({ mode }) => mode === dialect).map(({ id, title }) => ({ value: id, label: title }))
   return (
     <>
@@ -61,7 +64,7 @@ export function CheckerPage({ checker, configs, data }: { checker: Checker; conf
           </Button>
         )}
       </div>
-      {state ? <Result key={`${state.name} ${state.from}`} checker={checker} state={state} rules={rulesets.find(({ value }) => value === ruleset)?.label ?? null} problem={problem} />
+      {state ? <Result key={`${state.name} ${state.from}`} checker={checker} state={state} rules={rulesets.find(({ value }) => value === ruleset)?.label ?? null} problem={problem} importer={importer} running={running} />
         : <Drop checker={checker} configs={configs} problem={problem} />}
     </>
   )
@@ -121,6 +124,7 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
         onDrop={event => {
           event.preventDefault()
           setOver(false)
+          if (sendToLibrary([...event.dataTransfer.files])) return
           const [file] = event.dataTransfer.files
           if (file) void checker.checkFile(file)
           else checker.checkText(event.dataTransfer.getData("text/plain"))
@@ -173,7 +177,14 @@ const places: Readonly<Record<CheckState["from"], string>> = {
 }
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
 
-function Result({ checker, state, rules, problem }: { checker: Checker; state: CheckState; rules: string | null; problem: string | null }) {
+function Result({ checker, state, rules, problem, importer, running }: {
+  checker: Checker
+  state: CheckState
+  rules: string | null
+  problem: string | null
+  importer: Importer
+  running: boolean
+}) {
   const { report } = state
   const fixed = fixedIds(state)
   const [marked, setMarked] = useState(false)
@@ -199,6 +210,7 @@ function Result({ checker, state, rules, problem }: { checker: Checker; state: C
   const actions = (
     <div className="flex flex-wrap gap-2">
       {fixable.length > 0 && <Button variant="prominent" onClick={() => checker.fix(fixable.map(({ id }) => id))}>Fix All {fixable.length}</Button>}
+      <Button variant={fixable.length > 0 ? "default" : "prominent"} disabled={running} onClick={() => void importer.checked(state.name, result())}>Save as Loadout…</Button>
       <Button onClick={() => void copy()}>{copied ? "Copied" : fixed.size > 0 ? "Copy Cleaned Config" : "Copy Config"}</Button>
       {fixed.size > 0 && (
         <>

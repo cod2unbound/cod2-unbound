@@ -2,6 +2,7 @@ import { CircleCheckIcon, InfoIcon, KeyRoundIcon, Trash2Icon, TriangleAlertIcon 
 import { useEffect, useState } from "react"
 
 import type { Launcher } from "@/app-state"
+import { useConfirm } from "@/components/confirm"
 import { switchLook } from "@/components/controls"
 import { Banner, Group, Row } from "@/components/parts"
 import { size } from "@/components/settings-data"
@@ -12,7 +13,19 @@ import { removeEverything, storedItems, type Removal, type StoredItems } from "@
 import { saveAll } from "@/lib/save-files.ts"
 import { useStore } from "@/lib/use-store"
 
+/** Setups the player shared from this browser, which only its records can take back. `count` is null when they can't be read. */
+interface Shared {
+  readonly count: number | null
+  readonly said: readonly string[]
+  readonly busy: boolean
+}
+
 type Step = { at: "ask" } | { at: "removing"; share: number } | { at: "done"; result: Removal; withKey: boolean }
+
+const sharedWords = (count: number | null): string => count === null
+  ? "What you shared from this browser couldn’t be read. If a setup of yours is in Player Setups, you can’t take it back from here after this."
+  : count === 1 ? "You have 1 setup in Player Setups. After this you can’t take it back from here."
+    : `You have ${count} setups in Player Setups. After this you can’t take them back from here.`
 
 const list = (items: readonly string[]): string => new Intl.ListFormat("en", { type: "conjunction" }).format(items)
 
@@ -27,10 +40,28 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
   const [withKey, setWithKey] = useState(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState("")
+  const [shared, setShared] = useState<Shared | null>(null)
+  const confirm = useConfirm()
   useEffect(() => {
     void launcher.gameTab.look()
     storedItems().then(setItems, () => setProblem("This browser didn’t let the page look at its files. Close other tabs of this site, then try again."))
+    // Without the part that knows the records, the sheet can only say that it doesn't know.
+    import("@/components/configs").then(({ sharedSetups }) => sharedSetups()).catch(() => null).then(count => setShared({ count, said: [], busy: false }))
   }, [launcher])
+
+  const stopSharing = async () => {
+    const sure = await confirm({
+      title: shared?.count === 1 ? "Stop sharing your setup?" : `Stop sharing your ${shared?.count} setups?`,
+      body: `${shared?.count === 1 ? "It is" : "They are"} taken off Player Setups for everyone. Copies other players already imported stay with them.`,
+      action: "Stop Sharing",
+    })
+    if (!sure || !shared) return
+    setShared({ ...shared, said: [], busy: true })
+    const { takeBackSetups } = await import("@/components/configs")
+    const { left, said } = await takeBackSetups()
+    launcher.page.set({ recordsChanged: launcher.page.state.recordsChanged + 1 })
+    setShared({ count: left, said, busy: false })
+  }
 
   const remove = async () => {
     setProblem("")
@@ -113,7 +144,7 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
       footer={
         <>
           <SheetButton autoFocus onClick={onClose}>Cancel</SheetButton>
-          <SheetButton variant="danger" disabled={!items || running || saving} onClick={remove}>Remove Everything</SheetButton>
+          <SheetButton variant="danger" disabled={!items || !shared || shared.busy || running || saving} onClick={remove}>Remove Everything</SheetButton>
         </>
       }
     >
@@ -141,6 +172,22 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
             <Switch className={switchLook} aria-label="Remove my CD key too" checked={withKey} onCheckedChange={setWithKey} />
           </Row>
         </Group>
+      )}
+      {shared && (shared.count !== 0 || shared.said.length > 0) && (
+        <Banner
+          role="status"
+          tone={shared.count === 0 ? "ok" : "bad"}
+          icon={shared.count === 0 ? <CircleCheckIcon aria-hidden /> : <TriangleAlertIcon aria-hidden />}
+          className="items-center"
+        >
+          <span className="flex items-center gap-3">
+            <span className="flex flex-1 flex-col gap-1 wrap-anywhere">
+              {shared.count !== 0 && <span>{sharedWords(shared.count)}</span>}
+              {shared.said.map(line => <span key={line}>{line}</span>)}
+            </span>
+            {shared.count !== null && shared.count > 0 && <SheetButton size="sm" disabled={shared.busy} onClick={() => void stopSharing()}>{shared.busy ? "Stopping…" : "Stop Sharing"}</SheetButton>}
+          </span>
+        </Banner>
       )}
       {problem && <p role="alert" className="t-help m-0 px-1.5 text-negative">{problem}</p>}
     </Sheet>
