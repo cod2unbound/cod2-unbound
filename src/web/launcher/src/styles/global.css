@@ -39,6 +39,10 @@
 }
 @custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
 
+@theme {
+  /* From here the bar has room for the words about a newer version beside the pages. */
+  --breakpoint-news: 88rem;
+}
 @theme inline {
   --text-hero: 8.25rem;
   --text-hero-small: 5.75rem;

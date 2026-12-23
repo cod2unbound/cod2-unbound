@@ -12,8 +12,8 @@ const icons = { home: HouseIcon, servers: RadioIcon, library: FilmIcon, configs:
 
 /* The bar on every page: the logo at the left, one centred switch with everything a player can go to, and at the right
    the line about a newer version, Jump to and Help. Settings opens over the page and is marked while it is open. In a
-   narrow window the word mark and the words of the newer version go, then its button leaves only its symbol, so nothing
-   ever lies over the names. */
+   narrower window the words of the newer version go, then the word mark, then its button leaves only its symbol, so
+   nothing ever lies over the names. */
 export function TopBar({
   current,
   newer,
@@ -60,9 +60,9 @@ export function TopBar({
       </nav>
       <div className="flex-1" />
       {newer && (
-        <div role="status" className="glass flex h-11 max-lg:hidden items-center gap-3 rounded-capsule pe-1 ps-4 max-xl:gap-2 max-xl:ps-3">
+        <div role="status" className="glass flex h-11 max-lg:hidden items-center gap-3 rounded-capsule pe-1 ps-4 max-news:gap-2 max-news:ps-3">
           <RefreshCwIcon aria-hidden className="size-4 text-brand" />
-          <span className="text-control max-xl:sr-only">A new version is ready</span>
+          <span className="text-control max-news:sr-only">A new version is ready</span>
           <Button size="md" onClick={async () => { if (!reloadAsk || await confirm(reloadAsk)) onReload() }}>
             Reload
           </Button>
