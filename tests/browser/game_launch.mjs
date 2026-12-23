@@ -113,6 +113,20 @@ test('Join carries one address into the right game with bounded player settings'
   assert.equal(page().consume(), null);
 });
 
+test('a server to host is named in the start, once, and its player comes back to its page', () => {
+  const {page, location, sessionStorage} = tab(), hosted = '0a1b2c3d-0000-4000-8000-0123456789ab';
+  page().launch(null, {name:'Blue'}, '', undefined, undefined, hosted);
+  const start = page().prepare();
+  assert.deepEqual([start.hosted, start.address, [...start.args]], [hosted, null, ['+set','name','"Blue"']]);
+  assert.equal(new URL(start.home).hash, '#hosting');
+  const key = page().scope + 'pending', request = JSON.parse(sessionStorage.getItem(key));
+  for (const change of [{hosted:'mapletree7'}, {address:'192.0.2.2:28960'}]) {
+    sessionStorage.setItem(key, JSON.stringify({...request, ...change}));
+    assert.equal(page().prepare(), null);
+  }
+  assert(!location.href.includes(hosted));
+});
+
 function checkMenuReload(edition) {
   const {page, location, history, sessionStorage} = tab();
   history.replaceState = (state, _, url) => { history.state = state; location.replace(url); };
