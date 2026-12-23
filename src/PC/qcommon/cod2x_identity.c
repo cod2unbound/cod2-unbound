@@ -584,7 +584,7 @@ static void Cod2x_HwidFatal(const char *message)
 
 /* The values CoD2x keeps beside the game's own (mss32/hwid.cpp): this machine's
    cl_hwid2, the text it came from, the previous one and what changed, and a random
-   REGID. They stay in the registry; nothing here sends them. */
+   REGID. They stay in the registry; Cod2x_UpdateCheck sends all but the text. */
 static void Cod2x_HwidRegistry(char value[COD2X_MACHINE_VALUES][COD2X_MACHINE_TEXT], const char *id)
 {
     char text[1024], stored[64] = {0}, source[2048] = {0}, encoded[2048], diff[1024] = {0};

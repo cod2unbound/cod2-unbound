@@ -151,41 +151,76 @@ public static partial class ReleaseNotes
         return Shorten(Plain(string.Join(' ', paragraph)), length);
     }
 
-    public static ImmutableArray<ReleaseNoteItem> Items(string body, int limit = 12, int length = 180)
+    // Where a release's points for players end.
+    private static readonly ImmutableHashSet<string> OtherParts =
+        ["known limitations", "technical", "for hosts", "for releases", "for contributors", "know before you install"];
+
+    private static string? Kind(string heading) => heading switch
+    {
+        "added" or "new" => "New", "changed" or "improved" => "Changed", "fixed" => "Fixed", _ => null
+    };
+
+    /// <summary>Whether <paramref name="tag"/> is a kind of change (New, Changed, Fixed) and not the name of a group (“Custom maps and mods”).</summary>
+    public static bool IsKind(string tag) => tag is "New" or "Changed" or "Fixed";
+
+    /// <summary>The group with what only the other system gets. The Mac launcher leaves out “On Windows”.</summary>
+    public const string OtherSystem = "On Mac";
+
+    /// <summary>
+    /// The points of a release's notes that are for players, each with its group as a tag, its first sentence as the
+    /// title and the rest shortened to <paramref name="length"/>. They are the bullets under “For players”; its groups
+    /// are the headings and the bold lines below it, and “New”, “Added”, “Changed”, “Improved” and “Fixed” become New,
+    /// Changed and Fixed. Notes without that part give the bullets under those five headings, and notes with neither
+    /// give everything before “Known limitations” and “Technical”. At most <paramref name="limit"/> points, shared
+    /// among the groups so that a long one doesn't hide the others. Pictures and HTML are skipped.
+    /// The group named exactly <paramref name="leavingOut"/> is left out, unless there is nothing else.
+    /// </summary>
+    public static ImmutableArray<ReleaseNoteItem> Items(string body, int limit = 12, int length = 180, string? leavingOut = OtherSystem)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(limit);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
-        var result = ImmutableArray.CreateBuilder<ReleaseNoteItem>();
+        var lines = Lines(body, 200_000).Select(raw => (Raw: raw, Text: TrimHorizontal(raw)))
+            .Select(line => (line.Raw, line.Text, Heading: Heading(line.Text))).ToArray();
+        bool forPlayers = lines.Any(line => line.Heading?.Key == "for players");
+        bool byKind = !forPlayers && lines.Any(line => line.Heading is { Bold: false, Level: >= 3 } heading && Kind(heading.Key) is not null);
+        var groups = new List<List<ReleaseNoteItem>> { new() };
+        // The group the next bullets belong to; null outside the points for players. Empty: they have no group.
+        string? tag = forPlayers || byKind ? null : "";
+        int level = 0;
         var bullet = new List<string>();
-        string? tag = null;
 
         void Flush()
         {
-            if (tag is not null && bullet.Count > 0 && result.Count < limit)
+            if (tag is not null && bullet.Count > 0 && Plain(string.Join(' ', bullet)) is { Length: > 0 } text)
             {
-                string text = Plain(string.Join(' ', bullet));
-                if (text.Length > 0)
-                {
-                    Match end = SentenceEnd().Match(text);
-                    string title = end.Success ? text[..end.Index] : text;
-                    string detail = end.Success ? TrimHorizontal(text[(end.Index + end.Length)..]) : "";
-                    result.Add(new(tag, Prefix(title, 120), Shorten(detail, length)));
-                }
+                Match end = SentenceEnd().Match(text);
+                string title = end.Success ? text[..end.Index] : text;
+                string detail = end.Success ? TrimHorizontal(text[(end.Index + end.Length)..]) : "";
+                groups[^1].Add(new(tag, Cut(title, 160), Shorten(detail, length)));
             }
             bullet.Clear();
         }
 
-        foreach (string raw in Lines(body, 200_000))
+        foreach (var (raw, line, found) in lines)
         {
-            string line = TrimHorizontal(raw);
-            if (line.StartsWith('#'))
+            if (found is { } heading)
             {
                 Flush();
-                tag = line.StartsWith("###", StringComparison.Ordinal)
-                    ? TrimHorizontal(line.TrimStart('#')).ToLowerInvariant() switch
-                    {
-                        "added" or "new" => "New", "changed" or "improved" => "Changed", "fixed" => "Fixed", _ => null
-                    } : null;
+                string? kind = Kind(heading.Key);
+                if (OtherParts.Contains(heading.Key))
+                    tag = null;
+                else if (forPlayers)
+                {
+                    if (heading.Key == "for players")
+                        (tag, level) = ("", heading.Level);
+                    else if (tag is not null)
+                        tag = kind ?? (!heading.Bold && heading.Level <= level ? null : heading.Name);
+                }
+                else if (byKind)
+                    tag = heading.Bold ? tag : heading.Level >= 3 ? kind : null;
+                else if (tag is not null)
+                    tag = heading.Level >= 3 ? heading.Name : "";
+                groups.Add(new());
             }
             else if (raw.StartsWith("- ", StringComparison.Ordinal) || raw.StartsWith("* ", StringComparison.Ordinal))
             {
@@ -193,13 +228,38 @@ public static partial class ReleaseNotes
                 // Swift's dropFirst tolerates the empty bullet after trailing whitespace is trimmed.
                 bullet.Add(line[Math.Min(2, line.Length)..]);
             }
-            else if (line.Length == 0)
+            else if (line.Length == 0 || line.StartsWith('<') || line.StartsWith("![", StringComparison.Ordinal))
                 Flush();
             else if (bullet.Count > 0)
                 bullet.Add(line);
         }
         Flush();
-        return result.ToImmutable();
+
+        var kept = groups.Where(group => group.Count > 0 && group[0].Tag != leavingOut).ToList();
+        if (kept.Count > 0)
+            groups = kept;
+        int[] shown = new int[groups.Count];
+        int left = Math.Min(limit, groups.Sum(group => group.Count));
+        while (left > 0)
+            for (int index = 0; index < shown.Length && left > 0; index++)
+                if (shown[index] < groups[index].Count)
+                {
+                    shown[index]++;
+                    left--;
+                }
+        return [.. groups.SelectMany((group, index) => group.Take(shown[index]))];
+    }
+
+    // A Markdown heading, or a line that is bold from end to end, which counts as the lowest level.
+    private static (string Name, string Key, int Level, bool Bold)? Heading(string line)
+    {
+        int marks = line.Length - line.TrimStart('#').Length;
+        bool bold = marks == 0 && line.Length > 4 && line.StartsWith("**", StringComparison.Ordinal) &&
+            line.EndsWith("**", StringComparison.Ordinal) && !line[2..^2].Contains("**", StringComparison.Ordinal);
+        if (marks == 0 && !bold)
+            return null;
+        string name = Prefix(Plain(line[marks..]), 60);
+        return (name, name.ToLowerInvariant(), bold ? 7 : marks, bold);
     }
 
     private static string[] Lines(string text, int maximum) => Prefix(text, maximum).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
@@ -214,7 +274,16 @@ public static partial class ReleaseNotes
         int stop = cut.LastIndexOf('.');
         if (stop >= 0 && new StringInfo(cut[..stop]).LengthInTextElements > length / 2)
             return cut[..(stop + 1)];
-        return string.Join(' ', cut.Split(' ', StringSplitOptions.RemoveEmptyEntries).SkipLast(1)) + "…";
+        return Cut(value, length);
+    }
+
+    private static string Cut(string value, int length)
+    {
+        string start = Prefix(value, length);
+        if (start.Length == value.Length)
+            return value;
+        string[] words = start.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length < 2 ? start : string.Join(' ', words.SkipLast(1)) + "…";
     }
 
     private static string Prefix(string value, int limit)
