@@ -101,7 +101,7 @@ static const consoleCommand_t commandsList[] = {
     { "cg_shellshock_load", CG_ShellShock_Load_f },
     { "cg_shellshock_save", CG_ShellShock_Save_f },
     { "tell_target", CG_TellTarget_f },
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED_UI
     { "mp_QuickMessage", CG_QuickMessage_f },
 #else
     { "quickmessage", CG_QuickMessage_f },

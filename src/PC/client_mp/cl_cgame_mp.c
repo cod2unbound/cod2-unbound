@@ -1004,7 +1004,12 @@ qboolean CL_Popup(const char *menu)
     if (fullscreen)
         return 0;
 
-    if (I_stricmp(menu, "UIMENU_INGAME") == 0) {
+#if COD2_RECONCILED_UI
+    if (I_stricmp(menu, "UIMENU_WM_QUICKMESSAGE") == 0)
+#else
+    if (I_stricmp(menu, "UIMENU_INGAME") == 0)
+#endif
+    {
         UI_SetActiveMenu(8);
         return 1;
     }

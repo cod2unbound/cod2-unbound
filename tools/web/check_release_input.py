@@ -71,6 +71,20 @@ def check_key_labels(keys, edition):
         raise ValueError(f"{edition}: unexpected French number key labels")
 
 
+def check_quick_message(database, edition):
+    # The binding, cgame handler and popup must agree on the retail names.
+    commands = preprocess(database, "src/PC/cgame_mp/cg_consolecmds_mp.c")
+    client = preprocess(database, "src/PC/client_mp/cl_cgame_mp.c")
+    # Conditional compilation can insert a line directive before the opening brace.
+    client = re.sub(r"^#.*$", "", client, flags=re.MULTILINE)
+    bindings = re.findall(r'\{\s*"([^"]+)"\s*,\s*CG_QuickMessage_f\s*\}', commands)
+    popup = re.findall(r'\bCL_Popup\s*\(\s*"([^"]+)"\s*\)', commands)
+    routes = re.findall(r'I_stricmp\s*\(\s*menu\s*,\s*"([^"]+)"\s*\)\s*==\s*0\s*\)\s*\{\s*'
+                        r'UI_SetActiveMenu\s*\(\s*8\s*\)', client)
+    if bindings != ["mp_QuickMessage"] or popup != ["UIMENU_WM_QUICKMESSAGE"] or routes != popup:
+        raise ValueError(f"{edition}: quick message binding {bindings}, popup {popup}, menu 8 {routes}")
+
+
 def check_menu_handlers(source, edition):
     # The 1.3 menu files select these controls by number. A shifted draw
     # table can leave a working filter with a blank value.
@@ -281,6 +295,7 @@ def check(build, edition):
         if not re.search(r"^#define COD2_NET_BOUNDS 1$", preprocess(database, source), re.MULTILINE):
             raise ValueError(f"{edition}: network bounds disabled in {source}")
     check_key_labels(keys, edition)
+    check_quick_message(database, edition)
     handlers = re.findall(r"\buiWantsKey\s*=\s*([^;]+);", keys)
     expected = "bypassMouseInput?UI_checkKeyExec(key):1"
     if [re.sub(r"\s+", "", expr) for expr in handlers] != [expected]:
@@ -304,7 +319,7 @@ def check(build, edition):
     commands = preprocess(database, "src/PC/gfx_d3d/r_rendercmds.c")
     check_address_display(database, client, commands, edition)
     check_shadow_commands(commands, preprocess(database, "src/PC/gfx_d3d/rb_backend.c"), edition)
-    print(f"{edition}: network bounds, snapshots, retail menu drawing, key routing, key labels, voice routing, chat localization and shadow dispatch passed")
+    print(f"{edition}: network bounds, snapshots, retail menu drawing, quick messages, key routing, key labels, voice routing, chat localization and shadow dispatch passed")
 
 
 if __name__ == "__main__":
