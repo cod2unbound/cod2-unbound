@@ -301,7 +301,9 @@ export class Configs {
       if (!shown) break
       try {
         const edit = editor(shown)
-        if (edit) shown = { ...shown, document: edit.document ?? shown.document, metadata: edit.metadata ?? shown.metadata }
+        if (!edit) continue
+        const document = edit.document ?? shown.document
+        shown = { ...shown, document, metadata: edit.metadata ?? shown.metadata, version: { ...shown.version, config: document.bytes } }
       } catch (error) {
         // The same change fails again when it is saved, and the page says so then.
         if (!(error instanceof Error)) throw error

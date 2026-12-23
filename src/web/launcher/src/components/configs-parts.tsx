@@ -35,7 +35,7 @@ export const choiceRow =
   "flex w-full cursor-pointer items-center border border-transparent bg-transparent text-start text-foreground outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=true]:border-selection-stroke aria-[current=true]:bg-selection aria-pressed:border-selection-stroke aria-pressed:bg-selection"
 /* A setting group beside the settings. */
 export const railRow =
-  "flex h-9.5 w-full cursor-pointer items-center gap-3 rounded-well border-0 bg-transparent px-3 text-start text-interface font-medium text-foreground outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=true]:bg-button aria-[current=true]:text-heading aria-[current=true]:shadow-highlight aria-pressed:bg-button aria-pressed:text-heading aria-pressed:shadow-highlight [&_svg]:size-4.25"
+  "flex h-9.5 w-full cursor-pointer items-center gap-3 rounded-well border-0 bg-transparent px-3 text-start text-interface max-xl:gap-2 max-xl:px-2 whitespace-nowrap font-medium text-foreground outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=true]:bg-button aria-[current=true]:text-heading aria-[current=true]:shadow-highlight aria-pressed:bg-button aria-pressed:text-heading aria-pressed:shadow-highlight [&_svg]:size-4.25"
 
 export function Segments<Value extends string>({ value, options, onPick, large = false, label, disabled, mark }: {
   value: Value | null
@@ -76,24 +76,25 @@ export function Segments<Value extends string>({ value, options, onPick, large =
 }
 
 /** A button that shows the chosen one of many and opens the list. */
-export function PopUp<Value extends string>({ value, options, onPick, label, disabled, className, id, before }: {
+export function PopUp<Value extends string>({ value, options, onPick, label, placeholder = "Choose…", disabled, className, id, before }: {
   value: Value | null
   options: readonly Option<Value>[]
   onPick: (value: Value) => void
   label: string
+  placeholder?: string
   disabled?: boolean
   className?: string
   id?: string
   before?: React.ReactNode
 }) {
-  const shown = options.find(option => option.value === value)?.label ?? value ?? "Choose…"
+  const shown = options.find(option => option.value === value)?.label ?? value ?? placeholder
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         id={id}
         disabled={disabled}
         render={<Button className={cn("max-w-70 pe-2.5 font-normal", className)} />}
-        aria-label={`${label}: ${shown}`}
+        aria-label={value === null ? label : `${label}: ${shown}`}
       >
         {before}
         <span className="truncate">{shown}</span>
@@ -217,3 +218,8 @@ export function KeyCap({ children, className }: { children: React.ReactNode; cla
   )
 }
 
+
+/** The mark of a value that belongs to the compared loadout. */
+export function Diamond() {
+  return <span aria-hidden className="size-1.75 shrink-0 rotate-45 rounded-line bg-compare" />
+}

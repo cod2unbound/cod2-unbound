@@ -98,6 +98,12 @@
   --color-prominent-text: var(--prominent-text);
   --color-prominent-edge: var(--prominent-edge);
   --color-prominent-glow: var(--prominent-glow);
+  --color-compare: var(--compare);
+  --color-key-movement: var(--key-movement);
+  --color-key-communication: var(--key-communication);
+  --color-key-combat: var(--key-combat);
+  --color-key-game: var(--key-game);
+  --color-key-unbound: var(--key-unbound);
   --color-game-red: var(--game-red);
   --color-game-green: var(--game-green);
   --color-game-yellow: var(--game-yellow);
@@ -165,11 +171,36 @@
   --color-art-tag-text: #f3ecdc;
   --grid-template-columns-home: minmax(0, 1.3fr) minmax(0, 0.9fr);
   --grid-template-columns-home-wide: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.95fr);
+  /* Quarters of a letter key: 58 for the main block, 71 with the arrows' block, 88 with the number pad. */
+  --grid-template-columns-keyboard: repeat(58, minmax(0, 1fr));
+  --grid-template-columns-keyboard-wide: repeat(71, minmax(0, 1fr));
+  --grid-template-columns-keyboard-full: repeat(88, minmax(0, 1fr));
+  --grid-template-columns-checker-start: 1.3fr 1fr;
+  --grid-template-columns-checker: minmax(0, 1fr) 23.75rem;
+  --grid-template-columns-checker-small: minmax(0, 1fr) 19rem;
+  --grid-template-columns-text: auto minmax(0, 1fr);
   --grid-template-columns-review: 6.75rem minmax(0, 1fr) 4rem 4.5rem 5.125rem;
 }
 
 @utility sheet-tone {
   --tertiary: var(--on-system-sheet-tertiary);
+}
+/* A key by what it does, on the keyboard and mouse drawings. */
+@utility key-fill-* {
+  --key-tone: --value(--color-key-*);
+  color: var(--text);
+  background-color: color-mix(in srgb, var(--key-tone) 23%, var(--panel));
+  border-color: color-mix(in srgb, var(--key-tone) 52%, transparent);
+}
+@utility key-hatched {
+  background-image: repeating-linear-gradient(135deg, var(--track) 0 0.09375rem, transparent 0.09375rem 0.375rem);
+}
+/* The tall Return of ISO and JIS keyboards. Its lower half is narrower. */
+@utility key-return {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 27% 100%, 27% 47%, 0 47%);
+}
+@utility mouse-shape {
+  border-radius: 2.6875rem / 3.25rem 3.25rem 2.75rem 2.75rem;
 }
 @utility server-fade {
   mask-image: linear-gradient(180deg, black calc(100% - 2.5rem), transparent);
