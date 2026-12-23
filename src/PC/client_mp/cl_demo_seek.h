@@ -19,7 +19,7 @@ typedef struct {
     int from, to, now;
 } demoSeekState_t;
 
-#if defined(COD2_X64) && !defined(DEDICATED)
+#if COD2_RECONCILED && !defined(DEDICATED)
 extern demoSeekStage_t cl_demoSeekStage;
 extern int cl_demoSeekStepping; /* the game module runs a frame that is not drawn */
 

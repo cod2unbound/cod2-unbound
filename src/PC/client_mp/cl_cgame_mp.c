@@ -116,7 +116,7 @@ static int warnCount;
 static int warnCount_00f13084;
 static char bigConfigString[8192];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* A long configstring comes in parts; a jump can leave between two of them. */
 void CL_ClearConfigStringParts(void)
 {
@@ -579,7 +579,7 @@ restart:
     case 'd':
 #endif
     case 'w':
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (clui->demoplaying && cl_demoControl.active) {
             CL_DemoServerLeft();
             return 0;

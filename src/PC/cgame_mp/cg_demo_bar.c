@@ -2,8 +2,8 @@
  *
  * It looks like the game's menus because it is drawn with their pictures. These are looked up by name in the
  * player's own files; when a mod has none of that name, plain fills and lines stand in. */
-#if defined(COD2_X64) && !defined(DEDICATED)
-#    include "common_types.h"
+#include "common_types.h"
+#if COD2_RECONCILED && !defined(DEDICATED)
 #    include "imports.h"
 #    include "headers/PC/cgame_mp/cg_local.h"
 #    include "PC/client_mp/cl_box.h"
