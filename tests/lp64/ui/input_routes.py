@@ -48,6 +48,8 @@ focus_start = menu_keys.index('if (key == 9 ||')
 focus_fallback = menu_keys[focus_start:menu_keys.index('if (key >= 0xc8', focus_start)]
 oob = function(active('src/PC/ui_mp/ui_shared_mp.c'), 'Menus_HandleOOBClick')
 cleanup = oob[oob.index('int menuCount ='):oob.rfind('}')]
+if 'Menu_ScriptItem(' in oob:
+    oob = function(active('src/PC/ui_mp/ui_shared_mp.c'), 'Menu_ScriptItem') + oob
 source = out / 'routes.c'
 source.write_text(f'#define CASE_KEY {int(args.case != "oob")}\n#define CASE_OOB {int(args.case != "key")}\n' + '''#include "common_types.h"
 #include <assert.h>

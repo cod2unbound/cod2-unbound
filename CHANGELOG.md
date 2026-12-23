@@ -6,6 +6,13 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+### For players
+
+#### Fixed
+
+- A menu file with mistakes, from a mod or a server, no longer crashes the
+  game.
+
 ## [0.5.2] - 2026-12-23
 
 A player for your recordings, custom maps and mods, downloads that resume, and
