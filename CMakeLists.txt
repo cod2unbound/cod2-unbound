@@ -196,7 +196,7 @@ add_executable(cod2 ${WEB_C} ${WEB_GEN_C})
 option(COD2_WEB_DRAW_TIMING "Log CPU draw submission times by rendering path" OFF)
 if(COD2_WEB_DRAW_TIMING)
   target_sources(cod2 PRIVATE src/web/draw_timing.c)
-  set_property(SOURCE src/PC/gfx_d3d/rb_shade.c src/PC/gfx_d3d/r_rendercmds.c
+  set_property(SOURCE src/web/draw_timing.c src/PC/gfx_d3d/rb_shade.c src/PC/gfx_d3d/r_rendercmds.c
     APPEND PROPERTY COMPILE_DEFINITIONS COD2_DRAW_TIMING=1)
 endif()
 # Keep the native network reader bounds in both wasm32 editions.
