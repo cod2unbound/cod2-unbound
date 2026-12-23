@@ -43,7 +43,8 @@ export function configChanges(before: ConfigProfileVersion, after: ConfigProfile
     else if (spec) {
       const was = from ?? spec.defaultText
       const now = to ?? spec.defaultText
-      if (!sameSetting(spec, was, now)) add(name, setting.title, displaySetting(spec, was), displaySetting(spec, now), setting.name)
+      const same = was === null || now === null ? was === now : sameSetting(spec, was, now)
+      if (!same) add(name, setting.title, displaySetting(spec, was), displaySetting(spec, now), setting.name)
     } else {
       const shown = (value: string | null): string => value === null ? "Not set" : /password|cdkey|^codkey$/.test(name) ? "Hidden" : value
       add(name, setting.title, shown(from), shown(to), setting.name)
