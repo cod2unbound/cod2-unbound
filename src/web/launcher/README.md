@@ -128,7 +128,7 @@ server or to the Favorites link when the list is empty.
 ## Join a server from a link
 
 Append `#join=192.0.2.1:28960` to the launcher URL, replacing the example
-with the server's IPv4 address and game port. To choose a player name for
+with the server's address or host name. Without a port, 28960 is used. To choose a player name for
 this launch, append `&name=Lee%20Smith`. The launcher keeps the saved
 name unchanged. Share the link without a name to use each player's own
 settings.

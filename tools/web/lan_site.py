@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from aiohttp import web
 
 from pair_site import GAME, HOME
+from site_policy import HEADER, policy_for
 
 
 @dataclass
@@ -101,6 +102,7 @@ def pages(directory):
     async def serve(request):
         path = files[request.path]
         response = web.FileResponse(path, headers={
+            HEADER: policy_for(path, local=True),
             'Cross-Origin-Opener-Policy': 'same-origin',
             'Cross-Origin-Embedder-Policy': 'require-corp',
             'Cache-Control': 'no-cache',

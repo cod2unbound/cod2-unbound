@@ -66,3 +66,30 @@ export function colourRuns(name: string) {
   }
   return runs;
 }
+
+/** The day something happened, as Home and Connect to Address write it. */
+export function dayOf(time?: number) {
+  if (!time) return undefined
+  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const days = Math.round((day(new Date()) - day(new Date(time))) / 86400000)
+  if (days === 0) return "Today"
+  if (days === 1) return "Yesterday"
+  return new Date(time).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
+}
+
+/** Whether a server said that nobody else fits. */
+export function isFull({players, capacity}: {players: number | null; capacity: number | null}) {
+  return players !== null && capacity !== null && capacity > 0 && players >= capacity;
+}
+
+/** What a server runs that the game does not come with, or an empty text. */
+export function customFiles({mod, map}: {mod: string; map: string}) {
+  const parts = [mod && `the mod ${mod.replace(/^mods\//i, '')}`, map && !maps.has(map.toLowerCase()) && `the custom map ${mapName(map)}`].filter(Boolean);
+  return parts.length ? `Runs ${parts.join(' and ')}. The game downloads what you don’t have when you join, and keeps it in this browser.` : '';
+}
+
+/** The players beside "Roster", with the places when the server says how many ("18 of 24"). */
+export function rosterCount({players, capacity, roster}: Pick<ServerReply, 'players' | 'capacity' | 'roster'>) {
+  const count = players ?? roster?.length;
+  return count === undefined ? '–' : capacity ? count + ' of ' + capacity : String(count);
+}

@@ -67,6 +67,9 @@ export function firstVisit(env: SetupEnvironment = pageEnv) {
   return first;
 }
 
+// What a full set of the original archives takes.
+const gameSize = 3.7e9;
+
 /* What the game needs from a browser. Returns the rows of "This browser can't run the game", or null when it can. */
 export function browserCheck(env: SetupEnvironment = pageEnv) {
   let webgl = false;
@@ -80,9 +83,24 @@ export function browserCheck(env: SetupEnvironment = pageEnv) {
       'The game draws with WebGL 2. It is turned off or missing in this browser.', ok: webgl, state: webgl ? 'Found' : 'Missing'},
     {t: 'Keyboard and mouse', d: 'A mouse the page can capture, so looking around works as in the game.',
       ok: pointer, state: pointer ? 'Found' : 'Missing'},
-    {t: 'Room for the game', d: 'About 3.7 GB of this browser’s storage on this computer.',
-      ok: storage, state: storage ? 'Enough' : 'Missing'},
+    {t: 'Room for the game', d: storage ? 'The game needs about 3.7 GB of this browser’s storage on this computer.' :
+      'The game needs about 3.7 GB, and this browser gives a site no place to keep it.',
+      ok: storage, state: storage ? 'Not measured' : 'Missing'},
   ];
+}
+
+/* The same rows with the room this browser really offers. A browser that won't say leaves the row as it is. */
+export async function measureRoom<Row extends {t: string; d: string; ok: boolean; state: string}>(rows: Row[], env: SetupEnvironment = pageEnv) {
+  const last = rows.at(-1);
+  if (!last?.ok) return rows;
+  let estimate: StorageEstimate = {};
+  try { estimate = await env.navigator.storage.estimate(); } catch { /* Not every browser says. */ }
+  const {quota, usage = 0} = estimate;
+  if (quota === undefined) return rows;
+  const room = Math.max(0, quota - usage), ok = room >= gameSize;
+  const size = room >= 1e10 ? Math.floor(room / 1e9) + ' GB' : bytes(room);
+  return [...rows.slice(0, -1), {...last, ok, state: ok ? 'Enough' : 'Too little',
+    d: `The game needs about 3.7 GB. This browser can give this site about ${size}.`}];
 }
 
 /* A phone or tablet: touch only, no fine pointer and no hover. */

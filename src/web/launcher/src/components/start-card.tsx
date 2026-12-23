@@ -30,7 +30,7 @@ export function StartCard({ state, onCancel, onSetup }: { state: StartState; onC
         {!failed && <Progress value={Math.round(state.progress * 100)} aria-label="Starting the game" />}
         <div className="flex items-center justify-between gap-3">
           <span className="t-help">
-            {failed ? "Nothing was changed. Your config and key are safe." : "The game takes over this tab. Quit from its own menu to come back here."}
+            {!failed && "The game takes over this tab. Quit from its own menu to come back here."}
           </span>
           <div className="flex shrink-0 gap-2">
             {failed && state.offerSetup && onSetup && <Button onClick={onSetup}>Set Up Again…</Button>}

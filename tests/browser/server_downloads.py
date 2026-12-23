@@ -3,8 +3,11 @@ import asyncio
 import gzip
 from contextlib import suppress
 from pathlib import Path
+import re
+import shutil
 import socket
 import struct
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -15,6 +18,7 @@ from aiohttp import ClientSession, web
 from aiohttp.test_utils import TestServer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
+import game_messages
 import game_relay as relay
 
 LOCAL = '127.0.0.1'
@@ -241,6 +245,306 @@ class ServerDownloads(unittest.IsolatedAsyncioTestCase):
         self.args.bind = '0.0.0.0'
         with self.assertRaises(ValueError):
             await relay.run(self.args)
+
+
+class GameServer(asyncio.DatagramProtocol):
+    """Accepts a player and answers each connection with a message that names a web address."""
+
+    def __init__(self):
+        self.said = []
+        self.sequence = 5
+
+    def connection_made(self, transport):
+        self.transport = transport
+        self.address = transport.get_extra_info('sockname')
+
+    def datagram_received(self, data, sender):
+        if data.startswith(relay.OOB + b'connect '):
+            challenge = int(game_messages.one_value(game_messages.connect_info(data), b'challenge'))
+            self.transport.sendto(relay.OOB + b'connectResponse', sender)
+            for file, url, size in self.said:
+                self.transport.sendto(self.message(challenge, file, url, size), sender)
+                # The game keeps talking while the player's request is on its way.
+                self.transport.sendto(self.message(challenge, file, None, 0), sender)
+
+    def message(self, challenge, file, url, size):
+        self.sequence += 1
+        text = b'\x07' if url is None else b'\x05\xff\xff' + url.encode() + b'\0' + struct.pack('<iI', size, 1) + b'\x07'
+        return (struct.pack('<II', self.sequence, 3) +
+                game_messages.disguise(game_messages.pack(text), challenge, self.sequence, b'download ' + file.encode()))
+
+
+class NamedByServer(ServerDownloads):
+    """--server-downloads: a shared relay passes on what the joined server names, and nothing else."""
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.args.public_downloads = False
+        self.args.server_downloads = True
+        self.contents = b'PK\x03\x04' + b'map' * 5000
+        self.requests = []
+
+        async def file(request):
+            self.requests.append(request)
+            reply = self.reply(request)
+            return await reply if asyncio.iscoroutine(reply) else reply
+
+        self.reply = lambda request: web.Response(body=self.contents, headers={'ETag': '"one"'})
+        app = web.Application()
+        app.router.add_get('/{name:.*}', file)
+        self.files = TestServer(app)
+        await self.files.start_server()
+        self.addAsyncCleanup(self.files.close)
+        loop = asyncio.get_running_loop()
+        transport, self.game = await loop.create_datagram_endpoint(GameServer, (LOCAL, 0))
+        self.addCleanup(transport.close)
+        self.opened = []
+
+        def loopback(address):
+            self.opened.append(address[-1])
+            self.assertEqual(address[-1], (LOCAL, self.files.port))
+            return socket.socket(*address[:3])
+
+        for patcher in (patch.object(relay.ServerDirectory, 'query', return_value={self.game.address}),
+                        patch.object(relay, 'server_file_socket', loopback)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def named(self, file='mymod/~[league]! map.iwd', base='/files/', size=None):
+        url = str(self.files.make_url(base)) + file.replace(' ', '%20')
+        self.game.said.append((file.replace(' ', '%20'), url, size or len(self.contents)))
+        return url
+
+    async def join(self, challenge='-81234567'):
+        ws = await self.client.ws_connect(self.url + '/route', protocols=['cod2.route.files.v1'])
+        self.addAsyncCleanup(ws.close)
+        self.assertEqual(ws.protocol, 'cod2.route.files.v1')
+        head = socket.inet_aton(LOCAL) + struct.pack('!H', self.game.address[1])
+        await ws.send_bytes(head + relay.OOB + ('connect "\\protocol\\118\\challenge\\%s\\qport\\7"' % challenge).encode())
+        for _ in range(1 + 2 * len(self.game.said)):
+            await ws.receive_bytes(timeout=2)
+        return ws
+
+    async def fetch(self, url, **headers):
+        async with self.client.get(self.url + '/archive', params={'url': url}, headers=headers) as reply:
+            return reply.status, await reply.read()
+
+    async def test_only_the_named_file_of_the_joined_server(self):
+        url = self.named()
+        await self.start()
+        self.assertEqual((await self.fetch(url))[0], 403)
+        ws = await self.join()
+        for other in (url.replace('league', 'other'), url.replace('/files/', '/else/'), url.replace('http:', 'https:'),
+                      url + '?x=1', url.replace('mymod/', 'mymod2/')):
+            self.assertIn((await self.fetch(other))[0], (403, 404), other)
+        self.assertEqual(self.requests, [])
+        self.assertEqual(await self.fetch(url), (200, self.contents))
+        # What was named once stays valid when the server drops the player for the download.
+        await ws.close()
+        self.assertEqual(await self.fetch(url), (200, self.contents))
+        request = self.requests[0]
+        self.assertEqual(request.headers['User-Agent'], 'CoD2 wwwdl')
+        for private in ('Cookie', 'Origin', 'Referer', 'X-Forwarded-For'):
+            self.assertNotIn(private, request.headers)
+
+    async def test_a_page_cannot_name_the_file_itself(self):
+        # Neither with another challenge than the server's, nor for a server it does not join.
+        url = self.named()
+        await self.start()
+        with patch.object(self.game, 'message', lambda challenge, *rest: GameServer.message(self.game, challenge + 1, *rest)):
+            await self.join()
+        self.assertEqual((await self.fetch(url))[0], 403)
+        self.assertEqual(self.requests, [])
+
+    async def test_origin_and_method(self):
+        url = self.named()
+        await self.start()
+        await self.join()
+        for headers in ({'Origin': 'https://other.test'},):
+            self.assertEqual((await self.fetch(url, **headers))[0], 403)
+        async with self.client.head(self.url + '/archive', params={'url': url}) as reply:
+            self.assertEqual(reply.status, 403)
+        async with ClientSession() as plain, plain.get(self.url + '/archive', params={'url': url}) as reply:
+            self.assertEqual(reply.status, 403)
+        async with self.client.options(self.url + '/archive', params={'url': url}) as reply:
+            self.assertEqual(reply.status, 204)
+        self.assertEqual(self.requests, [])
+
+    async def test_only_archives_pass(self):
+        url = self.named()
+        await self.start()
+        await self.join()
+        self.contents = b'<!doctype html>' + b' ' * 100
+        self.assertEqual(await self.fetch(url), (404, b''))
+        self.reply = lambda request: web.Response(body=gzip.compress(b'<html>'), headers={'Content-Encoding': 'gzip'})
+        self.assertEqual(await self.fetch(url), (404, b''))
+        data = b'PK\x03\x04' + b'a' * 90
+        self.reply = lambda request: web.Response(body=gzip.compress(data), headers={'Content-Encoding': 'gzip'})
+        self.assertEqual(await self.fetch(url), (200, data))
+
+    async def test_named_size_is_the_limit(self):
+        url = self.named(size=9000)
+        large = self.named('mymod/large.iwd', size=1000000)
+        await self.start()
+        await self.join()
+        self.assertEqual(await self.fetch(url), (404, b''))
+        self.contents *= 300
+        self.assertEqual(await self.fetch(large), (404, b''))
+
+        async def endless(request):
+            reply = web.StreamResponse()
+            await reply.prepare(request)
+            with suppress(ConnectionError):
+                await reply.write(b'PK\x03\x04' + b'x' * 100)
+                await asyncio.sleep(.1)
+                for _ in range(4000):
+                    await reply.write(b'x' * 1000)
+            return reply
+
+        self.reply = endless
+        received = 0
+        with self.assertRaises(relay.ClientError):
+            async with self.client.get(self.url + '/archive', params={'url': url}) as reply:
+                async for chunk in reply.content.iter_any():
+                    received += len(chunk)
+        self.assertLessEqual(received, 9000 + 9 + 1024)
+
+    async def test_resume(self):
+        url = self.named()
+        await self.start()
+        await self.join()
+        self.reply = lambda request: web.Response(status=206, body=b'tail', headers={
+            'ETag': '"one"', 'Content-Range': 'bytes 4-7/8', 'X-Seen': request.headers['Range']})
+        self.assertEqual(await self.fetch(url, **{'Range': 'bytes=4-', 'If-Range': '"one"'}), (206, b'tail'))
+        self.assertEqual(self.requests[0].headers['Range'], 'bytes=4-')
+        self.assertEqual((await self.fetch(url, Range='bytes=0-1,5-9'))[0], 400)
+
+    async def test_redirects_are_checked_again(self):
+        url = self.named()
+        await self.start()
+        await self.join()
+        for place in ('http://127.0.0.1:22/a.iwd', 'http://files.test/index.html', 'file:///etc/a.iwd', 'http://user@files.test/a.iwd'):
+            self.reply = lambda request, place=place: web.Response(status=302, headers={'Location': place})
+            self.assertEqual(await self.fetch(url), (502, b''), place)
+        self.assertEqual(set(self.opened), {(LOCAL, self.files.port)})
+        moved = str(self.files.make_url('/cdn/a.iwd?signed=1'))
+        self.reply = lambda request: (web.Response(body=self.contents) if request.path == '/cdn/a.iwd' else
+                                      web.Response(status=302, headers={'Location': moved}))
+        self.assertEqual(await self.fetch(url), (200, self.contents))
+
+    async def test_limits_of_one_person(self):
+        url = self.named()
+        with patch.object(relay, 'FILE_BURST', 2 * len(self.contents)), patch.object(relay, 'FILE_RATE', 1):
+            await self.start()
+            await self.join()
+            self.assertEqual([(await self.fetch(url))[0] for _ in range(3)], [200, 200, 429])
+
+    async def test_two_files_at_once(self):
+        url = self.named()
+        await self.start()
+        await self.join()
+        release = asyncio.Event()
+
+        async def slow(request):
+            await release.wait()
+            return web.Response(body=self.contents)
+
+        self.reply = slow
+        running = [asyncio.create_task(self.fetch(url)) for _ in range(2)]
+        await asyncio.sleep(.2)
+        self.assertEqual((await self.fetch(url))[0], 429)
+        release.set()
+        self.assertEqual([status for status, _ in await asyncio.gather(*running)], [200, 200])
+
+    async def test_guessing_addresses_is_slow(self):
+        self.named()
+        await self.start()
+        await self.join()
+        looked = []
+        with patch.object(relay.Joining, 'names', lambda *args: looked.append(args)):
+            for n in range(30):
+                self.assertEqual((await self.fetch(str(self.files.make_url('/%d/a.iwd' % n))))[0], 403)
+        self.assertLessEqual(len(looked), 12)
+
+    async def test_other_download_options_are_refused(self):
+        self.args.public_downloads = True
+        with self.assertRaisesRegex(ValueError, 'Use one of'):
+            await relay.run(self.args)
+
+    def test_file_sockets_stay_on_the_internet(self):
+        def ask(host, family=socket.AF_INET):
+            return self.socket_check((family, socket.SOCK_STREAM, 0, '', (host, 80)))
+
+        for host in ('127.0.0.1', '10.0.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '172.16.0.1', '224.0.0.1', '0.0.0.0'):
+            with self.assertRaises(OSError):
+                ask(host)
+        with self.assertRaises(OSError):
+            ask('2606:4700::1111', socket.AF_INET6)
+        with patch.object(relay, 'own_address', return_value=True), self.assertRaises(OSError):
+            ask('8.8.8.8')
+        with patch.object(relay, 'own_address', return_value=False):
+            ask('8.8.8.8').close()
+
+    socket_check = staticmethod(relay.server_file_socket)
+
+    def test_service_ports_are_refused(self):
+        for port, allowed in ((22, False), (25, False), (1023, False), (80, True), (443, True), (1024, True), (28080, True)):
+            url = 'http://files.test:%d/main/a.iwd' % port
+            if allowed:
+                relay.server_file_url(url)
+            else:
+                with self.assertRaises(ValueError):
+                    relay.server_file_url(url)
+
+
+# These run once, with the options they were written for.
+for name in [name for name in vars(ServerDownloads) if name.startswith('test_')]:
+    if name not in vars(NamedByServer):
+        setattr(NamedByServer, name, None)
+
+
+class Messages(unittest.TestCase):
+    def test_connection_requests(self):
+        info = game_messages.connect_info(relay.OOB + b'connect "\\Name\\Pat\\challenge\\-5\\empty\\"')
+        self.assertEqual(info, [(b'name', b'Pat'), (b'challenge', b'-5'), (b'empty', b'')])
+        self.assertEqual(game_messages.one_value(info, b'challenge'), b'-5')
+        for packet in (b'connect "\\a\\b"', relay.OOB + b'connect "a"', relay.OOB + b'connect "\\a\\b" "c"',
+                       relay.OOB + b'connect "\\a\\b\n\\c\\d"', relay.OOB + b'connect "\\a"'):
+            self.assertIsNone(game_messages.connect_info(packet))
+        twice = game_messages.connect_info(relay.OOB + b'connect "\\a\\1\\A\\2"')
+        self.assertIsNone(game_messages.one_value(twice, b'a'))
+        self.assertIsNone(game_messages.one_value(None, b'a'))
+
+    def test_damaged_messages(self):
+        good = GameServer().message(9, 'main/a.iwd', 'http://files.test/main/a.iwd', 100)
+        self.assertEqual(game_messages.web_download(good, 9, b'main/a.iwd'), ('http://files.test/main/a.iwd', 100))
+        fragment = good[:3] + bytes([good[3] | 0x80]) + good[4:]
+        for packet in (b'', good[:8], good[:-12], fragment, relay.OOB + good):
+            self.assertIsNone(game_messages.web_download(packet, 9, b'main/a.iwd'))
+        negative = GameServer().message(9, 'main/a.iwd', 'http://files.test/main/a.iwd', -1)
+        self.assertIsNone(game_messages.web_download(negative, 9, b'main/a.iwd'))
+
+    @unittest.skipUnless(shutil.which('cc'), 'Requires a C compiler')
+    def test_the_engine_agrees(self):
+        root = Path(__file__).resolve().parents[2]
+        weights = re.search(r'int msg_hData\[256\] = \{([^}]*)\}', (root / 'src/PC/qcommon/msg_mp.c').read_text())[1]
+        source = (root / 'src/PC/client_mp/cl_net_chan_mp.c').read_text()
+        start = source.index('void CL_Netchan_Decode(byte *data, int size)\n{')
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, 'weights.inc').write_text(weights)
+            Path(tmp, 'decode.inc').write_text(source[start:source.index('\n}\n', start) + 3])
+            program = str(Path(tmp, 'codes'))
+            subprocess.run(['cc', '-std=gnu11', '-w', '-DCOD2_X64=1', '-Isrc', '-Isrc/headers', '-I' + tmp,
+                            'tests/browser/message_codes.c', '-o', program], cwd=root, check=True)
+            printed = subprocess.run([program], capture_output=True, text=True, check=True).stdout.split('\n')
+            codes = [int(length) << 12 | int(bits) for length, bits in map(str.split, filter(None, printed))]
+            self.assertEqual(codes, game_messages.CODES)
+            text = bytes(range(256))
+            for challenge, sequence in ((-81234567, 6), (2147483647, 70000), (0, 1)):
+                sent = game_messages.disguise(text, challenge, sequence, b'download main/a.iwd')
+                read = subprocess.run([program, str(challenge), str(sequence), 'download main/a.iwd', sent.hex()],
+                                      capture_output=True, text=True, check=True).stdout
+                self.assertEqual(bytes.fromhex(read), text)
 
 
 if __name__ == '__main__':

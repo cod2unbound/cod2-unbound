@@ -184,12 +184,12 @@ test('only active matches contribute to a bounded, per-edition recent list', () 
   client.clientState(3, '192.0.2.1:1234');
   client.clientState(8, null);
   assert.deepEqual([...GameLaunch.readList('recent')], []);
-  for (let i=1; i<=12; ++i) client.clientState(8,'192.0.2.'+i+':28960');
+  for (let i=1; i<=32; ++i) client.clientState(8,'192.0.2.'+i+':28960');
   client.clientState(8,'192.0.2.6:28960');
   const recent = [...page().readList('recent')];
-  assert.equal(recent.length, 10);
+  assert.equal(recent.length, 30);
   assert.equal(recent[0], '192.0.2.6:28960');
-  assert.equal(recent[1], '192.0.2.12:28960');
+  assert.equal(recent[1], '192.0.2.32:28960');
   assert(!recent.includes('192.0.2.1:28960'));
 });
 
@@ -855,7 +855,7 @@ test('Save Log keeps only bounded, fixed startup events and waits for a click', 
   assert.equal(lines.at(-1), '23 ms  error - other');
 });
 
-test('invites accept one literal game endpoint and an optional validated player name', () => {
+test('invites accept one game server and an optional validated player name', () => {
   const api = tab().page();
   assert.equal(api.invitation('#servers'), null);
   const link = api.invitation('#join=192.0.2.1:28960&name=Lee%20Smith');
@@ -863,7 +863,10 @@ test('invites accept one literal game endpoint and an optional validated player 
   assert.equal(link.name,'Lee Smith');
   for (const suffix of ['&name=Bob%3Bquit','&join=192.0.2.1:28961','&relay=other','&name=x&name=y'])
     assert.throws(() => api.invitation('#join=192.0.2.1:28960'+suffix));
-  for (const target of ['example.invalid:28960','192.0.2.1:0','256.0.1.1:80','192.0.2.1:65536'])
+  for (const [target,address] of [['192.0.2.1','192.0.2.1:28960'],['Play.Example.com','play.example.com:28960'],
+    ['play.example.com:28961','play.example.com:28961']]) assert.equal(api.invitation('#join='+target).address,address);
+  for (const target of ['','192.0.2.1:0','256.0.1.1:80','192.0.2.1:65536','127.1','play.example.com;quit','a%20b','[::1]:28960',
+    'cod2x://connect+192.0.2.1','192.0.2.1:28960:1'])
     assert.throws(() => api.invitation('#join='+target));
 });
 

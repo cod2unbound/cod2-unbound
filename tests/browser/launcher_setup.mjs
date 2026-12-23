@@ -7,6 +7,7 @@ import {runInNewContext} from 'node:vm';
 const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
 const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.ts', root));
+const {browserCheck, measureRoom} = await import(new URL('launcher/src/lib/setup.ts', root));
 const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.ts', root));
 const {keyChecksum, normalizeKey, validKey, maskKey} = await import(new URL('launcher/src/lib/key.ts', root));
 
@@ -446,4 +447,31 @@ test('Home and the starting card retry each failed script once without restartin
   events.load();
   assert.equal(events.error, undefined);
   assert.match(launcher.textContent, /reload/);
+});
+
+test('the room for the game is called enough only after it was measured', async () => {
+  const page = (storage) => ({
+    document: {createElement: () => ({getContext: () => null}), body: {dataset: {}, requestPointerLock() {}}},
+    navigator: {storage},
+  });
+  const measured = async estimate => {
+    const env = page({getDirectory() {}, estimate});
+    const rows = browserCheck(env);
+    assert.equal(rows.at(-1).state, 'Not measured');
+    const after = await measureRoom(rows, env);
+    assert.deepEqual(after.slice(0, -1), rows.slice(0, -1));
+    return after.at(-1);
+  };
+  const large = await measured(async () => ({quota: 42.5e9, usage: 1e9}));
+  assert.deepEqual([large.ok, large.state], [true, 'Enough']);
+  assert.match(large.d, /this site about 41 GB\.$/);
+  const small = await measured(async () => ({quota: 5e9, usage: 3e9}));
+  assert.deepEqual([small.ok, small.state], [false, 'Too little']);
+  assert.match(small.d, /this site about 2\.00 GB\.$/);
+  assert.equal((await measured(async () => ({}))).state, 'Not measured');
+  assert.equal((await measured(async () => { throw Error('private'); })).state, 'Not measured');
+  const none = page({});
+  const rows = browserCheck(none);
+  assert.equal(rows.at(-1).state, 'Missing');
+  assert.equal(await measureRoom(rows, none), rows);
 });
