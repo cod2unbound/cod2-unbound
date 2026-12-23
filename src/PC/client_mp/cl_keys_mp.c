@@ -1545,7 +1545,12 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
         return;
 
     if (down && (key <= 0x7f || key == 0xc8) &&
+#if COD2_HOSTED
+        /* Host_RecordingKey has decided about the keys of a recording. */
+        !clc->demoplaying && (clc->state == CA_CINEMATIC || clc->state == CA_LOGO) &&
+#else
         (clc->demoplaying || clc->state == CA_CINEMATIC || clc->state == CA_LOGO) &&
+#endif
         !cl->keyCatchers) {
         /* A recording that is being controlled does not end with a stray key. */
         if (key != K_ESCAPE && CL_DemoBarUsed()) {
