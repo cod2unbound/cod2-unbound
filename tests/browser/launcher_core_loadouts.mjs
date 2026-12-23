@@ -8,6 +8,7 @@ const chainRules = await core('chains');
 const profileRules = await core('profile');
 const {ConfigProfileStore} = await core('profile-store');
 const names = await core('profile-names');
+const matches = await core('matches');
 
 // chains.json
 {
@@ -182,8 +183,9 @@ const names = await core('profile-names');
     }, expected, JSON.stringify(raw));
   });
   cases('extras', 'loadouts', row => assert.equal(names.profileIdentifier(row.input, existing), row.id), row => row.input);
+  cases('extras', 'duration', row => assert.equal(matches.matchDuration(row.seconds), row.result), row => row.seconds);
   leaveOut('extras', ['addresses'], 'run by launcher_core_address.mjs');
-  leaveOut('extras', ['artwork', 'cod2x', 'contrast', 'duration', 'input', 'library', 'preferences', 'session'],
+  leaveOut('extras', ['artwork', 'cod2x', 'contrast', 'input', 'library', 'preferences', 'session'],
     'saved servers, pictures, mouse setup and start of the desktop launchers: not part of these rules');
 
   check('an advanced bind is shown before it is saved, and settings are listed', async () => {

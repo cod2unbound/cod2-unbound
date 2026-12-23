@@ -18,3 +18,6 @@ export const cleanLine = (text: string): string => text.replaceAll(/[\u0000-\u00
 export const withoutColors = (text: string): string => text.replaceAll(/\^[0-9]/g, "")
 
 export const capitalized = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1)
+
+/** A text as a part of a pattern that means only itself. */
+export const patternOf = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
