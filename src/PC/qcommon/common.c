@@ -450,6 +450,19 @@ static void Com_SetErrorMessage(const char *errMsg)
 const void *com_errorCaller;
 #endif
 
+#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+/* Sys_Error puts this text into a box, so a message known only by its name in
+   the string tables is looked up first. Before they are loaded it stays as it is. */
+static const char *Com_FatalErrorText(void)
+{
+    extern const char *SEH_LocalizeTextMessage(const char *msg, const char *context, int flag);
+    const char *sentence = SEH_LocalizeTextMessage(com_errorMessage, "error message", 1);
+    return sentence && *sentence ? sentence : com_errorMessage;
+}
+#else
+#define Com_FatalErrorText() com_errorMessage
+#endif
+
 void Com_Error(errorParm_t code, const char *fmt, ...)
 {
 #if !COD2_APPLE_SDK || !defined(DEDICATED)
@@ -1862,7 +1875,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
 
     if ((unsigned int)(errorcode - 1) > 2) {
 
-        Sys_Error("%s", com_errorMessage);
+        Sys_Error("%s", Com_FatalErrorText());
     }
 
     updateScreenCalled = 0;
@@ -3160,7 +3173,11 @@ void Com_Init(char *commandLine)
 #if defined(COD2_X64)
     )
 #endif
+#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+    Sys_Error("Error during initialization:\n%s\n", Com_FatalErrorText());
+#else
     Sys_Error(va("Error during initialization:\n%s\n", com_errorMessage));
+#endif
 }
 
 char cl_cdkey[52] = { 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 };

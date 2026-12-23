@@ -41,6 +41,8 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   Library.
 - Something too big for the Recycle Bin stays where it is, and the launcher says
   so. Before, Windows offered to delete it for good.
+- When the game can't start or join, a box says why. Before, it closed without a
+  word, for example when you joined a server with no CD key stored.
 
 ## [0.5.2] - 2026-12-23
 
