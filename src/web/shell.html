@@ -302,6 +302,24 @@
       Module.importedConfig = null;
     }
 
+    // export-begin: app
+    // The launcher's record of this game: its log, how it ended, and a report when it crashed. The game never waits for
+    // it, and plays on without it.
+    function keepRecord() {
+      const early = [];
+      Module.gameWrote = line => { if (early.length < 5000) early.push(line); };
+      const mounted = new Promise(resolve => { Module.homeMounted = resolve; });
+      import(new URL('home-game-record.js', gameLaunch.home).href).then(() => {
+        const record = new CoD2GameRecord(gameLaunch.scope);
+        early.forEach(line => record.line(line));
+        Module.gameWrote = line => record.line(line);
+        Module.gameStopped = reason => record.stopped(reason, !!Module._cod2_set_local_identity);
+        Module.gameClosed = () => record.closed();
+        return mounted.then(() => record.open());
+      }).catch(() => { Module.gameWrote = null; });
+    }
+    // export-end
+
     let leavingFor;
     async function returnHome() {
       try {
@@ -310,6 +328,7 @@
             FS.syncfs(false, error => error ? reject(error) : resolve()));
         }
         finishConfigImport();
+        await Module.gameClosed?.();
         location.replace(leavingFor || gameLaunch.home);
       } catch {
         setMsg('Could not save your profile. Keep this tab open and try again.', true);
@@ -357,6 +376,7 @@
           clearTimeout(notice);
           await mountHome();
           resolve();
+          Module.homeMounted?.();
           // The browser releases this lock when it destroys the document.
           await new Promise(() => {});
         }).catch(error => {
@@ -517,6 +537,7 @@
       // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
       if (started && gameLaunch) {
         try { sessionStorage.setItem(gameLaunch.scope + 'stopped', '1'); } catch { /* Only the notice on Home is lost. */ }
+        Module.gameStopped?.(reason);
       }
       overlay.style.display = 'grid';
       showBar(false);
@@ -1621,8 +1642,8 @@
       onAbort: startupError,
       canvas: canvas,
       arguments: GAME_ARGS,
-      print: function (t) { console.log(t); },
-      printErr: function (t) { console.error(t); },
+      print: function (t) { console.log(t); Module.gameWrote?.(t); },
+      printErr: function (t) { console.error(t); Module.gameWrote?.(t); },
       onRuntimeInitialized: function () {
         const updateVisibility = () => {
           Module._Sys_WebSetPageHidden(document.hidden ? 1 : 0);
@@ -1685,6 +1706,9 @@
         verifiedFile('cod2.js', js), verifiedFile('cod2.wasm', wasm)
       ]);
       gameLaunch = GameLaunch.prepare();
+      // export-begin: app
+      if (gameLaunch) keepRecord();
+      // export-end
       // A second URL fetch for a pthread could straddle a site update.
       // All workers use the same verified script as the page.
       const source = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));

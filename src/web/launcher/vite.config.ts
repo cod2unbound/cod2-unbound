@@ -9,6 +9,7 @@ import { defineConfig } from "vite"
 // (game_launch.js and the others) are shared with the game page and stay separate files.
 // Include theme sizes and shadows when merging registry defaults with screen classes.
 // Keep the compiler and its full rule set out of the browser bundle.
+const page = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 const tables = "node_modules/.cache/launcher-tables.mjs"
 
 export default defineConfig({
@@ -34,8 +35,10 @@ export default defineConfig({
     modulePreload: false,
     reportCompressedSize: false,
     rolldownOptions: {
+      // The page, and what the game page loads from beside it to keep the last game's log.
+      input: { home: page("index.html"), "game-record": page("src/game-record.ts") },
       output: {
-        entryFileNames: "home.js",
+        entryFileNames: ({ name }) => (name === "home" ? "home.js" : `home-${name}.js`),
         chunkFileNames: "home-[name].js",
         assetFileNames: "home[extname]",
       },

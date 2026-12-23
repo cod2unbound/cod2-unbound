@@ -721,7 +721,7 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   let context, released = 0, threaded = true;
   const code = shell.slice(shell.indexOf('    function checkGraphics('),shell.indexOf('      const source = URL.createObjectURL('));
   const globals = {
-    crypto, GameLaunch:launch, currentBuild:async()=>true, engineRecord:'js.wasm',
+    crypto, GameLaunch:launch, keepRecord() {}, currentBuild:async()=>true, engineRecord:'js.wasm',
     verifiedFile:async name=>requests.push(name),
     crossOriginIsolated:false,
     document:{
@@ -817,7 +817,7 @@ test('a game that stops after it started leaves the flag Home reads, once, and a
     runInNewContext(code + '\nstartupError(new Error("Checksum mismatch"))', {
       inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
       document:{getElementById:() => ({hidden:true})}, showBar() {}, setMsg() {}, location:{},
-      started, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}, GameLaunch:{scope:'cod2:/stock/:'},
+      Module:{}, started, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}, GameLaunch:{scope:'cod2:/stock/:'},
       sessionStorage:{setItem:(k, v) => stored.set(k, v)},
     });
     // Home lives at the site root, the game page in an edition folder: the flag goes under Home's scope.
