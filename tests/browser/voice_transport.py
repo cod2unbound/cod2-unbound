@@ -3,6 +3,7 @@ import asyncio
 from contextlib import AsyncExitStack, suppress
 from pathlib import Path
 import signal
+import re
 import socket
 import struct
 import sys
@@ -23,6 +24,30 @@ VOICE = relay.OOB + b'v\0'
 FRAME = bytes(range(62))
 CLIENT = VOICE + struct.pack('<HB', 200, 10) + (bytes([len(FRAME)]) + FRAME) * 10
 SERVER = VOICE + bytes([40]) + b''.join(bytes([i, len(FRAME)]) + FRAME for i in range(40))
+
+
+def udp_socket():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setblocking(False)
+    sock.bind((LOCAL, 0))
+    return sock
+
+
+def free_port():
+    with udp_socket() as sock:
+        return sock.getsockname()[1]
+
+
+def engine_heartbeats():
+    """The two datagrams as the engine's own source builds them."""
+    source = (Path(__file__).resolve().parents[2] / 'src/PC/server_mp')
+    master = (source / 'sv_main_pc_mp.c').read_text()
+    form = re.search(r'va\("(heartbeat %s)\\n", hbname\)', master)[1]
+    own = re.search(r'va\("(heartbeat %s)\\n", name\)', (source / 'cod2x_server.c').read_text())[1]
+    assert form == own
+    alive = re.search(r'SV_MasterHeartbeat\("([^"]+)"\);', (source / 'sv_main_mp.c').read_text())[1]
+    ended = re.search(r'SV_MasterHeartbeat\("([^"]+)"\);', master)[1]
+    return [relay.OOB + (form % name).encode() + b'\n' for name in (alive, ended)]
 
 
 class LoopbackRelay(unittest.IsolatedAsyncioTestCase):
@@ -128,6 +153,7 @@ class ProxyRelay(LoopbackRelay):
 
     async def availability(self, address, forward, expected):
         self.args.browser_matches = address
+        self.args.match_ports = [free_port()]
         self.args.forward_authorization = forward
         await self.start_proxy()
         headers = {'X-Real-IP': '192.0.2.1'}
@@ -149,65 +175,213 @@ class ProxyRelay(LoopbackRelay):
     async def test_normal_directory_does_not_offer_rooms(self):
         await self.availability(None, True, 404)
 
-    def match_socket(self, path, *, origin=None, protocol=None):
-        protocol = protocol or ('cod2.host.v1' if path == 'match' else 'cod2.route.v1')
+    def match_socket(self, path, *, origin=None, protocol=None, person='192.0.2.1'):
+        protocol = protocol or ('cod2.host.v1' if path.startswith('match') else 'cod2.route.v1')
         return self.http.ws_connect('http://localhost/' + path, origin=origin or self.origin,
-                                    protocols=[protocol], headers={'X-Real-IP': '192.0.2.1'})
+                                    protocols=[protocol], headers={'X-Real-IP': person})
 
-    async def open_match(self, stack):
-        host = await stack.enter_async_context(self.match_socket('match'))
-        invitation = await asyncio.wait_for(host.receive_str(), 2)
-        self.assertRegex(invitation, r'^[0-9a-f]{32}$')
-        return host, invitation
+    async def start_matches(self, *, ports=8, authority=True, announce=()):
+        """Hosting on this machine only. The key server and the masters are sockets of this test."""
+        loop = asyncio.get_running_loop()
+        self.args.browser_matches = LOCAL
+        self.args.match_ports = [free_port() for _ in range(ports)]
+        self.args.announce = announce
+        self.authority = udp_socket()
+        self.addCleanup(self.authority.close)
+        if authority:
+            self.args.forward_authorization = True
+        service = patch.object(relay, 'HOST_AUTHORITY', self.authority.getsockname())
+        service.start()
+        self.addCleanup(service.stop)
+        await self.start_proxy()
+        self.loop = loop
+
+    async def open_match(self, stack, options='', **person):
+        host = await stack.enter_async_context(self.match_socket('match' + options, **person))
+        reply = await host.receive_json(timeout=2)
+        self.assertRegex(reply['invite'], r'^[0-9a-f]{32}$')
+        ip, port = reply['address'].split(':')
+        self.assertEqual(ip, LOCAL)
+        self.assertIn(int(port), self.args.match_ports)
+        return host, reply['invite'], (ip, int(port))
 
     async def join_match(self, stack, invitation):
         guest = await stack.enter_async_context(self.match_socket('join'))
         await guest.send_str(invitation)
         return guest
 
-    async def test_host_authorization_keeps_the_normal_service_separate_from_guests(self):
-        self.args.browser_matches = '198.51.100.1'
-        self.args.forward_authorization = True
-        server = socket.inet_aton(self.args.browser_matches) + struct.pack('!H', 28960)
-        service = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
-        query = relay.OOB + b'getchallenge'
-        request = relay.OOB + b'getIpAuthorize -123 198.51.100.1 "" 0'
-        reply = relay.OOB + b'ipAuthorize -123 error test-only'
-        loop = asyncio.get_running_loop()
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
-            receiver.setblocking(False)
-            receiver.bind((LOCAL, 0))
-            with patch.object(relay, 'HOST_AUTHORITY', receiver.getsockname()):
-                await self.start_proxy()
-                async with AsyncExitStack() as stack:
-                    host, invitation = await self.open_match(stack)
-                    guest = await self.join_match(stack, invitation)
-                    self.assertEqual(await guest.receive_str(timeout=2), '198.51.100.1:28960')
-                    await guest.send_bytes(server + query)
-                    frame = await host.receive_bytes(timeout=2)
-                    self.assertEqual(frame[6:], query)
-                    await host.send_bytes(service + relay.OOB + b'getinfo test')
-                    await host.send_bytes(service + request.replace(b'100.1', b'100.2'))
-                    await host.send_bytes(service + request)
-                    packet, source = await asyncio.wait_for(loop.sock_recvfrom(receiver, 512), 2)
-                    self.assertEqual(packet, request)
-                    await loop.sock_sendto(receiver, relay.OOB + b'not a service reply', source)
-                    await loop.sock_sendto(receiver, reply, source)
-                    self.assertEqual(await host.receive_bytes(timeout=2), service + reply)
-                    await host.send_bytes(frame[:6] + b'still open')
-                    self.assertEqual(await guest.receive_bytes(timeout=2), server + b'still open')
+    async def receive(self, sock):
+        return await asyncio.wait_for(self.loop.sock_recvfrom(sock, 65535), 2)
 
-    async def test_discovery_only_room_does_not_begin_admission(self):
-        self.args.browser_matches = '198.51.100.1'
-        await self.start_proxy()
-        server = socket.inet_aton(self.args.browser_matches) + struct.pack('!H', 28960)
+    async def become_player(self, host, sock, match):
+        """The game's own steps: ask, get the number, repeat it."""
+        await self.loop.sock_sendto(sock, relay.OOB + b'getchallenge', match)
+        frame = await host.receive_bytes(timeout=2)
+        self.assertEqual(frame[6:], relay.OOB + b'getchallenge')
+        await host.send_bytes(frame[:6] + relay.OOB + b'challengeResponse -77')
+        self.assertEqual((await self.receive(sock))[0], relay.OOB + b'challengeResponse -77')
+        await self.loop.sock_sendto(sock, relay.OOB + b'connect "\\name\\a\\challenge\\-77\\qport\\1"', match)
+        self.assertTrue((await host.receive_bytes(timeout=2))[6:].startswith(relay.OOB + b'connect'))
+        return frame[:6]
+
+    async def test_a_native_player_joins_by_address_and_keeps_that_address(self):
+        await self.start_matches()
         async with AsyncExitStack() as stack:
-            host, invitation = await self.open_match(stack)
+            host, _, match = await self.open_match(stack)
+            with udp_socket() as player, udp_socket() as other:
+                address = await self.become_player(host, player, match)
+                self.assertEqual(address, relay.BrowserMatch.header(player.getsockname()))
+                for payload in (b'\1\0\0\0update', CLIENT, bytes(2048)):
+                    await self.loop.sock_sendto(player, payload, match)
+                    self.assertEqual(await host.receive_bytes(timeout=2), address + payload)
+                for payload in (b'snapshot', SERVER, bytes(2048)):
+                    await host.send_bytes(address + payload)
+                    data, sender = await self.receive(player)
+                    self.assertEqual((data, sender), (payload, match))
+                # A game packet from somebody who never joined stays outside.
+                await self.loop.sock_sendto(other, b'\1\0\0\0update', match)
+                await self.loop.sock_sendto(other, relay.OOB + b'getinfo x', match)
+                self.assertEqual((await host.receive_bytes(timeout=2))[6:], relay.OOB + b'getinfo x')
+
+    async def test_anybody_may_ask_and_nobody_may_administer(self):
+        await self.start_matches()
+        async with AsyncExitStack() as stack:
+            host, _, match = await self.open_match(stack)
+            with udp_socket() as visitor, udp_socket() as player:
+                address = await self.become_player(host, player, match)
+                refused = [b'rcon password status', b'RCON password status', b' rcon password', b'"rcon" password',
+                           b'ipAuthorize 1 accept', b'getIpResponse 192.0.2.1', b'updateResponse x', b'pb_test',
+                           b'disconnect', b'heartbeat x']
+                for sock in (visitor, player):
+                    for command in refused:
+                        await self.loop.sock_sendto(sock, relay.OOB + command, match)
+                await self.loop.sock_sendto(visitor, relay.OOB + b'getstatus check', match)
+                frame = await host.receive_bytes(timeout=2)
+                self.assertEqual(frame[6:], relay.OOB + b'getstatus check')
+                await self.loop.sock_sendto(player, relay.OOB + b'getstatus', match)
+                self.assertEqual(await host.receive_bytes(timeout=2), address + relay.OOB + b'getstatus')
+                roster = relay.OOB + b'statusResponse\n\\challenge\\check\n' + b'0 50 "player"\n' * 200
+                self.assertGreater(len(roster), 2048)
+                await host.send_bytes(frame[:6] + roster)
+                self.assertEqual((await self.receive(visitor))[0], roster)
+
+    async def test_a_host_reaches_only_who_wrote_to_its_own_match(self):
+        await self.start_matches()
+        async with AsyncExitStack() as stack:
+            host, _, match = await self.open_match(stack)
+            other, _, elsewhere = await self.open_match(stack)
+            self.assertNotEqual(match, elsewhere)
+            with udp_socket() as player, udp_socket() as bystander:
+                address = await self.become_player(host, player, match)
+                await other.send_bytes(address + b'from the wrong match')
+                await host.send_bytes(relay.BrowserMatch.header(bystander.getsockname()) + b'unasked')
+                await host.send_bytes(b'wrong!' + b'nowhere')
+                await host.send_bytes(address + b'x' * 2049)
+                await host.send_bytes(address + b'live')
+                self.assertEqual(await self.receive(player), (b'live', match))
+                with self.assertRaises(BlockingIOError):
+                    bystander.recvfrom(100)
+
+    async def test_the_key_check_covers_every_address_on_the_port_and_no_other(self):
+        await self.start_matches()
+        service = relay.HOST_AUTH_ADDRESS
+        request = relay.OOB + b'getIpAuthorize -123 127.0.0.1 "" 0'
+        reply = relay.OOB + b'ipAuthorize -123 accept test-only'
+        async with AsyncExitStack() as stack:
+            host, _, match = await self.open_match(stack)
+            with udp_socket() as player:
+                await self.loop.sock_sendto(player, relay.OOB + b'getchallenge', match)
+                await host.receive_bytes(timeout=2)
+                await host.send_bytes(service + relay.OOB + b'getinfo test')
+                await host.send_bytes(service + request.replace(b'127.0.0.1', b'127.0.0.9'))
+                await host.send_bytes(service + request)
+                self.assertEqual(await self.receive(self.authority), (request, match))
+                await self.loop.sock_sendto(self.authority, reply.replace(b'-123', b'-124'), match)
+                await self.loop.sock_sendto(self.authority, relay.OOB + b'getinfo x', match)
+                # Only the key server's own address can answer.
+                await self.loop.sock_sendto(player, reply, match)
+                await self.loop.sock_sendto(self.authority, reply, match)
+                self.assertEqual(await host.receive_bytes(timeout=2), service + reply)
+
+    async def test_nobody_can_join_without_the_key_check(self):
+        await self.start_matches(authority=False)
+        async with AsyncExitStack() as stack:
+            host, _, match = await self.open_match(stack)
+            with udp_socket() as visitor:
+                for command in (b'getchallenge', b'connect test-only', b'getinfo check'):
+                    await self.loop.sock_sendto(visitor, relay.OOB + command, match)
+                self.assertEqual((await host.receive_bytes(timeout=2))[6:], relay.OOB + b'getinfo check')
+
+    async def test_a_browser_friend_joins_by_invitation_and_a_browser_player_by_address(self):
+        await self.start_matches()
+        async with AsyncExitStack() as stack:
+            host, invitation, match = await self.open_match(stack)
+            server = relay.BrowserMatch.header(match)
             guest = await self.join_match(stack, invitation)
-            await guest.receive_str(timeout=2)
-            for cmd in (b'getchallenge', b'connect test-only', b'getinfo check'):
-                await guest.send_bytes(server + relay.OOB + cmd)
-            self.assertEqual((await host.receive_bytes(timeout=2))[6:], relay.OOB + b'getinfo check')
+            self.assertEqual(await guest.receive_str(timeout=2), '%s:%d' % match)
+            visitor = await stack.enter_async_context(self.connect('192.0.2.9'))
+            for player in (guest, visitor):
+                await player.send_bytes(b'wrong!' + relay.OOB + b'getinfo no')
+                await player.send_bytes(server + relay.OOB + b'getinfo yes')
+                frame = await host.receive_bytes(timeout=2)
+                self.assertEqual(frame[6:], relay.OOB + b'getinfo yes')
+                await host.send_bytes(frame[:6] + relay.OOB + b'infoResponse')
+                self.assertEqual(await player.receive_bytes(timeout=2), server + relay.OOB + b'infoResponse')
+            async def check():
+                async with self.http.get('http://localhost/servers', params={'check': '%s:%d' % match},
+                                         headers={'Origin': self.origin}) as reply:
+                    return (await reply.json())['result']
+            self.assertEqual(await check(), 'listed')
+            await host.close()
+            self.assertEqual((await guest.receive(timeout=2)).type, relay.WSMsgType.CLOSE)
+            self.assertNotEqual(await check(), 'listed')
+            self.assertFalse(visitor.closed)
+
+    async def test_a_public_match_reports_like_the_game(self):
+        with udp_socket() as original, udp_socket() as own:
+            masters = [('stock', original.getsockname()), ('cod2x', original.getsockname()), ('cod2x', own.getsockname())]
+            heartbeat, flatline = engine_heartbeats()
+            with patch.object(relay, 'HEARTBEAT_INTERVAL', .2), patch.object(relay, 'FAREWELLS', ()):
+                await self.start_matches(announce=masters)
+                for edition, told in (('stock', [original]), ('cod2x', [original, own])):
+                    async with AsyncExitStack() as stack:
+                        host, _, match = await self.open_match(stack, f'?edition={edition}&listed=1')
+                        for master in told:
+                            self.assertEqual(await self.receive(master), (heartbeat, match))
+                            frame = await host.receive_bytes(timeout=2)
+                            self.assertEqual(frame, relay.BrowserMatch.header(master.getsockname()) + relay.OOB + b'getstatus')
+                            status = relay.OOB + b'statusResponse\n\\sv_hostname\\x\n'
+                            await host.send_bytes(frame[:6] + status)
+                            self.assertEqual(await self.receive(master), (status, match))
+                        for master in told:
+                            self.assertEqual(await self.receive(master), (heartbeat, match))
+                        await host.close()
+                        for master in told:
+                            last = heartbeat
+                            while last == heartbeat:
+                                last, sender = await self.receive(master)
+                            self.assertEqual((last, sender), (flatline, match))
+                    if edition == 'stock':
+                        with self.assertRaises(BlockingIOError):
+                            own.recvfrom(100)
+
+    async def test_an_unlisted_match_is_never_reported(self):
+        with udp_socket() as master:
+            await self.start_matches(announce=[('stock', master.getsockname())])
+            async with self.http.head('http://localhost/match', headers={'X-Real-IP': '192.0.2.1'}) as reply:
+                self.assertEqual(reply.headers['X-CoD2-Listing'], 'stock')
+            async with AsyncExitStack() as stack:
+                for options, listed in (('', False), ('?listed=0', False), ('?edition=cod2x&listed=1', False)):
+                    host = await stack.enter_async_context(self.match_socket('match' + options, person='192.0.2.%d' % (len(options) + 1)))
+                    self.assertEqual((await host.receive_json(timeout=2))['listed'], listed)
+                    await host.close()
+                await asyncio.sleep(.1)
+                with self.assertRaises(BlockingIOError):
+                    master.recvfrom(100)
+            for options in ('?edition=other', '?listed=yes'):
+                with self.assertRaises(WSServerHandshakeError) as refused:
+                    await self.match_socket('match' + options)
+                self.assertEqual(refused.exception.status, 400)
 
     async def test_match_disabled_by_default(self):
         await self.start_proxy()
@@ -216,9 +390,13 @@ class ProxyRelay(LoopbackRelay):
                 await self.match_socket(path)
             self.assertEqual(refused.exception.status, 404)
 
+    async def test_hosting_needs_ports(self):
+        self.args.browser_matches = LOCAL
+        with self.assertRaisesRegex(ValueError, 'match-ports'):
+            await asyncio.wait_for(relay.run(self.args), 2)
+
     async def test_match_controls_and_shared_limits(self):
-        self.args.browser_matches = '198.51.100.1'
-        await self.start_proxy()
+        await self.start_matches()
         for path in ('match', 'join'):
             with self.assertRaises(WSServerHandshakeError) as refused:
                 await self.match_socket(path, origin='https://other.example.org')
@@ -232,55 +410,49 @@ class ProxyRelay(LoopbackRelay):
                     await self.match_socket(path)
                 self.assertEqual(refused.exception.status, 429)
 
-    async def test_match_directed_packets_and_teardown(self):
-        self.args.browser_matches = '198.51.100.1'
-        await self.start_proxy()
-        server = socket.inet_aton(self.args.browser_matches) + struct.pack('!H', 28960)
-        query = relay.OOB + b'getinfo test'
-        async with AsyncExitStack() as stack:
-            host, invitation = await self.open_match(stack)
-            other, different = await self.open_match(stack)
-            self.assertNotEqual(invitation, different)
-            peers = []
-            for payload in (query, CLIENT, bytes(2048)):
-                guest = await self.join_match(stack, invitation)
-                self.assertEqual(await asyncio.wait_for(guest.receive_str(), 2), '198.51.100.1:28960')
-                await guest.send_bytes(b'wrong!' + query)
-                await guest.send_bytes(server + relay.OOB + b'unknown')
-                await guest.send_bytes(server + payload)
-                frame = await asyncio.wait_for(host.receive_bytes(), 2)
-                self.assertEqual(frame[6:], payload)
-                peers.append((guest, frame[:6]))
-            self.assertNotEqual(peers[0][1], peers[1][1])
-            for i, (guest, address) in enumerate(peers):
-                await other.send_bytes(address + b'other room')
-                await host.send_bytes(b'wrong!' + b'unknown guest')
-                await host.send_bytes(address + b'x' * 2049)
-                reply = SERVER if i else relay.OOB + b'infoResponse'
-                await host.send_bytes(address + reply)
-                self.assertEqual(await asyncio.wait_for(guest.receive_bytes(), 2), server + reply)
-            await peers[0][0].close()
-            later = await self.join_match(stack, invitation)
-            self.assertEqual(await asyncio.wait_for(later.receive_str(), 2), '198.51.100.1:28960')
-            await later.send_bytes(server + query)
-            frame = await asyncio.wait_for(host.receive_bytes(), 2)
-            self.assertNotIn(frame[:6], [address for _, address in peers])
-            await host.send_bytes(peers[0][1] + b'stale')
-            await host.send_bytes(frame[:6] + b'live')
-            self.assertEqual(await asyncio.wait_for(later.receive_bytes(), 2), server + b'live')
-            await host.close()
-            for guest in (peers[1][0], peers[2][0], later, await self.join_match(stack, invitation)):
-                self.assertEqual((await asyncio.wait_for(guest.receive(), 2)).type, relay.WSMsgType.CLOSE)
-            self.assertFalse(other.closed)
+    async def test_one_person_cannot_take_every_port(self):
+        with patch.object(relay, 'FAREWELLS', ()):
+            await self.start_matches(ports=3)
+            async with AsyncExitStack() as stack:
+                first, _, used = await self.open_match(stack, person='2001:db8:0:1::1')
+                await self.open_match(stack, person='2001:db8:0:1::2')
+                third = await stack.enter_async_context(self.match_socket('match', person='2001:db8:0:1::3'))
+                self.assertEqual((await third.receive(timeout=2)).data, 1008)
+                _, _, last = await self.open_match(stack, person='192.0.2.8')
+                late = await stack.enter_async_context(self.match_socket('match', person='192.0.2.9'))
+                self.assertEqual((await late.receive(timeout=2)).data, 1013)
+                await first.close()
+                await asyncio.sleep(.05)
+                _, _, again = await self.open_match(stack, person='192.0.2.9')
+                self.assertEqual(again, used)
+                self.assertNotEqual(again, last)
+
+    async def test_players_learn_that_the_host_left(self):
+        with patch.object(relay, 'FAREWELLS', (.05, .05)):
+            await self.start_matches(ports=1)
+            async with AsyncExitStack() as stack:
+                host, _, match = await self.open_match(stack)
+                with udp_socket() as player, udp_socket() as visitor:
+                    await self.become_player(host, player, match)
+                    await self.loop.sock_sendto(visitor, relay.OOB + b'getinfo x', match)
+                    await host.receive_bytes(timeout=2)
+                    host._response.connection.transport.abort()
+                    for _ in range(2):
+                        self.assertEqual(await self.receive(player), (relay.OOB + b'disconnect', match))
+                    with self.assertRaises(BlockingIOError):
+                        visitor.recvfrom(100)
+                await asyncio.sleep(.05)
+                # The port is free again, and nobody of the old match is known on it.
+                _, _, again = await self.open_match(stack)
+                self.assertEqual(again, match)
 
     async def test_guests_learn_why_the_match_closed(self):
-        self.args.browser_matches = '198.51.100.1'
-        await self.start_proxy()
+        await self.start_matches()
         # The page closes with 1000 for Stop Sharing and 4001 when the match ends.
         # A closed tab, a lost connection or any other code reads as a host that left.
         for sent, expected in ((1000, 1000), (4001, 4001), (3999, 1001), (None, 1001)):
             async with AsyncExitStack() as stack:
-                host, invitation = await self.open_match(stack)
+                host, invitation, _ = await self.open_match(stack)
                 guest = await self.join_match(stack, invitation)
                 await guest.receive_str(timeout=2)
                 if sent is None:
@@ -293,10 +465,9 @@ class ProxyRelay(LoopbackRelay):
                 self.assertEqual((await late.receive(timeout=2)).data, 1008)
 
     async def test_a_full_match_does_not_read_as_a_dead_link(self):
-        self.args.browser_matches = '198.51.100.1'
-        await self.start_proxy()
+        await self.start_matches()
         async with AsyncExitStack() as stack:
-            _, invitation = await self.open_match(stack)
+            _, invitation, _ = await self.open_match(stack)
             with patch.object(relay, 'MATCH_GUESTS', 1):
                 guest = await self.join_match(stack, invitation)
                 await guest.receive_str(timeout=2)
@@ -500,6 +671,123 @@ class VoiceRelay(LoopbackRelay):
 
     async def test_fixed_game(self):
         await self.exchange('/game', 'cod2.game.v1', b'')
+
+
+class MatchLimits(unittest.IsolatedAsyncioTestCase):
+    """What one address, a crowd and a dishonest host page can do to a match."""
+    HOME = '198.51.100.1'
+    INFO = relay.OOB + b'getinfo x'
+
+    def setUp(self):
+        self.sent = []
+        self.match = relay.BrowserMatch(None, self.HOME)
+        self.match.authority = ('192.0.2.200', 20700)
+        self.match.transport = SimpleNamespace(sendto=lambda data, address: self.sent.append((data, address)))
+
+    def player(self, address, now=0):
+        self.assertTrue(self.match.accepts(relay.OOB + b'getchallenge', address, now))
+        self.assertTrue(self.match.reply(relay.OOB + b'challengeResponse 5', address, now))
+        self.assertTrue(self.match.accepts(relay.OOB + b'connect "\\challenge\\5"', address, now))
+        self.assertTrue(self.match.peers[address].player)
+
+    def test_only_public_addresses_and_this_machine_take_part(self):
+        for ip in ('10.0.0.1', '192.168.1.5', '172.16.0.1', '127.0.0.1', '169.254.1.1', '100.64.0.1',
+                   '224.0.0.1', '255.255.255.255', '0.0.0.0', '198.51.100.2'):
+            self.assertFalse(self.match.accepts(self.INFO, (ip, 28960), 0), ip)
+        self.assertFalse(self.match.accepts(self.INFO, ('8.8.8.8', 0), 0))
+        for ip in ('8.8.8.8', self.HOME):
+            self.assertTrue(self.match.accepts(self.INFO, (ip, 28960), 0), ip)
+
+    def test_a_forged_question_brings_one_answer_and_no_stream(self):
+        victim = '8.8.8.8', 28960
+        self.assertTrue(self.match.accepts(relay.OOB + b'getstatus x', victim, 0))
+        reply = relay.OOB + b'infoResponse\n' + bytes(1500)
+        self.assertEqual([self.match.reply(reply, victim, 0) for _ in range(3)], [True, False, False])
+        # A steady stream of forged questions stays a trickle.
+        total = 0
+        for tick in range(1000):
+            now = tick / 100
+            if self.match.accepts(self.INFO, victim, now) and self.match.reply(reply, victim, now):
+                total += len(reply)
+        self.assertLess(total, 10240 + 2048 * 10)
+        # Game packets need somebody who joined.
+        self.assertFalse(self.match.reply(b'snapshot', victim, 100))
+
+    def test_many_forged_addresses_share_one_allowance(self):
+        reply, total = relay.OOB + bytes(2000), 0
+        for n in range(5000):
+            address, now = ('8.8.%d.%d' % (n // 256, n % 256), 28960), n / 1000
+            if self.match.accepts(self.INFO, address, now) and self.match.reply(reply, address, now):
+                total += len(reply)
+        self.assertLessEqual(total, 64 * 1024 * 6)
+        self.assertLessEqual(len(self.match.peers), relay.MATCH_PEERS)
+        self.assertLessEqual(len(self.match.visitors), 4 * relay.MATCH_PEERS)
+
+    def test_only_the_number_that_was_sent_makes_a_player(self):
+        address = '8.8.8.8', 1000
+        connect = relay.OOB + b'connect "\\challenge\\%s\\name\\x"'
+        self.assertTrue(self.match.accepts(connect % b'5', address, 0))
+        self.assertFalse(self.match.peers[address].player)
+        self.match.reply(relay.OOB + b'challengeResponse 5', address, 0)
+        for wrong in (b'6', b'55', b'-5', b''):
+            self.match.accepts(connect % wrong, address, 1)
+            self.assertFalse(self.match.peers[address].player)
+        self.assertFalse(self.match.accepts(b'\1\0\0\0x', address, 2))
+        # Another port of the same address proved nothing.
+        self.match.accepts(connect % b'5', ('8.8.8.8', 1001), 2)
+        self.assertFalse(self.match.peers['8.8.8.8', 1001].player)
+        self.match.accepts(connect % b'5', address, 3)
+        self.assertTrue(self.match.accepts(b'\1\0\0\0x', address, 3))
+
+    def test_key_checks_name_somebody_present_and_stay_rare(self):
+        request = relay.OOB + b'getIpAuthorize %d 8.8.8.8 "mods/x" 0 PB "abc"'
+        self.match.authorize(request % 1, 0)
+        self.assertEqual(self.sent, [])
+        self.match.accepts(relay.OOB + b'getchallenge', ('8.8.8.8', 5), 0)
+        for n in range(60):
+            self.match.authorize(request % n, 0)
+        self.assertEqual(len(self.sent), 20)
+        self.assertEqual({address for _, address in self.sent}, {self.match.authority})
+        self.sent.clear()
+        self.match.authorize(request % 99, relay.VISITOR_LIFETIME + 1)
+        self.assertEqual(self.sent, [])
+
+    def test_a_crowd_never_displaces_players(self):
+        players = [('9.9.9.%d' % n, 28960) for n in range(1, 65)]
+        for n, address in enumerate(players):
+            self.player(address, n)
+        for n in range(3000):
+            self.match.accepts(self.INFO, ('8.8.%d.%d' % (n // 256, n % 256), 28960), 64 + n / 100)
+        self.assertEqual(len(self.match.peers), relay.MATCH_PEERS)
+        for address in players:
+            self.assertTrue(self.match.accepts(b'\1\0\0\0x', address, 95))
+
+    def test_player_traffic_has_a_ceiling_each_and_together(self):
+        players = [('9.9.9.%d' % n, 28960) for n in range(1, 21)]
+        for address in players:
+            self.player(address)
+        self.sent.clear()
+        for _ in range(400):
+            self.match.reply(bytes(1400), players[0], 0)
+        self.assertLessEqual(sum(len(data) for data, _ in self.sent), 256 * 1024)
+        for address in players:
+            for _ in range(400):
+                self.match.reply(bytes(1400), address, 0)
+        self.assertLessEqual(sum(len(data) for data, _ in self.sent), 2 * 1024 * 1024)
+        # A normal match, twenty updates a second at the game's highest rate, fits.
+        self.sent.clear()
+        for tick in range(1, 21):
+            for address in players:
+                self.assertTrue(self.match.reply(bytes(1250), address, 10 + tick / 20))
+
+    def test_silence_ends_what_an_address_may_receive(self):
+        visitor, player = ('8.8.8.8', 1), ('9.9.9.9', 1)
+        self.match.accepts(self.INFO, visitor, 0)
+        self.player(player)
+        self.assertFalse(self.match.reply(relay.OOB + b'infoResponse', visitor, relay.VISITOR_LIFETIME + 1))
+        # The game itself waits 240 seconds for a player who loads slowly.
+        self.assertTrue(self.match.reply(b'snapshot', player, 240))
+        self.assertFalse(self.match.reply(b'snapshot', player, relay.PLAYER_LIFETIME + 1))
 
 
 class GameBudget(unittest.TestCase):

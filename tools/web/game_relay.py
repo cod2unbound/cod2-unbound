@@ -9,6 +9,7 @@ import signal
 import socket
 import struct
 import uuid
+from collections import deque
 from contextlib import closing, contextmanager, nullcontext, suppress
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -16,7 +17,7 @@ from urllib.parse import quote, unquote, urlsplit
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSMsgType, web
 from yarl import URL
 
-from server_directory import OOB, ServerDirectory
+from server_directory import OOB, ServerDirectory, ipv4
 
 
 def endpoint(value):
@@ -24,6 +25,20 @@ def endpoint(value):
     if not sep or not host or not port.isdecimal() or not 1 <= int(port) <= 65535:
         raise argparse.ArgumentTypeError('Expected an IPv4 hostname or address followed by :port')
     return host, int(port)
+
+
+def port_range(value):
+    first, sep, last = value.partition('-')
+    if not first.isdecimal() or not last.isdecimal() or not 1024 <= int(first) <= int(last) <= 65535:
+        raise argparse.ArgumentTypeError('Expected FIRST-LAST with ports from 1024 to 65535')
+    return range(int(first), int(last) + 1)
+
+
+def announcement(value):
+    edition, sep, master = value.partition('=')
+    if edition not in ('stock', 'cod2x'):
+        raise argparse.ArgumentTypeError('Expected stock=HOST:PORT or cod2x=HOST:PORT')
+    return edition, endpoint(master)
 
 
 VOICE = OOB + b'v\0'
@@ -286,193 +301,399 @@ def remember_status(data, pending, address, now):
 
 
 HOST_AUTHORITY = ('cod2master.activision.com', 20700)
+HOST_AUTH_ADDRESS = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
 # Close codes a guest can tell apart. The host's page closes with 1000 when it
 # stops sharing and 4001 when its match ends. Anything else means it went away.
 MATCH_ENDINGS = (1000, 4001)
 MATCH_GUESTS = 64
-HOST_AUTH_ADDRESS = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
+# Two matches cover one that is ending while the next opens, or two tabs.
+MATCHES_PER_HOST = 2
+MATCH_PEERS = 256
+# A visitor who only asked something is forgotten after a minute. A player is
+# kept for longer than the game's own timeout, which is 240 seconds.
+VISITOR_LIFETIME = 60
+PLAYER_LIFETIME = 300
+HEARTBEAT_INTERVAL = 180
+STATUS_INTERVAL = 600
+# The game leaves on a disconnect notice only after three seconds of silence.
+FAREWELLS = (3.2, 1, 1)
 
 
-class HostAuthority(asyncio.DatagramProtocol):
-    def __init__(self, queue):
-        self.queue = queue
+class Allowance:
+    """A steady rate with a burst. Nothing accumulates beyond the burst."""
 
-    def datagram_received(self, data, peer):
-        if 0 < len(data) <= 2048:
-            with suppress(asyncio.QueueFull):
-                self.queue.put_nowait(data)
+    def __init__(self, rate, burst):
+        self.rate = rate
+        self.burst = self.left = burst
+        self.updated = None
+
+    def take(self, amount, now):
+        if self.updated is not None:
+            self.left = min(self.burst, self.left + (now - self.updated) * self.rate)
+        self.updated = now
+        if amount > self.left:
+            return False
+        self.left -= amount
+        return True
 
 
-class BrowserMatch:
-    """One host, with private addressed frames that never enter the UDP directory."""
+class MatchPeer:
+    """One address that wrote to the match. A player is one that proved it receives there."""
 
-    def __init__(self, host, relay_ip):
+    def __init__(self):
+        self.seen = 0
+        self.player = False
+        self.challenge = None
+        self.budget = GamePacketBudget()
+        self.sending = Allowance(256 * 1024, 256 * 1024)
+        self.next_authorization = 0
+
+
+class MatchVisitor:
+    """What may come from and go to one IP address before it proved anything."""
+
+    def __init__(self):
+        self.asking = Allowance(10, 20)
+        self.replying = Allowance(2048, 10240)
+        self.owed = 0
+
+
+class BrowserMatch(asyncio.DatagramProtocol):
+    """One browser host behind its own public UDP port.
+
+    Players keep their real addresses towards the game. The host page is not
+    trusted either. It can only answer addresses that wrote to this port.
+    """
+
+    def __init__(self, host, ip):
         self.host = host
-        self.ip = relay_ip
-        self.server = relay_ip + struct.pack('!H', 28960)
-        self.port = 28961
-        self.guests = {}
-        self.pending_status = {}
+        self.ip = ip
+        self.address = None
+        self.transport = None
         self.authority = None
+        self.guests = set()
+        self.peers = {}
+        self.visitors = {}
+        self.pending_status = {}
         self.pending = {}
-        self.next_request = 0
-        self.service_queue = asyncio.Queue(maxsize=32)
+        self.incoming = asyncio.Queue(maxsize=512)
+        # Together, strangers cannot use up the host's connection or make
+        # this port worth abusing. Players are counted separately.
+        self.asking = Allowance(100, 100)
+        self.replying = Allowance(64 * 1024, 64 * 1024)
+        self.sending = Allowance(2 * 1024 * 1024, 2 * 1024 * 1024)
+        self.authorizing = Allowance(10, 20)
+        self.ended = False
 
-    def authorize(self, data):
-        if not self.authority or not self.guests or len(data) > 256:
-            return
-        request = re.fullmatch(OOB + br'getIpAuthorize (-?[0-9]{1,10}) ([0-9.]+) "[^"\x00-\x1f]*" [01](?: PB "[A-Za-z0-9]*")?[\r\n]*', data)
-        if not request or request[2] != socket.inet_ntoa(self.ip).encode('ascii'):
-            return
+    def connection_made(self, transport):
+        self.transport = transport
+        self.address = self.ip, transport.get_extra_info('sockname')[1]
+
+    @staticmethod
+    def header(address):
+        return socket.inet_aton(address[0]) + struct.pack('!H', address[1])
+
+    def visitor(self, address):
+        # Players of the site's own server list all arrive from this machine.
+        # Each has a socket with limits of its own, so tell them apart by port.
+        key = address if address[0] == self.ip else address[0]
+        visitor = self.visitors.pop(key, None) or MatchVisitor()
+        if len(self.visitors) >= 4 * MATCH_PEERS:
+            del self.visitors[next(iter(self.visitors))]
+        # The longest silent one is first, and the first to be forgotten.
+        self.visitors[key] = visitor
+        return visitor
+
+    def peer(self, address, now):
+        peer = self.peers.get(address)
+        if peer and now - peer.seen <= (PLAYER_LIFETIME if peer.player else VISITOR_LIFETIME):
+            return peer
+        self.forget(address)
+        return None
+
+    def forget(self, address):
+        self.peers.pop(address, None)
+        self.pending_status.pop(self.header(address), None)
+
+    def remember(self, address, now):
+        peer = self.peer(address, now)
+        if peer is None:
+            if len(self.peers) >= MATCH_PEERS:
+                # A crowd of strangers never displaces somebody who is playing.
+                strangers = [known for known, other in self.peers.items() if not other.player]
+                if not strangers:
+                    return None
+                self.forget(min(strangers, key=lambda known: self.peers[known].seen))
+            peer = self.peers[address] = MatchPeer()
+        peer.seen = now
+        return peer
+
+    def accepts(self, data, address, now):
+        """Decide whether the host's game sees one datagram."""
+        if self.ended or not 1 <= address[1] <= 65535:
+            return False
+        ip = ipaddress.IPv4Address(address[0])
+        if address[0] != self.ip and (not ip.is_global or ip.is_multicast):
+            return False
+        peer = self.peer(address, now)
+        if peer and peer.player:
+            if not peer.budget.accepts(data, now):
+                return False
+            peer.seen = now
+        else:
+            # Only the questions a server answers for anybody. This list has
+            # no remote administration, for strangers and players alike.
+            if not data.startswith(OOB) or data.startswith(VOICE) or not GamePacketBudget().accepts(data, now):
+                return False
+            # Without the key check nobody can be let in.
+            if not self.authority and not data.startswith((OOB + b'getinfo', OOB + b'getstatus')):
+                return False
+            visitor = self.visitor(address)
+            if not visitor.asking.take(1, now) or not self.asking.take(1, now):
+                return False
+            peer = self.remember(address, now)
+            if peer is None:
+                return False
+            visitor.owed = min(visitor.owed + 1, 20)
+            # The number went only to this address, so repeating it proves
+            # that someone there receives what this port sends.
+            echo = re.match(OOB + br'connect .*?\\challenge\\(-?[0-9]{1,10})(?=[\\"])', data, re.S | re.I)
+            if echo and peer.challenge is not None and echo[1] == peer.challenge:
+                peer.player = True
+        if data.startswith(OOB + b'getstatus'):
+            remember_status(data, self.pending_status, self.header(address), now)
+        return True
+
+    def datagram_received(self, data, address):
         now = asyncio.get_running_loop().time()
-        self.pending = {tag: expiration for tag, expiration in self.pending.items() if expiration > now}
-        if len(self.pending) >= 64 or now < self.next_request:
-            return
-        self.next_request = now + 1 / (2 * len(self.guests))
-        self.pending[request[1]] = now + 10
-        self.authority.sendto(data)
-
-    async def replies(self):
-        while True:
-            data = await self.service_queue.get()
+        if address == self.authority:
             message = re.match(OOB + br'ipAuthorize (-?[0-9]{1,10}) ', data)
-            if message and self.pending.pop(message[1], 0) > asyncio.get_running_loop().time():
-                await self.host.send_bytes(HOST_AUTH_ADDRESS + data)
+            if len(data) > 2048 or not message or self.pending.pop(message[1], 0) <= now:
+                return
+            frame = HOST_AUTH_ADDRESS + data
+        elif self.accepts(data, address, now):
+            frame = self.header(address) + data
+        else:
+            return
+        # A stalled host loses packets, as a slow server would.
+        with suppress(asyncio.QueueFull):
+            self.incoming.put_nowait(frame)
+
+    def error_received(self, error):
+        """A departed player's machine may refuse packets. The game times them out."""
+
+    def authorize(self, data, now):
+        if not self.authority or len(data) > 256:
+            return
+        request = re.fullmatch(OOB + br'getIpAuthorize (-?[0-9]{1,10}) ([0-9.]{7,15}) "[^"\x00-\x1f]*" [01](?: PB "[A-Za-z0-9]*")?[\r\n]*', data)
+        if not request:
+            return
+        ip = request[2].decode('ascii')
+        self.pending = {tag: expiration for tag, expiration in self.pending.items() if expiration > now}
+        if len(self.pending) >= 64 or not any(
+                known[0] == ip and self.peer(known, now) for known in list(self.peers)) or \
+                not self.authorizing.take(1, now):
+            return
+        self.pending[request[1]] = now + 10
+        self.transport.sendto(data, self.authority)
+
+    def reply(self, data, address, now):
+        """Send one of the host's datagrams if this address may have it."""
+        peer = self.peer(address, now)
+        if peer is None or self.ended:
+            return False
+        status = (data.startswith(OOB + b'statusResponse') and
+                  requested_status(data, self.pending_status, self.header(address), now))
+        if len(data) > 2048 and not status and not voice_packet(data, from_server=True):
+            return False
+        if peer.player:
+            if not peer.sending.take(len(data), now):
+                return False
+        else:
+            # One question, one answer, and no more than a slow trickle of
+            # bytes. A forged sender address gains nothing worth forging.
+            visitor = self.visitor(address)
+            if not visitor.owed or not data.startswith(OOB) or \
+                    not visitor.replying.take(len(data), now) or not self.replying.take(len(data), now):
+                return False
+            visitor.owed -= 1
+            challenge = re.fullmatch(OOB + br'challengeResponse (-?[0-9]{1,10})[\x00\r\n]*', data)
+            if challenge:
+                peer.challenge = challenge[1]
+        if not self.sending.take(len(data), now):
+            return False
+        self.transport.sendto(data, address)
+        return True
+
+    async def deliver(self):
+        while True:
+            await self.host.send_bytes(await self.incoming.get())
 
     async def serve(self):
         async for message in self.host:
             if message.type != WSMsgType.BINARY or len(message.data) < 7:
                 await self.host.close(code=1003)
                 break
-            address, data = message.data[:6], message.data[6:]
-            if address == HOST_AUTH_ADDRESS:
-                self.authorize(data)
-                continue
-            peer = self.guests.get(address)
-            if peer is None:
-                continue
-            status = (data.startswith(OOB + b'statusResponse') and requested_status(
-                data, self.pending_status, address, asyncio.get_running_loop().time()))
-            if len(data) > 2048 and not status and not voice_packet(data, from_server=True):
-                continue
-            # A stalled guest must not hold up the rest of the match.
-            with suppress(asyncio.QueueFull):
-                peer[1].put_nowait(self.server + data)
+            data, now = message.data[6:], asyncio.get_running_loop().time()
+            if message.data[:6] == HOST_AUTH_ADDRESS:
+                self.authorize(data, now)
+            else:
+                port, = struct.unpack_from('!H', message.data, 4)
+                self.reply(data, (socket.inet_ntoa(message.data[:4]), port), now)
 
-    async def join(self, guest):
-        if self.host.closed or self.port > 65535:
-            await guest.close(code=1008)
-            return
-        if len(self.guests) >= MATCH_GUESTS:
-            # The invitation still works once someone leaves.
-            await guest.close(code=1013)
-            return
-        # Ports identify connections within this room. Never recycle a departed
-        # player's address, even if a late reply is still queued in the game.
-        await guest.send_str(f'{socket.inet_ntoa(self.ip)}:28960')
-        address = self.ip + struct.pack('!H', self.port)
-        self.port += 1
-        replies = asyncio.Queue(maxsize=32)
-        self.guests[address] = guest, replies
+    async def announce(self, masters):
+        """Report a public match as the game's own dedicated server does."""
+        loop = asyncio.get_running_loop()
+        next_status = 0
+        while True:
+            now = loop.time()
+            for master in masters:
+                self.transport.sendto(OOB + b'heartbeat COD-2\n', master)
+                # The server also sends its status without being asked. Only
+                # the host's game knows it, so ask in the master's name.
+                if now >= next_status:
+                    if self.remember(master, now):
+                        self.visitor(master).owed += 1
+                        query = OOB + b'getstatus'
+                        remember_status(query, self.pending_status, self.header(master), now)
+                        with suppress(asyncio.QueueFull):
+                            self.incoming.put_nowait(self.header(master) + query)
+            if now >= next_status:
+                next_status = now + STATUS_INTERVAL
+            await asyncio.sleep(HEARTBEAT_INTERVAL)
 
-        async def send():
-            while True:
-                await guest.send_bytes(await replies.get())
-
-        async def receive():
-            budget = GamePacketBudget()
-            loop = asyncio.get_running_loop()
-            async for message in guest:
-                if message.type != WSMsgType.BINARY or len(message.data) < 7:
-                    await guest.close(code=1003)
-                    break
-                data = message.data[6:]
-                now = loop.time()
-                if message.data[:6] != self.server or not budget.accepts(data, now):
-                    continue
-                if not self.authority and data.startswith(OOB) and not data.startswith(
-                        (OOB + b'getinfo', OOB + b'getstatus', VOICE)):
-                    continue
-                if data.startswith(OOB + b'getstatus'):
-                    remember_status(data, self.pending_status, address, now)
-                await self.host.send_bytes(address + data)
-
-        tasks = [asyncio.create_task(send()), asyncio.create_task(receive())]
-        try:
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                with suppress(ConnectionError):
-                    task.result()
-        finally:
-            del self.guests[address]
-            self.pending_status.pop(address, None)
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+    async def farewell(self):
+        """Tell the players that nobody will answer, or they would wait minutes for a timeout."""
+        now = asyncio.get_running_loop().time()
+        players = [address for address, peer in self.peers.items() if peer.player and self.peer(address, now)]
+        for pause in FAREWELLS if players else ():
+            await asyncio.sleep(pause)
+            for address in players:
+                self.transport.sendto(OOB + b'disconnect', address)
 
 
-def browser_match_routes(origin, address, forward_authorization=False):
-    relay_ip = ipaddress.IPv4Address(address).packed
-    rooms = {}
+class BrowserMatches:
+    """The matches that browsers host on this machine's public ports."""
 
-    async def availability(request):
+    def __init__(self, origin, ip, ports, masters=(), forward_authorization=False):
+        self.origin = origin
+        self.ip = str(ip)
+        self.ports = deque(ports)
+        self.masters = {edition: [master for name, master in masters if name == edition]
+                        for edition in ('stock', 'cod2x')}
+        self.forward_authorization = forward_authorization
+        self.rooms = {}
+        self.open = {}
+        self.hosts = {}
+        self.closing = set()
+
+    def owns(self, address):
+        return address in self.open
+
+    @property
+    def routes(self):
+        return [web.head('/match', self.availability), web.get('/match', self.host, allow_head=False)]
+
+    async def availability(self, request):
         # A same-origin HEAD may omit Origin. This never opens a room or UDP socket.
-        if request.headers.getall('Origin', []) not in ([], [origin]):
+        if request.headers.getall('Origin', []) not in ([], [self.origin]):
             raise web.HTTPForbidden()
-        if not forward_authorization:
+        if not self.forward_authorization:
             raise web.HTTPNotFound()
-        return web.Response(status=204, headers={'X-CoD2-Matches': '1', 'Cache-Control': 'no-store'})
+        listed = ','.join(edition for edition, masters in self.masters.items() if masters)
+        return web.Response(status=204, headers={
+            'X-CoD2-Matches': '1', 'X-CoD2-Listing': listed, 'Cache-Control': 'no-store'})
 
-    async def match(request):
-        if request.headers.getall('Origin', []) != [origin]:
+    async def bind(self, match):
+        """Take the port that has been free the longest, so old players miss the next match."""
+        loop = asyncio.get_running_loop()
+        for _ in range(len(self.ports)):
+            port = self.ports.popleft()
+            try:
+                await loop.create_datagram_endpoint(lambda: match, local_addr=(self.ip, port), family=socket.AF_INET)
+                return port
+            except OSError:
+                self.ports.append(port)
+        return None
+
+    async def host(self, request):
+        if request.headers.getall('Origin', []) != [self.origin]:
             raise web.HTTPForbidden()
-        hosting = request.path == '/match'
-        protocol = 'cod2.host.v1' if hosting else 'cod2.route.v1'
-        ws = web.WebSocketResponse(protocols=[protocol], compress=False, heartbeat=20,
-                                   max_msg_size=65513 if hosting else ADDRESSED_FRAME_LIMIT)
+        edition = request.query.get('edition', 'stock')
+        if edition not in self.masters or request.query.get('listed', '0') not in ('0', '1'):
+            raise web.HTTPBadRequest(text='Unknown match options')
+        ws = web.WebSocketResponse(protocols=['cod2.host.v1'], compress=False, heartbeat=20, max_msg_size=65513)
         if not ws.can_prepare(request).protocol:
             raise web.HTTPBadRequest(text='Addressed game transport required')
         await ws.prepare(request)
-        # Keep invitations out of URLs, directory responses and access logs.
-        if hosting:
-            invitation = uuid.uuid4().hex
-            room = BrowserMatch(ws, relay_ip)
-            responses = None
-            try:
-                if forward_authorization:
-                    loop = asyncio.get_running_loop()
-                    room.authority, _ = await loop.create_datagram_endpoint(
-                        lambda: HostAuthority(room.service_queue), remote_addr=HOST_AUTHORITY,
-                        family=socket.AF_INET)
-                    responses = asyncio.create_task(room.replies())
-                rooms[invitation] = room
-                await ws.send_str(invitation)
-                await room.serve()
-            finally:
-                rooms.pop(invitation, None)
-                if room.authority:
-                    room.authority.close()
-                if responses:
-                    responses.cancel()
-                    await asyncio.gather(responses, return_exceptions=True)
-                ending = ws.close_code if ws.close_code in MATCH_ENDINGS else 1001
-                await asyncio.gather(*(guest.close(code=ending) for guest, _ in room.guests.values()),
-                                     return_exceptions=True)
-        else:
-            try:
-                message = await ws.receive(timeout=5)
-            except TimeoutError:
-                await ws.close(code=1008)
-                return ws
-            room = rooms.get(message.data) if message.type == WSMsgType.TEXT else None
-            if room is None:
-                await ws.close(code=1008)
-            else:
-                await room.join(ws)
+        person = proxy_peer(request)
+        if person.version == 6:
+            # One home has a whole network of these.
+            person = ipaddress.ip_network((person, 64), strict=False)
+        if self.hosts.get(person, 0) >= MATCHES_PER_HOST:
+            await ws.close(code=1008)
+            return ws
+        self.hosts[person] = self.hosts.get(person, 0) + 1
+        try:
+            await self.play(ws, edition, request.query.get('listed') == '1')
+        finally:
+            self.hosts[person] -= 1
+            if not self.hosts[person]:
+                del self.hosts[person]
         return ws
 
-    return [web.head('/match', availability), web.get('/match', match, allow_head=False),
-            web.get('/join', match)]
+    async def play(self, ws, edition, listed):
+        match = BrowserMatch(ws, self.ip)
+        masters = []
+        try:
+            if self.forward_authorization:
+                match.authority = await ipv4(*HOST_AUTHORITY)
+            if listed:
+                masters = [await ipv4(*master) for master in self.masters[edition]]
+        except OSError:
+            await ws.close(code=1011)
+            return
+        port = await self.bind(match)
+        if port is None:
+            await ws.close(code=1013)
+            return
+        invitation = uuid.uuid4().hex
+        tasks = [asyncio.create_task(match.deliver())]
+        try:
+            # Keep invitations out of URLs, directory responses and access logs.
+            await ws.send_json({'invite': invitation, 'address': '%s:%d' % match.address, 'listed': bool(masters)})
+            self.rooms[invitation] = self.open[match.address] = match
+            if masters:
+                tasks.append(asyncio.create_task(match.announce(masters)))
+            await match.serve()
+        except ConnectionError:
+            pass
+        finally:
+            self.rooms.pop(invitation, None)
+            self.open.pop(match.address, None)
+            for task in tasks:
+                task.cancel()
+            match.ended = True
+            for master in masters:
+                match.transport.sendto(OOB + b'heartbeat flatline\n', master)
+            ending = asyncio.create_task(self.finish(match, port))
+            self.closing.add(ending)
+            ending.add_done_callback(self.closing.discard)
+            await asyncio.gather(*tasks, return_exceptions=True)
+            code = ws.close_code if ws.close_code in MATCH_ENDINGS else 1001
+            await asyncio.gather(*(guest.close(code=code) for guest in list(match.guests)), return_exceptions=True)
+
+    async def finish(self, match, port):
+        try:
+            await match.farewell()
+        finally:
+            match.transport.close()
+            self.ports.append(port)
+
+    async def stop(self, app):
+        for ending in list(self.closing):
+            ending.cancel()
+        await asyncio.gather(*self.closing, return_exceptions=True)
 
 
 async def run(args, *, stop=None):
@@ -516,6 +737,14 @@ async def run(args, *, stop=None):
     directory = ServerDirectory(seeds, args.master)
     if args.forward_authorization and not local and urlsplit(args.origin).scheme != 'https':
         raise ValueError('Shared authorization forwarding requires an HTTPS client origin')
+    matches = None
+    if getattr(args, 'browser_matches', None):
+        if proxy is None:
+            raise ValueError('Browser matches require an HTTPS proxy socket')
+        if not getattr(args, 'match_ports', None):
+            raise ValueError('Browser matches require --match-ports')
+        matches = BrowserMatches(args.origin, args.browser_matches, args.match_ports,
+                                 getattr(args, 'announce', ()), args.forward_authorization)
     connections = {}
 
     @web.middleware
@@ -558,7 +787,7 @@ async def run(args, *, stop=None):
                 host, port = endpoint(address)
             except argparse.ArgumentTypeError:
                 raise web.HTTPBadRequest(headers=headers)
-            if (host, port) in directory.servers:
+            if (host, port) in directory.servers or (matches and matches.owns((host, port))):
                 reason = 'listed'
             elif any(ip == host for ip, _ in directory.servers):
                 reason = 'port'
@@ -586,12 +815,45 @@ async def run(args, *, stop=None):
                                    heartbeat=20)
         if not ws.can_prepare(request).protocol:
             raise web.HTTPBadRequest(text='Addressed game transport required')
-        loop = asyncio.get_running_loop()
         await ws.prepare(request)
         # A launcher or Original client can share this relay without requesting identity.
         if identity and ws.ws_protocol.startswith('cod2x.local.'):
             await ws.send_str(identity.decode('ascii'))
         await directory.refresh()
+        await exchange(ws, lambda addr: addr in directory.servers or (matches and matches.owns(addr)))
+        return ws
+
+    async def join(request):
+        if request.headers.getall('Origin', []) != [args.origin]:
+            raise web.HTTPForbidden()
+        ws = web.WebSocketResponse(protocols=['cod2.route.v1'], compress=False, heartbeat=20,
+                                   max_msg_size=ADDRESSED_FRAME_LIMIT)
+        if not ws.can_prepare(request).protocol:
+            raise web.HTTPBadRequest(text='Addressed game transport required')
+        await ws.prepare(request)
+        try:
+            message = await ws.receive(timeout=5)
+        except TimeoutError:
+            await ws.close(code=1008)
+            return ws
+        match = matches.rooms.get(message.data) if message.type == WSMsgType.TEXT else None
+        if match is None:
+            await ws.close(code=1008)
+        elif len(match.guests) >= MATCH_GUESTS:
+            # The invitation still works once someone leaves.
+            await ws.close(code=1013)
+        else:
+            match.guests.add(ws)
+            try:
+                await ws.send_str('%s:%d' % match.address)
+                await exchange(ws, lambda addr: addr == match.address)
+            finally:
+                match.guests.discard(ws)
+        return ws
+
+    async def exchange(ws, allowed):
+        """Carry one player's packets to and from the servers they may reach."""
+        loop = asyncio.get_running_loop()
         with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
             udp.bind(('0.0.0.0', 0))
             udp.setblocking(False)
@@ -628,7 +890,7 @@ async def run(args, *, stop=None):
                         return
                     addr = socket.inet_ntoa(msg.data[:4]), struct.unpack_from('!H', msg.data, 4)[0]
                     data = msg.data[6:]
-                    if addr not in directory.servers or not budget.accepts(data, loop.time()):
+                    if not allowed(addr) or not budget.accepts(data, loop.time()):
                         continue
                     if data.startswith(OOB + b'getinfo '):
                         challenge = data[12:].rstrip(b'\x00\r\n')
@@ -652,7 +914,6 @@ async def run(args, *, stop=None):
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
-        return ws
 
     async def archive(request):
         if request.headers.get('Origin') not in (args.origin, None):
@@ -825,10 +1086,10 @@ async def run(args, *, stop=None):
         return client
 
     app = web.Application(middlewares=[limit_sockets])
-    if getattr(args, 'browser_matches', None):
-        if proxy is None:
-            raise ValueError('Browser matches require an HTTPS proxy socket')
-        app.add_routes(browser_match_routes(args.origin, args.browser_matches, args.forward_authorization))
+    if matches:
+        app.add_routes(matches.routes)
+        app.router.add_get('/join', join)
+        app.on_cleanup.append(matches.stop)
     if lan:
         app.add_routes(lan.routes)
     if getattr(args, 'warm_directory', False):
@@ -901,7 +1162,11 @@ if __name__ == "__main__":
     parser.add_argument("--warm-directory", action="store_true",
                         help="Keep public game info ready for listed servers while this gateway runs")
     parser.add_argument("--browser-matches", metavar="RELAY_IPV4", type=ipaddress.IPv4Address,
-                        help="Enable invitation-only browser matches on the HTTPS proxy using its IPv4 address")
+                        help="Let browsers host matches on this machine's public IPv4 address")
+    parser.add_argument("--match-ports", metavar="FIRST-LAST", type=port_range,
+                        help="Public UDP ports for --browser-matches, one for each match")
+    parser.add_argument("--announce", metavar="EDITION=HOST:PORT", type=announcement, action="append", default=[],
+                        help="Report listed browser matches of the stock or cod2x edition to this game master (repeatable)")
     parser.add_argument("--host-port", type=int, help="UDP port for native peers joining the browser host")
     parser.add_argument("--host-bind", default="127.0.0.1", help="Game UDP listen address")
     parser.add_argument("--port", type=int, default=28960)

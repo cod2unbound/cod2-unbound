@@ -255,6 +255,47 @@ hosting tab continues processing native players' packets at the stock server
 tick rate while the browser allows the page to run. Closing the host tab ends
 the match. Internet players need a reachable UDP port on the relay.
 
+### Let browsers host public matches
+
+A shared relay behind an HTTPS proxy can give each browser host a public UDP
+port. Mac, Windows and original 1.3 players join by address, and browser
+players join by address or invitation. The game still runs in the host's
+browser and ends with that tab. The machine must hold the public IPv4 address
+itself, not behind address translation, and its firewall must let the chosen
+UDP ports in. Add these options to the shared relay, with your own address.
+
+```sh
+--browser-matches 198.51.100.1 --match-ports 28960-28991 --forward-authorization \
+  --announce stock=cod2master.activision.com:20710 \
+  --announce cod2x=cod2master.activision.com:20710 --announce cod2x=master.cod2x.me:20710
+```
+
+`--announce` names the masters that hear about a match when its host chose to
+list it. Without it no match is ever reported. The relay sends the server's
+own heartbeat every three minutes from the match's port, asks the host's game
+for its status every ten, and reports the end. `HEAD /match` returns the
+editions that can be listed in `X-CoD2-Listing`. A host opens
+`/match?edition=stock|cod2x&listed=0|1` and receives its invitation, public
+address and whether the match is listed as one JSON message.
+
+| Limit | Why |
+| --- | --- |
+| Strangers may only send `getinfo`, `getstatus`, `getchallenge` and `connect` | Nothing else is meant for somebody who has not joined |
+| `rcon` never passes, for players either | The host administers the match in the page |
+| An address is a player once it repeats the number the game sent it | A forged sender never sees that number |
+| Before that, one answer for each question, at most 10 KB at once and 2 KB/s for each address, 64 KB/s in all | Forged questions cannot flood somebody else |
+| 256 addresses in a match, and strangers never displace players | A crowd cannot fill the match's memory or push players out |
+| 256 KB/s to each player and 2 MB/s for a match | A dishonest host page cannot use more than a full match needs |
+| The host reaches only addresses that wrote to its port, never private or reserved ones | A page must not reach into other networks |
+| Two matches for each person, and one port for each match | One person cannot take every port |
+
+A single status reply is larger than its question. That is how every server
+list works, so the limits bound the total and not that one reply. When a host
+disappears, the relay tells the players, who would otherwise wait for a
+timeout. A port that was just used is the last to be used again. Run
+`python tests/browser/voice_transport.py` for the loopback checks. They use
+stand-ins for the key server and the masters.
+
 ### Host a LAN match with a paired site
 
 Run the following on the host computer with Python 3.11 or later and
