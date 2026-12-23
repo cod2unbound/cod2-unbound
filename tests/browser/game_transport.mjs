@@ -99,6 +99,29 @@ for (const owner of ['worker', 'page']) test(`a key shown before the relay's con
   assert.equal(transport.earlyAuthorization, null);
 });
 
+test('no copy of the key stays behind', () => {
+  const {transport} = fixture(new URL('https://game.example/'));
+  const request = query('getKeyAuthorize TEST-ONLY');
+  transport.send(request, true);
+  const replaced = transport.earlyAuthorization;
+  transport.send(request, true);
+  assert(replaced.every(value => value === 0));
+  assert.deepEqual([...transport.earlyAuthorization], [...request]);
+
+  // Every copy that waits for the key's own connection.
+  const copies = [];
+  const watched = bytes => { bytes.slice = () => { const copy = Uint8Array.from(bytes); copies.push(copy); return copy; }; return bytes; };
+  transport.routeState(transport.delegateRoute(() => {}), 1);
+  transport.closeAuthorization();
+  transport.sendAuthorization(watched(query('getKeyAuthorize TEST-ONLY')));
+  transport.authSocket.open('cod2.auth.v1');
+  transport.closeAuthorization();
+  transport.sendAuthorization(watched(query('getKeyAuthorize TEST-ONLY')));
+  transport.authSocket.drop(1006);
+  assert.equal(copies.length, 2);
+  assert(copies.every(copy => copy.every(value => value === 0)));
+});
+
 test('a key shown for a join that never connected is not kept', async () => {
   const {transport} = fixture(new URL('https://game.example/'));
   transport.send(query('getKeyAuthorize TEST-ONLY'), true);

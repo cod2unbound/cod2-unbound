@@ -562,7 +562,9 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
         socket.onopen = null;
         if (socket.protocol === 'cod2.auth.v1' && this.authSocket === socket) this.writeAuthorization(first);
         else socket.close();
+        first.fill(0);
       };
+      socket.onclose = () => first.fill(0);
       socket.onmessage = event => {
         if (socket === this.authSocket && event.data instanceof ArrayBuffer &&
             event.data.byteLength <= 65507 && this.incoming.length < 128) {
@@ -578,6 +580,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
 
   send(bytes, authorize = false) {
     if (authorize && this.routeURL && !this.suspended && !this.connected) {
+      this.earlyAuthorization?.fill(0);
       this.earlyAuthorization = bytes.slice();
       return true;
     }
