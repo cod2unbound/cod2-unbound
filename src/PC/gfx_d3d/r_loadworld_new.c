@@ -8,7 +8,7 @@ extern dvar_t *r_rendererInUse;
 
 /* Mac 1.3's text for these errors starts with \x15, which shows the message as
  * written instead of looking it up as a localized string. */
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define LOADMAP_FUNNY_LUMP_OFFSET "\x15LoadMap: funny lump offset in %s"
 #define LOADMAP_FUNNY_LUMP_SIZE "\x15LoadMap: funny lump size in %s"
 #define LOADMAP_LUMP_PAST_END "\x15LoadMap: lump extends past end of file in %s"
@@ -74,7 +74,7 @@ static int R_ValidateLumpRaw(const byte *header, const byte *fileBase, int fileS
 
     if (lumpFileOfs + lumpSize > fileSize)
         R_Error(1, LOADMAP_LUMP_PAST_END, s_world.name);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (lumpFileOfs <= 3)
         R_Error(1, LOADMAP_FUNNY_LUMP_OFFSET, s_world.name);
 #else
@@ -93,7 +93,7 @@ static int R_ValidateLumpRaw(const byte *header, const byte *fileBase, int fileS
 
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     count = lumpSize / elemSize;
     if (lumpSize < 0 || count * elemSize != lumpSize)
         R_Error(1, LOADMAP_FUNNY_LUMP_SIZE, s_world.name);
@@ -284,7 +284,7 @@ GfxWorld *R_LoadWorldInternal(const char *name)
 
     wideCount = 1;
     highCount = 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((*(dvar_t **)imp_r_optimizeLightmaps)->current.enabled) {
         wideCount = ((const vidConfig_t *)imp_vidConfig)->maxTextureSize / 1024;
         highCount = wideCount;
@@ -341,7 +341,7 @@ GfxWorld *R_LoadWorldInternal(const char *name)
                 int firstLmap = -1;
                 int bestOther = LIGHTMAP_NONE;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* Mac 0xe55dc considers every unused pair and emits its
                    second member first, retaining the first as the merge pivot. */
                 for (i = 0; i < origLmapCount; i++) {
@@ -387,7 +387,7 @@ GfxWorld *R_LoadWorldInternal(const char *name)
                     for (int filled = 2; filled < targetSize; filled++) {
 
                         for (k = 0; k < origLmapCount; k++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             coupling[bestOther][k] = (int)((uint32_t)coupling[bestOther][k] + (uint32_t)coupling[firstLmap][k]);
 #else
                             coupling[bestOther][k] += coupling[firstLmap][k];
@@ -565,7 +565,7 @@ GfxWorld *R_LoadWorldInternal(const char *name)
                                  * single-precision FPU mode (0x10001eb7): an exact
                                  * half goes to the even value. */
                                 float valR = (float)(unsigned char)(*loR) + sunR * sunVis;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                                 valR = __builtin_rintf(valR * 0.5f);
 #else
                                 valR = floorf(valR * 0.5f + 0.5f);
@@ -577,7 +577,7 @@ GfxWorld *R_LoadWorldInternal(const char *name)
                                     iR = 255;
 
                                 float valG = (float)(unsigned char)loG[x * 4 - 4] + sunG * sunVis;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                                 valG = __builtin_rintf(valG * 0.5f);
 #else
                                 valG = floorf(valG * 0.5f + 0.5f);
@@ -589,7 +589,7 @@ GfxWorld *R_LoadWorldInternal(const char *name)
                                     iG = 255;
 
                                 float valB = (float)(unsigned char)loB[x * 4 - 4] + sunB * sunVis;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                                 valB = __builtin_rintf(valB * 0.5f);
 #else
                                 valB = floorf(valB * 0.5f + 0.5f);
@@ -710,7 +710,7 @@ GfxWorld *R_LoadWorldInternal(const char *name)
     R_PrintLoadProgress("occluders");
     {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         R_LoadOccluders(&load);
 #else
         int occLumpSize = *(int *)(header + LUMP_OFS_OCCLUDERS);
@@ -738,7 +738,7 @@ GfxWorld *R_LoadWorldInternal(const char *name)
         for (i = 0; i < occIdxCount; i++) {
             int idx = (int)(signed short)srcOcc[i];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             dstOcc[i] = &rgl.occluders[idx];
 #else
             dstOcc[i] = (GfxOccluder *)((byte *)rgl.occluders + idx * 36);

@@ -140,7 +140,7 @@ void R_InitStaticModelCache(void)
 
 static __attribute_regparm__(3) void SMC_FreeCachedSurface_r(static_model_cache_t *cache, void *tree, int nodeIndex, int levelsToLeaf)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     static_model_tree_t *t = tree;
     static_model_node_t *node = &t->nodes[nodeIndex];
     /* Heap node numbering: each node covers 2^levelsToLeaf of the 16 leaves. */
@@ -542,7 +542,7 @@ GfxStaticModelSurfaceCached *R_CacheStaticModelSurface(GfxStaticSurface *staticS
         listIndex = 9 - bitCount;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The index cache has room for two triangles a vertex; more ran into the
        next surface's place, and past the end from the last one. */
     if (xsurf->triCount > blockSize * 2)

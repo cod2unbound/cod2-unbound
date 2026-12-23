@@ -1,6 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #include <limits.h>
 #endif
 
@@ -20,7 +20,7 @@ Font *R_LoadFont(const char *fontName, int imageTrack)
     len = FS_FOpenFileRead(fontName, &fileHandle, 1);
     if (len < 0) {
         if (len == -2) {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             Com_Printf("^1ERROR: Couldn't find font in iwd files or localized directories '%s'\n",
                        fontName);
 #else
@@ -42,7 +42,7 @@ Font *R_LoadFont(const char *fontName, int imageTrack)
         return font;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The .font file is a 32-bit image: a 16-byte header {name_off, pixelHeight,
      * glyphCount, material_off} + glyph data (arch-neutral Glyph), with name/
      * material as 4-byte offsets relative to (base+4). On x64 the in-place relocate
