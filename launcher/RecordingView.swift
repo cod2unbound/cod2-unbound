@@ -89,11 +89,18 @@ struct RecordingPageView: View {
         .background { shortcuts }
         .onAppear(perform: focusFirstList)
         .onChange(of: hasList) { _, _ in focusFirstList() }
-        .onDisappear { recordings.close() }
+        // Not when only its window went: the page is left when the launcher shows something else.
+        .onDisappear { if model.page != .library || model.libraryTab != .demos || model.onboard { recordings.close() } }
     }
 
     private var hasList: Bool { recordings.page?.content.map { page in page.hasRounds || page.parts.contains { !$0.kills.isEmpty } } ?? false }
-    private func focusFirstList() { focus = !hasList ? .page : recordings.page?.content?.hasRounds == true ? .rounds : .kills }
+    private func focusFirstList() {
+        focus = !hasList ? .page : recordings.page?.content?.hasRounds == true && recordings.page?.keysInKills != true ? .rounds : .kills
+    }
+    private func watch(_ url: URL, at time: Int? = nil, in list: RecordingList? = nil) {
+        recordings.page?.keysInKills = (list ?? focus) == .kills
+        model.watch(url, at: time)
+    }
 
     // MARK: Header
 
@@ -166,7 +173,7 @@ struct RecordingPageView: View {
     }
     private func menu(_ entry: MediaEntry) -> [PullDownMenu.Entry] {
         var entries: [PullDownMenu.Entry] = []
-        if canWatch { entries.append(.item("Watch") { model.play(demo: entry.url) }) }
+        if canWatch { entries.append(.item("Watch") { watch(entry.url) }) }
         return entries + [.item("Show in Finder") { model.revealMedia(entry) },
                           .separator,
                           .item("Rename…") { model.renamingMedia = entry },
@@ -176,7 +183,7 @@ struct RecordingPageView: View {
     }
     private var canWatch: Bool { if case .otherVersion = recordings.page?.reading { false } else { true } }
     @ViewBuilder private func watch(_ page: RecordingsModel.Page) -> some View {
-        let play = { model.play(demo: page.file.url) }
+        let play = { watch(page.file.url) }
         switch page.reading {
         case .otherVersion: EmptyView()
         case .cannotBeRead: Button(action: play) { label("Try to Watch") }.glassAction().actionControlSize()
@@ -204,7 +211,7 @@ struct RecordingPageView: View {
         let roundsWidth: CGFloat = content.hasRounds ? (compact ? 270 : 330) : 0
         return HStack(alignment: .top, spacing: 16) {
             if content.hasRounds {
-                RoundsPanel(content: content, chosen: page.round, focus: $focus, recordings: recordings) { model.play(demo: page.file.url, at: $0) }
+                RoundsPanel(content: content, chosen: page.round, focus: $focus, recordings: recordings) { watch(page.file.url, at: $0, in: .rounds) }
                     .frame(width: roundsWidth)
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -219,7 +226,7 @@ struct RecordingPageView: View {
                     PlayersList(parts: content.players(in: page.round), severalMaps: content.parts.count > 1)
                 } else {
                     KillsList(content: content, round: page.round, chosen: page.kill, focus: $focus, recordings: recordings,
-                              columns: KillColumns(panel: width - (content.hasRounds ? roundsWidth + 16 : 0), compact: compact, content: content)) { model.play(demo: page.file.url, at: $0) }
+                              columns: KillColumns(panel: width - (content.hasRounds ? roundsWidth + 16 : 0), compact: compact, content: content)) { watch(page.file.url, at: $0, in: .kills) }
                 }
             }
             .padding(.top, 12).padding(.horizontal, 10)
@@ -313,6 +320,7 @@ private struct RoundsPanel: View {
                     reader.scrollTo(recordings.page?.round); return .handled
                 }
                 .onKeyPress(.rightArrow) { focus.wrappedValue = .kills; return .handled }
+                .onAppear { if let chosen { reader.scrollTo(chosen, anchor: .center) } }
                 .onKeyPress(.return) {
                     guard let round = content.round(chosen) else { return .ignored }
                     watch(round.start); return .handled
@@ -338,7 +346,7 @@ private struct RoundsPanel: View {
             .accessibilityLabel(round?.spoken ?? "All rounds")
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { choose(round) }
-            if let round { WatchSymbol(from: "round \(round.id.number)", accent: selected) { watch(round.start) } }
+            if let round { WatchSymbol(from: "round \(round.id.number)", accent: selected) { if !selected { choose(round) }; watch(round.start) } }
         }
         .recordingRow(selected: selected, focused: focus.wrappedValue == .rounds)
         .onTapGesture { choose(round) }
@@ -407,6 +415,7 @@ private struct KillsList: View {
                         if let kill = recordings.page?.kill { reader.scrollTo(kill) }
                         return .handled
                     }
+                    .onAppear { if let chosen { reader.scrollTo(chosen, anchor: .center) } }
                     .onKeyPress(.leftArrow) {
                         guard content.hasRounds else { return .ignored }
                         focus.wrappedValue = .rounds; return .handled
@@ -441,7 +450,7 @@ private struct KillsList: View {
                 if selected, !columns.compact {
                     Button("Watch From Here") { watch(kill.start) }.glassAction().controlSize(.regular).accessibilityLabel("Watch from \(kill.time)")
                 } else {
-                    WatchSymbol(from: kill.time) { watch(kill.start) }
+                    WatchSymbol(from: kill.time) { choose(kill); watch(kill.start) }
                 }
             }
             .frame(width: columns.watch, alignment: .trailing)

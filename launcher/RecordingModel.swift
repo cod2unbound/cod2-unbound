@@ -30,7 +30,12 @@ struct RecordingFile: Equatable, Sendable {
         var round: RecordingPage.Round.ID?
         var kill: RecordingPage.Kill.ID?
         var side = Side.kills
+        /// The list the arrow keys work in when the page opens again: the kills, or as always the first.
+        var keysInKills = false
     }
+    /// A recording being watched, and what was open when it was started: its page, or the list.
+    struct Watched { var url: URL, page: Page? }
+    var watched: Watched?
     /// By file name. A file that isn't here reads as it always did: map from its name, “Recorded match”.
     @Published private(set) var headers: [String: RecordingHeader] = [:]
     @Published var page: Page?
@@ -111,6 +116,14 @@ struct RecordingFile: Equatable, Sendable {
     /// The list takes the keyboard again, once.
     var cameBack = false
     func pageFinished() async { await pageRead?.value }
+
+    /// The page as it was left. A file that changed is read again; one that is gone has no page.
+    func reopen(_ left: Page) -> Bool {
+        guard let now = files.first(where: { $0.url.path == left.file.url.path }) else { return false }
+        page = now.key == left.file.key ? left : Page(file: now)
+        if page?.reading == .loading { readPage() }
+        return true
+    }
 
     private func readPage() {
         pageRead?.cancel()

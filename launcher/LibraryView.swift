@@ -248,7 +248,7 @@ private struct LibraryTabContent: View {
                     let header = recordings.headers[entry.url.lastPathComponent]
                     DemoRow(entry: entry, header: header, image: (header?.map ?? entry.facts.map).flatMap { artwork.image(for: $0) },
                             selected: isSelected, focused: listFocused, compact: compact,
-                            open: { open(entry) }, play: { model.play(demo: entry.url) }, select: { select(entry) },
+                            open: { open(entry) }, play: { model.watch(entry.url) }, select: { select(entry) },
                             more: { select(entry); return moreEntries(entry) })
                         .onTapGesture(count: 2) { open(entry) }
                         .onTapGesture { select(entry) }
@@ -262,7 +262,7 @@ private struct LibraryTabContent: View {
     /// (Space, ⌘⌫), which act on the selected demo.
     @ViewBuilder private func demoMenu(_ entry: MediaEntry) -> some View {
         Button("Open") { open(entry) }
-        Button("Watch") { model.play(demo: entry.url) }
+        Button("Watch") { model.watch(entry.url) }
         Button("Quick Look") { preview(entry) }.keyboardShortcut(.space, modifiers: [])
         Button("Show in Finder") { model.revealMedia(entry) }
         Divider()
@@ -274,7 +274,7 @@ private struct LibraryTabContent: View {
     /// The same actions for the row's More button, which selects the row first so the shortcuts apply to it.
     private func moreEntries(_ entry: MediaEntry) -> [PullDownMenu.Entry] {
         [.item("Open") { open(entry) },
-         .item("Watch") { model.play(demo: entry.url) },
+         .item("Watch") { model.watch(entry.url) },
          .item("Quick Look", key: " ") { preview(entry) },
          .item("Show in Finder") { model.revealMedia(entry) },
          .separator,

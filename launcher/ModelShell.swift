@@ -63,6 +63,23 @@ enum PlayerNameRules {
         // Reconnecting at launch: the window doesn't exist yet, so it hides when it appears.
         if launcherWindow == nil { hideLauncherWindowOnAppear = true }
     }
+    /// Watch, in Library: once the game has ended, the launcher goes back to where the recording was started.
+    func watch(_ recording: URL, at time: Int? = nil) {
+        if !gameRunning { recordings.watched = .init(url: recording, page: recordings.page) }
+        play(demo: recording, at: time)
+    }
+    /// Only after a normal end, since after another one Home says what happened, and only while the launcher
+    /// still stands where the game's start left it.
+    func returnToRecording(endedNormally: Bool) {
+        guard let watched = recordings.watched else { return }
+        recordings.watched = nil
+        guard endedNormally, page == .home, canNavigate else { return }
+        libraryTab = .demos
+        navigate(to: .library)
+        selectedMedia = media.first { $0.url.path == watched.url.path }?.url
+        if let left = watched.page, recordings.reopen(left) { return }
+        recordings.cameBack = true
+    }
     /// Home's Return to Game and the notice's button: the game in front, the launcher out of its way.
     func returnToGame() {
         guard let pid = activeGamePID, let game = NSRunningApplication(processIdentifier: pid) else { return }
@@ -225,6 +242,7 @@ enum PlayerNameRules {
         showMainWindow()
         guard !onboard else { notice = "Finish setup, then open the recording again."; return }
         guard !gameRunning else { notice = "Close the game before watching a recording."; return }
+        recordings.watched = nil
         let folder = home.appendingPathComponent("main/demos")
         // The copy gets a name the game can play (a browser's “round (1).dm_1” becomes “round__1_.dm_1”).
         let base = DemoName.playableName(url.deletingPathExtension().lastPathComponent)

@@ -886,7 +886,9 @@ struct MediaEntry: Identifiable {
         refreshDisplay()
         flushSettings()
         if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, at: time, atMenu: atMenu) }; return }
+        if demo == nil { recordings.watched = nil }
         if attachExistingGame() {
+            recordings.watched = nil
             if demo != nil { mediaError = true; mediaMessage = "Close the game before watching a recording." }
             if let link = pendingLink { pendingLink = nil; do { try openLink(link) } catch { notice = error.localizedDescription } }
             return
@@ -1048,6 +1050,7 @@ struct MediaEntry: Identifiable {
         loadMedia()
         if pendingLink != nil { play() }
         else if exitAfterGame { NSApp.terminate(nil) }
+        else { returnToRecording(endedNormally: closed && !outcome.unexpected) }
     }
 
     /// New crash and freeze reports, classified now (before another game can start and send CoD2x's own),
