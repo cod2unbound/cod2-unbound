@@ -417,6 +417,20 @@ int main(void)
     begin(FIRST_PART + 1, DEMO_STOP_CUT);
     jump(INT_MAX, (FIRST_PART - 2) * SNAP_MSEC - 1);
 
+    /* The recording stopped while that map loaded: playback ends on the last picture of the map before it. */
+    for (int snapshots = 0; snapshots < 2; ++snapshots) {
+        begin(FIRST_PART + 1 + snapshots, snapshots ? DEMO_STOP_END : DEMO_STOP_CUT);
+        facts.partCount = 2;
+        map_parts[1].end = map_parts[1].start;
+        jump(INT_MAX, (FIRST_PART - 2) * SNAP_MSEC - 1);
+        while (!CL_DemoHoldAtEnd())
+            CL_ReadDemoMessage();
+        assert(file == FIRST_PART * 100 && clientConnections[0].state == CA_ACTIVE && cl_demoControl.ended);
+        assert(clients[0].serverTime == time_of(FIRST_PART - 1) - 1);
+        jump(20000, 20000);
+        assert(!cl_demoControl.ended);
+    }
+
     /* The server's goodbye is the end of the recording. */
     begin(MESSAGES, DEMO_STOP_END);
     disconnectAt = 900;

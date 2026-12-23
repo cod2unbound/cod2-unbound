@@ -225,7 +225,18 @@ int CL_DemoPosition(void)
     return CL_DemoTime(time < part->start ? part->start : time > part->end ? part->end : time);
 }
 
-/* No message follows that can be read. */
+/* Where the recording ends. When it stopped while another map loaded, that map has no picture, and loading it
+ * again would lead to nothing: the end is the last picture before it. */
+static int64_t CL_DemoEndOffset(const demoFacts_t *facts)
+{
+    int part = facts->partCount;
+
+    while (part > 0 && facts->parts[part - 1].end <= facts->parts[part - 1].start)
+        --part;
+    return part > 0 && part < facts->partCount ? facts->parts[part].offset : facts->stopOffset;
+}
+
+/* No message follows that can be read and shown. */
 static int CL_DemoAtEnd(void)
 {
     const fileHandle_t demo = clientConnections[0].demofile;
@@ -237,7 +248,7 @@ static int CL_DemoAtEnd(void)
     if (seek.endFile && file >= seek.endFile)
         return 1;
     if (facts && facts->stop != DEMO_STOP_LIMIT)
-        return file >= facts->stopOffset;
+        return file >= CL_DemoEndOffset(facts);
 
     /* The list is not there yet, or stopped at a limit of its own, and the recording goes on. */
     marker = FS_Read(head, sizeof(head), demo) != sizeof(head) || head[1] == -1;
