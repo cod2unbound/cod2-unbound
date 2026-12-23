@@ -52,7 +52,8 @@ export function Column({ loadouts, shown, place, tab, running, saved, shareOf, i
 }) {
   return (
     <nav aria-label="Configs" className="ms-5 flex w-63 shrink-0 flex-col gap-1 overflow-y-auto border-e border-separator px-3 pbs-3.5 pbe-5 max-xl:ms-0 max-xl:w-53">
-      <h1 className="mx-2.5 mbs-0 mbe-4 text-dialog leading-display font-bold text-heading">Configs</h1>
+      {/* Not a heading: the title of the page beside it is the page's only h1. */}
+      <p className="mx-2.5 mbs-0 mbe-4 text-dialog leading-display font-bold text-heading">Configs</p>
       <span className="t-label px-2.5 pbe-1.5">Discover</span>
       <a className={row} href={setupsHash()} aria-current={place === "setups" || place === "setup" ? "page" : undefined} onClick={onFront}>
         <Tile><UsersIcon /></Tile>

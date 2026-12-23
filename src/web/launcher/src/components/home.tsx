@@ -257,7 +257,7 @@ function JumpBackIn({ launcher, blocked }: { launcher: Launcher; blocked: boolea
 function SavedRow({ launcher, row, blocked }: { launcher: Launcher; row: SavedServer; blocked: boolean }) {
   const name = plainName(row.name) || row.address
   return (
-    <div className="-mx-2 flex items-center gap-3 rounded-crate py-1.75 pe-2 ps-1.75 hover:bg-hover has-data-popup-open:bg-selection">
+    <div className="-mx-2 flex items-center gap-3 rounded-crate py-1.75 pe-2 ps-1.75 hover:row-tones hover:bg-hover has-data-popup-open:bg-selection has-data-popup-open:row-tones">
       {row.silent ? (
         <span aria-hidden className="flex h-12 w-16 shrink-0 items-center justify-center rounded-action border border-input bg-muted text-tertiary">
           <RadioIcon className="size-4.5" />

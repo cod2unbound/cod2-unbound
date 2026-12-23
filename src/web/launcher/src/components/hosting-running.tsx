@@ -87,7 +87,7 @@ export function HostingRunning({ hosting, server, live }: { hosting: Hosting; se
       )}
       <div className="-m-1 grid min-h-0 flex-1 gap-5 overflow-y-auto p-1 @2xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3.5">
-          <Section title="How to join">
+          <Section heading="h2" title="How to join">
             <Group>
               {!starting && !lost && host ? (
                 <>
@@ -102,7 +102,7 @@ export function HostingRunning({ hosting, server, live }: { hosting: Hosting; se
               <Row title="Keep this tab open" detail="Closing it ends the server, and so does a computer that goes to sleep." />
             </Group>
           </Section>
-          <Section title="Players">
+          <Section heading="h2" title="Players">
             <Group>
               {players.slice(0, listed).map(player => <PlayerRow key={`${player.id}:${player.session}`} player={player} onKick={control?.kick} />)}
               {players.length > listed && (
@@ -119,7 +119,7 @@ export function HostingRunning({ hosting, server, live }: { hosting: Hosting; se
         </div>
         <section className="flex min-h-60 min-w-0 flex-col">
           <div className="flex items-baseline justify-between px-1.5 pbe-2">
-            <h3 className="m-0 text-control font-semibold text-muted-foreground">Server log</h3>
+            <h2 className="m-0 text-control font-semibold text-muted-foreground">Server log</h2>
             <Button variant="quiet" className="h-auto px-0 font-normal" onClick={() => void saveLog()}>Download Log</Button>
           </div>
           <Log lines={live?.log ?? []} />

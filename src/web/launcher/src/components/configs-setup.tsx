@@ -40,14 +40,15 @@ export function SetupPage({ id, setups, configs, importer, light, onCompare }: S
   return (
     <section aria-label={entry ? `${entry.player}’s setup` : "Player setup"} className={cn(discoverBody, "gap-4")}>
       <a href={setupsHash()} className={setupLink}><ChevronLeftIcon aria-hidden className="size-3.5" strokeWidth={2} />Player Setups</a>
+      {!entry && <h1 className="sr-only">Player setup</h1>}
       {entry ? (
         <>
           <section aria-label={entry.player} className="relative h-60 shrink-0 overflow-hidden rounded-art border border-art-edge short-window:h-47.5">
             <HeroScene tone={light ? "day" : "dusk"} className="absolute inset-0" />
             <div aria-hidden className="art-shade absolute inset-0" />
-            <div className="absolute inset-x-7 inset-be-6 flex items-end gap-4.5">
+            <div className="absolute inset-x-7 inset-be-6 flex items-end gap-x-4.5 gap-y-3 @max-xl/page:flex-wrap">
               <Badge name={entry.player} large />
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex min-w-0 flex-1 @max-xl/page:basis-1/2 flex-col gap-2">
                 <span className="eyebrow truncate text-art-gold"><bdi>{[entry.team, entry.era].filter(Boolean).join(" · ")}</bdi></span>
                 <h1 className="stencil m-0 truncate text-setup text-art-heading"><bdi>{entry.player}</bdi></h1>
                 <p className="m-0 truncate text-interface text-art-text italic"><bdi>{entry.feel}</bdi></p>

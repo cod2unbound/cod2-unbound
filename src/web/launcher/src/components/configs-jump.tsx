@@ -78,7 +78,7 @@ export function Jump({ list, catalog, current, onPick, onClose }: {
                 aria-selected={index === at}
                 onClick={() => onPick(spec)}
                 onPointerMove={() => setAt(index)}
-                className="flex min-h-10 shrink-0 cursor-pointer items-center gap-3 rounded-well border border-transparent px-3 text-control aria-selected:border-selection-stroke aria-selected:bg-selection"
+                className="flex min-h-10 shrink-0 cursor-pointer items-center gap-3 rounded-well border border-transparent px-3 text-control aria-selected:border-selection-stroke aria-selected:bg-selection aria-selected:row-tones"
               >
                 <Icon aria-hidden className="size-4.25 shrink-0 text-chip-icon" />
                 <span className="truncate font-semibold">{spec.setting.title}</span>

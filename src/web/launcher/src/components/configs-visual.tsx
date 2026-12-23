@@ -103,7 +103,7 @@ export function VisualBinds(props: Props) {
         )}
       >
         <span>{cap.label}</span>
-        {fits && <span className="font-medium text-muted-foreground">{action}</span>}
+        {fits && <span className="font-medium text-chip-text">{action}</span>}
       </button>
     )
   }
@@ -142,7 +142,7 @@ export function VisualBinds(props: Props) {
           </ul>
         </div>
       </section>
-      <div className="grid flex-1 grid-cols-2 gap-4">
+      <div className="grid flex-1 grid-cols-2 gap-4 @max-xl/page:flex-none @max-xl/page:grid-cols-1">
         <Pointer {...props} does={does} onTry={() => setTrying("buttons")} />
         <Chosen {...props} does={does} />
       </div>
@@ -308,7 +308,7 @@ function Pointer({ configs, view, current, bindings, running, does, onTry }: Pro
               aria-pressed={chosen.key === key}
               onClick={() => view.set({ chosen: { key, code: null } })}
               className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-banner border border-transparent bg-transparent px-2.5 text-start text-control text-foreground outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-ring/75 aria-pressed:border-selection-stroke aria-pressed:bg-selection",
+                "flex min-h-6 cursor-pointer items-center gap-3 rounded-banner border border-transparent bg-transparent px-2.5 text-start text-control text-foreground outline-none hover:row-tones hover:bg-hover focus-visible:outline-3 focus-visible:outline-ring/75 aria-pressed:border-selection-stroke aria-pressed:bg-selection aria-pressed:row-tones",
                 trackpad ? "py-1.5" : "py-0.5"
               )}
             >
@@ -374,9 +374,9 @@ function Chosen({ configs, view, rules, bindings, changer, running, mac, keyboar
         </div>
       )}
       {entry && !own && (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="t-label w-33 shrink-0">In the config file</span>
-          <code className="min-w-0 flex-1 rounded-well border border-input bg-sunken px-3 py-2 font-mono text-xs wrap-anywhere text-address select-text">bind {keySpelling(entry.key).toUpperCase()} "{entry.text}"</code>
+          <code className="min-w-0 flex-1 basis-40 rounded-well border border-input bg-sunken px-3 py-2 font-mono text-xs wrap-anywhere text-address select-text">bind {keySpelling(entry.key).toUpperCase()} "{entry.text}"</code>
         </div>
       )}
       {usable && chain ? (

@@ -295,6 +295,22 @@ test('All Recent keeps the saved order and names when a server misses a refresh'
   assert.deepEqual(calls, []);
 });
 
+test('a favorite that does not answer keeps the name Recent knows', () => {
+  const saved = '192.0.2.1:28960', other = '192.0.2.2:28960';
+  const {servers, go, data} = page({hash: 'favorites', favorites: [saved, other]});
+  data.set('cod2:/site/:recentInfo', JSON.stringify({[saved]: {name: '^3Maple ^7Club', map: 'mp_toujane', mode: 'sd', extended: false}}));
+  servers.list.unanswered.add(saved);
+  servers.list.unresolved.set(other, {address: other, pending: true, unresolved: true});
+  servers.render(true);
+  const names = () => Object.fromEntries(servers.state.rows.map(row => [row.address, row.lastName]));
+  assert.deepEqual(names(), {[saved]: 'Maple Club', [other]: undefined});
+  servers.setFilter('search', 'maple');
+  assert.deepEqual(names(), {[saved]: 'Maple Club'});
+  servers.setFilter('search', '');
+  go('servers');
+  assert(servers.state.rows.every(row => row.lastName === undefined), 'the whole list shows an address until it answers');
+});
+
 test('a saved favorite remains removable without a reply, but only a live reply enables Join', async () => {
   const saved = '192.0.2.1:28960', other = '192.0.2.2:28960';
   const {servers, go, calls, env} = page({hash: 'favorites', favorites: [saved]});
