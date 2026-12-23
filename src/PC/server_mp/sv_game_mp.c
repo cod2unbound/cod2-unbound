@@ -148,7 +148,7 @@ byte *SV_SvEntityForGentity(const gentity_t *gEnt)
     int number;
 
     if (gEnt == NULL || gEnt->s.number < 0 || gEnt->s.number >= 1024) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025SV_SvEntityForGentity: bad gEnt");
 #else
         Com_Error(1, "SV_SvEntityForGentity: bad gEnt");
@@ -223,7 +223,7 @@ static long unsigned int *SV_AllocXModelPrecacheColl(int size)
 
 struct XModel *SV_XModelGet(const char *name)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!Com_ValidXModelName(name))
         Com_Error(1, "\025bad model name '%s'", name);
 #else
@@ -533,7 +533,7 @@ qboolean SV_EntityContact(const vec_t *mins, const vec_t *maxs, const gentity_t 
             center[1] = (mins[1] + maxs[1]) * 0.5f;
             radius = maxs[0] - center[0] + gEnt->r.maxs[0];
             distSq = Vec2DistanceSq((float *)gEnt->r.currentOrigin, center);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             return distSq < radius * radius;
 #else
             return distSq > radius * radius;
@@ -546,7 +546,7 @@ qboolean SV_EntityContact(const vec_t *mins, const vec_t *maxs, const gentity_t 
     center[1] = (mins[1] + maxs[1]) * 0.5f;
     radius = maxs[0] - center[0] + gEnt->r.maxs[0] - 64.0f;
     distSq = Vec2DistanceSq((float *)gEnt->r.currentOrigin, center);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return distSq >= radius * radius;
 #else
     return distSq <= radius * radius;
@@ -704,7 +704,7 @@ qboolean SV_inSnapshot(const vec_t *origin, int iEntityNum)
     {
         int number = ent->s.number;
         if (ent == 0 || number < 0 || number >= 1024) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\025SV_SvEntityForGentity: bad gEnt");
 #else
             Com_Error(1, "SV_SvEntityForGentity: bad gEnt");
@@ -730,7 +730,7 @@ qboolean SV_inSnapshot(const vec_t *origin, int iEntityNum)
 
     for (i = 0; i < numClusters; i++) {
         int cl = svEnt->clusternums[i];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cluster = cl;
 #endif
         if ((clientpvs[cl >> 3] >> (cl & 7)) & 1)
@@ -741,7 +741,7 @@ qboolean SV_inSnapshot(const vec_t *origin, int iEntityNum)
     if (lastCluster == 0)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac continues at the last listed cluster and retains endpoint rejection. */
     for (i = cluster; i <= lastCluster; i++) {
 #else

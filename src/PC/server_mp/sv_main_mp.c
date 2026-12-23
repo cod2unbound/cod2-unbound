@@ -578,7 +578,7 @@ void SVC_Status(netadr_t from)
         Com_sprintf(player, sizeof(player), "%i %i \"%s\"\n", 0, cl->ping, cl->name);
 #endif
         newStatusLength = statusLength + (int)strlen(player);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((unsigned int)newStatusLength > 0x1ffff)
 #else
         if ((unsigned int)newStatusLength > 0x3fff)
@@ -674,7 +674,7 @@ void SVC_GameCompleteStatus(netadr_t from)
         score = G_GetClientScore(i);
         Com_sprintf(player, sizeof(player), "%i %i \"%s\"\n", score, cl->ping, cl->name);
         newStatusLength = statusLength + (int)strlen(player);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((unsigned int)newStatusLength > 0x1ffff)
 #else
         if ((unsigned int)newStatusLength > 0x3fff)
@@ -986,7 +986,7 @@ void SV_PacketEvent(netadr_t from, msg_t *msg)
     cl->messageAcknowledge = MSG_ReadLong(msg);
     SV_PktEvtDbg("", netchanResult, cl->state, cl->serverId, cl->messageAcknowledge);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cl->messageAcknowledge < 0) {
         Com_Printf("Invalid reliableAcknowledge message from %s - reliableAcknowledge is %i\n",
                    cl->name, cl->reliableAcknowledge);
@@ -1010,7 +1010,7 @@ void SV_PacketEvent(netadr_t from, msg_t *msg)
     /* The original tested only the old end of the window; a number ahead of
        the server's own sequence was accepted. Both ends are checked now. */
     if (!NetHardening_ReliableAckInWindow(cl->reliableSequence, cl->reliableAcknowledge)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("Out of range reliableAcknowledge message from %s - cl->reliableSequence is %i, reliableAcknowledge is %i\n",
                    cl->name, cl->reliableSequence, cl->reliableAcknowledge);
 #endif
@@ -1111,7 +1111,7 @@ void SV_SendServerCommand(client_t *cl, svscmd_type type, const char *fmt, ...)
     message = (char *)LargeLocal_GetBuf(&message_large_local);
 
     va_start(argptr, fmt);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     vsnprintf(message, MAX_MSGLEN, fmt, argptr);
 #else
     vsnprintf(message, 0x4000, fmt, argptr);
@@ -1164,7 +1164,7 @@ void SV_Frame(int msec)
 
     legacyHacks = *(struct LegacyHacks **)imp_legacyHacks;
     if (legacyHacks->sv_killserver) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Shutdown(legacyHacks->sv_killreason[0] ? legacyHacks->sv_killreason : "EXE_SERVERKILLED");
 #else
         Com_Shutdown(legacyHacks->sv_killreason);
@@ -1298,7 +1298,7 @@ void SV_Frame(int msec)
         int frameIndex;
         byte *frame;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (cl->state != 4) {
             cl->ping = 999;
             continue;
@@ -1327,7 +1327,7 @@ void SV_Frame(int msec)
 
         if (pingCount) {
             int ping = pingTotal / pingCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             cl->ping = ping;
             if (ping > 999) {
                 Com_DPrintf("Giving %s a 999 ping - >999 calculated ping:\n", cl->name);
@@ -1337,8 +1337,8 @@ void SV_Frame(int msec)
             cl->ping = ping < 1000 ? ping : 999;
 #endif
         } else {
-#if defined(COD2_X64)
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             /* CoD2x servers leave this line out. */
 #else
             Com_DPrintf("Giving %s a 999 ping - !count:\n", cl->name);
@@ -1397,7 +1397,7 @@ void SV_Frame(int msec)
         /* A test client sends no packets, so it never times out. Once dropped it
            gives its slot back like any other client; the original skipped it here
            too, and the slot of a kicked bot was never free again. */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (cl->bIsTestClient && cl->state != 1) {
 #else
         if (*(int *)((byte *)cl + 0x765f4) && cl->state != 1) {

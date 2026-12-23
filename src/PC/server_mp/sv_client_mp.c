@@ -59,7 +59,7 @@ extern void *imp_com_dedicated;
 extern int strnicmp(const char *s1, const char *s2, size_t n);
 extern qboolean FS_WriteFile(const char *qpath, const void *buffer, int size);
 extern const char *FS_LoadedIwdPureChecksums(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const char *SEH_StringEd_GetString(const char *key);
 #endif
 
@@ -1031,12 +1031,15 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
 #if COD2_IS_PATCH_13
 
         if (sv_wwwDownload->current.enabled && cl->wwwOk
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             /* With the server's own downloads switched off, only zPAM's own
                packs go to the web address (zPAM's site); the host's custom
                files follow the switch. The original redirects every file there. */
-            && ((*(const dvar_t **)imp_sv_allowDownload)->current.enabled ||
-                SV_Cod2xZpamManagedDownload(cl->downloadName))
+            && ((*(const dvar_t **)imp_sv_allowDownload)->current.enabled
+#if defined(COD2_X64)
+                || SV_Cod2xZpamManagedDownload(cl->downloadName)
+#endif
+                )
 #endif
         ) {
             if (!cl->wwwFallback) {
@@ -1049,7 +1052,7 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         cl->downloadingWWW = 0;
 #endif
         clientNum = SV_ClientNumForClient(cl);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(*(const dvar_t **)imp_sv_allowDownload)->current.enabled) {
             Com_Printf("clientDownload: %d : \"%s\" download disabled", clientNum, cl->downloadName);
             if ((*(const dvar_t **)imp_sv_pure)->current.enabled)
@@ -1068,7 +1071,7 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         I_strncpyz(iwdStem, cl->downloadName, sizeof(iwdStem));
         iwdStem[strlen(iwdStem) - 4] = '\0';
         if (FS_iwIwd(iwdStem, (char *)"main")) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("clientDownload: %d : \"%s\" cannot download IW iwd files\n", clientNum, cl->downloadName);
             Com_sprintf(errorMessage, sizeof(errorMessage), "EXE_CANTAUTODLGAMEPAK\x15%s", cl->downloadName);
 #else
@@ -1078,7 +1081,7 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
             goto send_error;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("clientDownload: %d : beginning \"%s\"\n", clientNum, cl->downloadName);
 #else
         if (!(*(const dvar_t **)imp_sv_allowDownload)->current.enabled) {
@@ -1134,7 +1137,7 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         cl->downloadCurrentBlock++;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cl->downloadCount == cl->downloadSize && !cl->downloadEOF &&
         cl->downloadCurrentBlock - cl->downloadClientBlock <= 7) {
         cl->downloadBlockSize[cl->downloadCurrentBlock % 8] = 0;
@@ -1524,7 +1527,7 @@ challenge_found:
     if (SV_Cmd_Argc() == 3)
         SV_Cod2xStoreChallengeDigest(i, challenge, SV_Cmd_Argv(2));
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (Dvar_GetInt("dedicated") == 1 ||
         (!(*(const dvar_t **)imp_net_lanauthorize)->current.enabled && Sys_IsLANAddress(from))) {
 #else
@@ -1606,7 +1609,7 @@ void SV_FreeClient(client_t *cl)
 
 void SV_DropClient(client_t *drop, const char *reason)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     serverStatic_t *svsPtr = (serverStatic_t *)imp_svs;
     int clientNum;
     int i;
@@ -1944,7 +1947,7 @@ void SV_DirectConnect(netadr_t from)
         }
 
         guid = challengeEntry->guid;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ping = challengeEntry->firstPing;
         if (!ping) {
             ping = svs->time - challengeEntry->pingTime;
@@ -2024,7 +2027,7 @@ setup_client:
     cl->gentity = (unsigned char *(*)[16])SV_GentityNum(clientNum);
     cl->scriptId = (unsigned short)Scr_AllocArray();
     cl->challenge = challenge;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!guid)
         Com_Printf("Connecting player #%i has a zero GUID\n", clientNum);
 #endif
@@ -2059,7 +2062,7 @@ setup_client:
 
     SV_UserinfoChanged(cl);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x17f417 indexes this reset by the admitted client slot. */
     svs->challenges[clientNum].firstPing = 0;
 #else
@@ -2069,7 +2072,7 @@ setup_client:
 #endif
 
     NET_OutOfBandPrint((netsrc_t)1, from, "connectResponse");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cl->gamestateMessageNum = -1;
 #else
     cl->deltaMessage = -1;
@@ -2175,7 +2178,7 @@ void SV_UserMove(client_t *cl, msg_t *msg, qboolean delta)
     usercmd_t *cmd;
     int newestServerTime;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (delta) {
 #else
     if (delta && cl->messageAcknowledge > cl->gamestateMessageNum) {
@@ -2353,7 +2356,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
         Com_DPrintf("%s : dropped gamestate, resending\n", cl->name);
         SV_SendClientGameState(cl);
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (!(*(const dvar_t **)imp_net_lanauthorize)->current.enabled &&
             Sys_IsLANAddress(cl->netchan.remoteAddress)) {
             return;
@@ -2372,7 +2375,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
         int c = MSG_ReadBits(&msgCompressed, 3);
         SV_ExecDbg("", c, cl->state, 0);
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (c == 3) {
             return;
         }
@@ -2409,7 +2412,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
                            I_strncmp(s, "mr ", 3) &&
                            I_strncmp(s, "userinfo ", 9);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* The first test is legacyHacks.cl_running (Mac 1.3 0x1803c4 reads +4): no flood
                    protection on a server with its own player. It had been read through a
                    dvar_t, which is cl_downloadSize on 64-bit and cl_stance on 32-bit. The 32-bit
@@ -2473,7 +2476,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
             return;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (c == 3)
             return;
 #endif
@@ -2505,7 +2508,7 @@ gentity_t *SV_AddTestClient(void)
             return NULL;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* The Mac, Windows and Linux 1.3 binaries all send cl_punkbuster. */
     sprintf(userinfo, "connect \"\\cg_predictItems\\1\\cl_punkbuster\\0\\cl_anonymous\\0\\color\\4\\head\\default\\model\\multi\\snaps\\20\\rate\\5000\\name\\bot%d\\protocol\\%d\"", botport, 0x76);
 #else

@@ -3,7 +3,7 @@
 #endif
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -331,7 +331,7 @@ void SV_SetUserinfo(int index, const char *val)
     const char *name;
 
     if (index < 0 || index >= (sv_maxclients)->current.integer) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025SV_SetUserinfo: bad index %i\n", index);
 #else
         Com_Error(1, "SV_SetUserinfo: bad index %i\n", index);
@@ -552,7 +552,7 @@ void SV_SetConfigstring(const int index, const char *val)
     byte *client;
     char cmd;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)index > 0x7ff) {
         Com_Error(1, "\025SV_SetConfigstring: bad index %i\n", index);
 #else
@@ -580,7 +580,7 @@ void SV_SetConfigstring(const int index, const char *val)
 
     len = strlen(val);
     sprintf(buf, "%i", index);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     maxChunk = 0x3fd - (strlen(buf) + 1);
 #else
     maxChunk = 0x3fd - strlen(buf);
@@ -632,7 +632,7 @@ void SV_SetConfigValueForKey(int start, int max, const char *key, const char *va
             break;
     }
     if (i == max) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025SV_SetConfigValueForKey: overflow");
 #else
         Com_Error(1, "SV_SetConfigValueForKey: overflow");
@@ -648,7 +648,7 @@ void SV_Shutdown(char *finalmsg)
     int i, j;
     int maxclients;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Com_DPrintf("SV_Shutdown(%s)\n", finalmsg);
 #endif
 #if COD2_RECONCILED
@@ -791,7 +791,7 @@ void SV_Shutdown(char *finalmsg)
         DObjAbort();
         XAnimAbort();
         Scr_Abort();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         *(void **)imp_bgs = NULL;
 #else
         *(int *)imp_com_errorEntered = 0;
@@ -808,7 +808,7 @@ void SV_Startup(void)
 
     svs = (serverStatic_t *)imp_svs;
     if (svs->initialized) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\025SV_Startup: svs.initialized");
 #else
         Com_Error(0, "SV_Startup: svs.initialized");
@@ -829,7 +829,7 @@ void SV_Startup(void)
     svs->clients = (client_t *)(Z_VirtualAllocInternal(numClients * sizeof(client_t)));
     Dvar_SetSizedLimit("sv_maxclients", numClients);
     if (!svs->clients) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\025SV_Startup: unable to allocate svs.clients");
 #else
         Com_Error(0, "SV_Startup: unable to allocate svs.clients");
@@ -910,7 +910,7 @@ void SV_ChangeMaxClients(void)
     svs->clients = (client_t *)(Z_VirtualAllocInternal(numClients * sizeof(client_t)));
     Dvar_SetSizedLimit("sv_maxclients", numClients);
     if (!svs->clients) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\025SV_Startup: unable to allocate svs.clients");
 #else
         Com_Error(0, "SV_Startup: unable to allocate svs.clients");

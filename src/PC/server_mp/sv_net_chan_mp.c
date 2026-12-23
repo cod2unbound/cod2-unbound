@@ -36,7 +36,7 @@ extern byte *net_profile_dvar;
 
 extern Bool Netchan_TransmitNextFragment(netchan_t *chan);
 extern Bool Netchan_Transmit(netchan_t *chan, int length, const byte *data);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern serverStatic_t svs;
 extern const dvar_t *sv_maxclients;
 extern const dvar_t *net_profile;
@@ -193,14 +193,14 @@ void SV_Netchan_AddOOBProfilePacket(int iLength)
 
     /* +8 was the x86 offset of dvar->current; on x64 the name pointer + alignment move current to
        16, so the hardcoded read got garbage and skipped the disabled-profiling early-out. */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!net_profile->current.integer)
 #else
     if ((*(const dvar_t **)net_profile_dvar)->current.integer == 0)
 #endif
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     NetProf_PrepProfiling(&svs.pOOBProf);
     if (svs.pOOBProf)
         NetProf_AddPacket(&svs.pOOBProf->send, iLength, 0);
@@ -214,7 +214,7 @@ void SV_Netchan_AddOOBProfilePacket(int iLength)
 #endif
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int Dvar_GetInt(const char *name);
 
 static void SV_ProfileLineLocal(const char *line, qboolean console, int *y, int step)

@@ -76,7 +76,7 @@ extern const char *ClientConnect(int clientNum, int scriptPersId);
 extern void SV_ClientEnterWorld(client_t *client, const dvar_t *(*cmd)[4]);
 extern void SV_BanGuidBriefly(int guid);
 extern int atoi(const char *s);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Com_DedicatedModified(void);
 #endif
 
@@ -125,7 +125,7 @@ static const char *SV_ConsumeMapRotationToken(void)
     const char *token = Com_Parse(&parse);
 
     Dvar_SetString(rotationCurrent, parse ? parse : "");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return parse ? token : NULL;
 #else
     return token;
@@ -593,7 +593,7 @@ static void SV_DumpUser_f(void)
         return;
     }
     if (SV_Cmd_Argc() != 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("Usage: info <userid>\n");
 #else
         Com_Printf("Usage: dumpuser <player name>\n");
@@ -690,7 +690,7 @@ static void SV_Map_f(void)
     }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_DedicatedModified();
 #endif
     I_strncpyz(mapname, FS_GetMapBaseName(map), sizeof(mapname));
@@ -811,7 +811,7 @@ static void SV_Drop_f(void)
 static void SV_MapRotate_f(void)
 {
     const char *token;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     qboolean firstToken = 1;
 #endif
     dvar_t *mapRotation = SV_ImportedDvar(imp_sv_mapRotation);
@@ -833,7 +833,7 @@ static void SV_MapRotate_f(void)
     for (;;) {
         token = SV_ConsumeMapRotationToken();
         if (!token) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (firstToken) {
                 Dvar_SetString(mapRotationCurrent, mapRotation->current.string);
                 token = SV_ConsumeMapRotationToken();
@@ -848,7 +848,7 @@ static void SV_MapRotate_f(void)
             continue;
 #endif
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         firstToken = 0;
 #endif
 
@@ -882,7 +882,7 @@ static void SV_MapRotate_f(void)
             return;
         }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (!*token) {
             Com_Printf("No map specified in sv_mapRotation - forcing map_restart.\n");
             SV_MapRestart(1);
