@@ -15,7 +15,7 @@
       <feComponentTransfer><feFuncR type="table"/><feFuncG type="table"/><feFuncB type="table"/></feComponentTransfer>
     </filter></defs>
   </svg>
-  <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+  <canvas id="canvas" tabindex="-1"></canvas>
 
   <button type="button" id="enterFullscreen" hidden>Enter fullscreen</button>
   <a id="openGameLink" target="_blank" rel="noopener noreferrer" hidden>Open game link</a>
@@ -87,6 +87,7 @@
     guide.hidden = false;
     // export-end
     var canvas    = document.getElementById('canvas');
+    canvas.addEventListener('contextmenu', event => event.preventDefault());
     let publishCanvasSize;
     function watchCanvasSize() {
       const publish = Module._cod2_web_canvas_size;

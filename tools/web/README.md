@@ -913,6 +913,13 @@ home directory. Hosted installations store each verified archive once on disk.
 The stock and CoD2x launchers share those archives on the same origin and
 load the files listed in their respective manifests.
 
+Send the site's content policy too. `python3 tools/web/site_policy.py SITE
+--caddy` prints it for a finished site: one line for every file and one for
+each page with the hashes of its own inline scripts. Print it again for every
+build. The local site and `check_browser.py` serve their pages under the same
+policy. A new page needs no inline script and no inline event code. Run
+`python3 -B tests/browser/test_site_policy.py` after changing a page.
+
 The hosted WasmFS loader reads byte streams into 256 KiB verification blocks.
 When the browser supports staged writes, the loader transfers each block to
 the disk worker and reuses the buffer returned after the write. Ordinary

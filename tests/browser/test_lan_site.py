@@ -51,6 +51,7 @@ class LanSite(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(response.content_type, mime)
                     self.assertEqual(response.headers['Cross-Origin-Opener-Policy'], 'same-origin')
                     self.assertEqual(response.headers['Cross-Origin-Embedder-Policy'], 'require-corp')
+                    self.assertIn("script-src 'self' blob: 'wasm-unsafe-eval';", response.headers['Content-Security-Policy'])
             for path in ('/debug.log', '/stock/', '/cod2x/cod2.worker.js'):
                 async with client.get(path) as response:
                     self.assertEqual(response.status, 404)
