@@ -18,8 +18,8 @@ const [home, pageUp, end, pageDown, right, left, down, up] = [74, 75, 77, 78, 79
 const [capsLock, firstFunction, pause, numLock] = [57, 58, 72, 83]
 const [control, shift, alt, command] = [224, 225, 226, 227]
 
-/** SDL's symbols that are one after another, from a first browser number to a last one. */
-const runs: readonly (readonly [first: number, last: number, symbol: number])[] = [
+/** SDL’s symbols that are one after another: the first browser number, the last one, and the first symbol. */
+const runs: readonly (readonly [number, number, number])[] = [
   [48, 57, 48],
   [65, 90, 97],
   [97, 105, scan(keypad.one)],
