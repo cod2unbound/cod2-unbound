@@ -679,6 +679,15 @@ python3 tests/browser/entity_events.py build/web/release
 python3 tests/browser/entity_events.py build/web/cod2x-release
 ```
 
+Pictures, materials, lights and fonts come with the maps and mods of other
+people's servers. This test compiles the engine's own loaders with `emcc` and
+loads whole and damaged files under AddressSanitizer in Node.js. It needs no
+game files.
+
+```sh
+python3 tests/browser/map_files.py
+```
+
 Run the native sun tests with each browser build to check sprite and flare
 geometry, visibility, sample counts, fading and console commands.
 

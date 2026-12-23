@@ -76,7 +76,7 @@ int main(void)
     memcpy(original, blob, sizeof(blob));
 
     material = Material_Marshal32To64(blob, sizeof(blob), 7);
-    assert(material && (uintptr_t)material > UINT32_MAX);
+    assert(material && (sizeof(void *) == 4 || (uintptr_t)material > UINT32_MAX));
     assert(material->textures[0].u.image == &image);
     assert(material->constants[0].literal[0] == 3.5f);
     assert(material->textures[1].u.water->map == &water);
