@@ -8,6 +8,7 @@ cd "$repo"
 . "$repo/tools/cod2x/standin_env.sh"
 out=${COD2_VALIDATE_OUT:-"$repo/output/validate-333-$(date -u +%Y%m%dT%H%M%SZ)-$$"}
 data=${COD2_DATA_DIR:-"$HOME/Games/CoD2"}
+# shellcheck source=/dev/null
 . "$repo/tools/game-data.sh"
 require_game_archives "$data/main"
 if [[ -z ${COD2_BINARY:-} ]]; then

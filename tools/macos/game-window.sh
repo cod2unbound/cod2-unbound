@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sourced by bash tools that start a Mac game window: `. tools/macos/game-window.sh`.
 # The shell side of tools/macos/game_window.py (read it for the rules).
 #

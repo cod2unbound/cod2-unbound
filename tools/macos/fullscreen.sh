@@ -11,6 +11,7 @@ resolution=${COD2_RESOLUTION:-1920x1080}
 borderless=${COD2_BORDERLESS:-1}
 run_dir=${COD2_RUN_DIR:-"$repo/output/fullscreen"}
 [[ -x $binary ]] || { echo "Missing executable: $binary" >&2; exit 2; }
+# shellcheck source=/dev/null
 . "$repo/tools/game-data.sh"
 require_game_archives "$data/main"
 binary=$(cd "$(dirname "$binary")" && pwd)/$(basename "$binary")
