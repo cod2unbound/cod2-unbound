@@ -5,6 +5,7 @@ import type { ConfigDialect } from "../core/config-document.ts"
 import { copyName, profileIdentifier, profileNameProblem } from "../core/profile-names.ts"
 import { ConfigProfileStore } from "../core/profile-store.ts"
 import type { ConfigProfileListing, RemovedProfile } from "../core/profile-store.ts"
+import type { ConfigImportReceipt, ConfigImportSession } from "../core/import-session.ts"
 import { ConfigProfileError, sameVersion } from "../core/profile.ts"
 import type { ConfigHistoryEntry, ConfigMetadata, ConfigProfileRead, ConfigProfileVersion } from "../core/profile.ts"
 import type { SavedFolders } from "../core/saved-files.ts"
@@ -59,6 +60,7 @@ const messageOf = (error: unknown): string =>
 
 export class Configs {
   readonly #files: ConfigsFiles
+  readonly #firstRun: Readonly<Record<string, string>>
   readonly #listeners = new Set<() => void>()
   #store: ConfigProfileStore
   /** The loadout as it is saved. */
@@ -73,8 +75,10 @@ export class Configs {
     status: "loading", loadouts: [], current: null, history: [], running: false, saving: false, failure: null, notice: null,
   }
 
-  constructor(files: ConfigsFiles, dialect: ConfigDialect) {
+  /** `firstRun` is what the game sets when it makes a profile itself. A new loadout starts with the same. */
+  constructor(files: ConfigsFiles, dialect: ConfigDialect, firstRun: Readonly<Record<string, string>> = {}) {
     this.#files = files
+    this.#firstRun = firstRun
     this.#store = this.#open(dialect)
   }
 
@@ -148,7 +152,7 @@ export class Configs {
     return this.#run("Couldn’t create this loadout", async () => {
       const displayName = this.#checkedName(name, null)
       const id = profileIdentifier(displayName, await this.#files.exclusive(() => this.#files.folders(players)))
-      if (from === null) await this.#store.create(id, displayName, new ConfigDocument(new Uint8Array(), this.dialect))
+      if (from === null) await this.#store.create(id, displayName, this.#firstDocument())
       else await this.#store.duplicate(from, id, displayName, (await this.#store.read(from)).version)
       await this.#store.adopt().catch(expect("chooseLoadout"))
       await this.#list()
@@ -208,6 +212,34 @@ export class Configs {
     })
   }
 
+  /**
+   * Writes a reviewed import as one change and shows the loadout it went into. What goes wrong is thrown, not shown on
+   * the page: the review stays open and says it.
+   */
+  import(session: ConfigImportSession): Promise<ConfigImportReceipt> {
+    const result = this.#queue.then(async () => {
+      const { target } = session
+      // Another tab may have made a loadout under this folder name since.
+      if (target.kind === "newLoadout")
+        session.renameNewTarget(profileIdentifier(target.displayName, await this.#files.exclusive(() => this.#files.folders(players))), target.displayName)
+      const receipt = await session.apply(this.#store)
+      const { profileId, entry } = receipt
+      if (target.kind === "existing") this.#remember(entry, profileId)
+      else await this.#store.adopt().catch(expect("chooseLoadout"))
+      await this.#list()
+      await this.#show(profileId)
+      this.#set({
+        failure: null,
+        notice: target.kind === "existing"
+          ? { text: `Imported into ${target.read.metadata.displayName}. History has the version from before.`, undo: true }
+          : { text: `Imported as a new loadout, ${target.displayName}.`, undo: false },
+      })
+      return receipt
+    })
+    this.#queue = result.catch(() => null)
+    return result
+  }
+
   restore(entry: ConfigHistoryEntry, revision: "before" | "after" = "after"): Promise<unknown> {
     return this.#run("Couldn’t restore this snapshot", async () => {
       if (!this.#saved) return
@@ -252,8 +284,16 @@ export class Configs {
     this.#set({ failure: null, notice: null })
   }
 
+  fail(title: string, error: unknown): void {
+    this.#set({ failure: { title, message: messageOf(error) } })
+  }
+
   tell(text: string): void {
     this.#set({ notice: { text, undo: false } })
+  }
+
+  #firstDocument(): ConfigDocument {
+    return Object.entries(this.#firstRun).reduce((document, [name, value]) => document.setSetting(name, value), new ConfigDocument(new Uint8Array(), this.dialect))
   }
 
   #open(dialect: ConfigDialect): ConfigProfileStore {

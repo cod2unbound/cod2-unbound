@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useState } from "react"
 
 import type { Launcher } from "@/app-state"
 import { ConfigsDoor } from "@/components/configs-door"
@@ -17,18 +17,8 @@ import { CantRun, SetupPage } from "@/components/setup"
 import { StartCard, type StartState } from "@/components/start-card"
 import { TopBar } from "@/components/top-bar"
 import type { WatchedRecording } from "@/lib/env"
+import { useLight } from "@/lib/use-light"
 import { useStore } from "@/lib/use-store"
-
-function useLight() {
-  return useSyncExternalStore(
-    listener => {
-      const observer = new MutationObserver(listener)
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
-      return () => observer.disconnect()
-    },
-    () => document.documentElement.dataset.theme === "light"
-  )
-}
 
 /* The faint contour lines behind the server list, as drawn. */
 function Contours() {
@@ -145,7 +135,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       ) : onLibrary ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
           {top}
-          <LibraryDoor onWatch={watch} />
+          <LibraryDoor launcher={launcher} onWatch={watch} />
         </div>
       ) : onConfigs ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>

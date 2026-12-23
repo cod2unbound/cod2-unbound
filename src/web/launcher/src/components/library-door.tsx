@@ -1,7 +1,9 @@
+import type { Launcher } from "@/app-state"
 import { pageDoor } from "@/components/page-door"
 import type { WatchedRecording } from "@/lib/env"
 
 export interface LibraryProps {
+  readonly launcher: Launcher
   readonly onWatch: (recording: WatchedRecording) => void
 }
 

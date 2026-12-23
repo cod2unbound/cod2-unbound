@@ -1,5 +1,6 @@
-import type { SavedFolders } from "../core/saved-files.ts"
+import type { SavedFiles, SavedFolders } from "../core/saved-files.ts"
 import { ConfigProfileError } from "../core/profile.ts"
+import { recordsFolder } from "./configs-door.ts"
 import { pageEnv } from "./env.ts"
 
 // The game's own folder in this browser, for the rules that keep loadouts. The game holds one lock for as long as it
@@ -37,6 +38,18 @@ async function orNull<Value>(value: Promise<Value>): Promise<Value | null> {
 function split(path: string): { folder: string; name: string } {
   const at = path.lastIndexOf("/")
   return { folder: path.slice(0, Math.max(at, 0)), name: path.slice(at + 1) }
+}
+
+async function writeFile(folder: FileSystemDirectoryHandle, name: string, data: Uint8Array | Blob): Promise<void> {
+  // The browser writes a copy and puts it in place on close, so a page that goes away leaves the old contents.
+  const stream = await (await folder.getFileHandle(name, { create: true })).createWritable()
+  try {
+    await stream.write(data instanceof Blob ? data : data.slice())
+    await stream.close()
+  } catch (error) {
+    await stream.abort().catch(() => undefined)
+    throw error
+  }
 }
 
 export class ProfileFiles implements SavedFolders {
@@ -101,16 +114,7 @@ export class ProfileFiles implements SavedFolders {
   async write(path: string, data: Uint8Array | Blob): Promise<void> {
     this.#checkWritable()
     const { folder, name } = split(path)
-    const handle = await (await this.#folder(folder, true)).getFileHandle(name, { create: true })
-    // The browser writes a copy and puts it in place on close, so a page that goes away leaves the old contents.
-    const stream = await handle.createWritable()
-    try {
-      await stream.write(data instanceof Blob ? data : data.slice())
-      await stream.close()
-    } catch (error) {
-      await stream.abort().catch(() => undefined)
-      throw error
-    }
+    await writeFile(await this.#folder(folder, true), name, data)
   }
 
   /** Gives a file another name in its folder. The caller has made sure that the name is free. */
@@ -202,6 +206,57 @@ export class ProfileFiles implements SavedFolders {
     let folder = await this.#env.Cod2Fs.opfsHomeDir(create)
     for (const name of path.split("/").filter(part => part !== "")) folder = await folder.getDirectoryHandle(name, { create })
     return folder
+  }
+}
+
+const recordsLock = "cod2-launcher-records"
+
+export interface RecordsEnvironment {
+  readonly navigator: { readonly locks: LockManager; readonly storage: Pick<StorageManager, "getDirectory"> }
+}
+
+/** The page's own records: the list of Player Setups and what was shared. The game never sees them, so they can change while it runs. */
+export class RecordFiles implements SavedFiles {
+  readonly #env: RecordsEnvironment
+
+  constructor(env: RecordsEnvironment = pageEnv) {
+    this.#env = env
+  }
+
+  exclusive<Result>(run: () => Promise<Result>): Promise<Result> {
+    const { locks } = this.#env.navigator
+    if (!locks) throw Error("This browser can’t protect saved records. Update it, then try again.")
+    return locks.request(recordsLock, run)
+  }
+
+  async read(path: string): Promise<Uint8Array | null> {
+    const file = await this.#file(path)
+    return file && new Uint8Array(await file.arrayBuffer())
+  }
+
+  /** When a record was last written, or null when it is not there. */
+  async written(path: string): Promise<Date | null> {
+    const file = await this.#file(path)
+    return file && new Date(file.lastModified)
+  }
+
+  async write(path: string, data: Uint8Array): Promise<void> {
+    await writeFile(await this.#folder(true), path, data)
+  }
+
+  async remove(path: string): Promise<void> {
+    const folder = await orNull(this.#folder())
+    if (folder) await orNull(folder.removeEntry(path))
+  }
+
+  async #file(path: string): Promise<File | null> {
+    const folder = await orNull(this.#folder())
+    const handle = folder && await orNull(folder.getFileHandle(path))
+    return handle && handle.getFile()
+  }
+
+  async #folder(create = false): Promise<FileSystemDirectoryHandle> {
+    return (await this.#env.navigator.storage.getDirectory()).getDirectoryHandle(recordsFolder, { create })
   }
 }
 

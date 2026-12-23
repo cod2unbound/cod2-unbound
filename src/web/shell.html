@@ -686,9 +686,7 @@
         await placeCod2xFiles();
         // export-end
         if (!await hasActiveProfile()) {
-          const defaults = {r_fullscreen:'0', r_mode:'Native', r_picmip_manual:'1',
-                            r_picmip:'0', r_picmip_bump:'0', r_picmip_spec:'0'};
-          for (const [name,value] of Object.entries(defaults)) {
+          for (const [name,value] of Object.entries(GameConfig.firstRun)) {
             if (!Module.importedConfig?.script.includes('seta ' + name + ' '))
               GAME_ARGS.push('+set', name, value);
           }

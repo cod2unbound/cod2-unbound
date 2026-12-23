@@ -1,4 +1,5 @@
 import { mediaFolders } from "../core/media.ts"
+import { recordsFolder } from "./configs-door.ts"
 import { pageEnv } from "./env.ts"
 
 // Settings › Advanced › Remove Everything. A list by name of all that this site keeps in the browser: what is not on the
@@ -121,6 +122,8 @@ export async function storedItems(env: RemovalEnvironment = pageEnv): Promise<St
   }
   const servers = await orNull(root.getDirectoryHandle(serverFolder))
   if (servers) await measure(servers, () => "hosting", sums)
+  const records = await orNull(root.getDirectoryHandle(recordsFolder))
+  if (records) await measure(records, () => "loadouts", sums)
   const home = await orNull(root.getDirectoryHandle(homeFolder))
   if (home) await measure(home, homeGroup, sums)
   const size = (group: "game" | "loadouts" | "media" | "rest" | "hosting"): number => sums.get(group) ?? 0
@@ -180,6 +183,7 @@ export async function removeEverything(
       { name: "your game files", run: async () => env.caches?.delete(hostedCache) },
       { name: "loadouts, recordings, screenshots and server downloads", run: () => folder(homeFolder) },
       { name: "the maps and mods of your servers", run: () => folder(serverFolder) },
+      { name: "Player Setups and what you shared", run: () => folder(recordsFolder) },
       ...plainDatabases.map(name => ({ name: "the list of your game files", run: () => dropDatabase(env, name) })),
       ...passwordDatabases.map(name => ({ name: "saved server passwords", run: () => dropDatabase(env, name) })),
       ...(withKey ? [{ name: "your CD key", run: () => dropDatabase(env, keyDatabase) }] : []),

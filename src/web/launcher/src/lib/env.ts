@@ -25,6 +25,8 @@ declare global {
     siteRelay(preferred: string | null, signal: AbortSignal): Promise<string | null>;
   };
   const GameConfig: {
+    /** The settings a new profile starts with, by console name. */
+    readonly firstRun: Readonly<Record<string, string>>;
     read(file: File): Promise<PlayerConfig>;
     summary(config: PlayerConfig): string;
     pending(scope: string): PlayerConfig | null;

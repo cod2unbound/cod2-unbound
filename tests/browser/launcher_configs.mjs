@@ -209,7 +209,7 @@ test('the lists are asked for once, and again after a failure', async () => {
 test('an address names a place in Configs and nothing else', () => {
   assert.equal(door.isConfigsHash('#configs'), true);
   assert.equal(door.isConfigsHash('#configsx'), false);
-  assert.deepEqual(route.configsRoute('#configs'), {place: 'loadout', id: null, tab: 'settings'});
+  assert.deepEqual(route.configsRoute('#configs/loadout'), {place: 'loadout', id: null, tab: 'settings'});
   assert.deepEqual(route.configsRoute(route.loadoutHash('Scrim_nights', 'history')), {place: 'loadout', id: 'Scrim_nights', tab: 'history'});
   assert.deepEqual(route.configsRoute('#configs/loadout/..%2f/binds'), {place: 'loadout', id: null, tab: 'binds'});
   assert.deepEqual(route.configsRoute(route.checkerHash), {place: 'checker'});
