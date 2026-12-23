@@ -1,7 +1,7 @@
 # CoD2 Unbound 0.5.2 verification
 
-Recorded on 18 to 22 December 2026. See the
-[release notes](../../CHANGELOG.md#052---2026-12-22). The changes were seen
+Recorded on 18 to 23 December 2026. See the
+[release notes](../../CHANGELOG.md#052---2026-12-23). The changes were seen
 on an Apple silicon Mac (Metal and OpenGL builds of both editions), on a
 Windows 11 x64 virtual machine that draws in software, and on a Windows 10
 22H2 PC. Each check used made-up game folders, profiles, names and servers
@@ -27,15 +27,23 @@ VoiceOver and Narrator were not listened to.
 
 **A bar with the time line, pause, steps, speeds, rounds and cameras.** On the
 Mac, a scripted player went through 117 steps with the keys and the mouse in
-each edition, with Metal and with OpenGL. The bar was pictured from 640 x 480
-to 5120 x 2880. In a live match it never appears.
+each edition, with Metal and with OpenGL. The same 117 steps passed on Windows
+11 in the virtual machine, in both editions with Direct3D 9. The bar was
+pictured from 640 x 480 to 5120 x 2880. In a live match it never appears.
 
-**Going to another moment.** In both editions, what is on the screen after a
-jump equals the recording played straight to that moment, for eight
-recordings; only when a message or a fade began can differ, by less than 0.2
-seconds. 200 jumps to random moments, and jumps in 60 damaged files, ran
-under a memory checker. In a recording of an hour with 36 test players, a jump
-to minute 59 takes about half a second.
+**Going to another moment.** In both editions, players, scores, clock and
+messages after a jump are those of the recording played straight to that
+moment, for eight recordings; only when a message or a fade began can differ,
+by less than 0.2 seconds. In the picture, bullet marks and smoke older than
+five seconds are missing, and a muzzle flash or a running player's step can be
+at another point for a moment. 200 jumps to random moments, and jumps in 60
+damaged files, ran under a memory checker. In a recording of an hour with 36
+test players, a jump to minute 59 takes about half a second on the Mac used.
+
+**Leaving, and the end.** On the Mac and in the virtual machine, Leave closed a
+game that was started for a recording, with its normal shutdown, and otherwise
+went to the main menu without an error box, in both editions. A recording that
+stopped while the next map loaded ends on the last picture before it.
 
 **If you leave the mouse alone, a recording plays as before.** Every camera
 position of an untouched recording is the same as without the player, 1,269 in
@@ -161,7 +169,8 @@ Mac, both editions in a window and in full screen, 14 of 14 steps each:
 nothing opened by itself, Enter and Escape meant No, Yes opened the address
 shown, the game kept running, and an address with a name before the host or
 one that is no web address brought no question. The page went to a stand-in
-program, not to a browser.
+program, not to a browser. A test shows that a click counts where the pointer
+is, also when it comes together with the move from Yes to No.
 
 **The launcher's server list opens with your saved servers and refreshes much
 sooner; you can stop a refresh or quit during one.** With 250 stand-in
@@ -321,12 +330,16 @@ two-chip line and the hardware line name what was not tried.
 
 ## Technical
 
-- **Core tests on Windows.** 1,374 of 1,375 pass in the virtual machine. The
-  last one limits the total time of a refresh of 24 servers to 2.5 seconds;
-  alone on an idle machine it passed once in three runs, at 2.3 seconds, and
-  took 2.6 and 2.8 in the others. A 15 ms wait takes about 82 ms in that
-  machine, so 24 spaced questions need about 2 seconds there before the
-  launcher's own work. The same test takes about 1 second on the Mac.
+- **Core tests on Windows.** All 1,460 passed in the virtual machine on the
+  last run. One of them limits the total time of a refresh of 24 servers to
+  2.5 seconds and can miss that there: a 15 ms wait takes about 82 ms in that
+  machine, so 24 spaced questions need about 2 seconds before the launcher's
+  own work. The same test takes about 1 second on the Mac.
+- **The full list of fixtures.** The checks that used to run on GitHub ran on
+  the Mac, 105 commands for both editions: rendering, sound, camera, events,
+  the platform tests and the layout of the game's data.
+- **Settings catalogue.** It knows the eight new commands for recordings; no
+  other entry changed.
 - **Downloads follow only http and https, never write through a link, never
   grow past the announced size.** Download tests in both editions; a Windows
   build ran them under Wine.

@@ -6,7 +6,7 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
-## [0.5.2] - 2026-12-22
+## [0.5.2] - 2026-12-23
 
 A player for your recordings, custom maps and mods, downloads that resume, and
 fixes for Mac and Windows.
@@ -157,7 +157,8 @@ fixes for Mac and Windows.
 - A recording may lack kills that happened while its player watched a kill
   cam.
 - After you go to another moment, bullet marks and smoke older than five
-  seconds are missing.
+  seconds are missing. If you pause right there, a muzzle flash can still be
+  lit.
 - On Windows, a server you join with the game closed appears in Recent as
   soon as the game starts, even if the join doesn't go through.
 - On a Windows laptop with two graphics chips, a new loadout may still raise
