@@ -5,6 +5,8 @@ import type {LaunchPreferences, ServerState} from './server-state.ts';
 import type {Directory} from './servers.ts';
 import type {ImportFile, OnCopy} from './setup.ts';
 
+/** A recording to watch, from a time in milliseconds after its start. */
+export interface WatchedRecording { readonly name: string; readonly time: number }
 type Install = {files: FileEntry[]};
 type Manifest = {files: (FileEntry & {sha256: string})[]; relay?: string};
 
@@ -14,7 +16,9 @@ declare global {
   const GameLaunch: {
     scope: string;
     settings(options?: unknown): LaunchPreferences;
-    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, hosted?: string): void;
+    /** The extra options as the game gets them. Throws with the reason when it can't take one. */
+    launchOptions(text: string): readonly (readonly string[])[];
+    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording, hosted?: string): void;
     cancelStart(gameURL: string): string;
     readList(name: 'favorites' | 'recent'): string[];
     invitation(hash: string): ServerState['invite'];
@@ -103,6 +107,8 @@ export const pageEnv = {
   get Element() { return globalThis.Element; },
   get AbortController() { return globalThis.AbortController; },
   get localStorage() { return globalThis.localStorage; },
+  get indexedDB() { return globalThis.indexedDB; },
+  get caches() { return globalThis.caches; },
   get sessionStorage() { return globalThis.sessionStorage; },
   get matchMedia() { return globalThis.matchMedia?.bind(globalThis); },
   get fetch() { return globalThis.fetch.bind(globalThis); },

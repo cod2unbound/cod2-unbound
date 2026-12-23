@@ -207,6 +207,7 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Damaged maps | [`com_bsp_load_obj.c`](../../src/PC/qcommon/com_bsp_load_obj.c), `Com_LoadBsp`, `Com_CheckBspTables`; [`q_parse.c`](../../src/PC/universal/q_parse.c), `Com_ParseExt` | The collision code and the renderer follow the numbers in a map as the file gives them. A tree that loops never ends or runs the stack out, and most numbers that point outside their table are read, and some written, wherever they lead. | A map is refused with the message "The map ... is damaged" and the reason if a tree loops, is over 1024 levels deep (the deepest of the 54 stock maps has 69) or points outside its table, or if a leaf's brush, a brush's side or plane, a node's plane or a cell's surface tree is not there: these have no value that stands for nothing. It is also refused if one leaf or moving part lists over 4096 brushes (the most is 1155 in the stock maps and 1611 in 75 maps made by players) or all of them together over 131,072 (42,111 and 49,579), more than the loader can go through in a reasonable time. Any other wrong number is replaced in the loaded copy by one that names nothing, the map loads, and one console line says how many there were. A table that lies over another gets its own place, and entity text always ends. | `bsp` and `map_tables` hardening tests, red on `3104a255`; every stock map loads unchanged and without the line; a damaged map on a dedicated server. |
 | Effects nested without end | [`GenericParser2.c`](../../src/PC/EffectsCore/GenericParser2.c), `GPGroup_Parse`; [`FxScheduler_load_obj.c`](../../src/PC/EffectsCore/FxScheduler_load_obj.c), `FX_ParseEffectFile`; [`FxScheduler.c`](../../src/PC/EffectsCore/FxScheduler.c), `FX_TryRegisterEffect` | Each group inside a group, and each effect that names another, is one call deeper with no limit. An effect that names itself is loaded again and again until the stack runs out. | Groups may be 32 deep and effects may name each other 32 deep (stock: 3 and 4). An effect past that, or one that names itself, is left out with a message and the default effect stands in, as for a missing file. With 256 effects loaded, a further one is refused before its file is read. An error while an effect loads clears the count of effects being loaded ([`common.c`](../../src/PC/qcommon/common.c), `Com_ErrorCleanup`). | `fx_nesting` hardening test, red on `3104a255`. |
 | Numbers from a server that fit nothing | [`cg_ents_mp.c`](../../src/PC/cgame_mp/cg_ents_mp.c), `CG_CheckSnapshotNumbers`, `CG_WrongServerNumber`; [`cg_snapshot_mp.c`](../../src/PC/cgame_mp/cg_snapshot_mp.c); [`cg_event_mp.c`](../../src/PC/cgame_mp/cg_event_mp.c); [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c); [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_SetupWeaponDef`; [`r_dpvs.c`](../../src/PC/gfx_d3d/r_dpvs.c), `R_GetFurtherCellList_r`; [`q_parse.c`](../../src/PC/universal/q_parse.c), `Com_ParseExt` | The client game follows most numbers in a snapshot, an event or a server command as an index without a check, and copies the weapon list into 127 places without a count. A wrong number is read, and for bodies and players written, wherever it leads. The list of visible cells and a table with an open quote have no end either. | A thing with a wrong moving part, model, body or player number is not drawn, makes no sound and is not in the way; a wrong weapon counts as none, a wrong surface as the default one; a wrong effect or command is ignored. One console line per map says so. A join, or a change of the list in a match, ends with a message at the 128th weapon. The list of visible cells ends at 1024 (stock maps have 58 at most); an open quote ends with the text. Right numbers, 127 weapons included, are untouched. | `server_numbers`, `far_cells` and `csv_text` hardening tests, red on `cd89e8f4`. |
+| Menu files with mistakes | [`ui_shared_obj.c`](../../src/PC/ui/ui_shared_obj.c), [`ui_utils.c`](../../src/PC/ui/ui_utils.c), [`l_precomp.c`](../../src/PC/botlib/l_precomp.c), [`ui_shared_mp.c`](../../src/PC/ui_mp/ui_shared_mp.c), [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c) | Menu files are taken as they are, so one with a mistake can end the game or keep it busy. | A mistake ends in a message or is passed over, and the rest of the menu works; a menu that opened before opens as before. A text file over 4,095 characters shows its first 4,095, with a line in the log. An item of an unknown type still does nothing. A list of choices works also when the item got its type late. Limits on menus and definitions inside each other are more than ten times what the stock menus reach. Choosing to start a mod does nothing when there is none. The 138 menu files of the game and the one of CoD2x load, look and act as before, byte for byte, with the same memory use. | `tests/lp64/ui/run_menufiles.sh` drives the whole menu code with files made for it and with random ones, both editions, address and undefined-behaviour sanitizers; `tests/lp64/ui/join_gametype.py` for the mods list. Red on `71f3bed3`. |
 | One local server on two networks | [`sv_main_mp.c`](../../src/PC/server_mp/sv_main_mp.c), `SVC_Info`; [`cl_main_pc_mp.c`](../../src/PC/client_mp/cl_main_pc_mp.c), `CL_ServerInfoPacket`; [`net_hardening.c`](../../src/PC/qcommon/net_hardening.c), `NetHardening_RunValue` | The local list tells servers apart by address only, so a server that shares two networks with the player is listed twice. | The answer to `getinfo` ends with the key `run`: 16 random digits made at each start from the system's random source, with no address, name or time in them. The local list drops a second answer with the same value and keeps the first address. The key is left out when the answer has no room for it. The original client and CoD2x read the keys they know and ignore it; a server without it is listed as before. | `server_twice` hardening test, red on `689589cc`. |
 
 The shared `va()` limit and its error behavior remain in place.
@@ -778,6 +779,42 @@ The game reserves 160 MiB by default in Original 1.3 and a fixed 512 MiB in CoD2
 
 The hosted CoD2x playback test checks that no upload marker is created and Quit returns immediately. Both editions can record and replay a local match. CoD2x also accepts server-selected automatic recording and registers the upload URL and timeout. Browser recordings stay in the profile under the active game directory. After Disconnect, select the same mod again before playing its demos. Browser builds have no upload transport and create no upload markers. Native clients retain their existing transfer behavior.
 
+## Browser CoD2x client controls
+
+The CoD2x edition in the browser takes the same client controls as the desktop. A new connection turns the mouse on again after a server set `m_enable` to 0, and the console says when a server's CoD2x changes start, end or belong to an older version. `increase`, `decrease`, `sensitivity_MG`, `cg_thirdPersonMode`, `cg_debugBullets`, `m_debug` and the cheat-protected `player_` pose settings work. A command keeps `//` inside a web address, and a cached model surface that is in no list yet is left alone. The Original edition is unchanged.
+
+`com_autoaffinity`, `com_affinity` and `r_autopriority` are accepted and do nothing, because a page chooses neither its processor cores nor its priority. The mouse rate counters are absent because a page cannot count the reports of a mouse. With `m_debug` on, the browser prints each movement but not the menu cursor's place.
+
+These parts of the desktop's CoD2x edition stay out of the browser:
+
+| Part | Reason |
+| --- | --- |
+| Notice of a newer CoD2x | The page is always the current version, and the desktop's request sends details of the machine |
+| vMix control for broadcasts | It is plain HTTP to a machine at home, which an `https` page normally may not reach |
+| `sv_master1` to `sv_master3` and the `getIp` query | The relay announces matches and knows the address, so the page has nothing to ask |
+| `sv_rateLimiter` for queries and `rcon` | The relay limits queries and passes no `rcon` |
+| zPAM version choice and updates, server update check | The desktop does this only on dedicated servers, and a page never runs one |
+
+Six tests, `tests/browser/cod2x_*.c`, and the pose test run the browser's code as wasm32. They fail on the revision before the change. The controls have not been seen in a running browser yet, including whether the bullet and pose lines are drawn.
+
+## Browser CoD2x player identity
+
+A CoD2x server refuses a player whose `cl_hwid2` is not 32 characters long and makes its ban entry from it. A page cannot read the serial numbers a desktop build uses, so the browser's value belongs to the player key: `c0d2eb` and 26 hexadecimal digits of a SHA-256 over a fixed line and the key's 16 characters in capitals. The same key gives the same value in every browser and on every computer, and clearing the site changes nothing. `cl_hwid` comes from the same digest. The start marks a browser player, so a server can recognise or refuse one and never mistakes the value for a machine's.
+
+The game works the value out at each connection, so a new key counts from the next one. Neither the key nor the value is stored or printed. Without a valid key the value is empty and a CoD2x server refuses the player. On loopback, the relay's identity helper keeps its place. A person banned by machine on a desktop has one more identity in the browser, bound to their key, as with a second computer.
+
+`tests/browser/cod2x_player_identity.c` checks the value, the refused keys and each connection against `tests/browser/cod2x_player_identity.json`, which was computed separately and which the relay's check shares. No server has accepted a browser player with this value yet.
+
+## Browser CoD2x match host
+
+A CoD2x match hosted in a page makes the desktop host's join checks in the same order: game version, CoD2x version, a 32-character `cl_hwid2`, the challenge, then bans. A player older than the host is refused and a newer one is let in. Bans follow a number made from `cl_hwid2`, not the key server's number. The host's own player may join without a key, which the desktop never needs because it always has an identity. When the key server is silent, a player gets in after five seconds. `sv_cracked`, `unbanAll` and `showPacketStrings` work, and `getstatus` reports protocol 120.
+
+Scripts can use `getHWID`, `getIp`, `getCDKeyHash`, `getAuthorizationStatus`, `getStance`, `getViewOrigin`, `isUsingTurret` and `stripColorCodes`. Player names in script, say and leave messages lose their colour codes, and `obituary` sends the kill feed icons a script gives it. `sv_playerBroadcastLimit`, 40 updates a second, the leg timer after a grenade throw and `sv_wallbang` follow the desktop. The Original edition is unchanged.
+
+Not shared: the rule that sends only zPAM's own files to the web when a host's downloads are off. It belongs to the desktop's built-in zPAM, which the page does not have.
+
+`tests/browser/cod2x_host.c`, `cod2x_host_script.c`, `cod2x_host_names.c`, `cod2x_host_players.c`, `cod2x_leg_timer.c` and `cod2x_wallbang.c` run this code as wasm32. No match between two browsers has been played with it, so the relay and the page still offer only Original 1.3 matches.
+
 ## Browser menu field declarations
 
 The browser follows the Mac parser's edit-field initialization order. A menu can name the variable before specifying a numeric field or declare the slider range before its type. In Chrome 156 on macOS, both editions kept the first four digits of five entered in all eight score and time fields across Deathmatch, Team Deathmatch, Capture the Flag and Headquarters. The live game variables returned 4321 and 1342 after typing 43219 and 13426. A separate test menu declared a 20–220 range before the slider type. Mouse clicks yielded 20, 220 and 119.606 near the midpoint in both editions. The retail Record Level slider declares its type first.
@@ -856,7 +893,7 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "337a4c54ca8d230844bbe9dd0e58181611981696",
+  "reviewed": "b3c039d8fa860a415846fa987cb1c41ff986892e",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
     {
@@ -1860,6 +1897,45 @@ and their reviewed commit.
         "src/PC/script/scr_animtree.c",
         "src/headers/PC/script/scr_funcs.h"
       ]
+    },
+    {
+      "label": "Browser CoD2x client controls, identity and match host",
+      "base": "e4c3b07d705f11571313dc1a3f9172fb943c1491",
+      "reviewed": "f6d403dbe5d3ee0d9e92fc1f2a21dc176b5f2336",
+      "dependencies": [],
+      "sources": [
+        "src/PC/bgame/bg_animation_mp.c",
+        "src/PC/bgame/cod2x_animation.h",
+        "src/PC/cgame_mp/cg_view_mp.c",
+        "src/PC/cgame_mp/cg_weapons.c",
+        "src/PC/client_mp/cl_input.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/game_mp/g_client_script_cmd_mp.c",
+        "src/PC/game_mp/g_cmds_mp.c",
+        "src/PC/game_mp/g_cod2x_wallbang.c",
+        "src/PC/game_mp/g_cod2x_wallbang.h",
+        "src/PC/game_mp/g_main_mp.c",
+        "src/PC/game_mp/g_scr_main_mp.c",
+        "src/PC/game_mp/g_weapon_mp.c",
+        "src/PC/gfx_d3d/r_staticmodelcache.c",
+        "src/PC/qcommon/cmd.c",
+        "src/PC/qcommon/cod2x.h",
+        "src/PC/qcommon/cod2x_features.c",
+        "src/PC/qcommon/cod2x_features.h",
+        "src/PC/qcommon/cod2x_pose.c",
+        "src/PC/qcommon/cod2x_runtime.c",
+        "src/PC/qcommon/net_chan_mp.c",
+        "src/PC/server_mp/cod2x_client_identity.h",
+        "src/PC/server_mp/cod2x_host_protocol.h",
+        "src/PC/server_mp/cod2x_server.c",
+        "src/PC/server_mp/cod2x_server.h",
+        "src/PC/server_mp/sv_client_mp.c",
+        "src/PC/server_mp/sv_init_mp.c",
+        "src/PC/server_mp/sv_main_mp.c",
+        "src/web/seams/cod2x_runtime/01.inc",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc"
+      ]
     }
   ],
   "native_entries": [
@@ -2116,7 +2192,9 @@ and their reviewed commit.
     {"id": "Jumping in a recording, scene", "source": "src/PC/gfx_d3d/r_scene.c"},
     {"id": "Recording control bar, HUD elements", "source": "src/PC/cgame_mp/cg_hudelem_mp.c"},
     {"id": "Recording control bar and cameras, mouse", "source": "src/PC/client_mp/cl_input.c"},
-    {"id": "Recording playback, sound", "source": "src/PC/snd.c"}
+    {"id": "Recording playback, sound", "source": "src/PC/snd.c"},
+    {"id": "Menu files with mistakes, loader", "source": "src/PC/ui/ui_shared_obj.c"},
+    {"id": "Menu files with mistakes, items", "source": "src/PC/ui/ui_utils.c"}
   ]
 }
 ```

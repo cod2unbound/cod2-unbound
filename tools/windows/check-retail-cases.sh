@@ -52,7 +52,7 @@ script=()
 if [[ -f $stream.gsc ]]; then script=(--fixture-script "$stream.gsc"); fi
 python3 -B /src/tools/parity/record.py --binary /src/tools/windows/wine-binary.sh \
     --data /data --output /run/replay --home "$game_home" --map "$2" --gametype "$3" --seed "$4" --frames "$5" \
-    --dedicated --players --clients "$6" --replay "$stream.txt" "${script[@]}"
+    --dedicated --players --clients "$6" --replay "$stream.txt" ${script[@]+"${script[@]}"}
 if [[ -f "$game_home/main/games_mp.log" ]]; then
     cp "$game_home/main/games_mp.log" /run/replay/games_mp.log
 fi

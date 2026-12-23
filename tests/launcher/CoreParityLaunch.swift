@@ -63,6 +63,8 @@ enum LaunchParity {
         plan("missing-chain", studio: studio)
         plan("unsafe-path", dataPath: "/bad/path+quit")
         plan("invalid-demo", demo: "bad demo")
+        plan("demo-copy", demo: DemoPlayback.name)
+        plan("demo-other-folder", demo: DemoPlayback.folder + "/other")
         plan("invalid-profile", studio: ConfigStudioLaunch(profileID: "+quit", chain: nil))
         plan("invalid-chain", studio: ConfigStudioLaunch(profileID: "Daily.Stage", chain: "unknown.cfg"))
         plan("bad-connection-owner", link: link, connection: connection)

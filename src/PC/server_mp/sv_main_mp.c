@@ -6,11 +6,15 @@
 #include "cod2_feature_config.h"
 #include "pb_public.h"
 #include "PC/qcommon/net_hardening.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_host_protocol.h"
+#if COD2_X64
 #include "cod2x_udp_operations_impl.h"
+#endif
 #include "cod2x_server.h"
+#if COD2_X64
 #include "cod2x_stop_gametype.h"
+#endif
 #endif
 #include <stdarg.h>
 /* dvar globals */
@@ -539,7 +543,7 @@ void SVC_Status(netadr_t from)
 
     strcpy(infostring, Dvar_InfoString(0x404));
     Info_SetValueForKey(infostring, "challenge", SV_Cmd_Argv(1));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Info_SetValueForKey(infostring, "protocol", va("%i", SV_Cod2xDiscoveryProtocol()));
 #endif
 
@@ -646,7 +650,7 @@ void SVC_GameCompleteStatus(netadr_t from)
 
     strcpy(infostring, Dvar_InfoString(0x404));
     Info_SetValueForKey(infostring, "challenge", SV_Cmd_Argv(1));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Info_SetValueForKey(infostring, "protocol", va("%i", SV_Cod2xDiscoveryProtocol()));
 #endif
 
@@ -827,7 +831,7 @@ void SVC_Info(netadr_t from)
 void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
 {
     const char *c;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     const char *line;
 #endif
 
@@ -836,7 +840,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
     SV_Netchan_AddOOBProfilePacket(msg->cursize);
 
     c = MSG_ReadStringLine(msg);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     line = c;
 #endif
     SV_Cmd_TokenizeString(c);
@@ -859,7 +863,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
 
     if (sv_packet_info->current.enabled)
         Com_Printf("SV packet %s : %s\n", NET_AdrToString(from), c);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* As CoD2x does, this shows the line as read, over the packet's length. */
     SV_Cod2xShowPacket(0, from, line, msg->cursize - 4 < 1024 ? msg->cursize - 4 : 1024, msg->cursize);
 #endif
@@ -1350,7 +1354,7 @@ void SV_Frame(int msec)
 
 #if !COD2_APPLE_SDK || !defined(DEDICATED)
         CL_FlushDebugData(1);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         {
             /* The wallbang damage labels outlive the flush. */
             extern void G_Cod2xWallbangLabelsFrame(void);

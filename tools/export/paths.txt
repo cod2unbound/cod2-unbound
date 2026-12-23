@@ -20,6 +20,7 @@ tests/browser/core_cases.mjs
 tests/browser/core_files.mjs
 tests/browser/launcher_core_*
 tests/browser/launcher_env.mjs
+tests/browser/launcher_home*
 tests/browser/launcher_hosting*
 tests/browser/launcher_setup.mjs
 tests/browser/launcher_settings.mjs

@@ -62,7 +62,7 @@ struct HostingView: View {
                 if hosting.showingDraft, let draft = hosting.draft {
                     HostingForm(model: model, hosting: hosting, initial: draft, isNew: true, columns: columns)
                 } else if let server = hosting.selected {
-                    if hosting.isRunning(server.id) && hosting.editing != server.id { HostingRunning(model: model, hosting: hosting, server: server) }
+                    if hosting.isRunning(server.id) && hosting.editing != server.id { HostingRunning(model: model, hosting: hosting, server: hosting.asStarted(server)) }
                     else { HostingForm(model: model, hosting: hosting, initial: server, isNew: false, columns: columns) }
                 }
             }
@@ -929,10 +929,10 @@ private struct HostingPlayerRow: View {
     var player: HostedStatus.Player
     @Environment(\.palette) private var palette
     var body: some View {
-        FormRow(QuakeColors.plain(player.name), minHeight: 40) {
+        FormRow(player.shown, minHeight: 40) {
             Text("\(player.ping) ms").font(.system(size: 12)).monospacedDigit().foregroundStyle(palette.tertiary)
             Button("Kick") { hosting.kick(player, from: server) }.glassAction().controlSize(.regular)
-                .accessibilityLabel("Remove \(QuakeColors.plain(player.name)) from the server")
+                .accessibilityLabel("Remove \(player.shown) from the server")
         }
     }
 }
@@ -945,7 +945,7 @@ private struct HostingPlayersSheet: View {
         let status = hosting.statuses[server.id]
         let players = status?.players ?? []
         SheetScaffold(icon: .symbol("person.2"), title: "Players on \(server.name)",
-                      message: status.map { "\(players.count) of \($0.maxPlayers). Kick removes a player; they can join again." } ?? "The server isn’t answering.",
+                      message: status.map { "\(players.count) of \($0.maxPlayers). Kick removes a player; they can join again\(server.reach == .listed ? " after 5 minutes" : "")." } ?? "The server isn’t answering.",
                       actions: [.primary("Done") { hosting.showingPlayers = nil }]) {
             ScrollView {
                 FormGroup {

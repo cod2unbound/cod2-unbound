@@ -50,9 +50,21 @@ function database(databases = new Map()) {
   return {databases, indexedDB: {open}, IDBKeyRange: {bound: (lower, upper) => ({lower, upper})}};
 }
 
+/* The page's encryption, counting what still runs: it happens on other threads and takes longer on a busy computer. */
+let encrypting = 0;
+const pageCrypto = {
+  getRandomValues: array => crypto.getRandomValues(array), randomUUID: () => crypto.randomUUID(),
+  subtle: new Proxy(crypto.subtle, {
+    get: (subtle, name) => async (...args) => {
+      encrypting++;
+      try { return await subtle[name](...args); } finally { encrypting--; }
+    },
+  }),
+};
+
 function stores(db = database()) {
   return {db, ...runInNewContext(load('player_key.js') + '\n;({PlayerKeyStore, ServerPasswords, HostedPasswords})', {
-    crypto, TextEncoder, TextDecoder, setTimeout, clearTimeout, ...db,
+    crypto: pageCrypto, TextEncoder, TextDecoder, setTimeout, clearTimeout, ...db,
   })};
 }
 
@@ -142,7 +154,10 @@ function launcher() {
   browser.list.servers.set(address, server);
   return {browser, starts, data, moves, db, server, GameLaunch, passwords: new ServerPasswords()};
 }
-const settle = async () => { for (let i = 0; i < 40; i++) await new Promise(resolve => setImmediate(resolve)); };
+/* Nothing encrypts and nothing followed from it for a while. */
+const settle = async () => {
+  for (let quiet = 0; quiet < 40; quiet = encrypting ? 0 : quiet + 1) await new Promise(resolve => setImmediate(resolve));
+};
 
 test('a locked server asks first, and only the encrypted store ever holds the password', async () => {
   const p = launcher();
@@ -255,7 +270,7 @@ test('a launch request with anything but the name of a stored password or server
   assert.throws(() => GameLaunch.launch(address, {name: 'Pat'}, 'stock', undefined, secret), /Invalid launch request/);
   assert.throws(() => GameLaunch.launch(null, {name: 'Pat'}, 'stock', undefined, crypto.randomUUID()), /Invalid launch request/);
   for (const [server, hosted] of [[null, secret], [address, crypto.randomUUID()], [null, null]])
-    assert.throws(() => GameLaunch.launch(server, {name: 'Pat'}, 'stock', undefined, undefined, hosted), /Invalid launch request/);
+    assert.throws(() => GameLaunch.launch(server, {name: 'Pat'}, 'stock', undefined, undefined, undefined, hosted), /Invalid launch request/);
   assert(![...data.values()].some(text => text.includes(secret)));
 });
 

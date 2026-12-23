@@ -21,6 +21,11 @@ export default defineConfig({
       { find: "launcher-class-tables", replacement: fileURLToPath(new URL(tables, import.meta.url)) },
     ],
   },
+  // The reader of recordings runs in a worker; its program is loaded with importScripts.
+  worker: {
+    format: "iife",
+    rolldownOptions: { output: { entryFileNames: "home-[name].js" } },
+  },
   build: {
     outDir: process.env.LAUNCHER_OUT_DIR || "dist",
     emptyOutDir: true,

@@ -12,9 +12,11 @@ else:
 
 
 SHARED = ('game_launch.js', 'game_config.js', 'game_transport.js', 'hosted_assets.js', 'cod2_fs.js', 'player_key.js')
-# home.js and home.css are the launcher's screens, built ahead of time from src/web/launcher.
-HOME = SHARED + (
-    'home.css', 'home.js', 'launcher-revision.txt', 'launcher_servers.js', 'mark.svg', 'wordmark.svg', 'wordmark-ink.svg',
+# The home files are the launcher's screens, built ahead of time from src/web/launcher. Configs reads the two lists.
+SCREENS = Path(__file__).resolve().parents[2] / 'src/web/launcher/dist'
+HOME = SHARED + tuple(sorted(file.name for file in SCREENS.glob('home*'))) + (
+    'ConfigCatalog.json', 'ConfigRulesets.json',
+    'launcher-revision.txt', 'launcher_servers.js', 'mark.svg', 'wordmark.svg', 'wordmark-ink.svg',
     'BigShouldersStencilDisplay.ttf', 'OFL-BigShouldersStencilDisplay.txt',
     'CourierPrime-Regular.ttf', 'CourierPrime-Bold.ttf', 'OFL-CourierPrime.txt',
 )

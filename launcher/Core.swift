@@ -3,6 +3,7 @@ import Carbon
 import Darwin
 import CryptoKit
 import Security
+import os
 
 struct LauncherError: LocalizedError, Sendable {
     var message: String
@@ -311,7 +312,7 @@ struct GameLaunchPlan {
             }
         }
         if let demo {
-            guard DemoName.playable(demo) else { throw LauncherError(message: DemoName.problem) }
+            guard DemoName.playable(demo) || demo == DemoPlayback.name else { throw LauncherError(message: DemoName.problem) }
             // From its beginning the recording plays exactly as it always did; a time follows its name.
             args += ["+demo", demo] + (demoTime.map { $0 > 0 ? [String($0)] : [] } ?? [])
         }
@@ -344,6 +345,47 @@ enum DemoName {
     }
 }
 
+/// A recording whose name the game can't take (“harbor night”) is watched from a copy. The copy has one place of
+/// its own under the demos folder, which Library doesn't list: whatever the player's recordings are called, the
+/// launcher only ever writes and removes this one file. It stays while a game runs, since the game opens the
+/// recording again to go back in it, and goes when the game ends, or at the next start.
+enum DemoPlayback {
+    static let folder = ".unbound-watching"
+    /// What the game is asked to play.
+    static let name = folder + "/recording"
+    private static func place(_ home: URL) -> URL { home.appendingPathComponent("main/demos/" + folder) }
+
+    /// The name to play `recording` by: its own, or that of the copy made here.
+    static func prepare(_ recording: URL, home: URL) throws -> String {
+        let own = recording.deletingPathExtension().lastPathComponent
+        if DemoName.playable(own) { return own }
+        guard clear(home: home) else { throw LauncherError(message: "This recording couldn’t be prepared for the game. Close the game if it is still open, then try again.") }
+        let place = place(home), files = FileManager.default
+        try files.createDirectory(at: place, withIntermediateDirectories: true)
+        do {
+            // A link is followed to its file, so the copy is always a file of its own.
+            try files.copyItem(at: recording.resolvingSymlinksInPath(), to: place.appendingPathComponent("recording.dm_1"))
+        } catch { clear(home: home); throw error }
+        return name
+    }
+    /// Removes the copy, only while no game runs. False when it is still there.
+    @discardableResult static func clear(home: URL) -> Bool {
+        let place = place(home), copy = place.appendingPathComponent("recording.dm_1")
+        var info = stat()
+        guard lstat(place.path, &info) == 0 else { return true }
+        // A link in the folder's place isn't the launcher's, and nothing is removed through it.
+        guard info.st_mode & S_IFMT == S_IFDIR else { return false }
+        if lstat(copy.path, &info) == 0 {
+            // A recording locked in Finder makes a locked copy.
+            lchflags(copy.path, 0)
+            guard unlink(copy.path) == 0 else { return false }
+        }
+        // Anything else in there isn't the launcher's either: then the folder stays.
+        rmdir(place.path)
+        return true
+    }
+}
+
 extension GameLaunchPlan {
     /// Settings › Advanced, when options are saved: whether the largest plain start these settings can make fits
     /// `engine`'s command line. That is a loadout's first game (it sets nothing yet, so every default is
@@ -361,7 +403,14 @@ extension GameLaunchPlan {
 }
 
 enum PrivateFile {
+    /// The launcher's folder once an uninstall takes it away: nothing may make it again.
+    private static let sealed = OSAllocatedUnfairLock<String?>(initialState: nil)
+    static func seal(below folder: URL) { sealed.withLock { $0 = folder.standardizedFileURL.path + "/" } }
+    static func unseal() { sealed.withLock { $0 = nil } }
     static func write(_ data: Data, to target: URL) throws {
+        if let folder = sealed.withLock({ $0 }), target.standardizedFileURL.path.hasPrefix(folder) {
+            throw LauncherError(message: "CoD2 Unbound is being uninstalled.")
+        }
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let temporary = target.appendingPathExtension(UUID().uuidString)
         let fd = open(temporary.path, O_CREAT | O_EXCL | O_WRONLY, 0o600)

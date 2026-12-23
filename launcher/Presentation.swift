@@ -411,7 +411,8 @@ enum SettingsText {
     static func maskedKey(lastFour: String) -> String { "•••• •••• •••• •••• " + lastFour.uppercased() }
 }
 
-/// One line of What's New, from a release's notes: its section as a tag, the first sentence, the rest.
+/// One line of What's New, from a release's notes: its group as a tag (New, Changed, Fixed, or the group's own name; empty
+/// without one), the first sentence, the rest.
 struct ReleaseNoteItem: Equatable, Sendable {
     var tag: String
     var title: String
@@ -419,46 +420,92 @@ struct ReleaseNoteItem: Equatable, Sendable {
 }
 
 extension ReleaseNotes {
-    /// The bullets of a release's notes (CHANGELOG.md's sections under “### Added”, “### Changed” and
-    /// “### Fixed”), each with its section as a tag (New, Changed, Fixed), its first sentence as the title
-    /// and the rest shortened to `length`. Other sections are left out.
-    static func items(_ body: String, limit: Int = 12, length: Int = 180) -> [ReleaseNoteItem] {
-        let tags = ["added": "New", "changed": "Changed", "fixed": "Fixed", "new": "New", "improved": "Changed"]
-        var items: [ReleaseNoteItem] = []
-        var tag: String?
+    /// The headings that say what kind of change follows, as the badge shows it.
+    private static let kinds = ["added": "New", "changed": "Changed", "fixed": "Fixed", "new": "New", "improved": "Changed"]
+    /// Where a release's points for players end.
+    private static let otherParts: Set<String> = ["known limitations", "technical", "for hosts", "for releases", "for contributors", "know before you install"]
+    /// Whether `tag` is a kind of change (New, Changed, Fixed) and not the name of a group (“Custom maps and mods”).
+    static func isKind(_ tag: String) -> Bool { kinds.values.contains(tag) }
+    /// The group with what only the other system gets. The Windows launcher leaves out “On Mac”.
+    static let otherSystem = "On Windows"
+
+    /// The points of a release's notes that are for players, each with its group as a tag, its first sentence as
+    /// the title and the rest shortened to `length`. They are the bullets under “For players”; its groups are the
+    /// headings and the bold lines below it, and “New”, “Added”, “Changed”, “Improved” and “Fixed” become New,
+    /// Changed and Fixed. Notes without that part give the bullets under those five headings, and notes with
+    /// neither give everything before “Known limitations” and “Technical”. At most `limit` points, shared among
+    /// the groups so that a long one doesn't hide the others. Pictures and HTML are skipped.
+    /// The group named exactly `other` is left out, unless there is nothing else.
+    static func items(_ body: String, limit: Int = 12, length: Int = 180, leavingOut other: String? = otherSystem) -> [ReleaseNoteItem] {
+        let lines = body.prefix(200_000).replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+            .map { (raw: $0, text: $0.trimmingCharacters(in: .whitespaces)) }
+        let headings = lines.map { heading($0.text) }
+        let forPlayers = headings.contains { $0?.key == "for players" }
+        let byKind = !forPlayers && headings.contains { $0.map { $0.level >= 3 && !$0.bold && kinds[$0.key] != nil } == true }
+        var groups: [[ReleaseNoteItem]] = [[]]
+        /// The group the next bullets belong to; nil outside the points for players. Empty: they have no group.
+        var tag: String? = forPlayers || byKind ? nil : ""
+        var level = 0
         var bullet: [String] = []
         func flush() {
-            guard let tag, !bullet.isEmpty, items.count < limit else { bullet = []; return }
-            var text = bullet.joined(separator: " ")
-            text = text.replacingOccurrences(of: #"!?\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
-            text = text.replacingOccurrences(of: #"[*`]+"#, with: "", options: .regularExpression)
-            text = text.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
-            bullet = []
+            defer { bullet = [] }
+            guard let tag, !bullet.isEmpty else { return }
+            let text = plain(bullet.joined(separator: " "))
             guard !text.isEmpty else { return }
             let end = text.range(of: #"[.:!?](\s|$)"#, options: .regularExpression)
             let title = end.map { String(text[..<$0.lowerBound]) } ?? text
-            var detail = end.map { String(text[$0.upperBound...]).trimmingCharacters(in: .whitespaces) } ?? ""
-            if detail.count > length {
-                let cut = detail.prefix(length)
-                if let stop = cut.lastIndex(of: "."), cut.distance(from: cut.startIndex, to: stop) > length / 2 { detail = String(cut[...stop]) }
-                else { detail = cut.split(separator: " ").dropLast().joined(separator: " ") + "…" }
-            }
-            items.append(ReleaseNoteItem(tag: tag, title: String(title.prefix(120)), detail: detail))
+            let detail = end.map { String(text[$0.upperBound...]).trimmingCharacters(in: .whitespaces) } ?? ""
+            groups[groups.count - 1].append(ReleaseNoteItem(tag: tag, title: cut(title, to: 160), detail: shorten(detail, to: length)))
         }
-        for raw in body.prefix(200_000).replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("#") {
+        for (line, heading) in zip(lines, headings) {
+            if let heading {
                 flush()
-                let heading = line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces).lowercased()
-                tag = line.hasPrefix("###") ? tags[heading] : nil
-                continue
-            }
-            if raw.hasPrefix("- ") || raw.hasPrefix("* ") { flush(); bullet = [String(line.dropFirst(2))] }
-            else if line.isEmpty { flush() }
-            else if !bullet.isEmpty { bullet.append(line) }
+                let kind = kinds[heading.key]
+                if otherParts.contains(heading.key) { tag = nil }
+                else if forPlayers {
+                    if heading.key == "for players" { tag = ""; level = heading.level }
+                    else if tag != nil { tag = kind ?? (!heading.bold && heading.level <= level ? nil : heading.name) }
+                } else if byKind {
+                    if !heading.bold { tag = heading.level >= 3 ? kind : nil }
+                } else if tag != nil { tag = heading.level >= 3 ? heading.name : "" }
+                groups.append([])
+            } else if line.raw.hasPrefix("- ") || line.raw.hasPrefix("* ") { flush(); bullet = [String(line.text.dropFirst(2))] }
+            else if line.text.isEmpty || line.text.hasPrefix("<") || line.text.hasPrefix("![") { flush() }
+            else if !bullet.isEmpty { bullet.append(line.text) }
         }
         flush()
-        return items
+        let kept = groups.filter { $0.first.map { $0.tag != other } ?? false }
+        if !kept.isEmpty { groups = kept }
+        var shown = groups.map { _ in 0 }, left = min(limit, groups.reduce(0) { $0 + $1.count })
+        while left > 0 {
+            for index in groups.indices where left > 0 && shown[index] < groups[index].count { shown[index] += 1; left -= 1 }
+        }
+        return zip(groups, shown).flatMap { $0.prefix($1) }
+    }
+    /// A Markdown heading, or a line that is bold from end to end, which counts as the lowest level.
+    private static func heading(_ line: String) -> (name: String, key: String, level: Int, bold: Bool)? {
+        let marks = line.prefix { $0 == "#" }.count
+        let bold = marks == 0 && line.count > 4 && line.hasPrefix("**") && line.hasSuffix("**") && !line.dropFirst(2).dropLast(2).contains("**")
+        guard marks > 0 || bold else { return nil }
+        let name = String(plain(String(line.dropFirst(marks))).prefix(60))
+        return (name, name.lowercased(), bold ? 7 : marks, bold)
+    }
+    private static func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: #"!?\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: #"[*`]+"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+    }
+    /// Whole sentences where more than half the room holds them, else whole words.
+    private static func shorten(_ text: String, to length: Int) -> String {
+        guard text.count > length else { return text }
+        let start = text.prefix(length)
+        if let stop = start.lastIndex(of: "."), start.distance(from: start.startIndex, to: stop) > length / 2 { return String(start[...stop]) }
+        return cut(text, to: length)
+    }
+    private static func cut(_ text: String, to length: Int) -> String {
+        guard text.count > length else { return text }
+        let words = text.prefix(length).split(separator: " ")
+        return words.count < 2 ? String(text.prefix(length)) : words.dropLast().joined(separator: " ") + "…"
     }
 }
 

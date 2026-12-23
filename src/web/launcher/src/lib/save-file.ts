@@ -1,10 +1,5 @@
 import type {Download} from './hosting.ts';
+import {saveToComputer} from './save-files.ts';
 
-/** Hand a file to the browser's downloads. */
-export function saveFile({name, data}: Download) {
-  const link = document.createElement('a');
-  link.download = name;
-  link.href = URL.createObjectURL(data);
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30_000);
-}
+/** Hand a file of a hosted server to the browser's downloads. */
+export const saveFile = ({name, data}: Download) => saveToComputer(data, name);

@@ -297,6 +297,29 @@ short list of messages applies as for listed servers: game packets, voice,
 HTTPS proxy needs no further route. Earlier relays answer `POST /servers` with
 405, and the page then falls back to the directory.
 
+#### CoD2x servers know a browser player by an ID of the CD key
+
+A CoD2x server makes its bans from the player's `cl_hwid2`. A page cannot read
+a computer's serial numbers, so in the browser this ID is worked out from the
+CD key: `c0d2eb`, then 26 digits of a SHA-256 over the key. The same key gives
+the same ID in every browser. The start is a mark, so an admin can see a
+browser player and turn them away.
+
+A public relay works the ID out itself, from the key in the player's own
+authorization packet, and holds back a connection request to a CoD2x server
+with another ID, two IDs or none. The player gets a sentence in the game. Requests
+of Original 1.3 players are not looked at. The key is read in memory and never
+kept or logged. Its ID is good for 15 minutes after the game last showed the
+key, and the relay remembers it for twelve hours. One address can show six
+keys, then one more every two hours; a key shown before does not count again.
+The key server answers the game server and not the relay, so the relay cannot
+see a made-up key. Without this limit somebody could type new ones all day and
+be a new player each time. A relay on `127.0.0.1` does not check.
+
+The relay knows a player by address. Give the site an IPv4 address only, or
+a browser could open one connection over IPv4 and the next over IPv6 and be
+taken for two people.
+
 ### Host a stock multiplayer match
 
 A browser can run the game server and play in the match. The relay binds
@@ -349,9 +372,9 @@ to the relay. The game page offers to let others join only when
 `/match` answers.
 
 `--announce` names the masters that hear about a match when its host chose to
-list it. Without it no match is ever reported. The browser build lacks
-CoD2x's server side, which checks the version and the identity of who joins.
-Until it has one, the relay refuses CoD2x matches and the page greys out the
+list it. Without it no match is ever reported. The browser build has
+CoD2x's join checks, but no CoD2x match between browsers has been played
+yet. Until one has, the relay refuses CoD2x matches and the page greys out the
 choice (`MATCH_EDITIONS` and `CoD2GameHost.editions`). The relay sends the server's
 own heartbeat every three minutes from the match's port, asks the host's game
 for its status every ten, and reports the end. `HEAD /match` returns the
@@ -442,10 +465,10 @@ browser's storage for this site. If you skipped the folder step in Setup,
 choose your installation when the game asks for it. Select the directory
 containing `main`.
 
-**CoD2x on macOS** can require the player's native identity before the
-server offers any downloads. If you see “You have invalid HWID2”, use
-the [local Mac helper](#local-cod2x-multiplayer-on-macos) on the guest's
-own machine. Build it once as described below, then start the guest relay
+**CoD2x** servers ask for an identity before they offer any downloads. It
+comes from the guest's player key. To join with the Mac's own identity
+instead, use the [local Mac helper](#local-cod2x-multiplayer-on-macos) on the
+guest's own machine. Build it once as described below, then start the guest relay
 with the same site, address and port and the additional option shown here.
 
 ```sh
@@ -924,6 +947,23 @@ emcc -O2 -Isrc -Isrc/headers tests/browser/draw_timing.c \
 node build/web/timing/check.js
 ```
 
+Check the CoD2x client controls, bullet lines, third-person view, mounted gun
+sensitivity, command splitting, model cache, player identity and match host with
+
+```sh
+mkdir -p build/web/cod2x-client
+for t in controls debug_bullets third_person mounted_gun commands model_cache player_identity \
+    host host_script host_names host_players leg_timer wallbang; do
+  emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -DCOD2_FEATURE_SCRIPT_NET=1 \
+    -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
+    -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_$t.c \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
+    -o build/web/cod2x-client/$t.js && node build/web/cod2x-client/$t.js || break
+done
+```
+
+The CoD2x pose settings use `tests/cod2x/test_pose.c` with the same options.
+
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
 or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).
@@ -964,7 +1004,9 @@ and interrupted staging when the browser supports moving files.
 
 Open the host root for the in-game menu. Add `?perf` to display submitted FPS and p95
 frame time. Stock 1.3 gameplay has been verified on local and public dedicated servers.
-The CoD2x build supports native identity on loopback with the helper below.
+In the CoD2x build a player's identity comes from the player key and starts
+with `c0d2eb` (`src/web/cod2x_player_identity.h`). On loopback the helper below
+can supply the native identity instead.
 Both renderer modes apply the archived CoD2x `r_filmTweak*` controls to the
 scene before drawing the HUD. Identity settings skip the framebuffer copy and
 shader pass.

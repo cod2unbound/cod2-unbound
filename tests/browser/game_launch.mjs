@@ -115,7 +115,7 @@ test('Join carries one address into the right game with bounded player settings'
 
 test('a server to host is named in the start, once, and its player comes back to its page', () => {
   const {page, location, sessionStorage} = tab(), hosted = '0a1b2c3d-0000-4000-8000-0123456789ab';
-  page().launch(null, {name:'Blue'}, '', undefined, undefined, hosted);
+  page().launch(null, {name:'Blue'}, '', undefined, undefined, undefined, hosted);
   const start = page().prepare();
   assert.deepEqual([start.hosted, start.address, [...start.args]], [hosted, null, ['+set','name','"Blue"']]);
   assert.equal(new URL(start.home).hash, '#hosting');
@@ -125,6 +125,18 @@ test('a server to host is named in the start, once, and its player comes back to
     assert.equal(page().prepare(), null);
   }
   assert(!location.href.includes(hosted));
+});
+
+test('extra options keep their folders out of a saved server, and a start that is given up goes back to its page', () => {
+  const {page, location} = tab(), hosted = '0a1b2c3d-0000-4000-8000-0123456789ab';
+  const options = {name:'Blue', extraOptions:'fs_game other\nFS_cdpath /x\ncg_fov 80'};
+  page().launch(null, options, '', undefined, undefined, undefined, hosted);
+  assert.equal(new URL(page().cancelStart(location.href)).hash, '#hosting');
+  page().launch(null, options, '', undefined, undefined, undefined, hosted);
+  assert.deepEqual([...page().prepare().args], ['+set','name','"Blue"','+set','cg_fov','"80"']);
+  page().launch(null, options, '');
+  assert([...page().prepare().args].includes('fs_game'));
+  assert.throws(() => page().launch(null, options, '', undefined, undefined, {name:'one.dm_1'}, hosted), /Invalid launch request/);
 });
 
 function checkMenuReload(edition) {
@@ -895,4 +907,28 @@ test('a late launch cannot clear a newer selection in the same tab', () => {
   assert.deepEqual([...next.args],['+set','r_rendererPreference','dx9']);
   next.commit();
   assert.equal(page().prepare(),null);
+});
+
+test('a recording starts in the chosen version from the chosen time, and Quit and Cancel come back to it', () => {
+  const {page, location} = tab();
+  const back = home + '#library/demos/toujane_sd.dm_1';
+  page().launch(null, {name:'Pat'}, 'cod2x', null, undefined, {name:'toujane_sd.dm_1', time:92000});
+  assert.equal(location.pathname, '/original/cod2x/cod2.html');
+  assert.ok(!location.href.includes('toujane'), 'the address carries only the request’s name');
+  const game = page().consume();
+  assert.deepEqual([...game.args], ['+set', 'name', '"Pat"', '+demo', 'toujane_sd.dm_1', '92000']);
+  assert.equal(game.home, back);
+
+  location.href = home;
+  page().launch(null, {}, '', null, undefined, {name:'toujane_sd.dm_1', time:0});
+  assert.deepEqual([...page().prepare().args], ['+demo', 'toujane_sd.dm_1']);
+  const current = location.href;
+  location.href = home;
+  assert.equal(page().cancelStart(current), back);
+  assert.equal(page().cancelStart(current), home, 'the request is gone');
+
+  const refused = [{name:'a+quit.dm_1'}, {name:'a b.dm_1'}, {name:'../a.dm_1'}, {name:'.a.dm_1'}, {name:'a.cfg'}, {}, null, 'a.dm_1',
+    {name:'a.dm_1', time:-1}, {name:'a.dm_1', time:1.5}, {name:'a.dm_1', time:'5'}, {name:'a.dm_1', time:1e12}];
+  for (const recording of refused) assert.throws(() => page().launch(null, {}, '', null, undefined, recording), /Invalid launch request/);
+  assert.throws(() => page().launch('192.0.2.1:28960', {}, '', null, undefined, {name:'a.dm_1', time:0}), /Invalid launch request/);
 });

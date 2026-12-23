@@ -314,14 +314,12 @@ public sealed partial class LibraryPage : Page
             throw new IOException("Choose a .dm_1 demo recording.");
         string folder = Path.GetDirectoryName(path)!;
         using var parent = new WindowsFiles.DirectoryHandles(folder);
-        // Keep the reviewed file stable until it has been staged for the engine.
+        // Keep the reviewed file stable until the game has started. A name the game can't take is played from a copy (DemoPlayback).
         using var source = WindowsFiles.Open(folder, fileName, FileShare.Read);
         if (await Task.Run(() => DemoRecording.ReadEdition(source)) is not { } edition)
             throw new IOException("This file isn’t a complete Original 1.3 or CoD2x demo.");
 
         string name = Path.GetFileNameWithoutExtension(fileName);
-        if (!MediaName.Playable(name))
-            name = await library.PrepareDemoAsync(new Uri(path), fileName);
         var result = await shell.RunGameStartAsync(edition, () => session.LaunchAsync(edition: edition, demo: name, demoTime: time));
         if (result is GameStartState.AlreadyRunning or GameStartState.Attached)
             throw new IOException(MediaRow.PlayBlocked);

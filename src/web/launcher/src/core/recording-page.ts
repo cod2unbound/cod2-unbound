@@ -69,7 +69,7 @@ export interface RecordingPage {
 
 export type RoundChoice = Pick<PageRound, "part" | "number"> | null
 
-const notRecorded = "Weapon not recorded"
+export const notRecorded = "Weapon not recorded"
 
 export const recordingWords = {
   killCams: "Kills during this player’s kill cams may be missing.",

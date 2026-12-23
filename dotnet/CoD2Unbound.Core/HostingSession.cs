@@ -204,37 +204,33 @@ public sealed class HostingSession(IProcessSupervisor processes, IHostingFiles f
         finally { gate.Release(); }
     }
 
-    public Task<bool> NextMapAsync(string id, CancellationToken cancellationToken = default) =>
-        QueueAsync(id, null, cancellationToken);
+    public async Task<bool> NextMapAsync(string id, CancellationToken cancellationToken = default) =>
+        await RunningAsync(id, cancellationToken).ConfigureAwait(false) is { } running &&
+        await admin.NextMapAsync(running.Slot.Server, running.StillOwned, cancellationToken).ConfigureAwait(false);
 
-    public Task<bool> KickAsync(string id, HostedStatusPlayer player, CancellationToken cancellationToken = default) =>
-        QueueAsync(id, player, cancellationToken);
+    public async Task<HostedKickOutcome> KickAsync(string id, HostedStatusPlayer player, CancellationToken cancellationToken = default) =>
+        await RunningAsync(id, cancellationToken).ConfigureAwait(false) is { } running
+            ? await admin.KickAsync(running.Slot.Server, player, running.Slot.State.Status?.Players ?? [], running.StillOwned,
+                cancellationToken).ConfigureAwait(false)
+            : HostedKickOutcome.NoAnswer;
 
     public ValueTask<string> ExportAsync(HostedServer server, string parent, string? template, ZpamRelease? release,
         bool passwords, bool matchSettings, CancellationToken cancellationToken = default, HostedContent? content = null) =>
         files.PublishExportAsync(parent, HostingConfig.FileName(server) + "-server",
             HostingConfig.Export(server, template, release, passwords, matchSettings, content), cancellationToken);
 
-    private async Task<bool> QueueAsync(string id, HostedStatusPlayer? player, CancellationToken cancellationToken)
+    private async Task<(Slot Slot, Func<bool> StillOwned)?> RunningAsync(string id, CancellationToken cancellationToken)
     {
-        Slot? slot;
-        IEngineProcess? process;
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            slots.TryGetValue(id, out slot);
-            process = slot?.Process;
-            if (slot is null || process is null || slot.State.Phase is not (HostedPhase.Starting or HostedPhase.Running))
-                return false;
+            if (!slots.TryGetValue(id, out var slot) || slot.Process is not { } process ||
+                slot.State.Phase is not (HostedPhase.Starting or HostedPhase.Running))
+                return null;
+            return (slot, () => ReferenceEquals(slot.Process, process) && !process.Exited.IsCompleted &&
+                slot.State.Phase is HostedPhase.Starting or HostedPhase.Running);
         }
         finally { gate.Release(); }
-
-        bool StillOwned() => ReferenceEquals(slot.Process, process) &&
-            !process.Exited.IsCompleted && slot.State.Phase is HostedPhase.Starting or HostedPhase.Running &&
-            (player is null || slot.State.Status is { } status && HostedDashboard.CanKick(status.Players, player));
-        return player is null
-            ? await admin.NextMapAsync(slot.Server, StillOwned, cancellationToken).ConfigureAwait(false)
-            : await admin.KickAsync(slot.Server, player, StillOwned, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task StopLockedAsync(Slot slot, IEngineProcess process, CancellationToken cancellationToken)

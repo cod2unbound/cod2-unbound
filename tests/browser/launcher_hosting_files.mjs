@@ -158,6 +158,25 @@ test('a running server keeps the files it uses, and one deleted during a copy ke
   assert.deepEqual([...where.values.keys()], ['hosted:' + id]);
 });
 
+test('after everything was removed nothing of a server comes back from memory', async () => {
+  const {hosting, id, where, plain} = await server({joinPassword: 'mapletree7'});
+  await hosting.addFiles(mapSources([named('one.iwd', await mapPack('mp_one'))]), never);
+  await hosting.saving;
+  hosting.create();
+  hosting.state = {...hosting.state, zpam: {3: {at: 'ready', version: '3.36'}}};
+  // As lib/remove-all.ts leaves the browser.
+  plain.clear(); where.values.clear(); where.files.clear();
+  hosting.startOver();
+  await until(() => !hosting.state.reading);
+  assert.deepEqual([hosting.state.servers, hosting.state.draft, hosting.state.contents], [[], null, {}]);
+  assert.notEqual(hosting.state.zpam[3]?.at, 'ready');
+  assert.equal(hosting.current(), null);
+  await hosting.saving;
+  assert.equal(plain.size, 0);
+  assert(!JSON.stringify([...hosting.passwords.values()]).includes('mapletree7'));
+  assert.deepEqual(hosting.content(id), []);
+});
+
 test('a copied server has the same files without a second copy, and deletes only its own', async () => {
   const {hosting, id, where, tab} = await server({name: 'One'});
   await hosting.addFiles(mapSources([named('one.iwd', await mapPack('mp_one'))]), never);

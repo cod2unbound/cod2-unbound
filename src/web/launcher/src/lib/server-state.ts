@@ -47,6 +47,9 @@ export interface LaunchPreferences {
   display: "" | "window" | "fullscreen"
   renderer: "" | "dx7" | "dx9"
   preferExtended: boolean
+  /** One "dvar value" per line, as typed in Settings › Advanced. */
+  extraOptions: string
+  matchSummaries: boolean
 }
 
 export interface ServerState {

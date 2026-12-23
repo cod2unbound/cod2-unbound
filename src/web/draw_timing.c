@@ -51,11 +51,13 @@ void Web_FinishDrawTimings(void)
 {
     static unsigned frames;
     if (++frames != 60) return;
+#if COD2_DRAW_TIMING
     printf("[draw] 60 frames (calls, CPU ms) 2D %u %.3f world %u %.3f models %u %.3f "
            "dynamic %u %.3f water %u %.3f\n",
            totals[OVERLAY].draws, totals[OVERLAY].ms, totals[WORLD].draws, totals[WORLD].ms,
            totals[MODEL].draws, totals[MODEL].ms, totals[DYNAMIC].draws, totals[DYNAMIC].ms,
            totals[WATER].draws, totals[WATER].ms);
+#endif
     memset(totals, 0, sizeof(totals));
     frames = 0;
 }

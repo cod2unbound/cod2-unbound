@@ -189,6 +189,8 @@ struct FormRow<Trailing: View>: View {
     var detail: String?
     var symbol: String?
     var monospacedTitle = false
+    /// The title is a file's place, in the address colour.
+    var pathTitle = false
     /// Taller than the standard 44/52 when a control must keep the group's corner radius from the edges.
     var minHeight: CGFloat?
     /// A bar under the detail while the row's work runs, 0 to 1.
@@ -196,9 +198,9 @@ struct FormRow<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
     @Environment(\.palette) private var palette
     @Environment(\.formContext) private var context
-    init(_ title: String, detail: String? = nil, symbol: String? = nil, monospacedTitle: Bool = false, minHeight: CGFloat? = nil, progress: Double? = nil,
-         @ViewBuilder trailing: () -> Trailing) {
-        self.title = title; self.detail = detail; self.symbol = symbol; self.monospacedTitle = monospacedTitle; self.minHeight = minHeight; self.progress = progress
+    init(_ title: String, detail: String? = nil, symbol: String? = nil, monospacedTitle: Bool = false, pathTitle: Bool = false, minHeight: CGFloat? = nil,
+         progress: Double? = nil, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title; self.detail = detail; self.symbol = symbol; self.monospacedTitle = monospacedTitle; self.pathTitle = pathTitle; self.minHeight = minHeight; self.progress = progress
         self.trailing = trailing()
     }
     var body: some View {
@@ -210,7 +212,7 @@ struct FormRow<Trailing: View>: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(monospacedTitle ? .typewriter(14) : .system(size: 14)).foregroundStyle(palette.text)
+                Text(title).font(pathTitle ? .typewriter(13) : monospacedTitle ? .typewriter(14) : .system(size: 14)).foregroundStyle(pathTitle ? palette.address : palette.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
                     Text(detail).font(.system(size: 12)).foregroundStyle(palette.tertiary).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
@@ -366,6 +368,8 @@ struct SheetScaffold<Content: View, Note: View>: View {
     var icon: SheetIcon
     var title: String
     var message: String?
+    /// A file's place inside `message`, set as paths are in running text.
+    var messagePath: String?
     var width: CGFloat = 520
     var scrollHeight: CGFloat?
     var actions: [SheetAction]
@@ -373,9 +377,9 @@ struct SheetScaffold<Content: View, Note: View>: View {
     @ViewBuilder var note: Note
     @Environment(\.palette) private var palette
     @FocusState private var focusedAction: Int?
-    init(icon: SheetIcon, title: String, message: String? = nil, width: CGFloat = 520, scrollHeight: CGFloat? = nil,
+    init(icon: SheetIcon, title: String, message: String? = nil, messagePath: String? = nil, width: CGFloat = 520, scrollHeight: CGFloat? = nil,
          actions: [SheetAction], @ViewBuilder content: () -> Content, @ViewBuilder note: () -> Note) {
-        self.icon = icon; self.title = title; self.message = message; self.width = width; self.scrollHeight = scrollHeight
+        self.icon = icon; self.title = title; self.message = message; self.messagePath = messagePath; self.width = width; self.scrollHeight = scrollHeight
         self.actions = actions; self.content = content(); self.note = note()
     }
     var body: some View {
@@ -402,13 +406,21 @@ struct SheetScaffold<Content: View, Note: View>: View {
                 Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.heading)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if let message {
-                    Text(message).font(.system(size: 13)).foregroundStyle(palette.secondary).lineSpacing(2)
+                    Text(styled(message)).font(.system(size: 13)).foregroundStyle(palette.secondary).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 0)
         }
         content
+    }
+    private func styled(_ message: String) -> AttributedString {
+        var text = AttributedString(message)
+        if let messagePath, let range = text.range(of: messagePath) {
+            text[range].font = .typewriter(12)
+            text[range].foregroundColor = palette.address
+        }
+        return text
     }
     @ViewBuilder private var iconView: some View {
         switch icon {
@@ -467,9 +479,9 @@ struct SheetScaffold<Content: View, Note: View>: View {
     }
 }
 extension SheetScaffold where Note == EmptyView {
-    init(icon: SheetIcon, title: String, message: String? = nil, width: CGFloat = 520, scrollHeight: CGFloat? = nil,
+    init(icon: SheetIcon, title: String, message: String? = nil, messagePath: String? = nil, width: CGFloat = 520, scrollHeight: CGFloat? = nil,
          actions: [SheetAction], @ViewBuilder content: () -> Content) {
-        self.init(icon: icon, title: title, message: message, width: width, scrollHeight: scrollHeight,
+        self.init(icon: icon, title: title, message: message, messagePath: messagePath, width: width, scrollHeight: scrollHeight,
                   actions: actions, content: content, note: { EmptyView() })
     }
 }

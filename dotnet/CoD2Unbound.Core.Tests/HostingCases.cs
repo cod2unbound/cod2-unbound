@@ -91,14 +91,14 @@ internal static partial class Program
             var queue = new HostedAdminQueue(fake, clock);
             var server = HostedServer.New("sample-host") with { AdminPassword = "safe pass" };
             var first = queue.NextMapAsync(server, () => true);
-            var second = queue.KickAsync(server, new(1, "^2Test\";name", 5, 11), () => true);
+            var second = queue.NextMapAsync(server, () => true);
             var declined = queue.NextMapAsync(server, () => false);
             Task.WhenAll(first, second, declined).GetAwaiter().GetResult();
             Equal(true, first.Result);
             Equal(true, second.Result);
             Equal(false, declined.Result);
             Equal(TimeSpan.FromMilliseconds(1100), clock.GetElapsedTime(0));
-            Sequence(new[] { "rcon safepass map_rotate", "rcon safepass kick \"Testname\"" }, fake.Commands);
+            Sequence(new[] { "rcon safepass map_rotate", "rcon safepass map_rotate" }, fake.Commands);
         });
 
         Check("hosting dashboard distinguishes a full server from a starting server", () =>
@@ -129,13 +129,62 @@ internal static partial class Program
             Equal(null, isolated.Invite);
         });
 
-        Check("kick requires a unique player still present in the roster", () =>
+        foreach (var row in root.GetProperty("kicks").EnumerateArray())
         {
-            var player = new HostedStatusPlayer(0, "^2Rifle", 0, 12);
-            Equal(true, HostedDashboard.CanKick([player with { Ping = 15 }], player));
-            Equal(false, HostedDashboard.CanKick([player with { Name = "New player" }], player));
-            Equal(false, HostedDashboard.CanKick([player, new(1, "^3rifle", 0, 14)], player));
+            Check($"kick goes by number: {row.String("title")}", () =>
+            {
+                string[] Texts(string name) => [.. row.GetProperty(name).EnumerateArray().Select(text => text.GetString()!)];
+                var fake = new KickUdp(Texts("consoles"), Texts("nows"));
+                var queue = new HostedAdminQueue(fake, new AdvancingClock());
+                var server = HostedServer.New("sample-host") with { AdminPassword = "safe" };
+                var shown = HostedStatus.Parse(row.String("shown")!)!.Players;
+                var outcome = queue.KickAsync(server, shown[row.Int("row")], shown, () => true).GetAwaiter().GetResult();
+                Sequence(Texts("commands").Select(text => text == "getstatus" ? text : "rcon safe " + text), fake.Commands);
+                Equal(row.String("outcome"), JsonNamingPolicy.CamelCase.ConvertName(outcome.ToString()));
+                Equal(row.String("notice"), HostedKick.Notice(outcome));
+                Equal(false, fake.Commands.Any(text => text.Contains("rcon safe kick", StringComparison.Ordinal)));
+            });
+        }
+
+        Check("kick without the whole list, or without the server, kicks nobody", () =>
+        {
+            var row = root.GetProperty("kicks").EnumerateArray().Last();
+            string console = row.GetProperty("consoles")[0].GetString()!, now = row.GetProperty("nows")[0].GetString()!;
+            var shown = HostedStatus.Parse(now)!.Players;
+            var server = HostedServer.New("sample-host") with { AdminPassword = "safe" };
+            var cut = new KickUdp([console[..^1], console[..^1]], [now, now]);
+            Equal(HostedKickOutcome.NoAnswer, new HostedAdminQueue(cut, new AdvancingClock()).KickAsync(server, shown[0], shown, () => true).GetAwaiter().GetResult());
+            Sequence(new[] { "rcon safe status", "rcon safe status" }, cut.Commands);
+            var stopped = new KickUdp([], []);
+            Equal(HostedKickOutcome.NoAnswer, new HostedAdminQueue(stopped, new AdvancingClock()).KickAsync(server, shown[0], shown, () => false).GetAwaiter().GetResult());
+            Equal(0, stopped.Commands.Count);
         });
+    }
+
+    /// <summary>Answers like the engine: "print" packets of at most 1,294 bytes of text each.</summary>
+    private sealed class KickUdp(string[] consoles, string[] nows) : IUdpTransport
+    {
+        private int asked;
+        public List<string> Commands { get; } = [];
+        public Task<UdpReplies> ExchangeAsync(UdpExchange exchange, CancellationToken cancellationToken)
+        {
+            Equal("127.0.0.1", exchange.Endpoint.Host);
+            string command = Encoding.Latin1.GetString(exchange.Request.AsSpan()[4..]);
+            Commands.Add(command);
+            string[] texts = command == "getstatus" ? [nows[asked - 1]]
+                : command.EndsWith(" status", StringComparison.Ordinal) ? [.. consoles[asked++].Chunk(1294).Select(part => "print\n" + new string(part))]
+                : ["print\n"];
+            var packets = ImmutableArray.CreateBuilder<ImmutableArray<byte>>();
+            foreach (string text in texts)
+            {
+                if (packets.Count == exchange.ResponseLimit)
+                    break;
+                packets.Add([.. WireParser.Marker, .. Encoding.Latin1.GetBytes(text)]);
+                if (exchange.Quiet is { } quiet)
+                    Equal(texts[^1] == text && text.EndsWith("\n\n", StringComparison.Ordinal) ? TimeSpan.FromMilliseconds(100) : TimeSpan.FromSeconds(1), quiet(packets[^1]));
+            }
+            return Task.FromResult(new UdpReplies(packets.ToImmutable()));
+        }
     }
 
     private static void HostingExportEqual(JsonElement expected, IReadOnlyDictionary<string, string> actual)

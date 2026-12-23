@@ -16,6 +16,8 @@
 #endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_udp_operations.h"
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_server.h"
 #endif
 #include <string.h>
@@ -240,7 +242,7 @@ COD2_ASSERT_FIELD(server_t, checksumFeed,  0xc);
 COD2_ASSERT_FIELD(server_t, configstrings, 0x418);
 COD2_ASSERT_FIELD(server_t, num_entities,  0x5f424);
 COD2_ASSERT_FIELD(server_t, gametype,      0x5f4f4);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_client_identity.h"
 #endif
 
@@ -449,11 +451,11 @@ void SV_Init(void)
     Cod2x_ServerInit(com_dedicated->current.integer != 0);
     SV_Cod2xUdpInit();
     SV_Cod2xServerInit();
-#elif COD2_FEATURE_SCRIPT_NET && defined(COD2_CODX) && COD2_CODX
-    extern void SV_Cod2xMatchInit(void);
-    Dvar_RegisterBool("sv_hideServerIp", 0, 0x1004);
+#elif COD2_HOSTED && defined(COD2_CODX) && COD2_CODX
+#if COD2_FEATURE_SCRIPT_NET
     Dvar_RegisterString("match_login", "", 0x12);
-    SV_Cod2xMatchInit();
+#endif
+    SV_Cod2xServerInit();
 #endif
     SV_AddOperatorCommands();
 
@@ -761,7 +763,7 @@ void SV_Shutdown(char *finalmsg)
         svs->cachedSnapshotFrames = 0;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClearIdentities();
 #endif
     memset(svs, 0, sizeof(serverStatic_t));

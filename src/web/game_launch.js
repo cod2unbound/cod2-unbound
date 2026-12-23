@@ -63,14 +63,42 @@ const GameLaunch = (() => {
       match[1].split('.').every(n => String(+n) === n && +n <= 255);
   }
 
-  function settings({name = '', display = '', renderer = '', preferExtended = true} = {}) {
+  // Extra launch options, one "dvar value" per line, as the desktop reads them.
+  // Each line becomes one +set; the engine takes 32 in all and the page needs
+  // some for itself.
+  const ownDvars = new Set(['r_mode','fs_basepath','fs_homepath','password','cl_cdkey','cdkey','dpi',
+    'r_renderer','r_rendererpreference','r_renderscale','r_metalfx','r_hdr','cl_matchsummaries']);
+  function launchOptions(text = '') {
+    if (typeof text !== 'string') throw Error('Invalid launch options.');
+    const options = new Map();
+    for (const raw of text.split('\n')) {
+      const line = raw.trim().replace(/^\+?seta? /i, '').trim();
+      if (!line) continue;
+      const [, name = '', rest = ''] = /^([^=\s]+)\s*[=\s]\s*(.*)$/.exec(line) || [];
+      const plain = name.toLowerCase();
+      if (!/^[a-z_][a-z0-9_]{0,63}$/i.test(name) || ownDvars.has(plain) || /password|codkey/.test(plain))
+        throw Error('Extra launch options use one “dvar value” per line. Paths, passwords and the graphics choice are set elsewhere.');
+      if (rest.length > 512 || /[^\x20-\x7e]|["';\\+]/.test(rest))
+        throw Error('Values can’t contain quotes, separators or control characters.');
+      options.delete(name);
+      options.set(name, rest);
+    }
+    const list = [...options];
+    if (list.length > 12 || list.reduce((sum, [name, value]) => sum + name.length + value.length + 12, 0) >= 1500)
+      throw Error('The game can take 12 extra options at a start. Remove some.');
+    return list;
+  }
+
+  function settings({name = '', display = '', renderer = '', preferExtended = true, extraOptions = '', matchSummaries = true} = {}) {
     // linux_common joins argv with spaces before the engine splits commands on "+".
     if (typeof name !== 'string' || name !== name.trim() || !/^[a-zA-Z0-9 ._()^|[\]{}!@#=-]{0,31}$/.test(name))
       throw Error('Use up to 31 characters. Letters, numbers, spaces and color codes are supported.');
     if (!['', 'window', 'fullscreen'].includes(display)) throw Error('Invalid display choice.');
     if (!['', 'dx7', 'dx9'].includes(renderer)) throw Error('Invalid graphics choice.');
     if (typeof preferExtended !== 'boolean') throw Error('Invalid game version.');
-    return {name, display, renderer, preferExtended};
+    if (typeof matchSummaries !== 'boolean') throw Error('Invalid match summaries choice.');
+    launchOptions(extraOptions);
+    return {name, display, renderer, preferExtended, extraOptions, matchSummaries};
   }
 
   // Invitations are explicit launcher fragments: a server's address or host
@@ -95,15 +123,26 @@ const GameLaunch = (() => {
   // they stand for is in no request, address or command line.
   const handed = id => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id);
 
-  function launch(address, options, edition = '', relay, password, hosted) {
+  // A recording in the player's own folder, and where on its time line to begin. The name becomes an engine
+  // argument, so it holds nothing that the game could read as another command.
+  function recordingOf(value) {
+    if (value === undefined) return null;
+    const {name, time = 0} = value ?? {};
+    if (typeof name !== 'string' || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,240}\.dm_1$/i.test(name) ||
+        !Number.isInteger(time) || time < 0 || time > 1209600000) throw Error('Invalid launch request.');
+    return {name, time};
+  }
+
+  function launch(address, options, edition = '', relay, password, recording, hosted) {
     if (address !== null && !endpoint(address)) throw Error('This server address isn’t valid.');
     if (password !== undefined && (address === null || !handed(password))) throw Error('Invalid launch request.');
-    if (hosted !== undefined && (address !== null || !handed(hosted))) throw Error('Invalid launch request.');
+    if (recordingOf(recording) && address !== null) throw Error('Invalid launch request.');
+    if (hosted !== undefined && (address !== null || recording !== undefined || !handed(hosted))) throw Error('Invalid launch request.');
     if (edition !== '' && !editions.has(edition)) throw Error('Invalid game version.');
     const target = page(gamePath(edition));
     const id = crypto.randomUUID();
     const request = JSON.stringify({
-      id, address, edition, password, hosted, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
+      id, address, edition, password, recording, hosted, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
     });
     try { sessionStorage.setItem(scopeFor(target) + 'pending', request); }
     catch (error) {
@@ -131,6 +170,14 @@ const GameLaunch = (() => {
     location.replace(target.href);
   }
 
+  // The launcher as the player left it: Home, the recording that was watched, or the server that was started.
+  function homeOf(home, recording, hosted) {
+    const target = new URL(home);
+    if (recording) target.hash = 'library/demos/' + encodeURIComponent(recording.name);
+    else if (hosted) target.hash = 'hosting';
+    return target;
+  }
+
   // The starting card runs in the launcher folder. The parent game page
   // carries the relay choices and owns the pending request for its edition.
   function cancelStart(gameURL) {
@@ -144,7 +191,11 @@ const GameLaunch = (() => {
     if (id) {
       const ticket = scopeFor(game) + 'pending';
       try {
-        if (JSON.parse(sessionStorage.getItem(ticket))?.id === id) sessionStorage.removeItem(ticket);
+        const request = JSON.parse(sessionStorage.getItem(ticket));
+        if (request?.id === id) {
+          sessionStorage.removeItem(ticket);
+          return homeOf(page('index.html', game.search), recordingOf(request.recording), request.hosted).href;
+        }
       } catch { /* A storage failure must still let the player go home. */ }
     }
     return page('index.html', game.search).href;
@@ -182,18 +233,26 @@ const GameLaunch = (() => {
     }
     if (data.address !== null && !endpoint(data.address)) return null;
     if (data.password !== undefined && (data.address === null || !handed(data.password))) return null;
-    if (data.hosted !== undefined && (data.address !== null || !handed(data.hosted))) return null;
+    let recording;
+    try { recording = recordingOf(data.recording); } catch { return null; }
+    if (recording && data.address !== null) return null;
+    if (data.hosted !== undefined && (data.address !== null || recording || !handed(data.hosted))) return null;
     if (data.edition && (!editions.has(data.edition) || !root.pathname.endsWith('/' + data.edition + '/'))) return null;
     const home = page(data.edition ? '../index.html' : 'index.html');
     const homeScope = scopeFor(home);
-    // A hosted server was started on its own page, and that is where its player goes back to.
-    if (data.hosted) home.hash = 'hosting';
-    const {name, display, renderer} = settings(data);
+    const {name, display, renderer, extraOptions, matchSummaries} = settings(data);
     const args = [];
     if (name) args.push('+set', 'name', '"' + name + '"');
     if (display) args.push('+set', 'r_fullscreen', display === 'fullscreen' ? '1' : '0');
     if (renderer) args.push('+set', 'r_rendererPreference', renderer);
+    if (!matchSummaries) args.push('+set', 'cl_matchSummaries', '0');
+    for (const [option, value] of launchOptions(extraOptions)) {
+      // A saved server names its own mod and folders.
+      if (data.hosted && /^fs_/i.test(option)) continue;
+      args.push('+set', option, '"' + value + '"');
+    }
     if (data.address) args.push('+connect', data.address);
+    if (recording) args.push('+demo', recording.name, ...(recording.time ? [String(recording.time)] : []));
     const relay = data.address && relays.includes(data.relay) ? data.relay : null;
     // Archive and profile preparation can fail before the engine runs. Leave
     // the request in this tab until a reload would actually repeat the Join.
@@ -206,7 +265,7 @@ const GameLaunch = (() => {
       // A server link can start a game before the first visit to Home.
       try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }
     }
-    return {args, home:home.href, scope:homeScope, relay, address:data.address, password:data.password, hosted:data.hosted, commit};
+    return {args, home:homeOf(home, recording, data.hosted).href, scope:homeScope, relay, address:data.address, password:data.password, hosted:data.hosted, commit};
   }
 
   // Older game pages consume the launch in one step.
@@ -241,6 +300,6 @@ const GameLaunch = (() => {
     } catch { /* Losing a recent entry must never interrupt a match. */ }
   }
 
-  return {launch, cancelStart, prepare, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay,
+  return {launch, cancelStart, prepare, consume, settings, launchOptions, endpoint, invitation, scope, readList, remember, siteRelay,
           proxyZpam: '@WEB_ZPAM_PROXY@' === '1', httpMirrors: '@WEB_HTTP_MIRRORS@' === '1'};
 })();

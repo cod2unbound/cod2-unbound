@@ -76,7 +76,7 @@ extern struct bgs_t level_bgs;
 extern struct bgs_t *bgs;
 extern struct level_locals_t level;
 extern gentity_t g_entities[];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 extern serverStatic_t svs;
 static const dvar_t *sv_playerBroadcastLimit;
 #endif
@@ -202,7 +202,7 @@ static vec3_t vec3_zero = { 0.0f, 0.0f, 0.0f };
 enum {
     GMAIN_CS_VOTE_TIME = 15,
     GMAIN_ET_GENERAL = 0,
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     GMAIN_ET_PLAYER = 1,
 #endif
     GMAIN_ET_PLAYER_CORPSE = 2,
@@ -1133,7 +1133,7 @@ static void G_RegisterDvars_impl(void)
     g_password = Dvar_RegisterString_mac("g_password", "", 0x1000);
     g_banIPs = Dvar_RegisterString_mac("g_banIPs", "", 0x1001);
     g_dedicated = Dvar_RegisterInt("dedicated", 0, 0, 2, 0x1020);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     sv_playerBroadcastLimit = Dvar_RegisterInt("sv_playerBroadcastLimit", 15, 0, 64, 0x1000);
 #endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
@@ -1496,7 +1496,7 @@ static void __attribute_regparm__(1) G_RunFrameForEntity(gentity_t *ent)
     G_RunThink_core(ent);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static void G_RefreshPlayerBroadcast(void)
 {
     int i;
@@ -1813,6 +1813,8 @@ int G_RunFrame(int levelTime)
     if (Cod2x_ServerGameVersion() >= 7)
         G_Cod2xPlayerInfoFrame(g_entities);
     SV_Cod2xUdpStats();
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     G_RefreshPlayerBroadcast();
 #endif
     return (int)imp_bgs;

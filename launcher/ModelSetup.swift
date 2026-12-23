@@ -481,7 +481,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     }
     /// Set Up Again: setup in the main window with Cancel at every step. Nothing changes until a step is confirmed.
     func restartSetup(at requested: SetupStep) {
-        guard !gameRunning, !installingUpdate else { return }
+        guard !gameRunning, !appIsLeaving else { return }
         if !onboard, !dataPath.isEmpty, snapshot || currentGameData() != nil {
             setupReturnPage = page; confirmedDataPath = dataPath
         }

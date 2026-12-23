@@ -267,6 +267,19 @@ export class Hosting {
     this.show({phases});
     if (this.state.open) this.read();
   }
+  /* Everything was removed from this browser: nothing that was only in memory comes back. */
+  startOver() {
+    this.cancelZpam();
+    this.ahead = false;
+    for (const memory of [this.passwords, this.known, this.unsaved, this.asked]) memory.clear();
+    this.fileChanges++;
+    this.filesRead = '';
+    this.saved = this.stored() ?? [];
+    this.show({
+      draft: null, editing: null, selection: this.saved[0]?.id ?? null, phases: {}, contents: {}, zpam: {}, lost: [], filesProblem: null,
+    });
+    if (this.state.open) this.read();
+  }
   private setPhase(id: string, phase: HostPhase) { this.show({phases: {...this.state.phases, [id]: phase}}); }
 
   /** Which servers run in another tab. */
