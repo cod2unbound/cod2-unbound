@@ -69,7 +69,11 @@ extern void Com_Printf(const char *fmt, ...);
 extern char *SV_Cmd_Argv(int arg);
 extern int SV_Cmd_Argc(void);
 extern int atoi(const char *s);
+#if COD2_HOSTED
+#include "sv_client_mp/01.inc"
+#else
 extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *defaultValue, int flags);
+#endif
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern void ClientUserinfoChanged(int clientNum);
 extern int FS_ReadFile(const char *qpath, void **buffer);
@@ -1488,7 +1492,7 @@ challenge_found:
             return;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         svsLocal->authorizeAddress.port = (unsigned short)((20700 >> 8) | (20700 << 8));
         Com_Printf("%s resolved to %i.%i.%i.%i:%i\n", "cod2master.activision.com",
                    svsLocal->authorizeAddress.ip[0], svsLocal->authorizeAddress.ip[1],

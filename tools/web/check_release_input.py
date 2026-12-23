@@ -151,6 +151,19 @@ def check_server_fields(client, host, replies, edition):
             raise ValueError(f"{edition}: expected a read-only {name} setting")
 
 
+def check_host_authorization(host, edition):
+    # The browser's host and guest both use the authorization service on
+    # port 20700. The historical i386 host selected a different port.
+    ports = re.findall(r"svsLocal->authorizeAddress.port=([^;]+);", host)
+    if ports != ["(unsignedshort)((20700>>8)|(20700<<8))"]:
+        raise ValueError(f"{edition}: unexpected listen server authorization port {ports}")
+
+    # An int flags parameter here traps in the optimized server before the
+    # first authorization request. Require the shared registration header.
+    if "#defineCOD2_DVAR_REGISTER_H" not in host:
+        raise ValueError(f"{edition}: listen server missing dvar_register.h")
+
+
 def check_snapshot_paths(database, edition):
     # Test the selected code. Both versions coexist in the source files.
     checks = {
@@ -179,6 +192,7 @@ def check_snapshot_paths(database, edition):
     # Sending a gamestate sets CS_PRIMED before the client receives it.
     # A missing fragment must still allow a resend on the next map.
     host = re.sub(r"\s+", "", preprocess(database, "src/PC/server_mp/sv_client_mp.c"))
+    check_host_authorization(host, edition)
     if "cl->messageAcknowledge<=cl->gamestateMessageNum||cl->state==4" not in host:
         raise ValueError(f"{edition}: missing active client check on gamestate resend")
     if "cl->netchan.unsentFragments||cl->state==3" in host:
