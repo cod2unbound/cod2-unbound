@@ -459,6 +459,10 @@ KEY_LIFETIME = 900
 KEYS = 6
 KEY_RENEWAL = 7200
 KEY_MEMORY = KEYS * KEY_RENEWAL
+# The privacy page promises that an ID is gone after KEY_MEMORY. So whatever
+# has run out is thrown away this often, whether or not anybody else comes, and
+# an ID that would run out before the next time goes too.
+FORGET_INTERVAL = 60
 # The key travels on its own connection. The game repeats its request every
 # two or three seconds, so an early one is only left out.
 KEY_WAIT = 2.5
@@ -560,7 +564,7 @@ class Person:
     def shows_key(self, authorization, now):
         """Remember the ID of the key in this packet, and say what became of it. The key itself is not kept."""
         self.seen = now
-        self.keys = {player: shown for player, shown in self.keys.items() if now - shown < KEY_MEMORY}
+        self.forget(now)
         player = game_messages.player_id(authorization)
         if not player:
             return 'unreadable'
@@ -582,7 +586,7 @@ class Person:
         stays valid for a while. Nothing else in the request is believed.
         """
         self.seen = now
-        self.files = {url: named for url, named in self.files.items() if now - named[1] < FILE_LIFETIME}
+        self.forget(now)
         if target not in self.files:
             if not self.joining or not self.lookups.take(1, now):
                 return None
@@ -592,11 +596,15 @@ class Person:
             self.files[target] = size, now
         return self.files[target][0]
 
+    def forget(self, now):
+        self.keys = {player: shown for player, shown in self.keys.items() if now - shown < KEY_MEMORY - FORGET_INTERVAL}
+        self.files = {url: named for url, named in self.files.items() if now - named[1] < FILE_LIFETIME}
+        self.asked = {server: sent for server, sent in self.asked.items() if now - sent < NEW_SERVERS_WINDOW}
+
     def settled(self, now):
-        """Whether forgetting this person gives them nothing back."""
-        fetched, shown = self.fetched.updated, self.new_keys.updated
-        return not (self.routes or self.fetching or now - self.seen < NEW_SERVERS_WINDOW or
-                    shown is not None and now - shown < KEY_MEMORY or
+        """Whether forgetting this person gives them nothing back. A key they could show as a new one is still known."""
+        fetched = self.fetched.updated
+        return not (self.routes or self.fetching or self.keys or self.files or now - self.seen < NEW_SERVERS_WINDOW or
                     fetched is not None and now - fetched < FILE_BURST / FILE_RATE)
 
     def sends(self, data, now):
@@ -606,7 +614,7 @@ class Person:
     def asks(self, server, now):
         """Asking the same server again is no new one. Its own limit covers that."""
         self.seen = now
-        self.asked = {known: sent for known, sent in self.asked.items() if now - sent < NEW_SERVERS_WINDOW}
+        self.forget(now)
         if server not in self.asked and len(self.asked) >= NEW_SERVERS:
             return False
         self.asked[server] = now
@@ -621,12 +629,26 @@ class People:
         now = asyncio.get_running_loop().time()
         key = person_at(address)
         if key not in self.known:
-            # Leaving and coming back must not refill anything.
-            self.known = {other: person for other, person in self.known.items()
-                          if not person.settled(now)}
             self.known[key] = Person()
             self.known[key].seen = now
         return self.known[key]
+
+    def forget(self, now):
+        for person in self.known.values():
+            person.forget(now)
+        # Leaving and coming back must not refill anything.
+        self.known = {key: person for key, person in self.known.items() if not person.settled(now)}
+
+
+async def forget_regularly(tables, counts):
+    while True:
+        await asyncio.sleep(FORGET_INTERVAL)
+        for table in tables:
+            try:
+                table.forget(asyncio.get_running_loop().time())
+            except Exception as error:
+                # The others still have to be cleaned, and this one again in a minute.
+                counts.error(error)
 
 
 class OpenServers:
@@ -653,6 +675,10 @@ class OpenServers:
         for question in self.questions.values():
             question.cancel()
         self.names.shutdown(wait=False, cancel_futures=True)
+
+    def forget(self, now):
+        self.answered = {known: heard for known, heard in self.answered.items() if now - heard <= ANSWER_LIFETIME}
+        self.targets = {known: limit for known, limit in self.targets.items() if now - limit.updated < NEW_SERVERS_WINDOW}
 
     async def find(self, person, host, port):
         """Resolve and ask one server for a player. Returns the result and its address."""
@@ -724,8 +750,6 @@ class OpenServers:
                 (person and not person.asks(address, now))):
             return None
         if ip not in self.targets:
-            self.targets = {known: limit for known, limit in self.targets.items()
-                            if now - limit.updated < NEW_SERVERS_WINDOW}
             # One machine can run many servers, but nobody hears more than this.
             self.targets[ip] = Allowance(1, 30)
         if not self.targets[ip].take(1, now) or not self.asking.take(1, now):
@@ -766,9 +790,7 @@ class OpenServers:
                 return
             finally:
                 sending.cancel()
-        now = loop.time()
-        self.answered = {known: heard for known, heard in self.answered.items() if now - heard <= ANSWER_LIFETIME}
-        self.answered[address] = now
+        self.answered[address] = loop.time()
 
 
 class MatchPeer:
@@ -796,6 +818,7 @@ class MatchVisitor:
     def __init__(self):
         self.asking = Allowance(10, 20)
         self.replying = Allowance(2048, 10240)
+        self.seen = 0
 
 
 class MatchVisitors:
@@ -805,7 +828,7 @@ class MatchVisitors:
         self.ip = ip
         self.known = {}
 
-    def __getitem__(self, address):
+    def get(self, address, now):
         # Players of the site's own server list all arrive from this machine.
         # Each has a socket with limits of its own, so tell them apart by port.
         key = address if address[0] == self.ip else address[0]
@@ -814,7 +837,12 @@ class MatchVisitors:
             del self.known[next(iter(self.known))]
         # The longest silent one is first, and the first to be forgotten.
         self.known[key] = visitor
+        visitor.seen = now
         return visitor
+
+    def forget(self, now):
+        # Both allowances are full again long before.
+        self.known = {key: visitor for key, visitor in self.known.items() if now - visitor.seen <= VISITOR_LIFETIME}
 
 
 class BrowserMatch(asyncio.DatagramProtocol):
@@ -891,7 +919,7 @@ class BrowserMatch(asyncio.DatagramProtocol):
                 return False
             peer.seen = now
         else:
-            visitor = self.visitors[address]
+            visitor = self.visitors.get(address, now)
             if peer and peer.joining and data.rstrip(b'\0\r\n') == OOB + peer.word:
                 peer.player = True
                 peer.seen = now
@@ -978,7 +1006,7 @@ class BrowserMatch(asyncio.DatagramProtocol):
             # of bytes, also while somebody is joining. A forged sender
             # address gains nothing worth forging.
             if not peer.owed or not (peer.joining or data.startswith(OOB)) or \
-                    not self.visitors[address].replying.take(len(data), now) or \
+                    not self.visitors.get(address, now).replying.take(len(data), now) or \
                     not self.replying.take(len(data), now):
                 return False
             peer.owed -= 1
@@ -1057,6 +1085,12 @@ class BrowserMatches:
 
     def owns(self, address):
         return address in self.open
+
+    def forget(self, now):
+        self.visitors.forget(now)
+        for match in self.open.values():
+            for address in list(match.peers):
+                match.peer(address, now)
 
     def reserves(self, address):
         """Whether this address is only ever a match of this site.
@@ -1729,6 +1763,13 @@ async def run(args, *, stop=None):
         worker.cancel()
 
     app.cleanup_ctx.append(watch_workload)
+
+    async def forget_people(app):
+        worker = asyncio.create_task(forget_regularly([table for table in (people, open_servers, matches) if table], counts))
+        yield
+        worker.cancel()
+
+    app.cleanup_ctx.append(forget_people)
     if matches:
         app.add_routes(matches.routes)
         app.on_cleanup.append(matches.stop)

@@ -22,6 +22,7 @@ from aiohttp import ClientSession, UnixConnector, WSServerHandshakeError, web
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 import game_relay as relay
 import relay_counts
+import site_server
 
 LOCAL = '127.0.0.1'
 ORIGIN = 'http://127.0.0.1:18743'
@@ -814,6 +815,111 @@ for _name in dir(ProxyRelay):
 
 
 @unittest.skipUnless(sys.platform != 'win32' and hasattr(socket, 'AF_UNIX'), 'Unix proxy socket')
+class Forgetting(PlayerIds):
+    """What the relay remembers of a person ends by itself, on a made-up clock and with nobody else arriving."""
+    HOUR = 3600
+
+    async def start(self):
+        clock, self.later = asyncio.get_running_loop().time, 0
+        kept = {}
+        for name in ('People', 'BrowserMatches', 'OpenServers'):
+            def keep(*args, name=name, made=getattr(relay, name)):
+                kept[name] = made(*args)
+                return kept[name]
+
+            patcher = patch.object(relay, name, keep)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        # The loop's own clock, so the relay's timers run as they would.
+        asyncio.get_running_loop().time = lambda: clock() + self.later
+        await super().start()
+        self.people, self.matches = kept['People'], kept.get('BrowserMatches')
+
+    async def pass_time(self, seconds):
+        for _ in range(int(seconds) // relay.FORGET_INTERVAL):
+            self.later += relay.FORGET_INTERVAL
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+
+    def ids(self):
+        return [player for person in self.people.known.values() for player in person.keys]
+
+    async def test_an_id_is_gone_twelve_hours_after_the_key_was_last_shown(self):
+        await self.start()
+        self.assertEqual(relay.KEY_MEMORY, 12 * self.HOUR)
+        await self.show()
+        await self.pass_time(11 * self.HOUR)
+        # Whoever plays shows the key again, and the time starts again.
+        await self.show()
+        await self.pass_time(11 * self.HOUR + 3000)
+        self.assertEqual(self.ids(), [relay.game_messages.player_id(relay.OOB + b'getKeyAuthorize 0 ' + self.KEY + b' PB ')])
+        # Ten minutes are left. No ID may be there when they are over, nor the address.
+        await self.pass_time(600)
+        self.assertEqual(self.ids(), [])
+        self.assertEqual(self.people.known, {})
+
+    async def test_an_id_goes_while_its_player_stays_connected(self):
+        await self.start()
+        await self.show()
+        person = self.people['192.0.2.9']
+        person.routes = 1
+        await self.pass_time(12 * self.HOUR)
+        self.assertEqual(self.ids(), [])
+        self.assertIs(self.people['192.0.2.9'], person)
+
+    async def test_everything_else_ends_too(self):
+        await self.start()
+        now = self.loop.time()
+        person = self.people['192.0.2.9']
+        person.asks(('play.example', 28960), now)
+        person.files['http://example.org/a.iwd'] = 5, now
+        person.fetched.take(5, now)
+        await self.pass_time(120)
+        self.assertEqual(person.asked, {})
+        self.assertEqual(len(person.files), 1)
+        await self.pass_time(relay.FILE_LIFETIME - 60)
+        self.assertEqual(person.files, {})
+        self.assertIn('192.0.2.9', map(str, self.people.known))
+        await self.pass_time(70 * 60 - relay.FILE_LIFETIME - 60)
+        self.assertEqual(self.people.known, {})
+
+    async def test_the_words_for_the_owner_name_the_same_times(self):
+        def longest(seconds):
+            return -(-seconds // 60) + relay.FORGET_INTERVAL // 60
+
+        text = site_server.MEMORY
+        self.assertIn(f'up to {relay.KEY_MEMORY // self.HOUR} hours after they last play', text)
+        self.assertIn(f'up to {longest(relay.FILE_LIFETIME)} minutes after they first asked', text)
+        self.assertIn(f'up to {longest(relay.FILE_BURST / relay.FILE_RATE):.0f} minutes after the last download began', text)
+        self.assertIn(f'looked up                 up to {longest(relay.NEW_SERVERS_WINDOW)} minutes', text)
+        self.assertIn(f'up to {longest(relay.VISITOR_LIFETIME)} minutes after the last packet, '
+                      f'players up to {longest(relay.PLAYER_LIFETIME)}', text)
+
+    async def test_one_table_that_fails_does_not_keep_the_others(self):
+        said, cleaned = [], []
+
+        class Broken:
+            def forget(self, now):
+                raise ValueError('192.0.2.9')
+
+        class Works:
+            def forget(self, now):
+                cleaned.append(now)
+
+        with patch.object(relay, 'FORGET_INTERVAL', .01):
+            worker = asyncio.create_task(relay.forget_regularly([Broken(), Works()], relay.Counts(said.append)))
+            await asyncio.sleep(.05)
+            worker.cancel()
+        self.assertGreater(len(cleaned), 1)
+        self.assertRegex(' '.join(said), r'^relay error: ValueError at game_relay\.py:[0-9]+ in forget_regularly$')
+
+
+for _name in dir(PlayerIds):
+    if _name.startswith('test_') and _name not in vars(Forgetting):
+        setattr(Forgetting, _name, None)
+
+
+@unittest.skipUnless(sys.platform != 'win32' and hasattr(socket, 'AF_UNIX'), 'Unix proxy socket')
 class RelayCounts(PlayerIds):
     """The numbers of a site's relay and its lines about errors. Neither has anything of a person in it."""
     ADDRESS, NAME = '203.0.113.77', 'SecretName'
@@ -1262,11 +1368,11 @@ class OpenServerLimits(unittest.IsolatedAsyncioTestCase):
         # Idle ones are forgotten, but never one with a game open.
         person.routes = 1
         self.now += relay.NEW_SERVERS_WINDOW + 1
-        people['192.0.2.9']
+        people.forget(self.now)
         self.assertIs(people['2001:db8:1:2::1'], person)
         person.routes = 0
-        people['192.0.2.10']
-        self.assertIsNot(people['2001:db8:1:2::1'], person)
+        people.forget(self.now)
+        self.assertEqual(people.known, {})
 
 
 class VoiceRelay(LoopbackRelay):
@@ -1467,6 +1573,16 @@ class MatchLimits(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(total, 64 * 1024 * 6)
         self.assertLessEqual(len(self.match.peers), relay.MATCH_PEERS)
         self.assertLessEqual(len(self.match.visitors.known), relay.MATCH_VISITORS)
+
+    def test_silent_addresses_are_forgotten(self):
+        matches = relay.BrowserMatches(ORIGIN, self.match.ip, [28960])
+        self.match.visitors = matches.visitors
+        matches.open[self.match.address] = self.match
+        self.assertTrue(self.match.accepts(relay.OOB + b'getstatus x', ('8.8.8.8', 28960), 0))
+        matches.forget(relay.VISITOR_LIFETIME)
+        self.assertEqual((len(self.match.peers), len(matches.visitors.known)), (1, 1))
+        matches.forget(relay.VISITOR_LIFETIME + 1)
+        self.assertEqual((self.match.peers, matches.visitors.known, self.match.pending_status), ({}, {}, {}))
 
     def test_only_who_receives_the_relays_own_word_becomes_a_player(self):
         address, elsewhere = ('8.8.8.8', 1000), ('8.8.8.8', 1001)

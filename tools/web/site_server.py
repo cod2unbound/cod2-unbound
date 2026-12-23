@@ -333,6 +333,18 @@ def without_log(text, line):
 # --- Prepare a version ------------------------------------------------------------------------------------------------
 
 
+# How long the relay remembers what. A test compares these times with the relay's own.
+MEMORY = """Kept in memory while it runs, by network address, never written down, and gone at a restart
+  the ID worked out from a player's CD key   for up to 12 hours after they last play. The key itself is never kept
+  the servers' files a player asked for      up to 31 minutes after they first asked
+  how much they downloaded                   up to 70 minutes after the last download began
+  the servers they looked up                 up to 2 minutes
+  the last packets of the server they play on, that they play, and how much they send   while they are connected
+  who writes to a match hosted here          up to 2 minutes after the last packet, players up to 6, or until it ends
+  the address itself                         as long as the longest of these, otherwise up to 2 minutes
+"""
+
+
 def runs(values, revision):
     """What the server runs, in words, for whoever gives the go-ahead."""
     first, last = match_ports(values)
@@ -374,6 +386,8 @@ Reached from here, besides game servers and the servers' own file hosts
 Written to disk while it runs: one line in the system's journal when the relay meets an unexpected error, with the
 kind and the place in its code and nothing of a person. The web server keeps its certificate.
 {recorded}
+
+{MEMORY}
 "check" also shows what the relay counted since its start: joins, key checks, downloads and matches, as numbers only.
 '''
 
