@@ -25,11 +25,10 @@ public sealed class ServerReadySession(ConfigReadyCheck checker, ServerQueryClie
     {
         lock (gate)
         {
-            if (observed is null || State.Report?.Status != ConfigReadyStatus.NeedsChanges)
+            if (observed is null || State.Report is not { Status: ConfigReadyStatus.NeedsChanges, Fits: false })
                 return null;
             return studio.ManagedProfiles().Where(profile => profile.Id != State.Report.ProfileId)
-                .FirstOrDefault(profile => checker.Evaluate(observed, studio.ReadProfile(profile.Id), mode).Status ==
-                    ConfigReadyStatus.MatchesKnownRules);
+                .FirstOrDefault(profile => checker.Evaluate(observed, studio.ReadProfile(profile.Id), mode).Fits);
         }
     }
 

@@ -76,6 +76,28 @@ internal sealed partial class ConfigsViewModel : IConfigImportStore
     internal double DpiFor(ConfigProfileRead? loadout) => ConfigMouseDpi.For(loadout);
     internal Task<MapPixels?> ReadMapArtAsync(string map) => Task.Run(() => session.ReadMapArtwork(map));
     internal ConfigStudioState State => Studio.State;
+    private (string Folder, ConfigDialect Dialect)? gameKeysSource;
+    internal ImmutableDictionary<int, string> OwnGameKeys { get; private set; } = GameKeys.None;
+
+    /// <summary>Reads the game's own keys when History first needs them, and again for another folder or game version.
+    /// True when they are others than before.</summary>
+    internal async Task<bool> LoadGameKeysAsync()
+    {
+        var source = (Folder: session.Setup.DataPath, Dialect);
+        if (gameKeysSource == source)
+            return false;
+        gameKeysSource = source;
+        var keys = source.Folder.Length == 0 ? GameKeys.None : await Task.Run(() => session.ReadGameKeys(source.Dialect));
+        if (gameKeysSource != source)
+            return false;
+        // Files that can't be read now, on a drive that isn't there, are looked for again the next time.
+        if (keys.IsEmpty)
+            gameKeysSource = null;
+        bool same = keys.Count == OwnGameKeys.Count && keys.All(pair => OwnGameKeys.GetValueOrDefault(pair.Key) == pair.Value);
+        OwnGameKeys = keys;
+        return !same;
+    }
+
     internal Task<(WindowsProfileDiscovery Found, string[] Searched)> FindInstalledProfilesAsync(
         string? folder, CancellationToken token) => session.FindInstalledProfilesAsync(folder, token);
     internal Task SelectLoadoutAsync(string id) => session.SelectLoadoutAsync(id);
