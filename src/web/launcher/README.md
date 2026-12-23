@@ -10,8 +10,14 @@ Configs loads when it is opened: its own script, then `ConfigCatalog.json` and
 `ConfigRulesets.json` from `launcher/Resources`, the lists every launcher uses.
 The Library loads the same way. A worker, `home-recording-worker.js`, runs the
 reader of recordings (`tools/demofacts`).
-A new file in `dist/` or a new list also belongs in `assets.cmake` and in
-`HOME` in `tools/web/pair_site.py`.
+The build and `tools/web/pair_site.py` take every `home*` file that `dist/`
+holds. A new list also belongs in `assets.cmake` and in `HOME` in that script.
+
+Settings opens over any page. What the page keeps in the browser (files,
+databases and records) is listed by name in `src/lib/remove-all.ts`, which
+Remove Everything works through: a new store has to be added there. Screens
+that wait for something the game or the page doesn't do yet are switched off in
+`src/lib/features.ts`, and the pages in the bar are listed in `src/lib/pages.ts`.
 
 After changing anything under `src/`, `index.html` or `design-tokens.json`:
 
@@ -162,32 +168,35 @@ game's command line or a message that is shown or logged. Joining a link
 that carries one is possible only in **Connect to Address**, where the field
 takes it out of the pasted text.
 
-## Import a multiplayer config
+## Configs
 
-Choose the config chip on Home or **Settings › Config › Choose File…**, and
-select a text `.cfg` file up to 1 MiB. The counts are shown once it is read. Only recognized player settings and standard game
-bindings are queued in this browser. The launcher skips player names, keys
-for multiplayer access, server settings, scripts and custom commands. If a
-binding is unsupported, the import skips `unbindall` to preserve other controls.
-To remove a queued file, choose **Cancel Import**.
+A loadout is one of the game's own player profiles. The page reads and writes
+the same files, keeps a history beside each one, and only looks while the game
+is running, because the game writes them when it closes.
 
-After a server replies, Server Details shows **Your config is ready for this
-server** when the launcher can validate a queued import or read supported
-controls from the active game profile. You can also join with the defaults.
-The check leaves the import queued. The game checks any required mods and
-maps when you connect.
+**Add a Config** takes a text file, a link, a folder with profiles, the
+clipboard or a file dropped on the page. All of them end in the review, and
+nothing is written before its button is pressed. The rules are in `src/core`;
+a file with a CD key in its name is refused before it is read.
 
-Launch or Join applies the selection to the active profile. Explicit display
-and graphics choices in the launcher take precedence. Quit through the game
-menu so the browser can finish saving. The next launch should keep any changes
-made in the game. A direct visit to `cod2.html` skips the launcher import.
+**Player Setups** come from one signed list. Its address, the mirror's and the
+key are in `src/core/directory.ts`. The list, the saved setups and what the
+player shared are kept in the folder `launcher` of the browser's private
+storage, away from the profiles, so they can change while the game runs.
 
-Under **Settings › Config**, **Download a Copy** saves supported settings and
-bindings from the last saved game. To start over, cancel any pending import,
-choose **Reset…** and confirm the profile name. This permanently deletes only
-that profile’s `config_mp.cfg`, shared by both editions. The next launch loads
-game defaults with your launcher choices. Other profiles and downloads stay
-in place.
+These are all the addresses Configs asks, and only when the page needs them:
+
+| Address | When |
+| --- | --- |
+| `https://raw.githubusercontent.com/cod2unbound/cod2-configs/main/` | Player Setups, Saved or a setup is opened |
+| `https://cod2unbound.com/setups/catalogue/` | the first one does not answer |
+| `https://cod2unbound.com/api/configs/share` and `/withdraw` | the player shares a loadout or takes it back |
+| the link the player typed | **From a Link** |
+
+They are asked without cookies, a referrer or redirects. A server that does not
+allow other pages to read its files can't be used by link; the page then offers
+to open it in a new tab and to choose the saved file. `cod2unbound.com` has to
+allow the page's address, too, for the mirror and for sharing.
 
 ## Review downloaded maps and mods
 

@@ -4,7 +4,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "g_cod2x_wallbang.h"
 #include "../qcommon/cod2x_math.h"
 #endif
@@ -400,7 +400,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
 
     weapDef = wp->weapDef;
     attackerEnt = (gentity_t *)attacker;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* A new bullet starts with full power and no walls passed. */
     if (recursion == 0)
         G_Cod2xWallbangStart(start);
@@ -418,7 +418,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
 
     if (weapDef->armorPiercing)
         dflags |= 2;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* Script can tell a bullet that came through a wall by this flag. */
     if (G_Cod2xWallbangWalls() > 0)
         dflags |= G_COD2X_DAMAGE_WALLBANG;
@@ -429,7 +429,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
     endpos[0] = start[0] + (end[0] - start[0]) * tr.fraction;
     endpos[1] = start[1] + (end[1] - start[1]) * tr.fraction;
     endpos[2] = start[2] + (end[2] - start[2]) * tr.fraction;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     G_Cod2xWallbangBehind(start, endpos);
 #endif
 
@@ -440,7 +440,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
     reflect[0] = end[0] - start[0];
     reflect[1] = end[1] - start[1];
     reflect[2] = end[2] - start[2];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_VectorNormalizeTo(reflect, reflect);
 #else
     Vec3Normalize(reflect);
@@ -472,7 +472,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
         dir[0] = end[0] - start[0];
         dir[1] = end[1] - start[1];
         dir[2] = end[2] - start[2];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         Cod2x_VectorNormalizeTo(dir, dir);
 #else
         Vec3Normalize(dir);
@@ -492,7 +492,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
         return;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* sv_wallbang: a rifle bullet may go on through what it hit. */
     if (!traceEnt->takedamage) {
         G_Cod2xWallbangPenetrate(Bullet_Fire_Extended, source, attackerEnt, start, end, endpos, &tr,
@@ -530,7 +530,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
         damage = weapDef->minDamage;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     {
         int healthBefore;
 
@@ -787,7 +787,7 @@ void Bullet_Fire(gentity_s (*attacker)[16], float spread, weaponParms *wp, genti
 #else
             Bullet_Endpos(spread, end, wp, wp->weapDef->fMinDamageRange);
 #endif
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             G_Cod2xWallbangFire(Bullet_Fire_Extended, (gentity_t *)weaponEnt, attacker, start, end, 1.0f, wp,
                                 (gentity_t *)weaponEnt, gametime);
 #else
@@ -798,7 +798,7 @@ void Bullet_Fire(gentity_s (*attacker)[16], float spread, weaponParms *wp, genti
         }
     } else {
         Bullet_Endpos(spread, end, wp, 8192.0f);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         G_Cod2xWallbangFire(Bullet_Fire_Extended, (gentity_t *)weaponEnt, attacker, wp->muzzleTrace, end, 1.0f, wp,
                             (gentity_t *)weaponEnt, gametime);
 #else

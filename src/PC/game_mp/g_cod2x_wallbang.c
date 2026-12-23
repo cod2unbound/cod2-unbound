@@ -1,5 +1,5 @@
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "g_cod2x_wallbang.h"
 #include "../qcommon/cod2x_math.h"
 #include <math.h>

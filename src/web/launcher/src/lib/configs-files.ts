@@ -19,6 +19,11 @@ export interface FilesEnvironment {
   readonly Cod2Fs: Pick<typeof Cod2Fs, "opfsHomeDir">
 }
 
+/** Not in every browser yet, nor in the type library. */
+interface MovableFile extends FileSystemFileHandle {
+  move?(name: string): Promise<void>
+}
+
 const missing = (error: unknown): boolean => error instanceof DOMException && error.name === "NotFoundError"
 
 async function orNull<Value>(value: Promise<Value>): Promise<Value | null> {
@@ -35,11 +40,11 @@ function split(path: string): { folder: string; name: string } {
   return { folder: path.slice(0, Math.max(at, 0)), name: path.slice(at + 1) }
 }
 
-async function writeFile(folder: FileSystemDirectoryHandle, name: string, data: Uint8Array): Promise<void> {
+async function writeFile(folder: FileSystemDirectoryHandle, name: string, data: Uint8Array | Blob): Promise<void> {
   // The browser writes a copy and puts it in place on close, so a page that goes away leaves the old contents.
   const stream = await (await folder.getFileHandle(name, { create: true })).createWritable()
   try {
-    await stream.write(data.slice())
+    await stream.write(data instanceof Blob ? data : data.slice())
     await stream.close()
   } catch (error) {
     await stream.abort().catch(() => undefined)
@@ -105,10 +110,23 @@ export class ProfileFiles implements SavedFolders {
     return file ? new Uint8Array(await (await file.getFile()).arrayBuffer()) : null
   }
 
-  async write(path: string, data: Uint8Array): Promise<void> {
+  /** A File is copied piece by piece, so its size doesn't matter. */
+  async write(path: string, data: Uint8Array | Blob): Promise<void> {
     this.#checkWritable()
     const { folder, name } = split(path)
     await writeFile(await this.#folder(folder, true), name, data)
+  }
+
+  /** Gives a file another name in its folder. The caller has made sure that the name is free. */
+  async rename(folder: string, name: string, newName: string): Promise<void> {
+    this.#checkWritable()
+    const file: MovableFile = await (await this.#folder(folder)).getFileHandle(name)
+    if (file.move) {
+      await file.move(newName)
+      return
+    }
+    await this.write(`${folder}/${newName}`, await file.getFile())
+    await this.remove(`${folder}/${name}`)
   }
 
   async remove(path: string): Promise<void> {

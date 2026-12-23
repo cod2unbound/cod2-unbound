@@ -44,6 +44,9 @@ import { ConfigsView } from "@/lib/configs-view"
 import { useLight } from "@/lib/use-light"
 import { useStore } from "@/lib/use-store"
 
+// Home chooses a loadout through this part too, so the rules load only once and only when they are needed.
+export { chooseLoadout } from "@/lib/loadout-choice"
+
 /* Configs: the loadouts beside the page, and for the one shown its settings, binds and history. */
 
 const tabs: readonly { readonly tab: ConfigsTab; readonly label: string }[] = [

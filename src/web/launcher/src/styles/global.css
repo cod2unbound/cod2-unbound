@@ -117,6 +117,7 @@
 
 /* These sizes leave line height to the surrounding type style. */
 @theme inline {
+  --text-tag: 0.5rem;
   --text-caption: 0.6875rem;
   --text-control: 0.8125rem;
   --text-interface: 0.875rem;
@@ -235,6 +236,16 @@
   &[data-slot="dialog-content"] {
     inset-block-start: var(--sheet-start);
   }
+}
+/* Jump to opens a little lower, and its list scrolls before the panel leaves the window. */
+@utility jump-top {
+  --jump-start: clamp(--spacing(4), 100dvh - --spacing(140), --spacing(30));
+  &[data-slot="dialog-content"] {
+    inset-block-start: var(--jump-start);
+  }
+}
+@utility jump-list {
+  max-block-size: calc(100dvh - var(--jump-start) - --spacing(33));
 }
 /* Let the list scroll between the header and actions. Leave room below the sheet
    when a short game window cannot fit the full list at its usual offset. */

@@ -5,12 +5,12 @@
 #include "common_types.h"
 #include "imports.h"
 #include "cod2_feature_config.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
 #endif
 #include "pb_public.h"
 #include "PC/qcommon/net_hardening.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_host_protocol.h"
 #include "cod2x_server.h"
 #endif
@@ -40,7 +40,7 @@ extern server_t sv;
 extern serverStatic_t svs;
 
 COD2_ASSERT_FIELD(client_t, downloadName, 0x20c68);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_client_identity.h"
 #endif
 
@@ -238,7 +238,7 @@ void SV_BeginDownload_f(client_t *cl);
 void SV_UserMove(client_t *cl, msg_t *msg, qboolean delta);
 void SV_ExecuteClientMessage(client_t *cl, msg_t *msg);
 gentity_t *SV_AddTestClient(void);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_CODX_147) && COD2_CODX_147
 enum { COD2X_SCRIPT_CLIENTS = 64 };
 static char scriptKickReasons[COD2X_SCRIPT_CLIENTS][256];
@@ -644,7 +644,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
 
     status = SV_Cmd_Argv(2);
     reason = SV_Cmd_Argv(3);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xStoreAuthorization(i, challengeInfo, reason);
     /* sv_cracked admits every key; the real reply is still kept for scripts. */
     if (SV_Cod2xCracked()) {
@@ -655,7 +655,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
 
     if (!I_stricmp(status, "demo")) {
         /* A CoD2x server refuses demo keys even with fs_restrict. */
-#if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
+#if !(COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX)
         if (Dvar_GetBool("fs_restrict")) {
             NET_OutOfBandPrint(NS_SERVER, challengeInfo->adr,
                                va("challengeResponse %i", challengeInfo->challenge));
@@ -669,7 +669,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
     }
 
     if (!I_stricmp(status, "accept")) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         if (!SV_Cod2xHostAdmission()) {
 #endif
         int guid = atoi(SV_Cmd_Argv(4));
@@ -697,7 +697,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
                 }
             }
         }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         }
 #endif
 
@@ -724,7 +724,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
         } else if (!I_stricmp(reason, "BANNED_CDKEY")) {
             message = "error\nEXE_ERR_BAD_CDKEY";
         } else {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             /* CoD2x answers nothing to a denial it doesn't know. */
             message = NULL;
 #else
@@ -732,7 +732,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
 #endif
         }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         if (message)
 #endif
         NET_OutOfBandPrint(NS_SERVER, challengeInfo->adr, message);
@@ -783,7 +783,7 @@ void SV_UserinfoChanged(client_t *cl)
         snaps = atoi(value);
         if (snaps <= 0) {
             cl->snapshotMsec = 1000;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         } else if (snaps > 40) {
             cl->snapshotMsec = 25;
 #else
@@ -928,7 +928,7 @@ void SV_SendClientGameState(client_t *client)
 
     ZN10LargeLocalD1Ev(&msgBuffer_large_local);
 }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 
 static void SV_Cod2xClientBegin(client_t *client, int clientNum)
 {
@@ -953,7 +953,7 @@ void SV_ClientEnterWorld(client_t *client, const dvar_t *(*cmd)[4])
     client->deltaMessage = -1;
     client->nextSnapshotTime = svs.time;
     client->lastUsercmd = *(usercmd_t *)cmd;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClientBegin(client, clientNum);
 #else
     ClientBegin(client - svs.clients);
@@ -1519,7 +1519,7 @@ void SV_GetChallenge(netadr_t from)
     i = oldest;
 
 challenge_found:
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* The CD-key hash a client supplies is kept until it sends another. */
     if (SV_Cmd_Argc() == 3)
         SV_Cod2xStoreChallengeDigest(i, challenge, SV_Cmd_Argv(2));
@@ -1536,7 +1536,7 @@ challenge_found:
     }
 
     if (svsLocal->authorizeAddress.ip[0] == 0 && svsLocal->authorizeAddress.type != NA_BAD) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         Com_Printf("Resolving authorization server %s\n", "cod2master.activision.com");
 #else
         Com_Printf("Resolving %s\n", "cod2master.activision.com");
@@ -1559,7 +1559,7 @@ challenge_found:
 #endif
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x admits a player 5 s after the first request when the authorization
        server is silent, unless the request comes from a master server. The
        supplied hash is forwarded as sent. */
@@ -1599,7 +1599,7 @@ void SV_FreeClient(client_t *cl)
 
     SV_SetUserinfo(SV_ClientNumForClient(cl), "");
     SV_FreeClientScriptId(cl);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClearClientIdentity(cl);
 #endif
 }
@@ -1637,7 +1637,7 @@ void SV_DropClient(client_t *drop, const char *reason)
 
     localized = SEH_StringEd_GetString(reason) != NULL;
     if (I_stricmp(reason, "EXE_DISCONNECTED") != 0) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         /* Without colour codes in the name, as CoD2x sends it to everyone. */
         char cleanName[64];
         SV_Cod2xStripTextCodes(playerName, cleanName, sizeof(cleanName));
@@ -1749,7 +1749,7 @@ void SV_BanClient(client_t *cl)
     cl->lastPacketTime = svs.time;
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static int SV_Cod2xTempBanned(int guid)
 {
     float duration = (*(const dvar_t **)imp_sv_kickBanTime)->current.value * 1000.0f;
@@ -1800,6 +1800,11 @@ static int SV_Cod2xAdmitConnect(netadr_t from, const char *userinfo)
     }
 
     hwid = SV_Cod2xHwidGuid(Info_ValueForKey(userinfo, "cl_hwid2"));
+#if COD2_HOSTED
+    /* A page without a player key has no identity, and still plays on its own server. */
+    if (!hwid && NET_IsLocalAddress(from))
+        return 1;
+#endif
     if (!hwid) {
         Com_Printf("rejected connection from client without HWID2\n");
         NET_OutOfBandPrint(NS_SERVER, from, "error\n\x15You have invalid HWID2");
@@ -1853,7 +1858,7 @@ void SV_DirectConnect(netadr_t from)
     client_t *cl;
     serverStatic_t *svs = (serverStatic_t *)imp_svs;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Com_DPrintf("SV_DirectConnect(%s)\n", NET_AdrToString(from));
 #else
     Com_DPrintf("SV_DirectConnect()\n");
@@ -1862,7 +1867,7 @@ void SV_DirectConnect(netadr_t from)
     I_strncpyz(userinfo, SV_Cmd_Argv(1), sizeof(userinfo));
 
     version = atoi(Info_ValueForKey(userinfo, "protocol"));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* Bots join through the stock checks, as on CoD2x servers. */
     if (SV_Cod2xHostAdmission() && from.type != NA_BOT) {
         if (!SV_Cod2xAdmitConnect(from, userinfo))
@@ -2011,7 +2016,7 @@ void SV_DirectConnect(netadr_t from)
     return;
 
 setup_client:
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClearClientIdentity(cl);
 #endif
     memset(cl, 0, sizeof(*cl));
@@ -2030,7 +2035,7 @@ setup_client:
     cl->sendVoice = 1;
 
     I_strncpyz(cl->userinfo, userinfo, sizeof(cl->userinfo));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xStoreClientIdentity(cl);
 #endif
 
@@ -2039,7 +2044,7 @@ setup_client:
         NET_OutOfBandPrint((netsrc_t)1, from, va("error\n%s", denied));
         Com_DPrintf("Game rejected a connection: %s.\n", denied);
         SV_FreeClientScriptId(cl);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         SV_Cod2xClearClientIdentity(cl);
 #endif
         return;
@@ -2094,7 +2099,7 @@ void SV_FreeClients(void)
     }
 
     Z_VirtualFreeInternal(svs.clients);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClearIdentities();
 #endif
 }
@@ -2225,7 +2230,7 @@ void SV_UserMove(client_t *cl, msg_t *msg, qboolean delta)
         cl->deltaMessage = -1;
         cl->nextSnapshotTime = svs->time;
         cl->lastUsercmd = cmds[0];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         SV_Cod2xClientBegin(cl, clientNum);
 #else
         ClientBegin(clientNum);
@@ -2321,7 +2326,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
                 cl->gentity = (unsigned char *(*)[16])ent;
                 cl->deltaMessage = -1;
                 cl->nextSnapshotTime = svs.time;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
                 SV_Cod2xClientBegin(cl, clientNum);
 #else
                 ClientBegin(clientNum);
@@ -2538,7 +2543,7 @@ gentity_t *SV_AddTestClient(void)
     cl->nextSnapshotTime = svsPtr->time;
     cl->lastUsercmd = nullcmd;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClientBegin(cl, clientNum);
 #else
     ClientBegin(clientNum);

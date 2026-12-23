@@ -882,3 +882,27 @@ test('a late launch cannot clear a newer selection in the same tab', () => {
   next.commit();
   assert.equal(page().prepare(),null);
 });
+
+test('a recording starts in the chosen version from the chosen time, and Quit and Cancel come back to it', () => {
+  const {page, location} = tab();
+  const back = home + '#library/demos/toujane_sd.dm_1';
+  page().launch(null, {name:'Pat'}, 'cod2x', null, undefined, {name:'toujane_sd.dm_1', time:92000});
+  assert.equal(location.pathname, '/original/cod2x/cod2.html');
+  assert.ok(!location.href.includes('toujane'), 'the address carries only the request’s name');
+  const game = page().consume();
+  assert.deepEqual([...game.args], ['+set', 'name', '"Pat"', '+demo', 'toujane_sd.dm_1', '92000']);
+  assert.equal(game.home, back);
+
+  location.href = home;
+  page().launch(null, {}, '', null, undefined, {name:'toujane_sd.dm_1', time:0});
+  assert.deepEqual([...page().prepare().args], ['+demo', 'toujane_sd.dm_1']);
+  const current = location.href;
+  location.href = home;
+  assert.equal(page().cancelStart(current), back);
+  assert.equal(page().cancelStart(current), home, 'the request is gone');
+
+  const refused = [{name:'a+quit.dm_1'}, {name:'a b.dm_1'}, {name:'../a.dm_1'}, {name:'.a.dm_1'}, {name:'a.cfg'}, {}, null, 'a.dm_1',
+    {name:'a.dm_1', time:-1}, {name:'a.dm_1', time:1.5}, {name:'a.dm_1', time:'5'}, {name:'a.dm_1', time:1e12}];
+  for (const recording of refused) assert.throws(() => page().launch(null, {}, '', null, undefined, recording), /Invalid launch request/);
+  assert.throws(() => page().launch('192.0.2.1:28960', {}, '', null, undefined, {name:'a.dm_1', time:0}), /Invalid launch request/);
+});

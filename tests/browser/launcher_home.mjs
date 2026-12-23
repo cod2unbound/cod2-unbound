@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {browser} from './configs_files.mjs';
@@ -12,7 +15,7 @@ const {actionFor, shortcutRows} = await lib('shortcuts');
 const {GameTab} = await lib('game-tab');
 const {attention} = await lib('attention');
 const {lastMatch, matchSummaries, deleteSummaries} = await lib('last-match');
-const {jumpItems} = await lib('jump');
+const {jumpItems, settingsPanes, settingsRows} = await lib('jump');
 const {pages, hasPage} = await lib('pages');
 const {PlayerKey} = await lib('player-key');
 const {browserName, issueAddress, reportLines, systemName} = await lib('report');
@@ -165,6 +168,15 @@ test('Jump to finds servers, loadouts, settings and actions by their visible nam
   assert.equal(new Set(jumpItems(source({servers}), 'e').map(({id}) => id)).size, jumpItems(source({servers}), 'e').length, 'every row has its own id');
 });
 
+test('every row Jump to knows is in the pane it names', () => {
+  const screens = ['settings', 'settings-data', 'settings-privacy', 'settings-advanced', 'name-field']
+    .map(name => readFileSync(new URL(`launcher/src/components/${name}.tsx`, root), 'utf8')).join('\n');
+  for (const [title, pane] of settingsRows) {
+    assert(settingsPanes.some(({id}) => id === pane), pane);
+    assert(screens.includes(`"${title}"`), `${title} is a row in Settings`);
+  }
+});
+
 test('the page only ever shows the end of the CD key', async () => {
   let stored = '';
   const env = {PlayerKeyStore: class { load = async () => stored; save = async key => { stored = key; }; forget = async () => { stored = ''; }; }};
@@ -202,15 +214,28 @@ test('a report names the browser and never the player', () => {
   assert.deepEqual([...address.searchParams.keys()].toSorted(), ['browser', 'game_versions', 'graphics_display', 'system', 'template', 'version']);
 });
 
-test('a loadout shows its size only when it names one', async () => {
-  const documents = {Main: '2560x1440', Tab: 'Native', Odd: '5120x2880'};
-  const configs = {
-    state: {loadouts: [...Object.keys(documents), 'Broken'].map(id => ({id, displayName: id, isActive: id === 'Main', problem: id === 'Broken' ? 'x' : null}))},
-    peek: async id => ({document: {effectiveSetting: name => name === 'r_mode' ? documents[id] : null}}),
-  };
-  const choices = await loadoutChoices(configs);
-  assert.deepEqual(choices.map(({id, size}) => [id, size && `${size.width}x${size.height}`]), [['Main', '2560x1440'], ['Tab', null], ['Odd', '5120x2880']]);
+test('Home reads the loadouts by itself, and names a size only when the loadout does', async () => {
+  const page = browser();
+  assert.deepEqual(await loadoutChoices(page.env), [], 'no folder yet');
+  const {ProfileFiles} = await lib('configs-files');
+  const {Configs} = await lib('configs');
+  const configs = new Configs(new ProfileFiles(page.env), 'cod2x');
+  await configs.open(null);
+  await configs.create('Main');
+  await configs.create('Scrim nights');
+  await configs.create('Odd');
+  for (const [id, mode] of [['Main', '2560x1440'], ['Odd', '5120x2880']]) {
+    await configs.show(id);
+    await configs.edit('Changed Resolution', ({document}) => ({document: document.setSetting('r_mode', mode)}));
+  }
+  assert.equal(configs.state.failure, null);
+  const choices = await loadoutChoices(page.env);
+  assert.deepEqual(choices.map(({id, name, size, inUse}) => [id, name, size && `${size.width}x${size.height}`, inUse]),
+    [['Main', 'Main', '2560x1440', true], ['Odd', 'Odd', '5120x2880', false], ['Scrim_nights', 'Scrim nights', null, false]]);
+  assert.deepEqual(choices.map(({id}) => id), configs.state.loadouts.map(({id}) => id), 'the same ones in the same order as in Configs');
   assert.deepEqual(choices.filter(({size}) => size).map(({size}) => canDraw(size)), [true, false]);
+  await configs.use('Odd');
+  assert.deepEqual((await loadoutChoices(page.env)).filter(({inUse}) => inUse).map(({id}) => id), ['Odd']);
 });
 
 test('extra launch options reach the game as settings and nothing else', () => {
@@ -232,4 +257,41 @@ test('extra launch options reach the game as settings and nothing else', () => {
   assert.deepEqual([...GameLaunch.prepare().args], ['+set', 'name', '"Pat"', '+set', 'r_fullscreen', '0', '+set', 'r_rendererPreference', 'dx7',
     '+set', 'cl_matchSummaries', '0', '+set', 'cg_fov', '"80"', '+connect', '192.0.2.1:28960']);
   assert.throws(() => GameLaunch.launch(null, {extraOptions: 'password x'}), /per line/);
+});
+
+test('Jump back in keeps what a server last said, favorites included', async () => {
+  const {savedServers} = await lib('home-servers');
+  const [north, south, quiet] = ['192.0.2.1:28960', '192.0.2.2:28960', '192.0.2.3:28960'];
+  const info = {[north]: {name: '^2North', map: 'mp_toujane', mode: 'tdm', extended: true, when: Date.now()}};
+  const browser = {
+    recent: [north, quiet], favorites: new Set([south, north]),
+    list: {servers: new Map([[south, answered(south, {extended: false})]]), unanswered: new Set([quiet])},
+    env: {GameLaunch: {scope: 's:'}, localStorage: {getItem: () => JSON.stringify(info)}},
+  };
+  assert.deepEqual(savedServers(browser, 'recent').map(({name, meta, when, silent, favorite}) => [name, meta, when, silent, favorite]), [
+    ['^2North', 'Toujane · Team Deathmatch · CoD2x', 'Today', false, true], ['', 'Didn’t answer', '', true, false],
+  ]);
+  assert.deepEqual(savedServers(browser, 'favorites').map(({meta, when}) => [meta, when]), [
+    ['Toujane · Team Deathmatch · Original 1.3', '18 / 24'], ['Toujane · Team Deathmatch · CoD2x', ''],
+  ]);
+});
+
+test('files are saved to the computer as one ZIP that others can open', async t => {
+  const {bundle, savedFiles} = await lib('save-files');
+  const page = browser();
+  assert.deepEqual(await savedFiles(['loadouts', 'media'], page.env), []);
+  let folder = await page.env.Cod2Fs.opfsHomeDir(true);
+  for (const name of ['main', 'demos']) folder = await folder.getDirectoryHandle(name, {create: true});
+  (await folder.getFileHandle('caf\u00e9.dm_1', {create: true})).data = new TextEncoder().encode('recording');
+  (await folder.getFileHandle('.moving', {create: true})).data = new Uint8Array(4);
+  const found = await savedFiles(['loadouts', 'media'], page.env);
+  assert.deepEqual(found.map(({path}) => path), ['main/demos/caf\u00e9.dm_1']);
+  const archive = await bundle([...found, {path: 'main/players/Main/config_mp.cfg', file: new File(['seta name "x"'], 'config_mp.cfg')}]);
+  const folderPath = mkdtempSync(join(tmpdir(), 'cod2-save-'));
+  t.after(() => rmSync(folderPath, {recursive: true}));
+  const path = join(folderPath, 'files.zip');
+  writeFileSync(path, new Uint8Array(await archive.arrayBuffer()));
+  const script = 'import json,sys,zipfile\nz=zipfile.ZipFile(sys.argv[1])\nassert z.testzip() is None\nprint(json.dumps({n:z.read(n).decode() for n in z.namelist()}))';
+  assert.deepEqual(JSON.parse(execFileSync('python3', ['-c', script, path])),
+    {'main/demos/caf\u00e9.dm_1': 'recording', 'main/players/Main/config_mp.cfg': 'seta name "x"'});
 });

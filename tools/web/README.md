@@ -372,9 +372,9 @@ to the relay. The game page offers to let others join only when
 `/match` answers.
 
 `--announce` names the masters that hear about a match when its host chose to
-list it. Without it no match is ever reported. The browser build lacks
-CoD2x's server side, which checks the version and the identity of who joins.
-Until it has one, the relay refuses CoD2x matches and the page greys out the
+list it. Without it no match is ever reported. The browser build has
+CoD2x's join checks, but no CoD2x match between browsers has been played
+yet. Until one has, the relay refuses CoD2x matches and the page greys out the
 choice (`MATCH_EDITIONS` and `CoD2GameHost.editions`). The relay sends the server's
 own heartbeat every three minutes from the match's port, asks the host's game
 for its status every ten, and reports the end. `HEAD /match` returns the
@@ -926,12 +926,14 @@ node build/web/timing/check.js
 ```
 
 Check the CoD2x client controls, bullet lines, third-person view, mounted gun
-sensitivity, command splitting, model cache and player identity with
+sensitivity, command splitting, model cache, player identity and match host with
 
 ```sh
 mkdir -p build/web/cod2x-client
-for t in controls debug_bullets third_person mounted_gun commands model_cache player_identity; do
-  emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -Isrc -Isrc/headers \
+for t in controls debug_bullets third_person mounted_gun commands model_cache player_identity \
+    host host_script host_names host_players leg_timer wallbang; do
+  emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -DCOD2_FEATURE_SCRIPT_NET=1 \
+    -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
     -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_$t.c \
     -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
     -o build/web/cod2x-client/$t.js && node build/web/cod2x-client/$t.js || break
