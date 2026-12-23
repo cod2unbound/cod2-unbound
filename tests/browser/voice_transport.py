@@ -1,5 +1,7 @@
 """Loopback only. Exercise real relay WebSockets, UDP and binary voice payloads."""
 import asyncio
+import hashlib
+import logging
 from contextlib import AsyncExitStack, suppress
 from pathlib import Path
 import signal
@@ -563,6 +565,174 @@ class ProxyRelay(LoopbackRelay):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 await asyncio.wait_for(relay.run(args), 2)
             self.assertFalse(self.path.exists())
+
+
+@unittest.skipUnless(sys.platform != 'win32' and hasattr(socket, 'AF_UNIX'), 'Unix proxy socket')
+class PlayerIds(ProxyRelay):
+    """A public relay lets a player into a CoD2x server only with the ID of their own CD key. The key is made up."""
+    # The game's own test has the same pair (cod2x_player_identity.json).
+    KEY = b'BROWSERTESTKEY01'
+    ID = b'c0d2eb0fd98fd50f737754508f0e6a21'
+
+    async def start(self):
+        self.loop = asyncio.get_running_loop()
+        self.authority, self.game = udp_socket(), udp_socket()
+        self.addCleanup(self.authority.close)
+        self.addCleanup(self.game.close)
+        self.args.forward_authorization = True
+        self.args.list_server = [self.game.getsockname()]
+        self.args.server, self.args.port = self.game.getsockname()
+        service = patch.object(relay, 'HOST_AUTHORITY', self.authority.getsockname())
+        service.start()
+        self.addCleanup(service.stop)
+        await self.start_proxy()
+        self.server = relay.BrowserMatch.header(self.game.getsockname())
+
+    async def show(self, key=KEY, person='192.0.2.9', rest=b' PB ' + b'0' * 32):
+        packet = relay.OOB + b'getKeyAuthorize 0 ' + key + rest
+        async with self.match_socket('authorize', protocol='cod2.auth.v1', person=person) as ws:
+            await ws.send_bytes(packet)
+            self.assertEqual((await self.receive(self.authority))[0], packet)
+
+    @staticmethod
+    def request(*ids, version=b'\\protocol_cod2x\\6'):
+        return (relay.OOB + b'connect "\\name\\a' + version + b''.join(b'\\cl_hwid2\\' + one for one in ids) +
+                b'\\challenge\\-77\\qport\\1"')
+
+    async def passes(self, ws, packet):
+        """Whether this packet reaches the game server. A later question shows that nothing else did."""
+        await ws.send_bytes(self.server + packet)
+        await ws.send_bytes(self.server + relay.OOB + b'getchallenge')
+        first = (await self.receive(self.game))[0]
+        if first != packet:
+            self.assertEqual(first, relay.OOB + b'getchallenge')
+            return False
+        await self.receive(self.game)
+        return True
+
+    async def test_only_the_id_of_the_players_own_key_passes(self):
+        await self.start()
+        async with self.connect('192.0.2.9') as ws:
+            self.assertFalse(await self.passes(ws, self.request(self.ID)))
+            await self.show()
+            self.assertTrue(await self.passes(ws, self.request(self.ID)))
+            other = b'c0d2eb' + b'0' * 26
+            for packet in (self.request(other), self.request(), self.request(self.ID, self.ID), self.request(self.ID, other),
+                           self.request(other, self.ID), self.request(self.ID.upper()), self.request(self.ID[:-1]),
+                           self.request(other, version=b''), self.request(self.ID)[:-1],
+                           self.request(other, version=b'').replace(b'cl_hwid2', b'CL_HWID2'),
+                           self.request(other).replace(b'connect ', b'CONNECT '),
+                           self.request(self.ID).replace(b'\\name', b'\\cl_hwid2\\x\\name')):
+                with self.subTest(packet=packet):
+                    self.assertFalse(await self.passes(ws, packet))
+            self.assertTrue(await self.passes(ws, self.request(self.ID)))
+
+    async def test_an_original_player_is_not_checked(self):
+        await self.start()
+        async with self.connect('192.0.2.9') as ws:
+            self.assertTrue(await self.passes(ws, self.request(version=b'')))
+
+    async def test_the_id_belongs_to_the_person_who_showed_the_key(self):
+        await self.start()
+        await self.show()
+        async with self.connect('192.0.2.10') as ws:
+            self.assertFalse(await self.passes(ws, self.request(self.ID)))
+        with patch.object(relay, 'KEY_LIFETIME', 0):
+            async with self.connect('192.0.2.9') as ws:
+                self.assertFalse(await self.passes(ws, self.request(self.ID)))
+
+    async def test_a_key_has_one_id_however_it_is_written(self):
+        await self.start()
+        await self.show(self.KEY.lower())
+        async with self.connect('192.0.2.9') as ws:
+            self.assertTrue(await self.passes(ws, self.request(self.ID)))
+            lower = b'c0d2eb' + hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + self.KEY.lower()).hexdigest()[:26].encode()
+            self.assertFalse(await self.passes(ws, self.request(lower)))
+
+    async def test_only_a_whole_key_gives_an_id(self):
+        await self.start()
+        for key, rest in ((b'demo', b''), (self.KEY + b'0', b' PB '), (self.KEY, b' PB x'), (self.KEY, b'')):
+            await self.show(key, rest=rest)
+            digest = hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + key.upper()).hexdigest()[:26].encode()
+            async with self.connect('192.0.2.9') as ws:
+                self.assertFalse(await self.passes(ws, self.request(b'c0d2eb' + digest)))
+
+    async def test_many_keys_give_no_further_ids(self):
+        await self.start()
+        with patch.object(relay, 'KEYS', 2):
+            for key in (b'A' * 16, b'B' * 16, b'A' * 16, b'C' * 16):
+                await self.show(key)
+            async with self.connect('192.0.2.9') as ws:
+                for key, expected in ((b'A' * 16, True), (b'B' * 16, True), (b'C' * 16, False)):
+                    digest = hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + key).hexdigest()[:26].encode()
+                    self.assertEqual(await self.passes(ws, self.request(b'c0d2eb' + digest)), expected)
+
+    async def test_a_player_who_comes_back_shows_no_new_key(self):
+        person = relay.Person()
+        key = lambda letter: relay.OOB + b'getKeyAuthorize 0 ' + letter * 16 + b' PB '
+        request = self.request(relay.game_messages.player_id(key(b'A')))
+        # Every twenty minutes for ten hours, each time after the ID ran out.
+        for now in range(0, 36000, 1200):
+            self.assertFalse(person.holds(request, now))
+            person.shows_key(key(b'A'), now)
+            self.assertTrue(person.holds(request, now))
+        self.assertFalse(person.settled(36000))
+
+    async def test_made_up_keys_give_few_ids_a_day(self):
+        person, new = relay.Person(), 0
+        for now in range(0, 86400, 60):
+            key = relay.OOB + b'getKeyAuthorize 0 %016d PB ' % now
+            person.shows_key(key, now)
+            new += person.holds(self.request(relay.game_messages.player_id(key)), now)
+        self.assertLessEqual(new, 18)
+
+    async def test_the_player_is_told_after_a_moment_and_the_key_may_come_late(self):
+        await self.start()
+        with patch.object(relay, 'KEY_WAIT', .3):
+            async with self.connect('192.0.2.9') as ws:
+                for _ in range(2):
+                    self.assertFalse(await self.passes(ws, self.request(self.ID)))
+                with self.assertRaises(asyncio.TimeoutError):
+                    await asyncio.wait_for(ws.receive(), .4)
+            async with self.connect('192.0.2.9') as ws:
+                self.assertFalse(await self.passes(ws, self.request(self.ID)))
+                await asyncio.sleep(.35)
+                self.assertFalse(await self.passes(ws, self.request(self.ID)))
+                told = await ws.receive_bytes(timeout=2)
+                self.assertTrue(told.startswith(self.server + relay.OOB + b'error\n\x15Your CD key'))
+                self.assertNotIn(self.ID, told)
+                await self.show()
+                self.assertTrue(await self.passes(ws, self.request(self.ID)))
+
+    async def test_the_route_to_one_fixed_server_checks_too(self):
+        await self.start()
+        async with self.match_socket('game', protocol='cod2.game.v1', person='192.0.2.9') as ws:
+            for expected in (False, True):
+                await ws.send_bytes(self.request(self.ID))
+                await ws.send_bytes(relay.OOB + b'getchallenge')
+                first = (await self.receive(self.game))[0]
+                self.assertEqual(first == self.request(self.ID), expected)
+                if expected:
+                    await self.receive(self.game)
+                await self.show()
+
+    async def test_nothing_of_the_key_is_logged(self):
+        with self.assertLogs(level='DEBUG') as logs:
+            await self.start()
+            await self.show()
+            async with self.connect('192.0.2.9') as ws:
+                await self.passes(ws, self.request(self.ID))
+                await self.passes(ws, self.request(b'0' * 32))
+            logging.getLogger().debug('end')
+        text = '\n'.join(logs.output).encode()
+        self.assertNotIn(self.KEY, text)
+        self.assertNotIn(self.ID, text)
+
+
+for _name in dir(ProxyRelay):
+    # The tests of the class above run there. This one only borrows its fixture.
+    if _name.startswith('test_') and _name not in vars(PlayerIds):
+        setattr(PlayerIds, _name, None)
 
 
 class OpenServerRelay(LoopbackRelay):

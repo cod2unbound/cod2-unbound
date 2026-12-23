@@ -35,6 +35,7 @@
 
 @theme inline {
   --text-hero: 8.25rem;
+  --text-hero-small: 5.75rem;
   --leading-hero: 0.86;
   --color-background: var(--ground);
   --color-foreground: var(--text);
@@ -157,7 +158,8 @@
   --color-sheet-action: color-mix(in srgb, var(--prominent-top) 50%, var(--prominent-bottom));
   --color-start-scrim: color-mix(in srgb, var(--scrim) 80%, transparent);
   --color-link-panel: color-mix(in srgb, var(--panel) 88%, transparent);
-  --grid-template-columns-home: 1.5fr 1fr;
+  --grid-template-columns-home: minmax(0, 1.3fr) minmax(0, 0.9fr);
+  --grid-template-columns-home-wide: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.95fr);
   --grid-template-columns-review: 6.75rem minmax(0, 1fr) 4rem 4.5rem 5.125rem;
 }
 
@@ -168,7 +170,10 @@
   mask-image: linear-gradient(180deg, black calc(100% - 2.5rem), transparent);
 }
 @utility min-h-home {
-  min-block-size: max(100vh, 56.25rem);
+  min-block-size: max(100vh, 45rem);
+  @variant xl {
+    min-block-size: max(100vh, 56.25rem);
+  }
 }
 /* Reduce the top gap in short windows so the folder picker fits above the step bar. */
 @utility setup-form-start {
@@ -176,6 +181,14 @@
 }
 @utility max-w-dialog {
   max-inline-size: calc(100vw - var(--web-gutter));
+}
+/* A sheet opens near the top of the page, and moves up before it scrolls. */
+@utility sheet-top {
+  --sheet-start: clamp(--spacing(4), 100dvh - --spacing(160), --spacing(19));
+  max-block-size: calc(100dvh - var(--sheet-start) - --spacing(4));
+  &[data-slot="dialog-content"] {
+    inset-block-start: var(--sheet-start);
+  }
 }
 /* Let the list scroll between the header and actions. Leave room below the sheet
    when a short game window cannot fit the full list at its usual offset. */
