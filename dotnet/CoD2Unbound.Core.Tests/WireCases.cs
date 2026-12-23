@@ -64,6 +64,12 @@ internal static partial class Program
             });
         }
 
+        foreach (var row in root.GetProperty("protocols").EnumerateArray())
+        {
+            Check($"status and info protocols, conflicts {row.GetProperty("conflicts")}", () => ServerEqual(row,
+                WireParser.Status(row.Bytes("status"), row.String("address")!, row.Int("ping"), Observation)
+                    .MergeInfo(WireParser.Status(row.Bytes("info"), row.String("address")!, row.Int("ping"), Observation))));
+        }
         Check("UDP status, info and conflicts", () => LoopbackQueries(root.GetProperty("merged")).GetAwaiter().GetResult());
         Check("UDP info-only and invalid address", () => InfoOnly().GetAwaiter().GetResult());
         Check("UDP master collection", () => LoopbackMaster().GetAwaiter().GetResult());

@@ -41,6 +41,8 @@ fixes for Mac and Windows.
 - A server you host keeps its address, its player list, Kick and Next Map when
   you change its port or admin password while it runs. The change applies the
   next time it starts.
+- The check before you join judges your loadout for CoD2x servers with zPAM
+  4.08. Before, it never gave an answer there.
 - The launcher always returns to the recording's page after you watch it.
   Before, it sometimes stayed on Home.
 - A recording with a space in its name plays without being renamed first.

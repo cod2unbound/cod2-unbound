@@ -94,6 +94,11 @@ import Foundation
         var conflicting = competitive
         conflicting.mergeInfo(try server(["protocol": "120", "g_competitive": "0"]))
         require(checker.evaluate(server: conflicting, profile: match, mode: .cod2x).status == .unknown, "getinfo silently replaced contradictory status")
+        for (version, expected) in [("1.4.6.8", ConfigReadyStatus.needsChanges), ("1.3", .unknown)] {
+            var joined = try server(["protocol": "120", "shortversion": version, "mod": "0", "_zpam": "4.08"])
+            joined.mergeInfo(try WireParser.status(WireParser.marker + Data("infoResponse\n\\protocol\\118\\mod\\0\\clients\\1\n".utf8), address: joined.address, ping: 12))
+            require(checker.evaluate(server: joined, profile: profile, mode: .cod2x).status == expected, "status and info protocols of \(version) judged wrongly")
+        }
         require(checker.evaluate(server: try server(["protocol": "120", "fs_game": "", "g_competitive": "1", "cl_maxpackets": "100"]), profile: match, mode: .cod2x).status == .unknown,
                 "contradictory advertised client rule became positive")
         let incomplete = try store.create(id: "Empty", displayName: "Empty", document: document("seta com_maxfps 250\n"))
