@@ -327,7 +327,12 @@ static void SCR_UpdateFrame(void)
 
     UI_UpdateTime((((clientStatic_t *)(cls))->realtime));
 
-#if !defined(COD2_X64)
+#if COD2_HOSTED
+    /* Escape opens the main menu over a recording, as on the desktop. */
+    if (connstate >= 3 && connstate <= 8 && UI_GetActiveMenu() == 1 && !(connstate == 8 && clc->demoplaying)) {
+        UI_SetActiveMenu(0);
+    }
+#elif !defined(COD2_X64)
     if (connstate >= 3 && connstate <= 8 && UI_GetActiveMenu() == 1) {
         UI_SetActiveMenu(0);
     }

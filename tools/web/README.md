@@ -819,6 +819,24 @@ emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
 node build/web/sprite-check/sprite.js
 ```
 
+Draw a sprite after a flat picture and a changed viewport, as the client does
+when the display's width or height is odd. The check uses the renderer's own
+matrix code and verifies that the flat matrices are whole and that the sprite
+gets the view's. Then run a frame of the main menu over a recording, over a
+match and while a map loads. Add `-DCOD2_CODX=1` for CoD2x.
+
+```sh
+mkdir -p build/web/flat-check
+check="-O2 -fno-strict-aliasing -DCOD2_PORT_DEBUG=0 -Isrc -Isrc/headers -Isrc/web/seams \
+  -Wno-error=incompatible-pointer-types -Wno-error=int-conversion -Wno-error=implicit-function-declaration \
+  -sERROR_ON_UNDEFINED_SYMBOLS=0 -Wl,--unresolved-symbols=ignore-all -sENVIRONMENT=node"
+emcc $check tests/browser/flat_to_world.c src/PC/gfx_d3d/rb_state.c src/PC/universal/com_math.c \
+  src/Mac/DirectX_9/MacOpenGLUtils.c -o build/web/flat-check/flat.js
+node build/web/flat-check/flat.js
+emcc $check tests/browser/recording_menu.c -o build/web/flat-check/menu.js
+node build/web/flat-check/menu.js
+```
+
 Check the health warning with the optional bar disabled, then enable the
 bar and verify colors, texture coordinates, the damage trail and pulse timing.
 The fixture feeds player snapshots to the game and inspects the draw calls.
