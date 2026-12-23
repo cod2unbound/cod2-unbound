@@ -435,7 +435,7 @@ class LauncherServers {
     const fields = new Map(status);
     const conflicts = [];
     for (const [key, value] of info ?? []) {
-      // CoD2x keeps 118 in the short reply so that old lists show the server; its full reply says 120.
+      // A server with protocol 120 keeps 118 in the short reply, so that old lists show it.
       if (key === 'protocol' && value === '118' && fields.get(key) === '120') continue;
       if (fields.has(key) && fields.get(key) !== value) conflicts.push(key);
       fields.set(key, value);
