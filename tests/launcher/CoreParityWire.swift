@@ -32,6 +32,13 @@ enum WireParity {
         var joined = try WireParser.status(packet("statusResponse\n\\sv_hostname\\Original\\Case\\first\\protocol\\120\n1 29 \"Local\"\n"), address: address, ping: 31)
         let info = try WireParser.status(packet("infoResponse\n\\hostname\\Information\\case\\second\\protocol\\118\\clients\\2\n"), address: address, ping: 7)
         joined.mergeInfo(info)
+        // CoD2x 1.4 says 120 in getstatus and 118 in getinfo. Without its version that stays a contradiction.
+        let protocols: [[String: Any]] = try ["\\shortversion\\1.4.6.8", "", "\\shortversion\\1.3"].map { version in
+            let status = packet("statusResponse\n\\protocol\\120\(version)\\_zpam\\4.08\n"), info = packet("infoResponse\n\\protocol\\118\\clients\\1\n")
+            var server = try WireParser.status(status, address: address, ping: ping)
+            server.mergeInfo(try WireParser.status(info, address: address, ping: ping))
+            return snapshot(server).merging(["status": status.base64EncodedString(), "info": info.base64EncodedString(), "address": address, "ping": ping]) { a, _ in a }
+        }
         let masters: [(String, Data)] = try ["master.cod2x.me-118", "master.cod2x.me-120",
                                              "cod2master.activision.com-118", "cod2master.activision.com-120"].map { ( $0, try read($0)) } +
             [("missing-marker", Data("getserversResponse".utf8)),
@@ -61,7 +68,7 @@ enum WireParity {
             }
             return ["input": value]
         }
-        return ["statuses": statusResults, "merged": snapshot(joined), "masters": masterResults, "colors": colors, "links": links]
+        return ["statuses": statusResults, "merged": snapshot(joined), "protocols": protocols, "masters": masterResults, "colors": colors, "links": links]
     }
 
     private static func snapshot(_ value: GameServer) -> [String: Any] {
