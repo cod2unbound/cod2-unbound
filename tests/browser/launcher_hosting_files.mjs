@@ -223,7 +223,9 @@ test('files of a new server stay with it, and go when it is given up', async () 
   await until(() => !where.values.has('hosted:' + lost) && where.files.size === 1);
 });
 
-test('two tabs add to one server, and each sees the other’s files', async () => {
+test('two tabs add to one server, and each sees the other’s files', async context => {
+  // Even within the same thousandth of a second.
+  context.mock.method(Date, 'now', () => 1_800_000_000_000);
   const {hosting, id, tab} = await server();
   const second = tab().hosting;
   await until(() => !second.state.reading);
@@ -291,21 +293,21 @@ test('the export is one folder, and has the passwords only when asked', async ()
   assert(all.includes('set g_password "mapletree7"') && all.includes('set rcon_password "adminkey99"'));
 });
 
-/* zPAM's project as it answers, with an archive of the version's own. */
+/* What the site says about zPAM's newest release, with an archive of the version's own. */
 async function zpamProject(version, files = {}) {
   const asset = `zpam${version.replace('.', '')}.zip`;
   const data = await zipFile(Object.entries({['main/' + asset.replace('zip', 'iwd')]: 'rules ' + version, 'main/zpam_maps_v5.iwd': 'maps', 'main/server.cfg': 'set g_password "sample"\nmap mp_toujane\n', 'read.txt': 'x', ...files})
     .filter(([, text]) => text !== null).map(([name, text]) => ({name, data: new TextEncoder().encode(text), modified: new Date()})));
-  const release = {name: asset, size: data.length, digest: 'sha256:' + createHash('sha256').update(data).digest('hex'),
-    browser_download_url: `https://github.com/eyza-cod2/zpam3/releases/download/v${version}/${asset}`};
-  return {data, release, listing: () => Response.json([{draft: false, prerelease: false, assets: [release]}])};
+  const release = {name: asset, version, size: data.length, sha256: createHash('sha256').update(data).digest('hex'),
+    url: `https://github.com/eyza-cod2/zpam3/releases/download/v${version}/${asset}`};
+  return {data, release, listing: () => Response.json(release)};
 }
 
 test('zPAM is looked up when a server has its rules, passed on by this site, checked and kept', async () => {
   const {hosting, id, answer, fetched, where, tab, handed} = await server({rules: 'zpam', joinPassword: 'mapletree7'});
   assert.deepEqual(fetched, []);
   const {data, listing} = await zpamProject('3.36');
-  answer(url => url.includes('api.github.com') ? listing() : url.endsWith('/match') ? new Response(null, {status: 204, headers: {'X-CoD2-Matches': '1'}}) : new Response(data));
+  answer(url => url.endsWith('/release/zpam3') ? listing() : url.endsWith('/match') ? new Response(null, {status: 204, headers: {'X-CoD2-Matches': '1'}}) : new Response(data));
   const current = () => hosting.current();
   await hosting.lookUpZpam(current());
   await hosting.lookUpZpam(current());
@@ -313,7 +315,7 @@ test('zPAM is looked up when a server has its rules, passed on by this site, che
   assert.equal(hosting.blocker(current()), 'zpam');
   assert.equal(fetched.length, 1);
   await hosting.getZpam(current());
-  assert.deepEqual(fetched.slice(1), ['https://game.example/zpam/release/v3.36/zpam336.zip']);
+  assert.deepEqual(fetched, ['https://game.example/release/zpam3', 'https://game.example/release/zpam3/3.36']);
   assert.deepEqual(hosting.zpam(current()), {at: 'ready', version: '3.36'});
   assert.equal(where.files.size, 2);
   // The host's own copy of a file goes before zPAM's.
@@ -325,7 +327,7 @@ test('zPAM is looked up when a server has its rules, passed on by this site, che
 
   // A later visit finds it, and hears of a newer one.
   const next = await zpamProject('3.37');
-  answer(url => url.includes('api.github.com') ? next.listing() : new Response(next.data));
+  answer(url => url.endsWith('/release/zpam3') ? next.listing() : new Response(next.data));
   const later = tab().hosting;
   await until(() => !later.state.reading);
   assert.equal(later.content(id).length, 1);
@@ -342,18 +344,28 @@ test('zPAM is looked up when a server has its rules, passed on by this site, che
 test('a zPAM download that is wrong, refused or stopped is not kept', async () => {
   const {hosting, answer, where} = await server({rules: 'zpam'});
   const good = await zpamProject('3.36'), current = () => hosting.current();
-  const listed = project => url => url.includes('api.github.com') && project.listing();
+  const listed = project => url => url.endsWith('/release/zpam3') && project.listing();
   answer(() => { throw TypeError('offline'); });
   await hosting.lookUpZpam(current());
   assert.match(hosting.zpam(current()).problem, /couldn’t be reached/);
+  answer(() => new Response(null, {status: 404}));
+  await hosting.lookUpZpam(current());
+  assert.match(hosting.zpam(current()).problem, /This site can’t pass on/);
+  // The site's word is held to the project's own rule.
+  for (const change of [{url: 'https://files.example/zpam336.zip'}, {sha256: 'x'}, {size: '1'}, {name: 'zpam412.zip'}, {name: undefined}]) {
+    answer(() => Response.json({...good.release, ...change}));
+    await hosting.lookUpZpam(current());
+    assert.match(hosting.zpam(current()).problem, /don’t list a download/);
+  }
   const noConfig = await zpamProject('3.36', {'main/server.cfg': null});
   const changed = good.data.slice();
   changed[40] ^= 1;
   for (const [project, reply, problem] of [
-    [good, () => new Response(null, {status: 404}), /can’t pass on/], [good, () => new Response(null, {status: 502}), /refused/],
-    [good, () => new Response(changed), /doesn’t match the checksum/], [good, () => new Response(good.data.slice(1)), /doesn’t match the checksum/],
-    [good, () => new Response(new Blob([good.data, 'x'])), /larger than its release/], [noConfig, () => new Response(noConfig.data), /doesn’t hold the files/],
-    [good, () => { throw TypeError('Failed to fetch'); }, /./],
+    [good, () => new Response(null, {status: 404}), /can’t pass on/], [good, () => new Response(null, {status: 502}), /on GitHub couldn’t be reached/],
+    [good, () => new Response(null, {status: 429}), /already downloading/], [good, () => new Response(null, {status: 503}), /Four downloads/],
+    [good, () => new Response(changed), /didn’t match zPAM 3\.36/], [good, () => new Response(good.data.slice(1)), /didn’t match zPAM 3\.36/],
+    [good, () => new Response(new Blob([good.data, 'x'])), /larger than zPAM 3\.36/], [noConfig, () => new Response(noConfig.data), /doesn’t hold the files/],
+    [good, () => { throw TypeError('Failed to fetch'); }, /broke off\. Check your connection/],
   ]) {
     hosting.releases.clear();
     hosting.asked.clear();
@@ -364,6 +376,16 @@ test('a zPAM download that is wrong, refused or stopped is not kept', async () =
     assert.match(said, problem);
     assert.equal(where.files.size, 0);
   }
+  // Another version came out since the page asked.
+  const next = await zpamProject('3.37');
+  answer(url => url.endsWith('/release/zpam3') ? next.listing() : url.endsWith('/3.37') ? new Response(null, {status: 502}) : new Response(null, {status: 410}));
+  await hosting.getZpam(current());
+  assert.match(hosting.zpam(current()).problem, /3\.36 isn’t offered any more/);
+  await hosting.getZpam(current());
+  assert.equal(hosting.zpam(current()).version, '3.37');
+  hosting.releases.clear();
+  hosting.asked.clear();
+  answer(url => listed(good)(url) || new Response(null, {status: 502}));
   where.quota = 10;
   await hosting.getZpam(current());
   assert.match(hosting.zpam(current()).problem, /isn’t room/);

@@ -63,6 +63,13 @@ declare global {
       read(name: string): Promise<File>;
       log(id: string): Promise<string | undefined>;
     };
+    /** CoD2x's own menus and icons. The game page puts them in place. */
+    cod2xFiles: {
+      read(): Promise<File | null>;
+      keep(file: Blob): Promise<void>;
+      /** False while the game runs, with nothing removed. */
+      remove(): Promise<boolean>;
+    };
   };
   class PlayerKeyStore {
     load(): Promise<string>;

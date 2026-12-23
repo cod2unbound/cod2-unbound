@@ -416,15 +416,28 @@ and a copy that no record names is deleted.
 Start and Play hands the server's settings, its files and its reach to the game
 page through the encrypted store. The launch request carries only the name of
 that entry, which can be read once. The game page puts links to the files and
-the settings into `/hosted` in memory, names it `fs_cdpath`, and opens the match
+the settings into `/server` in memory, names it `fs_cdpath`, and opens the match
 as soon as the server runs. It holds the lock `cod2-hosting:<id>` until the
 server ends, so a launcher in another tab knows where it runs. The last 2,000
 lines of the console are kept as the server's log, without its password.
 
 zPAM's releases are listed by its project on GitHub, which does not let another
-site's page read the downloads. The launcher therefore asks its own site for the
-archive and checks the size and the SHA-256 that the project publishes. No site
-passes the archive on yet, so the page says that it can't get zPAM.
+site's page read the downloads. CoD2x's own menus and icons come from a release
+there too. A relay with `--release-files` passes both on to the site's own pages:
+
+| Address | Answer |
+| --- | --- |
+| `/release/zpam3`, `/release/zpam4` | The newest release for the original game or CoD2x: name, version, size, SHA-256 |
+| `/release/zpam3/3.36` | That release, while it is the newest. 410 once there is another |
+| `/release/cod2x-files` | The CoD2x release pinned in `tools/web/release_files.py`, as in `launcher/Core.swift` |
+
+The relay asks for zPAM's list at most once an hour for all players and keeps
+the last good answer in memory. It follows redirects to GitHub's file hosts
+only, stores no file, and holds the last piece back until the SHA-256 is right.
+A person downloads one file at a time, and all together four. The page checks
+size and SHA-256 again. Without the option the page says that this site can't
+pass the download on. Run `python tests/browser/release_files.py` for the
+checks, which use a stand-in for GitHub on loopback.
 
 ### Host a LAN match with a paired site
 
