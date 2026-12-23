@@ -369,7 +369,7 @@ private struct UpdatePill: View {
                     Button(UpdateWords.whatsNew, action: model.showInstalledNotes).quietAction()
                     if !notice.stopped.isEmpty {
                         Button(UpdateWords.startServers(notice.stopped.count), action: model.startStoppedServers).glassAction()
-                            .disabled(model.installingUpdate)
+                            .disabled(model.appIsLeaving)
                     }
                     Button(action: model.dismissUpdatedNotice) {
                         Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.secondary)
@@ -460,7 +460,7 @@ private struct HomeChips: View {
             Text(item.action).fontWeight(.semibold).foregroundStyle(palette.accent)
         }
         .overlay(Capsule().strokeBorder(palette.selectionStroke, lineWidth: 1).allowsHitTesting(false))
-        .disabled(model.gameRunning && !item.onlyShows || model.installingUpdate)
+        .disabled(model.gameRunning && !item.onlyShows || model.appIsLeaving)
         .help(item.fix)
     }
 }

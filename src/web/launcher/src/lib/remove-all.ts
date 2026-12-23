@@ -10,6 +10,8 @@ const hostedFolder = "hosted-iwd-v1"
 const hostedCache = "cod2-hosted-iwd-v1"
 const keyDatabase = "cod2-player-key"
 const passwordDatabase = "cod2-server-passwords"
+/** The passwords of the servers saved under Hosting. */
+const hostedPasswordDatabase = "cod2-hosted-passwords"
 /** The folder handle and file list of the install, and the game's own folder in builds that keep it in a database. */
 const plainDatabases = ["cod2-web-fs-v1", "/cod2home"]
 
@@ -162,6 +164,7 @@ export async function removeEverything(
       { name: "loadouts, recordings, screenshots and server downloads", run: () => folder(homeFolder) },
       ...plainDatabases.map(name => ({ name: "the list of your game files", run: () => dropDatabase(env, name) })),
       { name: "saved server passwords", run: () => dropDatabase(env, passwordDatabase) },
+      { name: "the passwords of your own servers", run: () => dropDatabase(env, hostedPasswordDatabase) },
       ...(withKey ? [{ name: "your CD key", run: () => dropDatabase(env, keyDatabase) }] : []),
       { name: "the settings of this page", run: async () => records(env.localStorage) },
       { name: "the settings of this page", run: async () => records(env.sessionStorage) },

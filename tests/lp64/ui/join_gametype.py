@@ -7,7 +7,7 @@ compiles, out of the real source and with the sanitizers, the server list's game
 filter (both copies), the Join Server Game Type header, the game-type label owner draw
 and its width, both copies of map list selection, and on Create Server the game type owner draw,
 the game type setting's registration when the menus load again, Start Server and the
-vote menu's map type, then drives each with values inside and outside the list. Each case runs in its own process, so a baseline shows every case
+vote menu's map type, and the mod the Mods menu starts, then drives each with values inside and outside the list. Each case runs in its own process, so a baseline shows every case
 that reads past a list.
 """
 import argparse, json, re, shlex, subprocess, sys
@@ -85,6 +85,7 @@ net_type = block(owner_draw, owner_draw.index('{', owner_draw.index('case 245:')
 scripts = function(s, 'UI_RunMenuScript')
 start_server = block(scripts, scripts.index('{', scripts.index('if (I_stricmp(name, "StartServer") == 0)')))
 vote_type_map = block(scripts, scripts.index('{', scripts.index('if (I_stricmp(name, "voteTypeMap") == 0)')))
+run_mod = block(scripts, scripts.index('{', scripts.index('if (I_stricmp(name, "RunMod") == 0)')))
 # The game type setting is registered again each time the menus load (UI_Init): from
 # that registration up to the arena list that follows it.
 register_at = s.index('ui_netGameType = (const dvar_t *)(Dvar_RegisterInt("ui_netGametype"')
@@ -111,6 +112,7 @@ static const char *drawn;
 static int stopped;
 static char executed[256];
 static char gametype_set[64];
+static char mod_set[64];
 /* As Dvar_SetInt does: a value outside the setting's limits is refused. */
 static void Dvar_SetInt(const dvar_t *dvar, int value) {
     dvar_t *d = (dvar_t *)dvar;
@@ -131,6 +133,7 @@ static void Dvar_SetFromStringByNameFromSource(const char *name, const char *val
     (void)name; (void)value; (void)source;
 }
 static void Dvar_SetStringByName(const char *dvar, const char *value) {
+    if (!strcmp(dvar, "fs_game")) strncpy(mod_set, value, sizeof(mod_set) - 1); /* as the game copies it */
     if (!strcmp(dvar, "g_gametype")) snprintf(gametype_set, sizeof(gametype_set), "%s", value ? value : "(null)");
 }
 static const char *va(const char *fmt, ...) {
@@ -195,6 +198,10 @@ static void start_server(void) {
 static void vote_type_map(void) {
     const char *name = "voteTypeMap";
 ''' + vote_type_map + r'''
+}
+static void run_mod(void) {
+    const char *name = "RunMod";
+''' + run_mod + r'''
 }
 static void register_net_type(void) {
 ''' + register + r'''
@@ -338,6 +345,22 @@ static void start(int map, const char *command) {
     expect(!strcmp(gametype_set, command[0] ? "dm" : ""), "game type set only with a map");
 }
 
+/* The mod the Mods menu starts, with the place in the list its list box last chose. */
+static void mod(int count, int index, const char *started) {
+    static char names[64][16];
+    int i;
+    for (i = 0; i < count; i++) {
+        snprintf(names[i], sizeof(names[i]), "mods/m%d", i);
+        sharedUiInfo.modList[i].modName = names[i];
+    }
+    sharedUiInfo.modCount = count;
+    sharedUiInfo.modIndex = index;
+    executed[0] = mod_set[0] = 0;
+    run_mod();
+    expect(!strcmp(mod_set, started), "mod set");
+    expect(!strcmp(executed, started[0] ? "vid_restart;" : ""), "restart only with a mod");
+}
+
 static void vote(int map, const char *command) {
     net_map_state.current.integer = map;
     net_type_state.current.integer = 1;
@@ -381,6 +404,12 @@ int main(int argc, char **argv) {
     else if (!strcmp(name, "vote-valid")) vote(0, "callvote typemap dm mp_toujane\n");
     else if (!strcmp(name, "vote-count")) vote(3, "");
     else if (!strcmp(name, "vote-large")) vote(0x7fffffff, "");
+    else if (!strcmp(name, "mod-first")) mod(2, 0, "mods/m0");
+    else if (!strcmp(name, "mod-last")) mod(64, 63, "mods/m63");
+    else if (!strcmp(name, "mod-none")) mod(0, 0, "");
+    else if (!strcmp(name, "mod-before")) mod(2, -1, "");
+    else if (!strcmp(name, "mod-count")) mod(2, 2, "");
+    else if (!strcmp(name, "mod-far")) mod(2, -90, "");
     else { printf("unknown case %s\n", name); return 2; }
     return failed;
 }
@@ -404,5 +433,5 @@ for case in cases:
     else:
         print(f'pass {case}')
 if failures:
-    sys.exit(f'FAIL Join Server and Create Server game type and map list bounds: {len(failures)} of {len(cases)} cases: {" ".join(failures)}')
-print(f'PASS Join Server and Create Server game type and map list bounds: {len(cases)} cases')
+    sys.exit(f'FAIL Join Server, Create Server and Mods list bounds: {len(failures)} of {len(cases)} cases: {" ".join(failures)}')
+print(f'PASS Join Server, Create Server and Mods list bounds: {len(cases)} cases')

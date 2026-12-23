@@ -75,11 +75,13 @@ void Cod2x_CompassOffset(float *x, float *y)
 }
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
 #include "common_types.h"
 #include "cod2x.h"
+#if COD2_X64
 #include "cod2x_http.h"
 #include "cod2x_json.h"
+#endif
 #include "cod2x_pose.h"
 #include "cod2x_policy.h"
 #include <stdarg.h>
@@ -121,7 +123,11 @@ static const dvar_t *thirdPersonMode, *debugBullets;
 /* The CoD2x release whose client behaviour this implements. */
 #define COD2X_APP_VERSION COD2X_RELEASE
 
-static int playingDemo, lastClientState = -1;
+#if COD2_X64
+static int playingDemo;
+#endif
+static int lastClientState = -1;
+#if COD2_X64
 /* The update prompt's dvars (the CoD2x update check below). */
 static const dvar_t *updateAvailable, *updateFiles, *updateVersion, *updateOldVersion;
 static const dvar_t *printDoubleColors, *autoPriority;
@@ -129,6 +135,7 @@ static const dvar_t *printDoubleColors, *autoPriority;
 /* src/win32/win_system.c */
 int Sys_Cod2xProcessorCount(void);
 int Sys_Cod2xSetAffinity(unsigned long long mask, unsigned long *error);
+#endif
 #endif
 
 static void Cod2x_IncreaseDecrease_f(void)
@@ -154,6 +161,7 @@ static void Cod2x_IncreaseDecrease_f(void)
         Com_Printf("%s is not an int or float\n", Cmd_Argv(1));
 }
 
+#if COD2_X64
 static int Cod2x_ProcessorCount(void)
 {
 #if defined(_WIN32)
@@ -203,6 +211,7 @@ static void Cod2x_AutoAffinity(void)
 {
     /* macOS has no process CPU affinity: com_autoaffinity is accepted and changes nothing. */
 }
+#endif
 #endif
 
 #endif
@@ -381,7 +390,9 @@ void Cod2x_FeaturesFrame(int active, int demo)
 }
 
 static void Cod2x_UpdateFrame(int state);
+#endif
 
+#if COD2X_HUD_CONTROLS
 /* The IWD phase follows zPAM and precedes radar, demo and vMix each frame. */
 void Cod2x_IwdFrame(int state)
 {
@@ -406,7 +417,9 @@ void Cod2x_FeaturesClientState(int state)
         const char *before = (unsigned)previous < 9 ? names[previous] : "UNKNOWN";
         const char *after = (unsigned)state < 9 ? names[state] : "UNKNOWN";
         extern void Com_DPrintf(const char *, ...);
+#if COD2_X64
         Cod2x_Log("Client state changed from %d:%s to %d:%s", previous, before, state, after);
+#endif
         Com_DPrintf("Client state changed from %d:%s to %d:%s\n", previous, before, state, after);
     }
     lastClientState = state;
@@ -440,6 +453,24 @@ void Cod2x_FeaturesClientState(int state)
     Com_Printf("---------------------------------------------------------------------------------\n");
 }
 
+#if COD2_HOSTED
+void Cod2x_InitClientControls(void)
+{
+    Cod2x_PoseInit();
+    /* As Cod2x_FeaturesInit registers them. */
+    thirdPersonMode = Dvar_RegisterInt("cg_thirdPersonMode", 0, 0, 1, 0x1080);
+    debugBullets = Dvar_RegisterBool("cg_debugBullets", 0, 0x1080);
+    Cmd_AddCommand("increase", Cod2x_IncreaseDecrease_f);
+    Cmd_AddCommand("decrease", Cod2x_IncreaseDecrease_f);
+    /* A page chooses neither the cores nor the priority it runs with. */
+    Dvar_RegisterBool("com_autoaffinity", 1, 0x1001);
+    Dvar_RegisterInt("com_affinity", -1, -1, 64, 0x1001);
+    Dvar_RegisterBool("r_autopriority", 0, 0x1001);
+}
+#endif
+#endif
+
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 void Cod2x_FeaturesUpdateFrame(void)
 {
     Cod2x_UpdateFrame(lastClientState);
@@ -624,7 +655,9 @@ int Cod2x_ClientState(void)
 {
     return lastClientState < 0 ? 0 : lastClientState;
 }
+#endif
 
+#if COD2X_HUD_CONTROLS
 int Cod2x_ThirdPersonMode(void)
 {
     return thirdPersonMode ? thirdPersonMode->current.integer : 0;
@@ -635,6 +668,9 @@ int Cod2x_DebugBullets(void)
     const dvar_t *cheats = Dvar_FindVar("sv_cheats");
     return debugBullets && debugBullets->current.enabled && cheats && cheats->current.enabled;
 }
+#endif
+
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 
 /* Archive installation belongs to the launcher. The engine must not modify
    the licensed game-data directory or extract Windows binaries there. */

@@ -12,7 +12,7 @@ import type { RecordingHeader } from "@/core/recording-facts"
 import { killsIn, killsTitle, notRecorded, recordingWords } from "@/core/recording-page"
 import type { PageKill, PagePart, PagePlayer, PageRound, RecordingPage, RoundChoice } from "@/core/recording-page"
 import { cleanName, recordingPlace } from "@/core/recording-text"
-import { jumpsInRecordings } from "@/lib/library-engine"
+import { features } from "@/lib/features.ts"
 import { stamp } from "@/lib/library"
 import type { LibraryItem, OpenRecording } from "@/lib/library"
 import { tabHash } from "@/lib/library-route"
@@ -207,7 +207,7 @@ function Rounds({ page, chosen, onChoose, onWatch }: { page: RecordingPage; chos
             </>
           )}
         </button>
-        {jumpsInRecordings && (round ? (
+        {features.jumpsInRecordings && (round ? (
           <WatchHere from={`round ${round.number}`} chosen={id === chosen} onWatch={() => {
             onChoose(round)
             onWatch(round.start)
@@ -220,7 +220,7 @@ function Rounds({ page, chosen, onChoose, onWatch }: { page: RecordingPage; chos
     <section aria-label="Rounds" className="flex w-82.5 shrink-0 flex-col overflow-hidden rounded-panel border border-border bg-card px-2.5 pbs-3.5 max-xl:w-67.5">
       <div aria-hidden className={listLabels}>
         <span className={cn(chooserColumns, "gap-2.5")}><span className="flex-1">Round</span><span className="w-21 text-center">Allies – Axis</span><span className="w-10 text-end">Length</span></span>
-        {jumpsInRecordings && <span className="w-7" />}
+        {features.jumpsInRecordings && <span className="w-7" />}
       </div>
       <div data-list="rounds" className="min-h-0 flex-1 overflow-y-auto pbe-2.5" onKeyDown={moveFocus}>
         <ul className="m-0 flex list-none flex-col p-0">
@@ -246,7 +246,7 @@ function Kills({ page, round, onWatch }: { page: RecordingPage; round: RoundChoi
     <>
       <div aria-hidden className={listLabels}>
         <span className={cn(chooserColumns, "gap-3")}><span className={cn(time, "shrink-0")}>Time</span><span className="flex-4">Player</span><span className={weaponColumn}>Weapon</span><span className="flex-4">Killed</span></span>
-        {jumpsInRecordings && <span className="w-32.5 max-xl:w-7" />}
+        {features.jumpsInRecordings && <span className="w-32.5 max-xl:w-7" />}
       </div>
       <div data-list="kills" className="min-h-0 flex-1 overflow-y-auto pbe-2.5" onKeyDown={moveFocus}>
         <ul className="m-0 flex list-none flex-col p-0">
@@ -268,7 +268,7 @@ function Kills({ page, round, onWatch }: { page: RecordingPage; round: RoundChoi
                   </span>
                   <Who name={kill.killed} />
                 </button>
-                {jumpsInRecordings && (
+                {features.jumpsInRecordings && (
                   <span className="flex w-32.5 justify-end max-xl:w-7">
                     {kill === chosen && (
                       <Button size="sm" className="z-1 max-xl:hidden" aria-label={`Watch from ${kill.time}`} onClick={() => onWatch(kill.start)}>Watch From Here</Button>

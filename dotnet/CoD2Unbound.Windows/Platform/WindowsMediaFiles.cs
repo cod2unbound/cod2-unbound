@@ -103,7 +103,8 @@ internal sealed partial class WindowsMediaFiles(string homePath) : IMediaFiles
         string stem = Path.GetFileNameWithoutExtension(fileName);
         string folder = WindowsFiles.Under(home, MediaLibrary.Folder(MediaKind.Demo));
         string playbackFile = stem + ".dm_1";
-        if (fileName.Equals(playbackFile, StringComparison.OrdinalIgnoreCase) && MediaName.Playable(stem) &&
+        // A recording that is in the folder already plays from there, whatever its name.
+        if (fileName.Equals(playbackFile, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(Path.GetDirectoryName(path), folder, StringComparison.OrdinalIgnoreCase))
             return Existing(MediaKind.Demo, fileName);
         string name = await new MediaLibrary(this).PrepareDemoAsync(new Uri(path), playbackFile);

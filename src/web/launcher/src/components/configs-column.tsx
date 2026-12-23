@@ -1,13 +1,13 @@
 import { cn } from "cn"
-import { CheckIcon, PlusIcon } from "lucide-react"
+import { CheckIcon, PlusIcon, ShieldCheckIcon } from "lucide-react"
 import type * as React from "react"
 
 import { choiceRow } from "@/components/configs-parts"
-import { loadoutHash } from "@/lib/configs-route"
+import { checkerHash, loadoutHash } from "@/lib/configs-route"
 import type { ConfigsTab } from "@/lib/configs-route"
 import type { ConfigProfileListing } from "@/core/profile-store"
 
-/* The list beside every Configs page: the player's own loadouts. */
+/* The list beside every Configs page: what there is to discover, and the player's own loadouts. */
 
 const row = cn(choiceRow, "min-h-12 shrink-0 gap-2.5 rounded-well px-2.5 py-1.5 text-sm font-semibold no-underline aria-[current=page]:border-selection-stroke aria-[current=page]:bg-selection disabled:pointer-events-none disabled:opacity-45")
 
@@ -36,7 +36,12 @@ export function Column({ loadouts, shown, place, tab, running, onNew }: {
   return (
     <nav aria-label="Configs" className="ms-5 flex w-63 shrink-0 flex-col gap-1 overflow-y-auto border-e border-separator px-3 pbs-3.5 pbe-5 max-xl:ms-0 max-xl:w-53">
       <h1 className="mx-2.5 mbs-0 mbe-4 text-dialog leading-display font-bold text-heading">Configs</h1>
-      <span className="t-label px-2.5 pbe-1.5">My loadouts</span>
+      <span className="t-label px-2.5 pbe-1.5">Discover</span>
+      <a className={row} href={checkerHash} aria-current={place === "checker" ? "page" : undefined}>
+        <Tile><ShieldCheckIcon /></Tile>
+        Check a Config
+      </a>
+      <span className="t-label px-2.5 pbs-5.5 pbe-1.5">My loadouts</span>
       {loadouts.map(({ id, displayName, isActive, problem }) => {
         const says = problem !== null ? "Can’t be read" : isActive ? "In use" : "Ready to use"
         return (

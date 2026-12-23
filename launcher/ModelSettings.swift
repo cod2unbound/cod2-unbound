@@ -568,7 +568,7 @@ extension KeyStore {
     /// An automatic check is quiet when it fails: the pane keeps what it said before.
     func checkUpdates() { checkUpdates(automatic: false) }
     func checkUpdates(automatic: Bool, using fetch: @escaping AppUpdate.FeedFetch = AppUpdate.fetchFeed) {
-        guard !snapshot, !checkingUpdates, !installingUpdate else { return }
+        guard !snapshot, !checkingUpdates, !appIsLeaving else { return }
         let before = (message: updateMessage, error: updateError, stage: updateFailedStage)
         if !automatic { updateWasChecked = true; updateError = false; updateFailedStage = nil }
         checkingUpdates = true; updateMessage = "Checking for updates…"
@@ -614,7 +614,7 @@ extension KeyStore {
                 let attempted = UserDefaults.standard.object(forKey: Self.automaticCheckKey) as? Date ?? .distantPast
                 let last = max(attempted, self.lastUpdateCheck ?? .distantPast)
                 let due = last.addingTimeInterval(24 * 3600)
-                if Date() >= due, !self.gameRunning, !self.checkingUpdates, !self.installingUpdate {
+                if Date() >= due, !self.gameRunning, !self.checkingUpdates, !self.appIsLeaving {
                     UserDefaults.standard.set(Date(), forKey: Self.automaticCheckKey)
                     self.checkUpdates(automatic: true)
                 }
@@ -635,7 +635,7 @@ extension KeyStore {
     func installUpdate() { requestUpdateInstallation() }
 
     func requestUpdateInstallation(fetch: @escaping AppUpdate.AssetFetch = { try await $0.download(for: $1) }) {
-        guard !installingUpdate, !checkingUpdates, let offer = updateOffer else { return }
+        guard !appIsLeaving, !checkingUpdates, let offer = updateOffer else { return }
         if gameRunning { if !snapshot { updateFailed(AppUpdate.Failure.gameRunning) }; return }
         let servers = updateHostedServers
         if !servers.isEmpty {
@@ -936,6 +936,7 @@ extension KeyStore {
             }
         case "settings-advanced": settingsPane = .advanced; settings.advanced = "+set com_hunkMegs 512\ncl_maxpackets 100"
             settings.dismissedWarnings = [DismissibleWarning.switchVersion]; savedSettings = settings
+        case let uninstall where uninstall.hasPrefix("settings-uninstall"): previewUninstall(uninstall)
         case "settings-reset": settingsPane = .advanced; settingsConfirmation = ConfirmationRequest(title: "Reset launcher settings?",
             message: "Everything in the Settings window goes back to how it started. Loadouts, demos, screenshots and your CD key stay.", actionTitle: "Reset Settings") {}
         case "about", "about-footer": settingsPane = .about

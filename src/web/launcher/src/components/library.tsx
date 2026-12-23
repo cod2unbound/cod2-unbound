@@ -25,14 +25,14 @@ import type { RecordingHeader } from "@/core/recording-facts"
 import { weaponNames } from "@/core/recording-page"
 import { cleanName, plainName, recordingPlace } from "@/core/recording-text"
 import { ProfileFiles } from "@/lib/configs-files"
+import { features } from "@/lib/features.ts"
 import { deleteSummaries } from "@/lib/last-match"
 import { isNearlyFull, isPlayable, Library, stamp, totalSize } from "@/lib/library"
 import type { LibraryItem } from "@/lib/library"
-import { jumpsInRecordings, writesMatchSummaries } from "@/lib/library-engine"
 import { libraryRoute, recordingHash, tabHash } from "@/lib/library-route"
 import type { LibraryTab } from "@/lib/library-route"
 import { RecordingReader } from "@/lib/recording-reader"
-import { saveToComputer } from "@/lib/save-files"
+import { saveEach } from "@/lib/save-files"
 import { useStore } from "@/lib/use-store"
 
 /* The Library: the matches, recordings and screenshots that the game saved in this browser. */
@@ -42,7 +42,7 @@ const library = new Library({ files, newReader: () => new RecordingReader(), wea
 
 const headings: Record<LibraryTab, { readonly title: string; readonly sub: string }> = {
   matches: { title: "Matches", sub: "How your recent matches ran: ping and connection." },
-  demos: { title: "Demos", sub: `Recorded matches play back in the game${jumpsInRecordings ? ", from any point" : ""}. Open one for its rounds and kills.` },
+  demos: { title: "Demos", sub: `Recorded matches play back in the game${features.jumpsInRecordings ? ", from any point" : ""}. Open one for its rounds and kills.` },
   screenshots: { title: "Screenshots", sub: "Screenshots you take in a match." },
 }
 
@@ -58,7 +58,7 @@ function useHash(): string {
 
 const pill = "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-control font-semibold text-foreground outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 [&_svg]:size-4"
 
-const save = (items: readonly LibraryItem[]) => void saveToComputer(items.map(({ file }) => file))
+const save = (items: readonly LibraryItem[]) => void saveEach(items.map(({ file }) => file))
 
 /* What a player can do with a recording or a screenshot, wherever it is shown. */
 interface Actions {
@@ -97,7 +97,7 @@ export function LibraryPage({ onWatch }: LibraryProps) {
   const state = useStore(library)
   const { tab, recording } = libraryRoute(useHash())
   const { demos, screenshots, matches, status } = state
-  const showsMatches = writesMatchSummaries || matches.length > 0
+  const showsMatches = features.matchSummaries || matches.length > 0
   const tabs: readonly LibraryTab[] = showsMatches ? ["matches", "demos", "screenshots"] : ["demos", "screenshots"]
   const shown = tabs.includes(tab) ? tab : "demos"
   const confirm = useConfirm()
@@ -467,7 +467,7 @@ function Demos({ demos, actions, chosen, onChoose, onAdd }: {
   if (demos.length === 0)
     return (
       <Empty title="No recordings" className="pbs-32">
-        <p className="t-sub m-0 max-w-105">Record a match, then watch it back{jumpsInRecordings && " from any point"}. You can also drop a recording from your computer on this page.</p>
+        <p className="t-sub m-0 max-w-105">Record a match, then watch it back{features.jumpsInRecordings && " from any point"}. You can also drop a recording from your computer on this page.</p>
         <Group role="list" className="mbs-2 w-110 text-start">
           {steps.map(({ step, key }, index) => (
             <Row key={key} role="listitem" className="min-h-11">

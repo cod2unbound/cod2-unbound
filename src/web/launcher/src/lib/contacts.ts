@@ -1,0 +1,18 @@
+// Settings › Privacy: every address this page or the game talks to, and when. Each line is a promise. A part that
+// starts talking to someone new adds its line here, and one that stops takes it away.
+
+export interface Contact {
+  readonly who: string
+  readonly when: string
+}
+
+export const contacts: readonly Contact[] = [
+  { who: "This site", when: "This page and its files." },
+  { who: "cod2unbound.com", when: "The news on Home, asked for once when this page opens." },
+  { who: "The CoD2 Unbound relay", when: "A browser cannot send the game’s own kind of traffic, so everything the game sends goes through the relay, which passes it on. It sees where each message is going. It keeps no record of your key, your name or the servers you join." },
+  { who: "Master servers", when: "Through the relay: Activision’s and the CoD2x project’s, asked for server addresses when the server list refreshes, on the Servers page or in the game." },
+  { who: "Activision’s key server", when: "Through the relay, when the game checks your key for online play, as the original game does: your CD key, a hash of it and your anonymous-play setting." },
+  { who: "Game servers", when: "Through the relay. Servers in the list are asked for their status when it refreshes. A server you join gets your player name, a hash of your CD key, game settings and a server password if used. A CoD2x server also gets an ID worked out from your CD key, which its bans go by. It also shows that you play in a browser. It sees the relay’s network address, not yours." },
+  { who: "Addresses a server names", when: "A server can name a web address for the game to download maps and mods from. These are fetched through the relay as well." },
+  { who: "GitHub", when: "Only when you choose Report a Problem. It opens a GitHub form in a new tab with the page and game versions, your browser, your system, your graphics choice and the size of the window already filled in." },
+]

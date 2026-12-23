@@ -346,7 +346,7 @@ static void BG_Cod2xControllerGoals(const entityState_t *es, clientInfo_t *ci,
         state->movementRunning = 1;
         for (i = 0; i < 8; ++i)
             memcpy(state->start[i], BG_Cod2xController(ci, i), sizeof(vec3_t));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         Cod2x_PoseMovement(bgs->anim_user != 0, bgs->time, movement, duration, 0);
 #endif
     }

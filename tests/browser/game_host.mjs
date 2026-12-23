@@ -417,11 +417,14 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
 }
 
 test('the game page hands its server lines to the game and links to the address', async () => {
-  const first = gamePage(), second = gamePage({cod2x:true});
+  const first = gamePage();
   first.made[0].command('map_rotate');
   first.made[0].kickPlayer(3, -71);
   assert.deepEqual(first.lines, [['cod2_web_command', 'map_rotate'], ['kick', 3, -71]]);
-  assert.deepEqual([first.made[0].edition, second.made[0].edition], ['stock', 'cod2x']);
+  assert.equal(first.made[0].edition ?? 'stock', 'stock');
+  // export-begin: codx
+  assert.equal(gamePage({cod2x:true}).made[0].edition, 'cod2x');
+  // export-end
   assert.equal(first.made[0].link('198.51.100.1:28961'), 'https://game.example/index.html#join=198.51.100.1:28961');
   await first.start.localServerState(true);
   await first.start.localServerState(false);

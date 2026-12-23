@@ -3,7 +3,7 @@
 #endif
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 extern void CL_AddDebugLine(const vec_t *, const vec_t *, const vec_t *, qboolean, int, qboolean);
 #endif
@@ -1099,7 +1099,7 @@ void CG_WhizbySound(vec_t *vStart, vec_t *vEnd)
     CG_PlaySoundAlias(0x3fe, vProjPos, cgs->media.bulletWhizby);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static void CG_Cod2xDebugBullet(int sourceEntityNum, const vec_t *position)
 {
     static const vec4_t red = {1, 0, 0, 1}, yellow = {1, 1, 0, 1};
@@ -1124,7 +1124,7 @@ static void CG_Cod2xDebugBullet(int sourceEntityNum, const vec_t *position)
 
 void CG_BulletHitClientEvent(int sourceEntityNum, vec_t *position, int surfType, int event)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     CG_Cod2xDebugBullet(sourceEntityNum, position);
 #endif
     snapshot_t *snap;
@@ -1646,7 +1646,7 @@ void CG_AddViewWeapon(playerState_t *ps)
 
 void CG_BulletHitEvent(int sourceEntityNum, vec_t *position, vec_t *normal, vec_t *reflected, int surfType, int event)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     CG_Cod2xDebugBullet(sourceEntityNum, position);
 #endif
     byte *fxTable;

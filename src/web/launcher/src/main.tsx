@@ -75,6 +75,7 @@ function mount() {
       return <App launcher={launcher} start={{ state: current, leave }} />
     }
     root.render(<StrictMode><Start /></StrictMode>)
+    launcher.showBehindStart()
   } else {
     root.render(<StrictMode><App launcher={launcher} /></StrictMode>)
     launcher.start()

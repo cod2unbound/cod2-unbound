@@ -407,7 +407,7 @@ static inline __attribute__((always_inline)) unsigned int BG_ControllerTagName(i
 #if defined(COD2_X64) && COD2_X64
 extern playerState_t *SV_GameClientNum(int clientNum);
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 #include "PC/qcommon/cod2x_pose.h"
 #endif
 #include "cod2x_animation.h"
@@ -429,7 +429,7 @@ void BG_Player_DoControllers(const struct DObj_s *pDObj, const entityState_t *es
     float maxAngleChange;
     int i;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_PoseNeutral()) {
         Cod2x_PoseReset((entityState_t *)es);
         memset(goals, 0, sizeof(goals));
@@ -611,13 +611,13 @@ void BG_Player_DoControllers(const struct DObj_s *pDObj, const entityState_t *es
         cod2xAnimationState_t *state = BG_Cod2xState(ci);
         if (state) {
             float fraction;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             if (!(es->eFlags & 0x300) && !Cod2x_PoseNeutral())
 #else
             if (!(es->eFlags & 0x300))
 #endif
                 BG_Cod2xControllerGoals(es, ci, goals, leanFrac, state);
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             if (!(es->eFlags & 0x300) && !Cod2x_PoseNeutral())
                 Cod2x_PoseDiagnostics(es, ci, goals, bgs->anim_user != 0, bgs->frametime);
             Cod2x_PoseOffsets(goals);
@@ -646,7 +646,7 @@ void BG_Player_DoControllers(const struct DObj_s *pDObj, const entityState_t *es
             DObjSetLocalTag(pDObj, partBits, scr_const_g->tag_origin, ci->tag_origin_offset, ci->tag_origin_angles);
             if (state->movementRunning && fraction > 1.0f) {
                 state->movementRunning = 0;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
                 Cod2x_PoseMovement(bgs->anim_user != 0, bgs->time, state->movement, state->movementDuration, 1);
 #endif
             }
@@ -655,7 +655,7 @@ void BG_Player_DoControllers(const struct DObj_s *pDObj, const entityState_t *es
     }
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!(es->eFlags & 0x300) && !Cod2x_PoseNeutral())
         Cod2x_PoseDiagnostics(es, ci, goals, bgs->anim_user != 0, bgs->frametime);
 #endif

@@ -60,6 +60,11 @@ declare global {
     /** Keep a password for one start of the game. The launch request carries only the name this returns. */
     hand(password: string): Promise<string>;
   }
+  class HostedPasswords {
+    load(id: string): Promise<{join: string; admin: string} | null>;
+    save(id: string, passwords: {join: string; admin: string}): Promise<void>;
+    forget(id: string): Promise<void>;
+  }
   const CoD2GameTransport: new () => object;
   const LauncherServers: new (
     transport: InstanceType<typeof CoD2GameTransport>, extended: boolean, changed: (message?: string) => void,
@@ -77,6 +82,7 @@ export const pageEnv = {
   get CoD2GameTransport() { return CoD2GameTransport; },
   get PlayerKeyStore() { return typeof PlayerKeyStore === 'undefined' ? undefined : PlayerKeyStore; },
   get ServerPasswords() { return ServerPasswords; },
+  get HostedPasswords() { return HostedPasswords; },
   get location() { return globalThis.location; },
   get history() { return globalThis.history; },
   get document() { return globalThis.document; },

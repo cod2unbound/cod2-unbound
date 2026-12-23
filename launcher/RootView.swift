@@ -144,7 +144,7 @@ struct Sidebar: View {
                         .padding(.horizontal, 10).frame(height: 36).contentShape(Rectangle())
                 }
                 .buttonStyle(RowButtonStyle(radius: 10))
-                .disabled(model.onboard || model.installingUpdate)
+                .disabled(model.onboard || model.appIsLeaving)
                 .help("Open Settings (⌘,)")
                 .padding(.horizontal, 10)
                 Rectangle().fill(palette.separator).frame(height: 1).padding(.horizontal, 18).padding(.vertical, 8)

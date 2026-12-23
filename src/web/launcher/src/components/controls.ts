@@ -29,6 +29,10 @@ export const segmentGroup = "inline-flex h-7 shrink-0 items-stretch gap-0 rounde
 export const segmentItem =
   "h-auto min-w-0 cursor-pointer rounded-full px-3.5 text-xs font-semibold text-muted-foreground hover:bg-transparent hover:text-muted-foreground aria-pressed:bg-button-hover aria-pressed:text-heading aria-pressed:shadow-highlight"
 
+/* A menu opened with the other mouse button, the same glass as a pop-up menu's. Its items are the pop-up menu's own. */
+export const menuPanel =
+  "glass flex max-h-(--available-height) min-w-60 origin-(--transform-origin) flex-col overflow-y-auto rounded-banner p-1.25 text-control text-foreground outline-none"
+
 /* Settings' pane switcher: icon over label, as a Mac settings window lays its toolbar. */
 export const paneList = "h-auto gap-0.5 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto"
 export const paneTab =

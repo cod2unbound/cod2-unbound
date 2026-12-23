@@ -58,7 +58,7 @@ Coverage is 117 rows, with 49 ported, 0 planned, 4 partly ported, 48 UI and 16 A
 | ConfigsView.swift | UI | Studio container and navigation |
 | Core.swift · names and server packets | Ported | `QuakeColors`, `WireParser`, `GameServer`, `ServerPlayer` |
 | Core.swift · connect link and engine arguments | Ported | `GameLaunchPlan` and `WindowsLaunchPlan` build menu starts and explicit joins for both editions, with `LaunchLink`, `ConfigStudioLaunch` and `ConfigConnectionLaunch` supplying connection context only to Join. |
-| Core.swift · demo aliasing | Ported | `MediaName` and `MediaLibrary.PrepareDemoAsync` normalize playback names and use compare-or-publish for collisions. Windows also refuses reserved device components and alternate streams. |
+| Core.swift · demo aliasing | Ported | `MediaName` and `MediaLibrary.PrepareDemoAsync` normalize playback names and use compare-or-publish for collisions. `DemoPlayback` plays a recording whose name the game can’t take from the launcher’s own copy, and `GameLifecycle` clears it, as Core.swift’s `DemoPlayback` and Model.swift do. Windows also refuses reserved device components and alternate streams. |
 | Core.swift · edition, discovery and renderer | Ported | `GameEdition`, `GameCapabilities`, `IGameDiscovery`, `GameBinary`, `WindowsRenderMode` |
 | Core.swift · Mac bundles and Metal | Apple-only | Installer inventory supplies Windows edition/role paths. Native Windows Direct3D 9 or DirectX 7 selection |
 | Core.swift · file and key persistence | Apple-only | Private settings writes via `ISettingsFolder`. Credential Manager and the engine's CD-key ingress via `ISecretStore` |

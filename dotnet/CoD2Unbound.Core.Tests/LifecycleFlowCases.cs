@@ -91,6 +91,91 @@ internal static partial class Program
             Equal(GameLinkDelivery.Failed, lifecycle.ConnectToRunningAsync(target, LaunchLink.Direct("localhost")).GetAwaiter().GetResult());
         });
 
+        Check("A recording with a space is watched from the launcher's own copy, which goes with the game", () =>
+        {
+            string home = Directory.CreateTempSubdirectory("cod2-watching-").FullName;
+            try
+            {
+                string demos = Path.Combine(home, "main", "demos"), place = Path.Combine(demos, DemoPlayback.Folder), copy = Path.Combine(place, "recording.dm_1");
+                Directory.CreateDirectory(demos);
+                File.WriteAllText(Path.Combine(demos, "harbor night.dm_1"), "the night");
+                File.WriteAllText(Path.Combine(demos, "harbor_night.dm_1"), "another match");
+                void OnlyTheirs()
+                {
+                    Sequence(["harbor night.dm_1", "harbor_night.dm_1"],
+                        Directory.EnumerateFileSystemEntries(demos).Select(path => Path.GetFileName(path)!).Order(StringComparer.Ordinal));
+                    Equal("the night", File.ReadAllText(Path.Combine(demos, "harbor night.dm_1")));
+                    Equal("another match", File.ReadAllText(Path.Combine(demos, "harbor_night.dm_1")));
+                }
+                void Leave()
+                {
+                    Directory.CreateDirectory(place);
+                    File.WriteAllText(copy, "left");
+                }
+
+                var clock = new AdvancingClock();
+                var processes = new TestProcessSupervisor();
+                var files = new MemoryPlatform("C:/data");
+                foreach (string archive in GameArchives.Required)
+                    files.PutFile(archive);
+                var host = new TestGameHost(processes, clock);
+                GameLifecycle Launcher() => new(processes, host, files, clock, playback: new DemoPlayback(home));
+                var request = new ClientLaunchRequest(GameEdition.Original, new GameSettings(), "C:/data", "C:/home") { Demo = "harbor night", DemoTime = 73_000 };
+
+                // The launcher was closed meanwhile: its next look clears the copy, but not under a game that still runs.
+                Leave();
+                host.Observed = [new(7, clock.GetUtcNow())];
+                var lifecycle = Launcher();
+                lifecycle.ReconcileAsync().GetAwaiter().GetResult();
+                Equal(true, File.Exists(copy));
+                host.Observed = [];
+                lifecycle.ReconcileAsync().GetAwaiter().GetResult();
+                OnlyTheirs();
+
+                foreach (int code in new[] { 0, unchecked((int)0xC0000005) })
+                {
+                    Equal(GameStartState.Started, lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+                    Sequence(["+demo", DemoPlayback.Name, "73000"], processes.Starts[^1].EngineArguments.SkipWhile(word => word != "+demo").Take(3));
+                    Equal("the night", File.ReadAllText(copy));
+                    Equal("harbor night", lifecycle.State.Activity!.DemoName);
+                    lifecycle.ReconcileAsync().GetAwaiter().GetResult();
+                    Equal(true, File.Exists(copy));
+                    processes.Process!.Complete(code);
+                    lifecycle.ReconcileAsync().GetAwaiter().GetResult();
+                    Equal(false, lifecycle.State.Running);
+                    OnlyTheirs();
+                }
+
+                // A start that fails leaves none after the next look, and a playable name needs none.
+                processes.FailStart = true;
+                Refused(() => lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+                lifecycle.ReconcileAsync().GetAwaiter().GetResult();
+                OnlyTheirs();
+                processes.FailStart = false;
+                Equal(GameStartState.Started, lifecycle.StartAsync(request with { Demo = "harbor_night" }, true).GetAwaiter().GetResult());
+                Equal("harbor_night", lifecycle.State.Activity!.DemoName);
+                OnlyTheirs();
+
+                // A file of someone else's in the launcher's place stays, and nothing is removed through a link there.
+                Leave();
+                File.WriteAllText(Path.Combine(place, "my own.dm_1"), "own");
+                var playback = new DemoPlayback(home);
+                Equal(true, playback.Clear());
+                Sequence(["my own.dm_1"], Directory.EnumerateFiles(place).Select(path => Path.GetFileName(path)!));
+                Directory.Delete(place, recursive: true);
+                string elsewhere = Directory.CreateDirectory(Path.Combine(home, "elsewhere")).FullName;
+                File.WriteAllText(Path.Combine(elsewhere, "recording.dm_1"), "own");
+                if (!OperatingSystem.IsWindows()) // Windows asks for a right most accounts lack.
+                {
+                    Directory.CreateSymbolicLink(place, elsewhere);
+                    Equal(false, playback.Clear());
+                    Refused(() => playback.PrepareAsync("harbor night").GetAwaiter().GetResult());
+                    Equal("own", File.ReadAllText(Path.Combine(elsewhere, "recording.dm_1")));
+                }
+            }
+            finally { Directory.Delete(home, recursive: true); }
+        });
+
         Check("Launch accepts a complete remembered Steam folder after setup", () =>
         {
             var clock = new AdvancingClock();
@@ -307,6 +392,13 @@ internal static partial class Program
         }
         public ValueTask<ImmutableArray<int>> FindEngineProcessesAsync(CancellationToken cancellationToken) =>
             ValueTask.FromResult<ImmutableArray<int>>([]);
+    }
+
+    private static void Refused(Action operation)
+    {
+        try { operation(); }
+        catch (IOException) { return; }
+        throw new InvalidDataException("Expected an I/O refusal.");
     }
 
     private sealed class TestProcess(int id) : IEngineProcess

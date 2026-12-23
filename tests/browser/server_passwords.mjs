@@ -50,9 +50,21 @@ function database(databases = new Map()) {
   return {databases, indexedDB: {open}, IDBKeyRange: {bound: (lower, upper) => ({lower, upper})}};
 }
 
+/* The page's encryption, counting what still runs: it happens on other threads and takes longer on a busy computer. */
+let encrypting = 0;
+const pageCrypto = {
+  getRandomValues: array => crypto.getRandomValues(array), randomUUID: () => crypto.randomUUID(),
+  subtle: new Proxy(crypto.subtle, {
+    get: (subtle, name) => async (...args) => {
+      encrypting++;
+      try { return await subtle[name](...args); } finally { encrypting--; }
+    },
+  }),
+};
+
 function stores(db = database()) {
-  return {db, ...runInNewContext(load('player_key.js') + '\n;({PlayerKeyStore, ServerPasswords})', {
-    crypto, TextEncoder, TextDecoder, setTimeout, clearTimeout, ...db,
+  return {db, ...runInNewContext(load('player_key.js') + '\n;({PlayerKeyStore, ServerPasswords, HostedPasswords})', {
+    crypto: pageCrypto, TextEncoder, TextDecoder, setTimeout, clearTimeout, ...db,
   })};
 }
 
@@ -99,6 +111,18 @@ test('one start takes its password once, and an abandoned start leaves none behi
   assert.equal(await passwords.load(address), 'kept');
 });
 
+test('the two passwords of a hosted server are stored encrypted, apart from those of servers joined', async () => {
+  const {HostedPasswords, ServerPasswords, db} = stores();
+  const hosted = new HostedPasswords();
+  assert.equal(await hosted.load('one'), null);
+  await hosted.save('one', {join: secret, admin: 'adminkey99'});
+  assert.deepEqual({...await new HostedPasswords().load('one')}, {join: secret, admin: 'adminkey99'});
+  assert.equal(await new ServerPasswords().load('one'), '');
+  assert(!holds(db, secret) && !holds(db, 'adminkey99'));
+  await hosted.forget('one');
+  assert.equal(await hosted.load('one'), null);
+});
+
 function launcher() {
   const data = new Map(), moves = [], db = database();
   const storage = {getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: k => data.delete(k)};
@@ -130,7 +154,10 @@ function launcher() {
   browser.list.servers.set(address, server);
   return {browser, starts, data, moves, db, server, GameLaunch, passwords: new ServerPasswords()};
 }
-const settle = async () => { for (let i = 0; i < 40; i++) await new Promise(resolve => setImmediate(resolve)); };
+/* Nothing encrypts and nothing followed from it for a while. */
+const settle = async () => {
+  for (let quiet = 0; quiet < 40; quiet = encrypting ? 0 : quiet + 1) await new Promise(resolve => setImmediate(resolve));
+};
 
 test('a locked server asks first, and only the encrypted store ever holds the password', async () => {
   const p = launcher();

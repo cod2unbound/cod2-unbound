@@ -79,7 +79,7 @@ import Foundation
             try? await Task.sleep(for: .seconds(1.5))
             while let self, !self.onboard, self.usageData.shouldAsk, !Task.isCancelled {
                 if self.sheet == nil && self.settingsSheet == nil && self.confirmation == nil && self.settingsConfirmation == nil &&
-                    !self.gameRunning && !self.hasPendingLaunch && !self.installingUpdate {
+                    !self.gameRunning && !self.hasPendingLaunch && !self.appIsLeaving {
                     self.usageQuestionPending = true
                     self.sheet = .usageQuestion
                     return

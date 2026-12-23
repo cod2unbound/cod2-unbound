@@ -55,6 +55,23 @@ enum SettingsParity {
                     "assets": feed.latestAssets.map { ["name": $0.name, "size": $0.size, "url": $0.url.absoluteString] },
                     "notes": feed.latestNotes.map { ["tag": $0.tag, "title": $0.title, "detail": $0.detail] }]
         }
+        // What our releases said, as published and as in CHANGELOG.md, and forms they don't use yet.
+        let changelog = try String(contentsOf: root.appendingPathComponent("CHANGELOG.md"), encoding: .utf8).components(separatedBy: "\n## [")
+        let texts = try ["0.4.9", "0.5.0", "0.5.1", "0.5.2"].flatMap { version in
+            [try String(contentsOf: root.appendingPathComponent("tests/launcher/fixtures/release-notes/\(version).md"), encoding: .utf8),
+             changelog.first { $0.hasPrefix(version + "]") } ?? ""]
+        } + ["## For players\r\n\r\n### New\r\n\r\n**Recordings**\r\n\r\n- One.\r\n\r\n<picture>x</picture>\r\n\r\n### Fixed\r\n\r\n- Two.\r\n\r\n## Technical\r\n\r\n### Fixed\r\n\r\n- Three.",
+             "**For players**\n### Improved\n* One\n### Hosting\n- Two\n**For players**\n- Three\n**Know before you install**\n- Four",
+             "# Title\n- One.\n<b>x</b>\nmore\n### [Hosting](x) `now`\n- Two <b>bold</b>.\n**Known limitations**\n- Three.",
+             "## Notes\n### Added\n**Maps**\n- One\n### Other\n- Two\n### Technical\n- Three\n#### fixed\n-  \n- Four " + String(repeating: "long ", count: 60),
+             "## For players\n**A**\n" + String(repeating: "- a\n", count: 20) + "**" + String(repeating: "Ü", count: 80) + "**\n- b\n- b\n**C**\n- c", "** **\n****\n- x", "",
+             "## For players\n**On Windows**\n- a\n**On Windows 11**\n- b\n**On mac**\n- c\n**On Mac**\n- d",
+             "## For players\n**On Windows**\n- a\n- b\n## Technical\n- c", "## For players\n### Fixed\n**On Mac**\n- a\n**On Mac**\n- b"]
+        func rows(_ items: [ReleaseNoteItem]) -> [[String: String]] { items.map { ["tag": $0.tag, "title": $0.title, "detail": $0.detail] } }
+        let releaseTexts: [[String: Any]] = texts.map { text in
+            ["text": text, "notes": rows(ReleaseNotes.items(text, leavingOut: nil)), "onMac": rows(ReleaseNotes.items(text, leavingOut: "On Windows")),
+             "onWindows": rows(ReleaseNotes.items(text, leavingOut: "On Mac")), "three": rows(ReleaseNotes.items(text, limit: 3, length: 30, leavingOut: nil))]
+        }
         let assets = try ReleaseNotes.parse(details).latestAssets
         let offer: [[String: Any]] = [
             ("normal", "0.4.0", assets), ("duplicate", "0.4.0", assets + [assets[0]]), ("missing-sums", "0.4.0", [assets[0]]),
@@ -93,6 +110,6 @@ enum SettingsParity {
                     "invalid": DisplayResolutions.fitting("wide", in: sizes)]
         }
         return ["fresh": try encode(GameSettings()), "settings": settings, "versions": comparisons, "tags": tags,
-                "release": releases, "offers": offer, "checksums": hashes, "joins": joins, "displays": display]
+                "release": releases, "releaseTexts": releaseTexts, "offers": offer, "checksums": hashes, "joins": joins, "displays": display]
     }
 }

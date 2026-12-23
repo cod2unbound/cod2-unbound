@@ -1,0 +1,106 @@
+import { cn } from "cn"
+import { CircleAlertIcon, RefreshCwIcon } from "lucide-react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+
+import { latin1 } from "@/core/bytes"
+import type { ConfigCatalog } from "@/core/config-catalog"
+import type { ConfigDocument } from "@/core/config-document"
+import { checkConfigText } from "@/core/text-check"
+import { setText } from "@/lib/configs-settings"
+import type { Change } from "@/lib/configs-settings"
+import { configLines } from "@/lib/configs-text"
+
+/* The whole loadout as text. What is typed is saved when the typing stops, as long as the game can read it. */
+
+const pause = 1200
+
+export function TextEditor({ document, catalog, disabled, changed, broken, onChange }: {
+  document: ConfigDocument
+  catalog: ConfigCatalog
+  disabled: boolean
+  /** Settings that differ from the game's defaults, and those that break the rules, by name in lower case. */
+  changed: ReadonlySet<string>
+  broken: ReadonlySet<string>
+  onChange: (change: Change) => Promise<unknown>
+}) {
+  const saved = useMemo(() => plain(document), [document])
+  const [draft, setDraft] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const text = draft ?? saved
+  const review = useMemo(() => checkConfigText(text, document.dialect, catalog), [text, document.dialect, catalog])
+  const lines = useMemo(() => configLines(text, review, changed, broken), [text, review, changed, broken])
+  const problem = review.issues.find(issue => issue.blocking) ?? null
+
+  const save = useEffectEvent(async () => {
+    clearTimeout(timer.current)
+    if (draft === null || disabled || !review.canApply || !review.document) return
+    await onChange(setText(review.document))
+    setDraft(now => now === draft ? null : now)
+  })
+  useEffect(() => {
+    if (draft === null) return
+    timer.current = setTimeout(() => void save(), pause)
+    return () => clearTimeout(timer.current)
+  }, [draft])
+  // Leaving the page or the text saves what is there.
+  useEffect(() => () => void save(), [])
+
+  return (
+    <>
+      <div className="grid min-h-0 flex-1 grid-cols-text overflow-auto rounded-well border border-input bg-sunken py-2.5 font-mono text-control leading-6 has-focus-visible:outline-3 has-focus-visible:outline-ring/75">
+        <ol aria-hidden className="sticky inset-s-0 z-1 m-0 list-none bg-ground p-0 text-end text-xs leading-6 text-tertiary tabular-nums">
+          {lines.map(({ mark }, index) => (
+            <li key={index} className="flex h-6 items-center justify-end gap-2 ps-3">
+              {index + 1}
+              <span className="flex w-3 justify-center">
+                {mark === "broken" ? <CircleAlertIcon className="size-3 text-negative" /> : mark === "changed" && <span className="size-1.5 rounded-full bg-brand" />}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="relative w-max min-w-full">
+          <pre aria-hidden className="m-0 min-h-6 ps-1 pe-4 font-mono">
+            {lines.map(({ runs }, index) => (
+              <span key={index} className="block h-6">
+                {runs.map(({ text: part, tone, wrong }, place) => (
+                  <span key={place} className={cn(tones[tone], wrong && "underline decoration-negative decoration-wavy underline-offset-3")}>{part}</span>
+                ))}
+              </span>
+            ))}
+          </pre>
+          <textarea
+            aria-label="This loadout as text"
+            aria-describedby="config-text-state"
+            wrap="off"
+            autoCapitalize="off"
+            autoComplete="off"
+            spellCheck={false}
+            readOnly={disabled}
+            value={text}
+            onChange={event => setDraft(event.target.value)}
+            onBlur={() => void save()}
+            className="absolute inset-0 size-full resize-none overflow-hidden border-0 bg-transparent py-0 ps-1 pe-4 font-mono text-control leading-6 whitespace-pre text-transparent caret-foreground outline-none selection:bg-selection-stroke"
+          />
+        </div>
+      </div>
+      <p id="config-text-state" role="status" className="t-help m-0 flex shrink-0 items-start gap-2 px-1.5">
+        {problem ? (
+          <>
+            <CircleAlertIcon aria-hidden className="size-3.5 shrink-0 text-negative" />
+            <span><span className="text-negative">Not saved. Line {problem.line}: {problem.message}</span> Correct it, and the rest is saved with it.</span>
+          </>
+        ) : (
+          <>
+            <RefreshCwIcon aria-hidden className="size-3.5 shrink-0 text-positive" />
+            In sync with the controls as you type. Lines the game won’t accept are underlined.
+          </>
+        )}
+      </p>
+    </>
+  )
+}
+
+const tones = { word: "text-foreground", quiet: "text-muted-foreground", value: "text-brand", comment: "text-tertiary italic" }
+
+/** A text field only knows one kind of line end. */
+const plain = ({ bytes }: ConfigDocument): string => latin1(bytes).replace(/\r\n?/g, "\n")

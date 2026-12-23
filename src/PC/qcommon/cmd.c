@@ -1,6 +1,7 @@
 #if defined(COD2_CODX) && COD2_CODX
 #include "cod2x.h"
-#if defined(COD2_X64) && COD2_X64
+#include "cod2_platform.h"
+#if COD2_RECONCILED
 #include "cod2x_policy.h"
 #endif
 #endif
@@ -322,7 +323,7 @@ void Cmd_ArgsBuffer(char *buffer, int bufferLength)
 
 static int Cmd_TokenizeStringInternal(const char *text_in, int max_tokens, char **argv, char *textOut)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     int count = Cod2x_Tokenize(text_in, max_tokens, argv, textOut, sizeof(cmd_tokenized));
     if (count < 0) {
         Com_Printf("Command tokens exceed the %u byte buffer.\n", (unsigned)sizeof(cmd_tokenized));

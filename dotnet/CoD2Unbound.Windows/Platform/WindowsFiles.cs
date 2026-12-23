@@ -102,6 +102,30 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         }
     }
 
+    /// <summary>Where a path leads in Windows' own spelling, with links, short names and substituted drives followed.
+    /// Null when nothing is there, or its drive or server isn't; throws when Windows can't say.</summary>
+    internal static string? RealPath(string path)
+    {
+        const string local = @"\\?\", network = @"\\?\UNC\";
+        path = Path.GetFullPath(path);
+        string name = path.StartsWith(@"\\", StringComparison.Ordinal) ? path : local + path;
+        using var handle = CreateFile(name, 0, FileShare.ReadWrite | FileShare.Delete, 0, 3, 0x02000000, 0);
+        if (handle.IsInvalid)
+        {
+            // Not found, no such drive, not ready, and no such server or share.
+            int error = Marshal.GetLastPInvokeError();
+            return error is 2 or 3 or 15 or 21 or 53 or 67 ? null : throw FileError(error);
+        }
+        var buffer = new char[32_768];
+        uint length = GetFinalPathNameByHandle(handle, buffer, (uint)buffer.Length, 0);
+        if (length == 0 || length >= buffer.Length)
+            throw FileError(Marshal.GetLastPInvokeError());
+        string real = new(buffer, 0, (int)length);
+        if (real.StartsWith(network, StringComparison.OrdinalIgnoreCase))
+            return @"\\" + real[network.Length..];
+        return real.StartsWith(local, StringComparison.Ordinal) ? real[local.Length..] : real;
+    }
+
     internal static FileStream OpenExclusiveLock(string path)
     {
         var handle = CreateFile(@"\\?\" + path, 0xC0000000, FileShare.None, 0, 4, 0x00200000, 0);
@@ -166,6 +190,9 @@ internal sealed class WindowsFiles : IGameFiles, IGameFileSource
         internal FileAttributes Attributes;
         internal uint ReparseTag;
     }
+
+    [DllImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+    private static extern uint GetFinalPathNameByHandle(SafeFileHandle file, [Out] char[] path, uint length, uint flags);
 
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern SafeFileHandle CreateFile(string path, uint access, FileShare share, nint security,

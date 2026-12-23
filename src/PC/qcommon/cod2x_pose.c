@@ -1,5 +1,5 @@
-#include "cod2_feature_config.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#include "cod2_platform.h"
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* A dedicated server registers the controls and applies them to its own
    controllers, as CoD2x servers do; only the debug drawing is client side. */
 #include "cod2x_pose.h"

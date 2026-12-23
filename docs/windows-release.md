@@ -117,7 +117,8 @@ so use the unsigned `layout/` when comparing reproducibility.
    install from the previous public release, update from the launcher,
    repeat Setup to repair, and uninstall. Use the Start shortcut and
    Setup's final Launch option. Check Settings, loadouts, screenshots,
-   demos, the CD key and licensed game files after uninstall. Check the
+   demos, the CD key and licensed game files after uninstall, once with the
+   files kept and once with them moved to the Recycle Bin. Check the
    default-app choices and launches for both editions. Record the publisher
    and any Windows security prompts.
 4. After sign-off, stage the exact same four files on both release
@@ -126,12 +127,44 @@ so use the unsigned `layout/` when comparing reproducibility.
    byte sizes and the download hashes against the staged files on each
    origin before announcing the release.
 
+## Uninstalling and the player's files
+
+The uninstaller checks for a running game, launcher or installed server, asks
+what should happen to the player's files, and then asks its last question.
+Nothing changes before Yes. It starts the installed launcher without a window
+to read (`--uninstall-look`) and remove (`--uninstall-remove`) the files, before
+the programs go. If the launcher doesn't answer, the files stay and the
+uninstaller says so.
+
+- **Files** means `%LocalAppData%\CoD2 Unbound`, moved whole to the Recycle Bin,
+  and the `CoD2 Unbound/server-password/` credentials, which are deleted. A
+  folder the Recycle Bin can't hold is left and named, never deleted for good. A
+  link in the folder's place is not followed.
+- **The game folder** never moves. If it lies inside the player's folder, it
+  stays with `data-path.txt`, the file that remembers it, and the rest moves. If
+  that file can't be read, or names a folder that can't be followed and may lie
+  inside, nothing moves and the step says so before the choice. Only a missing
+  file means that no game folder was chosen.
+- **CD key** is the `CoD2 Unbound/CD Key` credential. A key the original game's
+  installer stored belongs to that game and stays.
+- **A server from the server download** uses the same folder unless it was given
+  another. While one runs, the files can't be chosen. The step names its files
+  when it finds `servers`, `main\server.cfg` or `main\console_mp_server.log`,
+  none of which the launcher makes.
+- **Kept without a question:** everything in a silent uninstall or one for all
+  users. The uninstaller may then run as another account.
+- **CoD2x's record** in `HKCU\Software\CoD2 Unbound\CoD2x` always stays. Its
+  random install ID and its list of hardware changes can't be made again.
+- **Copies of the installation** that an interrupted update left beside the
+  program folder are removed when they hold `RELEASE_VERSION`, `SHA256SUMS` and
+  the launcher. Other folders with such a name stay.
+
 ## Installation and launcher integration
 
 Default installation is per user in `%LocalAppData%\Programs\CoD2 Unbound`.
 All-users installation uses `%ProgramFiles%\CoD2 Unbound`. Repair by running
 the same installer in the existing scope. Upgrades keep the same application
-ID and location. The installer leaves settings and game files in
+ID and location. Setup leaves settings and game files in
 `%LocalAppData%\CoD2 Unbound` and leaves the CD key in Credential Manager.
 See [Windows game data and user files](windows-game-data.md) for discovery.
 

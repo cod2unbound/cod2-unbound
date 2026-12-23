@@ -137,15 +137,16 @@ test('one server is asked again without a refresh, and every outcome is said', a
 });
 
 test('Clear Recent Servers forgets the recent list and its names, and nothing else', async () => {
-  const address = '192.0.2.1:28960';
-  const {servers, data} = page({hash: 'recent', recent: [address], favorites: [address]});
-  data.set('cod2:/site/:recentInfo', JSON.stringify({[address]: {name: '^1Maple', map: 'mp_toujane', mode: 'sd', extended: false, when: 5}}));
+  const address = '192.0.2.1:28960', other = '192.0.2.2:28960';
+  const {servers, data} = page({hash: 'recent', recent: [address, other], favorites: [address]});
+  const maple = {name: '^1Maple', map: 'mp_toujane', mode: 'sd', extended: false};
+  data.set('cod2:/site/:recentInfo', JSON.stringify({[address]: {...maple, when: 5}, [other]: {...maple, when: 6}}));
   assert.deepEqual({...servers.recentAddresses()[0]}, {address, name: 'Maple', when: 5});
   servers.clearRecent();
   assert.deepEqual(servers.state.rows, []);
   assert.deepEqual([...servers.recentAddresses()], []);
   assert.equal(data.get('cod2:/site/:recent'), '[]');
-  assert.equal(data.get('cod2:/site/:recentInfo'), '{}');
+  assert.deepEqual(JSON.parse(data.get('cod2:/site/:recentInfo')), {[address]: maple}, 'a favorite keeps its name on Home, without the day');
   assert.equal(data.get('cod2:/site/:favorites'), JSON.stringify([address]));
 });
 

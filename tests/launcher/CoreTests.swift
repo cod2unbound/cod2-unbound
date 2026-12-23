@@ -799,6 +799,7 @@ import Foundation
         let library = try JSONDecoder().decode(LauncherLibrary.self, from: Data(#"{"favorites":["192.0.2.1:28960"],"recent":[],"cache":[]}"#.utf8))
         precondition(library.favorites.count == 1 && library.dispatches.isEmpty)
 
+        try releaseTexts(fixtures: fixtures)
         // Release notes: drafts hidden, Markdown reduced to a sentence, only github.com links kept.
         var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
         let feed = try ReleaseNotes.parse(try Data(contentsOf: fixtures.appendingPathComponent("releases.json")), calendar: utc)
@@ -901,6 +902,7 @@ import Foundation
             precondition(beginning.arguments == plan.arguments)
         }
         precondition((try? GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: "round (1)")) == nil, "a demo name the game can't take was passed")
+        try watchedCopy()
 
         // CD key display: grouped, uppercased, bounded, stamped onto the tag without exposing extra input.
         precondition(KeyFormat.display("ab12-cd34 ef56gh78ij90kl12mn") == "AB12 CD34 EF56 GH78 IJ90")
@@ -939,6 +941,83 @@ import Foundation
         try settingsChecks()  // ship-settings
     }
 
+    /// The one copy the launcher makes of a recording whose name the game can't take. LifecycleFlowCases.cs has the same checks.
+    static func watchedCopy() throws {
+        let files = FileManager.default
+        let home = files.temporaryDirectory.appendingPathComponent(UUID().uuidString), demos = home.appendingPathComponent("main/demos")
+        defer { try? files.removeItem(at: home) }
+        try files.createDirectory(at: demos, withIntermediateDirectories: true)
+        let night = demos.appendingPathComponent("harbor night.dm_1"), place = demos.appendingPathComponent(DemoPlayback.folder)
+        let copy = place.appendingPathComponent("recording.dm_1")
+        try Data("night".utf8).write(to: night)
+        precondition(DemoPlayback.clear(home: home), "nothing to clear is no failure")
+        let playable = try DemoPlayback.prepare(demos.appendingPathComponent("round-1.dm_1"), home: home)
+        precondition(playable == "round-1" && !files.fileExists(atPath: place.path))
+        // Twice: what an earlier one left is replaced, a recording locked in Finder included.
+        for _ in 0..<2 {
+            try files.setAttributes([.immutable: true], ofItemAtPath: night.path)
+            defer { try? files.setAttributes([.immutable: false], ofItemAtPath: night.path) }
+            let name = try DemoPlayback.prepare(night, home: home)
+            precondition(name == DemoPlayback.name && (try? Data(contentsOf: copy)) == Data("night".utf8))
+            _ = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: name)
+        }
+        // A file of someone else's in the launcher's place stays, and so does the folder then.
+        let other = place.appendingPathComponent("my own.dm_1")
+        try Data("own".utf8).write(to: other)
+        precondition(DemoPlayback.clear(home: home) && !files.fileExists(atPath: copy.path) && files.fileExists(atPath: other.path))
+        try files.removeItem(at: other)
+        precondition(DemoPlayback.clear(home: home) && !files.fileExists(atPath: place.path) && files.fileExists(atPath: night.path))
+        // Nothing is written or removed through a link in its place.
+        let elsewhere = home.appendingPathComponent("elsewhere")
+        try files.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try Data("own".utf8).write(to: elsewhere.appendingPathComponent("recording.dm_1"))
+        try files.createSymbolicLink(at: place, withDestinationURL: elsewhere)
+        precondition(!DemoPlayback.clear(home: home) && (try? DemoPlayback.prepare(night, home: home)) == nil)
+        precondition((try? Data(contentsOf: elsewhere.appendingPathComponent("recording.dm_1"))) == Data("own".utf8))
+    }
+
+    /// The published texts of four releases and their entries in CHANGELOG.md, as they are. SettingsCases.cs has the same table.
+    static func releaseTexts(fixtures: URL) throws {
+        let groups = ["A player for your recordings", "Custom maps and mods", "Game files and setups", "Joining and playing", "On Mac", "On Windows", "Getting help"]
+        precondition(ReleaseNotes.otherSystem == "On Windows")
+        let expected: [(version: String, count: Int, groups: [String], first: String)] = [
+            ("0.4.9", 5, [""], "Setup can find a complete game copy in the standard CrossOver and Wine folders"),
+            ("0.5.0", 6, [""], "CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs"),
+            ("0.5.1", 10, [""], "On Windows, the game's resolution list now comes from your display, as in the original game"),
+            ("0.5.2", 12, groups, "Library › Demos opens a recording"),
+        ]
+        let changelog = try String(contentsOf: fixtures.appendingPathComponent("../../../CHANGELOG.md"), encoding: .utf8)
+        for (version, count, groups, first) in expected {
+            let published = try String(contentsOf: fixtures.appendingPathComponent("release-notes/\(version).md"), encoding: .utf8)
+            let entry = try requireValue(changelog.components(separatedBy: "\n## [").first { $0.hasPrefix(version + "]") })
+            for text in [published, entry] {
+                // What a Mac shows, what Windows shows, and everything: the places go to the groups that are left.
+                precondition(ReleaseNotes.items(text) == ReleaseNotes.items(text, leavingOut: "On Windows"))
+                for other in ["On Windows", "On Mac", nil] {
+                    let items = ReleaseNotes.items(text, leavingOut: other)
+                    let seen = items.map(\.tag).reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
+                    precondition(items.count == count && seen == groups.filter { $0 != other } && items.first?.title == first, "\(version) without \(other ?? "nothing"): \(items)")
+                }
+                let items = ReleaseNotes.items(text)
+                precondition(!items.contains { ($0.title + $0.detail).contains("<") || $0.title.contains("**") }, "\(version) shows markup")
+                precondition(!items.contains { $0.title.contains("same signature and revision") || $0.title.hasPrefix("Recordings have no sound") }, "\(version) shows another part")
+            }
+        }
+        // The form that 0.5.2 reads as well: “New”, “Changed” or “Fixed” below “For players”, bold group names below those.
+        let both = ReleaseNotes.items("## For players\n\n### New\n\n**Recordings**\n\n- One.\n\n<picture><img src=\"x\"></picture>\n\n### Fixed\n\n- Two.\n\n## Known limitations\n\n- Three.\n\n## Technical\n\n### Fixed\n\n- Four.")
+        precondition(both == [ReleaseNoteItem(tag: "Recordings", title: "One", detail: ""), ReleaseNoteItem(tag: "Fixed", title: "Two", detail: "")], "\(both)")
+        // Without a part for players: everything before the other parts.
+        let plain = ReleaseNotes.items("## CoD2 Unbound 9\n- One.\n![a picture](x)\n### Hosting\n- Two <b>bold</b>.\n### Technical\n- Three.")
+        precondition(plain == [ReleaseNoteItem(tag: "", title: "One", detail: ""), ReleaseNoteItem(tag: "Hosting", title: "Two <b>bold</b>", detail: "")], "\(plain)")
+        // Only a group with exactly that name is left out, and a text with nothing else shows it.
+        let named = ReleaseNotes.items("## For players\n**On Windows**\n- a\n**On Windows 11**\n- b\n**On windows**\n- c\n- On Windows, d", leavingOut: "On Windows")
+        precondition(named.map(\.title) == ["b", "c", "On Windows, d"], "\(named)")
+        let only = ReleaseNotes.items("## For players\n**On Windows**\n- a\n- b\n## Technical\n- c", leavingOut: "On Windows")
+        precondition(only.map(\.title) == ["a", "b"], "\(only)")
+        // A long group leaves room for the ones after it.
+        let shared = ReleaseNotes.items("## For players\n**A**\n" + String(repeating: "- a\n", count: 9) + "**B**\n- b\n- b\n**C**\n- c", limit: 6)
+        precondition(shared.map(\.tag) == ["A", "A", "A", "B", "B", "C"], "\(shared)")
+    }
     static func requireValue<T>(_ value: T?) throws -> T {
         guard let value else { throw LauncherError(message: "Missing expected value") }
         return value
