@@ -348,7 +348,7 @@ static void Bar_Press(barControl_t control, int byKey)
         bar.keysPanel = !bar.keysPanel;
         break;
     case BAR_LEAVE:
-        Bar_Command("disconnect\n");
+        Bar_Command("demo_leave\n");
         break;
     case BAR_SCORES: /* the last scoreboard the recording holds; the key's own command would ask a server */
         bar.scores = 1;
@@ -365,7 +365,7 @@ static void Bar_EndAnswer(int button)
     if (button == 0)
         Bar_WatchAgain();
     else
-        Bar_Command("disconnect\n");
+        Bar_Command("demo_leave\n");
 }
 
 /* ---- Pointer and keys -------------------------------------------------------------------------------- */

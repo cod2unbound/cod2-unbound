@@ -30,6 +30,7 @@ void CL_DemoControlRemoveCommands(void);
 void CL_DemoControlReset(void);
 void CL_DemoControlStart(void);
 int CL_DemoControlAllowed(void); /* Says why not. */
+void CL_DemoStarted(int withGame); /* from `demo`: whether the game was started with it */
 int CL_DemoControlAdvance(int realtime, int nextSnapshotTime, int frozen);
 float CL_DemoControlAudioRate(void); /* Zero means mute. */
 int CL_DemoControlAudioPaused(void);

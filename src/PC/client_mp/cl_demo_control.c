@@ -16,6 +16,9 @@ extern char *Cmd_Argv(int arg);
 extern void Cmd_AddCommand(const char *name, void (*command)(void));
 extern void Cmd_RemoveCommand(const char *name);
 extern void Com_Printf(const char *fmt, ...);
+extern void Cbuf_AddText(const char *text);
+extern void Dvar_SetStringByName(const char *name, const char *value);
+extern void CL_DemoCompleted(void);
 
 enum { DEMO_TIME_UNITS = 20 };
 
@@ -93,11 +96,34 @@ static void CL_DemoStep_f(void)
         ++cl_demoControl.pendingSteps;
 }
 
+/* Whether `demo` came from the command line of the program, as the launchers give it. */
+static int startedWithGame;
+
+void CL_DemoStarted(int withGame)
+{
+    startedWithGame = withGame;
+}
+
+/* Back to where the recording was started from: out of the game, or its main menu, as when a recording ends by
+ * itself. `disconnect` would put its error box over the menu. */
+static void CL_DemoLeave_f(void)
+{
+    if (!CL_DemoControlAllowed())
+        return;
+    if (startedWithGame) {
+        Cbuf_AddText("quit\n");
+        return;
+    }
+    Dvar_SetStringByName("nextdemo", ""); /* leaving is not the end of the recording */
+    CL_DemoCompleted();
+}
+
 void CL_DemoControlRegisterCommands(void)
 {
     Cmd_AddCommand("demo_pause", CL_DemoPause_f);
     Cmd_AddCommand("demo_speed", CL_DemoSpeed_f);
     Cmd_AddCommand("demo_step", CL_DemoStep_f);
+    Cmd_AddCommand("demo_leave", CL_DemoLeave_f);
     CL_DemoCameraRegisterCommands();
     CL_DemoSeekRegisterCommands();
 }
@@ -107,6 +133,7 @@ void CL_DemoControlRemoveCommands(void)
     Cmd_RemoveCommand("demo_pause");
     Cmd_RemoveCommand("demo_speed");
     Cmd_RemoveCommand("demo_step");
+    Cmd_RemoveCommand("demo_leave");
     CL_DemoCameraRemoveCommands();
     CL_DemoSeekRemoveCommands();
 }
