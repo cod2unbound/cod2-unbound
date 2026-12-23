@@ -688,6 +688,10 @@ void Script_ScriptMenuResponse(displayContextDef_t *dc, itemDef_t *item, const c
     Cbuf_ExecuteText(2, va("cmd mr %i %i %s\n", Dvar_GetInt("sv_serverId"), iIndex, val));
 }
 
+/* Scripts running inside each other. 16 menus can be open, and each can open the next from its script. */
+#define MAX_SCRIPT_DEPTH 32
+static int scriptDepth;
+
 void Item_RunScript(displayContextDef_t *dc, itemDef_t *item, const char *s)
 {
     char script[0x400];
@@ -698,6 +702,13 @@ void Item_RunScript(displayContextDef_t *dc, itemDef_t *item, const char *s)
     memset(script, 0, 0x400);
     if (!item || !s || s[0] == '\0')
         return;
+
+    /* Menus that open each other must come to an end. */
+    if (scriptDepth >= MAX_SCRIPT_DEPTH) {
+        scriptDepth = 0;
+        Com_Error(1, "\x15Too many menus opened");
+    }
+    ++scriptDepth;
 
     I_strncat(script, 0x400, s);
     p = script;
@@ -726,6 +737,9 @@ void Item_RunScript(displayContextDef_t *dc, itemDef_t *item, const char *s)
         UI_RunMenuScript(&p);
     next_command:;
     }
+
+    if (scriptDepth > 0)
+        --scriptDepth;
 }
 
 static inline __attribute__((always_inline)) void Controls_GetConfig_core(void)
@@ -969,6 +983,15 @@ float Item_Slider_ThumbPosition(itemDef_t *item)
     return ((value - minVal) / (maxVal - minVal)) * 84.0f + 5.0f + 1.0f + baseX;
 }
 
+/* Scripts of a menu itself run for an item that is only the menu's. */
+static itemDef_t *Menu_ScriptItem(byte *item, menuDef_t *menu)
+{
+    memset(item, 0, SCRIPT_ITEM_SIZE);
+    ((itemDef_t *)item)->parent = menu;
+    ((itemDef_t *)item)->imageTrack = menu->imageTrack;
+    return (itemDef_t *)item;
+}
+
 qboolean Menu_CheckOnKey(displayContextDef_t *dc, menuDef_t *menu, int key)
 {
     byte *m = (byte *)menu;
@@ -984,8 +1007,7 @@ qboolean Menu_CheckOnKey(displayContextDef_t *dc, menuDef_t *menu, int key)
     ItemKeyHandler *node = menu->onKey;
     while (node && (uintptr_t)node > 0x10000) {
         if (node->key == key) {
-            *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
-            Item_RunScript(dc, (itemDef_t *)tempItem, node->action);
+            Item_RunScript(dc, Menu_ScriptItem(tempItem, menu), node->action);
             return 1;
         }
         node = (ItemKeyHandler *)node->next;
@@ -1011,8 +1033,7 @@ qboolean Menu_CheckOnKey(displayContextDef_t *dc, menuDef_t *menu, int key)
         node = ((itemDef_t *)item)->onKey;
         while (node) {
             if (node->key == key) {
-                *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
-                Item_RunScript(dc, (itemDef_t *)tempItem, node->action);
+                Item_RunScript(dc, Menu_ScriptItem(tempItem, menu), node->action);
                 return 1;
             }
             node = (ItemKeyHandler *)node->next;
@@ -1048,6 +1069,14 @@ menuDef_t *Menu_GetFocused(displayContextDef_t *dc)
     return NULL;
 }
 
+/* How many rows or columns fit. Without a size, or with next to none, all of them do. */
+static int Item_ListBox_Fits(float room, float element)
+{
+    float fits = room / element;
+
+    return fits > -1000000.0f && fits < 1000000.0f ? (int)fits : 1000000;
+}
+
 int Item_ListBox_MaxScroll(itemDef_t *item)
 {
     byte *it = (byte *)item;
@@ -1058,10 +1087,10 @@ int Item_ListBox_MaxScroll(itemDef_t *item)
     int visibleRows;
     if ((((Window *)it)->staticFlags & 0x200000)) {
 
-        visibleRows = (int)((((rectDef_t*)(it))->w) / (((listBoxDef_s*)(listPtr))->elementWidth));
+        visibleRows = Item_ListBox_Fits((((rectDef_t*)(it))->w), (((listBoxDef_s*)(listPtr))->elementWidth));
     } else {
 
-        visibleRows = (int)((((rectDef_t*)(it))->h) / (((listBoxDef_s*)(listPtr))->elementHeight));
+        visibleRows = Item_ListBox_Fits((((rectDef_t*)(it))->h), (((listBoxDef_s*)(listPtr))->elementHeight));
     }
     int maxScroll = count - visibleRows + 1;
     if (maxScroll < 0)
@@ -1195,8 +1224,7 @@ void Menus_Close(displayContextDef_t *dc, menuDef_t *menu)
 #endif
     int flags = menu->window.dynamicFlags[0];
     if ((flags & 4) && (*(void **)&((menuDef_t *)menu)->onClose)) {
-        *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
-        Item_RunScript(dc, (itemDef_t *)tempItem, ((menuDef_t *)menu)->onClose);
+        Item_RunScript(dc, Menu_ScriptItem(tempItem, menu), ((menuDef_t *)menu)->onClose);
         openCount = (((displayContextDef_s*)(d))->openMenuCount);
     }
 
@@ -2401,8 +2429,7 @@ void Menus_Open(displayContextDef_t *dc, menuDef_t *menu)
     (((displayContextDef_s*)(d))->openMenuCount) = idx + 1;
     Window_AddDynamicFlags( (itemDef_t *)((void *)menu), 6);
     if ((*(void **)&((menuDef_t *)m)->onOpen)) {
-        *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
-        Item_RunScript(dc, (itemDef_t *)tempItem, ((menuDef_t *)m)->onOpen);
+        Item_RunScript(dc, Menu_ScriptItem(tempItem, menu), ((menuDef_t *)m)->onOpen);
     }
     if ((*(void **)&((menuDef_t *)m)->soundName))
         UI_PlayLocalSoundAliasByName(((menuDef_t *)m)->soundName);
@@ -2533,6 +2560,10 @@ itemDef_t *Menu_SetNextCursorItem(displayContextDef_t *dc, menuDef_t *menu)
         Menu_SetCursorItem(menu, cursor + 1);
         cursor = (((menuDef_t*)(m))->cursorItem[0]);
         if (cursor >= (((menuDef_t*)(m))->itemCount)) {
+            if (wrapped && oldCursor < 0) { /* no item had the focus and none takes it */
+                Menu_SetCursorItem(menu, oldCursor);
+                return NULL;
+            }
             if (wrapped)
                 return *(itemDef_t **)((char *)&((menuDef_t *)m)->items[oldCursor]);
             Menu_SetCursorItem(menu, 0);
@@ -3775,7 +3806,7 @@ void Script_SetFocus(displayContextDef_t *dc, itemDef_t *item, const char **args
     }
 
     int itemType = (((itemDef_s*)(focusItem))->type);
-    if (itemType <= 0x12 && ((1 << itemType) & 0x70210)) {
+    if ((unsigned int)itemType <= 0x12 && ((1 << itemType) & 0x70210)) {
         editFieldDef_t *editPtr = Item_GetEditFieldDef((itemDef_t *)focusItem);
         if (editPtr)
             editPtr->paintOffset = 0;
@@ -4041,7 +4072,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
     if ((((Window *)it)->staticFlags & 0x200000)) {
 
-        viewmax = (int)((((rectDef_t*)(it))->w) / (((listBoxDef_s*)(listPtr))->elementWidth));
+        viewmax = Item_ListBox_Fits((((rectDef_t*)(it))->w), (((listBoxDef_s*)(listPtr))->elementWidth));
 
 #if defined(COD2_X64)
         if (key == 0x9c || key == 0xb9) {
@@ -4091,7 +4122,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
     } else {
 
-        viewmax = (int)((((rectDef_t*)(it))->h) / (((listBoxDef_s*)(listPtr))->elementHeight));
+        viewmax = Item_ListBox_Fits((((rectDef_t*)(it))->h), (((listBoxDef_s*)(listPtr))->elementHeight));
 
 #if defined(COD2_X64)
         if (key == 0x9a || key == 0xb7 || key == 0xce) {
@@ -4456,7 +4487,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
         return 1;
 
     if (key == 0x7f) {
-        const char *dvarName = item->dvar;
+        const char *dvarName = item->dvar ? item->dvar : "";
 
         for (i = 0; i < 0x38; i++) {
 #if defined(COD2_X64)
@@ -4532,7 +4563,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
         }
     }
 
-    const char *bindName = item->dvar;
+    const char *bindName = item->dvar ? item->dvar : "";
     int bindIdx = -1;
     for (i = 0; i < 0x38; i++) {
 #if defined(COD2_X64)
@@ -4807,7 +4838,10 @@ qboolean Item_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, qbool
                 return 0;
         }
 
-        struct dvar_s *enumDvar = Dvar_FindVar((*(const char **)&((itemDef_t *)it)->typeData.listBox));
+        const char *enumDvarName = (*(const char **)&((itemDef_t *)it)->typeData.listBox);
+        struct dvar_s *enumDvar = enumDvarName ? Dvar_FindVar(enumDvarName) : NULL;
+        if (!enumDvar)
+            return 0;
         int current = 0;
         if (enumDvar->type == 6) {
 
@@ -4830,7 +4864,7 @@ qboolean Item_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, qbool
             }
         }
 
-        struct dvar_s *dv = Dvar_FindVar((*(const char **)&((itemDef_t *)it)->typeData.listBox));
+        struct dvar_s *dv = enumDvar;
         int totalCount;
         if (dv->type == 6)
 #if defined(COD2_X64)
@@ -4895,7 +4929,7 @@ void Item_ListBox_MouseEnter(itemDef_t *item, float x, float y)
             CalcScreenPlacement(&rx, &ry, &rw, &rh, horzAlign, vertAlign);
             if (cx < rx || cx > rx + rw || cy < ry || cy > ry + rh)
                 return;
-            int cursorPos = (int)((x - itemX) / (((listBoxDef_s*)(listPtr))->elementWidth)) + *(int *)listPtr;
+            int cursorPos = Item_ListBox_Fits(x - itemX, (((listBoxDef_s*)(listPtr))->elementWidth)) + *(int *)listPtr;
             ListBox_SetCursorPos((itemDef_t *)listPtr, cursorPos);
             if ((((listBoxDef_s*)(listPtr))->cursorPos[0]) >= (((listBoxDef_s*)(listPtr))->endPos[0]))
                 ListBox_SetCursorPos((itemDef_t *)listPtr, (((listBoxDef_s*)(listPtr))->endPos[0]));
@@ -4914,7 +4948,7 @@ void Item_ListBox_MouseEnter(itemDef_t *item, float x, float y)
         CalcScreenPlacement(&rx, &ry, &rw, &rh, horzAlign, vertAlign);
         if (cx < rx || cx > rx + rw || cy < ry || cy > ry + rh)
             return;
-        int cursorPos = (int)((y - 2.0f - itemY) / (((listBoxDef_s*)(listPtr))->elementHeight)) + *(int *)listPtr;
+        int cursorPos = Item_ListBox_Fits(y - 2.0f - itemY, (((listBoxDef_s*)(listPtr))->elementHeight)) + *(int *)listPtr;
         ListBox_SetCursorPos((itemDef_t *)listPtr, cursorPos);
         if ((((listBoxDef_s*)(listPtr))->cursorPos[0]) > (((listBoxDef_s*)(listPtr))->endPos[0]))
             ListBox_SetCursorPos((itemDef_t *)listPtr, (((listBoxDef_s*)(listPtr))->endPos[0]));
@@ -5131,10 +5165,16 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
         len++;
 
     int maxChars = editPtr->maxChars;
-    if (maxChars && len > maxChars) {
+    if (maxChars > 0 && len > maxChars) {
         buff[maxChars] = '\0';
         len = maxChars;
     }
+
+    /* The value can have become shorter since the cursor was set. */
+    if (item->cursorPos[0] > len)
+        Item_SetCursorPos(item, len);
+    else if (item->cursorPos[0] < 0)
+        Item_SetCursorPos(item, 0);
 
     if (key & 0x400) {
         key &= ~0x400;
@@ -5467,8 +5507,7 @@ resume_menu:
     if (key == 0x1b) {
         if (!g_waitingForKey && (*(void **)&((menuDef_t *)m)->onESC)) {
             byte tempItem[SCRIPT_ITEM_SIZE];
-            *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
-            Item_RunScript(dc, (itemDef_t *)tempItem, ((menuDef_t *)m)->onESC);
+            Item_RunScript(dc, Menu_ScriptItem(tempItem, menu), ((menuDef_t *)m)->onESC);
         }
         return;
     }
@@ -5531,7 +5570,7 @@ resume_menu:
             if (icx < irx || icx > irx + irw || icy < iry || icy > iry + irh)
                 return;
 
-            if (itemType <= 0x12 && ((1 << itemType) & 0x70210)) {
+            if ((unsigned int)itemType <= 0x12 && ((1 << itemType) & 0x70210)) {
                 editFieldDef_t *ep = Item_GetEditFieldDef((itemDef_t *)focusedItem);
                 if (ep)
                     ep->paintOffset = 0;
@@ -5553,7 +5592,7 @@ resume_menu:
             return;
 
         int ftype = ((itemDef_s *)focusedItem)->type;
-        if (ftype <= 0x12 && ((1 << ftype) & 0x70210)) {
+        if ((unsigned int)ftype <= 0x12 && ((1 << ftype) & 0x70210)) {
             Item_SetCursorPos((itemDef_t *)focusedItem, 0);
             g_editingField = 1;
             g_editItem = (itemDef_t *)focusedItem;
@@ -6049,6 +6088,7 @@ void Menu_PaintAll(displayContextDef_t *dc)
     byte *d = (byte *)dc;
     int i, j;
 
+    scriptDepth = 0; /* an error leaves the scripts it ends in the middle */
     (((displayContextDef_s*)(d))->blurRadiusOut) = 0.0f;
 
     if (captureFunc)
@@ -6123,8 +6163,7 @@ void Menus_HandleOOBClick(displayContextDef_t *dc, menuDef_t *menu, int key, qbo
 
             if (((*(byte *)&((menuDef_t *)m)->window.dynamicFlags[0]) & 4) && (*(void **)&((menuDef_t *)m)->onClose)) {
                 byte tempItem[SCRIPT_ITEM_SIZE];
-                *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
-                Item_RunScript(dc, (itemDef_t *)tempItem, ((menuDef_t *)m)->onClose);
+                Item_RunScript(dc, Menu_ScriptItem(tempItem, menu), ((menuDef_t *)m)->onClose);
             }
             Window_RemoveDynamicFlags( (itemDef_t *)((void *)menu), 6);
         }

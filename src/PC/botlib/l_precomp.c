@@ -74,6 +74,11 @@ int PC_DollarDirective_evalfloat(source_t *source);
 int PC_DollarDirective_evalint(source_t *source);
 void StripDoubleQuotes(char *string);
 
+/* Tokens that defines have put into the file being read, which must come to an end.
+   The largest stock menu uses about 2,000. */
+#define MAX_EXPANDED_TOKENS 200000
+static int expandedTokens;
+
 static token_t *PC_AllocTokenCopy(const token_t *token)
 {
     token_t *copy = (token_t *)GetMemory(sizeof(*copy));
@@ -320,6 +325,7 @@ static void PC_AppendTokenListCopy(token_t **firsttoken, token_t **lasttoken, to
 
     for (token = tokens; token; token = token->next) {
         PC_AppendTokenCopy(firsttoken, lasttoken, token);
+        ++expandedTokens;
     }
 }
 
@@ -1987,6 +1993,15 @@ int PC_ExpandDefine(source_t *source, token_t *deftoken, define_t *define, token
     for (token = define->tokens; token; token = token->next) {
         int parmnum = -1;
 
+        if (++expandedTokens > MAX_EXPANDED_TOKENS) {
+            SourceError(source, "too much text from defines, at %s", define->name);
+            PC_FreeTokenList(first);
+            for (i = 0; i < define->numparms; ++i) {
+                PC_FreeTokenList(parms[i]);
+            }
+            return 0;
+        }
+
         if (token->type == 4) {
             parmnum = PC_FindDefineParmIndex(define, token->string);
         }
@@ -2066,6 +2081,15 @@ int PC_ExpandDefine(source_t *source, token_t *deftoken, define_t *define, token
 
     for (token = define->tokens; token; token = token->next) {
         int parmnum = -1;
+
+        if (++expandedTokens > MAX_EXPANDED_TOKENS) {
+            SourceError(source, "too much text from defines, at %s", define->name);
+            PC_FreeTokenList(first);
+            for (i = 0; i < define->numparms; ++i) {
+                PC_FreeTokenList(parms[i]);
+            }
+            return 0;
+        }
 
         if (token->type == 4) {
             parmnum = PC_FindDefineParmIndex(define, token->string);
@@ -2435,13 +2459,12 @@ int PC_Directive_undef(source_t *source)
 }
 #endif
 
-int PC_ReadToken(source_t *source, token_t *token)
+/* The next token after directives and defines. A string comes as it is, also in text that is skipped. */
+static int PC_ReadExpandedToken(source_t *source, token_t *token)
 {
-    token_t newtoken;
     define_t *define;
     token_t *firsttoken;
     token_t *lasttoken;
-    size_t len;
 
     for (;;) {
         if (!PC_ReadSourceToken(source, token)) {
@@ -2463,23 +2486,7 @@ int PC_ReadToken(source_t *source, token_t *token)
                 continue;
             }
         } else if (token->type == 1) {
-            if (PC_ReadToken(source, &newtoken)) {
-                if (newtoken.type == 1) {
-                    len = strlen(token->string);
-                    if (len > 0) {
-                        token->string[len - 1] = '\0';
-                    }
-
-                    if (strlen(token->string) + strlen(newtoken.string + 1) >= sizeof(token->string)) {
-                        SourceError(source, "string longer than MAX_TOKEN %d\n", (int)sizeof(token->string));
-                        return 0;
-                    }
-
-                    strcat(token->string, newtoken.string + 1);
-                } else {
-                    PC_UnreadSourceToken(source, &newtoken);
-                }
-            }
+            return 1;
         }
 
         if (source->skip) {
@@ -2505,9 +2512,66 @@ int PC_ReadToken(source_t *source, token_t *token)
             }
         }
 
-        memcpy(&source->token, token, sizeof(*token));
         return 1;
     }
+}
+
+int PC_ReadToken(source_t *source, token_t *token)
+{
+    token_t *strings;
+    token_t *string;
+    size_t len;
+    int found;
+
+    /* A string takes in the one after it. All that follow each other wait in this list,
+       the last one first, until something else is read. */
+    strings = NULL;
+
+read_on:
+    while ((found = PC_ReadExpandedToken(source, token)) && token->type == 1) {
+        string = PC_AllocTokenCopy(token);
+        string->next = strings;
+        strings = string;
+    }
+
+    while (strings) {
+        string = strings;
+        strings = string->next;
+
+        if (found && token->type == 1) {
+            len = strlen(string->string);
+            if (len > 0) {
+                string->string[len - 1] = '\0';
+            }
+
+            if (strlen(string->string) + strlen(token->string + 1) >= sizeof(string->string)) {
+                SourceError(source, "string longer than MAX_TOKEN %d\n", (int)sizeof(string->string));
+                found = 0;
+            } else {
+                strcat(string->string, token->string + 1);
+            }
+        } else {
+            if (found) {
+                PC_UnreadSourceToken(source, token);
+            }
+            found = 1;
+        }
+
+        memcpy(token, string, sizeof(*token));
+        FreeMemory(string);
+        --numtokens;
+
+        if (found && source->skip) {
+            goto read_on;
+        }
+    }
+
+    if (!found) {
+        return 0;
+    }
+
+    memcpy(&source->token, token, sizeof(*token));
+    return 1;
 }
 
 #if defined(COD2_X64)
@@ -2818,6 +2882,7 @@ int PC_LoadSourceHandle(const char *filename)
                 return 0;
             }
 
+            expandedTokens = 0;
             sourceFiles[i] = source;
             return i;
         }

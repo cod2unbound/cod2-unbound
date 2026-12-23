@@ -715,7 +715,7 @@
   },
   {
     "file": "src/PC/botlib/l_precomp.c",
-    "text": "if (strlen(token->string) + strlen(newtoken.string + 1) >= sizeof(token->string)) {",
+    "text": "if (strlen(string->string) + strlen(token->string + 1) >= sizeof(string->string)) {",
     "count": 1,
     "classification": "safe",
     "reason": "Character token/asctime buffers; +1 removes a quote and +4/+11/+20 select documented textual date/time slices. No native object layout or pointer slots."
@@ -736,7 +736,7 @@
   },
   {
     "file": "src/PC/botlib/l_precomp.c",
-    "text": "strcat(token->string, newtoken.string + 1);",
+    "text": "strcat(string->string, token->string + 1);",
     "count": 1,
     "classification": "safe",
     "reason": "Character token/asctime buffers; +1 removes a quote and +4/+11/+20 select documented textual date/time slices. No native object layout or pointer slots."

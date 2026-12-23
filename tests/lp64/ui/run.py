@@ -54,3 +54,7 @@ subprocess.run(["python3", str(ROOT / "tests/lp64/ui/favorites.py"), "--build", 
 subprocess.run(["python3", str(ROOT / "tests/lp64/ui/join_gametype.py"), "--build", str(a.build)] + (["--baseline", a.baseline] if a.baseline else []), check=True)
 
 subprocess.run(["python3", str(ROOT / "tests/lp64/ui/input_routes.py"), "--build", str(a.build)] + (["--baseline", a.baseline] if a.baseline else []), check=True)
+
+# Needs no build, so it takes only the edition from this one.
+if not a.baseline:
+    subprocess.run(["sh", str(ROOT / "tests/lp64/ui/run_menufiles.sh"), "codx" if "-DCOD2_CODX=1" in flags else "original"], check=True)

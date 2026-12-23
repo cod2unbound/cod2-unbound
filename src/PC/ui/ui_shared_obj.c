@@ -659,6 +659,16 @@ qboolean Item_Parse_maxCharsGotoNext(const char (*item)[4], int handle)
     return 1;
 }
 
+/* An item that got another type before it became a list has data of the other kind, with less room. */
+static multiDef_t *Item_MakeMultiDef(itemDef_t *item)
+{
+    if (item->dataType != 12) {
+        item->typeData.multi = (multiDef_t *)(UI_Alloc(sizeof(multiDef_t), 4));
+        item->dataType = 12;
+    }
+    return item->typeData.multi;
+}
+
 qboolean ItemParse_dvarStrList(const char (*item)[4], int handle)
 {
     itemDef_t *itemDef = (itemDef_t *)item;
@@ -670,7 +680,7 @@ qboolean ItemParse_dvarStrList(const char (*item)[4], int handle)
     if (!itemDef->typeData.data || itemDef->type != 12)
         return 0;
 
-    multiPtr = Item_GetMultiDef(itemDef);
+    multiPtr = Item_MakeMultiDef(itemDef);
     multiPtr->count = 0;
     multiPtr->strDef = 1;
 
@@ -869,6 +879,11 @@ qboolean ItemParse_textfile(const char (*item)[4], int handle)
     len = FS_FOpenFileByMode(token.string, &f, FS_READ);
     text = NULL;
     if (f) {
+        if (len >= (int)sizeof(menuBuf1)) {
+            PC_SourceError(handle, "text file %s is too long, only the first %i characters are used",
+                           token.string, (int)sizeof(menuBuf1) - 1);
+            len = (int)sizeof(menuBuf1) - 1;
+        }
         FS_Read(menuBuf1, len, f);
         menuBuf1[len] = '\0';
         FS_FCloseFile(f);
@@ -955,12 +970,15 @@ static Bool __attribute_regparm__(2) Menu_New(int handle, int imageTrack)
 
     Menu_PostParse(menu);
 
-    if (menuList->menuCount > 0x7f)
+    if (menuList->menuCount > 0x7f) {
+        /* The error leaves this function, and only 64 files can be open at a time. */
+        PC_FreeSourceHandle(handle);
 #if defined(COD2_X64)
         Com_Error(ERR_DROP, "\025Menu_New: \024EXE_ERR_OUT_OF_MEMORY");
 #else
         Com_Error(ERR_DROP, "too many menus");
 #endif
+    }
 
     menuList->menus[menuList->menuCount] = menu;
     menuList->menuCount += 1;
@@ -1456,7 +1474,7 @@ qboolean ItemParse_dvarFloatList(const char (*item)[4], int handle)
     if (!itemDef->typeData.data || itemDef->type != 12)
         return 0;
 
-    multiPtr = Item_GetMultiDef(itemDef);
+    multiPtr = Item_MakeMultiDef(itemDef);
     multiPtr->count = 0;
     multiPtr->strDef = 0;
 
