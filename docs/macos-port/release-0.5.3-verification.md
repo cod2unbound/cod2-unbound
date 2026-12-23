@@ -81,6 +81,13 @@ OK.
 you change its port or admin password while it runs.** A test of the
 launcher's code. It was not seen in the window.
 
+**The check before you join judges your loadout for CoD2x servers with zPAM
+4.08.** The launcher's code asked seven dedicated servers on the same Mac. The
+three that named zPAM 4.08 got no answer before and one now; the others are
+judged as before, and a CoD2x server that doesn't say whether competitive rules
+apply still gets none. The servers only carried zPAM's name or version, the mod
+itself was not loaded. It was not seen in the window.
+
 **The launcher always returns to the recording's page after you watch it.** A
 recording was played in the real game and both quit and ended by force; the
 page was back each time. A test covers 400 orders in which the game can end.
@@ -115,6 +122,6 @@ virtual machine, with windows and silent.
 
 ## Technical
 
-- **Core tests.** The Windows launcher's 1,570 tests passed on the Mac at this
+- **Core tests.** The Windows launcher's 1,573 tests passed on the Mac at this
   version; 1,568 passed in the virtual machine on the last build there.
 - **Mac and Windows packages are built from the same release commit.**
