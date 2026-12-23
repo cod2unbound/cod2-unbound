@@ -10,4 +10,3 @@
         if (rawMsec < 0) com_lastFrameTime = com_frameTime;
         return;
     }
-    MatchSummary_Frame(rawMsec, cap > 0 && cap < 1000 ? 1000 / cap : 1, cap);
