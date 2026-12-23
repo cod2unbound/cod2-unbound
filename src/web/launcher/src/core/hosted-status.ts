@@ -1,13 +1,16 @@
+import { latin1Bytes } from "./bytes.ts"
 import type { HostedServer } from "./hosted-server.ts"
 import { gameTypeTitle, stockMap } from "./hosted-server.ts"
-import { safeValue, serverGameType } from "./hosting-config.ts"
+import { serverGameType } from "./hosting-config.ts"
 import { mapName } from "./maps.ts"
 import { firstCharacters, withoutColors } from "./text.ts"
 
 // What a running server answers about its match and its players.
 
 export interface HostedPlayer {
+  /** The player's line in the answer, not the number the game knows them by. */
   readonly id: number
+  /** The game's own bytes, one character each. */
   readonly name: string
   readonly score: number
   readonly ping: number
@@ -37,7 +40,8 @@ export function parseHostedStatus(response: string): HostedStatus | null {
   for (const [id, row] of rows.entries()) {
     const [, scoreText, pingText, name] = /^ *([^ ]+) +([^ ]+) +(.+)$/.exec(row) ?? []
     const [score, ping] = [whole(scoreText), whole(pingText)]
-    if (name !== undefined && score !== null && ping !== null) players.push({ id, name: name.replaceAll(/^"+|"+$/g, ""), score, ping })
+    // Only the quotes that the server puts around it: a name may have some of its own.
+    if (name !== undefined && score !== null && ping !== null) players.push({ id, name: name.replace(/^"/, "").replace(/"$/, ""), score, ping })
   }
   const match = withoutColors(fields.get("_match_info") ?? fields.get("_match_round") ?? "").replaceAll(/[\u0000-\u001f\u007f]/g, "").trim()
   return {
@@ -46,6 +50,16 @@ export function parseHostedStatus(response: string): HostedStatus | null {
     maxPlayers: whole(fields.get("sv_maxclients")) ?? 0,
     players,
     matchInfo: firstCharacters(match, 60) || null,
+  }
+}
+
+/** A player's name to show, without color codes. Some games send it as UTF-8. */
+export function playerName(player: HostedPlayer): string {
+  const bytes = latin1Bytes(player.name)
+  try {
+    return withoutColors(bytes === null ? player.name : new TextDecoder("utf-8", { fatal: true }).decode(bytes))
+  } catch {
+    return withoutColors(player.name)
   }
 }
 
@@ -66,14 +80,4 @@ export function hostedOverview(server: HostedServer, status: HostedStatus | null
     gameType: status?.matchInfo ? `${type} · ${status.matchInfo}` : type,
     full: status !== null && status.players.length >= limit,
   }
-}
-
-/** The command that removes a player, or null when the name could mean another player or isn't safe to send. The game
- *  finds players by name only, and they choose their own names. */
-export function kickCommand(roster: readonly HostedPlayer[], player: HostedPlayer): string | null {
-  const plain = withoutColors(player.name)
-  const same = (name: string): boolean => name.toLowerCase() === plain.toLowerCase()
-  if (!/^[ -~]+$/.test(plain) || safeValue(plain, 32) !== plain) return null
-  if (!roster.some(row => row.id === player.id && row.name === player.name)) return null
-  return roster.filter(row => same(row.name) || same(withoutColors(row.name))).length === 1 ? `kick "${plain}"` : null
 }

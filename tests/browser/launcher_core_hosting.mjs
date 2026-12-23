@@ -6,7 +6,7 @@ const {newHostedServer, randomPassword, readHostedServers, writeHostedServers} =
 const content = await core('hosted-content');
 const files = await core('hosting-files');
 const config = await core('hosting-config');
-const {hostedOverview, kickCommand, parseHostedStatus} = await core('hosted-status');
+const {hostedOverview, parseHostedStatus, playerName} = await core('hosted-status');
 const {newestZpam} = await core('zpam-release');
 const {downloadsSummary, serverDownloads} = await core('server-downloads');
 
@@ -108,12 +108,10 @@ check('A server follows its files when they come and go', () => {
   assert.throws(() => readHostedServers(text('[{"id":"one"}]')), SyntaxError);
   assert.deepEqual(files.readHostedContent(text('{"version":1,"files":[{"kind":"mod","name":"../x","copied":[],"archives":[]}]}')), []);
 });
-check('The running server says what it shows, and only a player with a name of their own can be removed', () => {
-  const status = parseHostedStatus('statusResponse\n\\mapname\\mp_toujane_fix\\g_gametype\\sd\\sv_maxclients\\2\\_match_info\\Round 1\n0 12 "^2Rifle"\n0 15 "Scout; quit"\n');
+check('The running server says what it shows', () => {
+  const status = parseHostedStatus('statusResponse\n\\mapname\\mp_toujane_fix\\g_gametype\\sd\\sv_maxclients\\2\\_match_info\\Round 1\n0 12 "^2Rifle"\n0 15 ""Zo\u00c3\u00ab""\n');
   assert.deepEqual(hostedOverview(newHostedServer(), status), {playerCount: '2 / 2', map: 'Toujane', gameType: 'Search & Destroy · Round 1', full: true});
   assert.equal(hostedOverview(newHostedServer(), null).playerCount, '— / 12');
-  assert.equal(kickCommand(status.players, status.players[0]), 'kick "Rifle"');
-  assert.equal(kickCommand(status.players, status.players[1]), null);
-  assert.equal(kickCommand([...status.players, {id: 2, name: '^3rifle', score: 0, ping: 1}], status.players[0]), null);
+  assert.deepEqual(status.players.map(playerName), ['Rifle', '"Zoë"']);
   assert.equal(mapName(`mp_${mapKey('MP_old_mill')}`), 'Old Mill');
 });
