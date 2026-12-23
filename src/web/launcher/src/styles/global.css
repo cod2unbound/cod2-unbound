@@ -120,6 +120,7 @@
   --text-empty: 1.625rem;
   --text-notice: 1.75rem;
   --text-page: 1.875rem;
+  --text-host: 2.125rem;
   --text-display: 2.5rem;
   --text-splash: 3.125rem;
   --font-weight-panel: 650;
@@ -157,6 +158,10 @@
   --color-sheet-action: color-mix(in srgb, var(--prominent-top) 50%, var(--prominent-bottom));
   --color-start-scrim: color-mix(in srgb, var(--scrim) 80%, transparent);
   --color-link-panel: color-mix(in srgb, var(--panel) 88%, transparent);
+  /* The number, tag and remove button on a map's picture: the same dark in both themes. */
+  --color-art-tag: rgb(13 15 12 / 0.72);
+  --color-art-tag-edge: rgb(255 255 255 / 0.16);
+  --color-art-tag-text: #f3ecdc;
   --grid-template-columns-home: 1.5fr 1fr;
   --grid-template-columns-review: 6.75rem minmax(0, 1fr) 4rem 4.5rem 5.125rem;
 }

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "reac
 import type { Launcher } from "@/app-state"
 import { ConfirmProvider } from "@/components/confirm"
 import { Home, type RecentRow } from "@/components/home"
+import { HostingPage } from "@/components/hosting"
 import { PhoneNotice } from "@/components/phone"
 import { Servers } from "@/components/servers"
 import { SettingsDialog } from "@/components/settings"
@@ -71,6 +72,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const light = useLight()
   const page = useStore(launcher.page)
   const servers = useStore(launcher.servers)
+  const hosting = useStore(launcher.hosting)
   const setup = useStore(launcher.setup)
   const preferences = useStore(launcher.settings, () => launcher.settings.preferences)
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
@@ -109,7 +111,8 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
     setStopped(false)
     try { sessionStorage.removeItem(GameLaunch.scope + "stopped") } catch { /* Nothing to forget. */ }
   }
-  const onServers = !!servers.page && !start
+  const onHosting = hosting.open && !start
+  const onServers = (!!servers.page || onHosting) && !start
   const current = page.settingsOpen ? "settings" : onServers ? "servers" : "home"
   const top = (
     <TopBar
@@ -125,13 +128,15 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       {onServers ? (
         // Setup can open over Servers too, when a join link is the first visit: nothing behind it takes focus.
         <div
-          className={`relative flex h-screen flex-col overflow-hidden ${servers.rows.length && !servers.invite ? "min-h-120" : "min-h-150"}`}
+          className={`relative flex h-screen flex-col overflow-hidden ${!onHosting && servers.rows.length && !servers.invite ? "min-h-120" : "min-h-150"}`}
           inert={!!cardState || setup.open}
         >
           <Contours />
           {top}
           <div className="min-h-0 flex-1">
-            <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} />
+            {onHosting
+              ? <HostingPage hosting={launcher.hosting} />
+              : <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} />}
           </div>
         </div>
       ) : (

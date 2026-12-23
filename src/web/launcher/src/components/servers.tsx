@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
 import { Empty, GameName, Scene, Status } from "@/components/parts"
+import { ServerScopes } from "@/components/server-scopes"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -30,7 +31,7 @@ import { configReady } from "@/lib/profile-config"
 import type { LauncherSettings } from "@/lib/settings"
 import { useStore } from "@/lib/use-store"
 
-const glassButton =
+export const glassButton =
   "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-control font-semibold whitespace-nowrap text-foreground outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 [&_svg]:size-3.75"
 
 /* The server list in a tab: the lists, search, filters and the toolbar, the rows, and the selected server's details.
@@ -89,11 +90,6 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
   const never = !link && state.showFirst && !state.refreshing && !state.rows.length && state.status !== "No relay configured. You can still launch the game from Home."
   const tab = state.page
   const filtered = !!(state.mode || state.version || state.ping || state.open || state.active || state.public)
-  const scopes = [
-    { id: "servers", label: "All" },
-    { id: "favorites", label: "Favorites" },
-    { id: "recent", label: "Recent" },
-  ]
   // The board's line is "7 servers · 2 min ago". Other states keep the list's own words.
   const count = state.count === "1" ? "1 server" : `${state.count || 0} servers`
   const statusLine = linkLocked
@@ -112,19 +108,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
   return (
     <div className="relative flex h-full flex-col">
       <div className="z-5 flex h-14.5 shrink-0 items-start gap-3 ps-8 pe-6 max-lg:gap-2 max-lg:px-4">
-        <nav aria-label="Which servers" className="glass flex h-11 items-center gap-0.5 rounded-capsule px-1">
-          {scopes.map(scope => (
-            <a
-              key={scope.id}
-              ref={tab === scope.id ? scopeRef : undefined}
-              href={"#" + scope.id}
-              aria-current={tab === scope.id ? "page" : undefined}
-              className="flex h-9 items-center rounded-capsule px-4.5 text-control max-lg:px-3 font-semibold text-muted-foreground no-underline outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=page]:bg-button-hover aria-[current=page]:text-heading aria-[current=page]:shadow-highlight"
-            >
-              {scope.label}
-            </a>
-          ))}
-        </nav>
+        <ServerScopes current={tab} currentRef={scopeRef} />
         <label className="glass flex h-11 max-w-70 min-w-40 basis-70 max-lg:min-w-32 items-center gap-2 rounded-capsule px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-ring/75">
           <SearchIcon aria-hidden className="size-3.75" />
           <input

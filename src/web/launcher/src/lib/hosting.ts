@@ -2,7 +2,7 @@
  * password; those are encrypted, by server (HostedPasswords). Every change reads the stored list first, so two tabs
  * can edit different servers. Nothing is contacted here. */
 import type {GameEdition} from '../core/game-settings.ts';
-import {missingModMessage} from '../core/hosted-content.ts';
+import {missingModMessage, serverGameTypes} from '../core/hosted-content.ts';
 import type {HostedContent} from '../core/hosted-content.ts';
 import {gameTypes, matchModes, newHostedServer, randomPassword} from '../core/hosted-server.ts';
 import type {HostedServer} from '../core/hosted-server.ts';
@@ -12,6 +12,8 @@ import {pageEnv} from './env.ts';
 
 /** The games a browser can host for others. CoD2x joins when its host checks who joins, as the relay requires. */
 export const hostEngines: readonly GameEdition[] = ['original'];
+/** How a server starts: in the player's game, so Start opens it. When a server runs beside the game, this is what changes. */
+export const hostStart = {label: 'Start and Play', hint: 'The game opens here, with you as the first player.'};
 export const playerCounts = [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32];
 export const nameLength = 64;
 export const passwordLength = 32;
@@ -286,6 +288,31 @@ export class Hosting {
   finishName(id: string) {
     const server = this.current();
     if (server?.id === id && !safeValue(server.name)) this.update(id, {name: this.freeName('My Server')});
+  }
+
+  /* The rotation of the server in front. It always keeps one map. */
+  addMap(map: string) {
+    const server = this.current();
+    if (server && isMapName(map) && !server.maps.includes(map)) this.update(server.id, {maps: [...server.maps, map]});
+  }
+  removeMap(map: string) {
+    const server = this.current();
+    if (server && server.maps.length > 1) this.update(server.id, {maps: server.maps.filter(other => other !== map)});
+  }
+  /** Put a map in another map's place. Gives its new place, or null when nothing moved. */
+  moveMap(map: string, place: number) {
+    const server = this.current(), from = server?.maps.indexOf(map) ?? -1;
+    if (!server || from < 0 || place === from || place < 0 || place >= server.maps.length) return null;
+    const maps = server.maps.toSpliced(from, 1).toSpliced(place, 0, map);
+    this.update(server.id, {maps});
+    return place;
+  }
+  /** The mod the server starts with. A game type that only the old one had goes back to the first. */
+  chooseMod(mod: string) {
+    const server = this.current();
+    if (!server) return;
+    const types = serverGameTypes({...server, mod}, this.content(server.id));
+    this.update(server.id, {mod, ...(types.some(type => type.id === server.gameType) ? {} : {gameType: gameTypes[0]!.id})});
   }
 
   private add({joinPassword, adminPassword, ...server}: HostedServer, patch: Partial<HostingState> = {}) {

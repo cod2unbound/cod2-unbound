@@ -11,13 +11,15 @@ const settle = async () => { for (let turn = 0; turn < 5; turn++) await new Prom
 /* One browser: its plain storage and its encrypted store, for as many tabs as a test opens. */
 function browser({plain = new Map(), kept = new Map()} = {}) {
   const calls = {load: 0, save: 0}, broken = {plain: false, save: false, load: false, forget: false};
+  // A test can hold the store up, and let one call after the other through.
+  const held = {save: null, load: null}, wait = kind => held[kind] && new Promise(done => held[kind].push(done));
   const localStorage = {
     getItem: name => plain.get(name) ?? null,
     setItem(name, value) { if (broken.plain) throw Error('full'); plain.set(name, value); },
   };
   class HostedPasswords {
-    async load(id) { calls.load++; if (broken.load) throw Error('blocked'); return structuredClone(kept.get(id) ?? null); }
-    async save(id, value) { calls.save++; if (broken.save) throw Error('blocked'); kept.set(id, structuredClone(value)); }
+    async load(id) { calls.load++; await wait('load'); if (broken.load) throw Error('blocked'); return structuredClone(kept.get(id) ?? null); }
+    async save(id, value) { calls.save++; await wait('save'); if (broken.save) throw Error('blocked'); kept.set(id, structuredClone(value)); }
     async forget(id) { if (broken.forget) throw Error('blocked'); kept.delete(id); }
   }
   const tab = (options = {}) => {
@@ -28,7 +30,7 @@ function browser({plain = new Map(), kept = new Map()} = {}) {
     });
     return {hosting, notices, location};
   };
-  return {plain, kept, calls, broken, tab, list: () => JSON.parse(plain.get(key) ?? '[]')};
+  return {plain, kept, calls, broken, held, tab, list: () => JSON.parse(plain.get(key) ?? '[]')};
 }
 /* A saved server, with its passwords kept. */
 async function saved(where, patch = {}, options) {
@@ -103,6 +105,50 @@ test('fast typing keeps the last password', async () => {
   assert.equal(hosting.state.servers[0].joinPassword, 'maple');
 });
 
+test('typing while a save is under way ends with the last password, and Delete waits for the save', async () => {
+  const where = browser(), {hosting, id} = await saved(where);
+  where.held.save = [];
+  hosting.update(id, {joinPassword: 'first'});
+  await settle();
+  hosting.update(id, {joinPassword: ''});
+  where.held.save.shift()();
+  await settle();
+  // The first save alone must not mark the server as locked, or its save as the latest.
+  assert.equal(where.list()[0].locked, false);
+  where.held.save.shift()();
+  await settle();
+  assert.equal(where.kept.get(id).join, '');
+  hosting.update(id, {joinPassword: secret});
+  await settle();
+  const removed = hosting.remove(id);
+  await settle();
+  where.held.save.shift()();
+  await removed;
+  assert.equal(where.kept.has(id), false);
+});
+
+test('a password typed here is not undone by one read late', async () => {
+  const where = browser(), {hosting, id} = await saved(where, {joinPassword: 'before'});
+  const other = where.tab().hosting;
+  other.navigate();
+  await settle();
+  where.held.load = [];
+  // The other tab saves; this one hears of it, starts to read, and has something typed that isn't saved yet.
+  where.held.save = [];
+  hosting.update(id, {joinPassword: secret});
+  await settle();
+  where.kept.set(id, {join: 'theirs', admin: ''});
+  where.plain.set(key, JSON.stringify([{...where.list()[0], saved: 5}]));
+  hosting.reload(key);
+  await settle();
+  where.held.load.shift()();
+  await settle();
+  assert.equal(hosting.state.servers[0].joinPassword, secret);
+  where.held.save.shift()();
+  await settle();
+  assert.equal(where.kept.get(id).join, secret);
+});
+
 test('a server that lost its password can’t start until it has one or is opened on purpose', async () => {
   const where = browser(), started = [];
   await saved(where, {joinPassword: secret});
@@ -116,6 +162,10 @@ test('a server that lost its password can’t start until it has one or is opene
   assert.equal(started.length, 0);
   const copy = hosting.duplicate(server.id);
   assert.equal(hosting.blocker(hosting.state.servers.find(one => one.id === copy)), 'lost');
+  const later = where.tab().hosting;
+  later.navigate();
+  await settle();
+  assert.deepEqual(later.state.servers.map(one => later.blocker(one)), ['lost', 'lost']);
   hosting.select(server.id);
   hosting.update(server.id, {joinPassword: ''});
   await settle();
@@ -160,6 +210,7 @@ test('Start on a new server saves it and hands it over with its passwords', asyn
   assert.equal(started.length, 1);
   assert.equal(started[0].joinPassword, secret);
   assert.equal(started[0].name, 'My Server');
+  assert.deepEqual(Object.keys(started[0]).filter(field => field === 'locked' || field === 'saved'), []);
   assert.equal(started[0].adminPassword.length, 16);
   assert.equal(hosting.state.draft, null);
   assert.equal(hosting.state.selection, started[0].id);
@@ -188,6 +239,37 @@ test('what keeps a server from starting', async () => {
   assert.equal(hosting.blocker(hosting.current()), 'second');
   hosting.state.phases[id] = {at: 'elsewhere'};
   assert.equal(hosting.blocker(hosting.state.servers[0]), 'elsewhere');
+});
+
+test('the rotation keeps its order, holds a map once and is never empty', async () => {
+  const where = browser(), {hosting, id} = await saved(where), rotation = () => where.list()[0].maps.map(map => map.slice(3)).join(' ');
+  hosting.select(id);
+  hosting.addMap('mp_rhine');
+  hosting.addMap('mp_rhine');
+  hosting.addMap('mp_x;quit');
+  assert.equal(rotation(), 'toujane carentan burgundy rhine');
+  assert.equal(hosting.moveMap('mp_toujane', 2), 2);
+  assert.equal(rotation(), 'carentan burgundy toujane rhine');
+  assert.equal(hosting.moveMap('mp_rhine', 0), 0);
+  assert.equal(rotation(), 'rhine carentan burgundy toujane');
+  for (const [map, place] of [['mp_rhine', -1], ['mp_rhine', 0], ['mp_toujane', 4], ['mp_decoy', 1]]) assert.equal(hosting.moveMap(map, place), null);
+  for (const map of ['mp_rhine', 'mp_carentan', 'mp_burgundy', 'mp_toujane']) hosting.removeMap(map);
+  assert.equal(rotation(), 'toujane');
+});
+
+test('a mod brings its game types and takes them with it', async () => {
+  const where = browser(), {hosting, id} = await saved(where);
+  hosting.state.contents[id] = [{kind: 'mod', name: 'northwind', maps: [], gameTypes: ['hold'], names: new Map()}];
+  hosting.chooseMod('northwind');
+  hosting.update(id, {gameType: 'hold'});
+  assert.deepEqual([where.list()[0].mod, where.list()[0].gameType], ['northwind', 'hold']);
+  // The files are read after the list: a later visit keeps the choice until then.
+  assert.equal(where.tab().hosting.state.servers[0].gameType, 'hold');
+  hosting.chooseMod('');
+  assert.deepEqual([where.list()[0].mod, where.list()[0].gameType], ['', 'tdm']);
+  hosting.update(id, {gameType: 'ctf'});
+  hosting.chooseMod('northwind');
+  assert.equal(where.list()[0].gameType, 'ctf');
 });
 
 test('Duplicate copies everything but the name, and names never repeat', async () => {
