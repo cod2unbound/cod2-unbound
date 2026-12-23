@@ -666,6 +666,42 @@ begin
   if not Result then Log('The launcher did not answer ' + Command + '.');
 end;
 
+{ A folder path without a space has no place to wrap and was cut at the edge. It gets one after a backslash. }
+function WrapUninstallPath(Form: TSetupForm; const Text: String; Wide: Integer): String;
+var
+  Probe: TNewStaticText;
+  Part: String;
+  I, Cut: Integer;
+begin
+  Result := '';
+  Part := '';
+  Probe := TNewStaticText.Create(Form);
+  try
+    Probe.Visible := False;
+    Probe.Parent := Form;
+    Probe.ShowAccelChar := False;
+    for I := 1 to Length(Text) do begin
+      Part := Part + Text[I];
+      if Text[I] = ' ' then begin
+        Result := Result + Part;
+        Part := '';
+      end else begin
+        Probe.Caption := Part;
+        if (Probe.Width > Wide) and (Length(Part) > 1) then begin
+          Cut := Length(Part) - 1;
+          while (Cut > 0) and (Part[Cut] <> '\') do Cut := Cut - 1;
+          if Cut = 0 then Cut := Length(Part) - 1;
+          Result := Result + Copy(Part, 1, Cut) + #13#10;
+          Part := Copy(Part, Cut + 1, Length(Part));
+        end;
+      end;
+    end;
+    Result := Result + Part;
+  finally
+    Probe.Free;
+  end;
+end;
+
 function AddUninstallText(Form: TSetupForm; const Text: String; Left, Top: Integer): TNewStaticText;
 begin
   Result := TNewStaticText.Create(Form);
@@ -676,7 +712,7 @@ begin
   Result.Left := Left;
   Result.Top := Top;
   Result.Width := Form.ClientWidth - Left - ScaleX(24);
-  Result.Caption := Text;
+  Result.Caption := WrapUninstallPath(Form, Text, Result.Width);
   Result.AdjustHeight;
 end;
 
