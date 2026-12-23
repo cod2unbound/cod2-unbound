@@ -828,6 +828,21 @@ emcc -O2 -Isrc -Isrc/headers tests/browser/draw_timing.c \
 node build/web/timing/check.js
 ```
 
+Check the CoD2x client controls, bullet lines, third-person view, mounted gun
+sensitivity, command splitting and model cache with
+
+```sh
+mkdir -p build/web/cod2x-client
+for t in controls debug_bullets third_person mounted_gun commands model_cache; do
+  emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -Isrc -Isrc/headers \
+    -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_$t.c \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
+    -o build/web/cod2x-client/$t.js && node build/web/cod2x-client/$t.js || break
+done
+```
+
+The CoD2x pose settings use `tests/cod2x/test_pose.c` with the same options.
+
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
 or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).

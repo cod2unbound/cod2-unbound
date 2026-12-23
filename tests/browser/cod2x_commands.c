@@ -28,6 +28,7 @@ int main(void)
     split("say \"two words\" third", 3, "third");
     split("say one /* left out */ two", 3, "two");
     split("say \"a // b\"", 2, "a // b");
+    split("say \"a \\\" b\"", 2, "a \" b");
 
     /* More text than the buffer holds is refused whole, with a line in the console. */
     memset(large, 'a', sizeof(large) - 1);

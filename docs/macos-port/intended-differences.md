@@ -778,6 +778,24 @@ The game reserves 160 MiB by default in Original 1.3 and a fixed 512 MiB in CoD2
 
 The hosted CoD2x playback test checks that no upload marker is created and Quit returns immediately. Both editions can record and replay a local match. CoD2x also accepts server-selected automatic recording and registers the upload URL and timeout. Browser recordings stay in the profile under the active game directory. After Disconnect, select the same mod again before playing its demos. Browser builds have no upload transport and create no upload markers. Native clients retain their existing transfer behavior.
 
+## Browser CoD2x client controls
+
+The CoD2x edition in the browser takes the same client controls as the desktop. A new connection turns the mouse on again after a server set `m_enable` to 0, and the console says when a server's CoD2x changes start, end or belong to an older version. `increase`, `decrease`, `sensitivity_MG`, `cg_thirdPersonMode`, `cg_debugBullets`, `m_debug` and the cheat-protected `player_` pose settings work. A command keeps `//` inside a web address, and a cached model surface that is in no list yet is left alone. The Original edition is unchanged.
+
+`com_autoaffinity`, `com_affinity` and `r_autopriority` are accepted and do nothing, because a page chooses neither its processor cores nor its priority. The mouse rate counters are absent because a page cannot count the reports of a mouse. With `m_debug` on, the browser prints each movement but not the menu cursor's place.
+
+These parts of the desktop's CoD2x edition stay out of the browser:
+
+| Part | Reason |
+| --- | --- |
+| Notice of a newer CoD2x | The page is always the current version, and the desktop's request sends details of the machine |
+| vMix control for broadcasts | It is plain HTTP to a machine at home, which an `https` page normally may not reach |
+| `sv_master1` to `sv_master3` and the `getIp` query | The relay announces matches and knows the address, so the page has nothing to ask |
+| `sv_rateLimiter` for queries and `rcon` | The relay limits queries and passes no `rcon` |
+| zPAM version choice and updates, server update check | The desktop does this only on dedicated servers, and a page never runs one |
+
+Six tests, `tests/browser/cod2x_*.c`, and the pose test run the browser's code as wasm32. They fail on the revision before the change. The controls have not been seen in a running browser yet, including whether the bullet and pose lines are drawn.
+
 ## Browser menu field declarations
 
 The browser follows the Mac parser's edit-field initialization order. A menu can name the variable before specifying a numeric field or declare the slider range before its type. In Chrome 156 on macOS, both editions kept the first four digits of five entered in all eight score and time fields across Deathmatch, Team Deathmatch, Capture the Flag and Headquarters. The live game variables returned 4321 and 1342 after typing 43219 and 13426. A separate test menu declared a 20–220 range before the slider type. Mouse clicks yielded 20, 220 and 119.606 near the midpoint in both editions. The retail Record Level slider declares its type first.
@@ -1859,6 +1877,28 @@ and their reviewed commit.
         "src/PC/qcommon/msg_mp.c",
         "src/PC/script/scr_animtree.c",
         "src/headers/PC/script/scr_funcs.h"
+      ]
+    },
+    {
+      "label": "Browser CoD2x client controls",
+      "base": "e4c3b07d705f11571313dc1a3f9172fb943c1491",
+      "reviewed": "568f07da5d12806e06dad2eaa91b06363ab00514",
+      "dependencies": [],
+      "sources": [
+        "src/PC/bgame/bg_animation_mp.c",
+        "src/PC/bgame/cod2x_animation.h",
+        "src/PC/cgame_mp/cg_view_mp.c",
+        "src/PC/cgame_mp/cg_weapons.c",
+        "src/PC/client_mp/cl_input.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/gfx_d3d/r_staticmodelcache.c",
+        "src/PC/qcommon/cmd.c",
+        "src/PC/qcommon/cod2x_features.c",
+        "src/PC/qcommon/cod2x_features.h",
+        "src/PC/qcommon/cod2x_pose.c",
+        "src/PC/qcommon/cod2x_runtime.c",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc"
       ]
     }
   ],
