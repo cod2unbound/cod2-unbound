@@ -342,7 +342,7 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "27637dca523f8ec12fc37d610e118eed4ac9a84d",
+  "reviewed": "337a4c54ca8d230844bbe9dd0e58181611981696",
   "native_entries": [
     {
       "id": "Mac OpenGL decal depth bias",
@@ -577,6 +577,9 @@ and their reviewed commit.
     {"id": "Jumping in a recording, frames that are not drawn", "source": "src/PC/cgame_mp/cg_view_mp.c"},
     {"id": "Jumping in a recording, health display", "source": "src/PC/cgame_mp/cg_newDraw_mp.c"},
     {"id": "Jumping in a recording, scene", "source": "src/PC/gfx_d3d/r_scene.c"},
+    {"id": "Recording control bar, HUD elements", "source": "src/PC/cgame_mp/cg_hudelem_mp.c"},
+    {"id": "Recording control bar and cameras, mouse", "source": "src/PC/client_mp/cl_input.c"},
+    {"id": "Recording control bar, drawing", "source": "src/PC/client_mp/cl_scrn_mp.c"},
     {"id": "Recording playback, sound", "source": "src/PC/snd.c"}
   ]
 }
