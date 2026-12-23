@@ -48,9 +48,17 @@ class FakeServer(site.Server):
         if any('\tlog {' in text for host, text in hosts.items() if host != HOST) and not self.world.get('loses log'):
             logs['log0'] = {'writer': {'output': 'file'}, 'include': ['http.log.access.log0']}
             logs.setdefault('default', {}).setdefault('exclude', []).append('http.log.access.log0')
-        routes = [{'match': [{'host': [host]}], 'handle': [{'text': text}]} for host, text in hosts.items()]
+        routes, groups = [], 0
+        for host, text in sorted(hosts.items()):
+            # The handle blocks of one site exclude each other, so they share a group. Its number counts through all sites.
+            blocks = re.findall(r'^\thandle.*$', text, re.M)
+            inner = [{'group': f'group{groups}', 'handle': [{'text': block}]} for block in blocks]
+            groups += bool(blocks)
+            if self.world.get('splits') and HOST in hosts and host != HOST and inner:
+                inner[-1]['group'] = f'group{groups}'
+            routes.append({'match': [{'host': [host]}], 'handle': [{'text': text}, {'routes': inner}]})
         if self.world.get('interferes') and HOST in hosts:
-            routes[0]['handle'] = []
+            next(route for route in routes if route['match'] != [{'host': [HOST]}])['handle'] = []
         return {'logging': {'logs': logs}, 'apps': {'http': {'servers': {'srv0': {
             'listen': [':443'], 'routes': routes, 'logs': {'logger_names': {HOST: ['cod2_web']}, 'skip_hosts': ['x']}}}}}}
 
@@ -327,6 +335,23 @@ class SiteServer(unittest.TestCase):
                 self.do('install', first)
             self.world[fault] = False
             self.assertEqual((self.files(), folder.exists()), (before, False))
+
+    def test_shifted_group_numbers_are_no_change_and_a_split_group_is_one(self):
+        first = self.prepare(FIRST)
+        folder, main = self.one_site(self.ONE_SITE.replace('\trespond "shop"\n', '\thandle /a {\n\t}\n\thandle /b {\n\t}\n\thandle {\n\t}\n'))
+        before, server = self.files(), FakeServer(site.package_values(first)[0], False, self.root, self.world)
+        self.assertIn('"group": "group0"', json.dumps(server.adapt()))
+        self.world['splits'] = True
+        with self.assertRaisesRegex(site.Stop, 'Another site'):
+            self.do('install', first)
+        self.assertEqual((self.files(), folder.exists()), (before, False))
+        self.world['splits'] = False
+        self.do('install', first)
+        shop = next(route for route in server.adapt()['apps']['http']['servers']['srv0']['routes']
+                    if route['match'] == [{'host': ['shop.example.org']}])
+        self.assertIn('"group": "group1"', json.dumps(shop))
+        self.do('remove', first)
+        self.assertEqual((self.files(), folder.exists()), (before, False))
 
     def test_another_sites_log_is_compared_too(self):
         first = self.prepare(FIRST)
