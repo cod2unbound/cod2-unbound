@@ -259,8 +259,9 @@ class SiteServer(unittest.TestCase):
             self.assertIn(option, options)
         self.assertIn('StandardError=null', unit)
         caddy = (folder / 'server/site.caddy').read_text()
-        for route in ('/ping', '/servers', '/route', '/authorize', '/match', '/archive'):
-            self.assertRegex(caddy, rf'@relay path .*{route}\b')
+        relay = re.search('@relay path (.*)', caddy)[1].split()
+        self.assertEqual(relay, ['/ping', '/servers', '/route', '/authorize', '/match', '/archive', '/release/*'])
+        self.assertIn('--release-files', options)
         self.assertIn('@notpages not path', caddy)
         self.assertEqual(caddy.count('{'), caddy.count('}'))
         # Every module the relay needs is there.
@@ -271,7 +272,7 @@ class SiteServer(unittest.TestCase):
 
     def test_wrong_values_are_refused(self):
         for values in ({'address': '192.168.1.4'}, {'host': 'play'}, {'match_ports': '80-90'}, {'busy_at': 0},
-                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'unknown': 1}):
+                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'zpam': 'yes'}, {'unknown': 1}):
             given = self.tmp / 'wrong.json'
             given.write_text(json.dumps({**VALUES, **values}))
             with self.subTest(values=values), self.assertRaises(ValueError):

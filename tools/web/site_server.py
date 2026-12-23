@@ -49,7 +49,9 @@ DEFAULTS = {
     'masters': ['cod2master.activision.com:20710', 'master.cod2x.me:20710'],
     # Which hosted matches the game's own list hears about, such as stock=HOST:PORT. None at first.
     'announce': [],
-    'match_ports': '28960-28971', 'connections': 200, 'busy_at': 70, 'memory_mib': 512, 'zpam': True,
+    'match_ports': '28960-28971', 'connections': 200, 'busy_at': 70, 'memory_mib': 512,
+    # zPAM for players who join, and zPAM and CoD2x's menus and icons for the site's own pages.
+    'zpam': True, 'release_files': True,
 }
 
 
@@ -82,6 +84,9 @@ def values_from(path):
     for key, low, high in (('connections', 8, 5000), ('busy_at', 20, 100), ('memory_mib', 128, 65536)):
         if type(values[key]) is not int or not low <= values[key] <= high:
             raise ValueError(f'{key}: a number from {low} to {high}')
+    for key in ('zpam', 'release_files'):
+        if type(values[key]) is not bool:
+            raise ValueError(f'{key}: true or false')
     ipaddress.ip_address(values['resolver'])
     return values
 
@@ -118,6 +123,8 @@ def relay_command(values, revision):
                 '--browser-matches', values['address'], '--match-ports', values['match_ports']]
     for master in values['announce']:
         command += ['--announce', master]
+    if values['release_files']:
+        command += ['--release-files']
     return command + ['--connections', str(values['connections']), '--busy-at', str(values['busy_at'])]
 
 
@@ -232,8 +239,9 @@ def caddy_site(values, revision, policies):
 		-Server
 	}}
 {ZPAM if values['zpam'] else ''}
-	# Joining, hosting, the server list, the key check and files of a joined server.
-	@relay path /ping /servers /route /authorize /match /archive
+	# Joining, hosting, the server list, the key check, files of a joined server, and zPAM's and CoD2x's releases.
+	# All of it passes through at once: nothing is held back or kept.
+	@relay path /ping /servers /route /authorize /match /archive{' /release/*' if values['release_files'] else ''}
 	handle @relay {{
 		reverse_proxy unix/{socket_path(revision)} {{
 			# A new version leaves running games on the one before.
@@ -342,6 +350,10 @@ Open to the internet
 Limits
   {values['connections']} connections, and nobody new while the relay uses {values['busy_at']} percent of one processor
   {values['memory_mib']} MB of memory, then the system ends and restarts the relay
+
+Reached from here, besides game servers and the servers' own file hosts
+  the game's server lists and its key server
+  {'cod2x.me for zPAM' if values['zpam'] else 'no zPAM for players who join'}, {'GitHub for the releases of zPAM and CoD2x' if values['release_files'] else 'no releases for hosts'}
 
 Written to disk while it runs: nothing by the relay. The web server keeps its certificate.
 Recorded about players: nothing. No visits, addresses, keys, names or servers.
