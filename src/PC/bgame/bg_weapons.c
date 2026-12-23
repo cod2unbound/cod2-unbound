@@ -3178,11 +3178,11 @@ int BG_SetupWeaponDef(WeaponDef *weapDef, void (*regWeap)(int))
     if (weapIndex)
         return weapIndex;
 
+#endif
     if (bg_iNumWeapons >= 127)
         Com_Error(1, "\x15"
                      "Exceeded maximum weapon count");
 
-#endif
     weapIndex = ++bg_iNumWeapons;
     bg_weaponDefs[weapIndex] = weapDef;
 
