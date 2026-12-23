@@ -7,7 +7,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { ConfirmDialog } from "@/components/confirm"
 import { Empty, GameName, Group, Row, Scene, Status } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -90,7 +90,9 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
   const linkFailed = !!invite && !linkWait && !state.rows.some(row => !row.unresolved && !row.pending)
   const linkProblem = invite && serverProblem(state.linkProblem, invite.address)
   const link = linkWait || linkFailed
-  const never = !link && state.showFirst && !state.refreshing && !state.rows.length && state.status !== "No relay configured. You can still launch the game from Home."
+  // An empty Favorites or Recent says how to fill it, whether or not the list was ever refreshed.
+  const unsaved = !link && ((state.page === "favorites" && !browser.favorites.size) || (state.page === "recent" && !browser.recent.length))
+  const never = !link && !unsaved && state.showFirst && !state.refreshing && !state.rows.length && state.status !== "No relay configured. You can still launch the game from Home."
   const tab = state.page
   const filtered = !!(state.mode || state.version || state.ping || state.open || state.active || state.public)
   const scopes = [
@@ -106,6 +108,8 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
     ? "Checking 1 server…"
     : linkFailed
       ? "No reply"
+      : unsaved
+    ? tab === "favorites" ? "No favorites" : "No recent servers"
       : state.progress
     ? `${state.progress.answered} of ${state.progress.total} answered`
       : state.refreshing
@@ -146,13 +150,14 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
           <DropdownMenuTrigger className={cn(glassButton, "max-lg:px-3.5", filtered && "text-brand")} aria-label={filtered ? `Filters, ${filterCount(state)} on` : "Filters"}>
             <FilterIcon aria-hidden />
             <span className="max-lg:sr-only">Filters</span>
+            {filtered && <Badge variant="accent">{filterCount(state)}</Badge>}
           </DropdownMenuTrigger>
           <DropdownMenuContent className="min-w-65">
             {paired && (
               <>
                 <DropdownMenuRadioGroup value={state.version} onValueChange={value => browser.setFilter("version", value)}>
-                  <DropdownMenuLabel>Version</DropdownMenuLabel>
-                  <DropdownMenuRadioItem value="">All versions</DropdownMenuRadioItem>
+                  <DropdownMenuLabel>Game version</DropdownMenuLabel>
+                  <DropdownMenuRadioItem value="">Any</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="cod2x">CoD2x</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="stock">Original 1.3</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
@@ -167,18 +172,18 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <DropdownMenuRadioGroup value={state.mode} onValueChange={value => browser.setFilter("mode", value)}>
-              <DropdownMenuLabel>Game type</DropdownMenuLabel>
-              <DropdownMenuRadioItem value="">All game types</DropdownMenuRadioItem>
+              <DropdownMenuLabel>Game mode</DropdownMenuLabel>
+              <DropdownMenuRadioItem value="">Any mode</DropdownMenuRadioItem>
               {state.modes.map(mode => (
                 <DropdownMenuRadioItem key={mode} value={mode}>{modeName(mode)}</DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem checked={state.open} onCheckedChange={value => browser.setFilter("open", value)}>Has room</DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem checked={state.active} onCheckedChange={value => browser.setFilter("active", value)}>Has players</DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem checked={state.public} onCheckedChange={value => browser.setFilter("public", value)}>No password</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={state.active} onCheckedChange={value => browser.setFilter("active", value)}>Hide empty servers</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={state.open} onCheckedChange={value => browser.setFilter("open", value)}>Hide full servers</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={state.public} onCheckedChange={value => browser.setFilter("public", value)}>Hide servers that need a password</DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={!filtered} onClick={() => browser.clearFilters()}>Clear Filters</DropdownMenuItem>
+            <DropdownMenuItem disabled={!filtered} onClick={() => browser.clearFilters()}>Reset</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="flex-1" />
@@ -263,6 +268,11 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
               <Button variant="prominent" size="md" className="mbs-1.5" onClick={() => browser.retry()}>
                 Refresh Server List
               </Button>
+            </Empty>
+          ) : unsaved ? (
+            <Empty title={tab === "favorites" ? "No favorites yet" : "No recent servers"} className="pbs-27.5">
+              <p className="t-sub">{tab === "favorites" ? "Star a server to keep it here and on Home." : "Servers you join are listed here."}</p>
+              <a href="#servers" className={cn(buttonVariants({ size: "md" }), "mbs-1.5")}>Show All Servers</a>
             </Empty>
           ) : (
             <>
