@@ -1,4 +1,4 @@
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
 #if defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
@@ -10,6 +10,10 @@
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "bytematch.h"
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+#include "../qcommon/cod2x.h"
+#include "../qcommon/cod2x_features.h"
+#endif
 #if defined(COD2_X64) && defined(__APPLE__) && defined(__aarch64__)
 #include <stdlib.h>
 #endif
