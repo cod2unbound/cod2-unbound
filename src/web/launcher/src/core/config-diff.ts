@@ -1,0 +1,84 @@
+import { compareText, sameBytes } from "./bytes.ts"
+import type { ConfigCatalog } from "./config-catalog.ts"
+import { ConfigDocument, keyNumber, keySpelling } from "./config-document.ts"
+import type { ConfigDialect } from "./config-document.ts"
+import { displaySetting, formatNumber, sameSetting, settingSpec } from "./config-values.ts"
+import { ConfigProfileError, decodeMetadata } from "./profile.ts"
+import type { ConfigMetadata, ConfigProfileVersion } from "./profile.ts"
+
+// What changed between two versions of a loadout, in the words of the settings pages.
+
+export interface ConfigChange {
+  readonly id: string
+  readonly label: string
+  readonly setting: string | null
+  /** Empty when only the new state says something. */
+  readonly before: string
+  readonly after: string
+}
+
+export function configChanges(before: ConfigProfileVersion, after: ConfigProfileVersion, dialect: ConfigDialect,
+  catalog: ConfigCatalog): ConfigChange[] {
+  const old = new ConfigDocument(before.config, dialect)
+  const changed = new ConfigDocument(after.config, dialect)
+  const commands = [...old.commands, ...changed.commands].filter(({ tokens }) => tokens.length >= 2)
+  const names = new Set(commands.filter(({ kind }) => kind === "setting").map(({ tokens }) => tokens[1]!.text.toLowerCase()))
+  const changes: ConfigChange[] = []
+  const add = (id: string, label: string, from: string, to: string, setting: string | null = null) =>
+    changes.push({ id, label, setting, before: from, after: to })
+
+  let others = 0
+  for (const name of [...names].sort(compareText)) {
+    const from = old.effectiveSetting(name)
+    const to = changed.effectiveSetting(name)
+    if (from === to) continue
+    const setting = catalog.setting(name)
+    const spec = setting && settingSpec(setting, dialect)
+    if (!setting) others++
+    else if (spec) {
+      if (from !== null && to !== null && sameSetting(spec, from, to)) continue
+      const { defaultText } = spec
+      add(name, setting.title, displaySetting(spec, from ?? defaultText), displaySetting(spec, to ?? defaultText), setting.name)
+    } else {
+      const shown = (value: string | null): string => value === null ? "Not set" : /password|cdkey|^codkey$/.test(name) ? "Hidden" : value
+      add(name, setting.title, shown(from), shown(to), setting.name)
+    }
+  }
+  const keys = new Set(commands.filter(({ kind }) => kind === "bind" || kind === "unbind").flatMap(({ tokens }) => keyNumber(tokens[1]!.text) ?? []))
+  const binds = [...keys].map(keySpelling).filter(key => old.effectiveBind(key) !== changed.effectiveBind(key)).length
+  if (binds > 0) add("binds", "Key bindings", "", binds === 1 ? "1 key changed" : `${binds} keys changed`)
+  if (others > 0) add("other", "Other lines", "", others === 1 ? "1 line changed" : `${others} lines changed`)
+  if (!sameBytes(before.chain, after.chain)) add("chain", "Advanced binds", "", !before.chain ? "Added" : !after.chain ? "Removed" : "Changed")
+
+  const was = readable(before.metadata)
+  const now = readable(after.metadata)
+  if (!was || !now) return changes
+  const list = (items: Iterable<string>): string =>
+    [...items].map(item => catalog.setting(item)?.title ?? item).sort(compareText).join(", ") || "None"
+  const dpi = (value: number | null): string => value === null ? "Not set" : `${formatNumber(value)} DPI`
+  if (was.displayName !== now.displayName) add("name", "Loadout name", was.displayName, now.displayName)
+  if (!sameItems(was.locks, now.locks)) add("locks", "Locked settings", list(was.locks), list(now.locks))
+  const noted = sameItems([...was.notes.keys()], [...now.notes.keys()])
+  if (!noted || [...was.notes].some(([name, text]) => now.notes.get(name) !== text))
+    add("notes", noted ? "Edited notes" : "Notes", list(was.notes.keys()), list(now.notes.keys()))
+  if (was.dpi !== now.dpi) add("dpi", "Mouse DPI", dpi(was.dpi), dpi(now.dpi))
+  return changes
+}
+
+export function changeSentence(changes: readonly ConfigChange[]): string {
+  if (changes.length === 0) return "No settings changed."
+  const shown = changes.slice(0, 3).map(({ label, before, after }) => before === "" ? `${label}: ${after}` : `${label} ${before} → ${after}`)
+  return `${shown.join(". ")}.${changes.length > 3 ? ` And ${changes.length - 3} more.` : ""}`
+}
+
+const sameItems = (left: readonly string[], right: readonly string[]): boolean =>
+  left.length === right.length && left.every(item => right.includes(item))
+
+function readable(bytes: Uint8Array | null): ConfigMetadata | null {
+  try {
+    return bytes && decodeMetadata(bytes, "snapshot")
+  } catch (error) {
+    if (error instanceof ConfigProfileError) return null
+    throw error
+  }
+}
