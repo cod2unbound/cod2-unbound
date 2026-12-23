@@ -378,6 +378,8 @@ static void Bar_PointerMoved(void)
     bar.y = fminf(height - 1.0f, fmaxf(0.0f, bar.y));
     if (Bar_Free() && !Bar_Shown())
         return;
+    /* At once, not only when it is drawn: where frames are slow, the click comes in the same one. */
+    CL_BoxPointer(bar.x * 640.0f / width, bar.y * 480.0f / height);
     Bar_Show();
 }
 
