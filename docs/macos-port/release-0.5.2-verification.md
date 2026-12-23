@@ -11,6 +11,36 @@ app's or the game's own code, with no window.
 
 ## For players
 
+### A player for your recordings
+
+**Library › Demos opens a recording with its rounds, kills and last
+scoreboard, and you watch from any of them.** The rounds, kills and players of
+ten recordings made for this test, in both editions, are read the same on the
+Mac and on Windows; damaged copies are refused or listed up to the damage,
+under a memory checker. On the Mac, eight starts from the launcher (a kill, a
+round, Watch, and Watch in the list, in both editions) began at the right
+moment, and the page was back with the same round and kill. In the virtual
+machine the same was seen for a kill in both editions and for a round and
+Watch in Original 1.3. The page was pictured on both systems in dark and
+light, in the smallest window, and on Windows with text at 200 percent.
+VoiceOver and Narrator were not listened to.
+
+**A bar with the time line, pause, steps, speeds, rounds and cameras.** On the
+Mac, a scripted player went through 117 steps with the keys and the mouse in
+each edition, with Metal and with OpenGL. The bar was pictured from 640 x 480
+to 5120 x 2880. In a live match it never appears.
+
+**Going to another moment.** In both editions, what is on the screen after a
+jump equals the recording played straight to that moment, for eight
+recordings; only when a message or a fade began can differ, by less than 0.2
+seconds. 200 jumps to random moments, and jumps in 60 damaged files, ran
+under a memory checker. In a recording of an hour with 36 test players, a jump
+to minute 59 takes about half a second.
+
+**If you leave the mouse alone, a recording plays as before.** Every camera
+position of an untouched recording is the same as without the player, 1,269 in
+Original 1.3 and 459 in CoD2x.
+
 ### Custom maps and mods
 
 **Add your own maps and a mod to a server you host, from the launcher.** On
