@@ -196,7 +196,7 @@ void G_ExplodeMissile(gentity_t *ent)
 
     weapDef = BG_GetWeaponDef((_ENT(ent)->s.weapon));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (weapDef->offhandClass == OFFHAND_CLASS_SMOKE_GRENADE && ent->s.groundEntityNum == 0x3FF) {
 #else
     if (weapDef->projExplosion == 2 && (_ENT(ent)->s.groundEntityNum) == 0x3FF) {
@@ -259,13 +259,13 @@ void G_ExplodeMissile(gentity_t *ent)
         (_ENT(ent)->freeAfterEvent) = 1;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (weapDef->iExplosionInnerDamage) {
 #else
     if (weapDef->iExplosionRadius > 0) {
 #endif
         int splashMod = HANDLER_SPLASHMOD((_ENT(ent)->handler));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         G_RadiusDamage((_ENT(ent)->r.currentOrigin), ent, COD2_GEntityFromHandle(_ENT(ent)->parent),
                        (float)weapDef->iExplosionInnerDamage,
                        (float)weapDef->iExplosionOuterDamage,
@@ -531,7 +531,7 @@ static qboolean G_BounceMissile(gentity_t *ent, trace_t *trace)
         speed = VectorLength(velocity);
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (speed > 0.0f && dot <= 0.0f) {
 #else
         if (speed > 0.0f && dot < 0.0f) {
@@ -596,7 +596,7 @@ static qboolean G_BounceMissile(gentity_t *ent, trace_t *trace)
         vec3_t velChange;
         VectorSubtract((&_ENT(ent)->s.pos)->trDelta, velocity, velChange);
         float changeSpeed = VectorLength(velChange);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         return changeSpeed > 100.0f;
 #else
         if (changeSpeed <= 100.0f) {
@@ -656,7 +656,7 @@ void G_RunMissile(gentity_t *ent)
     VectorSubtract(origin, (_ENT(ent)->r.currentOrigin), dir);
 
     float dirLen = Vec3Normalize(dir);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (dirLen < 0.001f) {
         goto run_think;
     }
@@ -735,7 +735,7 @@ after_trace:
 
         gentity_t *other = G_ENTITY(tr.entityNum);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (other->flags & GMISSILE_FL_GRENADE_PASS) {
 #else
         if (((other)->flags) < 0) {
@@ -815,7 +815,7 @@ after_trace:
 
     if (methodOfDeath == 3) {
         G_GrenadeTouchTriggerDamage(ent, vOldOrigin, (_ENT(ent)->r.currentOrigin),
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                     weapDef->iExplosionInnerDamage, 3);
 #else
                                     weapDef->iExplosionRadius, 3);
@@ -831,14 +831,14 @@ after_trace:
 
         (_ENT(ent)->s.groundEntityNum) = 0x3FF;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (weapDef->weapType == WEAPTYPE_PROJECTILE && !(ent->flags & GMISSILE_FL_TURRET)) {
 #else
         if (weapDef->weapClass == 2 && !((_ENT(ent)->flags) & GMISSILE_FL_TURRET)) {
 #endif
 
             int totalTime = (int)(_ENT(ent)->grenade.time) + (&_ENT(ent)->s.pos)->trTime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (totalTime >= LEVEL_TIME) {
 #else
             if (totalTime < LEVEL_TIME) {
@@ -851,7 +851,7 @@ after_trace:
             VectorCopy((&_ENT(ent)->s.pos)->trDelta, dir);
             Vec3Normalize(dir);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float scale = tanf((float)((double)weaponDef->destabilizationAngleMax * 0.017453292519943295));
 #else
             float scale = tanf((float)weaponDef->fAdsAimPitch * 0.017453292519943295f);
@@ -944,14 +944,14 @@ after_trace:
 
             hitClient = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (other->takedamage && ent->damage) {
 #else
             if ((_ENT(ent)->damage)) {
 #endif
 
                 gentity_t *attacker;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 attacker = G_ENTITY(ent->r.ownerNum);
 #else
                 if ((_ENT(ent)->r.ownerNum) == 0x3FF) {
@@ -1004,7 +1004,7 @@ after_trace:
                     didHitClient = 1;
                 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 int impactEvent = didHitClient ? 0xBE : 0xBD;
 #else
                 int impactEvent = didHitClient ? 0xBD : 0xBE;
@@ -1025,13 +1025,13 @@ after_trace:
 
             G_SetOrigin(ent, endpos);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (hitWeapDef->iExplosionInnerDamage) {
 #else
             if (hitWeapDef->iExplosionRadius > 0) {
 #endif
                 int splashMod = HANDLER_SPLASHMOD((_ENT(ent)->handler));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 G_RadiusDamage(endpos, ent, COD2_GEntityFromHandle(_ENT(ent)->parent),
                                (float)hitWeapDef->iExplosionInnerDamage,
                                (float)hitWeapDef->iExplosionOuterDamage,
@@ -1057,7 +1057,7 @@ after_trace:
 done:
     return;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 run_think_check:
     if (dirLen != 0.0f || (_ENT(ent)->s.eType) != 4) {
         goto done;

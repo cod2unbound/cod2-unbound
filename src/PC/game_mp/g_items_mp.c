@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #include "common_types.h"
@@ -291,7 +291,7 @@ void G_RegisterWeapon(int weapIndex)
 
     if (weapDef->szUseHintString[0] &&
         !G_GetHintStringIndex(&weapDef->iUseHintStringIndex, weapDef->szUseHintString)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "Too many different hintstring values on weapons. Max allowed is %i different strings", 32);
 #else
         Com_Error(1, "Too many different hintstring values on weapons. Max allowed is %i different strings", 32);
@@ -300,7 +300,7 @@ void G_RegisterWeapon(int weapIndex)
 
     if (weapDef->dropHintString[0] &&
         !G_GetHintStringIndex(&weapDef->dropHintStringIndex, weapDef->dropHintString)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "Too many different hintstring values on weapons. Max allowed is %i different strings", 32);
 #else
         Com_Error(1, "Too many different hintstring values on weapons. Max allowed is %i different strings", 32);
@@ -916,12 +916,12 @@ gentity_t *Drop_Weapon(gentity_t *pEnt, int iWeaponIndex, unsigned int tag)
             int clipSize = BG_GetAmmoClipSize(iClipIndex);
             int total;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             total = (int)__builtin_rintf(((randomf() + 1.0f) * 0.5f) * (float)(clipSize - 1)) + 1;
 #else
             total = (int)floorf(((randomf() + 1.0f) * 0.5f) * (float)(clipSize - 1) + 0.5f) + 1;
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             iMax = (int)__builtin_rintf((randomf() * 0.5f + 0.25f) * (float)total);
 #else
             iMax = (int)floorf((randomf() * 0.5f + 0.25f) * (float)total + 0.5f);
@@ -932,7 +932,7 @@ gentity_t *Drop_Weapon(gentity_t *pEnt, int iWeaponIndex, unsigned int tag)
             iMax = 0;
         } else {
             if (iMax != iMin) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 iMin += Com_CrtRand() % (iMax - iMin);
 #else
                 iMin += rand() % (iMax - iMin);
@@ -943,7 +943,7 @@ gentity_t *Drop_Weapon(gentity_t *pEnt, int iWeaponIndex, unsigned int tag)
                 int clipSize = BG_GetAmmoClipSize(iClipIndex);
 
                 if (clipSize) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     iMax = Com_CrtRand() % clipSize;
 #else
                     iMax = rand() % clipSize;
@@ -1112,7 +1112,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
         Scr_AddEntity(other);
         Scr_Notify(ent, scr_const.trigger, 1);
         SV_GameSendServerCommand(clientNum, SV_CMD_CAN_IGNORE,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                  va("%c \"%i\"", 0x49, BG_GetWeaponDef(item->giTag)->offhandClass ? 4 : 1));
 #else
                                  va("%c \"%i\"", 0x49, BG_GetWeaponDef(item->giTag)->bSlotStackable ? 4 : 1));
@@ -1122,7 +1122,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
     }
 
     case IT_HEALTH: {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int quantity = ent->count ? ent->count : item->quantity;
 #else
         int quantity = ent->count ? ent->count : item->giTag;
@@ -1133,7 +1133,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
         int oldNormalHealth;
         int targetNormalHealth;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (item->quantity == 5 || item->quantity == 100)
 #else
         if (item->giTag == 5 || item->giTag == 100)
@@ -1143,7 +1143,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
         other->health += (int)((float)quantity * (float)ps->stats[2] * 0.01f);
         if (other->health > maxHealth)
             other->health = maxHealth;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         else {
 #endif
 
@@ -1163,7 +1163,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
 
         if (normalHealth != targetNormalHealth)
             other->health = (ps->stats[2] * targetNormalHealth) / 100;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         }
 #endif
 
@@ -1200,7 +1200,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
 
             if (high == 0 && low == 0) {
                 int clipSize = BG_GetAmmoClipSize(BG_ClipForWeapon(weapon));
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                 quantity = (int)__builtin_rintf(((randomf() + 1.0f) * 0.5f) * (float)(clipSize - 1)) + 1;
 #else
                 quantity = (int)floorf(((randomf() + 1.0f) * 0.5f) * (float)(clipSize - 1) + 0.5f) + 1;
@@ -1208,7 +1208,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
             } else if (high < 0) {
                 quantity = 0;
             } else if (high != low) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 quantity = low + Com_CrtRand() % (high - low);
 #else
                 quantity = low + rand() % (high - low);
@@ -1217,7 +1217,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
                 quantity = high;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (quantity <= 0)
                 quantity = 0;
 #endif
@@ -1229,24 +1229,24 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
             quantity = ent->count;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (ent->item.count2 < 0) {
 #else
         if (ent->chain < 0) {
 #endif
             clipAmmo = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         } else if (ent->item.count2 != 0) {
 #else
         } else if (ent->chain != 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             clipAmmo = ent->item.count2;
 #else
             clipAmmo = ent->chain;
 #endif
         } else if (ent->count < 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ent->item.count2 = 0;
 #else
             ent->chain = 0;
@@ -1256,7 +1256,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
             clipAmmo = BG_GetAmmoClipSize(BG_ClipForWeapon(weapon));
             if (clipAmmo > ent->count)
                 clipAmmo = ent->count;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ent->item.count2 = clipAmmo;
 #else
             ent->chain = clipAmmo;
@@ -1266,7 +1266,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
         }
 
         if (clipAmmo > BG_GetAmmoClipSize(BG_ClipForWeapon(weapon))) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             clipAmmo = BG_GetAmmoClipSize(BG_ClipForWeapon(weapon));
             ent->item.count2 = clipAmmo;
 #else
@@ -1297,31 +1297,31 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
             if (added != total) {
                 ent->count -= added;
                 if (ent->count <= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     ent->item.count2 += ent->count;
 #else
                     ent->chain += ent->count;
 #endif
                     ent->count = -1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (ent->item.count2 <= 0)
 #else
                     if (ent->chain <= 0)
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         ent->item.count2 = -1;
 #else
                         ent->chain = -1;
 #endif
                 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (ent->count > 0 || ent->item.count2 > 0) {
 #else
                 if (ent->count > 0 || ent->chain > 0) {
 #endif
                     const dvar_t *weaponAmmoPools = g_weaponAmmoPools;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (weaponAmmoPools->current.enabled)
 #else
                     if (!weaponAmmoPools->current.enabled)
@@ -1333,7 +1333,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
             Scr_AddUndefined();
             eventParm = 0x91;
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Bool needsSlot = BG_DoesWeaponNeedSlot(weapon);
             if (needsSlot) {
 #else
@@ -1375,7 +1375,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
                             }
                         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         if (dropSlot == 3) {
 #else
                         if (!dropped) {
@@ -1388,7 +1388,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
                     if (!dropped)
                         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     dropped->spawnflags = ent->spawnflags;
                     dropped->s.groundEntityNum = ent->s.groundEntityNum;
 #else
@@ -1402,7 +1402,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
             }
 
             G_GivePlayerWeapon(ps, weapon);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!bTouched && needsSlot)
 #else
             if (!bTouched)
@@ -1431,7 +1431,7 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
         Scr_AddEntity(other);
         Scr_Notify(ent, scr_const.trigger, 2);
         SV_GameSendServerCommand(clientNum, SV_CMD_CAN_IGNORE,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                  va("%c \"%i\"", 0x49, weapDef->offhandClass ? 4 : 1));
 #else
                                  va("%c \"%i\"", 0x49, weapDef->bSlotStackable ? 4 : 1));
@@ -1444,13 +1444,13 @@ void Touch_Item(gentity_t *ent, gentity_t *other, qboolean bTouched)
     }
 
     if (other->client->sess.predictItemPickup)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         G_AddPredictableEvent(other, eventParm, ent->s.index.item);
 #else
         G_AddPredictableEvent(other, eventParm, ent->s.eventParm);
 #endif
     else
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         G_AddEvent(other, eventParm, ent->s.index.item);
 #else
         G_AddEvent(other, eventParm, ent->s.eventParm);

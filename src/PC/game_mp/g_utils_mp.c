@@ -592,7 +592,7 @@ unsigned char G_CalcTagParentAxis(gentity_t *ent, vec3_t *parentAxis)
         AnglesToAxis((_ENT(parent)->r.currentAngles), parentAxis);
         VectorCopy((_ENT(parent)->r.currentOrigin), ((vec_t *)parentAxis + 9));
     } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         vec3_t tempAxis[4]; /* row 3 is the origin read by MatrixTransformVector43 */
         vec3_t axis[3];
 #else
@@ -603,7 +603,7 @@ unsigned char G_CalcTagParentAxis(gentity_t *ent, vec3_t *parentAxis)
         DObjAnimMat_s *mat;
 
         AnglesToAxis((_ENT(parent)->r.currentAngles), tempAxis);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         VectorCopy((_ENT(parent)->r.currentOrigin), tempAxis[3]);
 #else
         VectorCopy((_ENT(parent)->r.currentOrigin), origin);
@@ -1212,7 +1212,7 @@ gentity_t *G_Spawn(void)
     if (LEVEL_NUMENTS == 0x3FE) {
 
         G_PrintEntities();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15G_Spawn: no free entities");
 #else
         Com_Error(1, "G_Spawn: no free entities");

@@ -66,7 +66,7 @@ Bool G_ParseWeaponAccurayGraphs(WeaponDef *weaponDef)
 
         fileLength -= 14;
         if (fileLength > 0x1fff) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("^3WARNING: \"%s\" Is too long of an ai weapon accuracy file to parse\n", fileName);
 #else
             Com_Printf("^3WARNING: \"%s\" Is too long of an ai weapon accuracy file to read\n", fileName);

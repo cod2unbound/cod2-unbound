@@ -263,7 +263,7 @@ char *ConcatArgs(int start)
 
 void G_setfog(const char *fogstring)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     level_locals_t *lvl = &level;
     float time;
     float r;
@@ -637,7 +637,7 @@ void Cmd_SetViewpos_f(gentity_t *ent)
     int i;
 
     if (!(g_cheats)->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         SV_GameSendServerCommand(ent - g_entities, SV_CMD_CAN_IGNORE, va("%c \"GAME_CHEATSNOTENABLED\"", 101));
 #else
         SV_GameSendServerCommand(ent - g_entities, SV_CMD_RELIABLE, va("%c \"GAME_CHEATSNOTENABLED\"", 101));
@@ -647,7 +647,7 @@ void Cmd_SetViewpos_f(gentity_t *ent)
 
     if (SV_Cmd_Argc() != 5)
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         SV_GameSendServerCommand(ent - g_entities, SV_CMD_CAN_IGNORE, va("%c \"GAME_USAGE\x15: setviewpos x y z yaw\"", 101));
 #else
         SV_GameSendServerCommand(ent - g_entities, SV_CMD_RELIABLE, va("%c \"GAME_USAGE\x15: setviewpos x y z yaw\"", 101));
@@ -946,7 +946,7 @@ void Cmd_Give_f(gentity_t *ent)
         if (amount) {
             ent->health += amount;
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ent->health = ent->client->ps.stats[2];
 #else
             ent->health = ent->client->ps.stats[0];
@@ -966,7 +966,7 @@ void Cmd_Give_f(gentity_t *ent)
         BG_TakePlayerWeapon(ps, (signed char)ps->weaponslots[2]);
 
         for (i = 1; i <= BG_GetNumWeapons(); ++i) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!BG_DoesWeaponRequireSlot(i) || (i > maxCurrentWeapon && BG_IsAnyEmptyPrimaryWeaponSlot(ps))) {
 #else
             if (!BG_DoesWeaponRequireSlot(i) || i <= maxCurrentWeapon || BG_IsAnyEmptyPrimaryWeaponSlot(ps)) {
@@ -1132,7 +1132,7 @@ void ClientCommand(int clientNum)
         return;
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (!I_stricmp(cmd, "tell")) {
         if (SV_Cmd_Argc() <= 1)
             return;
@@ -1287,7 +1287,7 @@ void ClientCommand(int clientNum)
         return;
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (!I_stricmp(cmd, "gc")) {
         Cmd_GameCommand_f(ent);
         return;

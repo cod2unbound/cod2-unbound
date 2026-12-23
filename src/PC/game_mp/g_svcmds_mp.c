@@ -21,7 +21,7 @@ extern level_locals_t level;
 extern gentity_t g_entities[];
 extern byte level_ptr[];
 extern const dvar_t *g_banIPs;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const dvar_t *g_dedicated;
 #else
 extern const dvar_t *g_cheats;
@@ -161,7 +161,7 @@ void Svcmd_RemoveIP_f(void)
     int i;
 
     if (SV_Cmd_Argc() < 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("Usage:  sv removeip <ip-mask>\n");
 #else
         Com_Printf("Usage: removeip <ip address>\n");
@@ -206,7 +206,7 @@ void Svcmd_EntityList_f(void)
 
         eType = ent->s.eType;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         switch (eType) {
         case 0:
             Com_Printf("ET_GENERAL          ");
@@ -313,7 +313,7 @@ qboolean ConsoleCommand(void)
 
     if (I_stricmp(cmd, "addip") == 0) {
         if (SV_Cmd_Argc() <= 1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("Usage:  addip <ip-mask>\n");
 #else
             Com_Printf("Usage: addip <ip address>\n");
@@ -330,7 +330,7 @@ qboolean ConsoleCommand(void)
         return 1;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (I_stricmp(cmd, "listip") == 0) {
         Cbuf_ExecuteText(1, "g_banIPs\n");
         return 1;
