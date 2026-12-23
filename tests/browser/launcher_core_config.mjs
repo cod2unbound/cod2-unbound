@@ -137,3 +137,18 @@ test('the digest is SHA-256 at every padding length', () => {
   const updates = ['tags', 'versions', 'release', 'offers', 'checksums'].flatMap(name => data[name] ?? []);
   count('settings', 0, updates.length, 'of the app updater (release lists, versions, archives): a page has no installed app to update');
 }
+// studio.json
+const {ConfigBindings, keyFromSdl} = await core('bindings');
+{
+  const {bindings, keyboard} = fixture('studio');
+  cases('studio', 'bindings', bindings.map(row => ({...row, name: row.mode})), row => {
+    const document = new ConfigDocument(bytes(row.input), row.mode);
+    const binds = new ConfigBindings(document, catalog);
+    assert.deepEqual(binds.entries.map(({key, text, action, hasReleaseTail}) =>
+      ({key: keySpelling(key), binding: text, action, hasReleaseTail})), row.entries.map(({key, binding, action, hasReleaseTail}) =>
+      ({key, binding, action, hasReleaseTail})));
+    assert.deepEqual(binds.actions.map(({name, title, group}) => ({name, title, group})),
+      row.actions.map(({name, title, group}) => ({name, title, group})));
+  });
+  cases('studio', 'keyboard', keyboard, row => assert.equal(keyFromSdl(row.sdl), row.number));
+}
