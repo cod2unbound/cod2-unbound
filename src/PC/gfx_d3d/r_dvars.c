@@ -496,6 +496,8 @@ void R_RegisterDvars(void)
      * The launcher sets it (Settings > Display); it is not saved to a config. Takes a
      * vid_restart, and needs r_sceneTarget 1. */
     ri.Dvar_RegisterInt("r_renderScale", 100, 50, 100, 0);
+#elif COD2_RENDER_SCALE
+    ri.Dvar_RegisterInt("r_renderScale", 100, 50, 100, 0); /* as above, without r_sceneTarget */
 #endif
 
     r_lockPvs = ri.Dvar_RegisterBool("r_lockPvs", 0, 0x2080);

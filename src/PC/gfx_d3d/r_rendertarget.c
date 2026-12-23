@@ -164,7 +164,11 @@ int R_ReducedTargetPicmip(void)
     return VIDCONFIG()->height > 1600 && Dvar_GetInt("r_glowHalfRes") ? 3 : 2;
 }
 #define R_REDUCED_PICMIP R_ReducedTargetPicmip()
+#else
+#define R_REDUCED_PICMIP 2
+#endif
 
+#if COD2_RENDER_SCALE
 /* Render scale: the size the 3D scene is drawn at. r_renderScale is a percentage of the
  * display each way, 50 to 100; at 100, or when the scene has no target of its own
  * (r_sceneTarget 0), it is the display's size and nothing below changes anything.
@@ -212,8 +216,9 @@ int R_SceneScaled(void)
     const vidConfig_t *vidCfg = VIDCONFIG();
     return s_sceneWidth > 0 && (s_sceneWidth != vidCfg->width || s_sceneHeight != vidCfg->height);
 }
-#else
-#define R_REDUCED_PICMIP 2
+#endif
+#if COD2_HOSTED
+#include "r_rendertarget/03.inc"
 #endif
 
 static void R_InitFullscreenRenderTargetImage(int imageProgId, int picmip, D3DFORMAT format, RenderTargetUsage usage, GfxRenderTarget *renderTarget)
@@ -223,7 +228,7 @@ static void R_InitFullscreenRenderTargetImage(int imageProgId, int picmip, D3DFO
     int fullHeight = vidCfg->height;
     int width, height;
 
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     /* The pictures the scene is drawn into or copied to whole are the scene's size
      * (render scale), and so is the depth buffer they share. The saved screen is a copy
      * of the back buffer, and the reduced targets follow the display as before. */
@@ -387,7 +392,7 @@ void R_InitRenderTargets(void)
     DX_PTR()->renderTargets[0].width = fullWidth;
     fullHeight = vidCfg->height;
     DX_PTR()->renderTargets[0].height = fullHeight;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     R_ChooseSceneSize();
 #endif
 

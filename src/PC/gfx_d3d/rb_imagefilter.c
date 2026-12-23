@@ -541,7 +541,7 @@ void RB_GlowFilterImage(float *radius)
         return;
     }
 
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     {
         /* The radius is in the display's pixels and the glow targets follow the display.
          * The resolved scene is smaller than it with a render scale (r_rendertarget.c). */
