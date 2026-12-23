@@ -67,6 +67,7 @@ export class Configs {
   #undo: Undo[] = []
   #queue: Promise<unknown> = Promise.resolve()
   #wanted: string | null = null
+  #clock = 0
 
   state: ConfigsState = {
     status: "loading", loadouts: [], current: null, history: [], running: false, saving: false, failure: null, notice: null,
@@ -256,7 +257,11 @@ export class Configs {
   }
 
   #open(dialect: ConfigDialect): ConfigProfileStore {
-    return new ConfigProfileStore(this.#files, dialect, { gameIsRunning: () => this.#files.gameIsRunning })
+    return new ConfigProfileStore(this.#files, dialect, {
+      gameIsRunning: () => this.#files.gameIsRunning,
+      // Snapshots are ordered by their time alone, so two changes never get the same one.
+      now: () => new Date(this.#clock = Math.max(Date.now(), this.#clock + 1)),
+    })
   }
 
   #checkedName(name: string, own: string | null): string {

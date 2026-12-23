@@ -14,7 +14,7 @@ declare global {
     scope: string;
     settings(options?: unknown): LaunchPreferences;
     /** The extra options as the game gets them. Throws with the reason when it can't take one. */
-    launchOptions(text: string): [name: string, value: string][];
+    launchOptions(text: string): readonly (readonly string[])[];
     launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string): void;
     cancelStart(gameURL: string): string;
     readList(name: 'favorites' | 'recent'): string[];
