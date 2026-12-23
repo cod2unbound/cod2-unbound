@@ -700,6 +700,28 @@
     ],
     "summary" : "2 files · 855 bytes"
   },
+  "joinAgain" : [
+    {
+      "engine" : "cod2x",
+      "reach" : "network",
+      "text" : "can join again after 5 minutes"
+    },
+    {
+      "engine" : "cod2x",
+      "reach" : "listed",
+      "text" : "can join again after 5 minutes"
+    },
+    {
+      "engine" : "original",
+      "reach" : "network",
+      "text" : "can join again"
+    },
+    {
+      "engine" : "original",
+      "reach" : "listed",
+      "text" : "can join again after 5 minutes"
+    }
+  ],
   "kicks" : [
     {
       "commands" : [
@@ -1591,7 +1613,7 @@
       "status" : null
     }
   ],
-  "swiftRevision" : "fe3d0c9ccab40d15b4cdc29cd3d9284f603e1d36",
+  "swiftRevision" : "d7f9915c46299c2057f4b1fc8f2a20ebbe0b0fde",
   "updateHosting" : [
     {
       "confirmation" : null,
