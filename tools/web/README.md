@@ -248,11 +248,14 @@ answers with the numeric address and one result.
 | `name` | The name leads nowhere |
 | `invalid` | Not an address |
 | `busy` | A limit below was reached |
-| `address`, `port` | The relay runs without `--any-server` and does not list it |
+| `port` | No game server uses this port, or the relay lists other ports of this address only |
+| `address` | The relay runs without `--any-server` and does not list it |
 
 | Limit | Why |
 | --- | --- |
 | Private, loopback, link-local, multicast and reserved ranges are refused, also after a lookup | A page must not reach into other networks |
+| Ports below 1024 are refused | Name, time and router services live there, and no game server |
+| The relay machine's own addresses are refused, unless the directory or a match on this relay names them | Such packets would not pass its firewall |
 | Before a server answered, only the relay's own `getinfo` goes there, at most twice per question | No player can send anything to somebody who runs no game server |
 | The question carries a random word, and only a reply from that address with that word counts | Nobody can answer for somebody else |
 | A closed port, a refusal and silence give the same result after the same time | The relay finds game servers and nothing else |

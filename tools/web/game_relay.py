@@ -350,6 +350,8 @@ class Allowance:
 
 
 DEFAULT_PORT = 28960
+# Name, time and router services live below. No game server does.
+LOWEST_PORT = 1024
 # Thirty recent servers and a few typed addresses fit into a minute. Trying
 # every address of even a small network this way takes hours.
 NEW_SERVERS = 40
@@ -388,6 +390,16 @@ def public_server(ip):
     return (ip.is_global and not ip.is_multicast and not ip.is_reserved and
             # Assigned to protocols, not to anybody's computer.
             ip not in ipaddress.ip_network('192.0.0.0/24') and ip not in ipaddress.ip_network('192.88.99.0/24'))
+
+
+def own_address(ip):
+    """Whether this machine holds the address itself. Its firewall does not see such packets."""
+    with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as probe:
+        try:
+            probe.bind((ip, 0))
+            return True
+        except OSError:
+            return False
 
 
 class Person:
@@ -440,7 +452,8 @@ class OpenServers:
     game servers and nothing else.
     """
 
-    def __init__(self):
+    def __init__(self, listed=lambda address: False):
+        self.listed = listed
         self.answered = {}
         self.questions = {}
         self.targets = {}
@@ -470,9 +483,13 @@ class OpenServers:
                 return 'name', None
         # Checked after resolving, and the player gets the number, so the name
         # cannot lead anywhere else later.
-        if not public_server(ip):
-            return 'network', None
         address = ip, port
+        if self.listed(address):
+            return 'listed', address
+        if not public_server(ip) or own_address(ip):
+            return 'network', None
+        if port < LOWEST_PORT:
+            return 'port', None
         if not self.current(address):
             # A name was counted before it was looked up.
             question = self.ask(address, person if ip == host else None)
@@ -517,7 +534,8 @@ class OpenServers:
             return self.questions[address]
         now = asyncio.get_running_loop().time()
         ip = address[0]
-        if not public_server(ip) or not address[1] or (person and not person.asks(address, now)):
+        if (address[1] < LOWEST_PORT or not public_server(ip) or own_address(ip) or
+                (person and not person.asks(address, now))):
             return None
         if ip not in self.targets:
             self.targets = {known: limit for known, limit in self.targets.items()
@@ -1003,10 +1021,11 @@ async def run(args, *, stop=None):
                                  getattr(args, 'announce', ()), args.forward_authorization)
     connections = {}
     people = People()
-    open_servers = OpenServers() if getattr(args, 'any_server', False) else None
 
     def listed(address):
         return address in directory.servers or bool(matches and matches.owns(address))
+
+    open_servers = OpenServers(listed) if getattr(args, 'any_server', False) else None
 
     @web.middleware
     async def limit_sockets(request, handler):
@@ -1083,8 +1102,6 @@ async def run(args, *, stop=None):
             if open_servers:
                 person = people[proxy_peer(request) if proxy is not None else request.remote]
                 result, address = await open_servers.find(person, *server)
-                if address and listed(address):
-                    result = 'listed'
             else:
                 await directory.refresh()
                 if not listed(server):

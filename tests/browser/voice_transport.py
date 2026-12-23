@@ -570,14 +570,15 @@ class OpenServerRelay(LoopbackRelay):
 
     async def asyncSetUp(self):
         self.loop = asyncio.get_running_loop()
-        check = patch.object(relay, 'public_server', lambda ip: ip == LOCAL)
-        self.check = check.start()
-        self.addCleanup(check.stop)
+        for check, answer in (('public_server', lambda ip: ip == LOCAL), ('own_address', lambda ip: False)):
+            service = patch.object(relay, check, answer)
+            service.start()
+            self.addCleanup(service.stop)
 
     async def start(self, *, any_server=True, **options):
         args = SimpleNamespace(bind=LOCAL, listen=0, origin=ORIGIN, server=None, port=28960, host_port=None,
-                               list_server=[], master=[], local_cod2x_identity=None, download_base=None,
-                               forward_authorization=False, any_server=any_server, **options)
+                               **{'list_server': [], **options}, master=[], local_cod2x_identity=None,
+                               download_base=None, forward_authorization=False, any_server=any_server)
         self.url = await self.listen(args, web.TCPSite)
         self.http = ClientSession()
         self.addAsyncCleanup(self.http.close)
@@ -711,6 +712,26 @@ class OpenServerRelay(LoopbackRelay):
         with self.assertRaises(BlockingIOError):
             game.recv(2048)
 
+    async def test_this_machine_is_reached_only_where_a_list_names_it(self):
+        listed, port = self.server()
+        other, unlisted = self.server()
+        with patch.object(relay, 'own_address', lambda ip: ip == LOCAL), \
+                patch.object(relay.socket, 'getaddrinfo',
+                             lambda host, port, *_, **kind: [(socket.AF_INET, socket.SOCK_DGRAM, 17, '', (LOCAL, port))]):
+            await self.start(list_server=[(LOCAL, port)])
+            async with self.http.get(self.url + '/servers') as reply:
+                self.assertEqual(await reply.json(), [[LOCAL, port]])
+            for host in (LOCAL, 'play.example.org'):
+                self.assertEqual(await self.find('%s:%d' % (host, port)),
+                                 {'result': 'listed', 'address': '%s:%d' % (LOCAL, port)})
+                self.assertEqual(await self.find('%s:%d' % (host, unlisted)), {'result': 'network'})
+            async with self.route() as player:
+                await player.send_bytes(socket.inet_aton(LOCAL) + struct.pack('!H', unlisted) + relay.OOB + b'getinfo x')
+                await player.send_bytes(socket.inet_aton(LOCAL) + struct.pack('!H', port) + relay.OOB + b'getinfo x')
+                self.assertEqual((await self.heard(listed))[0], relay.OOB + b'getinfo x')
+            with self.assertRaises(BlockingIOError):
+                other.recv(2048)
+
     async def test_only_the_sites_own_pages_may_ask(self):
         await self.start()
         for origin in ({}, {'Origin': 'https://elsewhere.example'}):
@@ -811,7 +832,7 @@ class OpenServerLimits(unittest.IsolatedAsyncioTestCase):
     async def test_one_machine_and_everybody_together_have_a_ceiling(self):
         person = relay.Person()
         with patch.object(relay, 'NEW_SERVERS', 10**6):
-            asked = sum(self.servers.ask(('8.8.4.4', port), person) is not None for port in range(1, 100))
+            asked = sum(self.servers.ask(('8.8.4.4', port), person) is not None for port in range(2000, 2100))
             self.assertEqual(asked, 30)
             asked += sum(self.servers.ask(('8.8.%d.1' % n, 28960), person) is not None for n in range(200))
         self.assertEqual(asked, 90)
@@ -820,6 +841,15 @@ class OpenServerLimits(unittest.IsolatedAsyncioTestCase):
         person = relay.Person()
         for address in (('10.0.0.1', 28960), ('127.0.0.1', 28960), ('224.0.0.1', 28960), ('8.8.4.4', 0)):
             self.assertFalse(self.servers.permits(address, person))
+        # Name, time and router services are nobody's game server.
+        for port in (53, 123, 161, 1023):
+            self.assertFalse(self.servers.permits(('8.8.4.4', port), person))
+            self.assertEqual(await self.servers.find(person, '8.8.4.4', port), ('port', None))
+        self.assertTrue(relay.own_address(LOCAL))
+        self.assertFalse(relay.own_address('8.8.4.4'))
+        with patch.object(relay, 'own_address', lambda ip: True):
+            self.assertFalse(self.servers.permits(('8.8.4.4', 28960), person))
+            self.assertEqual(await self.servers.find(person, '8.8.4.4', 28960), ('network', None))
         await self.settle()
         self.assertEqual(self.asked, [])
 
