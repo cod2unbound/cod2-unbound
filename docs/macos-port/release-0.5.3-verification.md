@@ -11,8 +11,8 @@ code, with no window.
 
 The Windows checks ran on three states while faults were being fixed. The
 last one differs from the release only in its version, in its built-in What's
-New line and in the sentence about joining again after a kick. The signed Setup
-is checked by itself.
+New line, in the sentence about joining again after a kick and in how Check-up
+reads the game's own keys. The signed Setup is checked by itself.
 
 ## For players
 
@@ -52,6 +52,13 @@ stand-in player came back: Original 1.3 let them in at once, and CoD2x refused
 them after 1.5 and 290 seconds and let them in after 305. That an Original 1.3
 server on the internet also holds a player out for 5 minutes was read in the
 game's code, not tried.
+
+**Check-up judges your loadout again after you have played, and so does the
+check before you join a server.** On the Mac, the CoD2x game was started from
+the launcher and quit at its menu; it wrote its Pause key into the loadout, and
+Check-up then offered three suggestions. Tests in both launchers give up on
+such a loadout before the change and judge it after, in both places. It was not
+looked at in the Windows launcher's window.
 
 **A menu file with mistakes no longer crashes the game.** A test with 30
 broken files crashed or failed in 21 of them before, and passes in both
@@ -108,6 +115,6 @@ virtual machine, with windows and silent.
 
 ## Technical
 
-- **Core tests.** The Windows launcher's 1,567 tests passed on the Mac at this
+- **Core tests.** The Windows launcher's 1,570 tests passed on the Mac at this
   version; 1,568 passed in the virtual machine on the last build there.
 - **Mac and Windows packages are built from the same release commit.**
