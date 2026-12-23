@@ -28,8 +28,10 @@ VoiceOver and Narrator were not listened to.
 **A bar with the time line, pause, steps, speeds, rounds and cameras.** On the
 Mac, a scripted player went through 117 steps with the keys and the mouse in
 each edition, with Metal and with OpenGL. The same 117 steps passed on Windows
-11 in the virtual machine, in both editions with Direct3D 9. The bar was
-pictured from 640 x 480 to 5120 x 2880. In a live match it never appears.
+11 in the virtual machine, in both editions with Direct3D 9. On the PC the bar
+drew in full screen with its own graphics card, in both editions, with Direct3D
+9 and with DirectX 7. It was pictured from 640 x 480 to 5120 x 2880. In a live
+match it never appears. All of this was scripted, not tried by hand.
 
 **Going to another moment.** In both editions, players, scores, clock and
 messages after a jump are those of the recording played straight to that
@@ -38,7 +40,10 @@ by less than 0.2 seconds. In the picture, bullet marks and smoke older than
 five seconds are missing, and a muzzle flash or a running player's step can be
 at another point for a moment. 200 jumps to random moments, and jumps in 60
 damaged files, ran under a memory checker. In a recording of an hour with 36
-test players, a jump to minute 59 takes about half a second on the Mac used.
+test players, a jump to minute 59 takes about half a second on the Mac used. On
+an older Windows PC the same jump takes 2.9 to 3.4 seconds, and the bar shows
+where it is going. In a match of 16 minutes with 10 players, a jump to its last
+minute, or 5 seconds back from there, takes up to one second on that PC.
 
 **Leaving, and the end.** On the Mac and in the virtual machine, Leave closed a
 game that was started for a recording, with its normal shutdown, and otherwise
@@ -165,12 +170,14 @@ earlier server passed on none of 60 frames and the fixed one all 60, with
 mute and unmute working.
 
 **When a server wants to open a web page, the game asks you first.** On the
-Mac, both editions in a window and in full screen, 14 of 14 steps each:
-nothing opened by itself, Enter and Escape meant No, Yes opened the address
-shown, the game kept running, and an address with a name before the host or
-one that is no web address brought no question. The page went to a stand-in
-program, not to a browser. A test shows that a click counts where the pointer
-is, also when it comes together with the move from Yes to No.
+Mac, both editions in a window and in full screen, 14 of 14 steps each: nothing
+opened by itself, Enter and Escape meant No, Yes opened the address shown, the
+game kept running, and an address with a name before the host or one that is no
+web address brought no question. The page went to a stand-in program, not to a
+browser. On the Windows PC, in both editions, in a window and in full screen,
+No was chosen at first, and Escape and No went back to the menu without a
+browser; Yes was not pressed there. A test shows that a click counts where the
+pointer is, also when it comes together with the move from Yes to No.
 
 **The launcher's server list opens with your saved servers and refreshes much
 sooner; you can stop a refresh or quit during one.** With 250 stand-in
@@ -349,7 +356,8 @@ two-chip line and the hardware line name what was not tried.
 - **`sv_maxclients` raised during a match.** On the Mac a dedicated server of
   either edition crashed before and stays up now.
 - **A typed resolution the display doesn't offer.** Test in both editions.
-- **Edge settings of bloom and fog.** Test of the game's own code.
+- **Edge settings of bloom and fog.** Test of the game's own code; on the PC
+  both editions kept a whole picture at these settings with Direct3D 9.
 - **Passwords typed in the console.** Tests in both launchers.
 - **`unbound_server.cfg`.** Live servers of both editions kept the host's
   password and download settings with a mod's `server.cfg` in place, on the

@@ -159,6 +159,8 @@ fixes for Mac and Windows.
 - After you go to another moment, bullet marks and smoke older than five
   seconds are missing. If you pause right there, a muzzle flash can still be
   lit.
+- On an older PC, going back near the end of a recording takes up to a second,
+  and about three seconds in a recording of an hour.
 - On Windows, a server you join with the game closed appears in Recent as
   soon as the game starts, even if the join doesn't go through.
 - On a Windows laptop with two graphics chips, a new loadout may still raise
