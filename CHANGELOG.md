@@ -6,46 +6,61 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-24
+
+Uninstall with a choice for your files, a Kick that works for every player, and
+fixes for Mac and Windows.
+
 ### For players
 
 #### New
 
-- Uninstall CoD2 Unbound on a Mac from Settings › Advanced. On both systems it
-  asks what should happen to your files: keep them, or move them to the Trash or
-  Recycle Bin. Removing your CD key is a separate choice.
+- Uninstall CoD2 Unbound properly. You choose what happens to your loadouts,
+  demos, screenshots and hosted servers: they stay, or they go to the Trash or
+  the Recycle Bin. Removing your CD key is a separate choice, and your Call of
+  Duty 2 game folder isn't touched. On the Mac: Settings › Advanced. On Windows:
+  Settings › Apps › Installed apps.
 
 #### Fixed
 
 - When an update is offered, What's New lists what it brings. Before, the button
   was missing.
-- A menu file with mistakes, from a mod or a server, no longer crashes the
-  game.
-- Joining a server with no CD key stored now shows the game's own message about
-  the key. Before, the Mac showed only a name from the game's files.
-- Kick on a server you host now works for every player. The list of players also
+- Kick on a server you host works for every player. The list of players also
   says when they can join again: after 5 minutes on a server anyone can find, at
   once on your own network.
-- On the Mac, a server you host keeps its address, its player list, Kick and Next
-  Map when you change its port or admin password while it runs. The change applies
-  the next time it starts.
+- A menu file with mistakes, from a mod or a server, no longer crashes the game.
+- When the game can't start or join, for example because no CD key is stored, a
+  message says why. Before, the Windows game closed without a word, and the Mac
+  game showed only an error code.
 
 **On Mac**
 
+- A server you host keeps its address, its player list, Kick and Next Map when
+  you change its port or admin password while it runs. The change applies the
+  next time it starts.
 - The launcher always returns to the recording's page after you watch it.
   Before, it sometimes stayed on Home.
-- A recording with a space in its name now plays without being renamed first.
+- A recording with a space in its name plays without being renamed first.
 - In Settings › Advanced, the Tab key moves on from the extra launch options to
-  the buttons below. Before, it stayed in the text.
+  the buttons below.
 
 **On Windows**
 
 - Watching a recording with a space in its name no longer leaves a second one in
   Library.
-- Something too big for the Recycle Bin stays where it is, and the launcher says
+- A file too big for the Recycle Bin stays where it is, and the launcher says
   so. Before, Windows offered to delete it for good.
-- When the game can't start or join, a box says why. Before, it closed without a
-  word.
-- The line "Launching Call of Duty 2…" goes away when the game has closed.
+- "Launching Call of Duty 2…" goes away when the game has closed. Before, the
+  line could stay on the Hosting and Servers pages.
+
+### Known limitations
+
+- If CoD2 Unbound was installed for all users of a Windows PC, uninstalling
+  always keeps your files.
+
+### Technical
+
+- Mac and Windows packages are built from the same release commit.
 
 ## [0.5.2] - 2026-12-23
 
