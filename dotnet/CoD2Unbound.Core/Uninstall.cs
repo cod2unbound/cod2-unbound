@@ -125,22 +125,31 @@ public static class Uninstall
     /// <param name="Kept">What stays when the files are moved; null when the game folder can't be told apart from them.</param>
     private sealed record Game(string Path, IReadOnlyList<string>? Kept);
 
-    /// <summary>The Call of Duty 2 folder the launcher remembers. Only a missing file means that none was chosen: with
-    /// one that can't be read or followed, the game may be anywhere, this folder included.</summary>
+    /// <summary>The Call of Duty 2 folder the launcher remembers, with its own files or, from older versions, at the
+    /// top. Whatever either file names stays, though the launcher uses only the first.</summary>
     private static Game FindGame(string folder, IUninstallPlatform platform)
+    {
+        string launcher = Path.Join(folder, "launcher");
+        string[] markers = [Path.Join(launcher, SetupSession.DataPathFile), Path.Join(folder, SetupSession.DataPathFile)];
+        Game[] games = [IsLink(launcher) ? new("", null) : ReadGame(folder, markers[0], platform), ReadGame(folder, markers[1], platform)];
+        string path = games[0].Path.Length != 0 ? games[0].Path : games[1].Path;
+        if (games.Any(game => game.Kept is null))
+            return new(path, null);
+        string[] kept = [.. games.SelectMany(game => game.Kept!)];
+        // The files stay with the game, so that the next removal knows about it too.
+        return new(path, kept.Length == 0 ? [] : [.. kept, .. markers]);
+    }
+
+    /// <summary>What one of the files says. Only a missing file means that none was chosen: with one that can't be read
+    /// or followed, the game may be anywhere, this folder included.</summary>
+    private static Game ReadGame(string folder, string marker, IUninstallPlatform platform)
     {
         string path = "";
         try
         {
-            // The launcher keeps it with its own files and reads one at the top, from older versions, only without that.
-            string marker = Path.Join(folder, "launcher", SetupSession.DataPathFile);
-            if (Attributes(marker) is not { } attributes)
-            {
-                marker = Path.Join(folder, SetupSession.DataPathFile);
-                if (Attributes(marker) is not { } older)
-                    return new("", []);
-                attributes = older;
-            }
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(marker); }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return new("", []); }
             if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0 || new FileInfo(marker).Length > 32_768)
                 return new("", null);
             string text = File.ReadAllText(marker, new UTF8Encoding(false, throwOnInvalidBytes: true)).Trim();
@@ -157,20 +166,12 @@ public static class Uninstall
             // Inside but not there, or the very same folder: nothing says what is the game's and what is the player's.
             if (game is null || Same(home, game) || !Holds(home, game))
                 return new(path, null);
-            // The file stays with the game, so that the next removal knows about it too.
-            return new(path, [Path.Join(folder, Path.GetRelativePath(home, game)), marker]);
+            return new(path, [Path.Join(folder, Path.GetRelativePath(home, game))]);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return new(path, null);
         }
-    }
-
-    /// <summary>Null only when nothing is there.</summary>
-    private static FileAttributes? Attributes(string path)
-    {
-        try { return File.GetAttributes(path); }
-        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
     /// <summary>Where a path that isn't there would be: its last part that exists, followed, and the rest as written.</summary>

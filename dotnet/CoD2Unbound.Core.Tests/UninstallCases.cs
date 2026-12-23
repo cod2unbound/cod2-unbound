@@ -167,17 +167,46 @@ internal static partial class Program
                 Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
                 Equal((true, false), (File.Exists(Path.Combine(inside, "main/iw_00.iwd")), Directory.Exists(Path.Combine(folder, "main"))));
             });
-        Case("finds the game folder where launchers before the launcher folder remembered it", (_, folder, platform) =>
+        // The launcher's own file, and the one older versions kept at the top: each can name another folder.
+        foreach (var (what, current, older) in new[] { ("only the old file", "", "games/Old"), ("the old file", "outside", "games/Old"),
+            ("the launcher's file", "games/New", "outside"), ("both files", "games/New", "games/Old") })
+            Case($"keeps the game folder inside that {what} names", (root, folder, platform) =>
+            {
+                string[] markers = [Path.Combine(folder, "launcher", "data-path.txt"), Path.Combine(folder, "data-path.txt")];
+                File.Delete(markers[0]);
+                Put(folder, "launcher/launcher-settings.json", "{}");
+                foreach (var (marker, place) in markers.Zip([current, older]).Where(pair => pair.Second.Length != 0))
+                {
+                    if (place != "outside")
+                        Put(folder, place + "/main/iw_00.iwd", "game");
+                    File.WriteAllText(marker, (place == "outside" ? Path.Combine(root, "Games", "CoD2") : Path.Combine(folder, place)) + "\n");
+                }
+                Equal(current is "" ? Path.Combine(folder, older) : current == "outside" ? Path.Combine(root, "Games", "CoD2") : Path.Combine(folder, current),
+                    Uninstall.Read(folder, platform).GameFolder);
+                for (int run = 0; run < 2; run++)
+                {
+                    Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
+                    foreach (string place in new[] { current, older }.Where(place => place.StartsWith("games", StringComparison.Ordinal)))
+                        Equal(true, File.Exists(Path.Combine(folder, place, "main/iw_00.iwd")));
+                    Equal((current != "", true), (File.Exists(markers[0]), File.Exists(markers[1])));
+                    Equal((false, false), (Directory.Exists(Path.Combine(folder, "main")), File.Exists(Path.Combine(folder, "launcher/launcher-settings.json"))));
+                }
+            });
+        foreach (bool old in new[] { true, false })
+            Case($"moves nothing when one file is fine and the {(old ? "old" : "launcher's")} one can't be read", (_, folder, platform) =>
+            {
+                string fine = File.ReadAllText(Path.Combine(folder, "launcher", "data-path.txt"));
+                File.WriteAllText(Path.Combine(folder, "data-path.txt"), old ? "" : fine);
+                File.WriteAllText(Path.Combine(folder, "launcher", "data-path.txt"), old ? fine : "");
+                Equal(true, Uninstall.Read(folder, platform).GameUnclear);
+                Sequence([new UninstallFailure(folder, UninstallReason.GameFolder)], Uninstall.Remove(folder, true, false, platform));
+                Equal((0, true), (platform.Moved.Count, platform.PasswordsThere));
+            });
+        Case("moves nothing when the launcher's own folder is a link", (root, folder, platform) =>
         {
-            string old = Path.Combine(folder, "data-path.txt"), current = Path.Combine(folder, "launcher", "data-path.txt");
-            Put(folder, "games/CoD2/main/iw_00.iwd", "game");
-            File.WriteAllText(old, Path.Combine(folder, "games", "CoD2") + "\n");
-            // The launcher reads its own file first, so an old one beside it says nothing.
-            Equal(false, Uninstall.Read(folder, platform).GameFolder.StartsWith(folder, StringComparison.Ordinal));
-            File.Delete(current);
-            Equal(Path.Combine(folder, "games", "CoD2"), Uninstall.Read(folder, platform).GameFolder);
-            Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
-            Equal((true, true, false), (File.Exists(Path.Combine(folder, "games/CoD2/main/iw_00.iwd")), File.Exists(old), Directory.Exists(Path.Combine(folder, "main"))));
+            Directory.Move(Path.Combine(folder, "launcher"), Path.Combine(root, "launcher"));
+            Directory.CreateSymbolicLink(Path.Combine(folder, "launcher"), Path.Combine(root, "launcher"));
+            Equal(true, Uninstall.Read(folder, platform).GameUnclear);
         });
         var unclear = new Dictionary<string, Action<string, string, string, UninstallStandIn>>
         {
