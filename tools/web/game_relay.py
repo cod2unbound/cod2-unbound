@@ -1499,6 +1499,8 @@ async def run(args, *, stop=None):
                         remember_status(data, pending_status, addr, loop.time())
                     # The game asks for a number first, and repeats that and its request until it hears something.
                     if data.startswith(OOB + b'getchallenge'):
+                        # A new attempt, so the key has its time again.
+                        nameless = None
                         tries(addr)
                     if named_player(data) and not person.holds(data, loop.time()):
                         if not nameless or nameless[0] != addr:

@@ -56,6 +56,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     route.ready = state > 0;
     route.files = state === 2;
     if (!route.ready) this.onDisconnect?.();
+    this.sendEarlyAuthorization(route.ready);
   }
 
   get suspended() { return this.paused; }
@@ -276,8 +277,12 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
         this.routeReady = true;
         this.onRouteOpen?.(socket.protocol.endsWith('.files.v1'));
         for (const p of this.pendingRoute) socket.send(p);
+        this.sendEarlyAuthorization(true);
       }).finally(() => {
-        if (this.openingRoute === opening) { this.openingRoute = null; this.pendingRoute = []; }
+        if (this.openingRoute !== opening) return;
+        this.openingRoute = null;
+        this.pendingRoute = [];
+        this.sendEarlyAuthorization(false);
       });
       this.openingRoute = opening;
     }
@@ -512,6 +517,15 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return endpoint.href;
   }
 
+  // The game shows its key as the first thing in a join and not again before
+  // it is let in or gives up, and that comes before the relay's connection.
+  sendEarlyAuthorization(connected) {
+    const bytes = this.earlyAuthorization;
+    this.earlyAuthorization = null;
+    if (connected && bytes) this.sendAuthorization(bytes);
+    bytes?.fill(0);
+  }
+
   closeAuthorization() {
     if (!this.authSocket) return;
     clearTimeout(this.authTimer);
@@ -563,6 +577,10 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   send(bytes, authorize = false) {
+    if (authorize && this.routeURL && !this.suspended && !this.connected) {
+      this.earlyAuthorization = bytes.slice();
+      return true;
+    }
     if (this.workerRoute) {
       if (!authorize || !this.workerRoute.ready) return false;
     } else if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 262144) return false;
@@ -597,6 +615,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     this.routeReady = false;
     this.openingRoute = null;
     this.pendingRoute = [];
+    this.sendEarlyAuthorization(false);
     this.closeAuthorization();
     // A host says why its match ends, so the relay can tell the players.
     if (code) this.socket?.close(code);
