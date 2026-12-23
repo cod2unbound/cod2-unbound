@@ -45,6 +45,7 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   so. Before, Windows offered to delete it for good.
 - When the game can't start or join, a box says why. Before, it closed without a
   word.
+- The line "Launching Call of Duty 2…" goes away when the game has closed.
 
 ## [0.5.2] - 2026-12-23
 
