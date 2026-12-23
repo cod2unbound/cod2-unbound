@@ -224,6 +224,49 @@ in the launcher. Automatic cleanup of installed files is off by default.
 Larger downloads and responses without a strong validator start fresh on
 the next visit.
 
+### Let players join any public server
+
+Without further options the relay carries packets only to servers on its
+directory. Add `--any-server` to let players join any public server by address
+or host name, as the desktop launchers do.
+
+```sh
+python tools/web/game_relay.py --master cod2master.activision.com:20710 --any-server --listen 18745 --origin http://127.0.0.1:18743
+```
+
+The page sends one address or name in the body of `POST /servers`, so it
+appears in no address bar, link or access log. Without a port, 28960 is used.
+The relay looks names up itself, asks the server for its public information and
+answers with the numeric address and one result.
+
+| Result | Meaning |
+| --- | --- |
+| `listed` | The directory names it, or it is a match hosted on this relay |
+| `answered` | It is on no list and answered just now |
+| `silent` | No game server answered |
+| `network` | The address belongs to a private or reserved range |
+| `name` | The name leads nowhere |
+| `invalid` | Not an address |
+| `busy` | A limit below was reached |
+| `address`, `port` | The relay runs without `--any-server` and does not list it |
+
+| Limit | Why |
+| --- | --- |
+| Private, loopback, link-local, multicast and reserved ranges are refused, also after a lookup | A page must not reach into other networks |
+| Before a server answered, only the relay's own `getinfo` goes there, at most twice per question | No player can send anything to somebody who runs no game server |
+| The question carries a random word, and only a reply from that address with that word counts | Nobody can answer for somebody else |
+| A closed port, a refusal and silence give the same result after the same time | The relay finds game servers and nothing else |
+| The relay repeats its question every 30 seconds while somebody plays, and stops carrying packets two minutes after the last answer | An address that no longer runs a server gets no traffic |
+| 40 new servers a minute for each person | Enough for thirty recent servers, useless for a scan |
+| One question a second to one address, 30 at once, and 30 a second in all | Many players together cannot bother anybody |
+| 1,000 packets and 256 KB a second for each person over all connections, listed servers included | Eight players behind one address, no more |
+
+A person is one IPv4 address or one IPv6 /64 network. After the answer the same
+short list of messages applies as for listed servers: game packets, voice,
+`getinfo`, `getstatus`, `getchallenge` and `connect`. `rcon` never passes. The
+HTTPS proxy needs no further route. Earlier relays answer `POST /servers` with
+405, and the page then falls back to the directory.
+
 ### Host a stock multiplayer match
 
 A browser can run the game server and play in the match. The relay binds
