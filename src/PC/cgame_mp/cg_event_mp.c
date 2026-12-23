@@ -539,7 +539,7 @@ static void CG_Obituary(centity_t *cent)
 
 void CG_EntityEvent(centity_t *cent, int event)
 {
-#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     extern void CG_Cod2xHeadEvent(const centity_t *, int);
     CG_Cod2xHeadEvent(cent, event);
 #endif
