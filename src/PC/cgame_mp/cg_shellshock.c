@@ -36,7 +36,7 @@ extern byte *_dvar_shellshock_mousereducemax;
 extern byte *_dvar_shellshock_mousesensitivity;
 extern const dvar_t *cg_shock_viewKickFadeTime;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define _snd_local_listener ((const vec_t *)imp_vec3_origin)
 #else
 extern int _snd_local_listener;
@@ -154,7 +154,7 @@ const char *cg_shock_dvar_names[30] = {
     "cg_shock_mouse_fadeTime",
 };
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* The last three pairs repeat the start for the four-point interpolation. */
 static vec2_t cg_perturbations[131] = {
     { -0.563551f, -0.004430f },
@@ -303,7 +303,7 @@ void CG_UpdateShellShock(const shellshock_parms_t *parms, int start, int duratio
 void CG_PerturbCamera(void)
 {
     cg_t *cgp = cg;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     vec3_t perturbAxis[3];
     vec_t *rot = perturbAxis[0];
     vec_t *cross = perturbAxis[1];
@@ -335,7 +335,7 @@ void CG_PerturbCamera(void)
 
     refdefAxis = (float (*)[3])cgp->refdef.viewaxis;
     AxisCopy(refdefAxis, axis);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     MatrixMultiply(perturbAxis, axis, refdefAxis);
 #else
     MatrixMultiply(rot, axis, refdefAxis);
@@ -383,7 +383,7 @@ qboolean CG_LoadShellShockDvars(const char *name)
         filesize = FS_FOpenFileByMode("shock/default.shock", &fh, 0);
         if (filesize < 0) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("^1couldn't open 'shock/default.shock'. This is a default shock file that you should have.\n");
 #else
             Com_Printf("^1couldn't open 'shock/default.shock'.\n");
@@ -471,7 +471,7 @@ void CG_SetShellShockParmsFromDvars(shellshock_parms_t *parms)
 
     val = dvar_get_float(_dvar_shellshock_screenblend);
     epsilon = 0.001f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!(epsilon - val < 0.0f)) {
 #else
     if (epsilon - val >= 0.0f) {
@@ -555,7 +555,7 @@ static inline __attribute__((always_inline)) void CG_DeactivateShellShockSound(c
         cgp->shellshock.loopEndTime = 0;
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             void *alias = CL_PickSoundAlias("shellshock_end_abort");
 #else
             void *alias = CL_PickSoundAlias("shellshock_loop_end");
@@ -608,7 +608,7 @@ void CG_UpdateShellShock(const shellshock_parms_t *parms, int start, int duratio
         if (cgp->shellshock.loopEndTime != 0) {
             cgp->shellshock.loopEndTime = 0;
             {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 void *alias = CL_PickSoundAlias("shellshock_end_abort");
 #else
                 void *alias = CL_PickSoundAlias("shellshock_loop_end");
@@ -626,7 +626,7 @@ void CG_UpdateShellShock(const shellshock_parms_t *parms, int start, int duratio
         int totalWithFade = duration + parms->sound.modEndDelay + soundFadeOut;
         int soundTimeLeft = totalWithFade - time;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (soundFadeOut <= soundTimeLeft) {
 #else
         if (soundFadeOut > soundTimeLeft) {
@@ -673,7 +673,7 @@ void CG_UpdateShellShock(const shellshock_parms_t *parms, int start, int duratio
         if (loopTimeLeft > 0) {
 
             void *pAlias0 = CL_PickSoundAlias("shellshock_loop");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             void *pAlias1 = CL_PickSoundAlias("shellshock_loop_silent");
 #else
             void *pAlias1 = CL_PickSoundAlias("shellshock_loop2");
@@ -707,7 +707,7 @@ void CG_UpdateShellShock(const shellshock_parms_t *parms, int start, int duratio
                     cgp->shellshock.loopEndTime = 0;
 
                     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         void *alias = CL_PickSoundAlias("shellshock_end_abort");
 #else
                         void *alias = CL_PickSoundAlias("shellshock_loop_end");

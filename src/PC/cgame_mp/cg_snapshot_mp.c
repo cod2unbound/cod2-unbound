@@ -1,5 +1,5 @@
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x_features.h"
 #endif
 #include "imports.h"
@@ -168,7 +168,7 @@ static void CG_ResetEntity(char *cent)
         ((centity_t *)cent)->previousEventSequence = ((centity_t *)cent)->nextState.eventSequence;
 
         clientNum = ((centity_t *)cent)->nextState.clientNum;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ci = (char *)&cg->bgs.clientinfo[clientNum];
         ((clientInfo_t *)ci)->lerpMoveDir = ((centity_t *)cent)->nextState.angles2[1];
         ((clientInfo_t *)ci)->lerpLean = ((centity_t *)cent)->nextState.leanf;
@@ -461,7 +461,7 @@ void CG_SetNextSnap(snapshot_t *snap_param)
                         if (((clientInfo_t *)ci)->name[0] != 0) {
 
                             const char *translated = UI_SafeTranslateString((const char *)"CGAME_PLAYERRENAMES");
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
                             /* CoD2x text.cpp: both names without codes. */
                             char oldName[64], newName[64];
                             const char *msg;
@@ -841,7 +841,7 @@ static inline __attribute__((always_inline)) char *CG_ReadNextSnapshot(void)
     return NULL;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int CG_SnapshotTimeBefore(int time, int referenceTime)
 {
     /* Mac branches on the sign of the wrapped subtraction (js/jns). */
@@ -895,7 +895,7 @@ void CG_ProcessSnapshots(void)
             CG_SetFrameInterpolation();
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     process_next_snapshot:
         curSnap = (char *)cg->snap;
         nextSnap = (char *)cg->nextSnap;
@@ -908,7 +908,7 @@ void CG_ProcessSnapshots(void)
             nextSnap = (char *)cg->nextSnap;
             cgTime = cg->time;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (CG_SnapshotTimeBefore(cgTime, ((snapshot_t *)curSnap)->serverTime) ||
                 !CG_SnapshotTimeBefore(cgTime, ((snapshot_t *)nextSnap)->serverTime)) {
 #else
@@ -916,7 +916,7 @@ void CG_ProcessSnapshots(void)
                 cgTime >= ((snapshot_t *)nextSnap)->serverTime) {
 #endif
                 CG_TransitionSnapshot_Inline();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 goto process_next_snapshot;
 #else
                 continue;
@@ -929,7 +929,7 @@ void CG_ProcessSnapshots(void)
         snap = CG_ReadNextSnapshot();
         if (!snap) {
             snapTime = ((snapshot_t *)curSnap)->serverTime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (CG_SnapshotTimeBefore(cg->time, snapTime)) {
 #else
             if (cg->time < snapTime) {
@@ -940,7 +940,7 @@ void CG_ProcessSnapshots(void)
             return;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         nextSnap = (char *)cg->nextSnap;
 #else
         if (((snapshot_t *)snap)->snapFlags & 2) {
@@ -948,7 +948,7 @@ void CG_ProcessSnapshots(void)
         }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((((snapshot_t *)snap)->snapFlags ^ ((snapshot_t *)nextSnap)->snapFlags) & 4) {
 #else
         if ((((snapshot_t *)snap)->snapFlags ^ ((snapshot_t *)curSnap)->snapFlags) & 4) {
@@ -956,14 +956,14 @@ void CG_ProcessSnapshots(void)
             CG_SetInitialSnapshot((snapshot_t *)snap);
             CG_SetNextSnap((snapshot_t *)snap);
             CG_TransitionSnapshot_Inline();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             goto process_next_snapshot;
 #else
             continue;
 #endif
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (CG_SnapshotTimeBefore(((snapshot_t *)snap)->serverTime, ((snapshot_t *)nextSnap)->serverTime)) {
 #else
         if (((snapshot_t *)snap)->serverTime < ((snapshot_t *)curSnap)->serverTime) {
@@ -973,7 +973,7 @@ void CG_ProcessSnapshots(void)
         }
 
         CG_SetNextSnap((snapshot_t *)snap);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         goto process_snapshot_time;
 #endif
     }

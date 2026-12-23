@@ -697,7 +697,7 @@ static inline __attribute__((always_inline)) void CG_PrintAliasSubtitle(const sn
         subtitleWidth = cg_subtitleWidthStandard->current.integer;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     minMsec = (int)__builtin_rintf(cg_subtitleMinTime->current.value * 1000.0f);
 #else
     minMsec = (int)(cg_subtitleMinTime->current.value * 1000.0f + 0.5f);
@@ -777,7 +777,7 @@ void CG_GetDObjOrientation(int dobjHandle, orientation_t *orient)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memcpy(orient->origin, cg->viewModelOrigin, sizeof(orient->origin));
 #else
     orient->origin[0] = *(const float *)((const byte *)&cgArray + 180412);
@@ -813,7 +813,7 @@ static inline __attribute__((always_inline)) byte *CG_FindSmokeGrenadeEntityStat
         if (gametime < eventTime)
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (bestTime == 0 || eventTime < bestTime) {
 #else
         if (!found || eventTime < bestTime) {
@@ -1153,7 +1153,7 @@ static inline __attribute__((always_inline)) void CG_RegisterDvars(void)
     cg_shock_screenBlendFadeTime = Dvar_RegisterFloat("cg_shock_screenBlendFadeTime", 1.0f, 0.00100000005f, 10.0f, 0x1080);
     cg_shock_viewKickPeriod = Dvar_RegisterFloat("cg_shock_viewKickPeriod", 0.75f, 0.00100000005f, 10.0f, 0x1080);
     cg_shock_viewKickRadius = Dvar_RegisterFloat("cg_shock_viewKickRadius", 0.0500000007f, 0.0f, 1.0f, 0x1080);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     cg_shock_viewKickFadeTime = Dvar_RegisterFloat("cg_shock_viewKickFadeTime", 3.0f, 0.00100000005f, 10.0f, 0x1080);
 #endif
     cg_shock_sound = Dvar_RegisterBool_mac("cg_shock_sound", 1, 0x1080);
@@ -1232,7 +1232,7 @@ static inline __attribute__((always_inline)) void CG_InitXAnimTrees(void)
 
 static inline __attribute__((always_inline)) void CG_ClearEntityDObjHandles(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (int i = 0; i < 1024; ++i)
         cg_entities[i].localClientNum = 0;
 #else
@@ -1325,11 +1325,11 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
     }
 
     CG_SetupWeaponDef();
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     Com_Printf("", *(int *)(scrMemTreeGlob + 525092), *(int *)(scrMemTreeGlob + 525096));
 #endif
     CGScr_LoadAnimTrees();
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     Com_Printf("", *(int *)(scrMemTreeGlob + 525092), *(int *)(scrMemTreeGlob + 525096));
 #endif
 
