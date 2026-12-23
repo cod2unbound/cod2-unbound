@@ -646,7 +646,7 @@ class PlayerIds(ProxyRelay):
     """A public relay lets a player into a CoD2x server only with the ID of their own CD key. The key is made up."""
     # The game's own test has the same pair (cod2x_player_identity.json).
     KEY = b'BROWSERTESTKEY01'
-    ID = b'c0d2eb0fd98fd50f737754508f0e6a21'
+    ID = b'c0d2eb1a8e673add27345704a1fc6033'
 
     async def start(self):
         self.loop = asyncio.get_running_loop()
@@ -720,14 +720,14 @@ class PlayerIds(ProxyRelay):
         await self.show(self.KEY.lower())
         async with self.connect('192.0.2.9') as ws:
             self.assertTrue(await self.passes(ws, self.request(self.ID)))
-            lower = b'c0d2eb' + hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + self.KEY.lower()).hexdigest()[:26].encode()
+            lower = b'c0d2eb' + hashlib.sha256(b'browser player identity 1\n' + self.KEY.lower()).hexdigest()[:26].encode()
             self.assertFalse(await self.passes(ws, self.request(lower)))
 
     async def test_only_a_whole_key_gives_an_id(self):
         await self.start()
         for key, rest in ((b'demo', b''), (self.KEY + b'0', b' PB '), (self.KEY, b' PB x'), (self.KEY, b'')):
             await self.show(key, rest=rest)
-            digest = hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + key.upper()).hexdigest()[:26].encode()
+            digest = hashlib.sha256(b'browser player identity 1\n' + key.upper()).hexdigest()[:26].encode()
             async with self.connect('192.0.2.9') as ws:
                 self.assertFalse(await self.passes(ws, self.request(b'c0d2eb' + digest)))
 
@@ -738,7 +738,7 @@ class PlayerIds(ProxyRelay):
                 await self.show(key)
             async with self.connect('192.0.2.9') as ws:
                 for key, expected in ((b'A' * 16, True), (b'B' * 16, True), (b'C' * 16, False)):
-                    digest = hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + key).hexdigest()[:26].encode()
+                    digest = hashlib.sha256(b'browser player identity 1\n' + key).hexdigest()[:26].encode()
                     self.assertEqual(await self.passes(ws, self.request(b'c0d2eb' + digest)), expected)
 
     async def test_a_player_who_comes_back_shows_no_new_key(self):

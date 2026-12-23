@@ -9,7 +9,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 
-#define HWID "c0d2eb0fd98fd50f737754508f0e6a21" /* tests/browser/cod2x_player_identity.json */
+#define HWID "c0d2eb1a8e673add27345704a1fc6033" /* tests/browser/cod2x_player_identity.json */
 #define OTHER "c0d2eb00000000000000000000000001"
 #define DIGEST "00112233445566778899aabbccddeeff"
 #define OLDER_VERSION "error\nEXE_SERVER_IS_DIFFERENT_VER\x15" COD2X_RELEASE
