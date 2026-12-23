@@ -14,8 +14,8 @@ const input = section('const inputEvents =', 'const voiceInput =') + section('le
 const quit = section('gameQuit() {', 'archiveProgress:');
 const failure = section('function startupMessage(', 'const loadError');
 
-function shell(keyboard) {
-  const button = {hidden:true}, calls = [];
+function shell(keyboard, userActivation) {
+  const button = {hidden:true}, calls = [], elements = {};
   const canvas = Object.assign(new EventTarget(), {style:{}, dataset:{}, focus() { document.activeElement = canvas; }});
   const timers = new Map();
   let click, release = () => {};
@@ -32,7 +32,9 @@ function shell(keyboard) {
       document.pointerLockElement = null;
       queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')));
     },
-    getElementById(id) { return id === 'enterFullscreen' ? button : {}; },
+    getElementById(id) {
+      return id === 'enterFullscreen' ? button : elements[id] ??= {hidden:true, focus() { document.activeElement = this; }};
+    },
     documentElement: {async requestFullscreen() { document.fullscreenElement = this; }},
     async exitFullscreen() {
       document.fullscreenElement = null;
@@ -50,6 +52,7 @@ function shell(keyboard) {
     _cod2_web_exit_fullscreen() { calls.push('game exit'); },
     _cod2_web_input_blur() { calls.push('blur'); },
     _cod2_web_escape() { calls.push('escape'); },
+    _cod2_web_watch() { calls.push('watch'); },
   };
   const voiceInput = {resets:0, reset() { ++this.resets; }, input() {}};
   const frames = [];
@@ -57,13 +60,13 @@ function shell(keyboard) {
     requestAnimationFrame(fn) { frames.push(fn); },
     setTimeout(fn,ms) { timers.set(fn,ms); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
-    AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard}, window:new EventTarget(),
+    AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard, userActivation}, window:new EventTarget(),
     overlay:{style:{display:'none'}}, started:true, failed:false,
     connectionState:8, hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
-  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, onAbort:startupError, '+quit+'});', scope);
+  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, recordingCamera(on) { recordingCamera = on; }, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
-  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope};
+  return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope, elements};
 }
 
 test('raw mouse requests unadjusted movement and falls back on refusal', async () => {
@@ -771,4 +774,103 @@ test('publish canvas layout in CSS pixels through resizing and stop on exit', ()
   document.dispatchEvent(new Event('fullscreenchange'));
   fit(1280,720);
   assert.deepEqual(sizes,[[845.328125,634],[800,600],[1920,1080],[1440,1080],[606.65625,455]]);
+});
+
+test('a recording waits for the click a page needs for sound and the mouse', () => {
+  for (const activation of [undefined, {hasBeenActive:false}]) {
+    const {document,canvas,calls,scope,elements}=shell(undefined,activation);
+    const {watchRecording,watchButton}=elements;
+    assert.equal(scope.recordingStarted(), true);
+    scope.showRecording(6);
+    assert(watchRecording.hidden, 'the starting card is still there');
+    scope.showRecording(8);
+    assert(!watchRecording.hidden);
+    assert.equal(document.activeElement,watchButton);
+    assert.deepEqual(calls,[]);
+    watchButton.onclick();
+    assert(watchRecording.hidden);
+    assert.equal(document.activeElement,canvas);
+    scope.showRecording(8);
+    assert(watchRecording.hidden, 'the next map asks for nothing');
+    assert.deepEqual(calls,['watch']);
+  }
+});
+
+test('a click while the recording was loading is enough', () => {
+  const activation={hasBeenActive:false};
+  const {calls,scope,elements}=shell(undefined,activation);
+  assert.equal(scope.recordingStarted(), true);
+  activation.hasBeenActive=true;
+  scope.showRecording(8);
+  assert(elements.watchRecording.hidden);
+  assert.deepEqual(calls,['watch']);
+
+  const later=shell(undefined,activation);
+  assert.equal(later.scope.recordingStarted(), false);
+  later.scope.showRecording(8);
+  assert(later.elements.watchRecording.hidden);
+  assert.deepEqual(later.calls,[]);
+});
+
+test('a game that stops takes the click it waited for with it', () => {
+  const {Module,scope,elements}=shell(undefined,{hasBeenActive:false});
+  scope.recordingStarted();
+  scope.showRecording(8);
+  elements.freesMouse.hidden=false;
+  Module.gameQuit();
+  assert(elements.watchRecording.hidden && elements.freesMouse.hidden);
+});
+
+test('the free camera takes the mouse by key and says once how to get it back', () => {
+  const {canvas,document,Module,timers,elements}=shell();
+  let requests=0;
+  canvas.requestPointerLock=()=>{ requests++; };
+  const lock=element=>{
+    document.pointerLockElement=element;
+    document.dispatchEvent(new Event('pointerlockchange'));
+  };
+  Module.setGameMouseCapture(true,false,new Uint8Array(256));
+  assert.equal(requests,0, 'a match asks for it with a click');
+  Module.recordingCamera(false);
+  Module.setGameMouseCapture(false,false);
+  Module.recordingCamera(true);
+  Module.setGameMouseCapture(true,false,new Uint8Array(256));
+  assert.equal(requests,1);
+  assert(elements.freesMouse.hidden, 'not before the browser gave it');
+  lock(canvas);
+  assert(!elements.freesMouse.hidden);
+  for (const [hide,ms] of timers) if (ms===8000) hide();
+  assert(elements.freesMouse.hidden);
+  lock(null);
+  Module.recordingCamera(false);
+  Module.setGameMouseCapture(false,false);
+  Module.recordingCamera(true);
+  Module.setGameMouseCapture(true,false,new Uint8Array(256));
+  assert.equal(requests,2, 'the bar has gone');
+  lock(canvas);
+  assert(elements.freesMouse.hidden, 'said once');
+
+  const match=shell();
+  match.Module.setGameMouseCapture(true,false,new Uint8Array(256));
+  match.document.pointerLockElement=match.canvas;
+  match.document.dispatchEvent(new Event('pointerlockchange'));
+  assert(match.elements.freesMouse.hidden, 'a match does not say it');
+});
+
+test('a refused free camera gets the mouse with a movement key', async () => {
+  const {canvas,document,Module,keydown,timers}=shell();
+  let requests=0;
+  canvas.requestPointerLock=()=>{ requests++; return Promise.reject(Error('refused')); };
+  const movement=new Uint8Array(256);
+  movement[87]=1;
+  Module.recordingCamera(true);
+  Module.setGameMouseCapture(true,false,movement);
+  await new Promise(setImmediate);
+  for (const [again,ms] of [...timers]) if (ms===1100) { timers.delete(again); again(); }
+  await new Promise(setImmediate);
+  assert.equal(requests,2);
+  const event=new Event('keydown');
+  Object.defineProperties(event,{keyCode:{value:87},code:{value:'KeyW'},key:{value:'w'},target:{value:canvas},isTrusted:{value:true}});
+  keydown(event);
+  assert.equal(requests,3);
 });

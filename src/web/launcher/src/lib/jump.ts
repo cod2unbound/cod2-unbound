@@ -23,7 +23,7 @@ export const settingsRows: readonly (readonly [string, PaneName])[] = [
   ["CD key", "privacy"], ["Send crash reports to CoD2 Unbound", "privacy"], ["Send usage data to CoD2 Unbound", "privacy"],
   ...(features.matchSummaries ? [["Match summaries", "privacy"]] as const : []), ["What CoD2 Unbound contacts", "privacy"],
   ["Tell me when a newer version is ready", "updates"],
-  ["Extra launch options", "advanced"], ["Settings of this page", "advanced"], ["Remove everything from this browser", "advanced"],
+  ["Extra launch options", "advanced"], ["Logs", "advanced"], ["Settings of this page", "advanced"], ["Remove everything from this browser", "advanced"],
 ]
 
 export type JumpTarget =

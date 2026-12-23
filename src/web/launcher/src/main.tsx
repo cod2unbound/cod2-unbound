@@ -53,6 +53,7 @@ function mount() {
     const listeners = new Set<() => void>()
     window.cod2Start = {
       update(patch: Partial<StartState>) {
+        if (patch.failed && !state.failed) launcher.usage.record("error shown", { kind: "the game couldn’t start" })
         state = { ...state, ...patch, progress: Math.max(state.progress, Math.min(1, patch.progress ?? state.progress)) }
         for (const listener of listeners) listener()
       },

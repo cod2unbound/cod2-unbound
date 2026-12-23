@@ -36,6 +36,8 @@ async function start(reply, {page = browser(), few = false} = {}) {
 
 test('a setup is sent only on request, without the name and passwords, and can be taken back', async () => {
   const {sent, sharing, configs, page} = await start(count => count === 1 ? json(receipt, 201) : json({state: 'withdrawn'}, 200));
+  const heard = [];
+  configs.count = (...event) => heard.push(event);
   await sharing.open('Main');
   assert.equal(sent.length, 0);
   const {prepared, notice} = sharing.state.sheet;
@@ -47,6 +49,7 @@ test('a setup is sent only on request, without the name and passwords, and can b
   assert.equal(sent.length, 0, 'not without a name');
   sharing.rename('morrow');
   await sharing.send();
+  assert.deepEqual(heard, [['setup shared', {}]]);
   const [{url, method, credentials, redirect, body}] = sent;
   assert.deepEqual([url, method, credentials, redirect], ['https://cod2unbound.com/api/configs/share', 'POST', 'omit', 'error']);
   assert.equal(body.app, '0.6.0');
@@ -61,7 +64,9 @@ test('a setup is sent only on request, without the name and passwords, and can b
   const again = await start(() => json({state: 'withdrawn'}, 200), {page});
   await again.sharing.remember();
   assert.equal(again.sharing.status('Main', null).phase, 'waiting');
+  again.configs.count = configs.count;
   await again.sharing.stop('Main', 'Main');
+  assert.deepEqual(heard.at(-1), ['setup withdrawn', {}]);
   assert.equal(again.sent[0].body.token, receipt.token);
   assert.equal(again.configs.state.notice.text, 'Main is no longer shared.');
   assert.equal(again.sharing.status('Main', null).phase, 'notShared');
@@ -106,4 +111,21 @@ test('records that cannot be read are kept, and sharing says so', async () => {
   assert.equal(sharing.state.sheet, null);
   assert.match(configs.state.failure.message, /could not be read/);
   assert.equal(new TextDecoder().decode(await new RecordFiles(page.env).read('shared-setups.json')), '{broken');
+});
+
+test('what was shared is counted and taken back before its records are removed', async () => {
+  const {sharedSetups, takeBackSetups} = await lib('shared-setups');
+  const {sharing, page} = await start(() => json(receipt, 201));
+  const files = new RecordFiles(page.env);
+  assert.equal(await sharedSetups(files), 0);
+  await sharing.open('Main');
+  sharing.rename('morrow');
+  await sharing.send();
+  assert.equal(await sharedSetups(files), 1);
+  const refused = await takeBackSetups(files, sharePost({fetch: async () => json({error: 'forbidden'}, 403)}));
+  assert.equal(refused.left, 1);
+  assert.match(refused.said[0], /^Couldn’t stop sharing “morrow”\. cod2unbound\.com doesn’t recognise/);
+  assert.deepEqual(await takeBackSetups(files, sharePost({fetch: async () => json({state: 'withdrawn'}, 200)})), {left: 0, said: ['“morrow” is no longer shared.']});
+  await files.write('shared-setups.json', new TextEncoder().encode('{broken'));
+  assert.equal(await sharedSetups(files), null);
 });

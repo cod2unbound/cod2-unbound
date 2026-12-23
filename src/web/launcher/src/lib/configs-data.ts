@@ -1,3 +1,4 @@
+import type { ConfigOptimizerData } from "../core/checkup.ts"
 import { ConfigCatalog } from "../core/config-catalog.ts"
 import type { ConfigCatalogData } from "../core/config-catalog.ts"
 import { ConfigRules } from "../core/config-rules.ts"
@@ -13,6 +14,8 @@ interface DataEnvironment {
 export interface ConfigsData {
   readonly catalog: ConfigCatalog
   readonly rules: ConfigRules
+  /** The advice that Check-up can give. */
+  readonly optimizer: ConfigOptimizerData
 }
 
 async function read<Data>(name: string, env: DataEnvironment): Promise<Data> {
@@ -26,8 +29,10 @@ let loading: Promise<ConfigsData> | null = null
 
 /** A failed load is forgotten, so Try Again asks for the files once more. */
 export function loadConfigsData(env: DataEnvironment = pageEnv): Promise<ConfigsData> {
-  loading ??= Promise.all([read<ConfigCatalogData>("ConfigCatalog.json", env), read<ConfigRulesData>("ConfigRulesets.json", env)])
-    .then(([catalog, rules]) => ({ catalog: new ConfigCatalog(catalog), rules: new ConfigRules(rules) }))
+  loading ??= Promise.all([
+    read<ConfigCatalogData>("ConfigCatalog.json", env), read<ConfigRulesData>("ConfigRulesets.json", env), read<ConfigOptimizerData>("ConfigOptimizer.json", env),
+  ])
+    .then(([catalog, rules, optimizer]) => ({ catalog: new ConfigCatalog(catalog), rules: new ConfigRules(rules), optimizer }))
     .catch((error: unknown) => {
       loading = null
       throw error

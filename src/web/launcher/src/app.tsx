@@ -1,3 +1,4 @@
+import { cn } from "cn"
 import { useEffect, useLayoutEffect, useState } from "react"
 
 import type { Launcher } from "@/app-state"
@@ -13,6 +14,9 @@ import { LibraryDoor } from "@/components/library-door"
 import { PhoneNotice } from "@/components/phone"
 import { Servers } from "@/components/servers"
 import { SettingsDialog } from "@/components/settings"
+import { AcknowledgementsSheet } from "@/components/acknowledgements"
+import { LogSheet, ProblemReportSheet } from "@/components/problem-report"
+import { QuestionSheet } from "@/components/questions"
 import { CantRun, SetupPage } from "@/components/setup"
 import { StartCard, type StartState } from "@/components/start-card"
 import { TopBar } from "@/components/top-bar"
@@ -129,7 +133,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
           <div className="min-h-0 flex-1">
             {onHosting
               ? <HostingPage hosting={launcher.hosting} />
-              : <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} />}
+              : <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} choices={launcher.choices} hasLoadouts={page.loadouts.length > 0} />}
           </div>
         </div>
       ) : onLibrary ? (
@@ -161,7 +165,13 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       {page.sheet === "news" && <NewsSheet launcher={launcher} onClose={closeSheet} />}
       {page.sheet === "report" && <ReportSheet launcher={launcher} onClose={closeSheet} />}
       {page.sheet === "key" && <KeySheet launcher={launcher} onClose={closeSheet} />}
-      {setup.open && !start && <SetupPage setup={launcher.setup} light={light} link={servers.waiting} />}
+      {page.sheet === "saveReport" && <ProblemReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
+      {page.sheet === "log" && <LogSheet overDialog={page.settingsOpen} onClose={closeSheet} onReport={() => launcher.page.set({ sheet: "saveReport" })} />}
+      {page.sheet === "acknowledgements" && <AcknowledgementsSheet overDialog={page.settingsOpen} onClose={closeSheet} />}
+      {(page.sheet === "crash" || page.sheet === "usage") && (
+        <QuestionSheet key={page.sheet} launcher={launcher} question={page.sheet} onClose={() => launcher.asked()} />
+      )}
+      {setup.open && !start && <SetupPage launcher={launcher} light={light} link={servers.waiting} />}
       {cardState && (
         <StartCard
           state={cardState}
@@ -173,7 +183,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
         />
       )}
       {notice && !cardState && (
-        <output role="alert" className="glass fixed inset-be-6 inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control">
+        <output role="alert" className={cn("glass fixed inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control", stopped && page.page === "home" ? "inset-be-24" : "inset-be-6")}>
           {notice}
         </output>
       )}

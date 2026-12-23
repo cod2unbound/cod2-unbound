@@ -1,7 +1,8 @@
 import { cn } from "cn"
 import {
+  BugIcon,
   CheckIcon,
-    FileTextIcon,
+  FileTextIcon,
   FolderIcon,
   KeyRoundIcon,
   KeyboardIcon,
@@ -12,30 +13,36 @@ import {
   Trash2Icon,
   TriangleAlertIcon,
   UserIcon,
+  UsersIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import type * as React from "react"
 
 import { Banner, GameName, Group, HeroScene, Mark, Row, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { capsuleInput } from "@/components/controls"
 import { Progress } from "@/components/ui/progress"
+import { newestArchive, refusedRow, refusedTitle, type FolderFaults } from "@/lib/game-archives.ts"
 import { bytes } from "@/lib/game-data.ts"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.ts"
 import { colourRuns } from "@/lib/names"
-import type { PlayerConfig } from "@/lib/profile-config"
-import { measureRoom, stepNames, steps, type Setup } from "@/lib/setup.ts"
+import type { Launcher } from "@/app-state"
+import { QuestionRows, questionWords, SeeWhatsSent } from "@/components/questions"
+import { Badge } from "@/components/ui/badge"
+import { loadPart } from "@/lib/load-part.ts"
+import { measureRoom, roomWords, stepNames, type OwnConfig, type ProfileOffer, type Setup } from "@/lib/setup.ts"
 import { useStore } from "@/lib/use-store"
-
 
 const heads: Record<string, [string, string]> = {
   data: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
   copying: ["Copying your game files", "From your folder into this browser’s storage on this computer. Nothing is uploaded."],
-  dataError: ["That folder isn’t the game", "Nothing was copied. Choose again."],
-  dataFull: ["Not enough room in this browser", "This browser needs more space to store your game files."],
+  dataFull: ["Not enough room in this browser", "The files are copied into this browser’s storage on this computer, and it is short of space."],
   key: ["Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers."],
   yours: ["Make it yours", "Your own config if you have one, and the name other players see. Skip this and you start with the game’s defaults."],
+  crash: ["Send crash reports?", "If the game crashes, CoD2 Unbound can send this project a report of what went wrong. It is how problems in browsers like yours get found and fixed. The choice is yours."],
+  usage: ["Send usage data?", "CoD2 Unbound can send the project a record of how this page is used: which pages and features, never who you are. It shows what to fix first, and lets Player Setups show the setups players use most. The choice is yours."],
   ready: ["You’re ready to play", "Everything the game needs is in place."],
   cant: ["This browser can’t run the game", "CoD2 Unbound in the browser needs a current desktop browser, with a keyboard and a mouse."],
 }
@@ -54,8 +61,8 @@ export function SetupBackdrop({ light }: { light: boolean }) {
   )
 }
 
-function Head({ eyebrow, view }: { eyebrow: string; view: string }) {
-  const [title, sub] = heads[view]
+function Head({ eyebrow, view, refused = null }: { eyebrow: string; view: string; refused?: FolderFaults | null }) {
+  const [title, sub] = refused ? [refusedTitle(refused), "Nothing was copied. Choose again."] : heads[view]
   return (
     <>
       <span className="eyebrow">{eyebrow}</span>
@@ -67,7 +74,7 @@ function Head({ eyebrow, view }: { eyebrow: string; view: string }) {
 
 const panel = "glass mbs-3.5 flex w-165 max-w-dialog flex-col gap-3 rounded-sidebar p-4"
 
-/* First visit: five steps, one bar at the bottom with Back, the step dots, and the step's actions. */
+/* First visit: up to seven steps, one bar at the bottom with Back, the step dots, and the step's actions. */
 /* A join link opened before setup: setup says so first, and its last step offers to join that server. */
 function LinkBanner({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
@@ -77,13 +84,15 @@ function LinkBanner({ children, className }: { children: React.ReactNode; classN
   )
 }
 
-export function SetupPage({ setup, light, link = null }: { setup: Setup; light: boolean; link?: string | null }) {
+export function SetupPage({ launcher, light, link = null }: { launcher: Launcher; light: boolean; link?: string | null }) {
+  const { setup } = launcher
   const state = useStore(setup)
   const folderInput = useRef<HTMLInputElement>(null)
   const configInput = useRef<HTMLInputElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const view: string = state.missing ? "dataError" : state.short ? "dataFull" : state.view
-  const group = steps[state.step]
+  const { steps } = state
+  const group = steps[state.step] ?? "welcome"
   useEffect(() => {
     const heading = document.getElementById("setup-title")
     heading?.focus({ preventScroll: true })
@@ -93,15 +102,17 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
     if (Cod2Fs.hasFsAccess()) setup.selectFolder(async () => ({ handle: await Cod2Fs.pickDirectory() }))
     else folderInput.current?.click()
   }
+  const chooseConfig = () => configInput.current?.click()
   const key = normalizeKey(state.key)
   const keyOk = key.length === 20 && validKey(key)
   const blocked =
-    (group === "data" && !state.ready) || state.busy || (group === "key" && !keyOk && !(state.keyStored && !state.replacing))
+    (group === "data" && !state.ready) || state.busy || state.own?.phase === "reading" || (group === "key" && !keyOk && !(state.keyStored && !state.replacing))
   const keepFiles = group === "data" && state.ready && (state.missing || state.short || state.problem)
   const primary = group === "welcome" ? "Get Started"
     : group === "ready" ? (link ? "Join Server" : "Open CoD2 Unbound")
+    : group === "crash" || group === "usage" ? questionWords[group].yes
     : keepFiles ? "Keep Current Files" : "Continue"
-  const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.config && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "" : group === "ready" ? (link ? "Not Now" : "Find a Server") : ""
+  const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.own && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "Cancel" : group === "crash" || group === "usage" ? questionWords[group].no : group === "ready" ? (link ? "Not Now" : "Find a Server") : ""
   const index = state.step
   return (
     <div
@@ -109,7 +120,10 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
       aria-modal="true"
       aria-labelledby="setup-title"
       className="fixed inset-0 z-30 flex flex-col"
-      onKeyDown={event => { if (event.key === "Escape" && !state.busy) setup.cancel() }}
+      onKeyDown={event => {
+        // A sheet over Setup is not inside it on the page, but its keys still come by.
+        if (event.key === "Escape" && !state.busy && event.target instanceof Node && event.currentTarget.contains(event.target)) setup.cancel()
+      }}
     >
       <SetupBackdrop light={light} />
       <div
@@ -152,7 +166,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
             </span>
           </>
         ) : (
-          <Head eyebrow={stepNames[index]} view={view} />
+          <Head eyebrow={stepNames[group]} view={view} refused={state.missing} />
         )}
 
         {group === "data" && (
@@ -206,7 +220,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
             <Group inGlass>
               {[
                 ["Where they go", "Into this browser’s storage on this computer. Nothing is uploaded."],
-                ["Room needed", "About 3.7 GB. Your own folder is left as it is."],
+                ["Room needed", `About 3.7 GB.${state.room === null ? "" : ` This browser can give this site about ${roomWords(state.room)}.`} Your own folder is left as it is.`],
                 ["Once per browser", "Another browser, another profile or a private window starts setup again."],
               ].map(([k, v]) => (
                 <div key={k} className="flex min-h-11 items-center gap-3.5 px-4 py-2.25">
@@ -227,7 +241,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
             <Group inGlass>
               <div className="flex flex-col gap-2.5 px-5 py-4">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-semibold">{bytes(state.progress.done)} of {bytes(state.progress.total)}</span>
+                  <span className="text-sm font-semibold">{bytes(state.progress.done)} of {bytes(state.progress.total)}{state.progress.left !== null && ` · ${timeLeft(state.progress.left)}`}</span>
                   <span className="t-help truncate font-mono">{state.progress.file}</span>
                 </div>
                 <Progress value={Math.round((100 * state.progress.done) / state.progress.total)} aria-label={`Copying, ${bytes(state.progress.done)} of ${bytes(state.progress.total)}`} />
@@ -246,14 +260,13 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
               <Row tight icon={<FolderIcon aria-hidden className="text-negative" />}>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.75">
                   <span className="font-mono text-sm font-bold">{state.missing.folder}</span>
-                  <span className="t-help">No game archives found</span>
+                  <span className="t-help">{refusedRow(state.missing)}</span>
                 </div>
                 <Button disabled={state.busy} onClick={pick}>Choose Folder…</Button>
               </Row>
             </Group>
             <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
-              This folder has none of the game’s archives. Choose the Call of Duty 2 folder itself, the one that contains “main” with{" "}
-              <span className="font-mono">iw_00.iwd</span> through <span className="font-mono">iw_15.iwd</span>.
+              <FolderAdvice faults={state.missing} />
             </Banner>
           </div>
         )}
@@ -267,7 +280,7 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
               </Row>
             </Group>
             <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
-              Free some space on this computer, then choose the folder again.
+              There isn’t enough room. Nothing was copied. Free some space on this computer, then try again.
             </Banner>
             <div className="flex items-center gap-2">
               <Button size="md" onClick={pick}>Try Again</Button>
@@ -338,30 +351,14 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
               <span className="t-sec ps-1.5">Your config</span>
               <div className="flex items-stretch gap-2.5">
                 {[
-                  { on: !state.config, t: "The game’s defaults", d: "Start as the game ships. Change anything later in its own options.", act: () => setup.useDefaults() },
-                  { on: !!state.config, t: "My own config file", d: "A .cfg from your disk, such as config_mp.cfg from a PC install.", act: () => configInput.current?.click() },
-                ].map(item => (
-                  <button
-                    key={item.t}
-                    type="button"
-                    role="radio"
-                    aria-checked={item.on}
-                    onClick={item.act}
-                    disabled={state.busy}
-                    className={cn(
-                      "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-crate border border-input bg-crate px-4 py-3.5 text-start outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
-                      item.on && "border-selection-stroke bg-selection"
-                    )}
-                  >
-                    <span className="text-sm font-semibold text-heading">{item.t}</span>
-                    <span className="text-caption leading-interface text-muted-foreground">{item.d}</span>
-                  </button>
-                ))}
+                  { on: !state.own, t: "The game’s defaults", d: "Start as the game ships. Change anything later in Configs.", act: () => setup.useDefaults() },
+                  { on: !!state.own, t: "My own config", d: "A .cfg file, or a player profile from a Windows install. You review it before anything is used.", act: () => { if (!state.own) chooseConfig() } },
+                ].map(item => <Crate key={item.t} on={item.on} title={item.t} detail={item.d} disabled={state.busy} onChoose={item.act} />)}
               </div>
               <input
                 ref={configInput}
                 type="file"
-                accept=".cfg"
+                accept=".cfg,.txt"
                 hidden
                 aria-hidden
                 tabIndex={-1}
@@ -371,33 +368,41 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 }}
               />
             </div>
-            {state.config && (
-              <Group inGlass>
-                <Row tight icon={<FileTextIcon aria-hidden />}>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.75">
-                    <span className="font-mono text-sm font-bold">{state.configName || "config_mp.cfg"}</span>
-                    <span className="t-help">{configSummary(state.config, state.fromConfig)}</span>
-                  </div>
-                  <Status circle>Ready</Status>
-                  <Button onClick={() => configInput.current?.click()}>Choose Another…</Button>
-                </Row>
-              </Group>
-            )}
+            {state.own ? <Own own={state.own} setup={setup} onChoose={chooseConfig} />
+              : state.profiles.length > 0 && <Profiles profiles={state.profiles} disabled={state.busy} onUse={id => setup.useProfile(id)} />}
             <label className="flex flex-col gap-2">
               <span className="t-sec ps-1.5">Name other players see</span>
               <span className="flex items-center gap-3">
                 <Input className={cn(capsuleInput, "flex-1")} value={state.name} maxLength={31} autoComplete="off" placeholder="Use game profile" aria-label="In-game name" onChange={event => setup.setName(event.target.value)} />
                 {state.name.trim() && (
                   <span className="t-help whitespace-nowrap">
-                    {state.fromConfig ? "From your config. Shows as" : "Shows as"} <GameName runs={colourRuns(state.name.trim())} className="font-semibold text-foreground" />
+                    {setup.nameFromConfig ? "From your config. Shows as" : "Shows as"} <GameName runs={colourRuns(state.name.trim())} className="font-semibold text-foreground" />
                   </span>
                 )}
               </span>
             </label>
+            <div role="radiogroup" aria-label="How the game opens" className="flex flex-col gap-2">
+              <span className="t-sec ps-1.5">How the game opens</span>
+              <div className="flex items-stretch gap-2.5">
+                {opens.map(({ display, title, detail }) => (
+                  <Crate key={display} on={state.display === display} title={title} detail={detail} recommended={display === "fullscreen"} onChoose={() => setup.setDisplay(display)} />
+                ))}
+              </div>
+            </div>
             {state.problem && <span role="alert" className="t-help ps-1.5 text-negative">{state.problem}</span>}
             <span className="t-help ps-1.5">
-              Your name is yours, not the file’s: CoD2 Unbound gives it to the game each time it starts. Both can be changed any time in Settings.
+              All three can be changed any time: the config in Configs, the name on your player card, how the game opens in Settings.
             </span>
+          </div>
+        )}
+
+        {(group === "crash" || group === "usage") && (
+          <div className={panel}>
+            <QuestionRows question={group} />
+            <div className="flex items-center justify-between gap-3 px-2">
+              <span className="t-help">{questionWords[group].later}</span>
+              <SeeWhatsSent launcher={launcher} question={group} />
+            </div>
           </div>
         )}
 
@@ -417,6 +422,11 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
                 {state.summary.kept !== "unknown" && (
                   <Row tight icon={<ShieldIcon aria-hidden />} strong title="Kept when space runs low" detail={state.summary.kept === "kept" ? "This browser agreed to keep the files" : "This browser may clear the files when space runs low"}>
                     {state.summary.kept === "kept" ? <Status>Kept</Status> : <Status tone="warn" icon={false}>Not yet</Status>}
+                  </Row>
+                )}
+                {state.summary.reports !== null && (
+                  <Row tight icon={<BugIcon aria-hidden />} strong title="Crash reports" detail={`${state.summary.reports ? "Sent to the project if the game crashes" : "Not sent"} · Change in Settings › Privacy`}>
+                    {state.summary.reports ? <Status>On</Status> : <Status tone="none" icon={false}>Off</Status>}
                   </Row>
                 )}
               </Group>
@@ -441,14 +451,14 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
         {index > 0 && view !== "copying" && (
           <Button size="md" disabled={state.busy} onClick={() => setup.back()}>Back</Button>
         )}
-        <div role="img" aria-label={`Step ${index + 1} of ${steps.length}, ${stepNames[index]}`} className="flex gap-1.5 ps-2.5">
-          {steps.map((step: string, dot: number) => (
+        <div role="img" aria-label={`Step ${index + 1} of ${steps.length}, ${stepNames[group]}`} className="flex gap-1.5 ps-2.5">
+          {steps.map((step, dot) => (
             <i key={step} className={cn("block h-1.25 w-3.5 rounded-detail bg-track", dot === index && "w-6.5 bg-brand", dot < index && "bg-positive")} />
           ))}
         </div>
         <span className="t-help ps-2">Step {index + 1} of {steps.length}</span>
         <div className="flex-1" />
-        {alt && <Button size="md" disabled={state.busy} onClick={() => (link && group === "ready" ? setup.notNow() : setup.skip())}>{alt}</Button>}
+        {alt && <Button size="md" disabled={state.busy && view !== "copying"} onClick={() => (link && group === "ready" ? setup.notNow() : setup.skip())}>{alt}</Button>}
         <Button variant="prominent" size="md" disabled={blocked} onClick={() => setup.next()}>
           {primary}
         </Button>
@@ -457,12 +467,154 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
   )
 }
 
-function configSummary(config: PlayerConfig, fromConfig: boolean) {
-  const count = (n: number, noun: string) => n + " " + noun + (n === 1 ? "" : "s")
+const opens = [
+  { display: "fullscreen", title: "Full Screen", detail: "Gives the game the whole screen, and more of your keys." },
+  { display: "window", title: "In This Tab", detail: "The game fills this page. The browser’s own bar stays." },
+] as const
+
+/** One of two choices side by side. */
+function Crate({ on, title, detail, recommended = false, disabled = false, onChoose }: {
+  on: boolean; title: string; detail: string; recommended?: boolean; disabled?: boolean; onChoose: () => void
+}) {
   return (
-    count(config.settings, "setting") + " and " + count(config.bindings, "key binding") + " read" + (fromConfig ? ", and the name in it." : ".") +
-    (config.omitted ? " " + count(config.omitted, "line") + " left out: they could carry a key or a password, or the game would not accept them." : "")
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onChoose}
+      disabled={disabled}
+      className={cn(
+        "flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-crate border border-input bg-crate px-4 py-3.5 text-start outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75",
+        on && "border-selection-stroke bg-selection"
+      )}
+    >
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold whitespace-nowrap text-heading">{title}</span>
+        {recommended && <Badge variant="accent">Recommended</Badge>}
+      </span>
+      <span className="text-caption leading-interface text-muted-foreground">{detail}</span>
+    </button>
   )
+}
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
+
+/** The player's own config: what of it becomes a loadout, or why nothing can. */
+function Own({ own, setup, onChoose }: { own: OwnConfig; setup: Setup; onChoose: () => void }) {
+  const [review, setReview] = useState<React.ReactNode>(null)
+  if (own.phase === "reading") return <span role="status" className="t-help ps-1.5">Reading {own.source}…</span>
+  if (own.phase === "failed") {
+    return (
+      <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
+        <span className="flex items-center gap-3">
+          <span className="flex flex-1 flex-col gap-1">
+            <span className="font-semibold">Couldn’t read it</span>
+            <span className="wrap-anywhere text-muted-foreground">{own.problem} You continue with the game’s defaults unless you choose another file.</span>
+          </span>
+          <Button onClick={onChoose}>Choose Another…</Button>
+        </span>
+      </Banner>
+    )
+  }
+  const parts = [own.settings > 0 && count(own.settings, "setting"), own.binds > 0 && count(own.binds, "key binding")].filter(Boolean)
+  const open = async () => {
+    const [{ SetupReview, SetupImport }, configs] = await Promise.all([loadPart(() => import("@/components/setup-import")), setup.openConfigs()])
+    if (configs instanceof SetupImport) setReview(<SetupReview own={configs} onClose={() => setReview(null)} />)
+  }
+  return (
+    <>
+      <Group inGlass>
+        <Row tight icon={<FileTextIcon aria-hidden />}>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.75">
+            <span className="truncate font-mono text-sm font-bold" title={own.source}>{own.source}</span>
+            <span className="t-help">
+              {parts.length === 0 ? `Review this config to choose what goes into your ${own.into} loadout.`
+                : `${parts.join(" and ")} ${own.settings + own.binds === 1 ? "becomes" : "become"} your ${own.into} loadout.`}
+            </span>
+          </div>
+          {parts.length > 0 && <Status circle>Ready</Status>}
+        </Row>
+      </Group>
+      <div className="-mbs-1.5 flex items-center gap-2">
+        <span className="t-help me-auto ps-1.5">
+          {own.left > 0 && `${count(own.left, "line")} left out. `}Passwords and file paths are never imported.
+        </span>
+        <Button aria-haspopup="dialog" onClick={() => void open()}>Review…</Button>
+        <Button onClick={onChoose}>Choose Another…</Button>
+      </div>
+      {review}
+    </>
+  )
+}
+
+/** The player profiles of the folder the game files came from. */
+function Profiles({ profiles, disabled, onUse }: { profiles: readonly ProfileOffer[]; disabled: boolean; onUse: (id: string) => void }) {
+  const [first] = profiles
+  if (!first) return null
+  const name = <span className="font-mono font-bold text-foreground">{first.name}</span>
+  if (profiles.length === 1) {
+    return (
+      <Group inGlass>
+        <Row tight icon={<UserIcon aria-hidden />} strong title="A player profile is in your game folder" detail={<>{name}, from the install you chose. Nothing in it changes.</>}>
+          <Button disabled={disabled} onClick={() => onUse(first.id)}>Use This Profile</Button>
+        </Row>
+      </Group>
+    )
+  }
+  return (
+    <Group inGlass>
+      <Row
+        tight
+        icon={<UsersIcon aria-hidden />}
+        strong
+        title={`${profiles.length} player profiles are in your game folder`}
+        detail={<>{first.inUse && <>{name} was used last. </>}Choose one now. The others can come in later as more loadouts, from Configs.</>}
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button disabled={disabled} />}>Choose Profile…</DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {profiles.map(({ id, name: title, settings, binds }) => (
+              <DropdownMenuItem key={id} onClick={() => onUse(id)}>
+                <span className="flex flex-col">
+                  <span className="font-mono font-bold">{title}</span>
+                  <span className="t-help">{count(settings, "setting")} and {count(binds, "key binding")}</span>
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {first.inUse && <Button disabled={disabled} onClick={() => onUse(first.id)}>Use {first.name}</Button>}
+      </Row>
+    </Group>
+  )
+}
+
+/** Why a folder can't be used and what to do, as the desktop launchers say it. */
+function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }) {
+  const file = (name: string) => <span className="font-mono">{name}</span>
+  const list = (names: readonly string[]) => names.length > 5
+    ? <>{file(names.slice(0, 5).join(", "))} and {names.length - 5} more</> : file(new Intl.ListFormat("en-GB").format(names))
+  const range = <>Choose the Call of Duty 2 folder itself, the one that contains “main” with {file("iw_00.iwd")} through {file("iw_15.iwd")}.</>
+  const [first = ""] = missing
+  const again = "then choose the folder again."
+  if (missing.length + damaged.length === 0 || missing.length === 16) return <>This folder has none of the game’s archives. {range}</>
+  if (missing.length > 5) return <>This folder is missing {file(first)} and {missing.length - 1} more game archives. {range}</>
+  if (missing.length === 1 && first === newestArchive)
+    return <>This is an older version of the game: {file(newestArchive)} comes with the 1.3 update. Install the official 1.3 update, or let Steam verify the game, {again}</>
+  const names = missing.length > 0 ? missing : damaged
+  const one = names.length === 1
+  const them = one ? "it" : "them"
+  const note = names.includes(newestArchive) && <> {file(newestArchive)} comes with the official 1.3 update, not the disc.</>
+  if (missing.length > 0)
+    return <>{one ? "This file is" : "These files are"} missing: {list(names)}. Copy {them} from your disc or let Steam verify the game, {again}{note}</>
+  const damage = <>{list(names)} {one ? "is damaged or wasn’t" : "are damaged or weren’t"} copied completely, so parts of the game are missing.</>
+  if (one && names[0] === newestArchive) return <>{damage} Install the official 1.3 update again, or let Steam verify the game, {again}</>
+  return <>{damage} Copy {them} again from your disc or let Steam verify the game, {again}{note}</>
+}
+
+function timeLeft(seconds: number): string {
+  const minutes = Math.round(seconds / 60)
+  return minutes < 1 ? "less than a minute left" : `about ${minutes} ${minutes === 1 ? "minute" : "minutes"} left`
 }
 
 /* This browser can't run the game: what is missing, and the app as the other way to play. */

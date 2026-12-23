@@ -264,3 +264,21 @@ test('every place in the Library has an address', () => {
     assert.equal(libraryRoute(hash).recording, null, hash);
   assert.ok(isLibraryHash('#library/demos') && !isLibraryHash('#libraryx'));
 });
+
+test('recordings dropped on another page are handed over once, and nothing else is', async () => {
+  const {sendToLibrary, takeSent} = await import(new URL('../../src/web/launcher/src/lib/library-door.ts', import.meta.url));
+  const file = name => new File(['x'], name);
+  globalThis.location = {hash: '#configs'};
+  try {
+    assert.equal(sendToLibrary([file('scrim.cfg')]), false);
+    assert.equal(sendToLibrary([file('one.dm_1'), file('scrim.cfg')]), false);
+    assert.equal(sendToLibrary([]), false);
+    assert.equal(location.hash, '#configs');
+    assert.equal(sendToLibrary([file('one.dm_1'), file('TWO.DM_1')]), true);
+    assert.equal(location.hash, '#library/demos');
+    assert.deepEqual(takeSent().map(({name}) => name), ['one.dm_1', 'TWO.DM_1']);
+    assert.deepEqual(takeSent(), []);
+  } finally {
+    delete globalThis.location;
+  }
+});

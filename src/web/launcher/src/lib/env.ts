@@ -3,7 +3,7 @@ import type {HostedRecord} from './hosting-files.ts';
 import type {PlayerConfig} from './profile-config.ts';
 import type {LaunchPreferences, ServerState} from './server-state.ts';
 import type {Directory} from './servers.ts';
-import type {ImportFile, OnCopy} from './setup.ts';
+import type {CopyOptions, ImportFile, OnCopy} from './setup.ts';
 
 /** A recording to watch, from a time in milliseconds after its start. */
 export interface WatchedRecording { readonly name: string; readonly time: number }
@@ -18,7 +18,7 @@ declare global {
     settings(options?: unknown): LaunchPreferences;
     /** The extra options as the game gets them. Throws with the reason when it can't take one. */
     launchOptions(text: string): readonly (readonly string[])[];
-    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording, hosted?: string): void;
+    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording, hosted?: string, loadout?: string): void;
     cancelStart(gameURL: string): string;
     readList(name: 'favorites' | 'recent'): string[];
     invitation(hash: string): ServerState['invite'];
@@ -40,16 +40,18 @@ declare global {
     hasOpfs(): boolean;
     pickDirectory(): Promise<FileSystemDirectoryHandle>;
     opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle>;
+    /** Puts the player's own loadout back after a join that chose another. Only with the game's lock. */
+    settleConnection(home: FileSystemDirectoryHandle, keep?: string): Promise<boolean>;
     getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>;
     queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>;
-    inspectInstall(handle: FileSystemDirectoryHandle): Promise<Install>;
+    inspectInstall(handle: FileSystemDirectoryHandle): Promise<{files: (FileEntry & {file: File})[]}>;
     getCacheMeta(): Promise<Install | null>;
     readCached(file: FileEntry): Promise<File>;
     clearCache(): Promise<void>;
-    enumerateInstall(handle: FileSystemDirectoryHandle): Promise<Install>;
-    ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy): Promise<Install>;
+    enumerateInstall(handle: FileSystemDirectoryHandle, options?: Pick<CopyOptions, 'check'>): Promise<Install>;
+    ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>;
     folderFiles(files: FileList): ImportFile[];
-    cacheFolderFiles(entries: ImportFile[], progress: OnCopy): Promise<Install>;
+    cacheFolderFiles(entries: ImportFile[], progress: OnCopy, options?: CopyOptions): Promise<Install>;
     /** The files of servers hosted in this browser, and their logs. */
     hosted: {
       space(): Promise<number>;

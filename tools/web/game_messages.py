@@ -101,12 +101,14 @@ def player_id(authorization):
     """The ID that belongs to the CD key in a player's authorization packet, or None.
 
     It starts with a mark, so a server can tell a browser player from a
-    computer's own ID. The game computes the same (cod2x_identity.c).
+    computer's own ID. The game computes the same (src/web/cod2x_player_identity.c).
     """
     request = re.fullmatch(OOB + br'getKeyAuthorize [01] ([0-9A-Za-z]{16}) PB [0-9A-Fa-f]{0,32}[\x00\r\n]*', authorization)
     if not request:
         return None
-    digest = hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + request[1].upper()).hexdigest()
+    # Never change this text after the first release: every player would get another ID, and every
+    # ban made by it would be void. src/web/cod2x_player_identity.c has the same.
+    digest = hashlib.sha256(b'browser player identity 1\n' + request[1].upper()).hexdigest()
     return b'c0d2eb' + digest[:26].encode('ascii')
 
 

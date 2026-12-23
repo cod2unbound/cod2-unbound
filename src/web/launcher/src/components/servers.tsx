@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
 import { Empty, GameName, Group, Row, Scene, Status } from "@/components/parts"
+import { ReadyDoor } from "@/components/ready-door"
 import { ServerScopes } from "@/components/server-scopes"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -26,10 +27,10 @@ import { Progress } from "@/components/ui/progress"
 import { Switch } from "@/components/ui/switch"
 import { capsuleInput, checkLook, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, sheetTop, switchLook } from "@/components/controls"
 import { defaultPort, joinLink, passwordLength, passwordProblem } from "@/core/server-address"
-import { colourRuns, dayOf, isFull, mapName, mapPlace, modeName, scene, serverLabel, shortMode, version } from "@/lib/names"
+import type { JoinChoices } from "@/lib/join-choice"
+import { colourRuns, dayOf, isFull, mapName, mapPlace, modeName, plainName, scene, serverLabel, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
 import { serverProblem, type ServerBrowser } from "@/lib/servers"
-import { configReady } from "@/lib/profile-config"
 import type { LauncherSettings } from "@/lib/settings"
 import { useStore } from "@/lib/use-store"
 
@@ -38,7 +39,13 @@ export const glassButton =
 
 /* The server list in a tab: the lists, search, filters and the toolbar, the rows, and the selected server's details.
    Lists, pings and joins go through the CoD2 Unbound relay, so the ping shown includes it. */
-export function Servers({ browser, settings, paired }: { browser: ServerBrowser; settings: LauncherSettings; paired: boolean }) {
+export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
+  browser: ServerBrowser
+  settings: LauncherSettings
+  paired: boolean
+  choices: JoinChoices
+  hasLoadouts: boolean
+}) {
   const state = useStore(browser)
   const listRef = useRef<HTMLDivElement>(null)
   const scopeRef = useRef<HTMLAnchorElement>(null)
@@ -331,7 +338,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
           )}
         </main>
 
-        <Details browser={browser} toggleFavorite={toggleFavorite} settings={settings} never={never} link={link && invite ? { address: invite.address, note: linkLocked ? "Waiting for the password…" : linkWait ? "Waiting for a reply…" : "No reply." } : null} />
+        <Details browser={browser} toggleFavorite={toggleFavorite} choices={choices} checks={hasLoadouts && !settings.pending()} never={never} link={link && invite ? { address: invite.address, note: linkLocked ? "Waiting for the password…" : linkWait ? "Waiting for a reply…" : "No reply." } : null} />
       </div>
       <ConnectDialog browser={browser} />
       <PasswordDialog browser={browser} />
@@ -469,50 +476,24 @@ function PingBars({ bars }: { bars: number }) {
   )
 }
 
-// Both editions use one config. Recheck on a settings change or return
-// from another tab, without reopening the file for every ping or roster update.
-function ConfigStatus({ settings }: { settings: LauncherSettings }) {
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    let revision = 0
-    const check = () => {
-      const current = ++revision
-      setReady(false)
-      void configReady(settings).then(result => {
-        if (current === revision) setReady(result)
-      })
-    }
-    const changed = (event: StorageEvent) => {
-      if (!event.key || event.key === settings.key) check()
-    }
-    check()
-    const unsubscribe = settings.subscribe(check)
-    window.addEventListener("focus", check)
-    window.addEventListener("storage", changed)
-    return () => {
-      revision++
-      unsubscribe()
-      window.removeEventListener("focus", check)
-      window.removeEventListener("storage", changed)
-    }
-  }, [settings])
-  return ready ? <Status circle={false} className="px-1.5">Your config is ready for this server</Status> : null
-}
-
 function Details({
   browser,
   toggleFavorite,
-  settings,
+  choices,
+  checks,
   never,
   link,
 }: {
   browser: ServerBrowser
   toggleFavorite: (address: string) => void
-  settings: LauncherSettings
+  choices: JoinChoices
+  /** Whether there is a loadout to hold against the server's rules. */
+  checks: boolean
   never: boolean
   link: { address: string; note: string } | null
 }) {
   const state = useStore(browser)
+  const { choice } = useStore(choices)
   const details = state.details
   const [copied, setCopied] = useState(false)
   useEffect(() => setCopied(false), [details?.address])
@@ -576,7 +557,13 @@ function Details({
           ) : details.canJoin && (
             <>
               {details.full && <Status tone="none" icon={<UsersIcon aria-hidden />} className="px-1.5">This server is full.</Status>}
-              <ConfigStatus settings={settings} />
+              {checks && details.claims && (
+                <ReadyDoor
+                  target={{ address: details.address, name: plainName(details.hostname), dialect: details.extended ? "cod2x" : "stock", claims: details.claims }}
+                  choices={choices}
+                  onAgain={() => void browser.refreshServer(details.address)}
+                />
+              )}
             </>
           )}
           <div className="mx-1.5 h-0.25 bg-separator" />
@@ -597,7 +584,7 @@ function Details({
           <div className="flex shrink-0 items-center gap-2 px-1.5 pbe-1.5">
             <Button variant="prominent" size="md" className="flex-1" disabled={!details.canJoin} onClick={() => browser.join()}>
               {details.canJoin && <PlayIcon aria-hidden fill="currentColor" />}
-              {details.join}
+              {(choice?.address === details.address && choice.label) || details.join}
             </Button>
             <Button
               size="md"

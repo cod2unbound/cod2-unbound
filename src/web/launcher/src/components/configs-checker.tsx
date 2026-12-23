@@ -17,6 +17,7 @@ import { fixedIds, severityWords, summaryOf } from "@/lib/configs-check"
 import type { CheckState, Checker } from "@/lib/configs-check"
 import type { ConfigsData } from "@/lib/configs-data"
 import type { Importer } from "@/lib/configs-import"
+import { sendToLibrary } from "@/lib/library-door"
 import { fileName, saveToComputer } from "@/lib/configs-save"
 import { useStore } from "@/lib/use-store"
 
@@ -123,6 +124,7 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
         onDrop={event => {
           event.preventDefault()
           setOver(false)
+          if (sendToLibrary([...event.dataTransfer.files])) return
           const [file] = event.dataTransfer.files
           if (file) void checker.checkFile(file)
           else checker.checkText(event.dataTransfer.getData("text/plain"))

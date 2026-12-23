@@ -23,10 +23,13 @@ tests/browser/setups_catalogue.mjs
 tests/browser/launcher_configs*
 tests/browser/launcher_core_*
 tests/browser/launcher_env.mjs
+tests/browser/launcher_game_keys.mjs
+tests/browser/launcher_game_record.mjs
 tests/browser/launcher_home*
 tests/browser/launcher_hosting*
 tests/browser/launcher_library*
 tests/browser/launcher_remove.mjs
+tests/browser/launcher_sending.mjs
 tests/browser/launcher_setup.mjs
 tests/browser/launcher_settings.mjs
 tests/browser/launcher_styles.mjs

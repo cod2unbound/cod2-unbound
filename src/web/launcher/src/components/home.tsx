@@ -18,6 +18,7 @@ import {
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { joinLink } from "@/core/server-address"
+import { checkupHash } from "@/lib/configs-door"
 import { loadoutHash } from "@/lib/configs-route"
 import { copyText } from "@/lib/copy.ts"
 import { savedServers, type SavedServer } from "@/lib/home-servers.ts"
@@ -56,6 +57,7 @@ export function Home({
   // The list, the favorites and the recent servers are all the server browser's.
   useStore(launcher.servers)
   const { match, emptied } = useStore(launcher.page)
+  const { status } = useStore(launcher.crashes)
   const showMatch = features.matchSummaries || match !== null
   const first = launcher.servers.recent.length === 0
   const sub = running
@@ -98,7 +100,8 @@ export function Home({
       {stopped && !emptied && (
         <div role="status" className="glass fixed inset-be-6 inset-s-1/2 z-30 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pe-3 ps-4.5 text-control">
           <TriangleAlertIcon aria-hidden className="size-4 text-brand" />
-          <span>The game closed unexpectedly. Your settings and loadouts are safe.</span>
+          <span>The game closed unexpectedly. Your settings and loadouts are safe.{status && ` ${status}`}</span>
+          <Button aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "log" })}>Show Game Log</Button>
           <Button disabled={running} onClick={onLaunch}>Launch Again</Button>
           <Button variant="icon" size="icon-sm" aria-label="Dismiss" onClick={onDismissStopped}>
             <XIcon aria-hidden />
@@ -348,6 +351,7 @@ function LastMatchCard({ launcher }: { launcher: Launcher }) {
                 : <Status tone={match.connection === "Not measured" ? "none" : "warn"}>{match.connection}</Status>}
             </div>
           </div>
+          <div className="mbs-auto flex justify-end"><a className={buttonVariants()} href={checkupHash(match.endedAt)}>Open Check-up</a></div>
         </>
       ) : <CardEmpty title="Not measured yet" text="After your first match, its ping and connection show up here." />}
     </section>

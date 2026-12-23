@@ -1,4 +1,4 @@
-import { compareText, sameBytes, utf8Bytes } from "./bytes.ts"
+import { base64, compareText, sameBytes, utf8Bytes } from "./bytes.ts"
 import { chainFileName } from "./chains.ts"
 import { ConfigDocument, tokenize } from "./config-document.ts"
 import type { ConfigDialect } from "./config-document.ts"
@@ -61,6 +61,9 @@ const journalPath = (id: string): string => `${folderOf(id)}/.studio-transaction
 const stashPath = (id: string): string => `${folderOf(id)}/.studio-advanced-binds.cfg`
 const chainPath = (id: string): string => `main/${chainFileName(id)}`
 const historyPath = (folder: string, entryId: string): string => `${folder}/history/${entryId}.json`
+const connectionPath = `${players}/.studio-connection.json`
+/** A copy made for one connection. It is never one of the player's loadouts. */
+const isConnectionCopy = (id: string): boolean => /^csconn[0-9a-f]{32}$/.test(id)
 const sameId = (left: string, right: string | null): boolean => left.toLowerCase() === right?.toLowerCase()
 
 export class ConfigProfileStore implements ConfigImportStore {
@@ -74,13 +77,37 @@ export class ConfigProfileStore implements ConfigImportStore {
     this.#options = options
   }
 
+  /**
+   * Chooses what the next game plays with on one server: this loadout, or a copy of it that has other values. A record
+   * of the player's own choice stays behind until the game is over (Cod2Fs.settleConnection puts it back). Answers the
+   * record's name, for the start that may use it.
+   */
+  stageConnection(id: string, expected: ConfigProfileVersion, values: ReadonlyMap<string, string>): Promise<string> {
+    return this.#change(async () => {
+      const { document, metadata, version } = await this.#readExpected(id, expected)
+      const { bytes } = await this.#selection()
+      if (!bytes) return fail("missingProfile")
+      if (await this.#files.read(connectionPath)) return conflict()
+      const name = crypto.randomUUID()
+      const copy = values.size > 0 ? `csconn${name.replaceAll("-", "")}` : null
+      await this.#write(connectionPath, utf8Bytes(JSON.stringify({ schemaVersion: 1, id: name, before: base64(bytes), applied: copy ?? id, copy })))
+      if (copy !== null) {
+        const changed = [...values].reduce((edited, [setting, value]) => edited.setSetting(setting, value), document)
+        const details = encodeMetadata({ ...metadata, origin: { kind: "copied", source: id } })
+        await this.#create(copy, { config: this.#checked(changed).bytes, metadata: details, chain: version.chain }, "you", "Copied loadout")
+      }
+      await this.#write(activePath, utf8Bytes(copy ?? id))
+      return name
+    })
+  }
+
   /** Every loadout, also one whose files cannot be read. */
   list(): Promise<ConfigProfileListing[]> {
     return this.#files.exclusive(async () => {
-      const { profileId } = await this.#selection()
+      const profileId = await this.#chosen()
       const result: ConfigProfileListing[] = []
       const order = new Intl.Collator(undefined, { numeric: true, sensitivity: "accent" })
-      for (const id of (await this.#files.folders(players)).filter(isProfileId).sort(order.compare)) {
+      for (const id of (await this.#own()).sort(order.compare)) {
         const listing = { id, displayName: id, isActive: sameId(id, profileId), problem: null }
         try {
           await this.#recover(id)
@@ -120,8 +147,8 @@ export class ConfigProfileStore implements ConfigImportStore {
     return this.#change(async () => {
       if ((await this.#selection()).profileId !== null) return null
       const found: string[] = []
-      for (const name of await this.#files.folders(players))
-        if (isProfileId(name) && await this.#files.read(configPath(name))) found.push(name)
+      for (const name of await this.#own())
+        if (await this.#files.read(configPath(name))) found.push(name)
       if (found.length === 0) return null
       const chosen = id ?? (found.length === 1 ? found[0]! : fail("chooseLoadout"))
       await this.#read(chosen)
@@ -155,8 +182,9 @@ export class ConfigProfileStore implements ConfigImportStore {
   }
 
   /** Saves a version with its helper file, as `chainEditVersion` makes one. */
-  updateVersion(id: string, version: ConfigProfileVersion, expected: ConfigProfileVersion, summary: string): Promise<ConfigHistoryEntry> {
-    return this.#change(() => this.#update(id, expected, version, "you", summary))
+  updateVersion(id: string, version: ConfigProfileVersion, expected: ConfigProfileVersion, summary: string,
+    source: ConfigHistorySource = "you"): Promise<ConfigHistoryEntry> {
+    return this.#change(() => this.#update(id, expected, version, source, summary))
   }
 
   commitReviewed({ profileId, document, metadata, expected, summary, operationId }: ConfigImportWrite): Promise<ConfigImportReceipt> {
@@ -305,6 +333,18 @@ export class ConfigProfileStore implements ConfigImportStore {
     return (await this.#files.folders(players)).some(name => sameId(name, id))
   }
 
+  async #own(): Promise<string[]> {
+    return (await this.#files.folders(players)).filter(id => isProfileId(id) && !isConnectionCopy(id))
+  }
+
+  /** The loadout in use. While a game plays with a copy it is the one the copy was made of. */
+  async #chosen(): Promise<string | null> {
+    const { profileId } = await this.#selection()
+    if (profileId === null || !isConnectionCopy(profileId)) return profileId
+    const metadata = await this.#files.read(metadataPath(profileId))
+    return metadata && (decodeMetadata(metadata, profileId).origin.source ?? null)
+  }
+
   async #selection(): Promise<ConfigSelection> {
     const bytes = await this.#files.read(activePath)
     const name = bytes && (tokenize(bytes, "stock").tokens[0]?.text ?? null)
@@ -323,9 +363,8 @@ export class ConfigProfileStore implements ConfigImportStore {
     await this.#recover(id)
     const version = await this.#version(id)
     const metadata = decodeMetadata(version.metadata, id)
-    const { profileId } = await this.#selection()
     return {
-      profile: { id, displayName: metadata.displayName, isActive: sameId(id, profileId) },
+      profile: { id, displayName: metadata.displayName, isActive: sameId(id, await this.#chosen()) },
       document: new ConfigDocument(version.config, this.dialect), metadata, version,
     }
   }

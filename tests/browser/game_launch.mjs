@@ -257,12 +257,35 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     const start = runInNewContext(block + '\nstartGame', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
-      hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      opfsHome:null, hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => { assert.equal(page().prepare(),null); calls.push([...args]); }},
     });
     await start();
     await start();
     assert.deepEqual(calls, [['+set','com_introPlayed','1', ...(address ? ['+connect',address] : [])]]);
+  }
+});
+
+test('the game puts an old choice back first, runs the advanced binds and stops when its own choice is gone', async () => {
+  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('// ---- Buttons'));
+  const loadout = 'b4b84cc0-3b2a-489e-a80c-36ffef482b56';
+  for (const [chosen, stands] of [[undefined, false], [loadout, true], [loadout, false]]) {
+    const {page} = tab();
+    page().launch('192.0.2.1:28960', {}, '', undefined, undefined, undefined, undefined, chosen);
+    const order = [], errors = [];
+    const start = runInNewContext(block + '\nstartGame', {
+      started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
+      canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(), console:{error() {}},
+      Cod2Fs:{settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
+      opfsHome:{}, hasActiveProfile:async () => { order.push('profile'); return true; }, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      startupError:error => errors.push(error.message),
+      GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => order.push([...args])},
+    });
+    await start();
+    const gone = chosen && !stands;
+    assert.deepEqual(order, gone ? [['settle',chosen]] :
+      [['settle',chosen], 'profile', 'binds', ['+set','com_introPlayed','1','+exec','cs_ab.cfg','+connect','192.0.2.1:28960']]);
+    assert.deepEqual(errors, gone ? ['The loadout chosen for this server is gone. Join again from the launcher.'] : []);
   }
 });
 
@@ -751,7 +774,7 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   let context, released = 0, threaded = true;
   const code = shell.slice(shell.indexOf('    function checkGraphics('),shell.indexOf('      const source = URL.createObjectURL('));
   const globals = {
-    crypto, GameLaunch:launch, currentBuild:async()=>true, engineRecord:'js.wasm',
+    crypto, GameLaunch:launch, keepRecord() {}, currentBuild:async()=>true, engineRecord:'js.wasm',
     verifiedFile:async name=>requests.push(name),
     crossOriginIsolated:false,
     document:{
@@ -847,7 +870,7 @@ test('a game that stops after it started leaves the flag Home reads, once, and a
     runInNewContext(code + '\nstartupError(new Error("Checksum mismatch"))', {
       inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
       document:{getElementById:() => ({hidden:true})}, showBar() {}, setMsg() {}, location:{},
-      started, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}, GameLaunch:{scope:'cod2:/stock/:'},
+      Module:{}, started, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}, GameLaunch:{scope:'cod2:/stock/:'},
       sessionStorage:{setItem:(k, v) => stored.set(k, v)},
     });
     // Home lives at the site root, the game page in an edition folder: the flag goes under Home's scope.
@@ -936,5 +959,53 @@ test('a recording starts in the chosen version from the chosen time, and Quit an
     {name:'a.dm_1', time:-1}, {name:'a.dm_1', time:1.5}, {name:'a.dm_1', time:'5'}, {name:'a.dm_1', time:1e12}];
   for (const recording of refused) assert.throws(() => page().launch(null, {}, '', null, undefined, recording), /Invalid launch request/);
   assert.throws(() => page().launch('192.0.2.1:28960', {}, '', null, undefined, {name:'a.dm_1', time:0}), /Invalid launch request/);
+});
+
+test('a loadout chosen for one server travels with a join and never with a plain start', () => {
+  const {page, location, sessionStorage} = tab();
+  const loadout = 'b4b84cc0-3b2a-489e-a80c-36ffef482b56';
+  page().launch('192.0.2.2:28960', {}, '', undefined, undefined, undefined, undefined, loadout);
+  assert(!location.href.includes(loadout));
+  assert.equal(page().prepare().loadout, loadout);
+  assert.throws(() => page().launch(null, {}, '', undefined, undefined, undefined, undefined, loadout), /Invalid launch request/);
+  assert.throws(() => page().launch('192.0.2.2:28960', {}, '', undefined, undefined, undefined, undefined, {}), /Invalid launch request/);
+  page().launch('192.0.2.2:28960');
+  assert.equal(page().prepare().loadout, undefined);
+  const key = page().scope + 'pending';
+  page().launch('192.0.2.2:28960', {}, '', undefined, undefined, undefined, undefined, loadout);
+  sessionStorage.setItem(key, JSON.stringify({...JSON.parse(sessionStorage.getItem(key)), address: null}));
+  assert.equal(page().prepare(), null);
+});
+
+test('the game page keeps the words from before the record was there, and plays on without a record', async () => {
+  const code = shell.slice(shell.indexOf('    function keepRecord('), shell.indexOf('    // export-end', shell.indexOf('    function keepRecord(')))
+    .replace('import(new URL(', 'load(new URL(');
+  const run = async load => {
+    const calls = [], Module = {};
+    class CoD2GameRecord {
+      constructor(scope) { calls.push(scope); }
+      line(text) { calls.push(text); }
+      open() { calls.push('open'); }
+      stopped(reason, extended) { calls.push([reason, extended]); }
+      async closed() { calls.push('closed'); }
+    }
+    runInNewContext(code + '\nkeepRecord()', {Module, URL, CoD2GameRecord, load, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}});
+    Module.gameWrote('early');
+    await new Promise(done => setTimeout(done));
+    return {calls, Module};
+  };
+  const asked = [];
+  const {calls, Module} = await run(async url => asked.push(url));
+  assert.deepEqual(asked, ['http://127.0.0.1/home-game-record.js']);
+  Module.gameWrote?.('running');
+  Module.homeMounted();
+  await new Promise(done => setTimeout(done));
+  Module.gameStopped('gone');
+  await Module.gameClosed();
+  assert.deepEqual(calls, ['cod2:/:', 'early', 'running', 'open', ['gone', false], 'closed']);
+  const without = await run(async () => { throw Error('offline'); });
+  without.Module.gameWrote?.('running');
+  without.Module.homeMounted?.();
+  assert.deepEqual([without.calls, without.Module.gameStopped, without.Module.gameClosed], [[], undefined, undefined]);
 });
 // export-end
