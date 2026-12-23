@@ -60,7 +60,7 @@ extern Bool CL_AllLocalClientsDisconnected(void);
 #if COD2_RECONCILED
 extern int CL_ClearStaticDownload(void);
 #endif
-#if defined(__EMSCRIPTEN__)
+#if COD2_HOSTED
 extern int DL_InProgress(void);
 #endif
 

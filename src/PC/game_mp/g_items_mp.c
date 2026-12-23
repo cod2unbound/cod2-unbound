@@ -1,4 +1,5 @@
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#include "cod2_platform.h"
+#if COD2_RECONCILED
 #include "com_random.h"
 #endif
 #include "common_types.h"
