@@ -700,6 +700,804 @@
     ],
     "summary" : "2 files · 855 bytes"
   },
+  "kicks" : [
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Rowan^7                50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Rowan^7                50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan\"\n9 40 \"Oak\"\n",
+      "title" : "plain"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 ^2Ro^1wan^7                50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 ^2Ro^1wan^7                50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"^2Ro^1wan\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"^2Ro^1wan\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"^2Ro^1wan\"\n9 40 \"Oak\"\n",
+      "title" : "colours"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Rowan^7^7                50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Rowan^7^7                50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan^7\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan^7\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan^7\"\n9 40 \"Oak\"\n",
+      "title" : "colour at the end"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0   Rowan ^7             50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0   Rowan ^7             50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"  Rowan \"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"  Rowan \"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"  Rowan \"\n9 40 \"Oak\"\n",
+      "title" : "spaces outside"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Old  Rowan Tree^7      50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Old  Rowan Tree^7      50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Old  Rowan Tree\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Old  Rowan Tree\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Old  Rowan Tree\"\n9 40 \"Oak\"\n",
+      "title" : "spaces inside"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Rowan;Tree^7           50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Rowan;Tree^7           50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan;Tree\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan;Tree\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan;Tree\"\n9 40 \"Oak\"\n",
+      "title" : "semicolon"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Ro\"wan\"^7              50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Ro\"wan\"^7              50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Ro\"wan\"\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Ro\"wan\"\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Ro\"wan\"\"\n9 40 \"Oak\"\n",
+      "title" : "quotes"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 André ß^7              50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 André ß^7              50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"André ß\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"André ß\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"André ß\"\n9 40 \"Oak\"\n",
+      "title" : "accented letter"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Rowan-TreeRowan-TreeRowan-Treeab^7     50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 Rowan-TreeRowan-TreeRowan-Treeab^7     50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan-TreeRowan-TreeRowan-Treeab\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan-TreeRowan-TreeRowan-Treeab\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan-TreeRowan-TreeRowan-Treeab\"\n9 40 \"Oak\"\n",
+      "title" : "32 characters"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 12^7                   50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 12^7                   50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"12\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"12\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"12\"\n9 40 \"Oak\"\n",
+      "title" : "digits only"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 all^7                  50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 all^7                  50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"all\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"all\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"all\"\n9 40 \"Oak\"\n",
+      "title" : "all"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0  all^7                 50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0  all^7                 50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \" all\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \" all\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \" all\"\n9 40 \"Oak\"\n",
+      "title" : "all with a space before"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 all;^7                 50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 all;^7                 50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"all;\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"all;\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"all;\"\n9 40 \"Oak\"\n",
+      "title" : "all with a semicolon"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 ^1all^7                  50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 ^1all^7                  50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"^1all\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"^1all\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"^1all\"\n9 40 \"Oak\"\n",
+      "title" : "all in colour"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 ^7                     50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 ^7                     50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"\"\n9 40 \"Oak\"\n",
+      "title" : "no name"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 50%s\\n^7               50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 50%s\\n^7               50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"50%s\\n\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"50%s\\n\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"50%s\\n\"\n9 40 \"Oak\"\n",
+      "title" : "percent and backslash"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 17"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n 17     0   40      0 Rowan^7                50 127.0.0.1:28987        4017 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n 17     0   40      0 Rowan^7                50 127.0.0.1:28987        4017 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan\"\n9 40 \"Oak\"\n",
+      "title" : "two digits"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 x^7 0 a 1 1\n  5 0 1 0 Oak^7     50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 x^7 0 a 1 1\n  5 0 1 0 Oak^7     50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x^7 0 a 1 1\n  5 0 1 0 Oak\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x^7 0 a 1 1\n  5 0 1 0 Oak\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x^7 0 a 1 1\n  5 0 1 0 Oak\"\n9 40 \"Oak\"\n",
+      "title" : "a console row in the name"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 x\"\n5 10 \"Oak^7         50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 x\"\n5 10 \"Oak^7         50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x\"\n5 10 \"Oak\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x\"\n5 10 \"Oak\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x\"\n5 10 \"Oak\"\n9 40 \"Oak\"\n",
+      "title" : "a list line in the name"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 a\n\nb^7                 50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  3     0   40      0 a\n\nb^7                 50 127.0.0.1:28973        4003 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"a\n\nb\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"a\n\nb\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"a\n\nb\"\n9 40 \"Oak\"\n",
+      "title" : "line breaks in the name"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 2"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0 CNCT      0 Rowan^7                50 127.0.0.1:28972        4002 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0 CNCT      0 Rowan^7                50 127.0.0.1:28972        4002 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 999 \"Rowan\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 999 \"Rowan\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 999 \"Rowan\"\n",
+      "title" : "still connecting"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 3"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0 ZMBI      0 Gone^7                 50 127.0.0.1:28972        4002 25000\n  3     0   40      0 Rowan^7                50 127.0.0.1:28973        4003 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0 ZMBI      0 Gone^7                 50 127.0.0.1:28972        4002 25000\n  3     0   40      0 Rowan^7                50 127.0.0.1:28973        4003 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Rowan\"\n",
+      "title" : "one is leaving"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 5"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0   40      0 x^7 0 a 1 1\n  5 0 1 0 Oak^7     50 127.0.0.1:28972        4002 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0   40      0 x^7 0 a 1 1\n  5 0 1 0 Oak^7     50 127.0.0.1:28972        4002 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x^7 0 a 1 1\n  5 0 1 0 Oak\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x^7 0 a 1 1\n  5 0 1 0 Oak\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 3,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x^7 0 a 1 1\n  5 0 1 0 Oak\"\n9 40 \"Oak\"\n",
+      "title" : "beside a console row in a name"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 2"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0   40      0 x^7 0 a 1 1\n  5 0 1 0 Oak^7     50 127.0.0.1:28972        4002 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0   40      0 x^7 0 a 1 1\n  5 0 1 0 Oak^7     50 127.0.0.1:28972        4002 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x^7 0 a 1 1\n  5 0 1 0 Oak\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x^7 0 a 1 1\n  5 0 1 0 Oak\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 2,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x^7 0 a 1 1\n  5 0 1 0 Oak\"\n9 40 \"Oak\"\n",
+      "title" : "the made-up console row"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 2"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0   40      0 x\"\n5 10 \"Oak^7         50 127.0.0.1:28972        4002 25000\n  6     0   40      0 Elm^7                  50 127.0.0.1:28976        4006 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0   40      0 x\"\n5 10 \"Oak^7         50 127.0.0.1:28972        4002 25000\n  6     0   40      0 Elm^7                  50 127.0.0.1:28976        4006 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x\"\n5 10 \"Oak\"\n0 40 \"Elm\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x\"\n5 10 \"Oak\"\n0 40 \"Elm\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 2,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x\"\n5 10 \"Oak\"\n0 40 \"Elm\"\n",
+      "title" : "the made-up list line"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 6"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0   40      0 x\"\n5 10 \"Oak^7         50 127.0.0.1:28972        4002 25000\n  6     0   40      0 Elm^7                  50 127.0.0.1:28976        4006 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  2     0   40      0 x\"\n5 10 \"Oak^7         50 127.0.0.1:28972        4002 25000\n  6     0   40      0 Elm^7                  50 127.0.0.1:28976        4006 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x\"\n5 10 \"Oak\"\n0 40 \"Elm\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x\"\n5 10 \"Oak\"\n0 40 \"Elm\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 3,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"x\"\n5 10 \"Oak\"\n0 40 \"Elm\"\n",
+      "title" : "beside a list line in a name"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 1"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n7 40 \"Birch\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n7 40 \"Birch\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 0,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n7 40 \"Birch\"\n",
+      "title" : "equal names, the first"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 4"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n7 40 \"Birch\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n7 40 \"Birch\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n7 40 \"Birch\"\n",
+      "title" : "equal names, the second"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 4"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n7 40 \"Birch\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n7 40 \"Birch\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n7 40 \"Birch\"\n",
+      "title" : "equal names, someone came"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 4"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n7 40 \"Birch\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n7 40 \"Birch\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n7 40 \"Birch\"\n",
+      "title" : "equal names, the other one left"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  4     7   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n"
+      ],
+      "notice" : "Players with the same name can’t be told apart right now. Nobody was kicked.",
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n7 40 \"Birch\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n7 40 \"Birch\"\n"
+      ],
+      "outcome" : "alike",
+      "row" : 0,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n7 40 \"Birch\"\n",
+      "title" : "equal names, this one left"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     3   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     3   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n"
+      ],
+      "notice" : "Players with the same name can’t be told apart right now. Nobody was kicked.",
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n3 40 \"Birch\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n3 40 \"Birch\"\n"
+      ],
+      "outcome" : "alike",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n3 40 \"Birch\"\n3 40 \"Birch\"\n",
+      "title" : "equal names and scores in a changed list"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     3   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  4     3   40      0 Birch^7                50 127.0.0.1:28974        4004 25000\n\n"
+      ],
+      "notice" : "Players with the same name can’t be told apart right now. Nobody was kicked.",
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n3 40 \"Birch\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n3 40 \"Birch\"\n"
+      ],
+      "outcome" : "alike",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n",
+      "title" : "a second one came"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n\n"
+      ],
+      "notice" : "That player left or changed their name. Nobody was kicked.",
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n"
+      ],
+      "outcome" : "gone",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n",
+      "title" : "left before"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Beech^7                50 127.0.0.1:28971        4001 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Beech^7                50 127.0.0.1:28971        4001 25000\n\n"
+      ],
+      "notice" : "That player left or changed their name. Nobody was kicked.",
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Beech\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Beech\"\n"
+      ],
+      "outcome" : "gone",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n",
+      "title" : "renamed"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n\n"
+      ],
+      "notice" : "That player left or changed their name. Nobody was kicked.",
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n"
+      ],
+      "outcome" : "gone",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n",
+      "title" : "left in between"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n\n"
+      ],
+      "notice" : "That player left or changed their name. Nobody was kicked.",
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n0 40 \"Beech\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n"
+      ],
+      "outcome" : "gone",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n",
+      "title" : "left, and another took the number"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "status",
+        "getstatus",
+        "tempBanClient 5"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  1     3   40      0 Birch^7                50 127.0.0.1:28971        4001 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n9 40 \"Oak\"\n",
+      "title" : "someone else came in between"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "status",
+        "getstatus"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     4   40      0 Ash^7                  50 127.0.0.1:28970        4000 25000\n  5     9   40      0 Oak^7                  50 127.0.0.1:28975        4005 25000\n\n"
+      ],
+      "notice" : "The players on the server just changed. Nobody was kicked. Try again.",
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n9 40 \"Oak\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n3 40 \"Birch\"\n9 40 \"Oak\"\n"
+      ],
+      "outcome" : "changed",
+      "row" : 1,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n4 40 \"Ash\"\n9 40 \"Oak\"\n",
+      "title" : "someone keeps coming and going"
+    },
+    {
+      "commands" : [
+        "status",
+        "getstatus",
+        "tempBanClient 18"
+      ],
+      "consoles" : [
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     0   40      0 Player number 0 of twenty^7     50 127.0.0.1:28970        4000 25000\n  1     1   40      0 Player number 1 of twenty^7     50 127.0.0.1:28971        4001 25000\n  2     2   40      0 Player number 2 of twenty^7     50 127.0.0.1:28972        4002 25000\n  3     3   40      0 Player number 3 of twenty^7     50 127.0.0.1:28973        4003 25000\n  4     4   40      0 Player number 4 of twenty^7     50 127.0.0.1:28974        4004 25000\n  5     5   40      0 Player number 5 of twenty^7     50 127.0.0.1:28975        4005 25000\n  6     6   40      0 Player number 6 of twenty^7     50 127.0.0.1:28976        4006 25000\n  7     7   40      0 Player number 7 of twenty^7     50 127.0.0.1:28977        4007 25000\n  8     8   40      0 Player number 8 of twenty^7     50 127.0.0.1:28978        4008 25000\n  9     9   40      0 Player number 9 of twenty^7     50 127.0.0.1:28979        4009 25000\n 10    10   40      0 Player number 10 of twenty^7     50 127.0.0.1:28980        4010 25000\n 11    11   40      0 Player number 11 of twenty^7     50 127.0.0.1:28981        4011 25000\n 12    12   40      0 Player number 12 of twenty^7     50 127.0.0.1:28982        4012 25000\n 13    13   40      0 Player number 13 of twenty^7     50 127.0.0.1:28983        4013 25000\n 14    14   40      0 Player number 14 of twenty^7     50 127.0.0.1:28984        4014 25000\n 15    15   40      0 Player number 15 of twenty^7     50 127.0.0.1:28985        4015 25000\n 16    16   40      0 Player number 16 of twenty^7     50 127.0.0.1:28986        4016 25000\n 17    17   40      0 Player number 17 of twenty^7     50 127.0.0.1:28987        4017 25000\n 18    18   40      0 Player number 18 of twenty^7     50 127.0.0.1:28988        4018 25000\n 19    19   40      0 Player number 19 of twenty^7     50 127.0.0.1:28989        4019 25000\n\n",
+        "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n  0     0   40      0 Player number 0 of twenty^7     50 127.0.0.1:28970        4000 25000\n  1     1   40      0 Player number 1 of twenty^7     50 127.0.0.1:28971        4001 25000\n  2     2   40      0 Player number 2 of twenty^7     50 127.0.0.1:28972        4002 25000\n  3     3   40      0 Player number 3 of twenty^7     50 127.0.0.1:28973        4003 25000\n  4     4   40      0 Player number 4 of twenty^7     50 127.0.0.1:28974        4004 25000\n  5     5   40      0 Player number 5 of twenty^7     50 127.0.0.1:28975        4005 25000\n  6     6   40      0 Player number 6 of twenty^7     50 127.0.0.1:28976        4006 25000\n  7     7   40      0 Player number 7 of twenty^7     50 127.0.0.1:28977        4007 25000\n  8     8   40      0 Player number 8 of twenty^7     50 127.0.0.1:28978        4008 25000\n  9     9   40      0 Player number 9 of twenty^7     50 127.0.0.1:28979        4009 25000\n 10    10   40      0 Player number 10 of twenty^7     50 127.0.0.1:28980        4010 25000\n 11    11   40      0 Player number 11 of twenty^7     50 127.0.0.1:28981        4011 25000\n 12    12   40      0 Player number 12 of twenty^7     50 127.0.0.1:28982        4012 25000\n 13    13   40      0 Player number 13 of twenty^7     50 127.0.0.1:28983        4013 25000\n 14    14   40      0 Player number 14 of twenty^7     50 127.0.0.1:28984        4014 25000\n 15    15   40      0 Player number 15 of twenty^7     50 127.0.0.1:28985        4015 25000\n 16    16   40      0 Player number 16 of twenty^7     50 127.0.0.1:28986        4016 25000\n 17    17   40      0 Player number 17 of twenty^7     50 127.0.0.1:28987        4017 25000\n 18    18   40      0 Player number 18 of twenty^7     50 127.0.0.1:28988        4018 25000\n 19    19   40      0 Player number 19 of twenty^7     50 127.0.0.1:28989        4019 25000\n\n"
+      ],
+      "notice" : null,
+      "nows" : [
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n0 40 \"Player number 0 of twenty\"\n1 40 \"Player number 1 of twenty\"\n2 40 \"Player number 2 of twenty\"\n3 40 \"Player number 3 of twenty\"\n4 40 \"Player number 4 of twenty\"\n5 40 \"Player number 5 of twenty\"\n6 40 \"Player number 6 of twenty\"\n7 40 \"Player number 7 of twenty\"\n8 40 \"Player number 8 of twenty\"\n9 40 \"Player number 9 of twenty\"\n10 40 \"Player number 10 of twenty\"\n11 40 \"Player number 11 of twenty\"\n12 40 \"Player number 12 of twenty\"\n13 40 \"Player number 13 of twenty\"\n14 40 \"Player number 14 of twenty\"\n15 40 \"Player number 15 of twenty\"\n16 40 \"Player number 16 of twenty\"\n17 40 \"Player number 17 of twenty\"\n18 40 \"Player number 18 of twenty\"\n19 40 \"Player number 19 of twenty\"\n",
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n0 40 \"Player number 0 of twenty\"\n1 40 \"Player number 1 of twenty\"\n2 40 \"Player number 2 of twenty\"\n3 40 \"Player number 3 of twenty\"\n4 40 \"Player number 4 of twenty\"\n5 40 \"Player number 5 of twenty\"\n6 40 \"Player number 6 of twenty\"\n7 40 \"Player number 7 of twenty\"\n8 40 \"Player number 8 of twenty\"\n9 40 \"Player number 9 of twenty\"\n10 40 \"Player number 10 of twenty\"\n11 40 \"Player number 11 of twenty\"\n12 40 \"Player number 12 of twenty\"\n13 40 \"Player number 13 of twenty\"\n14 40 \"Player number 14 of twenty\"\n15 40 \"Player number 15 of twenty\"\n16 40 \"Player number 16 of twenty\"\n17 40 \"Player number 17 of twenty\"\n18 40 \"Player number 18 of twenty\"\n19 40 \"Player number 19 of twenty\"\n"
+      ],
+      "outcome" : "kicked",
+      "row" : 18,
+      "shown" : "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n0 40 \"Player number 0 of twenty\"\n1 40 \"Player number 1 of twenty\"\n2 40 \"Player number 2 of twenty\"\n3 40 \"Player number 3 of twenty\"\n4 40 \"Player number 4 of twenty\"\n5 40 \"Player number 5 of twenty\"\n6 40 \"Player number 6 of twenty\"\n7 40 \"Player number 7 of twenty\"\n8 40 \"Player number 8 of twenty\"\n9 40 \"Player number 9 of twenty\"\n10 40 \"Player number 10 of twenty\"\n11 40 \"Player number 11 of twenty\"\n12 40 \"Player number 12 of twenty\"\n13 40 \"Player number 13 of twenty\"\n14 40 \"Player number 14 of twenty\"\n15 40 \"Player number 15 of twenty\"\n16 40 \"Player number 16 of twenty\"\n17 40 \"Player number 17 of twenty\"\n18 40 \"Player number 18 of twenty\"\n19 40 \"Player number 19 of twenty\"\n",
+      "title" : "a full server"
+    }
+  ],
   "listing" : "W3siYXNzZXRzIjpbeyJicm93c2VyX2Rvd25sb2FkX3VybCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9leXphLWNvZDIvenBhbTMvcmVsZWFzZXMvZG93bmxvYWQvNC45OS96cGFtNDk5LnppcCIsImRpZ2VzdCI6InNoYTI1NjphYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwibmFtZSI6InpwYW00OTkuemlwIiwic2l6ZSI6MTAwMH1dLCJkcmFmdCI6dHJ1ZX0seyJhc3NldHMiOlt7ImJyb3dzZXJfZG93bmxvYWRfdXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL2V5emEtY29kMi96cGFtMy9yZWxlYXNlcy9kb3dubG9hZC80Ljk4L3pwYW00OTguemlwIiwiZGlnZXN0Ijoic2hhMjU2OmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJuYW1lIjoienBhbTQ5OC56aXAiLCJzaXplIjoxMDAwfV0sInByZXJlbGVhc2UiOnRydWV9LHsiYXNzZXRzIjpbeyJicm93c2VyX2Rvd25sb2FkX3VybCI6Imh0dHBzOi8vZXhhbXBsZS5pbnZhbGlkL3pwYW00MTMuemlwIiwiZGlnZXN0Ijoic2hhMjU2OmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJuYW1lIjoienBhbTQxMy56aXAiLCJzaXplIjoxMDAwfSx7ImJyb3dzZXJfZG93bmxvYWRfdXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL2V5emEtY29kMi96cGFtMy9yZWxlYXNlcy9kb3dubG9hZC80LjEzL3pwYW00MTNfdGVzdC56aXAiLCJkaWdlc3QiOiJzaGEyNTY6YWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsIm5hbWUiOiJ6cGFtNDEzX3Rlc3QuemlwIiwic2l6ZSI6MTAwMH1dfSx7ImFzc2V0cyI6W3siYnJvd3Nlcl9kb3dubG9hZF91cmwiOiJodHRwczovL2dpdGh1Yi5jb20vZXl6YS1jb2QyL3pwYW0zL3JlbGVhc2VzL2Rvd25sb2FkLzQuMTIvenBhbTQxMi56aXAiLCJuYW1lIjoienBhbTQxMi56aXAiLCJzaXplIjoxMDAwfV19LHsiYXNzZXRzIjpbeyJicm93c2VyX2Rvd25sb2FkX3VybCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9leXphLWNvZDIvenBhbTMvcmVsZWFzZXMvZG93bmxvYWQvNC4xMS96cGFtNDExLnppcCIsImRpZ2VzdCI6InNoYTI1NjpBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCIiwibmFtZSI6InpwYW00MTEuemlwIiwic2l6ZSI6MTAwMH1dfSx7ImFzc2V0cyI6W3siYnJvd3Nlcl9kb3dubG9hZF91cmwiOiJodHRwczovL2dpdGh1Yi5jb20vZXl6YS1jb2QyL3pwYW0zL3JlbGVhc2VzL2Rvd25sb2FkLzMuMzYvenBhbTMzNi56aXAiLCJkaWdlc3QiOiJzaGEyNTY6YWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsIm5hbWUiOiJ6cGFtMzM2LnppcCIsInNpemUiOjEwMDB9XX1d",
   "releases" : [
     {
@@ -793,7 +1591,7 @@
       "status" : null
     }
   ],
-  "swiftRevision" : "e8769fe0b00470ff9be151c261db6a3db9d1c1e3",
+  "swiftRevision" : "797adf13c85b93316a2e093c074179db51e01127",
   "updateHosting" : [
     {
       "confirmation" : null,

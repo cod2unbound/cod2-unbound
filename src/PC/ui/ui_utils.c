@@ -171,6 +171,9 @@ listBoxDef_t *Item_GetListBoxDef(itemDef_t *item)
 
 multiDef_t *Item_GetMultiDef(itemDef_t *item)
 {
+    /* An item whose type changed after its data was made keeps the first data. */
+    if (item->dataType != 12)
+        return NULL;
     return item->typeData.multi;
 }
 

@@ -109,9 +109,11 @@ struct UninstallSheetState: Equatable {
             // The folder is still here, so the launcher that stays may go on using it.
             if FileManager.default.fileExists(atPath: places.support.path) { PrivateFile.unseal() }
             uninstall?.phase = .failed(failures)
+            letQuit()
             studio.announce(UninstallWords.failedTitle)
         case .appStayed, .done:
             uninstall?.phase = outcome == .done ? .done : .appStayed
+            letQuit()
             studio.announce(outcome == .done ? UninstallWords.doneTitle : UninstallWords.appStayedTitle)
             // A home of its own (a check run) has no preferences by identifier: those would be the account's.
             let domains = NSHomeDirectory() == PathDisplay.accountHome ? places.domains : []
@@ -123,11 +125,14 @@ struct UninstallSheetState: Equatable {
         uninstall?.phase = .asking
         requestUninstall()
     }
-    func quitUninstalled() { NSApp.terminate(nil) }
+    /// While a sheet is up macOS drops every quit without a word, unless the sheet allows it. Once the removal has
+    /// ended, Quit is what the sheet is there for; until then `applicationShouldTerminate` refuses.
+    private func letQuit() { NSApp?.windows.forEach { $0.preventsApplicationTerminationWhenModal = false } }
+    func quitUninstalled() { letQuit(); NSApp.terminate(nil) }
     /// The app wouldn't move: shows it in Finder, for the player to drag, and gets out of its way.
     func quitAndShowApp() {
         NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
-        NSApp.terminate(nil)
+        quitUninstalled()
     }
     func showUninstallFailure(_ failure: UninstallFailure) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: failure.path)])

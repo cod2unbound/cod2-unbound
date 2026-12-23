@@ -18,12 +18,22 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 - When an update is offered, What's New lists what it brings. Before, the button
   was missing.
+- A menu file with mistakes, from a mod or a server, no longer crashes the
+  game.
+- Kick on a server you host now works for every player. The list of players also
+  says when they can join again: after 5 minutes on a server anyone can find, at
+  once on your own network.
+- On the Mac, a server you host keeps its address, its player list, Kick and Next
+  Map when you change its port or admin password while it runs. The change applies
+  the next time it starts.
 
 **On Mac**
 
 - The launcher always returns to the recording's page after you watch it.
   Before, it sometimes stayed on Home.
 - A recording with a space in its name now plays without being renamed first.
+- In Settings › Advanced, the Tab key moves on from the extra launch options to
+  the buttons below. Before, it stayed in the text.
 
 **On Windows**
 

@@ -46,4 +46,7 @@ cp -R "$root/launcher/Resources/Fonts" "$root"/launcher/Resources/*.json "$flow/
 export HOME="$scratch/flow-home" CFFIXED_USER_HOME="$scratch/flow-home"
 export COD2X_TEST_SERVICE_URL=http://127.0.0.1:9 COD2X_TEST_UPDATER_ADDRESS=127.0.0.1:9
 export COD2X_TEST_UPDATER_URL=http://127.0.0.1:9/api/updater/check
-python3 -B "$root/tests/launcher/hosted_update_fixture.py" "$scratch" "$flow/Contents/MacOS/UninstallFlowTests"
+python3 -B "$root/tests/launcher/hosted_update_fixture.py" "$scratch" "$flow/Contents/MacOS/UninstallFlowTests" > "$scratch/flow.txt" || { cat "$scratch/flow.txt"; exit 1; }
+cat "$scratch/flow.txt"
+# A run that ended early with 0 is no pass.
+/usr/bin/grep -q '^PASS: the Uninstall sheet' "$scratch/flow.txt" || { echo "FAIL: the sheet's checks did not reach their end"; exit 1; }

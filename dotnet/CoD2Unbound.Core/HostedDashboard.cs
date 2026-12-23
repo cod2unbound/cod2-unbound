@@ -20,15 +20,6 @@ public sealed record HostedDashboard(string PlayerCount, string Map, string Game
             status is { Map.Length: > 0 } ? MapCatalog.DisplayName(HostingCatalog.StockMap(status.Map)) : "Waiting for status",
             gameType, players, full, state.Phase == HostedPhase.Running && status is not null && !full);
     }
-
-    public static bool CanKick(ImmutableArray<HostedStatusPlayer> roster, HostedStatusPlayer player)
-    {
-        string name = HostedStatus.Plain(player.Name);
-        return name.Length > 0 && name.All(ch => ch is >= ' ' and < '\u007f') && HostingConfig.Safe(name, 32) == name &&
-            roster.Any(row => row.Id == player.Id && row.Name == player.Name) &&
-            roster.Count(row => HostedStatus.Plain(row.Name).Equals(name, StringComparison.OrdinalIgnoreCase) ||
-                row.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) == 1;
-    }
 }
 
 public sealed record HostedJoinAddresses(string ThisPc, ImmutableArray<string> Network, string? Invite, bool InLocalList)

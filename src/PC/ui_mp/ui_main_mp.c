@@ -4404,6 +4404,9 @@ void UI_RunMenuScript(const char **args)
     }
 
     if (I_stricmp(name, "RunMod") == 0) {
+        /* Without a mod in the list there is none to start. */
+        if (sharedUiInfo.modIndex < 0 || sharedUiInfo.modIndex >= sharedUiInfo.modCount)
+            return;
 #if defined(COD2_X64)
         Dvar_SetStringByName("fs_game", sharedUiInfo.modList[sharedUiInfo.modIndex].modName);
 #else

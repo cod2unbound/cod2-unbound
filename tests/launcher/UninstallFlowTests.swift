@@ -12,7 +12,24 @@ import SwiftUI
         let folder: URL
         init(_ folder: URL) { self.folder = folder }
     }
-    @MainActor static func main() async throws {
+    /// Under the app's own run loop: an async `main` ends the process with 0 once a key event has been fetched.
+    @MainActor static func main() {
+        Task { do { try await checks() } catch { print("FAIL: \(error)"); exit(1) } }
+        NSApplication.shared.run()
+    }
+    /// Notes that macOS asked whether the app may quit, and stays.
+    final class QuitAsked: NSObject, NSApplicationDelegate {
+        var times = 0
+        func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { times += 1; return .terminateCancel }
+    }
+    /// Nothing of it is seen, nor of its sheet.
+    final class Unseen: NSWindow {
+        override func beginSheet(_ sheet: NSWindow, completionHandler: ((NSApplication.ModalResponse) -> Void)? = nil) {
+            sheet.alphaValue = 0
+            super.beginSheet(sheet, completionHandler: completionHandler)
+        }
+    }
+    @MainActor static func checks() async throws {
         let environment = ProcessInfo.processInfo.environment
         precondition(NSHomeDirectory() == environment["CFFIXED_USER_HOME"] && Bundle.main.bundleIdentifier == "com.cod2unbound.app.test.uninstall")
         NSApplication.shared.setActivationPolicy(.prohibited)
@@ -43,6 +60,28 @@ import SwiftUI
             for _ in 0..<100 { if done() { return }; try await Task.sleep(for: .milliseconds(100)) }
             check(false, "waited for: " + what, line: line)
         }
+        // The keyboard reaches the row: the options box above it takes the focus first and must let Tab go on.
+        model.settings.advanced = "+set com_hunkMegs 256"
+        let window = Unseen(contentRect: .init(x: 0, y: 0, width: 900, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: AdvancedPane(model: model))
+        window.layoutIfNeeded()
+        func textBox(_ view: NSView) -> NSTextView? { view as? NSTextView ?? view.subviews.lazy.compactMap(textBox).first }
+        try await until("the options box") { textBox(window.contentView!) != nil }
+        let box = textBox(window.contentView!)!
+        for shift in [false, true] {
+            check(window.makeFirstResponder(box), "the options box takes the focus")
+            try await Task.sleep(for: .milliseconds(200))
+            let typed = shift ? "\u{19}" : "\t"
+            NSApp.postEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: shift ? .shift : [], timestamp: 0, windowNumber: window.windowNumber,
+                                             context: nil, characters: typed, charactersIgnoringModifiers: typed, isARepeat: false, keyCode: 48)!, atStart: true)
+            window.sendEvent(NSApp.nextEvent(matching: .keyDown, until: .distantPast, inMode: .default, dequeue: true)!)
+            try await Task.sleep(for: .milliseconds(200))
+            check(window.firstResponder !== box && box.string == "+set com_hunkMegs 256", "\(shift ? "Shift-Tab" : "Tab") leaves the options box and types nothing")
+        }
+        window.contentView = nil
+        model.settings.advanced = ""
+
         func open() async throws { model.openUninstall(); try await until("sizes") { model.uninstall?.sizes != nil } }
 
         // What it opens with, and Cancel.
@@ -105,9 +144,21 @@ import SwiftUI
         check((try? PrivateFile.write(Data(), to: support.appendingPathComponent("launcher-settings.json"))) == nil && !files.fileExists(atPath: support.path),
               "the launcher makes nothing where its folder was")
         check((try? PrivateFile.write(Data(), to: user.appendingPathComponent("elsewhere/a.txt"))) != nil, "other places can still be written")
+        // With the real sheet up: macOS drops a quit under a sheet unless the sheet allows it.
+        let quit = QuitAsked()
+        NSApp.delegate = quit
+        window.alphaValue = 0
+        window.orderFrontRegardless()
+        window.contentView = NSHostingView(rootView: AdvancedPane(model: model))
+        try await until("the sheet") { window.attachedSheet != nil }
+        check(window.alphaValue == 0 && window.attachedSheet?.alphaValue == 0, "neither is seen")
         trash.refuse = ""
         model.retryUninstall()
         try await until("the end") { !model.uninstallWorking }
+        NSApp.terminate(nil)
+        check(quit.times == 1, "Command-Q reaches the app once the removal has ended")
+        model.quitUninstalled()
+        check(quit.times == 2, "so does the sheet's Quit")
         check(model.uninstall?.phase == .done && !files.fileExists(atPath: key.path) && !files.fileExists(atPath: Bundle.main.bundlePath), "Try Again finishes it")
         check(trash.moved.last == Bundle.main.bundleURL.lastPathComponent && files.fileExists(atPath: game.appendingPathComponent("main/iw_00.iwd").path), "the app goes last and the game stays")
         // Argument 6 counts the preferences to clear: none, for they would be the account's and not this home's.
