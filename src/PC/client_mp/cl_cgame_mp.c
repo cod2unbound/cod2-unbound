@@ -112,11 +112,13 @@ static int warnCount;
 static int warnCount_00f13084;
 static char bigConfigString[8192];
 
+#if defined(COD2_X64)
 /* A long configstring comes in parts; a jump can leave between two of them. */
 void CL_ClearConfigStringParts(void)
 {
     bigConfigString[0] = '\0';
 }
+#endif
 extern const vec4_t g_color_table[];
 extern clientActive_t clients[1];
 

@@ -6,6 +6,16 @@
 #include <stdarg.h>
 #include <strings.h>
 
+/* No jump in a recording runs here. */
+demoSeekStage_t cl_demoSeekStage;
+
+/* The server's numbers are right here. */
+int BG_GetNumWeapons(void) { return 128; }
+void CG_WrongServerNumber(const char *what, int number) { (void)what, (void)number, assert(!"a wrong number"); }
+void CL_DemoRememberDvar(const char *name) { (void)name; }
+void CL_DemoSeekMusic(const char *alias) { (void)alias; }
+void CL_DemoSeekAmbient(void) {}
+
 int cod2_native_trace_enabled;
 cg_t cgArray[1];
 unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));

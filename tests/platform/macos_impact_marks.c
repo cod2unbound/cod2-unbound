@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* No jump in a recording runs here. */
+int cl_demoSeekStage;
+
 cg_t cgArray[1];
 MarkPoly cg_markPolys[1024];
 MarkPoly *cg_freeMarkPolys;
