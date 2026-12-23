@@ -309,9 +309,12 @@ A public relay works the ID out itself, from the key in the player's own
 authorization packet, and holds back a connection request to a CoD2x server
 with another ID, two IDs or none. The player gets a sentence in the game. Requests
 of Original 1.3 players are not looked at. The key is read in memory and never
-kept or logged. Its ID stays in memory for 15 minutes after the game last
-showed the key. One address can show eight keys, then one more every ten
-minutes. A relay on `127.0.0.1` does not check.
+kept or logged. Its ID is good for 15 minutes after the game last showed the
+key, and the relay remembers it for twelve hours. One address can show six
+keys, then one more every two hours; a key shown before does not count again.
+The key server answers the game server and not the relay, so the relay cannot
+see a made-up key. Without this limit somebody could type new ones all day and
+be a new player each time. A relay on `127.0.0.1` does not check.
 
 The relay knows a player by address. Give the site an IPv4 address only, or
 a browser could open one connection over IPv4 and the next over IPv6 and be

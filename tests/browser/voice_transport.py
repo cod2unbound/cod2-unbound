@@ -667,6 +667,25 @@ class PlayerIds(ProxyRelay):
                     digest = hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + key).hexdigest()[:26].encode()
                     self.assertEqual(await self.passes(ws, self.request(b'c0d2eb' + digest)), expected)
 
+    async def test_a_player_who_comes_back_shows_no_new_key(self):
+        person = relay.Person()
+        key = lambda letter: relay.OOB + b'getKeyAuthorize 0 ' + letter * 16 + b' PB '
+        request = self.request(relay.game_messages.player_id(key(b'A')))
+        # Every twenty minutes for ten hours, each time after the ID ran out.
+        for now in range(0, 36000, 1200):
+            self.assertFalse(person.holds(request, now))
+            person.shows_key(key(b'A'), now)
+            self.assertTrue(person.holds(request, now))
+        self.assertFalse(person.settled(36000))
+
+    async def test_made_up_keys_give_few_ids_a_day(self):
+        person, new = relay.Person(), 0
+        for now in range(0, 86400, 60):
+            key = relay.OOB + b'getKeyAuthorize 0 %016d PB ' % now
+            person.shows_key(key, now)
+            new += person.holds(self.request(relay.game_messages.player_id(key)), now)
+        self.assertLessEqual(new, 18)
+
     async def test_the_player_is_told_after_a_moment_and_the_key_may_come_late(self):
         await self.start()
         with patch.object(relay, 'KEY_WAIT', .3):

@@ -407,10 +407,13 @@ FILE_RATE = 1024 * 1024
 FILE_BURST = 4 * 1024 ** 3
 DEFAULT_PORT = 28960
 # The game shows its key when it connects and every five minutes in a match.
-# A household has a few keys. Somebody who tries many gets no further IDs.
+# A household has a few keys. The relay cannot see whether a key is genuine, so
+# somebody who types made-up ones gets few new IDs a day. A key shown before is
+# no new one, however often its player comes back.
 KEY_LIFETIME = 900
-KEYS = 8
-KEY_RENEWAL = 600
+KEYS = 6
+KEY_RENEWAL = 7200
+KEY_MEMORY = KEYS * KEY_RENEWAL
 # The key travels on its own connection. The game repeats its request every
 # two or three seconds, so an early one is only left out.
 KEY_WAIT = 2.5
@@ -512,7 +515,7 @@ class Person:
     def shows_key(self, authorization, now):
         """Remember the ID of the key in this packet. The key itself is not kept."""
         self.seen = now
-        self.keys = {player: shown for player, shown in self.keys.items() if now - shown < KEY_LIFETIME}
+        self.keys = {player: shown for player, shown in self.keys.items() if now - shown < KEY_MEMORY}
         player = game_messages.player_id(authorization)
         if player and (player in self.keys or self.new_keys.take(1, now)):
             self.keys[player] = now
@@ -543,7 +546,7 @@ class Person:
         """Whether forgetting this person gives them nothing back."""
         fetched, shown = self.fetched.updated, self.new_keys.updated
         return not (self.routes or self.fetching or now - self.seen < NEW_SERVERS_WINDOW or
-                    shown is not None and now - shown < KEYS * KEY_RENEWAL or
+                    shown is not None and now - shown < KEY_MEMORY or
                     fetched is not None and now - fetched < FILE_BURST / FILE_RATE)
 
     def sends(self, data, now):
