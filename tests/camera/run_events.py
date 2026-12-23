@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -43,6 +44,14 @@ events = (subprocess.check_output(['git', 'show', args.baseline + ':' + events_p
           if args.baseline else (ROOT / events_path).read_bytes())
 (output / 'events_source.h').write_bytes(events)
 events_flags = compile_entry(events_path)
+cod2x = '-DCOD2_CODX=1' in events_flags
+if cod2x:
+    # The real text-code filter, so that a name in the kill line is checked as a player reads it.
+    sys.path.insert(0, str(ROOT / 'tools/fidelity'))
+    from spotcheck_reverb import extract_function
+    text = (ROOT / 'src/PC/server_mp/cod2x_server.c').read_text()
+    (output / 'events_text.h').write_text('\n'.join(
+        extract_function(text, name) for name in ('SV_Cod2xIsStyleCode', 'SV_Cod2xStripTextCodes')))
 # Compile the unchanged real translation-unit command before assertion-enabled
 # source inclusion; no flags or outputs in the caller's build are modified.
 subprocess.run([*events_flags, '-c', str(ROOT / events_path), '-o', str(output / 'events-production.o')],
@@ -63,7 +72,7 @@ subprocess.run([events_flags[0], '-arch', 'arm64', '-fsanitize=address,undefined
                 str(fixture), str(math_object), '-o', str(executable)], cwd=ROOT, check=True)
 os.environ.setdefault('UBSAN_OPTIONS', 'halt_on_error=1')
 cases = args.case or ['perspective', 'local-actions', 'reload-start', 'reload-end', 'rechamber',
-                      'quake', 'oriented-fx', 'obituary-icons', 'obituary-message', 'controls']
+                      'quake', 'oriented-fx', 'obituary-icons', 'obituary-message', 'controls'] + ['obituary-cod2x'] * cod2x
 failed = []
 for case in cases:
     result = subprocess.run([str(executable), case], cwd=output)

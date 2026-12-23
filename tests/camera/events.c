@@ -88,7 +88,26 @@ void FX_PlayEntityEffect(EffectTemplate *fx, const vec_t *origin, vec3_t *axis, 
 { (void)fx; (void)origin; (void)axis; (void)bolt; abort(); }
 void FX_WarpTime(int time) { (void)time; abort(); }
 int FX_GetBoneIndex(int model, unsigned int bone) { (void)model; (void)bone; abort(); }
+#if defined(COD2_CODX) && COD2_CODX
+/* The revision of the server and whether its text codes count; both are off for the Mac 1.3 cases. */
+static int revision, text_codes, head_count, extended_count, icons_on;
+static const char *extended_icons[4];
+int Cod2x_GameVersion(void) { return revision; }
+int Cod2x_TextEnabled(void) { return text_codes; }
+void CG_Cod2xHeadEvent(const centity_t *cent, int event) { assert(cent == &entities[3]); (void)event; ++head_count; }
+/* Called around each line: on or off with the icons before it, off after it. */
+void CL_DeathMessageExtendedIcons(int extended, const char *const *icons)
+{
+    ++extended_count; icons_on = extended;
+    if (extended_count % 2) memcpy(extended_icons, icons, sizeof(extended_icons));
+    else assert(!extended && !icons && death_count * 2 == extended_count);
+}
+const char *CL_GetConfigString(int n)
+{ static char names[4][16]; assert(revision == 7 && n > 0x61e && n < 0x61e + 4); snprintf(names[n - 0x61e], 16, "shader%d", n - 0x61e); return names[n - 0x61e]; }
+#include "events_text.h"
+#else
 const char *CL_GetConfigString(int n) { (void)n; abort(); }
+#endif
 unsigned int SL_GetString(const char *s, unsigned int user) { (void)s; (void)user; abort(); }
 void Scr_SetString(scr_string_t *s, unsigned int value) { (void)s; (void)value; abort(); }
 void CG_CalcEntityLerpPositions(centity_t *cent) { assert(cent == &entities[3]); ++lerp_count; }
@@ -108,6 +127,9 @@ void CL_DeathMessagePrint(const char *attacker, const float *ac, const char *tar
                          const char *icon, float width, float height, const float *ic, int flip)
 {
     assert(ac && vc && ic); ++death_count;
+#if defined(COD2_CODX) && COD2_CODX
+    assert(extended_count == death_count * 2 - 1 && icons_on == (revision >= 7 && entities[3].nextState.dmgFlags));
+#endif
     snprintf(death_attacker, sizeof(death_attacker), "%s", attacker);
     snprintf(death_target, sizeof(death_target), "%s", target);
     snprintf(death_icon, sizeof(death_icon), "%s", icon);
@@ -123,6 +145,10 @@ static void Reset(void)
     memset(heard, 0, sizeof(heard)); memset(fx_up, 0, sizeof(fx_up));
     heard_count = prep_count = use_count = quake_count = fx_count = oriented_count = center_count = death_count = lerp_count = 0;
     selected = offhand = 0;
+#if defined(COD2_CODX) && COD2_CODX
+    revision = text_codes = head_count = extended_count = icons_on = 0;
+    memset(extended_icons, 0, sizeof(extended_icons));
+#endif
     cg->nextSnap = &next_snapshot; cg->clientNum = 3;
     next_snapshot.ps.clientNum = 3; next_snapshot.ps.pm_flags = 0x400000;
     enabled.current.enabled = 1;
@@ -267,6 +293,32 @@ static void Controls(void)
     CG_CheckEvents(&entities[3]); assert(heard_count == 2 && lerp_count == 1);
 }
 
+#if defined(COD2_CODX) && COD2_CODX
+/* A mod's obituary() with icons: four config string numbers in dmgFlags, understood from revision 7. */
+static void Cod2xObituary(void)
+{
+    for (revision = 6; revision <= 7; ++revision) {
+        int version = revision;
+        Reset(); revision = version;
+        definitions[1].killIcon = "synthetic-weapon"; definitions[1].wideKillIcon = 1;
+        entities[3].nextState.dmgFlags = 0x00030001;
+        Obit(0x80 | 8, 4, 5);
+        assert(death_count == 1 && extended_count == 2 && head_count == 1);
+        assert(!strcmp(death_icon, version == 7 ? "synthetic-weapon" : "killiconheadshot"));
+        assert(death_width == (version == 7 ? 2.8f : 1.4f));
+        for (int i = 0; i < 4; ++i) {
+            const char *expected = version == 7 && i == 0 ? "shader1" : version == 7 && i == 2 ? "shader3" : NULL;
+            assert(expected ? extended_icons[i] && !strcmp(extended_icons[i], expected) : !extended_icons[i]);
+        }
+    }
+    /* Names lose their colours and CoD2x's codes in the line when the codes count. */
+    Reset(); text_codes = 1;
+    strcpy(cg->bgs.clientinfo[4].name, "^1ta#5rget"); strcpy(cg->bgs.clientinfo[5].name, "at^^22tacker");
+    Obit(0x80 | 8, 4, 5);
+    assert(!strcmp(death_target, "target") && !strcmp(death_attacker, "attacker"));
+}
+#endif
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -280,6 +332,9 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "obituary-icons")) Icons();
     else if (!strcmp(argv[1], "obituary-message")) Messages();
     else if (!strcmp(argv[1], "controls")) Controls();
+#if defined(COD2_CODX) && COD2_CODX
+    else if (!strcmp(argv[1], "obituary-cod2x")) Cod2xObituary();
+#endif
     else abort();
     printf("PASS events %s\n", argv[1]);
     return 0;

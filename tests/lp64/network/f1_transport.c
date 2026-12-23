@@ -39,6 +39,8 @@ void Sys_SendPacket(int n, const void *data, netadr_t adr)
     return 1;
 #endif
 }
+/* CoD2x's showpackets line is for packets outside a connection; a channel sends none. */
+void SV_Cod2xShowPacket(int sentPacket, netadr_t address, const void *text, int length, int size) { abort(); }
 void MSG_Init(msg_t *msg, byte *data, int n)
 {
     memset(msg, 0, sizeof(*msg)); msg->data = data; msg->maxsize = n;

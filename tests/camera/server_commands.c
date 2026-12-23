@@ -107,6 +107,7 @@ const char *UI_GetMapDisplayNameFromPartialLoadNameMatch(const char *name, int *
 { (void)name; (void)length; abort(); }
 #if defined(COD2_CODX) && COD2_CODX
 int Cod2x_SetClientDvar(const char *name, const char *value) { (void)name; (void)value; abort(); }
+int Cod2x_EscapeChatPlaceholder(const char *text, char *out, size_t size) { (void)text; (void)out; (void)size; abort(); }
 #endif
 
 static void Reset(void)

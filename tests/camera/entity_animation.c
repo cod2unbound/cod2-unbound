@@ -42,6 +42,18 @@ void CG_AddCEntityToScene(const GfxEntity *body, const DObj *obj, const centity_
 { assert(obj == &object); ++scenes; Call('S'); }
 void CG_AddPlayerWeapon(GfxEntity *body, playerState_t *ps, centity_t *cent, qboolean flag)
 { assert(body && !ps && cent == &entities[2] && flag == 1); Call('W'); }
+/* The recording player's camera: a player whose head it stands in is not drawn. */
+static int cameraInside;
+int CG_DemoCameraInside(const float origin[3], int eFlags)
+{ assert(origin == entities[2].lerpOrigin && eFlags == entities[2].nextState.eFlags); return cameraInside; }
+#if COD2X_SPECTATOR
+/* CoD2x marks the body for the spectator's x-ray view before it goes into the scene. */
+void CG_Cod2xTagPlayer(GfxEntity *body, const DObj *obj, const centity_t *cent)
+{ assert(body && obj == &object && cent == &entities[2]); Call('T'); }
+#define PLAYER_CALLS "UNGTSW"
+#else
+#define PLAYER_CALLS "UNGSW"
+#endif
 void BG_EvaluateTrajectory(const trajectory_t *tr, int time, vec_t *out)
 { for (int i = 0; i < 3; ++i) out[i] = tr->trBase[i] + (tr->trType == TR_LINEAR ? tr->trDelta[i] * (float)time : 0.0f); }
 int stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
@@ -75,9 +87,9 @@ static void TestBody(int corpse)
     CG_DObjUpdateInfo(&object);
     CG_ProcessClientNoteTracks(cent->nextState.number);
     if (corpse) CG_Corpse(cent); else CG_Player(cent);
-    assert(updates == 1 && goals == 1 && scenes == 1);
+    assert(updates == 1 && goals == 1 && scenes == !cameraInside);
     assert(fabsf(elapsed - 0.02f) < 0.000001f);
-    assert(strcmp(calls, corpse ? "UDGS" : "UNGSW") == 0);
+    assert(strcmp(calls, corpse ? "UDGS" : cameraInside ? "UNG" : PLAYER_CALLS) == 0);
     if (!corpse) assert(expected_ci->leftHandGun == 1 && expected_ci->dobjDirty == 1);
 }
 
@@ -150,6 +162,7 @@ int main(int argc, char **argv)
 {
     assert(argc == 2);
     if (!strcmp(argv[1], "player")) TestBody(0);
+    else if (!strcmp(argv[1], "player-camera-inside")) { cameraInside = 1; TestBody(0); }
     else if (!strcmp(argv[1], "corpse")) TestBody(1);
     else if (!strcmp(argv[1], "corpse-first")) TestCorpseLerp(0);
     else if (!strcmp(argv[1], "corpse-last")) TestCorpseLerp(7);

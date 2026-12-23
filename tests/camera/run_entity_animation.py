@@ -42,8 +42,8 @@ san = ['-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
        '-fno-omit-frame-pointer', '-ffunction-sections', '-fdata-sections']
 objects = []
 for name, path, source, extra in [
-    ('fixture', paths['players'], ROOT / 'tests/camera/entity_animation.c', ['-I' + str(out)]),
-    ('ents', paths['ents'], out / 'ents_source.h', ['-x', 'c', '-DCG_AddCEntityToScene=Unused_CG_AddCEntityToScene', '-DCG_DObjGetLocalTagMatrix=Unused_CG_DObjGetLocalTagMatrix']),
+    ('fixture', paths['players'], ROOT / 'tests/camera/entity_animation.c', ['-I' + str(out), '-iquote', str(ROOT / 'src/PC/cgame_mp')]),
+    ('ents', paths['ents'], out / 'ents_source.h', ['-x', 'c', '-iquote', str(ROOT / 'src/PC/cgame_mp'), '-DCG_AddCEntityToScene=Unused_CG_AddCEntityToScene', '-DCG_DObjGetLocalTagMatrix=Unused_CG_DObjGetLocalTagMatrix']),
     ('math', 'src/PC/universal/com_math.c', ROOT / 'src/PC/universal/com_math.c', []),
 ]:
     obj = out / (name + '.o')
@@ -52,7 +52,7 @@ for name, path, source, extra in [
 exe = out / 'entity_animation'
 subprocess.run([flags(paths['players'])[0], '-arch', 'arm64', '-fsanitize=address,undefined', '-Wl,-dead_strip', *objects, '-o', str(exe)], check=True)
 failed = []
-for case in ['player', 'corpse', 'corpse-first', 'corpse-last', 'mover-enter', 'mover-exit', 'mover-rounding', 'mover-bounds']:
+for case in ['player', 'player-camera-inside', 'corpse', 'corpse-first', 'corpse-last', 'mover-enter', 'mover-exit', 'mover-rounding', 'mover-bounds']:
     result = subprocess.run([str(exe), case], capture_output=True, text=True,
                             env={**os.environ, 'UBSAN_OPTIONS': 'halt_on_error=1'})
     (out / (case + '.log')).write_text(result.stdout + result.stderr)
