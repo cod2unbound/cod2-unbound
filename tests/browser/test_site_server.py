@@ -15,7 +15,7 @@ import site_server as site
 
 HOST = 'play.example.org'
 # The script takes public addresses only, so no documentation address passes. Nothing here is contacted.
-VALUES = {'host': HOST, 'address': '1.1.1.1', 'python': sys.executable}
+VALUES = {'host': HOST, 'address': '1.1.1.1', 'python': sys.executable, 'quiet_proxy_errors': True}
 FIRST, SECOND = 'a' * 40, 'b' * 40
 MAIN = '# The owner\'s notes\n{\n\temail someone@example.org\n}\n\nimport sites-enabled/*\n'
 OTHER = 'other.example.org {\n\trespond "still here"\n}\n'
@@ -401,9 +401,17 @@ class SiteServer(unittest.TestCase):
                 if (Path(site.__file__).parent / f'{module}.py').is_file():
                     self.assertIn(f'{module}.py', site.RELAY_FILES)
 
+    def test_the_owners_choice_has_to_be_made(self):
+        given = self.tmp / 'values.json'
+        given.write_text(json.dumps({key: value for key, value in VALUES.items() if key != 'quiet_proxy_errors'}))
+        out = self.tmp / 'out'
+        with self.assertRaisesRegex(ValueError, '^quiet_proxy_errors: the owner of the server decides'):
+            site.prepare(SimpleNamespace(values=given, site=self.tmp, runtime=self.tmp, out=out, revision=FIRST))
+        self.assertFalse(out.exists())
+
     def test_wrong_values_are_refused(self):
         for values in ({'address': '192.168.1.4'}, {'host': 'play'}, {'match_ports': '80-90'}, {'busy_at': 0},
-                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'zpam': 'yes'}, {'unknown': 1}):
+                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'zpam': 'yes'}, {'quiet_proxy_errors': None}, {'unknown': 1}):
             given = self.tmp / 'wrong.json'
             given.write_text(json.dumps({**VALUES, **values}))
             with self.subTest(values=values), self.assertRaises(ValueError):
