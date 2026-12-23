@@ -55,16 +55,18 @@ for case in cases:
     if result.returncode:
         failed.append(case)
 if controlled and (ROOT / 'src/PC/client_mp/cl_demo_seek.c').exists() and not a.baseline:
-    exe = a.output / 'demo_seek'
-    subprocess.run([*flags, '-UNDEBUG', '-I' + str(ROOT / 'src'), '-iquote', str((ROOT / path).parent),
-                    '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer',
-                    '-ffunction-sections', '-Wl,-dead_strip', str(ROOT / 'tests/online/demo_seek.c'),
-                    '-o', str(exe)], check=True, cwd=ROOT)
-    result = subprocess.run([str(exe)], capture_output=True, text=True,
-                            env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0', 'UBSAN_OPTIONS': 'halt_on_error=1'})
-    (a.output / 'demo-seek.log').write_text(result.stdout + result.stderr)
-    print(f'demo-seek: {result.returncode}')
-    if result.returncode:
-        failed.append('demo-seek')
+    for name, sources in [('demo_seek', []), ('demo_unpack', ['src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c'])]:
+        exe = a.output / name
+        # The wire format is unaligned by design, and `-1 << bits` is the engine's sign extension.
+        subprocess.run([*flags, '-UNDEBUG', '-I' + str(ROOT), '-I' + str(ROOT / 'src'), '-iquote', str((ROOT / path).parent),
+                        '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-sanitize=alignment,shift-base',
+                        '-fno-omit-frame-pointer', '-ffunction-sections', '-Wl,-dead_strip',
+                        *(str(ROOT / s) for s in [f'tests/online/{name}.c', *sources]), '-o', str(exe)], check=True, cwd=ROOT)
+        result = subprocess.run([str(exe)], capture_output=True, text=True,
+                                env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0', 'UBSAN_OPTIONS': 'halt_on_error=1'})
+        (a.output / (name + '.log')).write_text(result.stdout + result.stderr)
+        print(f'{name}: {result.returncode}')
+        if result.returncode:
+            failed.append(name)
 if failed:
     raise SystemExit('Failed: ' + ', '.join(failed))

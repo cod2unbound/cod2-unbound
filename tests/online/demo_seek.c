@@ -25,13 +25,14 @@ LegacyHacks *legacyHacks = &hacks;
 static void *bgs;
 void *imp_bgs = &bgs;
 Bool r_skipScene;
+int msg_unpackByTable;
 demoControl_t cl_demoControl;
 
 static demoFacts_t facts;
 static demoPart_t map_parts[2];
 static demoRound_t rounds[4];
 static int file, last, clock_ms, clock_step, clock_reads, factReads, factsOpen, files;
-static int maps, processed, stepped, fogs, codinfos, ambients, musics, stops, cleared, freed, colours;
+static int maps, processed, stepped, healthSteps, fogs, codinfos, ambients, musics, stops, cleared, freed, colours;
 static int lastTaken, printed, disconnectAt, headsRead;
 static char lastLine[256], dvarValue[64];
 static snapshot_t module_snap;
@@ -47,6 +48,8 @@ void CL_ReadDemoMessage(void)
 {
     const int message = file / 100;
     clientActive_t *cl = &clients[0];
+
+    assert(msg_unpackByTable == (cl_demoControl.seeking && message != 0 && message != FIRST_PART));
 
     assert(message < last); /* the end marker, or what follows the last good message */
     file += 100;
@@ -158,6 +161,8 @@ void CL_SetADS(int ads) { assert(!ads); }
 void CG_SafeDObjFree(int entity) { (void)entity; ++freed; }
 void CG_InitLocalEntities(void) {}
 void CG_InitMarkPolys(void) {}
+void CG_ResetLowHealthOverlay(void) {}
+void CG_StepHealthDisplay(void) { ++healthSteps; }
 void CG_ParseCodinfo(void) { ++codinfos; }
 void CG_ParseFog(void) { ++fogs; }
 void CG_PlaySmokeGrenadesAtTime(int time) { assert(time == cg->time && bgs == &cg->bgs); }
@@ -270,8 +275,9 @@ int main(void)
     begin(MESSAGES, DEMO_STOP_END);
     CL_DemoControlStart();
     cl_demoControl.paused = 1;
-    processed = stepped = 0;
+    processed = stepped = healthSteps = 0;
     jump(30020, 30020);
+    assert(healthSteps == stepped);
     assert(processed > 480 && stepped >= EFFECTS_MSEC / STEP_MSEC && stepped <= EFFECTS_MSEC / STEP_MSEC + 2);
     assert(maps == 1 && !fogs && cl_demoControl.paused && !strcmp(dvarValue, "changed by the server"));
     reads = file;
