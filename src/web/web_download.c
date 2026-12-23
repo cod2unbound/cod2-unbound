@@ -149,6 +149,9 @@ extern int unzGoToFirstFile(unzFile file);
 extern int unzGoToNextFile(unzFile file);
 extern int unzGetCurrentFileInfo(unzFile file, unz_file_info *info, char *name, uLong nameSize,
                                  double *extra, uLong extraSize, char *comment, uLong commentSize);
+extern int unzOpenCurrentFile(unzFile file);
+extern int unzReadCurrentFile(unzFile file, voidp buffer, unsigned int size);
+extern int unzCloseCurrentFile(unzFile file);
 extern int unzClose(unzFile file);
 extern unsigned int Com_BlockChecksum(const void *buffer, int length);
 
@@ -200,6 +203,79 @@ done:
     unzClose(file);
     return match;
 }
+
+static unsigned int Web_Crc32(unsigned int crc, const unsigned char *data, int size)
+{
+    /* table[n] takes a byte n places before the last one, so that eight go in one step. */
+    static unsigned int table[8][256];
+    if (!table[0][1]) {
+        for (unsigned int i = 0; i < 256; ++i) {
+            unsigned int value = i;
+            for (int bit = 0; bit < 8; ++bit) value = (value >> 1) ^ (0xedb88320u & (0u - (value & 1)));
+            table[0][i] = value;
+        }
+        for (unsigned int i = 0; i < 256; ++i)
+            for (int n = 1; n < 8; ++n) table[n][i] = (table[n - 1][i] >> 8) ^ table[0][table[n - 1][i] & 0xff];
+    }
+    crc = ~crc;
+    for (; size >= 8; size -= 8, data += 8) {
+        unsigned int low, high;
+        memcpy(&low, data, 4);
+        memcpy(&high, data + 4, 4);
+        low ^= crc;
+        crc = table[7][low & 0xff] ^ table[6][(low >> 8) & 0xff] ^ table[5][(low >> 16) & 0xff] ^ table[4][low >> 24] ^
+              table[3][high & 0xff] ^ table[2][(high >> 8) & 0xff] ^ table[1][(high >> 16) & 0xff] ^ table[0][high >> 24];
+    }
+    while (size-- > 0) crc = (crc >> 8) ^ table[0][(crc ^ *data++) & 0xff];
+    return ~crc;
+}
+
+/* The game never compares an entry with its own checksum: a byte lost on the way becomes a map
+ * that cannot be loaded. Read every entry once before the file is kept. Some mods carry an entry
+ * that is wrong on purpose and never used; a file that arrives the same way twice is the server's.
+ * The game stands still for some seconds with a large file: the page says why. */
+enum { ARCHIVE_CHECKING = 101 };
+static int Web_ArchiveIntact(const char *path)
+{
+    static unsigned int refused;
+    static unsigned char data[65536];
+    unzFile file = unzOpen(path);
+    unz_global_info info;
+    unsigned int arrived = 0;
+    int bad = 0;
+    if (!file) return 0;
+    Web_ArchiveProgress(path, ARCHIVE_CHECKING);
+    if (unzGetGlobalInfo(file, &info) || !info.number_entry || unzGoToFirstFile(file)) {
+        unzClose(file);
+        return 0;
+    }
+    for (unsigned int i = 0; i < info.number_entry; ++i) {
+        unz_file_info entry;
+        unsigned int crc = 0;
+        int size = -1;
+        if ((i && unzGoToNextFile(file)) || unzGetCurrentFileInfo(file, &entry, NULL, 0, NULL, 0, NULL, 0)) {
+            unzClose(file);
+            return 0;
+        }
+        if (!entry.uncompressed_size) continue;
+        /* Reading an entry stored with fewer bytes than it claims would never end. */
+        if ((entry.compression_method || entry.compressed_size == entry.uncompressed_size) && !unzOpenCurrentFile(file)) {
+            unsigned int left = entry.uncompressed_size;
+            while (left && (size = unzReadCurrentFile(file, data, sizeof(data))) > 0) {
+                crc = Web_Crc32(crc, data, size);
+                left -= size;
+            }
+            if (left) size = -1;
+            unzCloseCurrentFile(file);
+        }
+        bad |= size < 0 || crc != entry.crc;
+        arrived = Web_Crc32(arrived, (const unsigned char *)&crc, sizeof(crc));
+    }
+    unzClose(file);
+    if (!bad || arrived == refused) return 1;
+    refused = arrived;
+    return 0;
+}
 #endif
 
 /* With hidden Content-Encoding, a clean EOF before Content-Length can
@@ -239,6 +315,7 @@ EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result, int keep_partial)
         if (file) fclose(file);
 #if WEB_BUILD
         if (result == 1 && have_checksum && !Web_MatchesIwdVersion(stage)) result = -6;
+        if (result == 1 && !Web_ArchiveIntact(stage)) result = -8;
 #endif
         if (result != 1) keep_partial = 0;
     }
@@ -519,6 +596,15 @@ int DL_InstallArchive(const char *source, const char *destination)
 {
 #if COD2_FEATURE_WWW_DOWNLOAD
     int current = download_status == DL_STATUS_DONE && !strcmp(source, download_path);
+#if WEB_BUILD
+    /* The game's own transfer, a block at a time from the server. */
+    size_t length = strlen(destination);
+    if (!current && length > 4 && !strcmp(destination + length - 4, ".iwd")) {
+        int intact = Web_ArchiveIntact(source);
+        Web_ArchiveProgress(intact ? NULL : source, intact ? 0 : -8);
+        if (!intact) return 0;
+    }
+#endif
     int ok = Web_InstallFile(current ? stage : source, destination);
     if (current) {
         if (ok) Web_DropStage(0);

@@ -473,6 +473,19 @@ test('download failures remain visible after joining from inside the game', asyn
   assert.match(notice.textContent,/map-test.iwd.*interrupted/);
   Module.clientState(3);
   assert.equal(notice.hidden,true);
+  // A large file is read for some seconds before it is kept. A small one shows nothing.
+  report(101);
+  Module.archiveProgress(null,0);
+  assert.equal(timers.size,0);
+  report(101);
+  elapse(300);
+  assert.equal(notice.textContent,'Checking map-test.iwd…');
+  assert.equal(notice.hidden,false);
+  report(-8);
+  assert.equal(notice.hidden,true);
+  elapse(1000);
+  assert.match(notice.textContent,/map-test.iwd.*damaged. Join again/);
+  Module.clientState(3);
   report(-503);
   Module.clientState(3);
   assert.equal(timers.size,0);
