@@ -103,6 +103,7 @@ qboolean CG_DrawActiveFrame(int time, DemoType type, CubemapShot shot, int size,
     (void)type, (void)shot, (void)size, (void)render;
     assert(cl_demoSeekStage == DEMO_SEEK_EFFECTS && cl_demoSeekStepping && r_skipScene);
     assert(time < clients[0].snap.serverTime && time >= cg->time && (!cg->snap || time - cg->time <= STEP_MSEC));
+    assert(!cg->snap || time - cg->time <= 8); /* a longer one puts a weapon's animation ahead at a round's start */
     cg->time = time;
     ++stepped;
     clock_ms += clock_step;
@@ -280,7 +281,7 @@ int main(void)
     processed = stepped = healthSteps = 0;
     jump(30020, 30020);
     assert(healthSteps == stepped);
-    assert(processed > 480 && stepped >= EFFECTS_MSEC / STEP_MSEC && stepped <= EFFECTS_MSEC / STEP_MSEC + 2);
+    assert(processed > 480 && stepped >= EFFECTS_MSEC / STEP_MSEC && stepped <= (EFFECTS_MSEC + SNAP_MSEC) / STEP_MSEC + 2);
     assert(maps == 1 && !fogs && cl_demoControl.paused && !strcmp(dvarValue, "changed by the server"));
     reads = file;
     jump(30020, 30020); /* where it is already */
