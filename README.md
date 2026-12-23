@@ -25,12 +25,12 @@ Until 0.3.6 the app was called CoD2 Silicon.
 to Applications, open it, and point it at your Call of Duty 2 folder. Setup
 does the rest. A Windows 1.3 install's folder works as it is.
 
-**To play on Windows:** download `CoD2-Unbound-0.5.0-windows-x64-setup.exe`
+**To play on Windows:** download `CoD2-Unbound-0.5.2-windows-x64-setup.exe`
 from the same places, run it, and point Setup at your Call of Duty 2 folder.
 
 ## Status
 
-Version `0.5.0` is playable on original 1.3 and CoD2x 1.4 servers, with a
+Version `0.5.2` is playable on original 1.3 and CoD2x 1.4 servers, with a
 native launcher, server browser and Config Studio, on Mac and on Windows. Movement, firing, grenades, mounted
 turrets, HTTP mod downloads and round restarts have been tested, and every
 menu is opened by an automated sweep. The picture is compared with the
@@ -58,7 +58,7 @@ have it installed nowhere, setup can download it for you. See
 ### Prebuilt app
 
 1. Open [GitHub Releases](https://github.com/cod2unbound/cod2-unbound/releases).
-2. Download `CoD2-Unbound-0.5.0-macos-arm64.dmg`. To check it first, download
+2. Download `CoD2-Unbound-0.5.2-macos-arm64.dmg`. To check it first, download
    `SHA256SUMS` into the same folder and run:
 
    ```sh
@@ -175,10 +175,13 @@ the longest and the recorded times; older summaries still show the worst frame.
 Each game session also keeps a private, filtered output log under `logs` beside
 `main`: the last 10 sessions, at most 4 MiB each and 20 MiB total. Passwords and
 CD keys are filtered before writing. **Settings → Advanced → Logs → Show in
-Finder** selects the latest session. These logs are never sent automatically. Demos can be played, renamed, copied
-or moved to the Trash with Undo. Screenshots support Quick Look, Copy Image
-and Share. **Jump to…** (⌘K) finds servers, loadouts, Settings and actions;
-in Configs it finds game settings.
+Finder** selects the latest session. These logs are never sent automatically.
+A demo opens with its rounds, kills and last scoreboard, and you watch from any
+of them; in the game, a bar lets you pause, go back or forward, follow another
+player or move the camera. Demos can be renamed, copied or moved to the Trash
+with Undo. Screenshots support Quick Look, Copy Image and Share. **Jump to…**
+(⌘K) finds servers, loadouts, Settings and actions; in Configs it finds game
+settings.
 
 A `cod2x://` join link opens Connect to Address for review before Launch;
 pasted `cod2://` links work too. For example:
@@ -378,6 +381,10 @@ new performance claims for every release. Verified development results include:
   [What's new in 0.4.8](CHANGELOG.md#048---2026-12-11)
 - 0.5.0 brings CoD2 Unbound to Windows 10 and 11; on Mac it plays as 0.4.9 did.
   [What's new in 0.5.0](CHANGELOG.md#050---2026-12-12)
+- 0.5.1 fixes crashes in the game's server menus and with damaged demos.
+  [What's new in 0.5.1](CHANGELOG.md#051---2026-12-14)
+- 0.5.2 adds a player for your recordings, and your own maps and mods on
+  servers you host. [What was tested for 0.5.2](docs/macos-port/release-0.5.2-verification.md)
 - 0.4.9 finds complete game copies in the standard CrossOver and Wine folders.
   [What's new in 0.4.9](CHANGELOG.md#049---2026-12-11)
 - 0.4.0 moves the game from OpenGL to Metal and adds a render scale.
