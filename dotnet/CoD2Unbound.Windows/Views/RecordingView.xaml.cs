@@ -71,6 +71,7 @@ public sealed partial class RecordingView : UserControl
 
         WatchAll.Visibility = IsVisible(Playable);
         WatchAllText.Text = what.State == RecordingState.CannotBeRead ? "Try to Watch" : "Watch";
+        AutomationProperties.SetName(WatchAll, WatchAllText.Text);
         WatchAll.Style = what.State == RecordingState.CannotBeRead ? StyleFor("LauncherButton") : StyleFor("AccentButtonStyle");
         Side.SelectedItem = KillsSide;
         Redraw();
@@ -464,6 +465,7 @@ public sealed partial class RecordingView : UserControl
         var chosen = (Rounds.SelectedItem as RoundRow)?.Round;
         WatchRound.Visibility = IsVisible(chosen is not null);
         WatchRoundText.Text = chosen is null ? "" : "Watch From Round " + RoundLabel(chosen);
+        AutomationProperties.SetName(WatchRound, WatchRoundText.Text);
     }
 
     private void OnSideChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) => FillSide();
