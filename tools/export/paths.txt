@@ -16,8 +16,16 @@ CMakePresets.json
 src/web/launcher/
 tools/web/pair_site.py
 tests/browser/pair_site.py
+tests/browser/core_cases.mjs
+tests/browser/core_files.mjs
+tests/browser/launcher_core_*
+tests/browser/launcher_env.mjs
+tests/browser/launcher_hosting*
 tests/browser/launcher_setup.mjs
 tests/browser/launcher_settings.mjs
+tests/browser/launcher_styles.mjs
+tests/browser/server_passwords.mjs
+tests/browser/test_site_policy.py
 src/platform/mac_d3d9*
 tests/lp64/renderer/*metal_stencil_clear*
 src/platform/macos_home_adopt.h

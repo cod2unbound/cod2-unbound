@@ -2,9 +2,10 @@
  * address. This side opens and closes it, reads the server's own status and
  * gives it console lines. */
 globalThis.CoD2GameHost ??= class CoD2GameHost {
-  // The browser build has no CoD2x server side yet: it checks neither the
-  // version nor the identity of who joins. Until it does, nobody else can join
-  // such a server. The relay refuses it as well (MATCH_EDITIONS).
+  // Only the original game's server side is complete in a browser: the other
+  // edition's checks neither the version nor the identity of who joins. Until
+  // it does, nobody else can join such a server. The relay refuses it as well
+  // (MATCH_EDITIONS).
   static editions = ['stock'];
   static poll = 3000;
 
