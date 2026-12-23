@@ -126,6 +126,8 @@ public sealed partial class LibraryPage : Page
             Render();
         else if (running)
             DeleteSummaries.IsEnabled = false;
+        if (ended)
+            ReturnFromWatching();
     }
 
     internal void Render()

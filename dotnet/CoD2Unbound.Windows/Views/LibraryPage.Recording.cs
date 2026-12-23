@@ -17,6 +17,8 @@ public sealed partial class LibraryPage
 {
     private MediaFile? openRecording;
     private CancellationTokenSource? reading;
+    // The row whose Watch started the game: the button is off while the game runs, so the keyboard loses its place.
+    private string? watchedRow;
 
     private void PrepareRecording()
     {
@@ -63,6 +65,19 @@ public sealed partial class LibraryPage
     {
         reading?.Cancel();
         reading = null;
+    }
+
+    /// <summary>After the game the page is as it was, with the keyboard on what was used to watch.</summary>
+    private void ReturnFromWatching()
+    {
+        string? row = watchedRow;
+        watchedRow = null;
+        if (ShowingMatches || CurrentKind != MediaKind.Demo)
+            return;
+        if (openRecording is not null)
+            Recording.ReturnFromWatching();
+        else if (row is not null && filesInView.Any(item => item.Name == row))
+            SelectMedia(row);
     }
 
     private void ShowRecordingPage(bool shown)
@@ -167,6 +182,13 @@ public sealed partial class LibraryPage
     }
 
     // The rows
+
+    // The columns are as wide as their words; the headings follow the rows.
+    private void OnDemoColumnSized(object sender, SizeChangedEventArgs args)
+    {
+        if (sender is FrameworkElement { Tag: string column } cell)
+            DemoHeadings.ColumnDefinitions[int.Parse(column, System.Globalization.CultureInfo.InvariantCulture)].Width = new(Math.Max(cell.ActualWidth, cell.MinWidth));
+    }
 
     private void OnRecordingRowsChanged()
     {

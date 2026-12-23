@@ -46,8 +46,10 @@ public sealed partial class LibraryPage
 
     private async void OnPlayDemo(object sender, RoutedEventArgs args)
     {
-        if (sender is Button { Tag: MediaRow { CanPlay: true } row })
-            await shell.RunAsync(() => WatchAsync(row.Name));
+        if (sender is not Button { Tag: MediaRow { CanPlay: true } row })
+            return;
+        watchedRow = row.Name;
+        await shell.RunAsync(() => WatchAsync(row.Name));
     }
 
     private async void OnOpenRecording(object sender, RoutedEventArgs args)

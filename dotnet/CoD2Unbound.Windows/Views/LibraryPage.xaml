@@ -171,7 +171,7 @@
             </Grid>
 
             <Grid x:Name="FileTable" RowDefinitions="Auto,*">
-                <Grid Padding="10,0,14,8" ColumnSpacing="16" ColumnDefinitions="80,*,110,70,184">
+                <Grid x:Name="DemoHeadings" Padding="10,0,14,8" ColumnSpacing="16" ColumnDefinitions="80,*,Auto,Auto,Auto">
                     <TextBlock Text="Map" Style="{StaticResource LibraryColumnLabel}" />
                     <TextBlock Grid.Column="1" Text="Recording" Style="{StaticResource LibraryColumnLabel}" />
                     <TextBlock Grid.Column="2" Text="File date" Style="{StaticResource LibraryColumnLabel}" HorizontalAlignment="Right" />
@@ -197,7 +197,7 @@
                     </ListView.Resources>
                     <ListView.ItemTemplate>
                         <DataTemplate>
-                            <Grid Padding="10,10,14,10" ColumnSpacing="16" ColumnDefinitions="80,*,110,70,184"
+                            <Grid Padding="10,10,14,10" ColumnSpacing="16" ColumnDefinitions="80,*,Auto,Auto,Auto"
                                   AutomationProperties.Name="{Binding DemoName}"
                                   DoubleTapped="OnMediaDoubleTapped" ContextRequested="OnMediaContextRequested">
                                 <Border Style="{StaticResource LibraryArt}">
@@ -210,10 +210,10 @@
                                                Loaded="OnDemoFactsLoaded" DataContextChanged="OnDemoFactsChanged"
                                                ActualThemeChanged="OnDemoFactsThemeChanged" />
                                 </StackPanel>
-                                <TextBlock Grid.Column="2" Text="{Binding DemoStamp}" Style="{ThemeResource ListRowMonoCaption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="3" Text="{Binding Size}" Style="{ThemeResource ListRowSecondaryText}"
+                                <TextBlock Grid.Column="2" Text="{Binding DemoStamp}" TextWrapping="NoWrap" MinWidth="100" TextAlignment="Right" SizeChanged="OnDemoColumnSized" Tag="2" Style="{ThemeResource ListRowMonoCaption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Text="{Binding Size}" TextWrapping="NoWrap" MinWidth="62" TextAlignment="Right" SizeChanged="OnDemoColumnSized" Tag="3" Style="{ThemeResource ListRowSecondaryText}"
                                            HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                <StackPanel x:Name="DemoActions" Grid.Column="4" Orientation="Horizontal" Spacing="4"
+                                <StackPanel x:Name="DemoActions" Grid.Column="4" SizeChanged="OnDemoColumnSized" Tag="4" Orientation="Horizontal" Spacing="4"
                                             HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Button Click="OnPlayDemo" Tag="{Binding}" IsEnabled="{Binding CanPlay}"
                                             AutomationProperties.Name="{Binding PlayName}" AutomationProperties.HelpText="{Binding PlaybackHint}">

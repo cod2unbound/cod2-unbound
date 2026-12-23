@@ -21,6 +21,7 @@ public sealed partial class RecordingView : UserControl
     private RecordingPage? page;
     private RecordingPage.RoundId? round;
     private RecordingHeader? known;
+    private Control? watchedFrom;
     private bool contrast, canWatch = true, compact, stacked;
     private const double RoundsRoom = 170;
 
@@ -365,7 +366,7 @@ public sealed partial class RecordingView : UserControl
         else
             watch.Content = "Watch From Here";
         AutomationProperties.SetName(watch, "Watch from " + kill.Time);
-        watch.Click += async (_, _) => await WatchFromAsync(kill.Start);
+        watch.Click += async (_, _) => await WatchFromAsync(kill.Start, Kills.ContainerFromItem(row) as Control);
         Allow(watch);
         row.Button = watch;
         Put(grid, 4, watch);
@@ -483,18 +484,31 @@ public sealed partial class RecordingView : UserControl
         if (start is not { } time)
             return;
         args.Handled = true;
-        await WatchFromAsync(time);
+        await WatchFromAsync(time, ((ListView)sender).ContainerFromItem(((ListView)sender).SelectedItem) as Control);
     }
 
     private async void OnWatchRound(object sender, RoutedEventArgs args)
     {
         if ((Rounds.SelectedItem as RoundRow)?.Round is { } chosen)
-            await WatchFromAsync(chosen.Start);
+            await WatchFromAsync(chosen.Start, WatchRound);
     }
 
-    private async void OnWatchAll(object sender, RoutedEventArgs args) => await WatchFromAsync(null);
+    private async void OnWatchAll(object sender, RoutedEventArgs args) => await WatchFromAsync(null, WatchAll);
 
-    private Task WatchFromAsync(long? time) => canWatch && Watch is { } watch ? watch(time) : Task.CompletedTask;
+    private Task WatchFromAsync(long? time, Control? used)
+    {
+        if (!canWatch || Watch is not { } watch)
+            return Task.CompletedTask;
+        watchedFrom = used;
+        return watch(time);
+    }
+
+    /// <summary>The keyboard goes back to what was used to watch; its button was off while the game ran.</summary>
+    internal void ReturnFromWatching()
+    {
+        _ = watchedFrom?.Focus(FocusState.Programmatic);
+        watchedFrom = null;
+    }
 
     private void OnMore(object sender, RoutedEventArgs args) => ShowMenu?.Invoke(More);
 
