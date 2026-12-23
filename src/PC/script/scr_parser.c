@@ -735,7 +735,7 @@ void RuntimeError(const char *codePos, unsigned int index, const char *msg, cons
             return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     const char *dialogSeparator = dialogMessage ? "\n" : "";
 #endif
     if (!dialogMessage)
@@ -744,7 +744,7 @@ void RuntimeError(const char *codePos, unsigned int index, const char *msg, cons
     Com_Error(vmPub->terminal_error ? 5 : 4,
               "\x15script runtime error\n(see console for details)\n%s%s%s",
               msg,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
               dialogSeparator,
 #else
               dialogMessage[0] ? "\n" : "",
