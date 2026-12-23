@@ -597,14 +597,17 @@ function FolderAdvice({ faults: { missing, damaged } }: { faults: FolderFaults }
   const range = <>Choose the Call of Duty 2 folder itself, the one that contains “main” with {file("iw_00.iwd")} through {file("iw_15.iwd")}.</>
   const [first = ""] = missing
   const again = "then choose the folder again."
+  const update = <> {file(newestArchive)} comes with the official 1.3 update, not the disc.</>
   if (missing.length + damaged.length === 0 || missing.length === 16) return <>This folder has none of the game’s archives. {range}</>
   if (missing.length > 5) return <>This folder is missing {file(first)} and {missing.length - 1} more game archives. {range}</>
+  if (missing.length > 0 && damaged.length > 0)
+    return <>Missing: {list(missing)}. Damaged or not copied completely: {list(damaged)}. Copy them from your disc or let Steam verify the game, {again}{[...missing, ...damaged].includes(newestArchive) && update}</>
   if (missing.length === 1 && first === newestArchive)
     return <>This is an older version of the game: {file(newestArchive)} comes with the 1.3 update. Install the official 1.3 update, or let Steam verify the game, {again}</>
   const names = missing.length > 0 ? missing : damaged
   const one = names.length === 1
   const them = one ? "it" : "them"
-  const note = names.includes(newestArchive) && <> {file(newestArchive)} comes with the official 1.3 update, not the disc.</>
+  const note = names.includes(newestArchive) && update
   if (missing.length > 0)
     return <>{one ? "This file is" : "These files are"} missing: {list(names)}. Copy {them} from your disc or let Steam verify the game, {again}{note}</>
   const damage = <>{list(names)} {one ? "is damaged or wasn’t" : "are damaged or weren’t"} copied completely, so parts of the game are missing.</>

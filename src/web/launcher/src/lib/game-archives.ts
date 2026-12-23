@@ -29,8 +29,10 @@ export async function requireArchives(files: readonly { readonly path: string; r
   const found = new Map(files.map(({ path, file }) => [path.toLowerCase(), file]))
   const missing = archives.filter(name => !found.has(name))
   const damaged: string[] = []
-  for (const name of missing.length > 0 ? [] : archives) {
-    const directory = await IwdDirectory.open(found.get(name)!)
+  for (const name of archives) {
+    const file = found.get(name)
+    if (!file) continue
+    const directory = await IwdDirectory.open(file)
     if (!directory || directory.names.length === 0) damaged.push(name)
   }
   if (missing.length + damaged.length > 0) throw new FolderFaultsError({ missing, damaged })
@@ -40,8 +42,11 @@ const nothing = ({ missing, damaged }: FolderFaults): boolean => missing.length 
 
 /** The heading over a folder that can't be used. Only one without the game isn't the game. */
 export function refusedTitle(faults: FolderFaults): string {
-  const { missing } = faults
+  const { missing, damaged } = faults
   if (nothing(faults)) return "That folder isn’t the game"
+  // In the words Home has on the desktop.
+  if (missing.length === 0) return damaged.length === 1 ? "1 game file is damaged" : `${damaged.length} game files are damaged`
+  if (damaged.length > 0) return "Some game files are missing or damaged"
   return missing.length === 1 && missing[0] === newestArchive ? "This copy needs the 1.3 update" : "Some game files are missing"
 }
 

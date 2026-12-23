@@ -626,5 +626,8 @@ test('a refused folder is named for what it is: not the game, an older copy, or 
   assert.deepEqual(await look(all.slice(1)), ['Some game files are missing', '15 of 16 game archives found']);
   assert.deepEqual(await look(all.slice(0, 4)), ['Some game files are missing', '4 of 16 game archives found']);
   const cut = all.with(7, {...all[7], file: archive.slice(0, archive.size - 30)});
-  assert.deepEqual(await look(cut), ['Some game files are missing', 'All 16 game archives present, one of them incomplete']);
+  assert.deepEqual(await look(cut), ['1 game file is damaged', 'All 16 game archives present, one of them incomplete']);
+  assert.deepEqual(await look(cut.with(3, {...all[3], file: new Blob(['x'])})), ['2 game files are damaged', 'All 16 game archives present, two of them incomplete']);
+  assert.deepEqual(await look(cut.slice(1)), ['Some game files are missing or damaged', '15 of 16 game archives found']);
+  assert.deepEqual(await look(cut.slice(0, 15)), ['Some game files are missing or damaged', '15 of 16 game archives found'], 'an older copy with a fault of its own');
 });
