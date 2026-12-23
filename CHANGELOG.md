@@ -156,6 +156,8 @@ fixes for Mac and Windows.
 - Recordings have no sound below half and above twice the speed.
 - A recording may lack kills that happened while its player watched a kill
   cam.
+- After you go to another moment, bullet marks and smoke older than five
+  seconds are missing.
 - On Windows, a server you join with the game closed appears in Recent as
   soon as the game starts, even if the join doesn't go through.
 - On a Windows laptop with two graphics chips, a new loadout may still raise
