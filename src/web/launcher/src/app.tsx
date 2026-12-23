@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react"
 
 import type { Launcher } from "@/app-state"
+import { ConfigsDoor } from "@/components/configs-door"
 import { ConfirmProvider } from "@/components/confirm"
 import { Home, type RecentRow } from "@/components/home"
 import { HostingPage } from "@/components/hosting"
@@ -56,8 +57,7 @@ function Contours() {
   )
 }
 
-/* "Today", "Yesterday" or the day and month, as on the board. */
-/* The page as a whole: Home or Servers under the top bar, Settings over them, setup over everything on a first
+/* The page as a whole: Home, Servers or Configs under the top bar, Settings over them, setup over everything on a first
    visit, and the starting card after Launch. */
 export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: boolean) => void } }) {
   const light = useLight()
@@ -104,7 +104,8 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   }
   const onHosting = hosting.open && !start
   const onServers = (!!servers.page || onHosting) && !start
-  const current = page.settingsOpen ? "settings" : onServers ? "servers" : "home"
+  const onConfigs = page.page === "configs" && !start
+  const current = page.settingsOpen ? "settings" : onServers ? "servers" : onConfigs ? "configs" : "home"
   const top = (
     <TopBar
       current={current}
@@ -129,6 +130,12 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
               ? <HostingPage hosting={launcher.hosting} />
               : <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} />}
           </div>
+        </div>
+      ) : onConfigs ? (
+        <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
+          <Contours />
+          {top}
+          <ConfigsDoor launcher={launcher} />
         </div>
       ) : (
         <Home
