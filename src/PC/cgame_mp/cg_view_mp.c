@@ -520,9 +520,17 @@ static void CG_CalcViewValues(int detachedCamera)
         int screenH = cgs->viewHeight;
 
         bobX = (framerate * screenW) / 100;
-        bobX &= ~1;
+#if defined(COD2_X64)
+        /* The whole view is the display, also when a side of that is odd. A view one pixel
+         * smaller is a partial one: no glow, no blur, and the display's last row stays empty. */
+        if (framerate != 100)
+#endif
+            bobX &= ~1;
         bobY = (framerate * screenH) / 100;
-        bobY &= ~1;
+#if defined(COD2_X64)
+        if (framerate != 100)
+#endif
+            bobY &= ~1;
 
         viewX = screenX + (screenW - bobX) / 2;
         viewY = screenY + (screenH - bobY) / 2;

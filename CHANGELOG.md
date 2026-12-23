@@ -23,6 +23,9 @@ fixes for Mac and Windows.
 
 #### Fixed
 
+- Team mates' flags, objective letters, glow and blur show at every screen size.
+  With Direct3D 9 they were missing at some, for example on a 16-inch MacBook
+  Pro. A light line at the bottom of the picture is gone there too.
 - When an update is offered, What's New lists what it brings. Before, the button
   was missing.
 - Kick on a server you host works for every player. The list of players also
