@@ -45,8 +45,10 @@ def engine_heartbeats():
     source = (Path(__file__).resolve().parents[2] / 'src/PC/server_mp')
     master = (source / 'sv_main_pc_mp.c').read_text()
     form = re.search(r'va\("(heartbeat %s)\\n", hbname\)', master)[1]
+    # export-begin: codx
     own = re.search(r'va\("(heartbeat %s)\\n", name\)', (source / 'cod2x_server.c').read_text())[1]
     assert form == own
+    # export-end
     alive = re.search(r'SV_MasterHeartbeat\("([^"]+)"\);', (source / 'sv_main_mp.c').read_text())[1]
     ended = re.search(r'SV_MasterHeartbeat\("([^"]+)"\);', master)[1]
     return [relay.OOB + (form % name).encode() + b'\n' for name in (alive, ended)]
