@@ -38,9 +38,11 @@ launchers read the notes of 0.4.9 to 0.5.2. In the virtual machine 0.5.3 was
 offered by a stand-in: the groups were named and the Mac's lines left out.
 
 **Kick works for every player, and the list says when they can join again.**
-On the Mac, a server was started from the launcher's window with three stand-in
-players, and Kick was clicked beside one whose name has colours: that player
-was gone from the server and from the list, the other two stayed.
+On the Mac, a server of each edition was started from the launcher's window
+with thirteen stand-in players, and Kick was clicked beside one whose name has
+colours: that player was gone from the server and from the list, the other
+twelve stayed. For the CoD2x server the list says "after 5 minutes", for the
+Original 1.3 server on the same network it does not.
 Ten names with colours, spaces, quotes, brackets, digits only and two players
 of the same name were kicked correctly from a real dedicated server by the
 Mac launcher's own code, with no window. In the virtual machine Kick was
