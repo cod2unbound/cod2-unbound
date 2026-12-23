@@ -33,15 +33,16 @@ internal static partial class Program
         /// <summary>Other names for a folder, as a short name or a second drive letter gives it.</summary>
         internal readonly Dictionary<string, string> OtherNames = [];
         internal string? Unreadable;
+        internal FileStream? Held;
         public string? RealPath(string path)
         {
             if (path == Unreadable)
                 throw new UnauthorizedAccessException();
             foreach (var (other, name) in OtherNames)
-                if (path == other || path.StartsWith(other + "/", StringComparison.Ordinal))
+                if (path == other || path.StartsWith(other + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                     path = name + path[other.Length..];
-            string real = "/";
-            foreach (string part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            string real = Path.GetPathRoot(path)!;
+            foreach (string part in path[real.Length..].Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
             {
                 // The disk ignores upper and lower case; the answer has its own spelling.
                 string? entry = Directory.EnumerateFileSystemEntries(real)
@@ -230,7 +231,7 @@ internal static partial class Program
                         Put(folder, place + "/main/iw_00.iwd", "game");
                     File.WriteAllText(marker, (place == "outside" ? Path.Combine(root, "Games", "CoD2") : Path.Combine(folder, place)) + "\n");
                 }
-                Equal(current is "" ? Path.Combine(folder, older) : current == "outside" ? Path.Combine(root, "Games", "CoD2") : Path.Combine(folder, current),
+                Equal(Path.GetFullPath(current is "" ? Path.Combine(folder, older) : current == "outside" ? Path.Combine(root, "Games", "CoD2") : Path.Combine(folder, current)),
                     Uninstall.Read(folder, platform).GameFolder);
                 for (int run = 0; run < 2; run++)
                 {
@@ -275,15 +276,22 @@ internal static partial class Program
             ["names this very folder"] = (_, folder, file, _) => File.WriteAllText(file, folder + "\n"),
             ["names a folder that can't be followed"] = (root, _, file, platform) =>
             {
-                platform.Unreadable = root + "/Closed/CoD2";
+                platform.Unreadable = Path.Combine(root, "Closed", "CoD2");
                 File.WriteAllText(file, platform.Unreadable + "\n");
             },
-            ["can't be opened"] = (_, _, file, _) => { if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.None); },
+            ["can't be opened"] = (_, _, file, platform) =>
+            {
+                if (OperatingSystem.IsWindows())
+                    platform.Held = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                else
+                    File.SetUnixFileMode(file, UnixFileMode.None);
+            },
         };
         foreach (var (what, make) in unclear)
             Case($"moves nothing when the file that remembers the game folder {what}", (root, folder, platform) =>
             {
                 make(root, folder, Path.Combine(folder, "launcher", "data-path.txt"), platform);
+                using var held = platform.Held;
                 var facts = Uninstall.Read(folder, platform);
                 Equal((true, true), (facts.GameUnclear, Uninstall.Facts(facts).Contains("Wait=1\r\nKeep", StringComparison.Ordinal)));
                 Equal(true, Uninstall.Facts(facts).Contains("Move=These files can’t be moved: ", StringComparison.Ordinal));
