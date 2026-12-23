@@ -170,7 +170,7 @@ const matches = await core('matches');
     assert.equal(changeSentence(changes), diff.summary);
   });
   check('what the game writes out as it already was is no change', async () => {
-    const {configChanges} = await core('config-diff');
+    const {changeSentence, configChanges} = await core('config-diff');
     const {gameKeys} = await core('game-keys');
     const version = config => ({config: text(config), metadata: null, chain: null});
     const between = (before, after, keys) =>
@@ -184,6 +184,8 @@ const matches = await core('matches');
       [['sensitivity', '5', '3.5'], ['binds', '', '2 keys changed']]);
     assert.deepEqual(between(made, 'bind t ""\n', own), [['m_filter', 'On', 'Off']]);
     assert.deepEqual(between('seta m_filter "0"\n', '', own), []);
+    const mixed = configChanges(version(''), version('seta cg_crosshairAlpha "1"\nseta sensitivity "3.5"\n'), 'cod2x', catalog, own);
+    assert.equal(changeSentence(mixed), 'Mouse speed 5 → 3.5. Crosshair opacity Not set → 1.');
   });
   const {checkConfigText} = await core('text-check');
   cases('extras', 'config', row => {
