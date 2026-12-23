@@ -163,6 +163,9 @@ public static partial class ReleaseNotes
     /// <summary>Whether <paramref name="tag"/> is a kind of change (New, Changed, Fixed) and not the name of a group (“Custom maps and mods”).</summary>
     public static bool IsKind(string tag) => tag is "New" or "Changed" or "Fixed";
 
+    /// <summary>The group with what only the other system gets. The Mac launcher leaves out “On Windows”.</summary>
+    public const string OtherSystem = "On Mac";
+
     /// <summary>
     /// The points of a release's notes that are for players, each with its group as a tag, its first sentence as the
     /// title and the rest shortened to <paramref name="length"/>. They are the bullets under “For players”; its groups
@@ -170,8 +173,9 @@ public static partial class ReleaseNotes
     /// Changed and Fixed. Notes without that part give the bullets under those five headings, and notes with neither
     /// give everything before “Known limitations” and “Technical”. At most <paramref name="limit"/> points, shared
     /// among the groups so that a long one doesn't hide the others. Pictures and HTML are skipped.
+    /// The group named exactly <paramref name="leavingOut"/> is left out, unless there is nothing else.
     /// </summary>
-    public static ImmutableArray<ReleaseNoteItem> Items(string body, int limit = 12, int length = 180)
+    public static ImmutableArray<ReleaseNoteItem> Items(string body, int limit = 12, int length = 180, string? leavingOut = OtherSystem)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(limit);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
@@ -231,6 +235,9 @@ public static partial class ReleaseNotes
         }
         Flush();
 
+        var kept = groups.Where(group => group.Count > 0 && group[0].Tag != leavingOut).ToList();
+        if (kept.Count > 0)
+            groups = kept;
         int[] shown = new int[groups.Count];
         int left = Math.Min(limit, groups.Sum(group => group.Count));
         while (left > 0)

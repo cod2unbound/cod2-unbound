@@ -979,6 +979,7 @@ import Foundation
     /// The published texts of four releases and their entries in CHANGELOG.md, as they are. SettingsCases.cs has the same table.
     static func releaseTexts(fixtures: URL) throws {
         let groups = ["A player for your recordings", "Custom maps and mods", "Game files and setups", "Joining and playing", "On Mac", "On Windows", "Getting help"]
+        precondition(ReleaseNotes.otherSystem == "On Windows")
         let expected: [(version: String, count: Int, groups: [String], first: String)] = [
             ("0.4.9", 5, [""], "Setup can find a complete game copy in the standard CrossOver and Wine folders"),
             ("0.5.0", 6, [""], "CoD2 Unbound now runs on Windows 10 (22H2) and Windows 11, on x64 PCs"),
@@ -990,9 +991,14 @@ import Foundation
             let published = try String(contentsOf: fixtures.appendingPathComponent("release-notes/\(version).md"), encoding: .utf8)
             let entry = try requireValue(changelog.components(separatedBy: "\n## [").first { $0.hasPrefix(version + "]") })
             for text in [published, entry] {
+                // What a Mac shows, what Windows shows, and everything: the places go to the groups that are left.
+                precondition(ReleaseNotes.items(text) == ReleaseNotes.items(text, leavingOut: "On Windows"))
+                for other in ["On Windows", "On Mac", nil] {
+                    let items = ReleaseNotes.items(text, leavingOut: other)
+                    let seen = items.map(\.tag).reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
+                    precondition(items.count == count && seen == groups.filter { $0 != other } && items.first?.title == first, "\(version) without \(other ?? "nothing"): \(items)")
+                }
                 let items = ReleaseNotes.items(text)
-                let seen = items.map(\.tag).reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
-                precondition(items.count == count && seen == groups && items.first?.title == first, "\(version): \(items)")
                 precondition(!items.contains { ($0.title + $0.detail).contains("<") || $0.title.contains("**") }, "\(version) shows markup")
                 precondition(!items.contains { $0.title.contains("same signature and revision") || $0.title.hasPrefix("Recordings have no sound") }, "\(version) shows another part")
             }
@@ -1003,6 +1009,11 @@ import Foundation
         // Without a part for players: everything before the other parts.
         let plain = ReleaseNotes.items("## CoD2 Unbound 9\n- One.\n![a picture](x)\n### Hosting\n- Two <b>bold</b>.\n### Technical\n- Three.")
         precondition(plain == [ReleaseNoteItem(tag: "", title: "One", detail: ""), ReleaseNoteItem(tag: "Hosting", title: "Two <b>bold</b>", detail: "")], "\(plain)")
+        // Only a group with exactly that name is left out, and a text with nothing else shows it.
+        let named = ReleaseNotes.items("## For players\n**On Windows**\n- a\n**On Windows 11**\n- b\n**On windows**\n- c\n- On Windows, d", leavingOut: "On Windows")
+        precondition(named.map(\.title) == ["b", "c", "On Windows, d"], "\(named)")
+        let only = ReleaseNotes.items("## For players\n**On Windows**\n- a\n- b\n## Technical\n- c", leavingOut: "On Windows")
+        precondition(only.map(\.title) == ["a", "b"], "\(only)")
         // A long group leaves room for the ones after it.
         let shared = ReleaseNotes.items("## For players\n**A**\n" + String(repeating: "- a\n", count: 9) + "**B**\n- b\n- b\n**C**\n- c", limit: 6)
         precondition(shared.map(\.tag) == ["A", "A", "A", "B", "B", "C"], "\(shared)")

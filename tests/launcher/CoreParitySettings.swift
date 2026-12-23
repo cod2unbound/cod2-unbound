@@ -64,10 +64,13 @@ enum SettingsParity {
              "**For players**\n### Improved\n* One\n### Hosting\n- Two\n**For players**\n- Three\n**Know before you install**\n- Four",
              "# Title\n- One.\n<b>x</b>\nmore\n### [Hosting](x) `now`\n- Two <b>bold</b>.\n**Known limitations**\n- Three.",
              "## Notes\n### Added\n**Maps**\n- One\n### Other\n- Two\n### Technical\n- Three\n#### fixed\n-  \n- Four " + String(repeating: "long ", count: 60),
-             "## For players\n**A**\n" + String(repeating: "- a\n", count: 20) + "**" + String(repeating: "Ü", count: 80) + "**\n- b\n- b\n**C**\n- c", "** **\n****\n- x", ""]
+             "## For players\n**A**\n" + String(repeating: "- a\n", count: 20) + "**" + String(repeating: "Ü", count: 80) + "**\n- b\n- b\n**C**\n- c", "** **\n****\n- x", "",
+             "## For players\n**On Windows**\n- a\n**On Windows 11**\n- b\n**On mac**\n- c\n**On Mac**\n- d",
+             "## For players\n**On Windows**\n- a\n- b\n## Technical\n- c", "## For players\n### Fixed\n**On Mac**\n- a\n**On Mac**\n- b"]
+        func rows(_ items: [ReleaseNoteItem]) -> [[String: String]] { items.map { ["tag": $0.tag, "title": $0.title, "detail": $0.detail] } }
         let releaseTexts: [[String: Any]] = texts.map { text in
-            ["text": text, "notes": ReleaseNotes.items(text).map { ["tag": $0.tag, "title": $0.title, "detail": $0.detail] },
-             "three": ReleaseNotes.items(text, limit: 3, length: 30).map { ["tag": $0.tag, "title": $0.title, "detail": $0.detail] }]
+            ["text": text, "notes": rows(ReleaseNotes.items(text, leavingOut: nil)), "onMac": rows(ReleaseNotes.items(text, leavingOut: "On Windows")),
+             "onWindows": rows(ReleaseNotes.items(text, leavingOut: "On Mac")), "three": rows(ReleaseNotes.items(text, limit: 3, length: 30, leavingOut: nil))]
         }
         let assets = try ReleaseNotes.parse(details).latestAssets
         let offer: [[String: Any]] = [

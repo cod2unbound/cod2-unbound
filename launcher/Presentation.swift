@@ -426,6 +426,8 @@ extension ReleaseNotes {
     private static let otherParts: Set<String> = ["known limitations", "technical", "for hosts", "for releases", "for contributors", "know before you install"]
     /// Whether `tag` is a kind of change (New, Changed, Fixed) and not the name of a group (“Custom maps and mods”).
     static func isKind(_ tag: String) -> Bool { kinds.values.contains(tag) }
+    /// The group with what only the other system gets. The Windows launcher leaves out “On Mac”.
+    static let otherSystem = "On Windows"
 
     /// The points of a release's notes that are for players, each with its group as a tag, its first sentence as
     /// the title and the rest shortened to `length`. They are the bullets under “For players”; its groups are the
@@ -433,7 +435,8 @@ extension ReleaseNotes {
     /// Changed and Fixed. Notes without that part give the bullets under those five headings, and notes with
     /// neither give everything before “Known limitations” and “Technical”. At most `limit` points, shared among
     /// the groups so that a long one doesn't hide the others. Pictures and HTML are skipped.
-    static func items(_ body: String, limit: Int = 12, length: Int = 180) -> [ReleaseNoteItem] {
+    /// The group named exactly `other` is left out, unless there is nothing else.
+    static func items(_ body: String, limit: Int = 12, length: Int = 180, leavingOut other: String? = otherSystem) -> [ReleaseNoteItem] {
         let lines = body.prefix(200_000).replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
             .map { (raw: $0, text: $0.trimmingCharacters(in: .whitespaces)) }
         let headings = lines.map { heading($0.text) }
@@ -471,6 +474,8 @@ extension ReleaseNotes {
             else if !bullet.isEmpty { bullet.append(line.text) }
         }
         flush()
+        let kept = groups.filter { $0.first.map { $0.tag != other } ?? false }
+        if !kept.isEmpty { groups = kept }
         var shown = groups.map { _ in 0 }, left = min(limit, groups.reduce(0) { $0 + $1.count })
         while left > 0 {
             for index in groups.indices where left > 0 && shown[index] < groups[index].count { shown[index] += 1; left -= 1 }

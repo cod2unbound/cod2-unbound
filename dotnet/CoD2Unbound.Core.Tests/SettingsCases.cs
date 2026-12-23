@@ -38,8 +38,10 @@ internal static partial class Program
             Check($"release text {id}", () =>
             {
                 string text = row.String("text")!;
-                Sequence(Notes(row, "notes"), ReleaseNotes.Items(text));
-                Sequence(Notes(row, "three"), ReleaseNotes.Items(text, limit: 3, length: 30));
+                Sequence(Notes(row, "notes"), ReleaseNotes.Items(text, leavingOut: null));
+                Sequence(Notes(row, "onMac"), ReleaseNotes.Items(text, leavingOut: "On Windows"));
+                Sequence(Notes(row, "onWindows"), ReleaseNotes.Items(text));
+                Sequence(Notes(row, "three"), ReleaseNotes.Items(text, limit: 3, length: 30, leavingOut: null));
             });
         Check("What's New has the points for players of our real releases", () =>
         {
@@ -55,10 +57,16 @@ internal static partial class Program
             ];
             foreach (var (row, id) in root.GetProperty("releaseTexts").EnumerateArray().Take(8).Select((row, id) => (row, id)))
             {
+                // What Windows shows, what a Mac shows, and everything: the places go to the groups that are left.
                 var items = ReleaseNotes.Items(row.String("text")!);
-                Equal(expected[id / 2].Count, items.Length);
-                Sequence(expected[id / 2].Groups, items.Select(item => item.Tag).Distinct());
-                Equal(expected[id / 2].First, items[0].Title);
+                Sequence(items, ReleaseNotes.Items(row.String("text")!, leavingOut: "On Mac"));
+                foreach (string? other in new[] { "On Mac", "On Windows", null })
+                {
+                    var shown = ReleaseNotes.Items(row.String("text")!, leavingOut: other);
+                    Equal(expected[id / 2].Count, shown.Length);
+                    Sequence(expected[id / 2].Groups.Where(group => group != other), shown.Select(item => item.Tag).Distinct());
+                    Equal(expected[id / 2].First, shown[0].Title);
+                }
                 Equal(false, items.Any(item => item.Title.Contains('<') || item.Detail.Contains('<') || item.Title.Contains("**", StringComparison.Ordinal)));
             }
         });
