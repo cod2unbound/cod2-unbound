@@ -82,7 +82,11 @@ UninstallDisplayIcon={app}\launcher\{#Launcher}
 [Messages]
 WinVersionTooLowError=CoD2 Unbound requires Windows 10 (22H2) or Windows 11.
 WindowsVersionNotSupported=CoD2 Unbound Setup needs an x64-compatible PC running Windows 10 (22H2) or Windows 11.
+#ifdef HasLauncher
+ConfirmUninstall=Remove %1 and its installed files?
+#else
 ConfirmUninstall=Remove %1 and its installed files? Your loadouts, settings, screenshots, demos and CD key will stay in place.
+#endif
 
 [Files]
 Source: "{#Payload}\original\cod2_win32.exe"; DestDir: "{app}\original"; Flags: ignoreversion
@@ -642,6 +646,248 @@ begin
 #endif
 end;
 
+#ifdef HasLauncher
+var
+  RemoveChoice, UninstallStayed, UninstallStayedPath: String;
+
+{ The installed launcher looks at the player's files and removes them, so this script never touches them itself. }
+function AskLauncher(const Command, Choice: String; var Answer: String): Boolean;
+var
+  Root, Arguments: String;
+  Code: Integer;
+begin
+  Root := ExpandConstant('{app}');
+  Answer := GenerateUniqueName(ExpandConstant('{tmp}'), '.ini');
+  Arguments := Command + ' "' + Answer + '"';
+  if Choice <> '' then Arguments := Arguments + ' ' + Choice;
+  Result := not IsInstallLink(Root) and
+    Exec(Root + '\launcher\{#Launcher}', Arguments, ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, Code) and
+    (Code = 0) and FileExists(Answer);
+  if not Result then Log('The launcher did not answer ' + Command + '.');
+end;
+
+function AddUninstallText(Form: TSetupForm; const Text: String; Left, Top: Integer): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(Form);
+  Result.Parent := Form;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.ShowAccelChar := False;
+  Result.Left := Left;
+  Result.Top := Top;
+  Result.Width := Form.ClientWidth - Left - ScaleX(24);
+  Result.Caption := Text;
+  Result.AdjustHeight;
+end;
+
+{ Returns False when the player cancels. Keeping everything is what it opens with. }
+function AskAboutFiles(const Answer: String): Boolean;
+var
+  Form: TSetupForm;
+  Text: TNewStaticText;
+  Keep, Move: TNewRadioButton;
+  CdKey: TNewCheckBox;
+  Line: TBevel;
+  Footer: TPanel;
+  Proceed, Cancel: TNewButton;
+  Left, Inner, Top, Wide: Integer;
+begin
+  Form := CreateCustomForm(ScaleX(480), ScaleY(400), False, False);
+  try
+    Form.Caption := 'Uninstall {#Product}';
+    Form.Color := clWindow;
+    Left := ScaleX(24);
+    Inner := Left + ScaleX(20);
+    Wide := Form.ClientWidth - 2 * Left;
+
+    Text := AddUninstallText(Form, 'What should happen to your files?', Left, ScaleY(20));
+    Text.Font.Size := 12;
+    Text.Font.Style := [fsBold];
+    Text.AdjustHeight;
+    Top := Text.Top + Text.Height + ScaleY(14);
+
+    Keep := TNewRadioButton.Create(Form);
+    Keep.Parent := Form;
+    Keep.SetBounds(Left, Top, Wide, ScaleY(18));
+    Keep.Caption := '&Keep my files';
+    Keep.Checked := True;
+    Text := AddUninstallText(Form, GetIniString('facts', 'Keep', '', Answer), Inner, Top + ScaleY(20));
+    Top := Text.Top + Text.Height + ScaleY(14);
+
+    Move := TNewRadioButton.Create(Form);
+    Move.Parent := Form;
+    Move.SetBounds(Left, Top, Wide, ScaleY(18));
+    Move.Caption := '&Move my files to the Recycle Bin';
+    Move.Enabled := GetIniString('facts', 'Wait', '1', Answer) = '0';
+    Text := AddUninstallText(Form, GetIniString('facts', 'Move', '', Answer), Inner, Top + ScaleY(20));
+    if GetIniString('facts', 'Folder', '', Answer) = '' then Move.Enabled := False;
+    Line := TBevel.Create(Form);
+    Line.Parent := Form;
+    Line.Shape := bsTopLine;
+    Line.SetBounds(Left, Text.Top + Text.Height + ScaleY(14), Wide, ScaleY(2));
+    Top := Line.Top + ScaleY(14);
+
+    CdKey := TNewCheckBox.Create(Form);
+    CdKey.Parent := Form;
+    CdKey.SetBounds(Left, Top, Wide, ScaleY(18));
+    CdKey.Caption := '&Remove my CD key from this PC';
+    Text := AddUninstallText(Form, 'It is deleted and can’t be put back. You need it to play online again.', Inner, Top + ScaleY(20));
+    if GetIniString('facts', 'CdKey', '0', Answer) = '1' then
+      Top := Text.Top + Text.Height + ScaleY(16)
+    else begin
+      CdKey.Visible := False;
+      Text.Visible := False;
+    end;
+
+    if GetIniString('facts', 'Game', '', Answer) <> '' then begin
+      Text := AddUninstallText(Form, GetIniString('facts', 'Game', '', Answer), Left, Top);
+      Top := Text.Top + Text.Height + ScaleY(18);
+    end;
+
+    Form.ClientHeight := Top + ScaleY(52);
+    Footer := TPanel.Create(Form);
+    Footer.Parent := Form;
+    Footer.ParentBackground := False;
+    Footer.BevelOuter := bvNone;
+    Footer.Color := clBtnFace;
+    Footer.SetBounds(0, Top, Form.ClientWidth, ScaleY(52));
+
+    Cancel := TNewButton.Create(Form);
+    Cancel.Parent := Footer;
+    Cancel.SetBounds(Form.ClientWidth - ScaleX(16 + 88), ScaleY(13), ScaleX(88), ScaleY(26));
+    Cancel.Caption := 'Cancel';
+    Cancel.ModalResult := mrCancel;
+    Cancel.Cancel := True;
+    Proceed := TNewButton.Create(Form);
+    Proceed.Parent := Footer;
+    Proceed.SetBounds(Cancel.Left - ScaleX(8 + 88), Cancel.Top, ScaleX(88), Cancel.Height);
+    Proceed.Caption := '&Continue';
+    Proceed.ModalResult := mrOk;
+    Proceed.Default := True;
+    Proceed.TabOrder := 0;
+    Form.ActiveControl := Keep;
+
+    Result := Form.ShowModal = mrOk;
+    RemoveChoice := '';
+    if Result and Move.Checked and Move.Enabled then RemoveChoice := 'files';
+    if Result and CdKey.Checked and CdKey.Visible then begin
+      if RemoveChoice <> '' then RemoveChoice := RemoveChoice + ',';
+      RemoveChoice := RemoveChoice + 'key';
+    end;
+  finally
+    Form.Free;
+  end;
+end;
+
+{ A silent uninstall keeps everything. So does one for all users: it may run as another account,
+  and must not guess whose files to remove. }
+function ChooseFiles(): Boolean;
+var
+  Answer: String;
+begin
+  Result := True;
+  if UninstallSilent then Exit;
+  if not IsAdminInstallMode and AskLauncher('--uninstall-look', '', Answer) then
+    Result := AskAboutFiles(Answer)
+  else
+    Result := MsgBox('Your loadouts, settings, screenshots, demos and CD key stay on this PC.', mbInformation, MB_OKCANCEL) = IDOK;
+end;
+
+{ Runs while the launcher is still there, after the last question. What stayed is said at the end. }
+procedure RemoveChosenFiles;
+var
+  Answer, Path, Reason: String;
+  I, Count: Integer;
+begin
+  if RemoveChoice = '' then Exit;
+  Log('Removing what the player chose: ' + RemoveChoice);
+  if not AskLauncher('--uninstall-remove', RemoveChoice, Answer) then begin
+    UninstallStayed := 'Windows didn’t let the uninstaller finish. What you chose may still be on this PC.';
+    Exit;
+  end;
+  Count := StrToIntDef(GetIniString('result', 'Count', '0', Answer), 0);
+  for I := 1 to Count do begin
+    Path := GetIniString('result', 'Path' + IntToStr(I), '', Answer);
+    Reason := GetIniString('result', 'Reason' + IntToStr(I), '', Answer);
+    if (Path <> '') and (UninstallStayedPath = '') then UninstallStayedPath := Path;
+    if I > 1 then UninstallStayed := UninstallStayed + #13#10#13#10;
+    if I > 5 then begin
+      UninstallStayed := UninstallStayed + Format('And %d more.', [Count - 5]);
+      Break;
+    end;
+    if Path <> '' then UninstallStayed := UninstallStayed + Path + #13#10;
+    UninstallStayed := UninstallStayed + Reason;
+  end;
+end;
+
+procedure SayWhatStayed;
+var
+  Heading: String;
+  Code: Integer;
+begin
+  if UninstallStayed = '' then Exit;
+  if UninstallStayedPath = '' then begin
+    MsgBox('{#Product} was removed, but not everything you chose is gone:' + #13#10#13#10 + UninstallStayed, mbError, MB_OK);
+    Exit;
+  end;
+  Heading := '{#Product} was removed, but some of your files couldn’t be moved to the Recycle Bin:';
+  if TaskDialogMsgBox(Heading, UninstallStayed, mbError, MB_YESNO, ['Open Folder', 'OK'], 0) = IDYES then
+    Exec(ExpandConstant('{win}\explorer.exe'), '/select,"' + UninstallStayedPath + '"', '', SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
+{ An interrupted update can leave whole copies of the installation beside it. A folder is ours by what
+  is in it, never by its name, and a link is left alone. }
+function IsInstallCopy(const Path: String): Boolean;
+var
+  Version, Sums: AnsiString;
+begin
+  Result := DirExists(Path) and not IsInstallLink(Path) and
+    LoadStringFromFile(Path + '\RELEASE_VERSION', Version) and (Trim(Version) <> '') and
+    LoadStringFromFile(Path + '\SHA256SUMS', Sums) and (Pos('cod2_win32.exe', Sums) > 0) and
+    FileExists(Path + '\launcher\{#Launcher}');
+end;
+
+procedure ClearInstallCopies;
+var
+  Root, Parent, Path: String;
+  Entry: TFindRec;
+  Copies: TArrayOfString;
+  I: Integer;
+begin
+  Root := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+  Parent := ExtractFileDir(Root);
+  if IsAdminInstallMode or IsReparsePoint(Parent) or not AcquireTransaction() then Exit;
+  try
+    if FindFirst(Root + '.*', Entry) then begin
+      try
+        repeat
+          Path := Parent + '\' + Entry.Name;
+          if (CompareText(Path, Root + '.previous-install') = 0) or (CompareText(Path, Root + '.completed-install') = 0) or
+            (CompareText(Path, Root + '.incomplete-install') = 0) or
+            (CompareText(Copy(Path, 1, Length(Root) + 20), Root + '.incomplete-install-') = 0) then begin
+            SetArrayLength(Copies, GetArrayLength(Copies) + 1);
+            Copies[GetArrayLength(Copies) - 1] := Path;
+          end;
+        until not FindNext(Entry);
+      finally
+        FindClose(Entry);
+      end;
+    end;
+    for I := 0 to GetArrayLength(Copies) - 1 do
+      if not IsInstallCopy(Copies[I]) then
+        Log('Left a folder that is not a copy of the installation: ' + Copies[I])
+      else if DelTree(Copies[I], True, True, True) then
+        Log('Removed a copy an update left: ' + Copies[I])
+      else
+        Log('Could not remove a copy an update left: ' + Copies[I]);
+    ClearTransaction();
+    RegDeleteKeyIfEmpty(HKCU64, 'Software\{#ProductId}');
+  finally
+    ReleaseTransaction;
+  end;
+end;
+#endif
+
 function InitializeUninstall(): Boolean;
 var
   Root: String;
@@ -653,6 +899,9 @@ begin
   if not Result then
     SuppressibleMsgBox('Close CoD2 Unbound, the game and any hosted servers, then try again.',
       mbError, MB_OK, IDOK);
+#ifdef HasLauncher
+  if Result then Result := ChooseFiles();
+#endif
 end;
 
 #ifdef HasLauncher
@@ -786,10 +1035,15 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then begin
+    RemoveChosenFiles;
     DeleteLegacyToastClass(LegacyToastActivator());
     DeleteLink('{#Cod2xScheme}');
     DeleteLink('{#OriginalScheme}');
     DeleteLink('{#SetupScheme}');
+  end;
+  if CurUninstallStep = usPostUninstall then begin
+    ClearInstallCopies;
+    SayWhatStayed;
   end;
 #ifdef FixtureIdentity
   if CurUninstallStep = usPostUninstall then begin

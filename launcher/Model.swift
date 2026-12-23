@@ -89,6 +89,10 @@ struct MediaEntry: Identifiable {
     @Published var showingServerDownloads = false
     /// Remove All's question in that list.
     @Published var serverDownloadsConfirmation: ConfirmationRequest?
+    /// Settings › Advanced › Uninstall…: the sheet while it is open, and its question about running servers.
+    @Published var uninstall: UninstallSheetState?
+    @Published var uninstallConfirmation: ConfirmationRequest?
+    var uninstallActions = UninstallActions()
     /// The toast at the bottom of the main window (things that happened elsewhere).
     @Published var notice = ""
     @Published var crashReport: URL?
@@ -446,7 +450,7 @@ struct MediaEntry: Identifiable {
         studio.onLoadoutCreated = { [weak self] in self?.recordUsage(.loadoutMade) }
         studio.onSaveFailure = { [weak self] in self?.recordUsage(.errorShown(.saveLoadout)) }
         hosting.dataPath = { [weak self] in self?.dataPath ?? "" }
-        hosting.canStart = { [weak self] in self?.installingUpdate == false }
+        hosting.canStart = { [weak self] in self?.appIsLeaving == false }
         hosting.notify = { [weak self] in self?.notice = $0 }
         hosting.onStarted = { [weak self] reach, engine in self?.recordUsage(.hostingStarted(reach, engine: engine)) }
         hosting.onFailure = { [weak self] in self?.recordUsage(.errorShown(.hosting)) }
@@ -650,9 +654,9 @@ struct MediaEntry: Identifiable {
     }
 
     // MARK: Navigation
-    var canNavigate: Bool { !onboard && !gameRunning && !installingUpdate }
+    var canNavigate: Bool { !onboard && !gameRunning && !appIsLeaving }
     /// A Join confirmation can hand the address to the game that is already running.
-    var canJoinServer: Bool { !onboard && !installingUpdate }
+    var canJoinServer: Bool { !onboard && !appIsLeaving }
     var canImport: Bool { canNavigate && discover.step == nil }
     func navigate(to destination: LauncherPage) {
         guard canNavigate else { return }
@@ -886,7 +890,7 @@ struct MediaEntry: Identifiable {
             guard mediaFileExists(demo) else { return }
             pendingLink = nil
         }
-        guard !snapshot, !gameRunning else { return }
+        guard !snapshot, !gameRunning, !uninstalling else { return }
         refreshDisplay()
         flushSettings()
         if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, at: time, atMenu: atMenu) }; return }
