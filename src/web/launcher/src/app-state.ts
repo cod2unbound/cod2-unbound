@@ -1,4 +1,5 @@
 /* Wiring: one settings record, one server list and one setup for the page, created once from the page's globals. */
+import { isConfigsHash } from "@/lib/configs-door"
 import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
 import { ServerBrowser } from "@/lib/servers"
 import { LauncherSettings, type Appearance } from "@/lib/settings.ts"
@@ -10,7 +11,7 @@ type Listener = () => void
 class PageState {
   listeners = new Set<Listener>()
   state = {
-    page: "home" as "home" | "servers",
+    page: "home" as "home" | "servers" | "configs",
     settingsOpen: false,
     settingsPane: "general",
     notice: "",
@@ -61,7 +62,7 @@ export function createLauncher() {
 
   const follow = () => {
     servers.navigate()
-    page.set({ page: servers.page ? "servers" : "home" })
+    page.set({ page: servers.page ? "servers" : isConfigsHash(location.hash) ? "configs" : "home" })
   }
 
   const trim = async () => {

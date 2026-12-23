@@ -8,6 +8,7 @@ const {ProfileFiles} = await lib('configs-files');
 const {Configs} = await lib('configs');
 const {loadConfigsData} = await lib('configs-data');
 const route = await lib('configs-route');
+const door = await lib('configs-door');
 const {ConfigCatalog} = await core('config-catalog');
 const {ConfigDocument} = await core('config-document');
 const {ConfigProfileStore} = await core('profile-store');
@@ -206,8 +207,8 @@ test('the lists are asked for once, and again after a failure', async () => {
 });
 
 test('an address names a place in Configs and nothing else', () => {
-  assert.equal(route.isConfigsHash('#configs'), true);
-  assert.equal(route.isConfigsHash('#configsx'), false);
+  assert.equal(door.isConfigsHash('#configs'), true);
+  assert.equal(door.isConfigsHash('#configsx'), false);
   assert.deepEqual(route.configsRoute('#configs'), {place: 'loadout', id: null, tab: 'settings'});
   assert.deepEqual(route.configsRoute(route.loadoutHash('Scrim_nights', 'history')), {place: 'loadout', id: 'Scrim_nights', tab: 'history'});
   assert.deepEqual(route.configsRoute('#configs/loadout/..%2f/binds'), {place: 'loadout', id: null, tab: 'binds'});

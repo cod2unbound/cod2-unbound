@@ -8,12 +8,16 @@ set(WEB_STORAGE "cache")
 if(COD2_WEB_WORKERFS)
   set(WEB_STORAGE "direct")
 endif()
-foreach(asset home.js home.css)
+foreach(asset home.js home-configs.js home.css)
   configure_file("src/web/launcher/dist/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
 configure_file(src/web/launcher_servers.js "${CMAKE_BINARY_DIR}/launcher_servers.js" COPYONLY)
 foreach(asset mark.svg wordmark.svg wordmark-ink.svg)
   configure_file("docs/brand/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
+endforeach()
+# The lists behind Configs, read when that page opens.
+foreach(asset ConfigCatalog.json ConfigRulesets.json)
+  configure_file("launcher/Resources/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
 foreach(asset BigShouldersStencilDisplay.ttf OFL-BigShouldersStencilDisplay.txt
               CourierPrime-Regular.ttf CourierPrime-Bold.ttf OFL-CourierPrime.txt)
@@ -22,7 +26,8 @@ endforeach()
 
 # Identify the common launcher independently of the two game binaries.
 file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/dist/index.html" launcher_hashes)
-foreach(asset home.js home.css launcher_servers.js game_launch.js game_config.js game_transport.js
+foreach(asset home.js home-configs.js home.css ConfigCatalog.json ConfigRulesets.json
+              launcher_servers.js game_launch.js game_config.js game_transport.js
               hosted_assets.js cod2_fs.js player_key.js)
   file(SHA256 "${CMAKE_BINARY_DIR}/${asset}" asset_hash)
   string(APPEND launcher_hashes "${asset_hash}")

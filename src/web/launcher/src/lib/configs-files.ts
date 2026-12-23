@@ -63,6 +63,16 @@ export class ProfileFiles implements SavedFolders {
     })
   }
 
+  /** Resolves when the game gives the files back, or when the signal ends the wait. */
+  async whenFree(signal: AbortSignal): Promise<boolean> {
+    try {
+      return await this.#env.navigator.locks.request(gameLock, { signal }, async () => true)
+    } catch (error) {
+      if (signal.aborted) return false
+      throw error
+    }
+  }
+
   /** Waits a moment for a short holder, then calls whoever still has the lock the game. */
   async #busy(): Promise<boolean> {
     const { locks } = this.#env.navigator
