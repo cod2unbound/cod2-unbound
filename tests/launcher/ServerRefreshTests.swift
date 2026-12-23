@@ -1,6 +1,6 @@
 import AppKit
 import Combine
-import Foundation
+import SwiftUI
 
 @main struct ServerRefreshTests {
     static func require(_ condition: @autoclosure () -> Bool, _ message: String) {
@@ -9,7 +9,7 @@ import Foundation
 
     @MainActor static func main() async {
         let timeout = Task {
-            try? await Task.sleep(for: .seconds(40))
+            try? await Task.sleep(for: .seconds(90))
             if !Task.isCancelled { print("FAIL: refresh did not finish in time"); exit(1) }
         }
         defer { timeout.cancel() }
@@ -369,7 +369,112 @@ import Foundation
         check(single.serverScope == .recent && single.selected?.id == silent, "Home opens a server that didn’t answer in Recent, selected")
         single.showServer(saved, fromRecent: true)
         check(single.selected?.id == saved, "Home still opens a server that answered")
+        failures += await rowsStayWhereTheyAre()
+        failures += filtersFit()
         if failures > 0 { exit(1) }
+    }
+
+    private struct ListHost: View {
+        @ObservedObject var model: LauncherModel
+        var compact: Bool
+        @FocusState private var focus: Bool
+        var body: some View { ServerList(model: model, rows: model.servers, compact: compact, focus: $focus) }
+    }
+    @MainActor private static func picture(_ view: NSView) -> [[UInt32]] {
+        let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: image)
+        let scale = image.pixelsHigh / Int(view.bounds.height)
+        return (0..<image.pixelsHigh / scale).map { y in (0..<image.pixelsWide / scale).map { x in
+            var pixel = [0, 0, 0, 0]
+            image.getPixel(&pixel, atX: x * scale, y: y * scale)
+            return UInt32(pixel[0]) << 16 | UInt32(pixel[1]) << 8 | UInt32(pixel[2])
+        } }
+    }
+    @MainActor private static func scrollView(in view: NSView) -> NSScrollView? {
+        (view as? NSScrollView) ?? view.subviews.lazy.compactMap { scrollView(in: $0) }.first
+    }
+
+    /// A server that answers changes its own row only: every row has one height, answered or not.
+    @MainActor private static func rowsStayWhereTheyAre() async -> Int {
+        var failures = 0
+        func expect(_ condition: Bool, _ result: String) { if !condition { failures += 1 }; print("\(condition ? "PASS" : "FAIL"): \(result)") }
+        func row(_ name: String, map: String = "mp_toujane", mode: String = "sd", mod: String = "", locked: Bool = false, silent: Bool = false) -> GameServer {
+            GameServer(address: "192.0.2.1:28960", fields: ["sv_hostname": name, "mapname": map, "g_gametype": mode, "fs_game": mod, "pswrd": locked ? "1" : "0",
+                                                            "clients": "64", "sv_maxclients": "64", "shortversion": "1.4.6.8"], ping: silent ? -1 : 999, players: [])
+        }
+        func view(_ server: GameServer, status: String?, compact: Bool) -> NSView {
+            let width: CGFloat = compact ? 443 : 760
+            let view = NSHostingView(rootView: ServerRow(server: server, image: nil, selected: false, favorite: false, status: status, compact: compact,
+                                                         select: {}, toggleFavorite: {}, launch: {}).frame(width: width))
+            view.frame = NSRect(origin: .zero, size: view.fittingSize)
+            view.layoutSubtreeIfNeeded()
+            return view
+        }
+        let long = String(repeating: "Lantern Yard ", count: 8), tall = "\u{0E1B}\u{0E39}\u{0E48} \u{1F525} \u{0F62}\u{0F92}\u{0FB1}"
+        let longMap = "mp_" + Array(repeating: "harbour", count: 8).joined(separator: "_")
+        for compact in [true, false] {
+            let answered = [row("Short"), row(long, locked: true), row(tall), row("Long map", map: longMap), row("Long mode", mode: "scrimmagecup"),
+                            row(long, map: longMap, mode: "scrimmagecup", mod: "northwind_realism", locked: true)].map { ($0, nil as String?) }
+            let silent = [row("Short", silent: true), row(long, silent: true), row(tall, silent: true)].flatMap { server in
+                ["Didn’t answer", "Joined by address", nil].map { (server, $0) }
+            }
+            let heights = (answered + silent).map { view($0.0, status: $0.1, compact: compact).frame.height }
+            expect(Set(heights).count == 1, "\(compact ? "Small-window" : "Wide") rows have one height, answered or silent: \(heights)")
+            let before = picture(view(row("Lantern Yard", silent: true), status: "Didn’t answer", compact: compact)), after = picture(view(row("Lantern Yard"), status: nil, compact: compact))
+            func nameStart(_ picture: [[UInt32]]) -> Int? {
+                // Beside the plate in a wide row; on the first line, above it, in the small window.
+                let lines = compact ? 12..<30 : 16..<36, from = compact ? 0 : 92
+                return (from..<300).first { x in lines.contains { y in picture[y][x] != picture[2][picture[2].count / 2] } }
+            }
+            let starts = (nameStart(before), nameStart(after))
+            expect(starts.0 != nil && starts.0 == starts.1, "\(compact ? "Small-window" : "Wide") names start in the same place: \(starts)")
+
+            let height = view(row("Short"), status: nil, compact: compact).frame.height
+            for (place, top) in [("in view", 150.0), ("at the top edge", -40), ("above the view", -height - 5)] {
+                let model = LauncherModel(), changing = 10
+                func server(_ index: Int, silent: Bool) -> GameServer {
+                    var server = row("Lantern Yard \(index)", silent: silent)
+                    server.address = "192.0.2.\(index + 1):28960"; server.fields["clients"] = "\(index)"
+                    return server
+                }
+                model.servers = (0..<40).map { server($0, silent: $0 == changing) }
+                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: compact ? 443 : 760, height: 520), styleMask: .borderless, backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                let list = NSHostingView(rootView: ListHost(model: model, compact: compact).frame(width: window.frame.width, height: 520))
+                window.contentView = list
+                list.layoutSubtreeIfNeeded()
+                defer { window.contentView = nil; window.close() }
+                try? await Task.sleep(for: .milliseconds(300))
+                guard let scroll = scrollView(in: list) else { expect(false, "the list has no scroll view"); continue }
+                let rowTop = Double(changing) * (height + 4), offset = rowTop - top
+                for y in Array(stride(from: 0.0, to: offset, by: 100)) + [offset] {
+                    scroll.contentView.scroll(to: NSPoint(x: 0, y: y)); scroll.reflectScrolledClipView(scroll.contentView)
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+                let before = picture(list)
+                model.servers[changing] = server(changing, silent: false)
+                try? await Task.sleep(for: .milliseconds(400))
+                let after = picture(list), headers = 520 - Int(scroll.frame.height)
+                let below = max(0, headers + Int(top + height) + 2)..<470
+                expect(before != after || top < -height, "\(compact ? "Small window" : "Wide"): the answer shows \(place)")
+                expect(below.allSatisfy { before[$0] == after[$0] }, "\(compact ? "Small window" : "Wide"): nothing below moves when a silent server \(place) answers")
+            }
+        }
+        return failures
+    }
+
+    /// The Filters popover gives “Game version” one line beside its three choices.
+    @MainActor private static func filtersFit() -> Int {
+        let model = LauncherModel()
+        func size(_ view: some View) -> CGSize { NSHostingView(rootView: view.environment(\.formContext, .inset)).fittingSize }
+        let needed = size(FormRow("Game version") {
+            ScopeSwitch("Game version", selection: .constant(ServerFilter.all), options: [(.all, "Any"), (.codx, "CoD2x"), (.stock, "Original 1.3")])
+        }.fixedSize()).width
+        let width = size(ServerFiltersPopover(model: model)).width - 28
+        let good = needed <= width
+        print("\(good ? "PASS" : "FAIL"): Filters has room for “Game version” on one line (needs \(needed), has \(width))")
+        return good ? 0 : 1
     }
 
     @MainActor private static func measureLoopback(_ addresses: [String]) async {
