@@ -186,12 +186,25 @@
     return entries.some(e => /^main\/[^/]+\.iwd$/i.test(e.rel || e.path));
   }
 
+  // The game's sixteen archives, main/iw_00.iwd to main/iw_15.iwd.
+  function missingArchives(entries) {
+    const found = new Set(entries.map(e => e.rel.toLowerCase()));
+    return Array.from({length: 16}, (_, i) => 'main/iw_' + String(i).padStart(2, '0') + '.iwd')
+      .filter(name => !found.has(name));
+  }
+  function requireWhole(entries) {
+    const missing = missingArchives(entries);
+    if (missing.length) throw Object.assign(new Error('Some game archives are missing: ' + missing.join(', ')),
+      {name: 'InstallPartError', missing});
+  }
+
   // Hash bounded slices so large mod archives do not need a full-size JS buffer.
   // Fixed chunk boundaries make this key independent of stream scheduling.
-  async function objectKey(file) {
+  async function objectKey(file, signal) {
     const chunkSize = 4 * 1024 * 1024;
     const hashes = new Uint8Array(32 * Math.ceil(file.size / chunkSize));
     for (let offset = 0; offset < file.size; offset += chunkSize) {
+      signal?.throwIfAborted();
       const chunk = await file.slice(offset, offset + chunkSize).arrayBuffer();
       const digest = await crypto.subtle.digest('SHA-256', chunk);
       hashes.set(new Uint8Array(digest), 32 * (offset / chunkSize));
@@ -200,8 +213,8 @@
     return Array.from(key, byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
-  async function inspectObject(base, entry, seen) {
-    const key = await objectKey(entry.file);
+  async function inspectObject(base, entry, seen, signal) {
+    const key = await objectKey(entry.file, signal);
     const storagePath = '.objects/' + key;
     // The first occurrence is always installed before later paths use it.
     if (seen.has(key)) return { storagePath, skip: true };
@@ -210,7 +223,7 @@
       const fh = await opfsFileHandle(base, storagePath, false);
       const cached = await fh.getFile();
       // A damaged copy of the right size still needs a replacement.
-      if (cached.size === entry.size && (await objectKey(cached)) === key)
+      if (cached.size === entry.size && (await objectKey(cached, signal)) === key)
         return { storagePath, skip: true };
     } catch (error) {
       if (error.name !== 'NotFoundError') throw error;
@@ -268,7 +281,7 @@
   }
 
   const folderScript = global.document?.currentScript?.src;
-  async function stageObject(worker, directory, name, file) {
+  async function stageObject(worker, directory, name, file, signal) {
     // The install lock lets a retry reclaim the same interrupted write.
     const pending = '.pending-' + name;
     const staged = await directory.getFileHandle(pending, {create: true});
@@ -276,6 +289,7 @@
       const result = await new Promise((resolve, reject) => {
         worker.onmessage = ({data}) => resolve(data);
         worker.onerror = worker.onmessageerror = () => reject(new Error('Folder import worker failed.'));
+        signal?.addEventListener('abort', () => { worker.terminate(); reject(signal.reason); }, {once: true});
         worker.postMessage({pending, file});
       });
       if (result.unsupported) {
@@ -286,14 +300,18 @@
       await staged.move(directory, name);
       return true;
     } catch (error) {
-      await directory.removeEntry(pending).catch(() => {});
+      // A worker that was stopped lets go of the file a moment later.
+      for (let tries = signal?.aborted ? 20 : 1; tries > 0; tries--) {
+        try { await directory.removeEntry(pending); break; }
+        catch { if (tries > 1) await new Promise(resolve => setTimeout(resolve, 50)); }
+      }
       throw error;
     } finally {
       worker.onmessage = worker.onerror = worker.onmessageerror = null;
     }
   }
 
-  function copyToOpfs(entries, onProgress, installHandle) {
+  function copyToOpfs(entries, onProgress, installHandle, signal) {
     return withInstallLock(async locked => {
       const created = new Set();
       let worker;
@@ -301,11 +319,11 @@
         ? () => worker ||= new Worker(folderScript, {name: 'cod2-folder-writer'})
         : null;
       try {
-        return await importFolder(entries, onProgress, installHandle, created, writer);
+        return await importFolder(entries, onProgress, installHandle, created, writer, signal);
       } catch (error) {
-        // A browser may report more free space than it permits. Only undo
-        // new writes made under the lock, never an old install or a repair.
-        if (locked && created.size && error.name === 'QuotaExceededError') {
+        // A browser may report more free space than it permits, and the player can cancel. Only
+        // undo new writes made under the lock, never an old install or a repair.
+        if (locked && created.size && (error.name === 'QuotaExceededError' || signal?.aborted)) {
           try {
             const previous = await idbGet(KEY_CACHE_META);
             for (const file of previous?.files || []) created.delete(file.storagePath);
@@ -321,7 +339,7 @@
     });
   }
 
-  async function importFolder(entries, onProgress, installHandle, created, writer) {
+  async function importFolder(entries, onProgress, installHandle, created, writer, signal) {
     var root = await opfsRoot();
     var base = await opfsDir(root, OPFS_ROOT, true);
 
@@ -337,7 +355,7 @@
       let needed = 0;
       for (const entry of entries) {
         if (onProgress) onProgress({phase: 'scan', fileName: entry.rel});
-        const item = await inspectObject(base, entry, seen);
+        const item = await inspectObject(base, entry, seen, signal);
         plan.push(item);
         if (!item.skip) needed += entry.size;
       }
@@ -353,7 +371,8 @@
     var meta = { ready: false, files: [] };
     for (var j = 0; j < entries.length; j++) {
       var e = entries[j];
-      const { storagePath, skip, missing } = plan[j] || await inspectObject(base, e, seen);
+      const { storagePath, skip, missing } = plan[j] || await inspectObject(base, e, seen, signal);
+      signal?.throwIfAborted();
 
       if (onProgress) onProgress({
         phase: skip ? 'skip' : 'copy', fileIndex: j + 1, fileCount: entries.length,
@@ -364,8 +383,8 @@
         const fh = await opfsFileHandle(base, storagePath, true);
         if (missing) created.add(storagePath);
         const staged = writer && typeof fh.move === 'function' &&
-          await stageObject(writer(), await base.getDirectoryHandle('.objects'), fh.name, e.file);
-        if (!staged) await e.file.stream().pipeTo(await fh.createWritable());
+          await stageObject(writer(), await base.getDirectoryHandle('.objects'), fh.name, e.file, signal);
+        if (!staged) await e.file.stream().pipeTo(await fh.createWritable(), {signal});
       }
       bytesDone += e.size;
       meta.files.push({ path: e.rel, size: e.size, storagePath: storagePath });
@@ -374,6 +393,7 @@
         fileName: e.rel, bytesDone: bytesDone, bytesTotal: bytesTotal
       });
     }
+    signal?.throwIfAborted();
     meta.ready = true;
     await idbWrite(store => {
       store.put(meta, KEY_CACHE_META);
@@ -422,15 +442,18 @@
     hasOpfs: hasOpfs,
 
     folderFiles: folderFiles,
-    async cacheFolderFiles(files, onProgress) {
+    // `whole` refuses a folder without all of the game's own archives, before anything is copied.
+    async cacheFolderFiles(files, onProgress, {whole = false, signal} = {}) {
       const entries = files.filter(e => isInstallPath(e.path) && !emptyArchive(e.path, e.file.size))
         .map(e => ({rel: e.path, file: e.file, size: e.file.size}));
       if (!looksLikeInstall(entries)) throw new Error('No nonempty main/*.iwd archive found.');
-      return copyToOpfs(entries, onProgress);
+      if (whole) requireWhole(entries);
+      return copyToOpfs(entries, onProgress, undefined, signal);
     },
     inspectInstall,
-    async enumerateInstall(handle) {
+    async enumerateInstall(handle, {whole = false} = {}) {
       const install = await inspectInstall(handle);
+      if (whole) requireWhole(install.files.map(file => ({rel: file.path})));
       await idbWrite(store => store.put(handle, KEY_DIR_HANDLE));
       return install;
     },
@@ -474,14 +497,15 @@
       return global.showDirectoryPicker({ id: 'cod2', mode: 'read' });
     },
 
-    async ingestHandle(handle, onProgress) {
+    async ingestHandle(handle, onProgress, {whole = false, signal} = {}) {
       if (onProgress) onProgress({ phase: 'scan' });
       var entries = await scanInstall(handle);
       if (!looksLikeInstall(entries)) {
         throw new Error('That folder does not look like a CoD2 install ' +
           '(no main/*.iwd found). Pick the folder that contains "main".');
       }
-      var meta = await copyToOpfs(entries, onProgress, handle);
+      if (whole) requireWhole(entries);
+      var meta = await copyToOpfs(entries, onProgress, handle, signal);
       if (onProgress) onProgress({ phase: 'done', fileCount: entries.length });
       return meta;
     },
