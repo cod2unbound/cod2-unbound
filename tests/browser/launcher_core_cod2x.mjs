@@ -129,10 +129,10 @@ test('the game page puts them there for CoD2x only, and a failure stops no game'
   const shell = readFileSync(new URL('src/web/shell.html', repository), 'utf8');
   const code = shell.slice(shell.indexOf('async function placeCod2xFiles()'), shell.indexOf('function setupHome()'));
   assert(shell.indexOf('await placeCod2xFiles();') < shell.indexOf('Module.callMain(GAME_ARGS)'));
-  const run = async (opfsHome, Module, installHasCod2xFiles, fail) => {
+  const run = async (opfsHome, Module, own, fail) => {
     const placed = [], warned = [];
-    await runInNewContext(code + '\nplaceCod2xFiles()', {opfsHome, Module, installHasCod2xFiles, console: {warn: text => warned.push(text)},
-      Cod2Fs: {cod2xFiles: {place: async (home, wanted) => { placed.push(wanted); if (fail) throw Error('full'); }}}});
+    await runInNewContext(code + '\nplaceCod2xFiles()', {opfsHome, Module, installFiles: own ? [1] : [], console: {warn: text => warned.push(text)},
+      Cod2Fs: {cod2xFiles: {isIn: files => files.length > 0, place: async (home, wanted) => { placed.push(wanted); if (fail) throw Error('full'); }}}});
     return [placed, warned.length];
   };
   const cod2x = {_cod2_set_local_identity() {}};

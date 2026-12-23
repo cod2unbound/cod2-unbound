@@ -323,8 +323,8 @@
 
     var homeReady;
     let opfsHome;
-    // An installation that has CoD2x's menus and icons keeps its own in charge.
-    let installHasCod2xFiles = false;
+    // What the mounted installation holds, by path.
+    let installFiles = [];
 
     async function hasActiveProfile() {
       if (!opfsHome) {
@@ -341,13 +341,16 @@
       }
     }
 
-    // CoD2x's own menus and icons, when the player has them: there for CoD2x, away for the original game.
+    // export-begin: codx
+    // CoD2x's own menus and icons, when the player has them: there for CoD2x, away for the original game. An
+    // installation with its own keeps those in charge.
     async function placeCod2xFiles() {
       if (!opfsHome) return;
-      try { await Cod2Fs.cod2xFiles.place(opfsHome, !!Module._cod2_set_local_identity && !installHasCod2xFiles); }
+      try { await Cod2Fs.cod2xFiles.place(opfsHome, !!Module._cod2_set_local_identity && !Cod2Fs.cod2xFiles.isIn(installFiles)); }
       // Without them the game still runs, with the plain menus.
       catch (error) { console.warn('CoD2x menus and icons: ' + error.message); }
     }
+    // export-end
 
     function setupHome() {
       if (!homeReady) homeReady = acquireHome().catch(error => {
@@ -413,7 +416,7 @@
     // The game worker reads the selected files. Only the player home uses OPFS.
     async function mountDirect(files) {
       await setupHome();
-      installHasCod2xFiles = Cod2Fs.cod2xFiles.isIn(files);
+      installFiles = files;
       FS_BASEPATH = '/install';
       buildArgs();
       setMsg('Mounting ' + files.length + ' files (read-only, no copy)…');
@@ -425,7 +428,7 @@
     // MEMFS   -> stream each cached file from OPFS into MEMFS once.
     async function mountAssets(meta) {
       await setupHome();
-      installHasCod2xFiles = Cod2Fs.cod2xFiles.isIn(meta.files);
+      installFiles = meta.files;
       if (isWasmfsBuild()) {
         FS_BASEPATH = '/install';
         buildArgs();
@@ -679,7 +682,9 @@
           try { Module.importedConfig = GameConfig.pending(gameLaunch.scope); }
           catch { setMsg('Could not read the pending config. Using the game profile.', true); }
         }
+        // export-begin: codx
         await placeCod2xFiles();
+        // export-end
         if (!await hasActiveProfile()) {
           const defaults = {r_fullscreen:'0', r_mode:'Native', r_picmip_manual:'1',
                             r_picmip:'0', r_picmip_bump:'0', r_picmip_spec:'0'};
@@ -841,7 +846,7 @@
           setMsg('Preparing multiplayer archives…');
           showBar(true);
           await setupHome();
-          installHasCod2xFiles = Cod2Fs.cod2xFiles.isIn(hosted.files);
+          installFiles = hosted.files;
           const diskBacked = isWasmfsBuild();
           if (diskBacked) {
             FS_BASEPATH = '/hosted';

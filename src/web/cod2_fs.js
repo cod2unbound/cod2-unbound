@@ -450,6 +450,7 @@
     for (const name of unnamed) await folder.removeEntry(name).catch(() => {});
   }
 
+  // export-begin: codx
   // CoD2x's own menus and icons, kept once for the player. CoD2x finds them in the player's main folder; the original
   // game must not. Only a copy that equals the kept one is ever taken away.
   const COD2X_FILES = 'iw_CoD2x_01.iwd', COD2X_KEPT = 'cod2x/' + COD2X_FILES, COD2X_PLACED = 'main/' + COD2X_FILES;
@@ -477,6 +478,7 @@
     if (wanted && !placed) await writeHomeFile(home, COD2X_PLACED, kept);
     if (!wanted && placed) await (await opfsDir(home, 'main', false)).removeEntry(COD2X_FILES);
   }
+  // export-end
 
   async function queryPerm(handle) {
     if (!handle || typeof handle.queryPermission !== 'function') return 'denied';
@@ -599,6 +601,7 @@
       saveLog: (id, text) => idbWrite(store => store.put(text, HOSTED_LOG + id)),
     },
 
+    // export-begin: codx
     cod2xFiles: {
       async read() {
         try { return await homeFile(await opfsHomeDir(false), COD2X_KEPT); }
@@ -619,6 +622,7 @@
       place: placeCod2xFiles,
       isIn: files => files.some(({path}) => path.toLowerCase() === COD2X_PLACED.toLowerCase()),
     },
+    // export-end
 
     clearCache() { return withInstallLock(opfsClearCache); },
     forgetHandle() { return idbWrite(store => store.delete(KEY_DIR_HANDLE)); }
