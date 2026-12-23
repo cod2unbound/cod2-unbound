@@ -1979,8 +1979,8 @@ and their reviewed commit.
     },
     {
       "label": "Browser recording player",
-      "base": "0e6055be62d827e1ab6dda209bc5199e586ebc3f",
-      "reviewed": "cc0c0566a8fcb55b9d0d4818c68cba058eeddb3d",
+      "base": "623b4c66eeb74f67d9719a2fa2e55287d7812d9d",
+      "reviewed": "4ec60236aecf924c1842143383b4ab0160623bdd",
       "dependencies": [],
       "sources": [
         "src/PC/cgame_mp/cg_demo_bar.c",
