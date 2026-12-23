@@ -327,6 +327,19 @@ static void keys(void)
     assert(!strncmp(packet, "challengeResponse ", 18));
 }
 
+/* A guest may ask for 40 updates a second, and competitive play does. */
+static void updates(void)
+{
+    static const struct { const char *asked; int wait; } rates[] = {
+        {"40", 25}, {"60", 25}, {"30", 33}, {"20", 50}, {"0", 1000}, {"", 50}
+    };
+    for (unsigned i = 0; i < sizeof(rates) / sizeof(rates[0]); ++i) {
+        snprintf(clients[0].userinfo, sizeof(clients[0].userinfo), "\\name\\guest\\rate\\25000\\snaps\\%s", rates[i].asked);
+        SV_UserinfoChanged(&clients[0]);
+        assert(clients[0].snapshotMsec == rates[i].wait);
+    }
+}
+
 static void text(void)
 {
     char out[64];
@@ -351,6 +364,7 @@ int main(void)
     joining();
     banned();
     keys();
+    updates();
     text();
     /* Without a CoD2x server running, the host's rules stay out of the way. */
     revision = 0;
