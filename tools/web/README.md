@@ -269,6 +269,10 @@ UDP ports in. Add these options to the shared relay, with your own address.
   --announce stock=cod2master.activision.com:20710
 ```
 
+The [HTTPS proxy](relay-proxy.md) must also pass `/match`, `/join` and
+`/authorize` to the relay. The game page offers to let others join only when
+`/match` answers.
+
 `--announce` names the masters that hear about a match when its host chose to
 list it. Without it no match is ever reported. Leave the CoD2x masters out
 while the browser build lacks CoD2x's server side. The page doesn't offer to
