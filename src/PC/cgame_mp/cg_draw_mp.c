@@ -2567,8 +2567,10 @@ unsigned int CG_Draw2D(void)
 
                 lineFont = UI_GetFontHandle(0, scale);
                 width = UI_TextWidth(line, 0, lineFont, scale);
-                UI_DrawText(line, 0x7fffffff, lineFont, (float)width * -0.5f, y, 7, 3, scale,
-                            fade, 3);
+                rectDef_t place = { .y = y - (float)lineHeight, .h = (float)lineHeight, .horzAlign = 7, .vertAlign = 3 };
+                if (!CG_DemoBarHidesItem((displayContextDef_t *)imp_cgDC, &place))
+                    UI_DrawText(line, 0x7fffffff, lineFont, (float)width * -0.5f, y, 7, 3, scale,
+                                fade, 3);
                 y += lineStep;
 
                 while (*start && *start != '\n')
