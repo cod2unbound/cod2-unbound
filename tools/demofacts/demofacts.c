@@ -370,7 +370,11 @@ static int GiveUpRights(void)
 #else
 static FILE *OpenRecording(const char *path)
 {
+#if defined(__EMSCRIPTEN__)
+    static char readAhead[256 * 1024];
+#endif
     struct stat info;
+    FILE *file;
     int descriptor = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC); /* a pipe with nobody behind it must not wait */
 
     if (descriptor < 0)
@@ -379,7 +383,14 @@ static FILE *OpenRecording(const char *path)
         close(descriptor);
         return NULL;
     }
-    return fdopen(descriptor, "rb");
+    file = fdopen(descriptor, "rb");
+#if defined(__EMSCRIPTEN__)
+    /* Every read goes out to the browser there, and one takes most of a millisecond whatever its size. The room is
+     * our own because this C library takes no other size without it. */
+    if (file)
+        setvbuf(file, readAhead, _IOFBF, sizeof(readAhead));
+#endif
+    return file;
 }
 
 #if defined(__EMSCRIPTEN__)
