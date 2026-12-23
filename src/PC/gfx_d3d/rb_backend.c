@@ -584,6 +584,8 @@ static int rb_fxFramed;    /* the layer has chosen how to draw this frame's effe
 static int rb_fxModelsOnly; /* the surface loop draws models only */
 static int rb_fxDepthWriters; /* the surface loop draws only what writes depth */
 static int rb_fxSceneDepth;  /* the Direct3D 7 depth pass has drawn this frame's scene for the layer */
+#elif COD2_HOSTED
+#include "rb_backend/01.inc"
 #endif
 static void RB_DrawSurfsCmd(GfxRenderCommandExecState *execState);
 static void RB_DrawSunPostEffectsCmd(GfxRenderCommandExecState *execState);
@@ -673,6 +675,9 @@ static void RB_Cod2xFilmCmd(GfxRenderCommandExecState *execState)
     const GfxCmdCod2xFilm *cmd = (const GfxCmdCod2xFilm *)execState->cmd;
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
+#if COD2_HOSTED
+    RB_SceneEndForFilm(&cmd->pass);
+#endif
     R_Cod2xFilm_Apply(&cmd->pass);
     execState->cmd = (const byte *)cmd + cmd->header.byteCount;
 }
@@ -1074,6 +1079,9 @@ static void RB_EndFrame_real(void)
 #endif
     }
 #else
+#if COD2_HOSTED
+        RB_SceneFrameEnd();
+#endif
         hr = ((HRESULT(D3DVTCC *)(void *, void *, void *, void *, void *))(vtable[0x44 / 4]))(device, NULL, NULL, NULL, NULL);
 #endif
 #if defined(__APPLE__) && defined(COD2_X64)
@@ -1240,7 +1248,7 @@ static void RB_SetClipPlanesCmd(GfxRenderCommandExecState *execState)
 
 static void RB_StretchRawCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd = (byte *)execState->cmd;
@@ -1942,7 +1950,7 @@ static void RB_BeginViewCmd(GfxRenderCommandExecState *execState)
 
     backEnd.width = ((const vidConfig_t *)imp_vidConfig)->width;
     backEnd.height = ((const vidConfig_t *)imp_vidConfig)->height;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     /* The sun's visibility is a count of the pixels of a 16-pixel square that pass the
      * depth test, measured against a count taken when the renderer started: the square
      * is 16 of the scene's pixels, whatever their size on the display (render scale). */
@@ -2210,6 +2218,8 @@ static void RB_SetRenderTargetCmd(GfxRenderCommandExecState *execState)
          (r_rendererInUse->current.integer != 2 && dx.hasSeparateAlphaBlend && r_glow->current.enabled &&
           !r_fullbright->current.enabled)))
         RB_SceneTargetBind(1); /* without anti-aliasing, only in the frames glow reads the scene, or with a render scale */
+#elif COD2_HOSTED
+    RB_SceneStart(((GfxCmdSetRenderTarget *)cmd)->renderTargetId);
 #endif
     RB_SetRenderTarget(((GfxCmdSetRenderTarget *)cmd)->renderTargetId);
 #if COD2_RECONCILED
@@ -3240,7 +3250,7 @@ static void RB_DrawTrianglesCmd(GfxRenderCommandExecState *execState)
 
 static void RB_SaveScreenCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     DxState *dxs = &dxState;
@@ -4080,7 +4090,7 @@ void RB_DrawStretchPic(const Material *material, float x, float y, float w, floa
 
 static void RB_StretchPicCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd = (byte *)execState->cmd;
@@ -4697,7 +4707,7 @@ static void RB_DrawFullScreenColoredQuadCmd(GfxRenderCommandExecState *execState
 
 static void RB_BlendSavedScreenCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd;
@@ -5075,7 +5085,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor(const char *text, 
 
 static void RB_DrawTextCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     const GfxCmdDrawText *cmd = (const GfxCmdDrawText *)execState->cmd;
@@ -5205,6 +5215,8 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
     else if (frameBufferTarget == R_RENDERTARGET_FRAME_BUFFER && RB_SceneTarget_InScene()) {
         RB_SceneEnd();
     }
+#elif COD2_HOSTED
+    RB_SceneEndBefore2D(); /* render scale: glow and what follows are drawn in the display's pixels */
 #endif
 
     if (hasGlowSupport && r_glow->current.enabled &&
@@ -5561,7 +5573,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 
 static void RB_StretchPicRotateCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd;
@@ -5631,7 +5643,7 @@ static void RB_StretchPicRotateCmd(GfxRenderCommandExecState *execState)
 
 static void RB_DrawQuadPicCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd;

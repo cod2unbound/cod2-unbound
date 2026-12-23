@@ -21,3 +21,39 @@ static void R_GetBrowserRenderSize(int *width, int *height)
         HEAP32[$1 >> 2] = Math.max(1, Math.round(h * scale));
     }, width, height, r_fullscreen && r_fullscreen->current.enabled);
 }
+
+#if COD2_HOSTED
+/* A display can have more pixels each way than WebGL's largest texture, and every picture the
+ * renderer makes of the whole display is one. The largest that fits is drawn then, in the
+ * display's proportions; the page stretches the canvas over the display as it does with a
+ * smaller r_mode. */
+static void R_FitBrowserRenderSize(int *width, int *height)
+{
+    extern refimport_t ri;
+    enum { ANY_WEBGL2 = 2048 };
+    int longest = *width > *height ? *width : *height, largest;
+    if (longest <= ANY_WEBGL2)
+        return;
+    largest = EM_ASM_INT({
+        /* The game's own context is not made yet at the first start. */
+        const probe = !GLctx;
+        let gl = GLctx;
+        if (probe) {
+            try { gl = new OffscreenCanvas(1, 1).getContext('webgl2'); } catch { return 0; }
+        }
+        if (!gl) return 0;
+        const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+                              ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+        if (probe) gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return most;
+    });
+    if (largest <= 0 || longest <= largest)
+        return;
+    int fitWidth = (int)((double)*width * largest / longest + 0.5);
+    int fitHeight = (int)((double)*height * largest / longest + 0.5);
+    ri.Printf(0, "The display is %i x %i, more than WebGL can draw here: the picture is %i x %i\n",
+              *width, *height, fitWidth, fitHeight);
+    *width = fitWidth > 0 ? fitWidth : 1;
+    *height = fitHeight > 0 ? fitHeight : 1;
+}
+#endif

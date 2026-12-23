@@ -41,6 +41,15 @@
 #define COD2_HOSTED 0
 #endif
 
+/* COD2_RENDER_SCALE: the 3D scene can have a target smaller than the display
+ * (r_renderScale), with the HUD and the menus at the display's size: the Metal
+ * path and the browser build. The rules are shared; the targets are each one's. */
+#if COD2_MAC_D3D9 || COD2_HOSTED
+#define COD2_RENDER_SCALE 1
+#else
+#define COD2_RENDER_SCALE 0
+#endif
+
 /* COD2_HOST_VISIBLE: the storage class of a function that is local to its file
  * except in a COD2_HOSTED build, whose host layer calls it from outside. */
 #if COD2_HOSTED

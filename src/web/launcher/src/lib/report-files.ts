@@ -93,7 +93,7 @@ export async function reportInput(
   ])
   return {
     release: `CoD2 Unbound ${facts.version}`, system: `${facts.browser} on ${facts.system}`,
-    details: [...reportLines(facts), `Display: ${facts.display}`, `Opened: ${preferences.display === "window" ? "in the tab" : "in full screen"}`, `What the browser says about the graphics: ${graphics}`, `CoD2x menus and icons installed: ${menus ? "yes" : "no"}`, ""].join("\n"),
+    details: [...reportLines(facts), `Render scale: ${preferences.renderScale}%`, `Display: ${facts.display}`, `Opened: ${preferences.display === "window" ? "in the tab" : "in full screen"}`, `What the browser says about the graphics: ${graphics}`, `CoD2x menus and icons installed: ${menus ? "yes" : "no"}`, ""].join("\n"),
     keyStored, archives: sizes, launchOptions: ownWords(settings),
     logs: log ? [await read(log)] : [], crashes: await Promise.all(crashes.map(read)), servers, loadouts,
     // "advanced" is what the desktop launchers call the extra launch options, and what the blanking looks for.
