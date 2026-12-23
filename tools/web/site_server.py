@@ -35,7 +35,7 @@ import subprocess
 import sys
 import time
 
-RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py')
+RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py', 'release_files.py')
 # Files whose content never changes under the same name. Everything else is
 # asked for again at each visit and costs nothing when it is unchanged.
 KEPT = '*.ttf *.webp'

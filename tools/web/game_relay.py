@@ -21,6 +21,7 @@ from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, T
 from yarl import URL
 
 import game_messages
+from release_files import ReleaseFiles
 from server_directory import LOWEST_PORT, OOB, ServerDirectory, ipv4, public_info
 
 
@@ -1661,6 +1662,12 @@ async def run(args, *, stop=None):
         app.on_cleanup.append(matches.stop)
     if lan:
         app.add_routes(lan.routes)
+    releases = None
+    if getattr(args, 'release_files', False):
+        releases = ReleaseFiles(args.origin, lambda request: person_at(
+            proxy_peer(request) if proxy is not None else request.remote), server_file_socket)
+        app.add_routes(releases.routes)
+        app.cleanup_ctx.append(releases.session)
     if getattr(args, 'warm_directory', False):
         async def warm_directory(app):
             worker = asyncio.create_task(directory.keep_fresh())
@@ -1688,7 +1695,7 @@ async def run(args, *, stop=None):
     app.router.add_options('/archive', archive)
     # A player can cancel while the mirror is silent. Stop the upstream
     # read on disconnect so a stale request cannot hold a download slot.
-    runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files or server_files))
+    runner = web.AppRunner(app, access_log=None, handler_cancellation=bool(base or public_files or server_files or releases))
     listener_context = proxy_listener(proxy) if proxy is not None else nullcontext()
     with listener_context as listener:
         async with archive_session(public_files, archive_socket, server_files) as http:
@@ -1765,6 +1772,8 @@ if __name__ == "__main__":
                              "With --host-site, print the game settings and guest option for an existing file server.")
     parser.add_argument("--server-downloads", action="store_true",
                         help="Pass on the maps and mods that the server a player joins names, and nothing else")
+    parser.add_argument("--release-files", action="store_true",
+                        help="Pass on zPAM's newest release and CoD2x's client release from GitHub for this site's pages")
     parser.add_argument("--public-downloads", action="store_true",
                         help="Allow server IWD redirects for a local player joining master-listed servers")
     parser.add_argument("--local-cod2x-identity", metavar="HELPER",

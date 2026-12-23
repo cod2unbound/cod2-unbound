@@ -531,12 +531,12 @@ const Hosted = (over = {}) => {
 test('a saved server gets its own folder in the game, its settings only in memory', () => {
   const {server} = Hosted(), made = [], links = [], written = [];
   server.mount({mkdirTree:path => made.push(path), symlink:(...link) => links.push(link), writeFile:(...file) => written.push(file)});
-  assert.deepEqual(links, [['/opfs/hosting/' + '0'.repeat(36), '/hosted/main/old_mill.iwd'], ['/opfs/hosting/' + '1'.repeat(36), '/hosted/league/sub/z.iwd']]);
-  assert(made.includes('/hosted/main') && made.includes('/hosted/league/sub'));
+  assert.deepEqual(links, [['/opfs/hosting/' + '0'.repeat(36), '/server/main/old_mill.iwd'], ['/opfs/hosting/' + '1'.repeat(36), '/server/league/sub/z.iwd']]);
+  assert(made.includes('/server/main') && made.includes('/server/league/sub'));
   assert.equal(written.length, 1);
-  assert.equal(written[0][0], '/hosted/main/unbound_server.cfg');
+  assert.equal(written[0][0], '/server/main/unbound_server.cfg');
   assert.equal(Buffer.from(written[0][1]).toString('latin1'), 'set sv_hostname "J\u00f6rg ?"\n');
-  assert.deepEqual([...server.args], ['+set', 'fs_cdpath', '/hosted', '+set', 'fs_game', 'league', '+exec', 'unbound_server.cfg']);
+  assert.deepEqual([...server.args], ['+set', 'fs_cdpath', '/server', '+set', 'fs_game', 'league', '+exec', 'unbound_server.cfg']);
   assert(!Hosted({saved:{mod:''}}).server.args.includes('fs_game'));
 });
 

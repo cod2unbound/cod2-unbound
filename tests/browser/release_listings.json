@@ -1,0 +1,152 @@
+[
+ {
+  "name": "the first finished release of each line wins",
+  "listing": "[{\"draft\": true, \"prerelease\": false, \"assets\": [{\"name\": \"zpam335.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam335.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}, {\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam412.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam412.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}, {\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam334.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam334.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}]",
+  "three": {
+   "version": "3.36",
+   "asset": "zpam336.zip",
+   "url": "https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip",
+   "bytes": 1000,
+   "sha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "four": {
+   "version": "4.12",
+   "asset": "zpam412.zip",
+   "url": "https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam412.zip",
+   "bytes": 1000,
+   "sha256": "abababababababababababababababababababababababababababababababab"
+  }
+ },
+ {
+  "name": "a preview is passed over",
+  "listing": "[{\"draft\": false, \"prerelease\": true, \"assets\": [{\"name\": \"zpam337.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam337.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}, {\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}]",
+  "three": {
+   "version": "3.36",
+   "asset": "zpam336.zip",
+   "url": "https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip",
+   "bytes": 1000,
+   "sha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "four": null
+ },
+ {
+  "name": "only true hides a release",
+  "listing": "[{\"draft\": \"true\", \"prerelease\": 1, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}]",
+  "three": {
+   "version": "3.36",
+   "asset": "zpam336.zip",
+   "url": "https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip",
+   "bytes": 1000,
+   "sha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "four": null
+ },
+ {
+  "name": "other names",
+  "listing": "[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam3361.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam3361.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.ZIP\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.ZIP\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"xzpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/xzpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam536.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam536.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\\n\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\\n\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam3\u0663\u0663.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam3\u0663\u0663.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}]",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "another address",
+  "listing": "[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"http://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/other/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com@files.example/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}]",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "an address that leaves its folder",
+  "listing": "[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/../../../../other/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/%2e%2e/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/a%2Fb/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/a\\\\b/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/a%5cb/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/%252e/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\\n\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}]",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "no checksum, or another kind",
+  "listing": "[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": null, \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"md5:abababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:ababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"\u017fha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\\n\", \"size\": 1000}]}]",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "a checksum in capitals",
+  "listing": "[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"SHA256:ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB\", \"size\": 1000}]}]",
+  "three": {
+   "version": "3.36",
+   "asset": "zpam336.zip",
+   "url": "https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip",
+   "bytes": 1000,
+   "sha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "four": null
+ },
+ {
+  "name": "impossible sizes",
+  "listing": "[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 0}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": -1}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1.5}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": \"1000\"}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": true}, {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1073741825}]}]",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "the largest size",
+  "listing": "[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1073741824}]}]",
+  "three": {
+   "version": "3.36",
+   "asset": "zpam336.zip",
+   "url": "https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip",
+   "bytes": 1073741824,
+   "sha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "four": null
+ },
+ {
+  "name": "other shapes",
+  "listing": "[null, 7, \"x\", [], {\"assets\": null}, {\"assets\": {\"0\": {\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}}}, {\"draft\": false, \"prerelease\": false, \"assets\": [null, 7, \"x\", [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]]}, {\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}]",
+  "three": {
+   "version": "3.36",
+   "asset": "zpam336.zip",
+   "url": "https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip",
+   "bytes": 1000,
+   "sha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "four": null
+ },
+ {
+  "name": "no list",
+  "listing": "{\"message\": \"API rate limit exceeded\"}",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "not JSON",
+  "listing": "",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "not JSON",
+  "listing": "<!doctype html>",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "not JSON",
+  "listing": "[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "not JSON",
+  "listing": "[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}]x",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "not JSON",
+  "listing": "[NaN]",
+  "three": null,
+  "four": null
+ },
+ {
+  "name": "not JSON",
+  "listing": "\ufeff[{\"draft\": false, \"prerelease\": false, \"assets\": [{\"name\": \"zpam336.zip\", \"browser_download_url\": \"https://github.com/eyza-cod2/zpam3/releases/download/3.36/zpam336.zip\", \"digest\": \"sha256:abababababababababababababababababababababababababababababababab\", \"size\": 1000}]}]",
+  "three": null,
+  "four": null
+ }
+]

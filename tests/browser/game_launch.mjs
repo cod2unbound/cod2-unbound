@@ -20,6 +20,7 @@ function tab() {
   return {page, ...ctx};
 }
 
+// export-begin: app
 test('Mac Safari changes the address once, cancels the matching ticket and never repeats Join', () => {
   const timers = [];
   const {location, history, sessionStorage} = tab();
@@ -58,6 +59,7 @@ test('Mac Safari changes the address once, cancels the matching ticket and never
   assert.equal(menu.home, home);
   assert.deepEqual([...menu.args], []);
 });
+// export-end
 
 function checkStartCancellation(edition) {
   const {page, location, sessionStorage} = tab();
@@ -255,7 +257,7 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     const start = runInNewContext(block + '\nstartGame', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
-      hasActiveProfile:async () => true, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => { assert.equal(page().prepare(),null); calls.push([...args]); }},
     });
     await start();
@@ -359,6 +361,7 @@ test('operator relay ports work without an archive manifest and stay on the page
   assert.equal(await api.siteRelay('https://test.invalid:9443/route'),'https://test.invalid:8443/route');
 });
 
+// export-begin: app
 test('measure stable delay and reuse the listed route for a single Join in either edition', async () => {
   for (const edition of ['stock','cod2x']) {
     const attempts = new Map();
@@ -403,6 +406,7 @@ test('measure stable delay and reuse the listed route for a single Join in eithe
     assert.equal(game.consume(),null);
   }
 });
+// export-end
 
 test('an offline relay or cancelled refresh cannot keep polling', async () => {
   let calls = 0;
@@ -909,6 +913,7 @@ test('a late launch cannot clear a newer selection in the same tab', () => {
   assert.equal(page().prepare(),null);
 });
 
+// export-begin: app
 test('a recording starts in the chosen version from the chosen time, and Quit and Cancel come back to it', () => {
   const {page, location} = tab();
   const back = home + '#library/demos/toujane_sd.dm_1';
@@ -964,3 +969,4 @@ test('the game page keeps the words from before the record was there, and plays 
   without.Module.homeMounted?.();
   assert.deepEqual([without.calls, without.Module.gameStopped, without.Module.gameClosed], [[], undefined, undefined]);
 });
+// export-end
