@@ -1,6 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -15,7 +15,7 @@
 #include <string.h>
 #include <math.h>
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 #if defined(__APPLE__)
 #define PB_UNAVAILABLE "PunkBuster is unavailable in the native Mac engine. Choose a server that does not require it."
 #else
@@ -243,7 +243,7 @@ extern int LAN_GetServerStatus(char *serverAddress, char *serverStatus, int maxL
 extern int LAN_AddServer(int source, const char *name, const char *addr);
 extern void LAN_GetServerInfo(int source, int index, char *info, int infoSize);
 extern int LAN_GetServerCount(int source);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int LAN_GetServerPunkBuster(int source, int index);
 extern void CLUI_SetPbClStatus(int status);
 #endif
@@ -981,7 +981,7 @@ static void UI_AddServerStatusDvarRows(serverStatusInfo_t *info)
                 info->lines[index][3] = atoi(info->lines[index][3]) ? "@EXE_YES" : "@EXE_NO";
 
             index++;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             break;
 #endif
         }
@@ -1028,7 +1028,7 @@ static int __attribute_regparm__(2) UI_GetServerStatusInfo(const char *serverAdd
 
             key = p;
             slash = strchr(key, '\\');
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!slash) {
                 p = 0;
                 break;
@@ -1040,7 +1040,7 @@ static int __attribute_regparm__(2) UI_GetServerStatusInfo(const char *serverAdd
 
             *slash++ = '\0';
             value = slash;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             p = value;
 #endif
 
@@ -2030,7 +2030,7 @@ MaterialHandle UI_FeederItemImage(const float feederID, int index)
 
     map = &sharedUiInfo.mapList[mapIndex];
     if (!map->levelShot) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         map->levelShot = CL_RegisterMaterialNoMip(map->imageName, 3);
 #else
         map->levelShot = CL_RegisterMaterialNoMip(map->mapLoadName, 3);
@@ -2458,7 +2458,7 @@ static int UI_UpdateMapVisibility(int listIndex)
     int i, visCount = 0;
     byte *p = (byte *)&sharedUiInfo;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     (void)p;
     for (i = 0; i < numMaps; i++) {
         sharedUiInfo.mapList[i].active = 0;
@@ -2489,7 +2489,7 @@ static void UI_SelectFirstVisibleMap(int currentMapIdx)
     (void)p;
 #endif
     if (currentMapIdx >= 0 && currentMapIdx < numMaps) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (sharedUiInfo.mapList[currentMapIdx].active != 0) {
 #else
         int off = currentMapIdx * 0xa4;
@@ -2498,7 +2498,7 @@ static void UI_SelectFirstVisibleMap(int currentMapIdx)
 
             int listIdx = 0;
             for (i = 0; i < numMaps; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (sharedUiInfo.mapList[i].active != 0) {
 #else
                 if (*(int *)(p + 0x13f4 + i * 0xa4) != 0) {
@@ -2522,7 +2522,7 @@ static void UI_SelectFirstVisibleMap(int currentMapIdx)
             firstVisible = 0;
         } else {
             for (i = 1; i < numMaps; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (sharedUiInfo.mapList[i].active != 0) {
                     firstVisible = i;
 #else
@@ -2700,7 +2700,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
             return "";
 
         for (i = 0; i < numMaps; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (sharedUiInfo.mapList[i].active) {
                 if (count == index)
                     return sharedUiInfo.mapList[i].mapName;
@@ -2787,7 +2787,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
                 if (numM <= 0)
                     return mapName;
                 for (mi = 0; mi < numM; mi++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (I_stricmp(mapName, sharedUiInfo.mapList[mi].mapLoadName) == 0)
                         return sharedUiInfo.mapList[mi].mapName;
 #else
@@ -3438,7 +3438,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
     UI_UpdateServerCount();
 
     for (i = 0; i < 16; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         serverAddr = (byte *)sharedUiInfo.pendingServerStatus.server[i].adrstr;
         hostName = (byte *)sharedUiInfo.pendingServerStatus.server[i].name;
         hostName2 = hostName;
@@ -3452,7 +3452,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
 #endif
 
         if (!*pendingFlag) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         reuse_slot:
 #endif
             UI_GetServerStatusInfo((const char *)serverAddr, 0);
@@ -3480,7 +3480,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
                 sharedUiInfo.pendingServerStatus.num = curServer;
 
                 numResults = uiInfo->numFoundPlayerServers;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_sprintf(uiInfo->foundPlayerServerNames[numResults], 0x40, "searching %d/%d...", curServer, numFound);
 #else
                 Com_sprintf((char *)((byte *)uiInfo + 0xc60 + numResults * 64), 0x40, "searching %d/%d...", curServer, numFound);
@@ -3494,7 +3494,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
         if (!statusResult) {
 
             if (!*pendingFlag)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 goto reuse_slot;
 #else
                 continue;
@@ -3506,7 +3506,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
                     continue;
             }
             numTimeOuts++;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             goto reuse_slot;
 #else
             continue;
@@ -3537,7 +3537,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
                         continue;
                     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     I_strncpyz(uiInfo->foundPlayerServerAddresses[numResults], (const char *)serverAddr, 0x40);
                     I_strncpyz(uiInfo->foundPlayerServerNames[numResults], (const char *)hostName2, 0x40);
 #else
@@ -3550,14 +3550,14 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_sprintf(uiInfo->foundPlayerServerNames[uiInfo->numFoundPlayerServers], 0x40, "searching %d/%d...", sharedUiInfo.pendingServerStatus.num, numFound);
 #else
         Com_sprintf((char *)((byte *)uiInfo + 0xc60 + uiInfo->numFoundPlayerServers * 64), 0x40, "searching %d/%d...", sharedUiInfo.pendingServerStatus.num, numFound);
 #endif
         *pendingFlag = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         goto reuse_slot;
 #else
         if (!*pendingFlag)
@@ -3583,14 +3583,14 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
 
     numResults = uiInfo->numFoundPlayerServers;
     if (numResults == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_sprintf(uiInfo->foundPlayerServerNames[0], 0x40, "no servers found");
 #else
         Com_sprintf((char *)((byte *)uiInfo + 0xc60), 0x40, "no servers found");
 #endif
     } else {
         const char *plural = (numResults == 2) ? "" : "s";
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_sprintf(uiInfo->foundPlayerServerNames[numResults], 0x40, "%d server%s found with player %s", numResults - 1, plural, uiInfo->findPlayerName);
 #else
         Com_sprintf(uiInfo->foundPlayerServerNames[numResults - 1], 0x40, "%d server%s found with player %s", numResults - 1, plural, uiInfo->findPlayerName);
@@ -3812,7 +3812,7 @@ void UI_RunMenuScript(const char **args)
     char buff[1024];
     char buff2[2048];
     char out[32];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     char addr[4096];
 #else
     char addr[2048];
@@ -3828,7 +3828,7 @@ void UI_RunMenuScript(const char **args)
 
     if (I_stricmp(name, "StartServer") == 0) {
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
         if (ui_dedicated->current.integer == 0) {
             Bool serverPb = Dvar_GetBool("sv_punkbuster");
             Bool clientPb = Dvar_GetBool("cl_punkbuster");
@@ -3947,7 +3947,7 @@ void UI_RunMenuScript(const char **args)
             int numGT = sharedUiInfo.numGameTypes;
             if (numGT > 0) {
                 for (i = 0; i < numGT; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (I_stricmp(curGameType, sharedUiInfo.gameTypes[i].gameType) == 0) {
 #else
                     if (I_stricmp(curGameType, *(const char **)((byte *)&sharedUiInfo + 0x114c + i * 8)) == 0) {
@@ -3965,7 +3965,7 @@ void UI_RunMenuScript(const char **args)
             int numMaps = sharedUiInfo.mapCount;
             if (numMaps > 0) {
                 for (i = 0; i < numMaps; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     sharedUiInfo.mapList[i].active = (sharedUiInfo.mapList[i].typeBits >> gtIdx) & 1;
 #else
                     byte *entry = (byte *)&sharedUiInfo + i * 0xa4;
@@ -4109,7 +4109,7 @@ void UI_RunMenuScript(const char **args)
         uiInfo->playerProfileCount = 0;
         uiInfo->playerProfileStatus.sortDir = 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         fileList = FS_ListFiles("players", "/", 1, &sortColumn, 3);
 #else
         fileList = FS_ListFiles("players", "/", 1, &sortColumn, 0);
@@ -4118,7 +4118,7 @@ void UI_RunMenuScript(const char **args)
         if (sortColumn > 0) {
             for (i = 0; i < sortColumn; i++) {
                 int profileIdx = uiInfo->playerProfileCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* A folder whose name starts with a dot is hidden on these systems and is
                  * never a player's profile (a launcher may keep its own files in one). */
                 if (fileList[i][0] == '.')
@@ -4129,7 +4129,7 @@ void UI_RunMenuScript(const char **args)
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         FS_FreeFileList((const char **)fileList, 3);
 #else
         FS_FreeFileList((const char **)fileList, 0);
@@ -4255,7 +4255,7 @@ void UI_RunMenuScript(const char **args)
                 for (i = 0; i < np; i++)
                     uiInfo->playerProfileStatus.displayProfile[i] = i;
                 qsort(uiInfo->playerProfileStatus.displayProfile, np, 4, UI_PlayerProfilesQsortCompare);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 for (i = uiInfo->uiDC.openMenuCount - 1; i >= 0; i--) {
                     menuDef_t *menu = uiInfo->uiDC.menuStack[i];
                     if (menu->window.dynamicFlags[0] & 4)
@@ -4304,7 +4304,7 @@ void UI_RunMenuScript(const char **args)
             Menus_OpenByName(&uiInfo->uiDC, "profile_delete_fail_popmenu");
             return;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         selName = ui_playerProfileSelected->current.string;
         numProfiles = uiInfo->playerProfileCount;
 #endif
@@ -4398,7 +4398,7 @@ void UI_RunMenuScript(const char **args)
                 *(end - 4) = '\0';
 
             I_strupr(filePtr);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             sharedUiInfo.movieList[i] = String_Alloc(filePtr);
 #else
             *(const char **)((byte *)&sharedUiInfo + 0x677c + i * 4) = String_Alloc(filePtr);
@@ -4515,11 +4515,11 @@ void UI_RunMenuScript(const char **args)
                 return;
 #endif
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
             if (LAN_GetServerPunkBuster(ui_netSource->current.integer,
                                        sharedUiInfo.serverStatus.displayServers[selectedServer]) == 1 &&
                 !Dvar_GetBool("cl_punkbuster")) {
-#if COD2_APPLE_SDK /* both game versions: there is no PunkBuster for this engine */
+#if COD2_SYSTEM_SDK /* both game versions: there is no PunkBuster for this engine */
                 Dvar_SetStringByName("com_errorMessage", PB_UNAVAILABLE);
                 Menus_OpenByName(&uiInfo->uiDC, "error_popmenu");
 #else
@@ -4701,11 +4701,11 @@ void UI_RunMenuScript(const char **args)
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (I_stricmp(name, "setPbClStatus") == 0) {
         int status;
         if (Int_Parse(args, &status)) {
-#if COD2_APPLE_SDK /* both game versions: there is no PunkBuster for this engine */
+#if COD2_SYSTEM_SDK /* both game versions: there is no PunkBuster for this engine */
             Dvar_SetBoolByName("cl_punkbuster", 0);
             if (status) {
                 Dvar_SetStringByName("com_errorMessage", PB_UNAVAILABLE);
@@ -5118,7 +5118,7 @@ void UI_DrawConnectScreen(void)
 
     GetClientState(&cstate);
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     {
         extern clientStatic_t cls;
         if (cls.wwwDlDisconnected && ((LegacyHacks *)legacyBase)->cl_downloadName[0]) {
@@ -5189,7 +5189,7 @@ void UI_DrawConnectScreen(void)
     goto check_connection_state;
 
 draw_tips:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         const char *message = UI_SafeTranslateString(cstate.messageString);
         int length = (int)strlen(message);
@@ -5226,14 +5226,14 @@ check_connection_state: {
 
             const char *translated;
             char tempString[64];
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             int convArgs[10];
             int ci;
 #endif
 
             translated = UI_SafeTranslateString("EXE_AWAITINGCHALLENGE");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             sprintf(tempString, "%d", cstate.connectPacketCount);
             translated = UI_ReplaceConversionString(translated, tempString);
 #else
@@ -5270,14 +5270,14 @@ check_connection_state: {
         {
             const char *translated;
             char tempString[64];
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             int convArgs[10];
             int ci;
 #endif
 
             translated = UI_SafeTranslateString("EXE_AWAITINGCONNECTION");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             sprintf(tempString, "%d", cstate.connectPacketCount);
             translated = UI_ReplaceConversionString(translated, tempString);
 #else

@@ -8,7 +8,7 @@
 #include <string.h>
 #include <math.h>
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define SCRIPT_ITEM_SIZE sizeof(itemDef_t)
 #else
 #define SCRIPT_ITEM_SIZE 0x2a0
@@ -438,7 +438,7 @@ void Script_SetBackground(displayContextDef_t *dc, itemDef_t *item, const char *
     char name[0x400];
     if (String_Parse(args, name, 0x400)) {
         byte *it = (byte *)item;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         item->window.background = CL_RegisterMaterialNoMip(name, item->imageTrack);
 #else
         (*(MaterialHandle *)&((itemDef_t *)it)->window.background) = CL_RegisterMaterialNoMip(name, 3);
@@ -1020,7 +1020,7 @@ qboolean Menu_CheckOnKey(displayContextDef_t *dc, menuDef_t *menu, int key)
         if (!((*(byte *)&((itemDef_t *)item)->window.dynamicFlags[0]) & 4))
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(((itemDef_t *)item)->window.dynamicFlags[0] & 2) &&
             !(((itemDef_t *)item)->window.staticFlags & 0x100000))
             continue;
@@ -1841,14 +1841,14 @@ void Item_ListBox_Paint(displayContextDef_t *dc, itemDef_t *item)
             }
 
             if (i == ((itemDef_t *)it)->cursorPos[0]) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float selectedWidth = item->window.rect[0].w;
                 if (!((listBoxDef_t *)listPtr)->noScrollBars)
                     selectedWidth -= 16.0f;
                 selectedWidth -= 4.0f;
 #endif
                 UI_FillRect(preX2a, y + 2.0f,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             selectedWidth,
 #else
                             (((rectDef_t*)(it))->w) - 16.0f - 4.0f,
@@ -1996,7 +1996,7 @@ void Window_Paint(displayContextDef_t *dc, float (*w_param)[4][32], float fadeAm
 
                             float fadeAlpha = ((windowDef_t *)w)->backColor[3] - fadeAmount;
                             ((windowDef_t *)w)->backColor[3] = fadeAlpha;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             if (fadeAlpha <= 0.0f) {
 #else
                             if (!(fadeAlpha > 0.0f)) {
@@ -2007,7 +2007,7 @@ void Window_Paint(displayContextDef_t *dc, float (*w_param)[4][32], float fadeAm
 
                             float fadeAlpha = ((windowDef_t *)w)->backColor[3] + fadeInAmount;
                             ((windowDef_t *)w)->backColor[3] = fadeAlpha;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             if (fadeAlpha >= fadeClamp) {
 #else
                             if (!(fadeAlpha < fadeClamp)) {
@@ -2608,7 +2608,7 @@ itemDef_t *Menu_SetPrevCursorItem(displayContextDef_t *dc, menuDef_t *menu)
             cursor = (((menuDef_t*)(m))->cursorItem[0]);
             if (cursor < 0) {
                 if (wrapped)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     goto fail;
 #else
                     goto try_focus;
@@ -2996,7 +2996,7 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
     }
 
     Item_SetTextExtents(item, &width, &height, buff);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((item->window.dynamicFlags[0] & 6) == 6) {
         float lowLight[4];
         for (int i = 0; i < 4; ++i)
@@ -3255,7 +3255,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
 #endif
 
     bindName = item->dvar;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Mac 1.3 (0x16a346) returns for neither a missing nor an empty dvar. An
      * empty one draws the label and the unbound text; a missing one draws
      * "FIXME" when there is no label, and with a label looks the binding up
@@ -3278,7 +3278,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
     }
 #endif
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (bindName)
         BindingFromName(bindName, bindText);
     else
@@ -3341,7 +3341,7 @@ draw:;
         textX = (((itemDef_s*)(it))->textRect[0].x) + (((itemDef_s*)(it))->textRect[0].w) + 8.0f;
     } else {
         textX = (((itemDef_s*)(it))->textRect[0].x);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         /* Mac 1.3 (0x16a346): a bind item without a label draws this text,
          * not the key. Stock menus always give the label. */
         drawText = "FIXME";
@@ -3415,7 +3415,7 @@ void Item_OwnerDraw_Paint(displayContextDef_t *dc, itemDef_t *item)
         int pt = curTime;
         if (pt < 0)
             pt += 255;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(pt & 0x100)) {
 #else
         if (pt & 0x100) {
@@ -4365,7 +4365,7 @@ static void Scroll_ListBox_ThumbFunc(displayContextDef_t *dc, void *p)
 
         float cursorX = (float)((displayContextDef_t *)d)->cursorx;
         if (cursorX == (((scrollInfo_s*)(scroll))->xStart))
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             return;
 #else
             goto check_auto;
@@ -4404,13 +4404,13 @@ static void Scroll_ListBox_ThumbFunc(displayContextDef_t *dc, void *p)
 check_auto:;
 
     int curTime = (((displayContextDef_s*)(d))->realTime);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (curTime > (((scrollInfo_s*)(scroll))->nextScrollTime)) {
 #else
     while (curTime > (((scrollInfo_s*)(scroll))->nextScrollTime)) {
 #endif
         Item_ListBox_HandleKey(dc, (((scrollInfo_s*)(scroll))->item), (((scrollInfo_s*)(scroll))->scrollKey), 1, 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         curTime = dc->realTime;
 #endif
         (((scrollInfo_s*)(scroll))->nextScrollTime) = curTime + (((scrollInfo_s*)(scroll))->adjustValue);
@@ -4429,13 +4429,13 @@ static void Scroll_ListBox_AutoFunc(displayContextDef_t *dc, void *p)
     byte *scroll = (byte *)p;
     int curTime = (((displayContextDef_s*)(d))->realTime);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (curTime > (((scrollInfo_s*)(scroll))->nextScrollTime)) {
 #else
     while (curTime > (((scrollInfo_s*)(scroll))->nextScrollTime)) {
 #endif
         Item_ListBox_HandleKey(dc, (((scrollInfo_s*)(scroll))->item), (((scrollInfo_s*)(scroll))->scrollKey), 1, 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         curTime = dc->realTime;
 #endif
         (((scrollInfo_s*)(scroll))->nextScrollTime) = curTime + (((scrollInfo_s*)(scroll))->adjustValue);
@@ -4490,7 +4490,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
         const char *dvarName = item->dvar ? item->dvar : "";
 
         for (i = 0; i < 0x38; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (I_stricmp(dvarName, g_bindings[i].command) == 0)
 #else
             if (I_stricmp(dvarName, *(const char **)((byte *)g_bindings + i * 0x14)) == 0)
@@ -4499,7 +4499,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
         }
         if (i < 0x38) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int key1 = g_bindings[i].bind1;
 #else
             int idx = i * 0x14;
@@ -4507,20 +4507,20 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
 #endif
             if (key1 != -1) {
                 Key_SetBinding(key1, "");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 g_bindings[i].bind1 = -1;
 #else
                 *(int *)((byte *)g_bindings + idx + 12) = -1;
 #endif
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int key2 = g_bindings[i].bind2;
 #else
             int key2 = *(int *)((byte *)g_bindings + idx + 16);
 #endif
             if (key2 != -1) {
                 Key_SetBinding(key2, "");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 g_bindings[i].bind2 = -1;
 #else
                 *(int *)((byte *)g_bindings + idx + 16) = -1;
@@ -4566,7 +4566,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
     const char *bindName = item->dvar ? item->dvar : "";
     int bindIdx = -1;
     for (i = 0; i < 0x38; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (I_stricmp(bindName, g_bindings[i].command) == 0) {
 #else
         if (I_stricmp(bindName, *(const char **)((byte *)g_bindings + i * 0x14)) == 0) {
@@ -5100,7 +5100,7 @@ qboolean Menu_HandleMouseMove(displayContextDef_t *dc, menuDef_t *menu, float x,
                     CalcScreenX(&tcx, 4);
                     CalcScreenY(&tcy, 4);
                     CalcScreenPlacement(&trx, &try_, &trw, &trh, textBuf[4], textBuf[5]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!(tcx >= trx) || !(trx + trw >= tcx) || !(tcy >= try_) || !(try_ + trh >= tcy))
 #else
                     if (tcx < trx || tcx > trx + trw || tcy < try_ || tcy > try_ + trh)
@@ -5824,7 +5824,7 @@ void Item_Paint(displayContextDef_t *dc, itemDef_t *item)
 
     if (((itemDef_t *)it)->window.style == 6) {
         const char *dvarStr = Dvar_GetString(item->dvar);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         item->window.background = CL_RegisterMaterialNoMip(dvarStr, item->imageTrack);
 #else
         ((itemDef_t *)it)->window.background = CL_RegisterMaterialNoMip(dvarStr, 3);
