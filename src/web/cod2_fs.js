@@ -240,7 +240,7 @@
     global.onmessage = async ({data: {file, pending}}) => {
       try {
         // Safari cannot clone an OPFS handle into the worker.
-        const staged = await opfsFileHandle(await opfsRoot(), OPFS_ROOT + '/.objects/' + pending, false);
+        const staged = await opfsFileHandle(await opfsRoot(), pending, false);
         if (typeof staged.createSyncAccessHandle !== 'function') {
           global.postMessage({unsupported: true});
           return;
@@ -253,7 +253,7 @@
             const block = await file.slice(at, at + step).arrayBuffer();
             if (block.byteLength !== Math.min(step, file.size - at) ||
                 access.write(block, {at}) !== block.byteLength)
-              throw new Error('Incomplete folder import.');
+              throw new DOMException('Incomplete folder import.', 'NotReadableError');
           }
           access.flush();
         } finally {
@@ -268,15 +268,15 @@
   }
 
   const folderScript = global.document?.currentScript?.src;
-  async function stageObject(worker, directory, name, file) {
-    // The install lock lets a retry reclaim the same interrupted write.
+  async function stageObject(worker, directory, path, name, file) {
+    // The caller's lock lets a retry reclaim the same interrupted write.
     const pending = '.pending-' + name;
     const staged = await directory.getFileHandle(pending, {create: true});
     try {
       const result = await new Promise((resolve, reject) => {
         worker.onmessage = ({data}) => resolve(data);
         worker.onerror = worker.onmessageerror = () => reject(new Error('Folder import worker failed.'));
-        worker.postMessage({pending, file});
+        worker.postMessage({pending: path + '/' + pending, file});
       });
       if (result.unsupported) {
         await directory.removeEntry(pending);
@@ -364,7 +364,7 @@
         const fh = await opfsFileHandle(base, storagePath, true);
         if (missing) created.add(storagePath);
         const staged = writer && typeof fh.move === 'function' &&
-          await stageObject(writer(), await base.getDirectoryHandle('.objects'), fh.name, e.file);
+          await stageObject(writer(), await base.getDirectoryHandle('.objects'), OPFS_ROOT + '/.objects', fh.name, e.file);
         if (!staged) await e.file.stream().pipeTo(await fh.createWritable());
       }
       bytesDone += e.size;
@@ -385,6 +385,69 @@
       Promise.resolve().then(() => navigator.storage.persist()).catch(() => {});
     }
     return meta;
+  }
+
+  // The maps and mods of servers hosted in this browser, and zPAM for them: apart from the installation and from the
+  // player's own files. Each file has a name of its own here. A record says which of them stands for which path of a
+  // server, so a change is complete or has not happened, and a copied server needs no second copy of its files.
+  const HOSTED = 'hosting';
+  const HOSTED_RECORD = 'hosted:', HOSTED_LOG = 'hosted-log:';
+
+  async function hostedRecords() {
+    const db = await openDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const found = [];
+        const cursor = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE)
+          .openCursor(IDBKeyRange.bound(HOSTED_RECORD, 'hosted;', false, true));
+        cursor.onerror = () => reject(cursor.error);
+        cursor.onsuccess = () => {
+          const row = cursor.result;
+          if (!row) return resolve(found);
+          found.push([row.key.slice(HOSTED_RECORD.length), row.value]);
+          row.continue();
+        };
+      });
+    } finally { db.close(); }
+  }
+
+  // Runs one change alone, whatever tab it comes from. A file that no record names afterwards is deleted.
+  function changeHosted(task) {
+    const locked = navigator.locks?.request
+      ? run => navigator.locks.request('cod2-hosting-files', () => run(true)) : run => run(false);
+    return locked(async alone => {
+      const folder = await opfsDir(await opfsRoot(), HOSTED, true);
+      let worker;
+      try {
+        return await task({
+          records: hostedRecords,
+          // Gives the name to put into a record.
+          async add(file) {
+            const name = crypto.randomUUID();
+            const target = await folder.getFileHandle(name, {create: true});
+            const staged = folderScript && global.Worker && typeof target.move === 'function' &&
+              await stageObject(worker ||= new Worker(folderScript, {name: 'cod2-folder-writer'}), folder, HOSTED, name, file);
+            if (!staged) await file.stream().pipeTo(await target.createWritable());
+            const stored = await (await folder.getFileHandle(name)).getFile();
+            if (stored.size !== file.size) throw new DOMException('Incomplete copy.', 'NotReadableError');
+            return name;
+          },
+          set: (id, record) => idbWrite(store => store.put(record, HOSTED_RECORD + id)),
+          delete: id => idbWrite(store => { store.delete(HOSTED_RECORD + id); store.delete(HOSTED_LOG + id); }),
+        });
+      } finally {
+        worker?.terminate();
+        // Without the lock another tab could be in the middle of its own copy.
+        if (alone) await sweepHosted(folder).catch(() => {});
+      }
+    });
+  }
+
+  async function sweepHosted(folder) {
+    const named = new Set((await hostedRecords()).flatMap(([, record]) => Object.values(record.stored)));
+    const unnamed = [];
+    for await (const name of folder.keys()) if (!named.has(name)) unnamed.push(name);
+    for (const name of unnamed) await folder.removeEntry(name).catch(() => {});
   }
 
   async function queryPerm(handle) {
@@ -494,6 +557,18 @@
       if (!record || !isInstallPath(record.path) || emptyArchive(record.path, record.size))
         throw new DOMException('File is absent from the cached installation', 'NotFoundError');
       return opfsRead(record.storagePath || record.path);
+    },
+
+    hosted: {
+      directory: HOSTED,
+      space: availableSpace,
+      records: hostedRecords,
+      change: changeHosted,
+      async read(name) {
+        return (await (await opfsDir(await opfsRoot(), HOSTED, false)).getFileHandle(name)).getFile();
+      },
+      log: id => idbGet(HOSTED_LOG + id),
+      saveLog: (id, text) => idbWrite(store => store.put(text, HOSTED_LOG + id)),
     },
 
     clearCache() { return withInstallLock(opfsClearCache); },
