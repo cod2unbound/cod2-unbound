@@ -193,6 +193,13 @@ on top of it.** Seen in Original 1.3 with Metal at 1920 x 1080, three times
 in a row, with a small stand-in program. Before, the game's window lay over
 it.
 
+**Quitting the game from the launcher or the Dock closes it down properly.**
+On a local server, the player was gone after 0.1 to 0.3 seconds in Original
+1.3 with Metal and OpenGL and in CoD2x with Metal; before, the server kept
+the player for 240 seconds. Quitting while a map loads ends the game once,
+after the load. In CoD2x, a recording that was being sent still went through
+first. After a forced end, Original 1.3 still asks about safe mode.
+
 **In the smallest launcher window, the server count and Refresh stay in
 sight.** Pictured with a list of 1,200 made-up servers.
 

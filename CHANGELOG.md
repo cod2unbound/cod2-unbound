@@ -112,6 +112,9 @@ fixes for Mac and Windows.
 - In macOS Full Screen, the game takes the mouse back after Mission Control.
 - Switching to another app from Fullscreen no longer leaves the game's window
   on top of it.
+- If you quit the game from the launcher or the Dock during a match, you leave
+  the server at once. Before, your player stayed there for up to four minutes,
+  and Original 1.3 asked about safe mode at the next start.
 - In the smallest launcher window, the server count and Refresh stay in sight.
 - If a server on your local network doesn't answer, its details name the
   macOS switch that may be off.
