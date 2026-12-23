@@ -16,7 +16,7 @@ extern unsigned int FindVariable(unsigned int parentId, unsigned int value);
 extern unsigned long long Scr_EvalVariable(unsigned int id);
 extern VariableUnion *GetVariableValueAddress(unsigned int id);
 extern void AddRefToValue(int type, VariableUnion u);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void RemoveRefToValue(int type, VariableUnion u);
 #endif
 extern void Scr_EvalBinaryOperator(int op, VariableValue *value1, VariableValue *value2);
@@ -90,7 +90,7 @@ static const char str_dbg_before_lt[] = "before-LinkThread";
 #define SCRAP ((scrAnimPub_t *)imp_scrAnimPub)
 #define SCRPP ((scrParserPub_t *)imp_scrParserPub)
 #define SCRVP (&scrVarPub)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
 /* Bytecode operands remain packed even when an allocator name says Align. */
 static void Scr_StorePackedShort(void *destination, short value)
@@ -216,7 +216,7 @@ static unsigned int __attribute_regparm__(3)
 #    else
                 CompileError2( (int)(codePtr), "normal script cannot reference a function in a /# ... #/ comment");
 #    endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 return 0;
 #else
                 continue;
@@ -233,17 +233,17 @@ static unsigned int __attribute_regparm__(3)
 #    else
                 CompileError2( (int)(codePtr), "unknown function");
 #    endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 return 0;
 #else
                 continue;
 #endif
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         }
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!allowFarCall && Scr_LoadPackedInt(codePtr) == 1) {
 #else
             if (!allowFarCall && *(int *)codePtr == 1) {
@@ -257,13 +257,13 @@ static unsigned int __attribute_regparm__(3)
 #    else
                 CompileError2( (int)(codePtr), "unknown function");
 #    endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 return 0;
 #else
                 continue;
 #endif
             }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         }
 #endif
 
@@ -493,13 +493,13 @@ static Bool __attribute_regparm__(2)
 
         for (i = 0; i < 3; ++i) {
             if (constValue2[i].value.type == 5) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 vec[2 - i] = constValue2[i].value.u.floatValue;
 #else
                 vec[i] = constValue2[i].value.u.floatValue;
 #endif
             } else if (constValue2[i].value.type == 6) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 vec[2 - i] = (float)constValue2[i].value.u.intValue;
 #else
                 vec[i] = (float)constValue2[i].value.u.intValue;
@@ -704,7 +704,7 @@ static Bool __attribute_regparm__(3)
     constValue->sourcePos = sourcePos;
     return 1;
 }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
 static Bool Scr_CalcLocalVarsIsConstantTrue(sval_t expr)
 {
@@ -828,7 +828,7 @@ Scr_CalcLocalVarsNormalizeChildBlock(scr_block_t *child, const scr_block_t *pare
 {
     int i;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!child || !parent || parent->abortLevel) {
 #else
     if (!child || !parent) {
@@ -1026,7 +1026,7 @@ Scr_CalcLocalVarsSwitchStatement(sval_t stmtlist, scr_block_t *block)
 
         if (currentBlock) {
             Scr_CalcLocalVarsStatement((uintptr_t)stmt, currentBlock);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (currentBlock->abortLevel) {
                 if (currentBlock->abortLevel == 2) {
                     currentBlock->abortLevel = 0;
@@ -1151,7 +1151,7 @@ static unsigned int __attribute_regparm__(2)
         oldContinueChildBlocks = SCRCG->continueChildBlocks;
         oldContinueChildCount = SCRCG->continueChildCount;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         breakChildBlocks = Scr_CalcLocalVarsIsConstantTrue(node[1])
             ? (scr_block_t **)Hunk_AllocateTempMemoryHighInternal(SCRCOMP_CHILD_BLOCK_BYTES) : NULL;
 #else
@@ -1204,7 +1204,7 @@ static unsigned int __attribute_regparm__(2)
         oldContinueChildBlocks = SCRCG->continueChildBlocks;
         oldContinueChildCount = SCRCG->continueChildCount;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         sval_t *condition = (sval_t *)(uintptr_t)node[2].node;
         breakChildBlocks = (condition[0].type != 0x41 || Scr_CalcLocalVarsIsConstantTrue(condition[1]))
             ? (scr_block_t **)Hunk_AllocateTempMemoryHighInternal(SCRCOMP_CHILD_BLOCK_BYTES) : NULL;
@@ -2251,7 +2251,7 @@ static int __attribute_regparm__(2)
         return 0;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (scrCompilePub.developer_statement) {
 #else
     if (scrCompilePub.programLen) {
@@ -2261,14 +2261,14 @@ static int __attribute_regparm__(2)
     }
 
     if (SCRVP->developer_script) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         scrCompilePub.developer_statement = 1;
 #else
         scrCompilePub.programLen = 1;
 #endif
     } else {
         *savedPos = TempMalloc(0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         scrCompilePub.developer_statement = 2;
 #else
         scrCompilePub.programLen = 2;
@@ -2285,7 +2285,7 @@ static void __attribute_regparm__(2)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     scrCompilePub.developer_statement = 0;
 #else
     scrCompilePub.programLen = 0;
@@ -3206,7 +3206,7 @@ static Bool __attribute_regparm__(3)
         return 0;
 
     case 74:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!SCRAP->animTreeIndex) {
             CompileError(node[1].sourcePosValue, "#using_animtree was not specified");
             return 0;
@@ -5556,7 +5556,7 @@ emit_switch_table:
 
     if (numCases > 1) {
         for (i = 0; i < numCases - 1; ++i) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             unsigned int value = (unsigned int)Scr_LoadPackedInt((byte *)caseTable + i * 8);
             if (value == (unsigned int)Scr_LoadPackedInt((byte *)caseTable + (i + 1) * 8)) {
 #else
@@ -6270,7 +6270,7 @@ static void Scr_MergeBranchChildBlocks(scr_block_t *block, scr_block_t **childBl
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     localVarsCreateCount = childBlocks[0]->localVarsPublicCount;
     for (child = 1; child < childCount; ++child) {
         if (localVarsCreateCount > childBlocks[child]->localVarsPublicCount) {
