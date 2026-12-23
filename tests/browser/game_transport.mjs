@@ -237,8 +237,10 @@ test('Join checks the selected relay before starting and explains refusals', asy
     async fetch(url, options) {
       assert.equal(url.origin,'https://game.test:8081');
       assert.equal(url.pathname,'/servers');
-      assert.equal(url.searchParams.get('check'),'192.0.2.1:28960');
       assert.equal(options.cache,'no-store');
+      // Relays without the question for one server still know their directory.
+      if (options.method === 'POST') return {ok:false, status:405};
+      assert.equal(url.searchParams.get('check'),'192.0.2.1:28960');
       return {ok:true, json:async () => reply};
     },
   });
@@ -247,7 +249,7 @@ test('Join checks the selected relay before starting and explains refusals', asy
   transport.configure('wss://game.test:8081/route');
   for (reply of [{result:'listed'}, [['192.0.2.1',28960]]]) await check();
   for (reply of [{result:'port'}, [['192.0.2.1',28961]]]) await assert.rejects(check(), /port/);
-  for (reply of [{result:'address'}, []]) await assert.rejects(check(), /not on the list/);
+  for (reply of [{result:'address'}, []]) await assert.rejects(check(), /does not reach that server/);
   reply = {result:'broken'};
   await assert.rejects(check(), /Could not check/);
   // An in-game connection may already have a working socket. A directory
@@ -257,6 +259,47 @@ test('Join checks the selected relay before starting and explains refusals', asy
     await transport.checkJoin('192.0.2.1:28960', reason => denied.push(reason));
   assert.deepEqual(denied, ['port', 'address']);
   assert.equal(transport.socket,null);
+});
+
+test('one server is asked for in the body, by address or name, and only a clear refusal stops a join', async () => {
+  let reply;
+  const asked = [];
+  const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
+    URL, AbortSignal, Uint8Array, location:new URL('https://game.test/'),
+    async fetch(url, options) {
+      asked.push([url.href, options.method, options.body]);
+      return {ok:true, json:async () => reply};
+    },
+  });
+  transport.configure('wss://game.test:8081/route');
+  reply = {result:'answered', address:'198.51.100.7:28961'};
+  const found = await transport.findServer('play.example.com:28961');
+  assert.deepEqual([found.result, found.address, [...found.peer]], ['answered', '198.51.100.7:28961', [198,51,100,7,113,33]]);
+  assert.deepEqual(asked, [['https://game.test:8081/servers', 'POST', 'play.example.com:28961']]);
+  // An answer without a usable address is no answer.
+  for (const address of [undefined, 'play.example.com:28961', '198.51.100.7:0', '198.51.100.300:1']) {
+    reply = {result:'answered', address};
+    await assert.rejects(transport.findServer('play.example.com:28961'), /unavailable/);
+  }
+  const join = refused => transport.checkJoin('198.51.100.7:28961', refused);
+  for (const result of ['answered', 'listed']) {
+    reply = {result, address:'198.51.100.7:28961'};
+    await join();
+  }
+  const denied = [];
+  // The game's own tries can still reach a slow server.
+  for (const result of ['silent', 'busy']) {
+    reply = {result};
+    await join();
+    await join(reason => denied.push(reason));
+  }
+  assert.deepEqual(denied, []);
+  for (const [result, reason] of [['network', 'address'], ['address', 'address'], ['port', 'port']]) {
+    reply = {result};
+    await assert.rejects(join(), reason === 'port' ? /that port/ : /that server/);
+    await join(word => denied.push(word));
+    assert.equal(denied.pop(), reason);
+  }
 });
 
 test('cached pings include the relay trip once and exclude directory preparation', async () => {

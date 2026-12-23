@@ -8,6 +8,13 @@ const peer = Uint8Array.of(192,0,2,1,113,32);
 const other = Uint8Array.of(192,0,2,2,113,32);
 const address = '192.0.2.1:28960';
 
+// How far the list has come with one address.
+function known(servers, address) {
+  if (servers.servers.get(address)?.pending === false) return 'ready';
+  if (servers.unanswered.has(address)) return 'unavailable';
+  return servers.unresolved.has(address) || servers.servers.has(address) || servers.waiting.has(address) ? 'checking' : 'missing';
+}
+
 function fixture(extended = false) {
   const timers = new Map(), sent = [], messages = [];
   let now = 0;
@@ -31,7 +38,11 @@ function fixture(extended = false) {
   });
   const transport = {
     incoming:[], close() {}, configure() {},
-    async checkJoin() { throw Error('not in reach'); },
+    // What the relay says of one server. Tests replace it where that matters.
+    async findServer(server) {
+      const [ip, port] = server.split(':');
+      return {result:'listed', address:server, peer:Uint8Array.of(...ip.split('.').map(Number), port >> 8, port & 255)};
+    },
     async refreshServers(ready, options) {
       assert.equal(options.launcher, true);
       this.directoryReply = Uint8Array.of(...peer,...peer,...other);
@@ -195,15 +206,20 @@ test('conflicting protocol fields and broken pairs cannot determine an edition',
   assert.equal(servers.servers.size,0);
 });
 
-test('a join link contacts only its listed address and requires a matching reply', async () => {
-  const {servers,sent,reply,messages} = fixture();
+test('a join link contacts only its own address and requires a matching reply', async () => {
+  const {servers,sent,reply,messages,transport} = fixture();
   let joined = 0;
   const join = () => ++joined;
-  for (const [invalid, reason] of [['192.0.2.1:28999',/port/],['192.0.2.101:28960',/not on the list/]]) {
-    await servers.refresh('/route',{address:invalid,join});
-    assert.match(messages.at(-1),reason);
+  const find = transport.findServer, words = [];
+  for (const result of ['port','address','network','silent','busy']) {
+    transport.findServer = async server => { assert.equal(server, '192.0.2.101:28960'); return {result}; };
+    await servers.refresh('/route',{address:'192.0.2.101:28960',join,failed:word => words.push(word)});
+    assert.match(messages.at(-1),/could not be reached/);
     assert.equal(sent.length,0);
   }
+  assert.deepEqual(words, ['port','address','network','silent','busy']);
+  transport.findServer = find;
+  transport.refreshServers = () => assert.fail('A link never reads the whole list.');
   await servers.refresh('/route',{address,join});
   assert.equal(sent.length,2);
   assert(sent.every(q => q.to.join() === peer.join()));
@@ -250,31 +266,114 @@ test('a join link stays in the checking state until relay selection completes', 
   } finally { view.stop(); }
 });
 
-test('Connect to Address shares an in-progress relay choice and waits for the listed server', async () => {
+test('Connect to Address shares an in-progress relay choice and asks only its own server', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
   const {servers,sent,reply} = fixture();
   const view = await browser(servers);
   view.page = 'servers';
   view.env.location = {search: ''};
   view.env.AbortController = AbortController;
+  view.env.setTimeout = setTimeout;
+  view.env.clearTimeout = clearTimeout;
   const relay = Promise.withResolvers();
   let attempts = 0;
   view.env.GameLaunch.siteRelay = () => { attempts++; return relay.promise; };
+  servers.transport.findServer = async server => {
+    assert.equal(server, 'play.example.com:28960');
+    return {result: 'answered', address: '198.51.100.7:28961', peer: Uint8Array.of(198,51,100,7,113,33)};
+  };
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const started = [];
+  view.launchGame = address => started.push(address);
   try {
     const refresh = view.refresh();
-    assert.equal(view.state.refreshing, true);
-    assert.equal(view.state.showFirst, false);
     view.openConnect();
-    view.setTarget(address);
+    view.setTarget('Play.Example.com');
     assert.equal(view.state.connect.check, 'checking');
-    assert.equal(attempts, 1);
+    assert.equal(view.connectLine().text, 'Asking play.example.com:28960…');
+    t.mock.timers.tick(599);
+    view.setTarget('Play.Example.com ');
+    t.mock.timers.tick(599);
+    await settle();
+    assert.equal(sent.length, 0);
+    t.mock.timers.tick(1);
     relay.resolve('/route');
     await refresh;
-    assert.equal(sent.length, 2);
-    reply(peer,sent[0].id,'\\protocol\\118\\hostname\\Farmhouse');
-    reply(peer,sent[1].id,'','statusResponse');
-    view.findAddress();
+    await settle();
+    assert.equal(attempts, 1);
+    // The list goes on beside the question, and the answer stays off it.
+    const own = sent.filter(query => query.to[0] === 198);
+    assert.equal(own.length, 2);
+    assert.equal(sent.length, 4);
+    reply(own[0].to, own[0].id, '\\protocol\\118\\hostname\\^1Farmhouse\\mapname\\mp_farmhouse\\gametype\\tdm\\clients\\3\\sv_maxclients\\12\\pswrd\\1');
+    reply(own[1].to, own[1].id, '\\shortversion\\1.3', 'statusResponse');
+    await settle();
     assert.equal(view.state.connect.check, 'ready');
+    assert.deepEqual({...view.connectLine()}, {tone: 'ok', help: 'play.example.com is 198.51.100.7:28961.',
+      text: 'Farmhouse answered · Beltot · 3 of 12 players · 0 ms · needs a password'});
+    assert.equal(servers.servers.has('198.51.100.7:28961'), false);
+    view.joinTarget();
+    assert.equal(servers.servers.get('198.51.100.7:28961').name, 'Farmhouse');
+    assert.deepEqual(started, ['198.51.100.7:28961']);
   } finally { view.stop(); }
+});
+
+test('Connect to Address says why it cannot join and never offers to', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {servers,sent} = fixture();
+  const view = await browser(servers);
+  view.env.location = {search: '?relay=/route'};
+  view.env.setTimeout = setTimeout;
+  view.env.clearTimeout = clearTimeout;
+  let result, asked = 0;
+  servers.transport.findServer = async () => { asked++; if (!result) throw Error('offline'); return {result}; };
+  view.openConnect();
+  for (const [word, expected, tone] of [
+    ['silent', /Nothing answered at 198\.51\.100\.7:28960/, 'warn'], ['network', /own network/, 'bad'], ['name', /198\.51\.100\.7\./, 'warn'],
+    ['port', /port 28960/, 'warn'], ['address', /public lists/, 'warn'], ['busy', /Too many/, 'warn'],
+    ['invalid', /host name or IP address/, 'bad'], [undefined, /relay didn’t answer/, 'warn'], ['something new', /Nothing answered/, 'warn'],
+  ]) {
+    result = word;
+    view.setTarget('198.51.100.7');
+    t.mock.timers.tick(600);
+    await new Promise(resolve => setImmediate(resolve));
+    const line = view.connectLine();
+    assert.match(line.text, expected);
+    assert.equal(line.tone, tone);
+    view.joinTarget();
+  }
+  // Text that is no address is never sent anywhere.
+  const before = asked;
+  for (const text of ['', 'a b', '198.51.100.7:0', '198.51.100.7;quit', 'https://example.com/']) {
+    view.setTarget(text);
+    t.mock.timers.tick(600);
+    assert.equal(view.connectLine()?.tone, text ? 'bad' : undefined);
+  }
+  // Closing the sheet takes the question back.
+  view.setTarget('198.51.100.7');
+  view.closeConnect();
+  t.mock.timers.tick(600);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(asked, before);
+  assert.equal(sent.length, 0);
+});
+
+test('Connect to Address reads what the desktop launchers read', async () => {
+  const {parseServer, joinLink} = await launcherLib('address.ts');
+  for (const [text, address, password = ''] of [
+    ['203.0.113.24', '203.0.113.24:28960'], [' Play.Example.com:28961 ', 'play.example.com:28961'],
+    ['cod2://203.0.113.24:28960', '203.0.113.24:28960'], ['COD2X://203.0.113.24/', '203.0.113.24:28960'],
+    ['cod2x://%2Bconnect+203.0.113.24:28961/', '203.0.113.24:28961'], ['cod2x://connect/203.0.113.24', '203.0.113.24:28960'],
+    ['cod2x://connect%20203.0.113.24%20password%20%22two%20words%22', '203.0.113.24:28960', 'two words'],
+    ['cod2x://%2Bpassword+abc+%2Bconnect+play.example.com/', 'play.example.com:28960', 'abc'], ['connect 203.0.113.24', '203.0.113.24:28960'],
+    ['https://play.example.com/index.html#join=203.0.113.24:28961&name=Pat', '203.0.113.24:28961'],
+  ]) assert.deepEqual({...parseServer(text)}, {address, password, link: /:\/\//.test(text)}, text);
+  for (const text of ['', 'cod2x://', '203.0.113.24:0', '203.0.113.24:65536', '203.0.113.24:x', '[::1]:28960', 'a_b.example', 'a b',
+    'cod2x://%2Bconnect+203.0.113.24+%2Bexec+x', 'cod2x://connect+203.0.113.24%3Bquit', 'cod2x://connect+203.0.113.24+connect+203.0.113.25',
+    'cod2x://%2Bset+name+x', 'https://example.com/', 'https://example.com/#join=203.0.113.24;quit', 'x'.repeat(300)])
+    assert.equal(parseServer(text), null, text);
+  assert.equal(joinLink('203.0.113.24'), 'cod2x://%2Bconnect+203.0.113.24:28960/');
+  assert.equal(parseServer(joinLink('203.0.113.24:28961')).address, '203.0.113.24:28961');
 });
 
 test('Jump back in ignores incomplete cached details without losing other recent servers', async () => {
@@ -619,40 +718,62 @@ test('refresh keeps old rows provisional until the directory and fresh replies a
   assert.equal(sent.length,8);
 });
 
-test('Find Server advances a cold directory entry and waits for its own reply', async () => {
-  const {servers,transport,sent,reply,run} = fixture(true);
-  const last = '192.0.2.3:28960', target = Uint8Array.of(192,0,2,3,113,32);
-  transport.refreshServers = async ready => {
-    transport.directoryReply = Uint8Array.of(...peer,...other,...target);
-    ready();
-  };
-  const refresh = servers.refresh('/route');
-  assert.equal(servers.checkAddress(last),'checking');
+test('saved servers on no list are asked through the relay and join the list with their own reply', async () => {
+  const {servers,transport,sent,reply,advance,messages} = fixture();
+  const saved = ['198.51.100.7:28960','198.51.100.8:28960','198.51.100.9:28960', address];
+  const asked = [], answers = new Map(saved.map(server => [server, Promise.withResolvers()]));
+  transport.findServer = server => { asked.push(server); return answers.get(server).promise; };
+  transport.refreshServers = async ready => { transport.directoryReply = peer; ready(); };
+  const refresh = servers.refresh('/route', null, [], [...saved, saved[0]]);
+  await new Promise(resolve => setImmediate(resolve));
+  // The listed one needs no question of its own.
+  assert.deepEqual(asked, saved.slice(0,3));
+  assert.deepEqual([...servers.unresolved.keys()], [address, ...saved.slice(0,3)]);
+  reply(peer,sent[0].id,'\\protocol\\118\\hostname\\Oak');
+  reply(peer,sent[1].id,'','statusResponse');
+  assert(!messages.at(-1)?.startsWith('Updated'));
+  advance(500);
+  const from = Uint8Array.of(198,51,100,7,113,32);
+  answers.get(saved[0]).resolve({result:'answered', address:saved[0], peer:from});
+  answers.get(saved[1]).resolve({result:'silent'});
+  answers.get(saved[2]).reject(Error('offline'));
   await refresh;
-  assert.deepEqual(sent[0].to,target);
-  assert.equal(servers.checkAddress(last),'checking');
-  assert.equal(servers.checkAddress('192.0.2.4:28960'),'missing');
-  reply(target,sent[0].id,'\\protocol\\118\\hostname\\Maple');
-  assert.equal(servers.checkAddress(last),'checking');
-  reply(target,sent[1].id,'\\shortversion\\1.4.6.8','statusResponse');
-  assert.equal(servers.checkAddress(last),'ready');
-  assert.equal(servers.servers.get(last).extended,true);
-  run(75);
-  run(75);
-  assert.deepEqual(sent.filter(q=>q.command==='getinfo').map(q=>q.to),[target,peer,other]);
+  assert.deepEqual(sent.slice(2).map(query => query.to), [from, from]);
+  assert.equal(known(servers, saved[1]), 'unavailable');
+  assert.equal(known(servers, saved[2]), 'missing');
+  reply(from,sent[2].id,'\\protocol\\118\\hostname\\Pine');
+  reply(from,sent[3].id,'','statusResponse');
+  assert.equal(servers.servers.get(saved[0]).name,'Pine');
+  assert.match(messages.at(-1), /^Updated/);
   servers.stop();
-  assert.equal(servers.checkAddress(last),'missing');
+});
 
+test('one server can be asked again beside the list, and silence takes nothing away', async () => {
+  const {servers,transport,sent,reply,advance} = fixture();
+  transport.refreshServers = async ready => { transport.directoryReply = peer; ready(); };
   await servers.refresh('/route');
-  assert.equal(servers.checkAddress(last),'checking');
-  run(75);
-  assert.deepEqual(sent.at(-1).to,target);
-  run(75);
-  run(3000);
-  run(3000);
-  assert.equal(servers.checkAddress(last),'unavailable');
-  assert.equal(sent.length,12);
+  reply(peer,sent[0].id,'\\protocol\\118\\hostname\\Oak\\clients\\1');
+  reply(peer,sent[1].id,'','statusResponse');
+  let answer = servers.ask('/route', address, true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(servers.servers.get(address).pending, false);
+  reply(peer,sent[2].id,'\\protocol\\118\\hostname\\Oak\\clients\\7');
+  reply(peer,sent[3].id,'','statusResponse');
+  assert.equal((await answer).server.players, 7);
+  assert.equal(servers.servers.get(address).players, 7);
+  // One lost pair is repeated within the deadline.
+  answer = servers.ask('/route', address, true);
+  await new Promise(resolve => setImmediate(resolve));
+  advance(1000);
+  assert.equal(sent.length, 8);
+  advance(2000);
+  assert.deepEqual({...await answer}, {result:'silent', address, server:null});
+  assert.equal(servers.servers.get(address).players, 7);
+  // Leaving the page answers whoever still waits.
+  answer = servers.ask('/route', address);
+  await new Promise(resolve => setImmediate(resolve));
   servers.stop();
+  assert.equal((await answer).result, 'silent');
 });
 
 test('protocol 118 alone leaves a first visit unresolved and cannot overwrite a confirmed Original server', async () => {
@@ -698,7 +819,7 @@ test('a live 118 refresh without a version can reuse only a recent CoD2x confirm
     if (change==='expired') advance(60001);
     await servers.refresh('/route');
     assert(servers.servers.get(address).pending);
-    assert.equal(servers.checkAddress(address),'checking');
+    assert.equal(known(servers,address),'checking');
     const fresh = info.replace('mp_brecourt','mp_autumn').replace('clients\\1','clients\\6')+'\\game\\league';
     if (change!=='no reply') reply(peer,sent.at(-1).id,change==='new name'?fresh.replace('Maple','Birch'):fresh);
     if (change==='explicit stock') reply(peer,sent.at(-1).id,'\\shortversion\\1.3','statusResponse');
@@ -707,7 +828,7 @@ test('a live 118 refresh without a version can reuse only a recent CoD2x confirm
     assert.equal(timers.size,0);
     if (change==='no reply') {
       assert(!row);
-      assert.equal(servers.checkAddress(address),'unavailable');
+      assert.equal(known(servers,address),'unavailable');
       continue;
     }
     assert.equal(row.extended,change==='none' ? true : change==='explicit stock' ? false : null,change);
@@ -716,7 +837,7 @@ test('a live 118 refresh without a version can reuse only a recent CoD2x confirm
     assert.equal(row.map,'mp_autumn');
     assert.equal(row.mod,'league');
     assert.equal(row.roster?.length??0,0);
-    assert.equal(servers.checkAddress(address),'ready');
+    assert.equal(known(servers,address),'ready');
     if (change==='none') {
       // A partial refresh cannot renew its own edition evidence.
       advance(57500);
@@ -750,10 +871,10 @@ test('a partial directory preview cannot demote a confirmed CoD2x row during ref
   assert.equal(preview.pending,true);
   assert.equal(preview.roster,null);
   reply(peer,sent[2].id,info);
-  assert.equal(servers.checkAddress(address),'checking');
+  assert.equal(known(servers,address),'checking');
   reply(peer,sent[3].id,status,'statusResponse');
   assert.equal(servers.servers.get(address).extended,true);
-  assert.equal(servers.checkAddress(address),'ready');
+  assert.equal(known(servers,address),'ready');
 
   await servers.refresh('/route');
   reply(peer,sent[4].id,info);
@@ -814,9 +935,9 @@ test('cold server details appear while the roster is pending without assuming th
   assert.equal(preview.map,'mp_brecourt');
   assert.equal(preview.roster,null);
   assert.equal(preview.checkingEdition,true);
-  assert.equal(servers.checkAddress(address),'checking');
+  assert.equal(known(servers,address),'checking');
   reply(peer,sent[1].id,'\\shortversion\\1.4.6.8\\fs_game\\league','statusResponse');
-  assert.equal(servers.checkAddress(address),'ready');
+  assert.equal(known(servers,address),'ready');
   assert.equal(servers.servers.get(address).extended,true);
   assert.equal(servers.servers.get(address).checkingEdition,false);
   assert.equal(servers.servers.get(address).mod,'league');
@@ -913,7 +1034,7 @@ test('a complete priority status finishes a saved row or invitation even if info
     assert.deepEqual(sent[1].to,other);
     advance(18);
     reply(other,sent[1].id,fullStatus.replace('120','118'),'statusResponse');
-    assert.equal(servers.checkAddress(target),'ready');
+    assert.equal(known(servers,target),'ready');
     const row = servers.servers.get(target);
     assert.equal(row.ping,18);
     assert(row.extended && row.locked && !row.pending);
@@ -963,7 +1084,7 @@ test('private slots, incomplete fields and broken rosters still need public info
     reply(other,sent[2].id,status,'statusResponse');
     advance(300);
     assert.deepEqual(sent.slice(2).map(q=>q.command),['getstatus','getinfo']);
-    assert.equal(servers.checkAddress('192.0.2.2:28960'),'checking');
+    assert.equal(known(servers,'192.0.2.2:28960'),'checking');
     reply(other,sent[3].id,'\\protocol\\118\\hostname\\Maple\\clients\\1\\sv_maxclients\\14');
     const row=servers.servers.get('192.0.2.2:28960');
     assert.equal(row.capacity,14);
@@ -1162,26 +1283,4 @@ test('a late reply leaves time for fallback and a version retry, and refresh res
   assert(sent.some(q=>q.id===next.id && q.command==='getinfo'));
   servers.stop();
   assert.equal(timers.size,0);
-});
-
-test('a link reaches a match that is kept off the list, once the relay knows it', async () => {
-  const link = '198.51.100.7:28961', bytes = [198,51,100,7,113,33];
-  for (const known of [true, false]) {
-    const {servers,transport,sent} = fixture(true);
-    const asked = [];
-    transport.checkJoin = async (...question) => {
-      asked.push(question);
-      if (!known) throw Error('not in reach, or no answer');
-    };
-    await servers.refresh('https://game.example/', {address:link, join(){}});
-    assert.deepEqual(asked, [[link]]);
-    assert.deepEqual(sent.map(query => [...query.to]), known ? [bytes, bytes] : []);
-    servers.stop();
-  }
-  // A listed server needs no second question, and a list refresh asks none.
-  const {servers,transport} = fixture(true);
-  transport.checkJoin = async () => assert.fail('asked');
-  await servers.refresh('https://game.example/', {address, join(){}});
-  await servers.refresh('https://game.example/');
-  servers.stop();
 });

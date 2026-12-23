@@ -37,13 +37,14 @@ function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, 
     unanswered = new Set();
     constructor(_transport, _extended, changed) { this.changed = changed; }
     stop(_message, keepRows) { if (!keepRows) this.servers.clear(); }
+    keep(server) { this.servers.set(server.address, server); }
     preferList(first) { priorities.push([...first].filter(Boolean)); }
     async refresh(relay, invite, first) {
       this.preferList(first);
       calls.push(relay);
       if (invite) reply = extended => {
         this.servers.set(invite.address, {address: invite.address, extended});
-        invite.join();
+        invite.join(invite.address);
       };
     }
   }
@@ -284,7 +285,8 @@ test('list, address and link joins keep CoD2x and ask before leaving Original', 
         } else {
           browser.list.servers.set(address, {address, extended});
           if (route === 'address') {
-            browser.state.connect = {open: true, target: address, check: 'ready'};
+            browser.state.connect = {open: true, target: address, check: 'ready', asked: address,
+              server: browser.list.servers.get(address)};
             browser.joinTarget();
           } else {
             browser.selected = address;

@@ -1,6 +1,7 @@
 /* The server list behind the Servers page and the join links: which list is shown, refresh and its relay, filters,
  * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
+import {canonicalAddress, defaultPort, parseServer} from './address.ts';
 import {pageEnv} from './env.ts';
 import {editionName, hasRoom, mapName, mapPlace, modeName, requirements, version} from './names.ts';
 import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
@@ -26,14 +27,27 @@ export interface Directory {
   servers: ReadonlyMap<string, ServerReply>;
   unresolved: ReadonlyMap<string, Extract<ServerRow, {unresolved: true; pending: true}>>;
   unanswered: ReadonlySet<string>;
-  lookup: Address;
   run: string | null;
   stop(message: string, keepRows?: boolean): void;
   prioritize(address: Address): void;
   preferList(addresses: Address[]): void;
-  refresh(relay: string, invite: {address: string; join(): void} | null, first: Address[]): Promise<void>;
-  checkAddress(address: string): ServerState['connect']['check'];
+  refresh(relay: string, invite: {address: string; join(address: string): void; failed(result: string): void} | null,
+    first: Address[], saved: string[]): Promise<void>;
+  /** Ask one server by address or host name. The list stays as it is, except for `keep`. */
+  ask(relay: string, server: string, keep?: boolean): Promise<Answer>;
+  /** Put a server that answered `ask` on the list. */
+  keep(server: ServerReply): void;
 }
+
+interface Answer {
+  /** `ready` with the server that answered, or the relay's word for why there is none. */
+  result: string;
+  address?: string;
+  server?: ServerReply | null;
+}
+
+/* The desktop waits as long after the last key before it asks. */
+const typingPause = 600;
 
 export class ServerBrowser {
   readonly env;
@@ -53,10 +67,12 @@ export class ServerBrowser {
   refreshId = 0;
   renderTimer: ReturnType<typeof setTimeout> | null = null;
   measuring: AbortController | null = null;
+  choosing: Promise<string | null> | null = null;
+  typing: ReturnType<typeof setTimeout> | null = null;
+  connectId = 0;
   listedRelay: string | null = null;
   selectedByPlayer = false;
   activeInvite: Invite | null = null;
-  pendingAddress: Address = null;
   visibleLimit = pageSize;
   waitingForSetup: Invite | null = null;
 
@@ -78,7 +94,6 @@ export class ServerBrowser {
       if (!this.renderTimer) this.renderTimer = env.setTimeout(() => {
         this.renderTimer = null;
         this.render(true);
-        if (this.pendingAddress) this.findAddress();
       }, 120);
       this.emit();
     });
@@ -378,7 +393,7 @@ export class ServerBrowser {
     this.waitingForSetup = null;
     this.visibleLimit = pageSize;
     this.measuring?.abort();
-    this.measuring = this.listedRelay = null;
+    this.measuring = this.choosing = this.listedRelay = null;
     this.list.stop(idleStatus, keepRows);
     if (this.renderTimer !== null) this.env.clearTimeout(this.renderTimer);
     this.renderTimer = null;
@@ -392,7 +407,7 @@ export class ServerBrowser {
   priorityAddresses() {
     const saved = this.page === 'favorites' ? this.favorites : this.page === 'recent' ? this.recent :
       [...this.recent, ...this.favorites];
-    return [this.pendingAddress, this.state.search.trim(), this.restoreSelection || this.selected, ...saved];
+    return [this.state.search.trim(), this.restoreSelection || this.selected, ...saved];
   }
 
   /* Follow the address bar: #home, #servers, #favorites, #recent and #join links. */
@@ -457,37 +472,54 @@ export class ServerBrowser {
     this.activeInvite = invite;
     if (!invite) this.restoreSelection = previous;
     const id = this.refreshId;
-    state.notice = '';
+    state.notice = state.linkProblem = '';
     state.status = 'Refreshing…';
     state.refreshing = true;
     if (invite) state.modes = [];
     this.render(true);
-    let relay = new URLSearchParams(env.location.search).get('relay');
-    try {
-      if (!relay) {
-        this.measuring = new env.AbortController();
-        relay = await env.GameLaunch.siteRelay(null, this.measuring.signal);
-        if (id !== this.refreshId) return;
-        this.measuring = null;
-        this.listedRelay = relay;
-      }
-      if (!relay) {
-        const directory = this.paired ? new URL('stock/game-data/', env.document.baseURI) : undefined;
-        relay = (await env.HostedAssets.manifest(directory))?.relay ?? null;
-      }
-    } catch { /* The same error as an absent operator configuration. */ }
+    const relay = this.fixedRelay() || await this.relay();
     if (id !== this.refreshId) return;
     if (relay) await this.list.refresh(relay, invite && {
       address: invite.address,
-      join: () => {
+      join: address => {
         if (id !== this.refreshId) return;
         if (this.setupOpen()) return this.waitForSetup(invite);
         const prefs = this.preferences();
-        this.start(invite.address, invite.name ? {...prefs, name: invite.name} : prefs);
+        this.start(address, invite.name ? {...prefs, name: invite.name} : prefs);
       },
-    }, invite ? [] : this.priorityAddresses());
+      failed: result => {
+        if (id !== this.refreshId) return;
+        this.state.linkProblem = result;
+        this.emit();
+      },
+    }, invite ? [] : this.priorityAddresses(), [...this.recent, ...this.favorites]);
     else this.list.stop('No relay configured. You can still launch the game from Home.');
   }
+
+  /* A local page can name its relay in the address. */
+  private fixedRelay() { return new URLSearchParams(this.env.location.search).get('relay'); }
+  /* The relay this page uses until the next refresh. A refresh and Connect to Address share one choice. */
+  relay() {
+    this.choosing ??= this.chooseRelay().then(relay => {
+      if (!relay) this.choosing = null;
+      return relay;
+    });
+    return this.choosing;
+  }
+  private async chooseRelay() {
+    const {env} = this;
+    const measuring = this.measuring = new env.AbortController();
+    try {
+      const relay = await env.GameLaunch.siteRelay(null, measuring.signal);
+      if (measuring.signal.aborted) return null;
+      this.measuring = null;
+      this.listedRelay = relay;
+      if (relay) return relay;
+      const directory = this.paired ? new URL('stock/game-data/', env.document.baseURI) : undefined;
+      return (await env.HostedAssets.manifest(directory))?.relay ?? null;
+    } catch { return null; /* The same error as an absent operator configuration. */ }
+  }
+
   // Keep the address and optional name only for an explicit retry. The
   // toolbar refresh and list changes still cancel the invitation.
   retry() { return this.refresh(this.activeInvite); }
@@ -514,18 +546,14 @@ export class ServerBrowser {
     this.navigate(true);
   }
 
-  /* Connect to an address: as the address is typed, ask whether a listed server answers at it; Join joins it. */
+  /* Connect to an address: once typing pauses, ask that one server. Join joins the one that answered. */
   openConnect() {
-    this.state.connect = {open: true, target: this.state.connect.target, check: ''};
+    this.state.connect = {...this.state.connect, open: true};
     this.checkTarget();
-  }
-  cancelLookup() {
-    this.pendingAddress = null;
-    this.list.lookup = null;
   }
   closeConnect() {
     if (!this.state.connect.open) return;
-    this.cancelLookup();
+    this.stopTyping();
     this.state.connect = {...this.state.connect, open: false};
     this.emit();
   }
@@ -533,63 +561,87 @@ export class ServerBrowser {
     this.state.connect = {...this.state.connect, target: value};
     this.checkTarget();
   }
-  /* An address and its port, such as 203.0.113.24:28960 or a host name with a port. */
-  static complete(address: string) { return /^[a-z0-9.-]+:\d{1,5}$/i.test(address); }
-  checkTarget() {
-    this.cancelLookup();
-    const address = this.state.connect.target.trim();
-    if (!ServerBrowser.complete(address)) {
-      this.state.connect = {...this.state.connect, check: ''};
-      return this.emit();
-    }
-    this.pendingAddress = address;
-    // Nothing was asked yet: typing an address to join is the request, so the list is refreshed with it first.
-    if (!this.list.run && !this.state.refreshing) {
-      this.state.connect = {...this.state.connect, check: 'checking'};
-      this.refresh();
-      return this.emit();
-    }
-    return this.findAddress();
+  private stopTyping() {
+    ++this.connectId;
+    if (this.typing !== null) this.env.clearTimeout(this.typing);
+    this.typing = null;
   }
-  findAddress() {
-    const {state, list} = this;
-    const address = this.pendingAddress;
-    if (!address || !state.connect.open || state.connect.target.trim() !== address) {
-      this.cancelLookup();
-      return this.emit();
+  checkTarget() {
+    this.stopTyping();
+    const {connect} = this.state;
+    const input = parseServer(connect.target);
+    const check = input ? 'checking' : connect.target.trim() ? 'invalid' : '';
+    this.state.connect = {...connect, check, asked: input?.address ?? '', server: null};
+    if (input) {
+      const id = this.connectId;
+      this.typing = this.env.setTimeout(() => {
+        this.typing = null;
+        this.askTarget(input.address, id);
+      }, typingPause);
     }
-    // Refresh can still be choosing a relay before the directory request.
-    const resolving = !list.run && state.refreshing;
-    const result = resolving && address ? 'checking' : list.checkAddress(address);
-    if (result !== 'checking') this.pendingAddress = null;
-    state.connect = {...state.connect, check: result};
-    return this.emit();
+    this.emit();
+  }
+  private async askTarget(address: string, id: number) {
+    const relay = this.fixedRelay() || await this.relay();
+    if (id !== this.connectId) return;
+    const {result, server} = relay ? await this.list.ask(relay, address) : {result: 'offline', server: null};
+    // A refresh that starts meanwhile ends the question without an answer.
+    if (id !== this.connectId) return;
+    this.state.connect = {...this.state.connect, check: connectChecks.has(result) ? result : 'silent', server: server ?? null};
+    this.emit();
   }
   /* What the sheet says under the address. */
-  connectLine() {
-    const {check, target} = this.state.connect;
-    const server = this.list.servers.get(target.trim());
+  connectLine(): {tone: 'ok' | 'none' | 'warn' | 'bad'; text: string; help?: string} | null {
+    const {check, target, asked, server} = this.state.connect;
+    if (check === 'checking') return {tone: 'none', text: `Asking ${asked}…`};
     if (check === 'ready' && server) {
-      const players = server.players ?? '–';
-      return {tone: 'ok', text: `${server.name.replace(/\^\d/g, '')} answered · ${mapPlace(server.map)} · ${players}/${server.capacity || '–'} · ${server.ping} ms`};
+      const players = `${server.players ?? '–'} of ${server.capacity || '–'} players`;
+      const parts = [`${server.name.replace(/\^\d/g, '')} answered`, mapPlace(server.map), players, `${server.ping} ms`];
+      if (server.locked) parts.push('needs a password');
+      const input = parseServer(target);
+      const named = canonicalAddress(asked) !== server.address;
+      return {tone: 'ok', text: parts.join(' · '),
+        help: input?.link ? `The link names ${server.address}.` :
+          named ? `${asked.replace(/:\d+$/, '')} is ${server.address}.` : undefined};
     }
-    if (check === 'checking') return {tone: 'none', text: 'Asking the server through the relay…'};
-    if (check === 'unavailable') return {tone: 'bad', text: 'This server didn’t answer through the relay.', help: 'It may be offline or full of traffic. Try again in a moment.'};
-    if (check === 'missing') return {tone: 'bad', text: 'No server on the public lists has this address.',
-      help: 'A browser can reach only listed servers. Check the address with whoever sent it, or join from the app.'};
-    return null;
+    if (check === 'invalid') return {tone: 'bad',
+      text: 'Use a host name or IP address, with an optional port from 1 to 65535. For example, 203.0.113.24:28960.'};
+    const problem = serverProblem(check, asked);
+    return problem && {tone: check === 'network' ? 'bad' : 'warn', ...problem};
   }
   /* Join in the sheet: the game opens and joins the server that answered. */
   joinTarget() {
-    const address = this.state.connect.target.trim();
-    if (this.state.connect.check !== 'ready') return;
+    const {check, server} = this.state.connect;
+    if (check !== 'ready' || !server) return;
     this.closeConnect();
-    this.start(address);
+    this.list.keep(server);
+    this.start(server.address);
   }
 
   pagehide() {
     this.page = null;
     this.stop();
+  }
+}
+
+const connectChecks = new Set(['ready', 'silent', 'network', 'name', 'port', 'address', 'invalid', 'busy', 'offline']);
+
+/** Why there is no server at an address, from the relay's word for it. A link and the sheet say the same. */
+export function serverProblem(result: string, address: string) {
+  switch (result) {
+    case 'silent': return {text: `Nothing answered at ${address}.`,
+      help: 'Check the address and port. A browser can join only a server that answers.'};
+    case 'network': return {text: 'This address is inside your own network.',
+      help: 'A web page reaches only servers on the internet. CoD2 Unbound for Mac and Windows can join this one.'};
+    case 'name': return {text: `No server is known as ${address.replace(/:\d+$/, '')}.`,
+      help: 'Check the name with whoever sent it.'};
+    case 'port': return {text: `The relay can’t reach port ${address.split(':').at(-1)} there.`,
+      help: `Check the port. Most servers use ${defaultPort}.`};
+    case 'address': return {text: 'No server on the public lists has this address.',
+      help: 'This site reaches only servers on the public lists. CoD2 Unbound for Mac and Windows can join any address.'};
+    case 'busy': return {text: 'Too many servers were asked in a short time.', help: 'Wait a minute, then try again.'};
+    case 'offline': return {text: 'The relay didn’t answer.', help: 'Check your connection, then try again.'};
+    default: return null;
   }
 }
 

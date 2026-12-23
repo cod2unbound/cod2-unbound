@@ -73,6 +73,8 @@ export interface ServerState {
   updated: number | null
   hidden: number
   badLink: boolean
+  /** The relay's word for why the server of a link can't be reached. Empty when it just didn't answer. */
+  linkProblem: string
   sort: { key: "ping" | "players" | "name"; reverse: boolean }
   invite: { address: string; name: string } | null
   waiting: string | null
@@ -80,7 +82,11 @@ export interface ServerState {
   connect: {
     open: boolean
     target: string
-    check: "" | "checking" | "ready" | "missing" | "unavailable"
+    /** What the sheet knows about the address: "checking", "ready" or the relay's word for why not. */
+    check: string
+    /** The address or name being asked, with its port. */
+    asked: string
+    server: ServerReply | null
   }
 }
 
@@ -113,10 +119,11 @@ export function initialServerState(): ServerState {
     updated: null,
     hidden: 0,
     badLink: false,
+    linkProblem: "",
     sort: { key: "ping", reverse: false },
     invite: null,
     waiting: null,
     switchJoin: null,
-    connect: { open: false, target: "", check: "" },
+    connect: { open: false, target: "", check: "", asked: "", server: null },
   }
 }

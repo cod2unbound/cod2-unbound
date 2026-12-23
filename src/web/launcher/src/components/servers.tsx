@@ -21,9 +21,10 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { capsuleInput, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
+import { defaultPort } from "@/lib/address"
 import { colourRuns, mapName, mapPlace, modeName, scene, serverLabel, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
-import type { ServerBrowser } from "@/lib/servers"
+import { serverProblem, type ServerBrowser } from "@/lib/servers"
 import { configReady } from "@/lib/profile-config"
 import type { LauncherSettings } from "@/lib/settings"
 import { useStore } from "@/lib/use-store"
@@ -81,6 +82,7 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
   // A join link checks only its own server: waiting for it, or it did not answer.
   const linkWait = !!invite && state.refreshing
   const linkFailed = !!invite && !state.refreshing && !state.rows.some(row => !row.unresolved && !row.pending)
+  const linkProblem = invite && serverProblem(state.linkProblem, invite.address)
   const link = linkWait || linkFailed
   const never = !link && state.showFirst && !state.refreshing && !state.rows.length && state.status !== "No relay configured. You can still launch the game from Home."
   const tab = state.page
@@ -208,7 +210,15 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
             <Empty title="Couldn’t join" className="pbs-27.5">
               <TriangleAlertIcon aria-hidden className="order-first size-10 text-tertiary" strokeWidth={1.3} />
               <p className="m-0 max-w-105 text-control text-muted-foreground">
-                <span className="font-mono text-address">{invite.address}</span> didn’t answer through the relay. The server may be offline, or the link may be out of date.
+                {linkProblem && state.linkProblem !== "silent" ? (
+                  <>
+                    {linkProblem.text} {linkProblem.help}
+                  </>
+                ) : (
+                  <>
+                    <span className="font-mono text-address">{invite.address}</span> didn’t answer through the relay. The server may be offline, or the link may be out of date.
+                  </>
+                )}
               </p>
               <div className="mbs-1.5 flex justify-center gap-2.5">
                 <Button size="md" onClick={() => browser.showAll()}>Show All Servers</Button>
@@ -583,7 +593,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
             <span className={sheetSymbol}><LinkIcon aria-hidden /></span>
             <div className="flex flex-col gap-1">
               <DialogTitle className={cn(dialogTitle, "text-subhead font-panel")}>Connect to an address</DialogTitle>
-              <DialogDescription className={dialogText}>For a server a friend sent you, or one you can’t find in the list.</DialogDescription>
+              <DialogDescription className={dialogText}>For a server that isn’t in the list, or one a friend sent you.</DialogDescription>
             </div>
           </div>
           <div className="flex flex-col gap-2">
@@ -592,22 +602,22 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
               autoFocus
               value={connect.target}
               onChange={event => browser.setTarget(event.target.value)}
-              placeholder="203.0.113.24:28960"
+              placeholder="Address, name or join link"
               aria-label="Server address"
               aria-invalid={bad || undefined}
               autoComplete="off"
               spellCheck={false}
             />
-            <span role="status" className={cn("flex items-start gap-1.5 ps-2 text-control font-semibold empty:hidden", line?.tone === "ok" ? "text-positive" : line?.tone === "bad" ? "text-negative" : "text-muted-foreground")}>
+            <span role="status" className={cn("flex items-start gap-1.5 ps-2 text-control font-semibold empty:hidden", line?.tone === "ok" ? "text-positive" : line?.tone === "bad" ? "text-negative" : line?.tone === "warn" ? "text-caution" : "text-muted-foreground")}>
               {line && (line.tone === "ok" ? <CheckCircle2Icon aria-hidden className="mbs-0.25 size-3.75 shrink-0" /> :
-                line.tone === "bad" ? <TriangleAlertIcon aria-hidden className="mbs-0.25 size-3.75 shrink-0" /> :
+                line.tone !== "none" ? <TriangleAlertIcon aria-hidden className="mbs-0.25 size-3.75 shrink-0" /> :
                   <RefreshCwIcon aria-hidden className="mbs-0.25 size-3.75 shrink-0" />)}
               {line?.text}
             </span>
             {line?.help && <span className="t-help ps-7.25">{line.help}</span>}
           </div>
           <DialogFooter className={dialogFooter}>
-            <span className="mr-auto text-xs text-tertiary">An IP address and its port.</span>
+            <span className="mr-auto text-xs text-tertiary">Without a port, {defaultPort} is used.</span>
             <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
             <Button type="submit" variant="prominent" size="md" className={sheetProminent} disabled={connect.check !== "ready"}>
               <PlayIcon aria-hidden fill="currentColor" className="size-3.25" />

@@ -48,7 +48,9 @@ separate local control endpoint.
 
 **Launch** opens the multiplayer menu. **Servers** → **Refresh Server List** checks
 addresses on the relay’s directory. Select a reply and click **Join** to
-start at that address. The launcher filters by the edition in this build.
+start at that address. **Connect to Address** takes an address, a host name or
+a join link and asks that one server. A refresh also asks favorites and recent
+servers that are on no list. The launcher filters by the edition in this build.
 Its favorites belong to this site and are separate from in-game Favorites.
 A server appears in Recent after an active remote match. Quit returns to Home.
 
@@ -115,7 +117,9 @@ before that frame runs. Only a separate server observing a joined client
 leave can confirm that the player slot was released.
 
 The addressed relay sends game packets only to an exact address and port
-in its directory. The fixed route uses the configured server. Each game
+in its directory, or with `--any-server` to
+[any public server that answered it](#let-players-join-any-public-server).
+The fixed route uses the configured server. Each game
 connection has a one-second budget of 400 outgoing packets and 256 KiB,
 including up to 32 connectionless packets for queries, joins and voice.
 The game payload limit is 2,048 bytes. The relay allows eight simultaneous
