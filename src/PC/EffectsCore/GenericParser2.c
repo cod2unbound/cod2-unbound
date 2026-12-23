@@ -115,7 +115,7 @@ static char *__attribute_regparm__(3) GetToken_impl(char **text, char allowLineB
                 pointer++;
                 if (ch == '"')
                     break;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (!ch) {
                     /* Keep the cursor on the allocated terminator at malformed EOF. */
                     pointer--;
@@ -149,7 +149,7 @@ static char *__attribute_regparm__(3) GetToken_impl(char **text, char allowLineB
                     length++;
                 }
                 ch = *pointer;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* FX text has exactly one trailing NUL, not a padded suffix. */
                 if (!ch)
                     break;
@@ -655,7 +655,7 @@ Bool GenericParser2_Parse(const GenericParser2 *_this, char **dataPtr, int clean
     GenericParser2 *gp = (GenericParser2 *)_this;
     TextPool *topPool;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((byte)cleanFirst) {
 #else
     if (cleanFirst) {

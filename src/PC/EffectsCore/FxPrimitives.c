@@ -1,13 +1,13 @@
 #include "common_types.h"
 #include "imports.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "PC/EffectsCore/fx_memory.h"
 #endif
 #include "bytematch.h"
 #include <math.h>
 
 /* Native members widen with pointers; preserve the original i386 expressions. */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define FX_CURVE_COPY(dst, src) (dst) = (src)
 #define FX_OFFSET(type, field, legacy) offsetof(type, field)
 #define FX_FLAG_OFFSET(n, legacy) (offsetof(Effect, mFlags) + (n))
@@ -130,7 +130,7 @@ void Particle_Die(const Particle *_this);
 void Tail_CalcNewEndpoint(const Tail *_this, const orientation_t *or_);
 void Cloud_FixupArchiveLoad(const Cloud *_this, const PrimitiveTemplate *primTemplate);
 void Tail_FixupArchiveLoad(const Tail *_this, const PrimitiveTemplate *primTemplate);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void Light_UpdateRGB(const Light *_this);
 #else
 void Light_UpdateRGB(const Light *_this, const Light *_this_1);
@@ -258,7 +258,7 @@ static inline __attribute__((always_inline)) void FxBoltFrame_ReleaseHelper(byte
         cur = *prevNext;
     }
     if (boltFrame)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(boltFrame);
 #else
         __ZdaPv(boltFrame);
@@ -283,7 +283,7 @@ void FxBoltFrame_Release(const FxBoltFrame *_this)
         cur = *prevNext;
     }
     if (boltFrame)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(boltFrame);
 #else
         __ZdaPv(boltFrame);
@@ -572,7 +572,7 @@ extern void AxisCopy(vec3_t *in, vec3_t *out);
 extern void FxHelper_AddFxToScene(const FxHelper *helper, GfxEntity *ent, const XModel *model);
 static void FX_AddFxToScene_impl(byte *effect, int reType)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     byte ent[sizeof(GfxEntity)] __attribute__((aligned(8)));
 #else
     byte ent[0x74];
@@ -692,7 +692,7 @@ Bool Effect_Update(const Effect *_this)
     return 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline int FxNative_LimitCullPlaneCount(int count)
 {
     /* Mac tests the sign after a wrapping 32-bit count - 5 subtraction. */
@@ -707,7 +707,7 @@ Bool Particle_Cull(const Particle *_this)
     int cullType = (helper->mCamera.numPlanes);
 
     if (*(byte *)(p + FX_FLAG_OFFSET(3, 0xab)) & 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cullType = FxNative_LimitCullPlaneCount(cullType);
 #else
         if (cullType >= 5)
@@ -723,7 +723,7 @@ Bool OrientedParticle_Cull(const OrientedParticle *_this)
     FxHelper *helper = *(FxHelper **)imp_theFxHelper;
     int cullType = (helper->mCamera.numPlanes);
     if ((*(byte *)&((OrientedParticle *)p)->_base[FX_FLAG_OFFSET(3, 171)]) & 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cullType = FxNative_LimitCullPlaneCount(cullType);
 #else
         if (cullType >= 5)
@@ -735,7 +735,7 @@ Bool OrientedParticle_Cull(const OrientedParticle *_this)
 
 Bool Cloud_Cull(const Cloud *_this)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     const Effect *effect = (const Effect *)_this;
     FxHelper *helper = *(FxHelper **)imp_theFxHelper;
     int planeCount = helper->mCamera.numPlanes;
@@ -773,7 +773,7 @@ Bool Line_Cull(const Line *_this)
     int cullType = (helper->mCamera.numPlanes);
     float radius;
     if ((*(byte *)&((Line *)p)->_base[FX_FLAG_OFFSET(3, 171)]) & 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cullType = FxNative_LimitCullPlaneCount(cullType);
 #else
         if (cullType >= 5)
@@ -791,7 +791,7 @@ Bool Tail_Cull(const Tail *_this)
     int cullType = (helper->mCamera.numPlanes);
     float radius;
     if (*(byte *)(p + FX_FLAG_OFFSET(3, 0xab)) & 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cullType = FxNative_LimitCullPlaneCount(cullType);
 #else
         if (cullType >= 5)
@@ -808,7 +808,7 @@ Bool Cylinder_Cull(const Cylinder *_this)
     FxHelper *helper = *(FxHelper **)imp_theFxHelper;
     int cullType = (helper->mCamera.numPlanes);
     if (*(byte *)(p + FX_FLAG_OFFSET(3, 0xab)) & 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cullType = FxNative_LimitCullPlaneCount(cullType);
 #else
         if (cullType >= 5)
@@ -816,7 +816,7 @@ Bool Cylinder_Cull(const Cylinder *_this)
 #endif
     }
     return (Bool)FxHelper_CullCylinder(helper, ((float *)((byte *)(p) + offsetof(Effect, mRefEnt.origin))), ((float *)((byte *)(p) + offsetof(Effect, mRefEnt.endpos))),
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                        (((Effect *)(p))->mRefEnt.radius[1]), (((Effect *)(p))->mRefEnt.radius[0]), cullType);
 #else
                                        (((Effect *)(p))->mRefEnt.radius[0]), (((Effect *)(p))->mRefEnt.radius[1]), cullType);
@@ -829,7 +829,7 @@ Bool Light_Cull(const Light *_this)
     FxHelper *helper = *(FxHelper **)imp_theFxHelper;
     int cullType = (helper->mCamera.numPlanes);
     if (*(byte *)(p + FX_FLAG_OFFSET(3, 0xab)) & 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cullType = FxNative_LimitCullPlaneCount(cullType);
 #else
         if (cullType >= 5)
@@ -872,7 +872,7 @@ float Particle_GetVisibility(const Particle *_this, const vec_t *start, const ve
 
     radiusSq = (((Effect *)(p))->mRefEnt.radius[0]);
     radiusSq *= radiusSq;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!(radiusSq > distSq))
 #else
     if (radiusSq <= distSq)
@@ -986,7 +986,7 @@ static int FxNative_FlashColorByte(int value)
 #endif
 static inline __attribute__((always_inline)) int FloatToByte(float f)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int value = FxNative_FloatToInt(f * 255.0f);
     int upper = (int)((unsigned int)value - 255u) < 0 ? value : 255;
     /* RGB applies its lower clamp even after the wrapped upper selection. */
@@ -1003,10 +1003,8 @@ static inline __attribute__((always_inline)) int FloatToByte(float f)
 
 static inline __attribute__((always_inline)) int FlashColorByte(float f)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     return FxNative_FlashColorByte(FxNative_FloatToInt(__builtin_rintf(f * 255.0f)));
-#elif defined(COD2_X64)
-    return FxNative_FlashColorByte(FxNative_FloatToInt(floorf(f * 255.0f + 0.5f)));
 #else
     int v = (int)floorf(f * 255.0f + 0.5f);
     if (v >= 255)
@@ -1068,7 +1066,7 @@ static void FxBoltFrame_Acquire_impl(byte *retPtr, byte *bolt)
         frame = (*(byte **)&((FxBoltFrame *)(frame))->next);
     }
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     byte *newFrame = (byte *)FX_MEMORY_ALLOC(FxBoltFrame, sizeof(FxBoltFrame));
 #else
     byte *newFrame = (byte *)__Znam(sizeof(FxBoltFrame));
@@ -1179,7 +1177,7 @@ void Tail_CalcNewEndpoint(const Tail *_this, const orientation_t *or_)
 
     float lenSq = dx * dx + dy * dy + dz * dz;
     float len = __builtin_sqrtf(lenSq);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!(len > 0.0f))
 #else
     if (len <= 0.0f)
@@ -1302,13 +1300,13 @@ static inline __attribute__((always_inline)) void EvalCurve3(byte *channelInst, 
     out[2] = KEY_V(k0, 2) + (KEY_V(k1, 2) - KEY_V(k0, 2)) * frac;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void Light_UpdateRGB(const Light *_this)
 #else
 void Light_UpdateRGB(const Light *_this, const Light *_this_1)
 #endif
 {
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     (void)_this_1;
 #endif
     byte *self = (byte *)_this;
@@ -1404,7 +1402,7 @@ static inline __attribute__((always_inline)) void ZN6EffectD0Ev_impl(void *_this
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -1441,7 +1439,7 @@ void Effect_SetBoltFrame(const Effect *_this, FxBoltFramePtr *boltFrame)
                 cur = *prevNext;
             }
             if (oldBf)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                 FX_MEMORY_FREE(oldBf);
 #else
                 __ZdaPv(oldBf);
@@ -1510,7 +1508,7 @@ Bool Flash_Update(const Flash *_this)
     if (0.0f > *(float *)(p + FX_OFFSET(Effect, normTime, 0x3c)))
         *(float *)(p + FX_OFFSET(Effect, normTime, 0x3c)) = 0.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Light_UpdateRGB((const Light *)_this);
 #else
     Light_UpdateRGB((const Light *)_this, (const Light *)_this);
@@ -1577,7 +1575,7 @@ void Particle_IntegrateVelocity2(const Particle *_this, float normDuration, vec_
         vz = IntegrateChannel(self, FX_OFFSET(Particle, velocity2ZChannelInstance, 0x21c), 0, 0, FX_OFFSET(Particle, velocity2ZChannelInstance, 0x21c) + FX_SCALE_OFFSET, normDuration, 0);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!(((Particle *)self)->base.mFlags & 0x400000)) {
 #else
     if (!(*(byte *)(self + FX_FLAG_OFFSET(2, 0xaa)) & 0x20)) {
@@ -1650,7 +1648,7 @@ static inline __attribute__((always_inline)) void ZN8ParticleD0Ev_impl(void *_th
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -1684,7 +1682,7 @@ static inline __attribute__((always_inline)) void ZN5LightD0Ev_impl(void *_this)
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -1760,7 +1758,7 @@ Bool Light_Update(const Light *_this)
     }
     (((Effect *)(self))->mRefEnt.radius[0]) = radius;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Light_UpdateRGB(_this);
 #else
     Light_UpdateRGB(_this, NULL);
@@ -1890,7 +1888,7 @@ void Particle_GetTotalVelocity(const Particle *_this, float normTime, vec_t *out
     Particle_CalcVelocity2Value(_this, normTime, velocity2Value, or_);
 
     int lifetime = (((Effect *)(self))->mTimeEnd) - (((Effect *)(self))->mTimeStart);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int duration = FxNative_FloatToInt((float)lifetime * normTime);
 #else
     int duration = (int)((float)lifetime * normTime);
@@ -1982,7 +1980,7 @@ void Emitter_UpdateEmitFx(const Emitter *_this, vec_t *bindVelocity, const orien
         float denominator = (speedSq + speedSq) * seconds;
         if (denominator != 0.0f) {
             float correction = (speedSq * secondsSq - stepSq) / denominator;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             float rounded = __builtin_rintf(correction * 1000.0f);
 #else
             float rounded = floorf(correction * 1000.0f + 0.5f);
@@ -2171,7 +2169,7 @@ void Particle_ApplyImpact(const Particle *_this, const orientation_t *or_, float
 {
     byte *self = (byte *)_this;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float speedSq = velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2];
     if ((traceNormal[2] > 0.0f && speedSq < 16.0f) || traceFraction == 0.0f) {
         ((Effect *)self)->mFlags = (((Effect *)self)->mFlags & ~0x820) | 0x1000000;
@@ -2330,7 +2328,7 @@ Bool Particle_UpdateOrigin(const Particle *_this, const orientation_t *or_)
 
 Bool Emitter_Update(const Emitter *_this)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     extern void AnglesToAxis(const vec_t *, vec3_t *);
     Emitter *emitter = (Emitter *)_this;
     Particle *particle = &emitter->base;
@@ -2496,7 +2494,7 @@ void Particle_UpdateAlpha(const Particle *_this)
     }
     alpha *= *(float *)(((char *)self + offsetof(Particle, alphaChannelInstance.curveIterator.master)) + FX_SCALE_OFFSET);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float clamped = alpha - 1.0f < 0.0f ? alpha : 1.0f;
     alpha = 0.0f - alpha < 0.0f ? clamped : 0.0f;
 #else
@@ -2538,7 +2536,7 @@ Bool Cylinder_Update(const Cylinder *_this)
     if (normTime > 1.0f)
         ((Effect *)self)->normTime = 1.0f;
     if (0.0f > ((Effect *)self)->normTime)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ((Effect *)self)->normTime = 0.0f;
 #else
         return 0;
@@ -2563,7 +2561,7 @@ Bool Cylinder_Update(const Cylinder *_this)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (boltFrame && !orient)
         return 0;
 
@@ -2724,7 +2722,7 @@ Bool Tail_Update(const Tail *_this)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (boltFrame && !orient)
         return 0;
     memcpy(((Tail *)self)->endpoint, ((Effect *)self)->origin, sizeof(vec3_t));
@@ -2753,7 +2751,7 @@ Bool Tail_Update(const Tail *_this)
 
     Tail_CalcNewEndpoint(_this, (const orientation_t *)orient);
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (orient)
         OrientationPosToWorldPos(orient, (vec_t *)&((Tail *)self)->base.base.mRefEnt.endpos[0], (vec_t *)&((Tail *)self)->base.base.mRefEnt.endpos[0]);
 #endif
@@ -2782,7 +2780,7 @@ Bool Tail_Update(const Tail *_this)
 extern void OrientationPosToWorldPos(const orientation_t *or_, const vec_t *pos, vec_t *out);
 Bool Line_Update(const Line *_this)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Particle *particle = (Particle *)_this;
     Effect *effect = &particle->base;
     if (!Effect_Update(effect))
@@ -2840,7 +2838,7 @@ Bool Line_Update(const Line *_this)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (boltFrame && !orient)
         return 0;
 #endif
@@ -2887,7 +2885,7 @@ Bool Line_Update(const Line *_this)
 
 Bool Cloud_Update(const Cloud *_this)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     extern void AngleAxisToQuat(float, const vec_t *, vec_t *);
     extern void QuatToAxis(const vec_t *, vec3_t *);
     Cloud *cloud = (Cloud *)_this;
@@ -2972,7 +2970,7 @@ Bool Cloud_Update(const Cloud *_this)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (boltFrame && !orient)
         return 0;
 #endif
@@ -2987,7 +2985,7 @@ Bool Cloud_Update(const Cloud *_this)
         (((Effect *)(self))->mRefEnt.origin[2]) = PART_ANCHOR_Z(self);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     extern void AngleAxisToQuat(float, const vec_t *, vec_t *);
     extern void QuatToAxis(const vec_t *, vec3_t *);
     Cloud *cloud = (Cloud *)self;
@@ -3025,7 +3023,7 @@ Bool Cloud_Update(const Cloud *_this)
 
     float height;
     if (*(byte *)(self + FX_FLAG_OFFSET(2, 0xaa)) & 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float bf = ((Cloud *)self)->randomLengthBlend;
 #else
         float bf = (*(float *)&((Cloud *)self)->useLengthFlag);
@@ -3153,7 +3151,7 @@ Bool OrientedParticle_Update(const OrientedParticle *_this)
     if (normTime > 1.0f)
         ((Effect *)self)->normTime = 1.0f;
     if (0.0f > ((Effect *)self)->normTime)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ((Effect *)self)->normTime = 0.0f;
 #else
         return 0;
@@ -3178,14 +3176,14 @@ Bool OrientedParticle_Update(const OrientedParticle *_this)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (boltFrame && !orient)
         return 0;
 #endif
     if (!Particle_UpdateOrigin((const Particle *)_this, (const orientation_t *)orient))
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     FxNative_UpdateParticleAppearance((Particle *)_this, 0);
     OrientedParticle *particle = (OrientedParticle *)self;
     Effect *effect = &particle->base.base;
@@ -3211,7 +3209,7 @@ Bool OrientedParticle_Update(const OrientedParticle *_this)
     }
 #endif
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     float radius;
     if ((*(short *)&((Effect *)self)->mFlags) < 0) {
         float bf = (((Particle *)(self))->blendWeight[2]);
@@ -3250,7 +3248,7 @@ Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud
 #endif
 {
 #if !COD2_RECONCILED
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac Cloud::Cloud() has only the implicit this argument. */
 #else
     (void)_this_1;
@@ -3269,7 +3267,7 @@ Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud
     if (normTime > 1.0f)
         ((Effect *)self)->normTime = 1.0f;
     if (0.0f > ((Effect *)self)->normTime)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ((Effect *)self)->normTime = 0.0f;
 #else
         return 0;
@@ -3297,7 +3295,7 @@ Bool Particle_Update(const Particle *_this, const Particle *_this_1, const Cloud
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (boltFrame && !orient)
         return 0;
 #endif
@@ -3648,7 +3646,7 @@ static inline __attribute__((always_inline)) void ZN8CylinderD0Ev_impl(void *_th
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -3699,7 +3697,7 @@ static inline __attribute__((always_inline)) void ZN16OrientedParticleD0Ev_impl(
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -3765,7 +3763,7 @@ static inline __attribute__((always_inline)) void ZN5CloudD0Ev_impl(void *_this)
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -3799,7 +3797,7 @@ static inline __attribute__((always_inline)) void ZN4LineD0Ev_impl(void *_this)
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -3833,7 +3831,7 @@ static inline __attribute__((always_inline)) void ZN4TailD0Ev_impl(void *_this)
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -3867,7 +3865,7 @@ static inline __attribute__((always_inline)) void ZN7EmitterD0Ev_impl(void *_thi
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -3898,7 +3896,7 @@ static inline __attribute__((always_inline)) void ZN5FlashD0Ev_impl(void *_this)
     *(void **)self = (byte *)__ZTV6Effect + (2 * (int)sizeof(void *));
     FxBoltFrame_ReleaseHelper((*(byte **)&((Effect *)(self))->mBolt.value));
     if (self)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(self);
 #else
         __ZdaPv(self);
@@ -4053,14 +4051,14 @@ void *__ZTV8Cylinder[14] = {
     (void *)&Cylinder_Draw,
     (void *)&Particle_GetVisibility,
     (void *)&Particle_AddVisibility,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     (void *)&Tail_CreateChannelInstances,
 #else
     (void *)&Particle_CreateChannelInstances,
 #endif
     (void *)&Cylinder_TypeID,
     (void *)&Cylinder_Archive,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     (void *)&Tail_FixupArchiveLoad
 #else
     (void *)&Particle_FixupArchiveLoad

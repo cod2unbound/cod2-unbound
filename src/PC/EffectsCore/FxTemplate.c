@@ -194,7 +194,7 @@ static int ParseFloatRange(const char *val, float *outMin, float *outMax)
 {
     float a, b;
     int n = sscanf(val, "%f %f", &a, &b);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (n <= 0)
 #else
     if (n == 0)
@@ -242,7 +242,7 @@ static inline __attribute__((always_inline)) void EnsureMinMax(float *a, float *
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) float AbsCeil(float val)
 {
     /* cvttss2si returns INT_MIN for unordered/out-of-range input; x86 negation
@@ -838,7 +838,7 @@ void PrimitiveTemplate_ParseChannelCurve(const PrimitiveTemplate *_this, GPValue
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void PrimitiveTemplate_CreateBackCompatibleRotationDeltaCurve(const PrimitiveTemplate *_this, float initialValue, float keyScale, float lifetime, int channelId, float graphScale)
 {
     float keys[40];
@@ -975,7 +975,7 @@ Bool PrimitiveTemplate_ParseRotationDelta(const PrimitiveTemplate *_this, const 
     float minVal, maxVal;
 
     int n = sscanf(val, "%f %f", &minVal, &maxVal);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (n <= 0)
 #else
     if (n == 0)

@@ -1,10 +1,10 @@
 #include "common_types.h"
 #include "imports.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "PC/EffectsCore/fx_memory.h"
 #endif
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include <assert.h>
 #include <stdint.h>
 #include <string.h>
@@ -137,7 +137,7 @@ void FxMem_Free(void *pointer)
 
 void FxMem_Init(void)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     memset(fxMemoryHeads, 0, sizeof(fxMemoryHeads));
     memset(fxMemoryBlocks, 0, sizeof(fxMemoryBlocks));
     for (unsigned int i = 0; i != FX_MEMORY_BLOCK_COUNT; ++i)

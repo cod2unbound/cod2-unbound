@@ -13,7 +13,7 @@ extern int CM_BoxTrace(trace_t *, const vec_t *, const vec_t *, const vec_t *, c
 #else
 extern void CM_BoxTrace(trace_t *results, const vec_t *start, const vec_t *end, const vec_t *mins, const vec_t *maxs, unsigned int model, int brushmask);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern GfxEntity * R_AddRefEntityToScene(const GfxEntity *, GfxModel, const struct centity_s *);
 #else
 extern GfxEntity *R_AddRefEntityToScene(GfxEntity *ent, const struct XModel *model, int unk);
@@ -74,7 +74,7 @@ void FxHelper_Init(const FxHelper *_this)
 void FxHelper_AdjustTime(const FxHelper *_this, int intime)
 {
     FxHelper *self = (FxHelper *)_this;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Byte 8 is current.enabled only in the i386 dvar_t; on LP64 it is flags. */
     if (fx_freeze->current.enabled) {
 #else
@@ -107,12 +107,12 @@ void FxHelper_AdjustTime(const FxHelper *_this, int intime)
 void FxHelper_WarpTime(const FxHelper *_this, int intime)
 {
     FxHelper *self = (FxHelper *)_this;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     char *frozenStruct = (char *)fx_freeze;
 #endif
     int frameTime;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (fx_freeze->current.enabled || self->time == 0) {
 #else
     if (frozenStruct[8] || self->time == 0) {
@@ -176,7 +176,7 @@ void FxHelper_Trace(const FxHelper *_this, trace_t *tr, vec_t *start, const vec_
 void FxHelper_AddFxToScene(const FxHelper *_this, GfxEntity *ent, const struct XModel *model)
 {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     R_AddRefEntityToScene(ent, (GfxModel){ .model = model }, NULL);
 #else
     R_AddRefEntityToScene(ent, model, 0);
@@ -264,14 +264,14 @@ Bool FxHelper_CullCylinder(const FxHelper *_this, const vec_t *worldPos0, const 
 
     for (i = 0; i < planeCount; i++) {
         float dot0 = worldPos0[0] * helper->mCamera.frustum[i][0] + worldPos0[1] * helper->mCamera.frustum[i][1] + worldPos0[2] * helper->mCamera.frustum[i][2] - helper->mCamera.frustum[i][3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac's jbe also enters this branch for an unordered comparison. */
         if (!(dot0 > negRadius0)) {
 #else
         if (dot0 <= negRadius0) {
 #endif
             float dot1 = worldPos1[0] * helper->mCamera.frustum[i][0] + worldPos1[1] * helper->mCamera.frustum[i][1] + worldPos1[2] * helper->mCamera.frustum[i][2] - helper->mCamera.frustum[i][3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!(dot1 > negRadius1)) {
 #else
             if (dot1 <= negRadius1) {
@@ -297,7 +297,7 @@ void FxHelper_CalcFrustumPlanes(const FxHelper *_this, refdef_t *refdef, float z
     s = sinf(fAngle);
     c = cosf(fAngle);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     self->mCamera.frustum[1][0] = c * refdef->viewaxis[1][0] + s * refdef->viewaxis[0][0];
     self->mCamera.frustum[1][1] = c * refdef->viewaxis[1][1] + s * refdef->viewaxis[0][1];
     self->mCamera.frustum[1][2] = c * refdef->viewaxis[1][2] + s * refdef->viewaxis[0][2];
@@ -320,7 +320,7 @@ void FxHelper_CalcFrustumPlanes(const FxHelper *_this, refdef_t *refdef, float z
     s = sinf(fAngle);
     c = cosf(fAngle);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     self->mCamera.frustum[3][0] = c * refdef->viewaxis[2][0] + s * refdef->viewaxis[0][0];
     self->mCamera.frustum[3][1] = c * refdef->viewaxis[2][1] + s * refdef->viewaxis[0][1];
     self->mCamera.frustum[3][2] = c * refdef->viewaxis[2][2] + s * refdef->viewaxis[0][2];
@@ -371,7 +371,7 @@ void FxHelper_AdjustCamera(const FxHelper *_this, refdef_t *refdef, float zfar)
         self->adsZoomFactor = 1.0f;
     } else {
         double tanRef = tan(40.0 * 0.017453292519943295);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         double tanCur = tan((double)(refdef->fov_x * 0.5f) * 0.017453292519943295);
 #else
         double tanCur = tan((double)refdef->fov_x * 0.5 * 0.017453292519943295);
@@ -384,11 +384,11 @@ void FxHelper_Archive(const FxHelper *_this, FxArchive *arch)
 {
     FxHelper *self = (FxHelper *)_this;
     int i;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     unsigned char *archFlags = (unsigned char *)arch;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (arch->isReading) {
 #else
     if (archFlags[4]) {
@@ -400,7 +400,7 @@ void FxHelper_Archive(const FxHelper *_this, FxArchive *arch)
         FxArchive_WriteData(arch, &i, 4);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (arch->isReading) {
 #else
     if (archFlags[4]) {
@@ -412,7 +412,7 @@ void FxHelper_Archive(const FxHelper *_this, FxArchive *arch)
         FxArchive_WriteData(arch, &i, 4);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (arch->isReading) {
 #else
     if (archFlags[4]) {
@@ -424,7 +424,7 @@ void FxHelper_Archive(const FxHelper *_this, FxArchive *arch)
         FxArchive_WriteData(arch, &i, 4);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (arch->isReading) {
 #else
     if (archFlags[4]) {
@@ -436,7 +436,7 @@ void FxHelper_Archive(const FxHelper *_this, FxArchive *arch)
         FxArchive_WriteData(arch, &i, 4);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (arch->isReading) {
 #else
     if (archFlags[4]) {
