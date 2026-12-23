@@ -10,8 +10,6 @@
 #include <stdarg.h>
 
 #if defined(COD2_CODX) && COD2_CODX
-/* CoD2x's obituary helpers live in units this test does not link. */
-int BG_GetNumWeapons(void) { return 0; }
 /* Obituary branches are outside this sound-output fixture. */
 int Cod2x_GameVersion(void) { abort(); }
 int Cod2x_TextEnabled(void) { abort(); }

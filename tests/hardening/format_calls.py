@@ -152,7 +152,7 @@ class FormatCalls(unittest.TestCase):
 
     def test_refused_map_is_not_freed_twice(self):
         self.assertEqual(source('qcommon/com_bsp_load_obj.c').count(
-            'Z_FreeInternal(comBspGlob);\n        comBspGlob = 0;'), 4)
+            'Z_FreeInternal(comBspGlob);\n        comBspGlob = 0;'), 5)
 
     def test_server_list_request_fits_its_buffer(self):
         code = source('client_mp/cl_main_pc_mp.c')

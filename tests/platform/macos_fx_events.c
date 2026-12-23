@@ -1,5 +1,6 @@
 /* Dispatch real CG events through native impact, weapon and configured FX data. */
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -65,7 +66,12 @@ unsigned int SL_GetString(const char *name, unsigned int user)
 void Scr_SetString(scr_string_t *string, unsigned int value) { assert(*string == 17 && value == 0); *string = 0; }
 WeaponDef *BG_GetWeaponDef(int weapon) { assert(weapon == 2); static WeaponDef definition; return &definition; }
 
+/* No recording jumps here, and every number in these events exists. */
+demoSeekStage_t cl_demoSeekStage;
+int BG_GetNumWeapons(void) { return 2; }
+
 /* Any unrelated event boundary reached by these cases is a test failure. */
+void CG_WrongServerNumber(const char *what, int number) { (void)what; (void)number; abort(); }
 int BG_WeaponIsClipOnly(int weapon) { (void)weapon; abort(); }
 int CG_PlayEntitySoundAlias(int entity, snd_alias_list_t *sound) { (void)entity; (void)sound; abort(); }
 int CG_PlaySoundAliasByName(int entity, const vec_t *origin, const char *name)

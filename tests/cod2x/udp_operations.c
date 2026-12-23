@@ -116,6 +116,8 @@ int NetHardening_SVC_RateLimit(int time) { (void)time; ++hardeningCalls; return 
 /* The CoD2x release this build runs as. */
 int Cod2x_HostRevision(void) { return COD2X_REVISION; }
 #endif
+/* What it holds is checked by the server_twice hardening test. */
+const char *NetHardening_RunValue(void) { return "0123456789abcdef"; }
 /* The production password and acknowledgement checks, by their contract. */
 int NetHardening_PasswordMatches(const char *given, const char *expected)
 { return expected && expected[0] && given && !strcmp(given, expected); }

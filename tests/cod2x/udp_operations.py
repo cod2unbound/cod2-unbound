@@ -89,6 +89,9 @@ for target in ('cod2_macos', 'cod2_macos_ded'):
         for header in ('cod2x_udp_operations.h', 'cod2x_udp_operations_impl.h'):
             (out / header).write_bytes(source('src/PC/server_mp/' + header))
         prefix = '#include "cod2x_udp_operations_impl.h"\n'
+    limit = re.search(r'^enum \{ SV_MAX_CHALLENGE[^\n]*', main, re.M)
+    if limit:
+        prefix += limit[0] + '\n'
     (out / 'udp_source.h').write_text(prefix + function(init, 'SV_Init') +
         ''.join(function(main, name) for name in ('SVC_Status', 'SVC_Info', 'SV_ConnectionlessPacket',
                                                   'SV_PacketEvent', 'SV_RunFrame')) +
