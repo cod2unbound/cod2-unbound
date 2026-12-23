@@ -762,7 +762,7 @@
       if (!hosted) throw Error('The server could not be read. Start it again in Servers › Hosting.');
       if (!await hosted.claim()) throw Error('“' + hosted.server.name + '” already runs in another tab of this browser.');
       hosted.mount(FS);
-      GAME_ARGS.push(...hosted.args);
+      hosted.into(GAME_ARGS);
       globalThis.cod2HostedServer = hosted;
     }
 
@@ -1019,6 +1019,7 @@
         edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
         // export-end
         link:serverLink, notice:reloaded ? 'reloaded' : '', start:savedServer ? {listed:!!savedServer.server.listed} : null,
+        names:savedServer?.server.names,
         changed({phase}) {
           if (!leavingPage) {
             try { phase === 'open' ? sessionStorage.setItem(note, '1') : sessionStorage.removeItem(note); }
@@ -1169,11 +1170,14 @@
       globalThis.cod2HostedServer?.save();
       stopBackgroundClock();
       transport.suspended = true;
-      if (disconnectPending) return;
-      if (!failed && connectionState >= 3 && transport.connected)
+      if (disconnectPending) { /* Its last packets are on their way. */ }
+      else if (!failed && connectionState >= 3 && transport.connected)
         requestDisconnect(true);
       else
         transport.close();
+      // Chrome can keep a page that was left, with its socket still open. The
+      // players would stay in a match that stands still.
+      if (localServerRunning) gameHost?.disconnected();
     });
     transport.onDisconnect = () => {
       voiceInput.reset();

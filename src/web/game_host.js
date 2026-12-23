@@ -9,8 +9,9 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   static editions = ['stock'];
   static poll = 3000;
 
-  // `start` opens the first server by itself: the player asked for that in the launcher.
-  constructor({transport, command, kickPlayer, link, changed, edition = 'stock', notice = '', start = null}) {
+  // `start` opens the first server by itself: the player asked for that in the launcher. `names` are those that its
+  // own maps and mod give, by their keys.
+  constructor({transport, command, kickPlayer, link, changed, edition = 'stock', notice = '', start = null, names = {}}) {
     this.transport = transport;
     this.command = command;
     this.kickPlayer = kickPlayer;
@@ -19,7 +20,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     this.edition = edition;
     this.start = start;
     this.run = 0;
-    this.state = {...this.empty(), phase:'none', listing:false, available:false, notice};
+    this.state = {...this.empty(), phase:'none', listing:false, available:false, notice, names};
   }
 
   set(patch) {
@@ -181,8 +182,8 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 /* A server that the player saved in the launcher and started here: its files and its settings for the game, its log,
  * and a word for the launcher when it ends without being stopped. */
 globalThis.CoD2HostedServer ??= class CoD2HostedServer {
-  // The game reads it as its third place for files (fs_cdpath), apart from its own folder and the player's. A site
-  // that brings its own game files has them in /hosted.
+  // The game's own files stand behind it, as they do for a server of the desktop, so that a server's archive can
+  // replace one of the game's. A site that brings its own game files has them in /hosted.
   static folder = '/server';
   static config = 'unbound_server.cfg';
   static lines = 2000;
@@ -194,7 +195,8 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     try { server = JSON.parse(text); } catch { return null; }
     const folder = name => /^[A-Za-z0-9_-]{1,32}$/.test(name);
     const good = server && /^[\w-]{1,64}$/.test(server.id) && typeof server.name === 'string' && typeof server.config === 'string' &&
-      (server.mod === '' || folder(server.mod)) && Array.isArray(server.secrets) && server.files &&
+      (server.mod === '' || folder(server.mod)) && Array.isArray(server.secrets) && server.names && server.files &&
+      Object.values(server.names).every(name => typeof name === 'string') &&
       Object.entries(server.files).every(([path, stored]) => {
         const [top, ...rest] = path.split('/');
         return folder(top) && rest.length && rest.every(part => part && part !== '.' && part !== '..') && /^[0-9a-f-]{36}$/.test(stored);
@@ -241,9 +243,11 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
       return code < 256 ? code : 63;
     }));
   }
-  get args() {
-    const {folder, config} = CoD2HostedServer;
-    return ['+set', 'fs_cdpath', folder, ...(this.server.mod ? ['+set', 'fs_game', this.server.mod] : []), '+exec', config];
+  // `args` name the game's folder. It moves to the last place (fs_cdpath), and the server's takes its own.
+  into(args) {
+    const {folder, config} = CoD2HostedServer, base = args.indexOf('fs_basepath') + 1;
+    args.push('+set', 'fs_cdpath', args[base], ...(this.server.mod ? ['+set', 'fs_game', this.server.mod] : []), '+exec', config);
+    args[base] = folder;
   }
 
   note(value) {

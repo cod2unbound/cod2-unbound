@@ -137,20 +137,22 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
             </Popover.Trigger>
             <Popover.Portal>
               <Popover.Positioner className="isolate z-50" side="left" sideOffset={10} collisionPadding={16}>
-                <Popover.Popup className="glass bg-glass-solid flex max-h-(--available-height) w-123 max-w-(--available-width) flex-col gap-3 overflow-y-auto rounded-panel p-3.5 text-foreground outline-none">
+                <Popover.Popup className="glass bg-glass-solid flex max-h-(--available-height) w-123 max-w-(--available-width) flex-col gap-3 rounded-panel p-3.5 text-foreground outline-none">
                   <div className="flex items-baseline justify-between px-1 pbs-0.5">
                     <Popover.Title className="t-panel m-0">Add a map</Popover.Title>
                     <span role="status" className="t-help tabular-nums">
                       {left.length + leftCustom.length ? `${left.length + leftCustom.length} not in the rotation` : "Every map is in the rotation"}
                     </span>
                   </div>
-                  {left.length > 0 && <Picks maps={left.map(map => ({ map, second: region(map) }))} title={title} add={map => hosting.addMap(map)} />}
-                  {leftCustom.length > 0 && (
-                    <>
-                      <h3 className="t-label m-0 px-1 pbs-0.5">From this server’s custom files</h3>
-                      <Picks maps={leftCustom.map(({ map, file }) => ({ map, second: file }))} title={title} add={map => hosting.addMap(map)} custom />
-                    </>
-                  )}
+                  <div className="-mx-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-1">
+                    {left.length > 0 && <Picks maps={left.map(map => ({ map, second: region(map) }))} title={title} add={map => hosting.addMap(map)} />}
+                    {leftCustom.length > 0 && (
+                      <>
+                        <h3 className="t-label m-0 px-1 pbs-0.5">From this server’s custom files</h3>
+                        <Picks maps={leftCustom.map(({ map, file }) => ({ map, second: file }))} title={title} add={map => hosting.addMap(map)} custom />
+                      </>
+                    )}
+                  </div>
                   <div className="flex items-center justify-between px-1">
                     <span className="t-help">Click a map to add it to the end of the rotation.</span>
                     <Popover.Close render={<Button />}>Done</Popover.Close>

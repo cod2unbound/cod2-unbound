@@ -3,7 +3,7 @@
  * can edit different servers. Nothing is contacted before a server starts, but for zPAM's list of releases once a
  * server has its rules. */
 import type {GameEdition} from '../core/game-settings.ts';
-import {activeMod, hostedFileId, missingModMessage, serverGameTypes} from '../core/hosted-content.ts';
+import {activeMod, customMaps, hostedFileId, hostedMapName, missingModMessage, serverGameTypes} from '../core/hosted-content.ts';
 import type {HostedContent, HostedFile} from '../core/hosted-content.ts';
 import {gameTypes, matchModes, newHostedServer, randomPassword} from '../core/hosted-server.ts';
 import type {HostedServer} from '../core/hosted-server.ts';
@@ -54,6 +54,8 @@ export interface HostedStart {
   listed: boolean;
   /** Every file by its path in a game folder, with its name in this browser's storage. */
   files: StoredFiles;
+  /** What its own maps and its game type are called, by their lower-case keys. */
+  names: Record<string, string>;
   /** Words that the server's log must never show. */
   secrets: string[];
 }
@@ -668,6 +670,10 @@ export class Hosting {
       // This page alone controls the server, so nobody needs its admin password.
       config: serverConfig({...server, adminPassword: ''}, {template: zpam?.template ?? null, content}),
       files: Object.fromEntries([...Object.entries(zpam?.stored ?? {}).filter(([path]) => !names.has(path.toLowerCase())), ...own]),
+      names: Object.fromEntries([
+        ...customMaps(server, content).map(({map}) => [map.toLowerCase(), hostedMapName(content, map)]),
+        ...serverGameTypes(server, content).map(({id, title}) => [id.toLowerCase(), title]),
+      ]),
       secrets: [server.joinPassword].filter(Boolean),
     };
   }

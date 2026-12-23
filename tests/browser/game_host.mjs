@@ -522,7 +522,7 @@ const Hosted = (over = {}) => {
   const store = map => ({getItem:key => map.get(key) ?? null, setItem:(key, value) => map.set(key, value), removeItem:key => map.delete(key)});
   const kind = runInNewContext(source + '\nCoD2HostedServer', {Uint8Array, setTimeout:() => 1, clearTimeout() {}, sessionStorage:store(notes), localStorage:store(shared),
     navigator:{locks:{request:async (name, options, task) => { locks.push([name, options.ifAvailable]); return task(over.taken ? null : {}); }}}});
-  const saved = {id:'a1', name:'LAN night', config:'set sv_hostname "J\u00f6rg \u2019"\n', mod:'league', listed:false, secrets:['mapletree7'],
+  const saved = {id:'a1', name:'LAN night', config:'set sv_hostname "J\u00f6rg \u2019"\n', mod:'league', listed:false, secrets:['mapletree7'], names:{prf:'Proof Deathmatch'},
     files:{'main/old_mill.iwd':'0'.repeat(36), 'league/sub/z.iwd':'1'.repeat(36)}, ...over.saved};
   const server = kind.read(over.text ?? JSON.stringify(saved), {scope:'app:', storage:{directory:'hosting', saveLog:async (...log) => logs.push(log)}});
   return {kind, server, notes, shared, logs, locks};
@@ -536,14 +536,19 @@ test('a saved server gets its own folder in the game, its settings only in memor
   assert.equal(written.length, 1);
   assert.equal(written[0][0], '/server/main/unbound_server.cfg');
   assert.equal(Buffer.from(written[0][1]).toString('latin1'), 'set sv_hostname "J\u00f6rg ?"\n');
-  assert.deepEqual([...server.args], ['+set', 'fs_cdpath', '/server', '+set', 'fs_game', 'league', '+exec', 'unbound_server.cfg']);
-  assert(!Hosted({saved:{mod:''}}).server.args.includes('fs_game'));
+  // The game takes a file from the last of its folders that has it: fs_cdpath, fs_basepath, fs_homepath.
+  const args = ['+set', 'fs_basepath', '/install', '+set', 'fs_homepath', '/opfs/home'], plain = [...args];
+  server.into(args);
+  assert.deepEqual(args, ['+set', 'fs_basepath', '/server', '+set', 'fs_homepath', '/opfs/home',
+    '+set', 'fs_cdpath', '/install', '+set', 'fs_game', 'league', '+exec', 'unbound_server.cfg']);
+  Hosted({saved:{mod:''}}).server.into(plain);
+  assert(!plain.includes('fs_game'));
 });
 
 test('nothing that could leave its folder or start a command is read as a saved server', () => {
   const stored = '0'.repeat(36);
   for (const saved of [{mod:'a b'}, {mod:'a" +quit'}, {mod:'..'}, {id:'a/b'}, {files:{'../x.iwd':stored}}, {files:{'main/../../x':stored}},
-    {files:{'main//x':stored}}, {files:{main:stored}}, {files:{'main/x.iwd':'../../home/x'}}, {secrets:'x'}, {config:1}])
+    {files:{'main//x':stored}}, {files:{main:stored}}, {files:{'main/x.iwd':'../../home/x'}}, {secrets:'x'}, {names:null}, {names:{prf:1}}, {config:1}])
     assert.equal(Hosted({saved}).server, null, JSON.stringify(saved));
   for (const text of ['', 'null', '{}', '[]']) assert.equal(Hosted({text}).server, null);
 });

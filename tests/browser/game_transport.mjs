@@ -436,6 +436,7 @@ function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
   const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: frameMeter()'));
   const client = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const Module = runInNewContext(handlers + `
+    gameHost = openMatch;
     const Module = {
       _cod2_web_connection_event(n) { requests.push(n); },
       _cod2_web_stop_host(id) { stopped.push(id); },
@@ -448,7 +449,7 @@ function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
     document:{hidden, getElementById(id) { assert.equal(id,'hostError'); return notice; }},
     location:new URL('http://127.0.0.1/'), URL, hostedHostRelay:'ws://127.0.0.1/host', crypto:{randomUUID},
     Worker:class { postMessage() {} terminate() {} },
-    transport, WebSocket:{OPEN:1}, requests, frames, stopped, failed:false,
+    transport, WebSocket:{OPEN:1}, requests, frames, stopped, failed:false, openMatch:undefined,
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}, gameLaunch:null,
     setTimeout:schedule, clearTimeout, ...overrides
   });
@@ -614,6 +615,18 @@ test('a lost hosting relay leaves local play active and cannot close the next ma
   assert.deepEqual(requests, []);
   await Module.localServerState(false);
   assert.deepEqual(stopped, [first, second]);
+});
+
+test('a page that is left takes its match from the relay at once, before the browser can keep it', async () => {
+  let closed = 0;
+  const {events, Module, requests} = lifecycle(false, setTimeout, {hostedHostRelay:null, openMatch:{serverRunning() {}, disconnected() { ++closed; }}});
+  await Module.localServerState(true);
+  Module.clientState(8);
+  events.pagehide({persisted:true});
+  assert.deepEqual([closed, requests], [1, []]);
+  const guest = lifecycle(false, setTimeout, {openMatch:{disconnected() { ++closed; }}});
+  guest.events.pagehide();
+  assert.equal(closed, 1, 'a page without a server has none to close');
 });
 
 test('a cached page arms the relay deadline once and keeps the host through the disconnect frame', () => {

@@ -35,6 +35,8 @@ export type HostState = {
   startFailed?: boolean
   wanted?: boolean
   notice: "" | "stopped" | "lost" | "unlisted" | "reloaded"
+  /** What the server's own maps and game types are called, by their lower-case keys. */
+  names: Record<string, string>
   /** Why the server this player was on is gone. */
   ended: { why: keyof typeof endings; link: string } | null
 }
@@ -274,7 +276,7 @@ function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean, 
 
 function Manage({ state, actions, onStop }: { state: HostState; actions: HostActions; onStop: () => void }) {
   const status = state.status
-  const match = status && [mapName(status.map), modeName(status.mode), `${state.players.length} of ${status.limit} players`].join(" · ") + "."
+  const match = status && [state.names[status.map.toLowerCase()] ?? mapName(status.map), state.names[status.mode.toLowerCase()] ?? modeName(status.mode), `${state.players.length} of ${status.limit} players`].join(" · ") + "."
   const reach = state.listed ? "In the public server list within a few minutes."
     : state.notice === "unlisted" ? "The public server list isn’t available right now, so only people with the address find it."
       : "Not in the public server list. Anyone who has the address can try to join."
