@@ -89,8 +89,6 @@ import SwiftUI
         return failures == 0
     }
 
-    /// Settings › Game Data stands open while the game downloads: its list is read again when the game
-    /// ends and when the launcher comes to the front.
     /// After a recording that was watched from Library the launcher goes back there, and nowhere else.
     @MainActor private static func wayBackToRecording() throws -> Bool {
         let model = LauncherModel(), files = FileManager.default
@@ -137,6 +135,8 @@ import SwiftUI
         return failures == 0
     }
 
+    /// Settings › Game Data stands open while the game downloads: its list is read again when the game
+    /// ends and when the launcher comes to the front.
     @MainActor private static func serverDownloads() async throws -> Bool {
         let model = LauncherModel(), window = NSWindow(contentRect: .init(x: 0, y: 0, width: 700, height: 700), styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
