@@ -106,6 +106,153 @@ class ProxyRelay(LoopbackRelay):
                                     protocols=['cod2.route.v1'],
                                     headers=[('X-Real-IP', address) for address in addresses])
 
+    async def availability(self, address, forward, expected):
+        self.args.browser_matches = address
+        self.args.forward_authorization = forward
+        await self.start_proxy()
+        headers = {'X-Real-IP': '192.0.2.1'}
+        async with self.http.head('http://localhost/match', headers=headers) as reply:
+            self.assertEqual(reply.status, expected)
+            self.assertEqual(reply.headers.get('X-CoD2-Matches'), '1' if expected == 204 else None)
+            self.assertEqual(await reply.read(), b'')
+        if address:
+            async with self.http.head('http://localhost/match',
+                                      headers={**headers, 'Origin': 'https://other.invalid'}) as reply:
+                self.assertEqual(reply.status, 403)
+
+    async def test_hosting_available_without_opening_a_room(self):
+        await self.availability('198.51.100.1', True, 204)
+
+    async def test_discovery_only_is_not_advertised_as_playable(self):
+        await self.availability('198.51.100.1', False, 404)
+
+    async def test_normal_directory_does_not_offer_rooms(self):
+        await self.availability(None, True, 404)
+
+    def match_socket(self, path, *, origin=None, protocol=None):
+        protocol = protocol or ('cod2.host.v1' if path == 'match' else 'cod2.route.v1')
+        return self.http.ws_connect('http://localhost/' + path, origin=origin or self.origin,
+                                    protocols=[protocol], headers={'X-Real-IP': '192.0.2.1'})
+
+    async def open_match(self, stack):
+        host = await stack.enter_async_context(self.match_socket('match'))
+        invitation = await asyncio.wait_for(host.receive_str(), 2)
+        self.assertRegex(invitation, r'^[0-9a-f]{32}$')
+        return host, invitation
+
+    async def join_match(self, stack, invitation):
+        guest = await stack.enter_async_context(self.match_socket('join'))
+        await guest.send_str(invitation)
+        return guest
+
+    async def test_host_authorization_keeps_the_normal_service_separate_from_guests(self):
+        self.args.browser_matches = '198.51.100.1'
+        self.args.forward_authorization = True
+        server = socket.inet_aton(self.args.browser_matches) + struct.pack('!H', 28960)
+        service = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
+        query = relay.OOB + b'getchallenge'
+        request = relay.OOB + b'getIpAuthorize -123 198.51.100.1 "" 0'
+        reply = relay.OOB + b'ipAuthorize -123 error test-only'
+        loop = asyncio.get_running_loop()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+            receiver.setblocking(False)
+            receiver.bind((LOCAL, 0))
+            with patch.object(relay, 'HOST_AUTHORITY', receiver.getsockname()):
+                await self.start_proxy()
+                async with AsyncExitStack() as stack:
+                    host, invitation = await self.open_match(stack)
+                    guest = await self.join_match(stack, invitation)
+                    self.assertEqual(await guest.receive_str(timeout=2), '198.51.100.1:28960')
+                    await guest.send_bytes(server + query)
+                    frame = await host.receive_bytes(timeout=2)
+                    self.assertEqual(frame[6:], query)
+                    await host.send_bytes(service + relay.OOB + b'getinfo test')
+                    await host.send_bytes(service + request.replace(b'100.1', b'100.2'))
+                    await host.send_bytes(service + request)
+                    packet, source = await asyncio.wait_for(loop.sock_recvfrom(receiver, 512), 2)
+                    self.assertEqual(packet, request)
+                    await loop.sock_sendto(receiver, relay.OOB + b'not a service reply', source)
+                    await loop.sock_sendto(receiver, reply, source)
+                    self.assertEqual(await host.receive_bytes(timeout=2), service + reply)
+                    await host.send_bytes(frame[:6] + b'still open')
+                    self.assertEqual(await guest.receive_bytes(timeout=2), server + b'still open')
+
+    async def test_discovery_only_room_does_not_begin_admission(self):
+        self.args.browser_matches = '198.51.100.1'
+        await self.start_proxy()
+        server = socket.inet_aton(self.args.browser_matches) + struct.pack('!H', 28960)
+        async with AsyncExitStack() as stack:
+            host, invitation = await self.open_match(stack)
+            guest = await self.join_match(stack, invitation)
+            await guest.receive_str(timeout=2)
+            for cmd in (b'getchallenge', b'connect test-only', b'getinfo check'):
+                await guest.send_bytes(server + relay.OOB + cmd)
+            self.assertEqual((await host.receive_bytes(timeout=2))[6:], relay.OOB + b'getinfo check')
+
+    async def test_match_disabled_by_default(self):
+        await self.start_proxy()
+        for path in ('match', 'join'):
+            with self.assertRaises(WSServerHandshakeError) as refused:
+                await self.match_socket(path)
+            self.assertEqual(refused.exception.status, 404)
+
+    async def test_match_controls_and_shared_limits(self):
+        self.args.browser_matches = '198.51.100.1'
+        await self.start_proxy()
+        for path in ('match', 'join'):
+            with self.assertRaises(WSServerHandshakeError) as refused:
+                await self.match_socket(path, origin='https://other.example.org')
+            self.assertEqual(refused.exception.status, 403)
+        async with AsyncExitStack() as stack:
+            for _ in range(7):
+                await stack.enter_async_context(self.connect('192.0.2.1'))
+            await self.open_match(stack)
+            for path in ('join', 'match', 'route'):
+                with self.assertRaises(WSServerHandshakeError) as refused:
+                    await self.match_socket(path)
+                self.assertEqual(refused.exception.status, 429)
+
+    async def test_match_directed_packets_and_teardown(self):
+        self.args.browser_matches = '198.51.100.1'
+        await self.start_proxy()
+        server = socket.inet_aton(self.args.browser_matches) + struct.pack('!H', 28960)
+        query = relay.OOB + b'getinfo test'
+        async with AsyncExitStack() as stack:
+            host, invitation = await self.open_match(stack)
+            other, different = await self.open_match(stack)
+            self.assertNotEqual(invitation, different)
+            peers = []
+            for payload in (query, CLIENT, bytes(2048)):
+                guest = await self.join_match(stack, invitation)
+                self.assertEqual(await asyncio.wait_for(guest.receive_str(), 2), '198.51.100.1:28960')
+                await guest.send_bytes(b'wrong!' + query)
+                await guest.send_bytes(server + relay.OOB + b'unknown')
+                await guest.send_bytes(server + payload)
+                frame = await asyncio.wait_for(host.receive_bytes(), 2)
+                self.assertEqual(frame[6:], payload)
+                peers.append((guest, frame[:6]))
+            self.assertNotEqual(peers[0][1], peers[1][1])
+            for i, (guest, address) in enumerate(peers):
+                await other.send_bytes(address + b'other room')
+                await host.send_bytes(b'wrong!' + b'unknown guest')
+                await host.send_bytes(address + b'x' * 2049)
+                reply = SERVER if i else relay.OOB + b'infoResponse'
+                await host.send_bytes(address + reply)
+                self.assertEqual(await asyncio.wait_for(guest.receive_bytes(), 2), server + reply)
+            await peers[0][0].close()
+            later = await self.join_match(stack, invitation)
+            self.assertEqual(await asyncio.wait_for(later.receive_str(), 2), '198.51.100.1:28960')
+            await later.send_bytes(server + query)
+            frame = await asyncio.wait_for(host.receive_bytes(), 2)
+            self.assertNotIn(frame[:6], [address for _, address in peers])
+            await host.send_bytes(peers[0][1] + b'stale')
+            await host.send_bytes(frame[:6] + b'live')
+            self.assertEqual(await asyncio.wait_for(later.receive_bytes(), 2), server + b'live')
+            await host.close()
+            for guest in (peers[1][0], peers[2][0], later, await self.join_match(stack, invitation)):
+                self.assertEqual((await asyncio.wait_for(guest.receive(), 2)).type, relay.WSMsgType.CLOSE)
+            self.assertFalse(other.closed)
+
     async def test_proxy_counts_each_address_and_releases_slots(self):
         await self.start_proxy()
         async with AsyncExitStack() as stack:
