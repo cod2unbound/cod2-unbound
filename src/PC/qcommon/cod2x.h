@@ -75,7 +75,7 @@ void Cod2x_ServerSpawn(void);
 void Cod2x_ServerShutdown(void);
 int Cod2x_SetClientDvar(const char *name, const char *value);
 #endif
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* CoD2x refuses a client older than its server and takes one that is newer
    (CoD2x src/shared/server.cpp, "Older client can not connect newer server"),
    so players on the release can join. */

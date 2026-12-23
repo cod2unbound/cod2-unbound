@@ -1,7 +1,7 @@
 #ifndef COD2X_HOST_PROTOCOL_H
 #define COD2X_HOST_PROTOCOL_H
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x.h"
 #include <stdint.h>
 #include <string.h>
