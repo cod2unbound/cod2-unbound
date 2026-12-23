@@ -1,7 +1,4 @@
 #include "PC/qcommon/port_debug.h"
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
-#include "../qcommon/match_summary.h"
-#endif
 #if defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
 #if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__))
@@ -12,6 +9,7 @@
 #endif
 #endif
 #include "common_types.h"
+#include "../qcommon/match_summary.h"
 #include "cl_demo_control.h"
 #include "imports.h"
 #include "www_download.h"
@@ -243,7 +241,7 @@ void CL_ParseGamestate(msg_t *msg)
     int len;
     entityState_t nullstate;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     MatchSummary_Finish("map");
 #endif
 #if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
@@ -1066,7 +1064,7 @@ void CL_ParseSnapshot(msg_t *msg)
     int oldEntityNum;
     byte *oldClientSlot;
     int oldClientNum;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     int pingMeasured = 0;
 #endif
 
@@ -1444,7 +1442,7 @@ void CL_ParseSnapshot(msg_t *msg)
             if (slot->p_serverTime >= snapTime) {
 #endif
                 cla->snap.ping = *(int *)(*(byte **)cls_ptr + 0x118) - slot->p_realtime;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
                 pingMeasured = 1;
 #endif
                 break;
@@ -1462,7 +1460,7 @@ void CL_ParseSnapshot(msg_t *msg)
 
     cla->newSnapshots = 1;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     MatchSummary_Snapshot(cla->snap.ping, pingMeasured, cla->snap.ps.pm_type == 5);
 #endif
     ZN10LargeLocalD1Ev(&newSnap_large_local);

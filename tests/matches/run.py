@@ -70,8 +70,8 @@ if args.verify_production:
             subprocess.run(['cmp', str(before), str(after)], check=True)
             print('PASS: production TU + native-off cmp', path, flush=True)
         else:
-            legacy = subprocess.run(['unifdef', '-UCOD2_X64', '-U__EMSCRIPTEN__'], input=(ROOT / path).read_bytes(), capture_output=True).stdout
-            assert legacy == b''
+            legacy = subprocess.run(['unifdef', '-UCOD2_RECONCILED'], input=(ROOT / path).read_bytes(), capture_output=True).stdout
+            assert legacy == b'#include "cod2_platform.h"\n'
             dedicated = output / 'summary-dedicated.o'
             subprocess.run(['taskpolicy', '-b', 'nice', '-n', '19', *production_flags, '-DDEDICATED',
                             '-c', str(ROOT / path), '-o', str(dedicated)], cwd=ROOT, check=True)

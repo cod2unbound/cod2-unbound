@@ -1,4 +1,5 @@
-#include "web/match_history.h"
+#include "cod2_platform.h"
+#include "cod2_host.h"
 
 #include <errno.h>
 #include <sys/stat.h>
@@ -6,7 +7,7 @@
 /* The game page owns the player's folder through a lock of the browser (cod2-player-home), so one game at a time
  * writes here and the unfinished file can have one name: what a closed tab left behind is written over. The browser
  * replaces no file that is still open, so the old history is closed first. */
-void Web_RewriteMatchHistory(const char *home, int (*writeHistory)(FILE *, FILE *, const char *), const char *reason)
+void Host_RewriteMatchHistory(const char *home, int (*writeHistory)(FILE *, FILE *, const char *), const char *reason)
 {
     static const char *const folders[] = { "main", "main/stats" };
     char path[512], unfinished[520];

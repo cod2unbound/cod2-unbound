@@ -1,5 +1,5 @@
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && !defined(DEDICATED)
 #include "cod2_platform.h"
+#if COD2_RECONCILED && !defined(DEDICATED)
 #include "match_summary.h"
 #include "frame_activity.h"
 #include "common_types.h"
@@ -21,9 +21,7 @@
 #if COD2_WINDOWS_NATIVE
 #include "win32/win_files.h"
 #endif
-#if COD2_HOSTED
-#include "web/match_history.h"
-#endif
+#include "cod2_host.h"
 #if defined(__APPLE__)
 #include <mach/mach.h>
 #endif
@@ -390,19 +388,16 @@ static int MatchSummary_CopyHistory(FILE *input, FILE *output, const char *reaso
     return !ferror(output);
 }
 
-#if COD2_WINDOWS_NATIVE
+#if COD2_WINDOWS_NATIVE || COD2_HOSTED
 void MatchSummary_Finish(const char *reason)
 {
     if (!matchEnabled || !match.active) return;
     match.active = 0;
+#if COD2_HOSTED
+    Host_RewriteMatchHistory(fs_homepath->current.string, MatchSummary_CopyHistory, reason);
+#else
     Win_RewriteMatchHistory(MatchSummary_CopyHistory, reason);
-}
-#elif COD2_HOSTED
-void MatchSummary_Finish(const char *reason)
-{
-    if (!matchEnabled || !match.active) return;
-    match.active = 0;
-    Web_RewriteMatchHistory(fs_homepath->current.string, MatchSummary_CopyHistory, reason);
+#endif
 }
 #else
 void MatchSummary_Finish(const char *reason)

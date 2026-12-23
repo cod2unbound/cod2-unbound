@@ -7,13 +7,11 @@
 #if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
 #endif
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
-#include "../qcommon/match_summary.h"
-#endif
 #if defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
 #endif
 #include "common_types.h"
+#include "../qcommon/match_summary.h"
 #include "cl_demo_control.h"
 #include "cl_demo_seek.h"
 #if defined(COD2_X64)
@@ -1346,7 +1344,7 @@ void CL_InitOnceForAllClients(void)
 #endif
     Con_Init();
     CL_InitInput();
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     MatchSummary_Init();
 #endif
 
@@ -2808,7 +2806,7 @@ CL_PacketEvent_real(netadr_t from, msg_t *msg, int time)
 
     if (!Netchan_Process(&conn->netchan, msg))
         return 0;
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     MatchSummary_Packet(conn->netchan.dropped);
 #endif
 
@@ -3270,7 +3268,7 @@ void CL_Disconnect(void)
     if (!legacy->cl_running)
         return;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     MatchSummary_Finish("disconnect");
 #endif
 #if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
@@ -3459,7 +3457,7 @@ void CL_MapLoading(const char *mapname)
     if (!legacy->cl_running)
         return;
 
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
+#if COD2_RECONCILED
     MatchSummary_Finish("map");
 #endif
     g_waitingForServer = 0;

@@ -1,7 +1,7 @@
 #ifndef COD2_FRAME_ACTIVITY_H
 #define COD2_FRAME_ACTIVITY_H
 
-#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && !defined(DEDICATED)
+#if (defined(COD2_X64) || COD2_HOSTED) && !defined(DEDICATED)
 #include <stdint.h>
 #include <time.h>
 
