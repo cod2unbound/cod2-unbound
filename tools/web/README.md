@@ -772,6 +772,25 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_filter_targets.c src/web/webgl2_c
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
 ```
 
+Check the render scale: a 3D scene smaller than the canvas, how it is stretched,
+that what follows keeps the canvas's own pixels, the copies glow and the saved
+screen take, and CoD2x's film pass. Open the generated page over HTTP; it draws
+at four scales with and without anti-aliasing and ends with `PASS`. The other
+two run in Node: the sizes, viewports and mouse positions, and where the scene
+begins and ends in a frame's commands.
+
+```sh
+mkdir -p build/web/render-scale-check
+emcc -O2 -flto -Isrc -Isrc/headers -Isrc/web tests/browser/browser_render_scale.c \
+  src/web/webgl2_compat.c src/web/cod2x_film.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/render-scale-check/scale.html
+for test in render_scale_size render_scale_commands; do
+  emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
+    tests/browser/$test.c -sENVIRONMENT=node -o build/web/render-scale-check/$test.js
+  node build/web/render-scale-check/$test.js
+done
+```
+
 Run the world sprite command with a pending HUD batch and with the camera
 already in 3D. The check verifies when the renderer flushes the batch and
 restores the view, what reaches the sprite draw, and where the next command

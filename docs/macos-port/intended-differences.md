@@ -831,6 +831,21 @@ Leaving quits the game, and the page goes back to where the recording was starte
 
 `tests/browser/recording_state.c` runs the real message reader, decoder, list and jumps as wasm32 on a made-up recording of two maps. After more than 70 jumps in both directions, the client's state and everything the game module was given were the same as after playing straight through. `tests/browser/recording_player.c` sends keys, the mouse and the first click through the browser's key code, and `tests/browser/fullscreen.mjs` covers the page. The player has not been seen in a running browser yet, so the time a long recording's list takes and the look of the bar there are still to be checked.
 
+## Browser render scale
+
+`r_renderScale` works in the browser as it does with Metal on the Mac: from 50 to 100 percent of the display each way, rounded to an even number of pixels, worked out when the renderer starts and kept in no config. The 3D scene is drawn at that size and stretched smoothly over the picture where it ends. Glow, blur, CoD2x's film colors, the HUD, menus, text, the console and a recording's bar are drawn after that, in the display's own pixels. `COD2_RENDER_SCALE` names the rules both builds share: the scene's size, its viewports, the sun's test square, glow's radius, and which commands end the scene. The original game has no such setting.
+
+| In the browser | On the Mac with Metal |
+| --- | --- |
+| Both looks of the game, DirectX 7 and Direct3D 9, are drawn with WebGL, so the choice is always there | OpenGL always draws at full size |
+| The scene has a WebGL buffer of its own (`src/web/webgl2_compat.c`), and outside it the canvas is drawn on directly. With anti-aliasing the samples are resolved first and stretched after | The scene has a Direct3D target of its own (`rb_scenetarget.c`) |
+| CoD2x's film pass finds the sky by the smaller scene's depth, which the canvas is given for it whenever the sky has a saturation of its own | It reads the depth that soft particles or dynamic shadows left, and asks for one when neither runs |
+| When WebGL can't make the smaller buffer, the scene is drawn at full size, with a line in the console | The game stops with a message |
+
+A display can also be larger than WebGL's largest texture. The browser's picture is then the largest that fits, in the display's proportions, with a line in the console. The page stretches it as it does a smaller resolution.
+
+`tests/browser/browser_render_scale.c` draws on a real WebGL 2 context at 85, 75, 67 and 50 percent, for three canvas sizes, with and without anti-aliasing: the scene reaches every corner, lines one pixel wide stay one pixel wide, the copies have the right size and content, and only the sky takes the film's sky saturation. It passed in Chrome 159 on macOS. `render_scale_size.c` checks sizes from 640 x 480 to 8191 x 4607, views that meet, and the mouse's place on the menus at each step. `render_scale_commands.c` follows whole frames of both looks. The Mac's objects are unchanged in both editions. The setting has not been seen in a running game in a browser yet.
+
 ## Browser menu field declarations
 
 The browser follows the Mac parser's edit-field initialization order. A menu can name the variable before specifying a numeric field or declare the slider range before its type. In Chrome 156 on macOS, both editions kept the first four digits of five entered in all eight score and time fields across Deathmatch, Team Deathmatch, Capture the Flag and Headquarters. The live game variables returned 4321 and 1342 after typing 43219 and 13426. A separate test menu declared a 20–220 range before the slider type. Mouse clicks yielded 20, 220 and 119.606 near the midpoint in both editions. The retail Record Level slider declares its type first.
@@ -1999,6 +2014,27 @@ and their reviewed commit.
         "src/web/seams/cl_main_mp/01.inc",
         "src/web/seams/linux_input/01.inc",
         "src/web/seams/linux_input/02.inc"
+      ]
+    },
+    {
+      "label": "Browser render scale",
+      "base": "7fcbd24244ebd758c35c97ed000ebbffe775b4fd",
+      "reviewed": "ff6b91bbc73fe6ccd9301240aac6ba4c3c4a37a4",
+      "dependencies": [
+        "src/web/seams/r_rendertarget/03.inc",
+        "src/web/seams/rb_backend/01.inc"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_dvars.c",
+        "src/PC/gfx_d3d/r_rendertarget.c",
+        "src/PC/gfx_d3d/rb_backend.c",
+        "src/PC/gfx_d3d/rb_imagefilter.c",
+        "src/PC/gfx_d3d/rb_state.c",
+        "src/headers/cod2_platform.h",
+        "src/web/seams/r_init/01.inc",
+        "src/web/seams/r_init/05.inc",
+        "src/web/seams/r_init/06.inc",
+        "src/web/webgl2_compat.c"
       ]
     }
   ],
