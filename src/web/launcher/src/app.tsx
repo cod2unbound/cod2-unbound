@@ -52,7 +52,7 @@ function reloadAsk(hosting: Launcher["hosting"]) {
 
 /* The page as a whole: Home, Servers, Library or Configs under the top bar, Settings over them, setup over everything on a first
    visit, and the starting card after Launch. */
-export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: boolean) => void } }) {
+export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: StartState["offerSetup"]) => void } }) {
   const light = useLight()
   const page = useStore(launcher.page)
   const servers = useStore(launcher.servers)
@@ -61,7 +61,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const [starting, setStarting] = useState<StartState | null>(null)
   const [stopped, setStopped] = useState(() => {
-    try { return !!sessionStorage.getItem(GameLaunch.scope + "stopped") } catch { return false }
+    try { return sessionStorage.getItem(GameLaunch.scope + "stopped") } catch { return null }
   })
   const notice = servers.notice || page.notice
   useEffect(() => {
@@ -86,7 +86,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   }, [launcher, starting])
 
   const dismissStopped = () => {
-    setStopped(false)
+    setStopped(null)
     try { sessionStorage.removeItem(GameLaunch.scope + "stopped") } catch { /* Nothing to forget. */ }
   }
   const launch = () => {
@@ -152,7 +152,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
           launcher={launcher}
           light={light}
           onLaunch={launch}
-          stopped={stopped && !start}
+          stopped={start ? null : stopped}
           onDismissStopped={dismissStopped}
           inert={!!cardState || setup.open}
         >
@@ -164,7 +164,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       {page.sheet === "shortcuts" && <ShortcutsSheet onClose={closeSheet} />}
       {page.sheet === "news" && <NewsSheet launcher={launcher} onClose={closeSheet} />}
       {page.sheet === "report" && <ReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
-      {page.sheet === "key" && <KeySheet launcher={launcher} onClose={closeSheet} />}
+      {page.sheet === "key" && <KeySheet launcher={launcher} onStored={() => { if (stopped === "key") dismissStopped() }} onClose={closeSheet} />}
       {page.sheet === "saveReport" && <ProblemReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
       {page.sheet === "log" && <LogSheet overDialog={page.settingsOpen} onClose={closeSheet} onReport={() => launcher.page.set({ sheet: "saveReport" })} />}
       {page.sheet === "acknowledgements" && <AcknowledgementsSheet overDialog={page.settingsOpen} onClose={closeSheet} />}
@@ -179,7 +179,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
             if (start) start.leave()
             else setStarting(null)
           }}
-          onSetup={start ? () => start.leave(true) : undefined}
+          onSetup={start ? () => start.leave(start.state.offerSetup) : undefined}
         />
       )}
       {notice && !cardState && (

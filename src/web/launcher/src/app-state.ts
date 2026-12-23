@@ -303,10 +303,13 @@ export function createLauncher() {
         }
       })
       // Setup opens first, so that a join link opened on a first visit waits for it and its last step offers to join.
-      // A failed start offers Set Up Again, which comes back here as #setup.
+      // A failed start offers Set Up Again, which comes back here as #setup, or as #key when only the key is missing.
       if (location.hash === "#setup") {
         history.replaceState(null, "", "#home")
         setup.open()
+      } else if (location.hash === "#key") {
+        history.replaceState(null, "", "#home")
+        page.set({ sheet: "key" })
       } else if (firstVisit()) setup.open()
       else setTimeout(() => {
         // One thing at a time: Home says first that the game crashed.
