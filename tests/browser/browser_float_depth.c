@@ -187,6 +187,7 @@ int main(void)
     EmscriptenWebGLContextAttributes attrs;
     emscripten_webgl_init_context_attributes(&attrs);
     attrs.majorVersion = 2;
+    assert(emscripten_set_canvas_element_size("#canvas", 16, 16) == 0); /* every expected value below is for this size */
     int ctx = emscripten_webgl_create_context("#canvas", &attrs);
     assert(ctx > 0 && !emscripten_webgl_make_context_current(ctx));
     assert(emscripten_webgl_enable_extension(ctx, "EXT_color_buffer_float"));
