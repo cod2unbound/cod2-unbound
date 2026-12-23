@@ -237,8 +237,10 @@ test('Join checks the selected relay before starting and explains refusals', asy
     async fetch(url, options) {
       assert.equal(url.origin,'https://game.test:8081');
       assert.equal(url.pathname,'/servers');
-      assert.equal(url.searchParams.get('check'),'192.0.2.1:28960');
       assert.equal(options.cache,'no-store');
+      // Relays without the question for one server still know their directory.
+      if (options.method === 'POST') return {ok:false, status:405};
+      assert.equal(url.searchParams.get('check'),'192.0.2.1:28960');
       return {ok:true, json:async () => reply};
     },
   });
@@ -247,7 +249,7 @@ test('Join checks the selected relay before starting and explains refusals', asy
   transport.configure('wss://game.test:8081/route');
   for (reply of [{result:'listed'}, [['192.0.2.1',28960]]]) await check();
   for (reply of [{result:'port'}, [['192.0.2.1',28961]]]) await assert.rejects(check(), /port/);
-  for (reply of [{result:'address'}, []]) await assert.rejects(check(), /not on the list/);
+  for (reply of [{result:'address'}, []]) await assert.rejects(check(), /does not reach that server/);
   reply = {result:'broken'};
   await assert.rejects(check(), /Could not check/);
   // An in-game connection may already have a working socket. A directory
@@ -257,6 +259,47 @@ test('Join checks the selected relay before starting and explains refusals', asy
     await transport.checkJoin('192.0.2.1:28960', reason => denied.push(reason));
   assert.deepEqual(denied, ['port', 'address']);
   assert.equal(transport.socket,null);
+});
+
+test('one server is asked for in the body, by address or name, and only a clear refusal stops a join', async () => {
+  let reply;
+  const asked = [];
+  const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
+    URL, AbortSignal, Uint8Array, location:new URL('https://game.test/'),
+    async fetch(url, options) {
+      asked.push([url.href, options.method, options.body]);
+      return {ok:true, json:async () => reply};
+    },
+  });
+  transport.configure('wss://game.test:8081/route');
+  reply = {result:'answered', address:'198.51.100.7:28961'};
+  const found = await transport.findServer('play.example.com:28961');
+  assert.deepEqual([found.result, found.address, [...found.peer]], ['answered', '198.51.100.7:28961', [198,51,100,7,113,33]]);
+  assert.deepEqual(asked, [['https://game.test:8081/servers', 'POST', 'play.example.com:28961']]);
+  // An answer without a usable address is no answer.
+  for (const address of [undefined, 'play.example.com:28961', '198.51.100.7:0', '198.51.100.300:1']) {
+    reply = {result:'answered', address};
+    await assert.rejects(transport.findServer('play.example.com:28961'), /unavailable/);
+  }
+  const join = refused => transport.checkJoin('198.51.100.7:28961', refused);
+  for (const result of ['answered', 'listed']) {
+    reply = {result, address:'198.51.100.7:28961'};
+    await join();
+  }
+  const denied = [];
+  // The game's own tries can still reach a slow server.
+  for (const result of ['silent', 'busy']) {
+    reply = {result};
+    await join();
+    await join(reason => denied.push(reason));
+  }
+  assert.deepEqual(denied, []);
+  for (const [result, reason] of [['network', 'address'], ['address', 'address'], ['port', 'port']]) {
+    reply = {result};
+    await assert.rejects(join(), reason === 'port' ? /that port/ : /that server/);
+    await join(word => denied.push(word));
+    assert.equal(denied.pop(), reason);
+  }
 });
 
 test('cached pings include the relay trip once and exclude directory preparation', async () => {
@@ -758,10 +801,10 @@ test('the page questions its own server without sending anything out', async t =
   let woken = 0;
   transport.onPacket = () => woken++;
   const heap = new Uint8Array(200);
-  const answer = async (command, reply) => {
-    const result = transport.askServer(command);
+  const answer = async reply => {
+    const result = transport.askServer();
     const length = transport.readDatagram(heap, 6, 190, 0, 4);
-    assert.equal(String.fromCharCode(...heap.slice(6, 6 + length)), '\xff\xff\xff\xff' + command);
+    assert.equal(String.fromCharCode(...heap.slice(6, 6 + length)), '\xff\xff\xff\xffgetstatus');
     assert.deepEqual([...heap.slice(0, 6)], [192,0,2,3,0,1]);
     if (reply) {
       const bytes = query(reply);
@@ -770,14 +813,13 @@ test('the page questions its own server without sending anything out', async t =
     } else t.mock.timers.tick(1000);
     return result;
   };
-  assert.equal(await answer('getstatus', 'statusResponse\n\\mapname\\mp_toujane\n'), 'statusResponse\n\\mapname\\mp_toujane\n');
-  assert.equal(await answer('rcon secret map_rotate', 'print\nok'), 'print\nok');
-  assert.equal(await answer('getstatus'), null);
+  assert.equal(await answer('statusResponse\n\\mapname\\mp_toujane\n'), 'statusResponse\n\\mapname\\mp_toujane\n');
+  assert.equal(await answer(), null);
   // A closing page leaves no question open.
-  const last = transport.askServer('getstatus');
+  const last = transport.askServer();
   transport.close();
   assert.equal(await last, null);
-  assert.equal(woken, 4);
+  assert.equal(woken, 3);
   assert.equal(sent.length, 0);
 });
 
@@ -813,4 +855,26 @@ test('an idle host notices a dead connection and says why it ends', async () => 
   assert.equal(ws.closeCode, 4001);
   host.probeRoom();
   assert.equal(sent.length, 1);
+});
+
+test('a player learns why the server is gone, on the page and from the game thread', () => {
+  for (const [code, why, state] of [[4000,'stopped',-1], [4001,'match',-2], [4002,'host',-3], [1001,'offline',0], [1006,'offline',0], [1000,'offline',0]]) {
+    const {transport:worker} = fixture(new URL('https://game.example/'));
+    let told;
+    worker.onDisconnect = () => { told = worker.ending; };
+    worker.ensureRoute().catch(() => {});
+    worker.socket.open();
+    worker.socket.drop(code);
+    assert.equal(told, why);
+    assert.equal(worker.endState + 0, state);
+    const {transport:page} = fixture(new URL('https://game.example/'));
+    page.onDisconnect = () => { told = page.ending; };
+    const route = page.delegateRoute(() => {});
+    page.routeState(route, 1);
+    told = undefined;
+    page.routeState(route, worker.endState);
+    assert.equal(told, why);
+  }
+  const engine = readFileSync(new URL('../../src/web/host_main_loop.c', import.meta.url), 'utf8');
+  assert.match(engine, /route\.onDisconnect = \(\) => Module\._cod2_web_route_event\(id, route\.endState\);/);
 });

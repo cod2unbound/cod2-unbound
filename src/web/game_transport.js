@@ -41,9 +41,18 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return id;
   }
 
+  // Why the relay closed a route during a browser player's match. Any other
+  // close is this side's own lost connection.
+  static endings = {4000:'stopped', 4001:'match', 4002:'host'};
+  // The game's thread passes the reason to the page as one number.
+  get endState() {
+    return -(1 + Object.values(CoD2GameTransport.endings).indexOf(this.ending));
+  }
+
   routeState(id, state) {
     const route = this.workerRoute;
     if (route?.id !== id) return;
+    if (state <= 0) this.ending = Object.values(CoD2GameTransport.endings)[-1 - state] || 'offline';
     route.ready = state > 0;
     route.files = state === 2;
     if (!route.ready) this.onDisconnect?.();
@@ -58,37 +67,63 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     if (route) route.control(route.id, value ? 1 : 0);
   }
 
-  async checkJoin(address, refused) {
+  // Whether the relay can take this player to one server, by address or name.
+  // It resolves a name and asks a server on no list before it answers. The
+  // address travels in the body, so no link, address bar or log keeps it.
+  async findServer(server) {
     if (!this.routeURL) throw Error('This game has no multiplayer relay configured.');
     const url = new URL('/servers', this.routeURL);
     url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
-    url.searchParams.set('check', address);
-    let result;
+    const ask = options => fetch(url, {cache:'no-store', credentials:'omit', redirect:'error',
+      referrerPolicy:'no-referrer', signal:AbortSignal.timeout(10000), ...options});
     try {
-      const response = await fetch(url, {cache:'no-store', credentials:'omit', redirect:'error',
-        referrerPolicy:'no-referrer', signal:AbortSignal.timeout(8000)});
-      if (!response.ok) throw Error();
-      const reply = await response.json();
-      // Earlier operators return their full directory even with a query.
-      if (Array.isArray(reply)) {
-        // A legacy list may be incomplete. Never interrupt a running
-        // connection attempt unless the relay explicitly refuses it.
-        if (refused) return;
-        const [ip, port] = address.split(':');
-        const matches = reply.filter(row => Array.isArray(row) && row[0] === ip);
-        result = matches.some(row => row[1] === +port) ? 'listed' : matches.length ? 'port' : 'address';
-      } else result = reply.result;
-      if (!['listed', 'port', 'address'].includes(result)) throw Error();
-    } catch {
+      const response = await ask({method:'POST', body:server});
+      const {result, address} = response.ok ? await response.json() : {};
+      const peer = CoD2GameTransport.peerFor(address);
+      if (['listed', 'answered'].includes(result) ? peer : typeof result === 'string') return {result, address, peer};
+    } catch { /* A relay that knows only its directory refuses this. */ }
+    const peer = CoD2GameTransport.peerFor(server);
+    if (!peer) throw Error('Relay unavailable');
+    url.searchParams.set('check', server);
+    const response = await ask();
+    if (!response.ok) throw Error('Relay unavailable');
+    const reply = await response.json();
+    // Earlier operators return their full directory even with a query. It may
+    // be incomplete, so only a match says anything for certain.
+    if (Array.isArray(reply)) {
+      const [ip, port] = server.split(':');
+      const matches = reply.filter(row => Array.isArray(row) && row[0] === ip);
+      const listed = matches.some(row => row[1] === +port);
+      return {result:listed ? 'listed' : matches.length ? 'port' : 'address', address:server, peer, partial:!listed};
+    }
+    if (!['listed', 'port', 'address'].includes(reply.result)) throw Error('Relay unavailable');
+    return {result:reply.result, address:server, peer};
+  }
+
+  async checkJoin(address, refused) {
+    if (!this.routeURL) throw Error('This game has no multiplayer relay configured.');
+    let reply;
+    try { reply = await this.findServer(address); }
+    catch {
       if (refused) return; // A failed directory check says nothing about the game socket.
       throw Error('Could not check the server with the relay. Check your connection and try again.');
     }
+    // A server that is slow to answer can still answer the game itself.
+    if (['listed', 'answered', 'silent', 'busy'].includes(reply.result)) return;
+    const reason = reply.result === 'port' ? 'port' : 'address';
     if (refused) {
-      if (result !== 'listed') refused(result);
+      // Never interrupt a running attempt unless the relay refuses it.
+      if (!reply.partial) refused(reason);
       return;
     }
-    if (result === 'port') throw Error('This relay does not list that port. Check the server port.');
-    if (result === 'address') throw Error('This server is not on the list this relay can reach.');
+    throw Error(reason === 'port' ? 'This relay does not reach that port. Check the server port.'
+      : 'This relay does not reach that server.');
+  }
+
+  static peerFor(address) {
+    const [, ip, port] = /^(\d{1,3}(?:\.\d{1,3}){3}):([1-9]\d{0,4})$/.exec(address) || [];
+    if (!ip || +port > 65535 || !ip.split('.').every(n => String(+n) === n && +n <= 255)) return null;
+    return Uint8Array.of(...ip.split('.').map(Number), +port >> 8, +port & 255);
   }
 
   async refreshServers(ready, {launcher = false} = {}) {
@@ -161,20 +196,18 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   // One question at a time for each kind of answer. A stopped server says nothing.
-  askServer(command, timeout = 1000) {
-    const packet = Uint8Array.from('\xff\xff\xff\xff' + command, c => c.charCodeAt(0));
+  askServer(timeout = 1000) {
+    const packet = Uint8Array.from('\xff\xff\xff\xffgetstatus', c => c.charCodeAt(0));
     packet.peer = CoD2GameTransport.pagePeer;
-    const kind = command.startsWith('rcon ') ? 'print' : 'statusResponse';
-    this.answers ??= new Map();
-    this.answers.get(kind)?.(null);
+    this.answer?.(null);
     return new Promise(resolve => {
       const answer = text => {
         clearTimeout(timer);
-        if (this.answers.get(kind) === answer) this.answers.delete(kind);
+        if (this.answer === answer) this.answer = null;
         resolve(text);
       };
       const timer = setTimeout(() => answer(null), timeout);
-      this.answers.set(kind, answer);
+      this.answer = answer;
       this.incoming.push(packet);
       this.onPacket?.();
     });
@@ -183,8 +216,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   answerPage(bytes) {
     // The bytes can live in the game's shared memory.
     const text = String.fromCharCode(...bytes.slice(0, 8196));
-    const kind = /^\xff{4}(\w+)\n/.exec(text)?.[1];
-    this.answers?.get(kind)?.(text.slice(4));
+    if (text.startsWith('\xff\xff\xff\xffstatusResponse\n')) this.answer?.(text.slice(4));
     return true;
   }
 
@@ -425,9 +457,10 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
           resolve();
         }
       };
-      socket.onclose = () => {
+      socket.onclose = event => {
         clearTimeout(timeout);
         if (socket === this.socket) {
+          this.ending = CoD2GameTransport.endings[event?.code] || 'offline';
           this.routeReady = false;
           this.incoming.length = 0;
           this.onDisconnect?.();
@@ -565,6 +598,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     else this.socket?.close();
     this.socket = null;
     this.incoming.length = 0;
-    for (const answer of [...this.answers?.values() || []]) answer(null);
+    this.answer?.(null);
   }
 };

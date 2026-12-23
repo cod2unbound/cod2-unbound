@@ -48,7 +48,9 @@ separate local control endpoint.
 
 **Launch** opens the multiplayer menu. **Servers** → **Refresh Server List** checks
 addresses on the relay’s directory. Select a reply and click **Join** to
-start at that address. The launcher filters by the edition in this build.
+start at that address. **Connect to Address** takes an address, a host name or
+a join link and asks that one server. A refresh also asks favorites and recent
+servers that are on no list. The launcher filters by the edition in this build.
 Its favorites belong to this site and are separate from in-game Favorites.
 A server appears in Recent after an active remote match. Quit returns to Home.
 
@@ -115,7 +117,9 @@ before that frame runs. Only a separate server observing a joined client
 leave can confirm that the player slot was released.
 
 The addressed relay sends game packets only to an exact address and port
-in its directory. The fixed route uses the configured server. Each game
+in its directory, or with `--any-server` to
+[any public server that answered it](#let-players-join-any-public-server).
+The fixed route uses the configured server. Each game
 connection has a one-second budget of 400 outgoing packets and 256 KiB,
 including up to 32 connectionless packets for queries, joins and voice.
 The game payload limit is 2,048 bytes. The relay allows eight simultaneous
@@ -224,6 +228,52 @@ in the launcher. Automatic cleanup of installed files is off by default.
 Larger downloads and responses without a strong validator start fresh on
 the next visit.
 
+### Let players join any public server
+
+Without further options the relay carries packets only to servers on its
+directory. Add `--any-server` to let players join any public server by address
+or host name, as the desktop launchers do.
+
+```sh
+python tools/web/game_relay.py --master cod2master.activision.com:20710 --any-server --listen 18745 --origin http://127.0.0.1:18743
+```
+
+The page sends one address or name in the body of `POST /servers`, so it
+appears in no address bar, link or access log. Without a port, 28960 is used.
+The relay looks names up itself, asks the server for its public information and
+answers with the numeric address and one result.
+
+| Result | Meaning |
+| --- | --- |
+| `listed` | The directory names it, or it is a match hosted on this relay |
+| `answered` | It is on no list and answered just now |
+| `silent` | No game server answered |
+| `network` | The address belongs to a private or reserved range |
+| `name` | The name leads nowhere |
+| `invalid` | Not an address |
+| `busy` | A limit below was reached |
+| `port` | No game server uses this port, or the relay lists other ports of this address only |
+| `address` | The relay runs without `--any-server` and does not list it |
+
+| Limit | Why |
+| --- | --- |
+| Private, loopback, link-local, multicast and reserved ranges are refused, also after a lookup | A page must not reach into other networks |
+| Ports below 1024 are refused | Name, time and router services live there, and no game server |
+| The relay machine's own addresses are refused, unless the directory or a match on this relay names them | Such packets would not pass its firewall |
+| Before a server answered, only the relay's own `getinfo` goes there, at most twice per question | No player can send anything to somebody who runs no game server |
+| The question carries a random word, and only a reply from that address with that word counts | Nobody can answer for somebody else |
+| A closed port, a refusal and silence give the same result after the same time | The relay finds game servers and nothing else |
+| The relay repeats its question every 30 seconds while somebody plays, and stops carrying packets two minutes after the last answer | An address that no longer runs a server gets no traffic |
+| 40 new servers a minute for each person | Enough for thirty recent servers, useless for a scan |
+| One question a second to one address, 30 at once, and 30 a second in all | Many players together cannot bother anybody |
+| 1,000 packets and 256 KB a second for each person over all connections, listed servers included | Eight players behind one address, no more |
+
+A person is one IPv4 address or one IPv6 /64 network. After the answer the same
+short list of messages applies as for listed servers: game packets, voice,
+`getinfo`, `getstatus`, `getchallenge` and `connect`. `rcon` never passes. The
+HTTPS proxy needs no further route. Earlier relays answer `POST /servers` with
+405, and the page then falls back to the directory.
+
 ### Host a stock multiplayer match
 
 A browser can run the game server and play in the match. The relay binds
@@ -291,7 +341,7 @@ closes the route of its browser players with 4000 (the host stopped sharing),
 | Limit | Why |
 | --- | --- |
 | Strangers may only send `getinfo`, `getstatus`, `getchallenge` and `connect` | Nothing else is meant for somebody who has not joined |
-| `rcon` never passes, for players either | The host administers the match in the page |
+| `rcon` never passes, for players either | The host's page gives its commands to the game directly |
 | An address is a player once it repeats a random word the relay sent it | A forged sender never sees the word, and neither does the host page |
 | Before that, one packet for each that came, at most 10 KB at once and 2 KB/s for each address over all matches, 64 KB/s for a match | Forged questions cannot flood somebody else |
 | 256 addresses in a match, and strangers never displace players | A crowd cannot fill the match's memory or push players out |

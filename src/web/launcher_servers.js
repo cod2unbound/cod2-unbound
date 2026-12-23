@@ -1,5 +1,6 @@
 /* The launcher uses the game's addressed relay and the same public directory.
- * Refresh or a join link opens a route. A server must echo our challenge before Join. */
+ * Refresh, a join link or a typed address opens a route. A server on no list must
+ * answer the relay first, and every server must echo our challenge before Join. */
 class LauncherServers {
   constructor(transport, extended, changed) {
     this.transport = transport;
@@ -12,6 +13,7 @@ class LauncherServers {
     this.waiting = new Map();
     this.followups = new Set();
     this.unanswered = new Set();
+    this.asking = 0;
     transport.onPacket = () => {
       while (transport.incoming.length) this.receive(transport.incoming.shift());
     };
@@ -20,10 +22,9 @@ class LauncherServers {
 
   stop(message = '', keepRows = false) {
     this.run = null;
-    this.queue = null;
+    this.finish = null;
     this.unanswered.clear();
     this.unresolved.clear();
-    this.lookup = null;
     this.preferred = null;
     this.first = [];
     clearTimeout(this.timer);
@@ -34,9 +35,11 @@ class LauncherServers {
     for (const query of this.waiting.values()) {
       clearTimeout(query.timeout);
       clearTimeout(query.retry);
+      for (const answer of query.asked || []) answer(null);
     }
     this.transport.close();
     this.waiting.clear();
+    this.asking = 0;
     if (keepRows) {
       // Preserve the visible list while resolving the relay. No previous
       // reply may enable Join or supply a player roster for this refresh.
@@ -47,24 +50,12 @@ class LauncherServers {
     this.changed(message);
   }
 
-  // Find Server can run before the directory arrives, while the address
-  // is queued, or between its info and status replies. Reuse that check.
-  checkAddress(address) {
-    this.lookup = null;
-    if (this.servers.get(address)?.pending === false) return 'ready';
-    if (this.unanswered.has(address)) return 'unavailable';
-    if (!address || !this.run ||
-        (this.queue && !this.queue.has(address) && !this.waiting.has(address))) return 'missing';
-    this.lookup = address;
-    return 'checking';
-  }
-
   prioritize(address) {
     this.preferred = (this.unresolved.has(address) || this.servers.get(address)?.pending) && !this.waiting.has(address) ? address : null;
   }
 
   preferList(addresses) {
-    // Only the order changes. The relay directory still supplies every peer.
+    // Only the order changes. The relay still supplies every peer.
     this.first = [...new Set(addresses)].reverse();
   }
 
@@ -95,89 +86,159 @@ class LauncherServers {
     yield* queue.keys();
   }
 
-  async refresh(endpoint, invite, first = []) {
+  // Ask one server by address or name, for a typed address and for one row's
+  // own refresh. The list stays as it is and its checks go on beside this one.
+  // Only `keep` puts a server on it that was not there.
+  async ask(endpoint, text, keep = false) {
+    let reply;
+    try {
+      this.transport.configure(endpoint);
+      reply = await this.transport.findServer(text);
+    } catch { return {result:'offline'}; }
+    const {result, address, peer} = reply;
+    if (result !== 'listed' && result !== 'answered') return {result, address};
+    const server = await new Promise(resolve => {
+      let query = this.waiting.get(address);
+      if (!query) {
+        const sendNext = () => {
+          this.followups.delete(query);
+          if (performance.now() < query.start + 3000) this.sendFollowUp(query);
+        };
+        query = this.open(address, {peer, single:true, keep, done:() => this.finish?.(), sendNext});
+        this.sendPair(query);
+        this.retry(query);
+      }
+      (query.asked ??= []).push(resolve);
+    });
+    return {result:server ? 'ready' : 'silent', address, server};
+  }
+
+  // A server that answered `ask` joins the list when the player joins it.
+  keep(server) {
+    this.servers.set(server.address, server);
+    this.unresolved.delete(server.address);
+    this.unanswered.delete(server.address);
+  }
+
+  open(address, options) {
+    const query = {challenge:crypto.randomUUID().slice(0, 8), start:performance.now(), ...options};
+    this.waiting.set(address, query);
+    query.timeout = setTimeout(() => this.publish(address, query), 3000);
+    return query;
+  }
+
+  sendPair(query) {
+    query.infoStart = performance.now();
+    this.send('getinfo', query.peer, query.challenge);
+    this.send('getstatus', query.peer, query.challenge);
+  }
+
+  // A brief interruption can lose both requests together. Retry once within
+  // the original deadline where only one server is asked.
+  retry(query) {
+    query.retry = setTimeout(() => {
+      const now = performance.now();
+      if (query.info || query.status || now >= query.start + 3000) return;
+      query.retryStart = now;
+      this.sendPair(query);
+    }, 1000);
+  }
+
+  sendFollowUp(query) {
+    if (query.command === 'getinfo') {
+      if (query.infoStart == null && this.hasPrivateSlots(query)) this.followUp(query, 'getinfo', 1000);
+      query.infoStart = performance.now();
+    }
+    this.send(query.command, query.peer, query.challenge);
+  }
+
+  // Saved servers can be on no list. The relay asks each one before the list does.
+  async askSaved(run, saved, queue, sendNext, done) {
+    const remaining = saved.values();
+    const next = async () => {
+      for (const address of remaining) {
+        const {result, peer} = await this.transport.findServer(address).catch(() => ({}));
+        if (run !== this.run) return;
+        --this.asking;
+        if (result === 'listed' || result === 'answered') {
+          queue.set(address, peer);
+          sendNext();
+          continue;
+        }
+        this.unresolved.delete(address);
+        this.servers.delete(address);
+        if (result === 'silent') this.unanswered.add(address);
+        this.changed();
+        done();
+      }
+    };
+    await Promise.all(Array.from({length:4}, next));
+  }
+
+  async refresh(endpoint, invite, first = [], saved = []) {
     this.stop('Refreshing…', !invite);
     this.preferList(first);
     const run = this.run = crypto.randomUUID();
     try {
       if (!endpoint) throw Error();
       this.transport.configure(endpoint);
-      await this.transport.refreshServers(() => {}, {launcher:true});
-      if (run !== this.run) return;
-      const bytes = this.transport.directoryReply;
-      if (!bytes) throw Error();
       const addresses = new Map();
-      for (let i=0; i<bytes.length; i+=6) {
-        const peer = bytes.slice(i,i+6);
-        addresses.set(this.address(peer), peer);
-      }
-      if (invite && !addresses.has(invite.address)) {
-        // A match that its host keeps off the public list is still in reach
-        // for whoever has the address. Only the relay knows those.
-        const known = await this.transport.checkJoin(invite.address).then(() => true, () => false);
+      let unlisted = [];
+      if (invite) {
+        // A link names one server. Neither the list nor any other server is asked.
+        const {result, address, peer} = await this.transport.findServer(invite.address);
         if (run !== this.run) return;
-        if (known) {
-          const [ip, port] = invite.address.split(':');
-          addresses.set(invite.address, Uint8Array.of(...ip.split('.').map(Number), port >> 8, port & 255));
+        if (result !== 'listed' && result !== 'answered') {
+          this.stop('This server could not be reached.');
+          invite.failed?.(result);
+          return;
         }
-      }
-      if (invite && !addresses.has(invite.address)) {
-        const host = invite.address.split(':')[0] + ':';
-        this.stop([...addresses.keys()].some(key => key.startsWith(host))
-          ? 'This relay does not list that port. Check the server port.'
-          : 'This server is not on the list this relay can reach.');
-        return;
-      }
-      // A recent public reply can populate a row immediately. It never
-      // satisfies the challenge for a Join or a link.
-      if (!invite) {
+        invite = {...invite, address};
+        addresses.set(address, peer);
+      } else {
+        await this.transport.refreshServers(() => {}, {launcher:true});
+        if (run !== this.run) return;
+        const bytes = this.transport.directoryReply;
+        if (!bytes) throw Error();
+        for (let i=0; i<bytes.length; i+=6) {
+          const peer = bytes.slice(i,i+6);
+          addresses.set(this.address(peer), peer);
+        }
+        unlisted = [...new Set(saved)].filter(address => !addresses.has(address)).slice(0, 40);
+        this.asking = unlisted.length;
+        // A recent public reply can populate a row immediately. It never
+        // satisfies the challenge for a Join or a link.
         for (const address of this.servers.keys()) {
-          if (!addresses.has(address)) this.servers.delete(address);
+          if (!addresses.has(address) && !unlisted.includes(address)) this.servers.delete(address);
         }
         this.preview(bytes, this.transport.directoryDetails);
-        for (const address of addresses.keys()) {
+        for (const address of [...addresses.keys(), ...unlisted]) {
           if (!this.servers.has(address)) this.unresolved.set(address, {address, pending:true, unresolved:true});
         }
         this.changed();
       }
-      const queue = invite ? new Map([[invite.address, addresses.get(invite.address)]]) : addresses;
-      this.queue = queue;
+      const queue = addresses;
       const remaining = this.discoveryOrder(queue);
       const discover = () => {
-        // Try a direct lookup, then the selected row, saved rows and
-        // directory order. Only queued peers can take a slot.
-        let address = this.lookup;
-        if (!queue.has(address)) {
-          address = this.preferred;
-          this.preferred = null;
-        }
+        // Try the selected row, then saved rows and directory order.
+        // Only queued peers can take a slot.
+        let address = this.preferred;
+        this.preferred = null;
         while (!queue.has(address) && this.first.length) address = this.first.pop();
         const statusFirst = this.statusReady && !invite && !queue.has(address);
         if (!queue.has(address)) address = remaining.next().value;
+        // A saved server can answer the relay after everything else was sent.
+        address ??= queue.keys().next().value;
         const peer = queue.get(address);
         queue.delete(address);
-        const challenge = crypto.randomUUID().slice(0, 8);
-        const query = {peer, challenge, start:performance.now(), invite, done, sendNext};
-        this.waiting.set(address, query);
-        query.timeout = setTimeout(() => this.publish(address, query), 3000);
+        const query = this.open(address, {peer, invite, done, sendNext});
         // Keep priority checks parallel. Once the directory is returning
         // full status replies, ordinary rows often need just that one packet.
         if (statusFirst) {
           this.followUp(query, 'getinfo', this.infoDelay);
-        } else {
-          query.infoStart = query.start;
-          this.send('getinfo', peer, challenge);
-        }
-        this.send('getstatus', peer, challenge);
-        // An invitation checks just one peer. A brief interruption can lose
-        // both requests together. Retry once within the original deadline.
-        if (invite) query.retry = setTimeout(() => {
-          const now = performance.now();
-          if (query.info || query.status || now >= query.start + 3000) return;
-          query.retryStart = query.infoStart = now;
-          this.send('getinfo', peer, challenge);
-          this.send('getstatus', peer, challenge);
-        }, 1000);
+          this.send('getstatus', peer, query.challenge);
+        } else this.sendPair(query);
+        if (invite) this.retry(query);
         return statusFirst ? 38 : 75;
       };
       // A single query takes half a discovery pair's slot. Existing rows
@@ -193,13 +254,7 @@ class LauncherServers {
             // A suspended tab may wake up after the query deadline.
             if (now < pending.start + 3000) {
               available = now + 38;
-              if (pending.command === 'getinfo') {
-                if (pending.infoStart == null && this.hasPrivateSlots(pending)) {
-                  this.followUp(pending, 'getinfo', 1000);
-                }
-                pending.infoStart = now;
-              }
-              this.send(pending.command, pending.peer, pending.challenge);
+              this.sendFollowUp(pending);
             }
           } else {
             available = now + discover();
@@ -212,10 +267,10 @@ class LauncherServers {
           }, Math.max(0, Math.ceil(available - now)));
         }
       };
-      const done = () => {
+      const done = this.finish = () => {
         // Each pending server has its own deadline. A complete reply can
         // finish the refresh immediately once every address has been sent.
-        if (queue.size || this.waiting.size) return;
+        if (queue.size || this.waiting.size || this.asking) return;
         if (invite && !this.servers.size) {
           this.stop('The linked server did not send a compatible reply. Check the address and game version.');
           return;
@@ -223,7 +278,8 @@ class LauncherServers {
         this.changed(this.servers.size ? 'Updated at ' + new Date().toLocaleTimeString() : 'No compatible servers replied.');
       };
       if (queue.size) sendNext();
-      else this.changed('No servers are listed.');
+      else if (!this.asking) this.changed('No servers are listed.');
+      if (this.asking) await this.askSaved(run, unlisted, queue, sendNext, done);
     } catch {
       if (run === this.run) this.stop('Server list unavailable. Check the relay and refresh.');
     }
@@ -300,17 +356,30 @@ class LauncherServers {
     clearTimeout(query.timeout);
     clearTimeout(query.retry);
     this.followups.delete(query);
-    this.unresolved.delete(address);
     const previous = this.servers.get(address);
-    if (previous?.pending) this.servers.delete(address);
-    const accepted = this.store(address, query, false, previous);
-    if (!accepted) this.unanswered.add(address);
+    const server = this.row(address, query, false, previous);
+    // Asking for one server on its own changes no other row, and a typed
+    // address that is not on the list stays off it.
+    const listed = !query.single || query.keep || previous || this.unresolved.has(address);
+    if (server && listed) this.keep(server);
+    else if (!query.single || (query.keep && !previous)) {
+      this.unresolved.delete(address);
+      this.servers.delete(address);
+      this.unanswered.add(address);
+    }
     this.changed();
-    if (accepted) query.invite?.join();
+    if (server) query.invite?.join(address);
+    for (const answer of query.asked || []) answer(server || null);
     query.done();
   }
 
-  store(address, query, pending, previous) {
+  store(address, query, pending) {
+    const server = this.row(address, query, pending);
+    if (server) this.servers.set(address, server);
+    return !!server;
+  }
+
+  row(address, query, pending, previous) {
     const {info, status} = query;
     if (!info && !status) return;
     const value = key => info?.get(key) || status?.get(key) || '';
@@ -332,7 +401,7 @@ class LauncherServers {
     if (lastKnownEdition) extended = previous.extended;
     if (extended && !this.extended) return;
     const count = (key, fallback = 0) => /^\d{1,3}$/.test(value(key)) ? +value(key) : fallback;
-    this.servers.set(address, {
+    return {
       address, protocol, extended, pending, ping:query.ping, roster:query.roster ?? null,
       checkingEdition:pending && extended === null,
       name:name || address, displayName, lastKnownEdition,
@@ -344,8 +413,7 @@ class LauncherServers {
       capacity:this.hasPrivateSlots(query) && !info?.has('sv_maxclients') ? null : count('sv_maxclients'),
       punkbuster:value('pb') === '1' || value('sv_punkbuster') === '1',
       locked:value('pswrd') === '1' || value('g_password') === '1',
-    });
-    return true;
+    };
   }
 
   // Keep the plain name for search, recent servers and edition matching.
@@ -428,7 +496,7 @@ class LauncherServers {
     } else return;
     query.ping ??= Math.round(ping);
     if (query.info && query.status) this.publish(address, query);
-    else if (!query.invite && this.previewInfo(address, query.info, query.ping)) {
+    else if (!query.invite && !query.single && this.previewInfo(address, query.info, query.ping)) {
       // Keep the status deadline and Join checks while showing known details.
       this.unresolved.delete(address);
       this.changed();

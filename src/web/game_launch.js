@@ -87,13 +87,18 @@ const GameLaunch = (() => {
 
   const gamePath = edition => edition ? edition + '/cod2.html' : 'cod2.html';
 
-  function launch(address, options, edition = '', relay) {
-    if (address !== null && !endpoint(address)) throw Error('Choose a listed server.');
+  // `password` names what the encrypted store keeps for this one start. The
+  // password itself is in no request, address or command line.
+  const handed = id => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id);
+
+  function launch(address, options, edition = '', relay, password) {
+    if (address !== null && !endpoint(address)) throw Error('This server address isn’t valid.');
+    if (password !== undefined && (address === null || !handed(password))) throw Error('Invalid launch request.');
     if (edition !== '' && !editions.has(edition)) throw Error('Invalid game version.');
     const target = page(gamePath(edition));
     const id = crypto.randomUUID();
     const request = JSON.stringify({
-      id, address, edition, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
+      id, address, edition, password, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
     });
     try { sessionStorage.setItem(scopeFor(target) + 'pending', request); }
     catch (error) {
@@ -149,7 +154,7 @@ const GameLaunch = (() => {
         root.pathname.endsWith('/' + reloadEdition + '/'))) return null;
     const home = page(reloadEdition ? '../index.html' : 'index.html');
     const homeScope = scopeFor(home);
-    return {args:[], address:null, relay:null, home:home.href, scope:homeScope,
+    return {args:[], address:null, relay:null, home:home.href, scope:homeScope, reloaded:true,
       commit() {
         reloadEdition = undefined;
         recentScope = homeScope;
@@ -171,6 +176,7 @@ const GameLaunch = (() => {
       throw Error('Could not read the launch request. Allow site storage in this browser, then reload.');
     }
     if (data.address !== null && !endpoint(data.address)) return null;
+    if (data.password !== undefined && (data.address === null || !handed(data.password))) return null;
     if (data.edition && (!editions.has(data.edition) || !root.pathname.endsWith('/' + data.edition + '/'))) return null;
     const home = page(data.edition ? '../index.html' : 'index.html');
     const homeScope = scopeFor(home);
@@ -192,7 +198,7 @@ const GameLaunch = (() => {
       // A server link can start a game before the first visit to Home.
       try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }
     }
-    return {args, home:home.href, scope:homeScope, relay, address:data.address, commit};
+    return {args, home:home.href, scope:homeScope, relay, address:data.address, password:data.password, commit};
   }
 
   // Older game pages consume the launch in one step.

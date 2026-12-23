@@ -18,8 +18,9 @@ def master_response(*servers):
 class DirectoryTests(unittest.IsolatedAsyncioTestCase):
     def test_only_complete_public_ipv4_addresses_are_admitted(self):
         packet = master_response(('127.0.0.1', 123), ('8.8.8.8', 28960),
-                                 ('224.0.0.1', 12), ('1.1.1.1', 0))
-        self.assertEqual(list(parse_servers(packet)), [('8.8.8.8', 28960)])
+                                 ('224.0.0.1', 28960), ('1.1.1.1', 0), ('1.1.1.1', 53),
+                                 ('1.1.1.1', 1023), ('1.1.1.1', 1024))
+        self.assertEqual(list(parse_servers(packet)), [('8.8.8.8', 28960), ('1.1.1.1', 1024)])
         self.assertEqual(list(parse_servers(RESPONSE + b'\\abc')), [])
         self.assertEqual(list(parse_servers(b'invalid' + packet)), [])
 
@@ -48,13 +49,13 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         return transport.get_extra_info('sockname'), queries
 
     async def test_master_protocols_and_seed_ports_survive_cached_refresh(self):
-        replies = {p: [master_response(('8.8.8.8', p))] for p in (118, 120)}
+        replies = {p: [master_response(('8.8.8.8', 28000 + p))] for p in (118, 120)}
         master, queries = await self.start_master(replies)
         directory = ServerDirectory([('127.0.0.1', 28960), ('127.0.0.1', 28961)], [master])
         await asyncio.gather(directory.refresh(), directory.refresh())
         self.assertCountEqual(queries, [118, 120])
         self.assertEqual(directory.servers, {('127.0.0.1', 28960), ('127.0.0.1', 28961),
-                                             ('8.8.8.8', 118), ('8.8.8.8', 120)})
+                                             ('8.8.8.8', 28118), ('8.8.8.8', 28120)})
 
     async def test_truncated_reply_preserves_recent_listing_but_empty_reply_withdraws_it(self):
         first = ('8.8.8.8', 28960)

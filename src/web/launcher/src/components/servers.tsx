@@ -1,6 +1,7 @@
+import { Checkbox } from "@base-ui/react/checkbox"
 import { cn } from "cn"
-import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CopyIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, StarIcon, TriangleAlertIcon, XIcon } from "lucide-react"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CheckIcon, CopyIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, StarIcon, TriangleAlertIcon, XIcon } from "lucide-react"
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
 import { Empty, GameName, Scene, Status } from "@/components/parts"
@@ -20,10 +21,11 @@ import {
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
-import { capsuleInput, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
+import { capsuleInput, checkLook, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, sheetTop } from "@/components/controls"
+import { defaultPort, passwordLength, passwordProblem } from "@/core/server-address"
 import { colourRuns, mapName, mapPlace, modeName, scene, serverLabel, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
-import type { ServerBrowser } from "@/lib/servers"
+import { serverProblem, type ServerBrowser } from "@/lib/servers"
 import { configReady } from "@/lib/profile-config"
 import type { LauncherSettings } from "@/lib/settings"
 import { useStore } from "@/lib/use-store"
@@ -79,8 +81,10 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
 
   const invite = state.invite
   // A join link checks only its own server: waiting for it, or it did not answer.
-  const linkWait = !!invite && state.refreshing
-  const linkFailed = !!invite && !state.refreshing && !state.rows.some(row => !row.unresolved && !row.pending)
+  const linkLocked = !!invite && !!state.password?.fromLink
+  const linkWait = !!invite && (state.refreshing || linkLocked)
+  const linkFailed = !!invite && !linkWait && !state.rows.some(row => !row.unresolved && !row.pending)
+  const linkProblem = invite && serverProblem(state.linkProblem, invite.address)
   const link = linkWait || linkFailed
   const never = !link && state.showFirst && !state.refreshing && !state.rows.length && state.status !== "No relay configured. You can still launch the game from Home."
   const tab = state.page
@@ -92,7 +96,9 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
   ]
   // The board's line is "7 servers · 2 min ago". Other states keep the list's own words.
   const count = state.count === "1" ? "1 server" : `${state.count || 0} servers`
-  const statusLine = linkWait
+  const statusLine = linkLocked
+    ? "Needs a password"
+    : linkWait
     ? "Checking 1 server…"
     : linkFailed
       ? "No reply"
@@ -208,7 +214,15 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
             <Empty title="Couldn’t join" className="pbs-27.5">
               <TriangleAlertIcon aria-hidden className="order-first size-10 text-tertiary" strokeWidth={1.3} />
               <p className="m-0 max-w-105 text-control text-muted-foreground">
-                <span className="font-mono text-address">{invite.address}</span> didn’t answer through the relay. The server may be offline, or the link may be out of date.
+                {linkProblem && state.linkProblem !== "silent" ? (
+                  <>
+                    {linkProblem.text} {linkProblem.help}
+                  </>
+                ) : (
+                  <>
+                    <span className="font-mono text-address">{invite.address}</span> didn’t answer through the relay. The server may be offline, or the link may be out of date.
+                  </>
+                )}
               </p>
               <div className="mbs-1.5 flex justify-center gap-2.5">
                 <Button size="md" onClick={() => browser.showAll()}>Show All Servers</Button>
@@ -286,9 +300,10 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
           )}
         </main>
 
-        <Details browser={browser} toggleFavorite={toggleFavorite} settings={settings} never={never} link={link && invite ? { address: invite.address, waiting: linkWait } : null} />
+        <Details browser={browser} toggleFavorite={toggleFavorite} settings={settings} never={never} link={link && invite ? { address: invite.address, note: linkLocked ? "Waiting for the password…" : linkWait ? "Waiting for a reply…" : "No reply." } : null} />
       </div>
       <ConnectDialog browser={browser} />
+      <PasswordDialog browser={browser} />
       <ConfirmDialog
         ask={state.switchJoin ? {
           title: "Join with CoD2x?",
@@ -462,7 +477,7 @@ function Details({
   toggleFavorite: (address: string) => void
   settings: LauncherSettings
   never: boolean
-  link: { address: string; waiting: boolean } | null
+  link: { address: string; note: string } | null
 }) {
   const state = useStore(browser)
   const details = state.details
@@ -477,7 +492,7 @@ function Details({
         <div className="my-auto flex flex-col items-center gap-2 px-5 text-center">
           <RadioOff />
           <span className="font-mono text-sm text-address">{link.address}</span>
-          <p className="m-0 text-control text-muted-foreground">{link.waiting ? "Waiting for a reply…" : "No reply."}</p>
+          <p className="m-0 text-control text-muted-foreground">{link.note}</p>
         </div>
       ) : !details || never ? (
         <div className="my-auto flex flex-col items-center gap-2.5 px-5 text-center">
@@ -571,7 +586,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
   const bad = line?.tone === "bad"
   return (
     <Dialog open={connect.open} onOpenChange={open => { if (!open) browser.closeConnect() }}>
-      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "inset-bs-37.5 translate-y-0")}>
+      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop)}>
         <form
           className="flex flex-col gap-4"
           onSubmit={event => {
@@ -583,7 +598,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
             <span className={sheetSymbol}><LinkIcon aria-hidden /></span>
             <div className="flex flex-col gap-1">
               <DialogTitle className={cn(dialogTitle, "text-subhead font-panel")}>Connect to an address</DialogTitle>
-              <DialogDescription className={dialogText}>For a server a friend sent you, or one you can’t find in the list.</DialogDescription>
+              <DialogDescription className={dialogText}>For a server that isn’t in the list, or one a friend sent you.</DialogDescription>
             </div>
           </div>
           <div className="flex flex-col gap-2">
@@ -592,24 +607,30 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
               autoFocus
               value={connect.target}
               onChange={event => browser.setTarget(event.target.value)}
-              placeholder="203.0.113.24:28960"
+              placeholder="Address, name or join link"
               aria-label="Server address"
               aria-invalid={bad || undefined}
               autoComplete="off"
               spellCheck={false}
             />
-            <span role="status" className={cn("flex items-start gap-1.5 ps-2 text-control font-semibold empty:hidden", line?.tone === "ok" ? "text-positive" : line?.tone === "bad" ? "text-negative" : "text-muted-foreground")}>
+            <span role="status" className={cn("flex items-start gap-1.5 ps-2 text-control font-semibold empty:hidden", line?.tone === "ok" ? "text-positive" : line?.tone === "bad" ? "text-negative" : line?.tone === "warn" ? "text-caution" : "text-muted-foreground")}>
               {line && (line.tone === "ok" ? <CheckCircle2Icon aria-hidden className="mbs-0.25 size-3.75 shrink-0" /> :
-                line.tone === "bad" ? <TriangleAlertIcon aria-hidden className="mbs-0.25 size-3.75 shrink-0" /> :
+                line.tone !== "none" ? <TriangleAlertIcon aria-hidden className="mbs-0.25 size-3.75 shrink-0" /> :
                   <RefreshCwIcon aria-hidden className="mbs-0.25 size-3.75 shrink-0" />)}
               {line?.text}
             </span>
             {line?.help && <span className="t-help ps-7.25">{line.help}</span>}
           </div>
+          <PasswordInput
+            value={connect.password}
+            onChange={value => browser.setPassword(value)}
+            placeholder="Password, only if the server needs one"
+            label="Server password"
+          />
           <DialogFooter className={dialogFooter}>
-            <span className="mr-auto text-xs text-tertiary">An IP address and its port.</span>
+            <span className="mr-auto text-xs text-tertiary">Without a port, {defaultPort} is used.</span>
             <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
-            <Button type="submit" variant="prominent" size="md" className={sheetProminent} disabled={connect.check !== "ready"}>
+            <Button type="submit" variant="prominent" size="md" className={sheetProminent} disabled={connect.check !== "ready" || !!passwordProblem(connect.password)}>
               <PlayIcon aria-hidden fill="currentColor" className="size-3.25" />
               Join
             </Button>
@@ -617,6 +638,99 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/* A server password. The browser's own password manager stays out of it: the launcher keeps it per server. */
+function PasswordInput({ value, onChange, placeholder, label, autoFocus }: {
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  label: string
+  autoFocus?: boolean
+}) {
+  const problem = passwordProblem(value)
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-2">
+      <Input
+        type="password"
+        className={cn(capsuleInput, problem && "border-negative")}
+        autoFocus={autoFocus}
+        value={value}
+        onChange={event => onChange(event.target.value)}
+        placeholder={placeholder}
+        aria-label={label}
+        aria-invalid={!!problem || undefined}
+        aria-describedby={id}
+        maxLength={passwordLength}
+        autoComplete="off"
+      />
+      <span id={id} role="status" className="ps-2 text-control text-negative empty:hidden">{problem}</span>
+    </div>
+  )
+}
+
+/* The password of a locked server, asked before the game starts. */
+function PasswordDialog({ browser }: { browser: ServerBrowser }) {
+  const request = useStore(browser).password
+  return (
+    <Dialog open={!!request} onOpenChange={open => { if (!open) browser.cancelPassword() }}>
+      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "w-115")}>
+        {request && <PasswordForm key={request.address} browser={browser} request={request} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function PasswordForm({ browser, request }: { browser: ServerBrowser; request: NonNullable<ServerState["password"]> }) {
+  const [password, setPassword] = useState(request.saved)
+  const [remember, setRemember] = useState(true)
+  const help = useId()
+  const name = request.name || request.address
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={event => {
+        event.preventDefault()
+        void browser.answerPassword(password, remember)
+      }}
+    >
+      <div className={sheetHead}>
+        <span className={sheetSymbol}><LockIcon aria-hidden /></span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <DialogTitle className={cn(dialogTitle, "text-subhead font-panel wrap-anywhere")}>“{name}” needs a password</DialogTitle>
+          <DialogDescription className={dialogText}>
+            {request.fromLink ? "The person who runs the server hands it out. It is never in the link." : "The people who run the server hand it out."}
+          </DialogDescription>
+        </div>
+      </div>
+      <PasswordInput
+        value={password}
+        onChange={setPassword}
+        placeholder="Password"
+        label={`Password for ${name}`}
+        autoFocus
+      />
+      <div className="flex flex-col gap-1.5">
+        <label className="flex cursor-pointer items-center gap-2 ps-1.5 text-control">
+          <Checkbox.Root className={checkLook} checked={remember} onCheckedChange={setRemember} aria-describedby={help}>
+            <Checkbox.Indicator><CheckIcon aria-hidden strokeWidth={3} /></Checkbox.Indicator>
+          </Checkbox.Root>
+          Remember for this server, in this browser only
+        </label>
+        <span id={help} className="t-help ps-7.5">
+          {request.saved ? "You saved this one before. Untick to forget it when you join." : "Kept encrypted. It is never in a link you copy."}
+        </span>
+      </div>
+      <DialogFooter className={dialogFooter}>
+        <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
+        <Button type="submit" variant="prominent" size="md" className={sheetProminent} disabled={!password || !!passwordProblem(password)}>
+          <PlayIcon aria-hidden fill="currentColor" className="size-3.25" />
+          Join
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }
 

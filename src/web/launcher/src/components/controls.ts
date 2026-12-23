@@ -20,6 +20,10 @@ export const capsuleInput = `${inputBase} h-9 rounded-full px-4`
 export const switchLook =
   "cursor-pointer data-[size=default]:h-6 data-[size=default]:w-10 data-unchecked:bg-track dark:data-unchecked:bg-track data-disabled:opacity-45"
 
+/* A choice inside a question is a checkbox, 16 px square. */
+export const checkLook =
+  "flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-key border border-input bg-field text-white outline-none focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 data-checked:border-transparent data-checked:bg-primary [&_svg]:size-3"
+
 /* A segmented control: one choice of a few. The chosen segment is neutral, never gold. */
 export const segmentGroup = "inline-flex h-7 shrink-0 items-stretch gap-0 rounded-full border border-input bg-muted p-0.5"
 export const segmentItem =
@@ -36,6 +40,8 @@ export const paneContent = "flex flex-col gap-5 text-interface"
    It sits below the top of the page rather than in the middle, as the boards draw it. */
 export const sheetPanel =
   "flex w-130 flex-col gap-4 rounded-panel border border-(--system-sheet-edge) bg-(--system-sheet) p-5.5 shadow-sheet sheet-tone"
+/* The dialog is placed by its top edge, so only the same property moves it. */
+export const sheetTop = "top-37.5 translate-y-0 short-window:top-4"
 export const sheetHead = "flex items-start gap-3.5"
 export const sheetSymbol = "flex size-11 shrink-0 items-center justify-center rounded-well bg-selection text-brand [&_svg]:size-5.5"
 /* Buttons on a sheet are flat: no glow, the gold one a plain mix of its two golds. */

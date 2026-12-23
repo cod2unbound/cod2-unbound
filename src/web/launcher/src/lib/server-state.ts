@@ -73,14 +73,30 @@ export interface ServerState {
   updated: number | null
   hidden: number
   badLink: boolean
+  /** The relay's word for why the server of a link can't be reached. Empty when it just didn't answer. */
+  linkProblem: string
   sort: { key: "ping" | "players" | "name"; reverse: boolean }
   invite: { address: string; name: string } | null
   waiting: string | null
-  switchJoin: { address: string; options: LaunchPreferences } | null
+  switchJoin: { address: string; options: LaunchPreferences; password: string } | null
+  /** The locked server whose password is being asked for. */
+  password: {
+    address: string
+    name: string
+    options: LaunchPreferences
+    /** The one kept in this browser, or empty. */
+    saved: string
+    fromLink: boolean
+  } | null
   connect: {
     open: boolean
     target: string
-    check: "" | "checking" | "ready" | "missing" | "unavailable"
+    /** What the sheet knows about the address: "checking", "ready" or the relay's word for why not. */
+    check: string
+    /** The address or name being asked, with its port. */
+    asked: string
+    server: ServerReply | null
+    password: string
   }
 }
 
@@ -113,10 +129,12 @@ export function initialServerState(): ServerState {
     updated: null,
     hidden: 0,
     badLink: false,
+    linkProblem: "",
     sort: { key: "ping", reverse: false },
     invite: null,
     waiting: null,
     switchJoin: null,
-    connect: { open: false, target: "", check: "" },
+    password: null,
+    connect: { open: false, target: "", check: "", asked: "", server: null, password: "" },
   }
 }

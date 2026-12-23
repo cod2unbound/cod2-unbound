@@ -125,22 +125,35 @@ Enter on Join should open the selected server or its version question.
 In Favorites, remove the selected row. Focus should return to a remaining
 server or to the Favorites link when the list is empty.
 
-## Join a listed server from a link
+## Join a server from a link
 
 Append `#join=192.0.2.1:28960` to the launcher URL, replacing the example
-with the listed IPv4 address and game port. To choose a player name for
+with the server's IPv4 address and game port. To choose a player name for
 this launch, append `&name=Lee%20Smith`. The launcher keeps the saved
 name unchanged. Share the link without a name to use each player's own
 settings.
 
-The launcher checks the relay directory and requests a reply from just
-that server. If the reply requires a switch, the launcher asks first. The game
-checks the relay again before it starts a connection. An address or port
-outside the directory gives a message instead of a connection timeout.
+The launcher asks the relay for just that server. If the server needs a
+password or another version, the launcher asks first. The game checks the
+relay again before it starts a connection. An address or port the relay does
+not reach gives a message instead of a connection timeout.
 
 If the game asks you to reload after opening an invitation, **Reload**
 opens the game menu. **Quit** returns to the launcher. To try that server
 again, reopen its invitation or select it in Servers.
+
+## Join a server with a password
+
+A locked server asks for its password before the game starts. **Remember for
+this server, in this browser only** keeps it encrypted (`ServerPasswords` in
+`player_key.js`), and the next join fills it in. Untick the box to forget it.
+
+The launch request only names a one-time encrypted entry. The game page reads
+that entry, deletes it and passes the password to the game before it starts.
+A password never belongs in a link, the address bar, a launch request, the
+game's command line or a message that is shown or logged. Joining a link
+that carries one is possible only in **Connect to Address**, where the field
+takes it out of the pasted text.
 
 ## Import a multiplayer config
 
