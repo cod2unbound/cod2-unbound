@@ -1202,16 +1202,16 @@ class BrowserMatches:
             match.ended = True
             for master in masters:
                 match.transport.sendto(OOB + b'heartbeat flatline\n', master)
-            ending = asyncio.create_task(self.finish(match, port))
+            # A task of its own. This request can be cut off as soon as the host's connection is gone.
+            ending = asyncio.create_task(self.finish(match, port, MATCH_ENDINGS.get(ws.close_code, HOST_GONE)))
             self.closing.add(ending)
             ending.add_done_callback(self.closing.discard)
             await asyncio.gather(*tasks, return_exceptions=True)
-            code = MATCH_ENDINGS.get(ws.close_code, HOST_GONE)
-            await asyncio.gather(*(guest.close(code=code) for guest in list(match.guests)), return_exceptions=True)
 
-    async def finish(self, match, port):
+    async def finish(self, match, port, code):
         try:
-            await match.farewell()
+            await asyncio.gather(match.farewell(), *(guest.close(code=code) for guest in list(match.guests)),
+                                 return_exceptions=True)
         finally:
             match.transport.close()
             self.ports.append(port)
