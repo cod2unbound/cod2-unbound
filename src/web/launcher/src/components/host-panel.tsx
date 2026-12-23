@@ -3,10 +3,11 @@ import { LinkIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
-import { dialogFooter, dialogPanel, dialogText, dialogTitle, segmentGroup, segmentItem, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
+import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, segmentGroup, segmentItem, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
 import { Banner, Group, Mark, Row, Section } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { mapPlace, modeName } from "@/lib/names"
 
@@ -22,21 +23,39 @@ export type HostState = {
   listed: boolean
   address: string
   link: string
+  /** The server asks for a password already. */
+  locked: boolean
   status: { name: string; map: string; mode: string; limit: number; players: Player[] } | null
   rotation: boolean
   rotating: boolean
   problem: "" | "busy" | "limit" | "offline"
-  notice: "" | "stopped" | "lost" | "unlisted"
+  notice: "" | "stopped" | "lost" | "unlisted" | "reloaded"
+  /** Why the server this player was on is gone. */
+  ended: { why: keyof typeof endings; link: string } | null
 }
 
 export type HostActions = {
-  open(listed: boolean): void
+  open(listed: boolean, password: string): void
   stop(): void
   nextMap(): void
   kick(id: number): void
   size(width: number, height: number): void
   wide(open: boolean): void
+  /** The notice after a reload, or the card about a server that ended, has been read. */
+  dismiss(): void
+  /** Quit the game and go to Home, or to the server's link to join once more. */
+  leave(again: boolean): void
 }
+
+const endings = {
+  stopped: ["The host stopped sharing", "You left the match, and its address no longer works. Ask the host for a new one to play again."],
+  match: ["The match has ended", "The host ended it, and its address no longer works."],
+  host: ["The host is gone", "They closed the game or lost their connection, and the match’s address no longer works."],
+  offline: ["Your connection was lost", "You left the server. It may still be running, so you can try to join it again."],
+}
+
+// The game takes a password as one word on a console line.
+const passwordFits = (password: string) => /^[!#-:<-[\]-~]*$/.test(password)
 
 const problems = {
   busy: "All places for matches in a browser are taken right now. Try again in a few minutes. Your match goes on.",
@@ -44,9 +63,15 @@ const problems = {
   offline: "CoD2 Unbound didn’t answer. Check your internet connection, then try again. Your match goes on.",
 }
 
+/* The page's own words over the game: why a server is gone, or who can join the match in this tab. */
+export function HostPanel({ state, actions }: { state: HostState; actions: HostActions }) {
+  if (state.ended) return <Ended ended={state.ended} actions={actions} />
+  return state.phase !== "none" || state.notice === "reloaded" ? <Bar state={state} actions={actions} /> : null
+}
+
 /* Over the game while its own menu is open: a bar that says who can join, and one sheet to open the match or to look
    after it. The game page makes the frame as small as the bar, so that the rest of the menu stays in reach. */
-export function HostPanel({ state, actions }: { state: HostState; actions: HostActions }) {
+function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const [sheet, setSheet] = useState(false)
   const [ask, setAsk] = useState(false)
   const bar = useRef<HTMLDivElement>(null)
@@ -68,7 +93,9 @@ export function HostPanel({ state, actions }: { state: HostState; actions: HostA
     setSheet(false)
     actions.stop()
   }
-  const line = open
+  const reloaded = state.phase === "none" && state.notice === "reloaded"
+  const line = reloaded ? "The match you shared ended when this page was reloaded. Its address no longer works."
+    : open
     ? ["Others can join", state.status && `${state.status.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
     : state.notice === "stopped" ? "Sharing stopped. Nobody else can join now."
       : state.notice === "lost" ? "Connection lost, so the others left. Your match goes on."
@@ -78,9 +105,9 @@ export function HostPanel({ state, actions }: { state: HostState; actions: HostA
     <>
       <div ref={bar} className={cn("mx-auto w-max p-4", wide && "invisible")}>
         <div role="group" aria-label="Who can join this match" className="glass flex h-11 items-center gap-3 rounded-capsule bg-glass-solid pe-1 ps-3 shadow-none!">
-          {state.notice === "lost" ? <TriangleAlertIcon aria-hidden className="size-4 text-brand" /> : <Mark size={24} />}
+          {state.notice === "lost" || reloaded ? <TriangleAlertIcon aria-hidden className="size-4 text-brand" /> : <Mark size={24} />}
           <span role="status" className="text-control">{line}</span>
-          {open ? (
+          {reloaded ? <Button size="md" onClick={actions.dismiss}>OK</Button> : open ? (
             <div className="flex gap-1">
               <CopyButton size="md" text={state.link} label="Copy Link" />
               <Button size="md" aria-haspopup="dialog" onClick={() => setSheet(true)}>Manage…</Button>
@@ -115,6 +142,35 @@ export function HostPanel({ state, actions }: { state: HostState; actions: HostA
   )
 }
 
+/* Shown over the game's own main menu, which stays behind it. */
+function Ended({ ended, actions }: { ended: NonNullable<HostState["ended"]>; actions: HostActions }) {
+  const [title, text] = endings[ended.why]
+  const again = ended.why === "offline"
+  useEffect(() => {
+    actions.wide(true)
+    return () => actions.wide(false)
+  }, [actions])
+  return (
+    <Dialog open onOpenChange={next => { if (!next) actions.dismiss() }}>
+      <DialogContent showCloseButton={false} role="alertdialog" className={cn(dialogPanel, sheetPanel)}>
+        <div className="flex items-center gap-3.5">
+          <Mark size={44} />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.75">
+            <DialogTitle className={cn(dialogTitle, "text-subhead font-panel")}>{title}</DialogTitle>
+            <DialogDescription className={dialogText}>{text}</DialogDescription>
+          </div>
+        </div>
+        <DialogFooter className={dialogFooter}>
+          <DialogClose render={<Button size="md" className={sheetButton} />}>Stay in the Game</DialogClose>
+          <Button variant="prominent" size="md" className={sheetProminent} autoFocus onClick={() => actions.leave(again)}>
+            {again ? "Join Again" : "Back to Home"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function CopyButton({ text, label, size }: { text: string; label: string; size?: "md" }) {
   const [copied, setCopied] = useState("")
   useEffect(() => {
@@ -141,12 +197,14 @@ function Head({ title, children }: { title: string; children: React.ReactNode })
   )
 }
 
-function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean) => void }) {
-  const [choice, setChoice] = useState("internet")
+function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean, password: string) => void }) {
+  const [choice, setChoice] = useState("link")
+  const [password, setPassword] = useState("")
+  const fits = passwordFits(password)
   const listed = state.listing && choice === "internet"
   const opening = state.phase === "opening"
   const who = listed ? "Anyone. The match is in the public server list."
-    : "Only people you give the link or the address to." + (state.listing ? "" : " The public server list isn’t available here.")
+    : "Not in the public server list. Anyone who has the address can try to join." + (state.listing ? "" : " The list isn’t available here.")
   const problem = state.problem ? problems[state.problem]
     : state.notice === "lost" ? "Connection lost, so the others left. Your match goes on." : ""
   return (
@@ -166,13 +224,33 @@ function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean) 
             <ToggleGroupItem value="link" className={segmentItem}>Link or Address</ToggleGroupItem>
           </ToggleGroup>
         </Row>
+        <Row
+          tight
+          title="Password to join"
+          detail={!fits ? <span role="alert" className="text-negative">Passwords can’t contain spaces, quotation marks, semicolons, backslashes or letters outside plain English.</span>
+            : state.locked ? "This match already asks for one. Type a new one to change it."
+              : "Leave empty for an open match. Players are asked for it when they join."}
+        >
+          <Input
+            type="password"
+            className={cn(fieldInput, "w-40", !fits && "border-negative")}
+            value={password}
+            onChange={event => setPassword(event.target.value)}
+            maxLength={32}
+            placeholder={state.locked ? "Unchanged" : "None"}
+            aria-label="Password to join"
+            aria-invalid={!fits || undefined}
+            autoComplete="off"
+            disabled={opening}
+          />
+        </Row>
         <Row tight title="How long" detail="Until you stop sharing, end the match or close this tab." />
         <Row tight title="Your own address stays private" detail="Players connect through CoD2 Unbound." />
       </Group>
       <DialogFooter className={dialogFooter}>
         <span className="mr-auto text-xs text-tertiary">Your match goes on either way.</span>
         <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>
-        <Button variant="prominent" size="md" className={sheetProminent} disabled={opening} onClick={() => onOpen(listed)}>
+        <Button variant="prominent" size="md" className={sheetProminent} disabled={opening || !fits} onClick={() => onOpen(listed, password)}>
           {opening ? "Opening…" : state.problem ? "Try Again" : "Let Others Join"}
         </Button>
       </DialogFooter>
@@ -184,16 +262,16 @@ function Manage({ state, actions, onStop }: { state: HostState; actions: HostAct
   const status = state.status
   const match = status && [mapPlace(status.map), modeName(status.mode), `${status.players.length} of ${status.limit} players`].join(" · ") + "."
   const reach = state.listed ? "In the public server list within a few minutes."
-    : state.notice === "unlisted" ? "The public server list isn’t available right now, so only people with the link or the address can join."
-      : "Only people with the link or the address can join."
+    : state.notice === "unlisted" ? "The public server list isn’t available right now, so only people with the address find it."
+      : "Not in the public server list. Anyone who has the address can try to join."
   return (
     <>
-      <Head title="Others can join this match">{[match, reach].filter(Boolean).join(" ")}</Head>
+      <Head title="Others can join this match">{[match, reach, state.locked && "They need the password."].filter(Boolean).join(" ")}</Head>
       <Group inGlass className="shrink-0">
         <Row tight title="Address" detail={<span className="font-mono select-text">{state.address}</span>}>
           <CopyButton text={state.address} label="Copy" />
         </Row>
-        <Row tight title="Invite link" detail="Opens the match in a browser. A password is not in the link.">
+        <Row tight title="Invite link" detail="Opens the match in a browser. The password is not in the link.">
           <CopyButton text={state.link} label="Copy Link" />
         </Row>
       </Group>

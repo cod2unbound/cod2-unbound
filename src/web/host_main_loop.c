@@ -12,6 +12,7 @@
 #include <stdatomic.h>
 #include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
 #ifdef __EMSCRIPTEN_PTHREADS__
@@ -230,7 +231,7 @@ int Web_UseWorkerRoute(void)
             route.configureRuntime(UTF8ToString($0), Module);
             route.onPacket = Module._cod2_web_route_packet;
             route.onRouteOpen = files => Module._cod2_web_route_event(id, files ? 2 : 1);
-            route.onDisconnect = () => Module._cod2_web_route_event(id, 0);
+            route.onDisconnect = () => Module._cod2_web_route_event(id, route.endState);
         }, url, webRouteGeneration);
     }
     return 1;
@@ -486,6 +487,41 @@ EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
 void Host_StartupError(const char *text)
 {
     MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, text);
+}
+
+/* One console line from this page, for the server in this tab or to leave the
+ * game. It waits for the next frame like a typed line, and needs no admin
+ * password, which stays the host's own. The answer says whether the server has
+ * a rotation. An empty line only asks. */
+static void Web_Command(void *request)
+{
+    extern void Cbuf_AddText(const char *text);
+    extern const char *Dvar_GetString(const char *dvarName);
+    extern const dvar_t *com_sv_running;
+    char *line = request;
+    if (*line) {
+        Cbuf_AddText(line);
+        Cbuf_AddText("\n");
+    }
+    free(line);
+    if (com_sv_running && com_sv_running->current.enabled) {
+        const char *rotation = Dvar_GetString("sv_mapRotation");
+        MAIN_THREAD_EM_ASM({ Module['serverRotation']?.(!!$0); }, rotation && *rotation);
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_command(const char *text)
+{
+    if (!atomic_load(&webFramesRunning)) return;
+    char *line = strdup(text);
+    if (!line) return;
+#ifdef __EMSCRIPTEN_PTHREADS__
+    if (webFrameQueue) {
+        if (!emscripten_proxy_async(webFrameQueue, webFrameThread, Web_Command, line)) free(line);
+        return;
+    }
+#endif
+    Web_Command(line);
 }
 
 static void Web_QuitAfterGraphicsLoss(void *unused)

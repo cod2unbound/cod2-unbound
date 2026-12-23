@@ -291,7 +291,7 @@ closes the route of its browser players with 4000 (the host stopped sharing),
 | Limit | Why |
 | --- | --- |
 | Strangers may only send `getinfo`, `getstatus`, `getchallenge` and `connect` | Nothing else is meant for somebody who has not joined |
-| `rcon` never passes, for players either | The host administers the match in the page |
+| `rcon` never passes, for players either | The host's page gives its commands to the game directly |
 | An address is a player once it repeats a random word the relay sent it | A forged sender never sees the word, and neither does the host page |
 | Before that, one packet for each that came, at most 10 KB at once and 2 KB/s for each address over all matches, 64 KB/s for a match | Forged questions cannot flood somebody else |
 | 256 addresses in a match, and strangers never displace players | A crowd cannot fill the match's memory or push players out |

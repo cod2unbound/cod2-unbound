@@ -9,10 +9,11 @@ const status = (rows = [], fields = '\\mapname\\mp_toujane\\g_gametype\\tdm\\sv_
 const settle = async () => { for (let i=0; i<20; ++i) await Promise.resolve(); };
 
 function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, origin = 'https://game.example/cod2.html',
-                  rotation = 'map mp_toujane map mp_carentan', opening} = {}) {
+                  rotation = true, opening, notice} = {}) {
   t.mock.timers.enable({apis:['setTimeout']});
-  const asked = [], closed = [], states = [], rooms = [];
-  let roster = ['5 0 "^2Host"', '10 48 "Blue"'];
+  const lines = [], closed = [], states = [], rooms = [];
+  let asked = 0;
+  let fields, roster = ['5 0 "^2Host"', '10 48 "Blue"'];
   const transport = {
     hostRoom: async options => {
       rooms.push({...options});
@@ -20,11 +21,7 @@ function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, 
       return {address:'198.51.100.1:28961', listed:options.listed};
     },
     close: code => closed.push(code), probeRoom() {},
-    askServer: async command => {
-      asked.push(command);
-      if (command === 'getstatus') return roster && status(roster);
-      return command.endsWith('sv_maprotation') ? `print\n"sv_mapRotation" is: "${rotation}^7" default: "^7"\n` : 'print\n';
-    },
+    askServer: async () => { ++asked; return roster && status(roster, fields); },
   };
   const requests = [];
   const Host = runInNewContext(source + '\nCoD2GameHost', {
@@ -34,19 +31,20 @@ function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, 
       return {status:available ? 204 : 404, headers:new Headers(available ? {'X-CoD2-Matches':'1', 'X-CoD2-Listing':listing} : {})};
     },
   });
-  const control = new Host({transport, edition, password:'secret', link:address => 'https://game.example/index.html#join=' + address,
+  const control = new Host({transport, edition, notice, link:address => 'https://game.example/index.html#join=' + address,
+    command:line => { lines.push(line); Promise.resolve().then(() => control.rotationKnown(rotation)); },
     changed:state => states.push(state)});
-  return {control, transport, asked, closed, states, rooms, requests, Host, players:rows => { roster = rows; },
+  return {control, transport, lines, closed, asked:() => asked, password:() => { fields = '\\sv_maxclients\\12\\pswrd\\1'; }, states, rooms, requests, Host, players:rows => { roster = rows; },
     tick: async ms => { t.mock.timers.tick(ms); await settle(); }};
 }
 
 test('a server that starts in the tab can be opened, and nothing is opened by itself', async t => {
-  const {control, rooms, requests, asked} = host(t);
+  const {control, rooms, requests, lines} = host(t);
   await control.serverRunning(true);
   assert.deepEqual(requests, [['https://game.example/match', 'HEAD']]);
   assert.equal(control.state.phase, 'closed');
   assert.equal(control.state.listing, true);
-  assert.deepEqual([rooms.length, asked.length], [0, 0]);
+  assert.deepEqual([rooms.length, lines.length], [0, 0]);
   await control.open(true);
   await settle();
   assert.deepEqual(rooms, [{edition:'stock', listed:true}]);
@@ -105,12 +103,12 @@ test('the player list follows the game and marks who can be kicked', async t => 
   players(null);
   await tick(3000);
   assert.equal(control.state.status.players.length, 1);
-  assert.equal(asked.filter(command => command === 'getstatus').length, 3);
+  // Once before it was opened, then every three seconds.
+  assert.equal(asked(), 4);
 });
 
-test('Next Map and Kick use the admin channel, one at a time', async t => {
-  const {control, asked, tick} = host(t);
-  const admin = () => asked.filter(command => command.startsWith('rcon'));
+test('Next Map and Kick are lines for the game itself, whatever the admin password is', async t => {
+  const {control, lines} = host(t);
   await control.serverRunning(true);
   await control.open(false);
   await settle();
@@ -118,30 +116,70 @@ test('Next Map and Kick use the admin channel, one at a time', async t => {
   control.kick(1);
   control.kick(0);
   control.kick(7);
-  await settle();
-  assert.deepEqual(admin(), ['rcon secret sv_maprotation']);
-  await tick(550);
-  assert.deepEqual(admin().slice(1), ['rcon secret map_rotate']);
-  await tick(549);
-  assert.equal(admin().length, 2);
-  await tick(1);
-  assert.deepEqual(admin().slice(2), ['rcon secret kick "Blue"']);
-  // Nothing that was still waiting reaches a later server.
-  control.nextMap();
+  assert.deepEqual(lines, ['', 'map_rotate', 'kick "Blue"']);
+  assert.doesNotMatch(source, /rcon/);
   control.stop();
-  await tick(5000);
-  assert.equal(admin().length, 3);
+  control.nextMap();
+  control.kick(1);
+  assert.equal(lines.length, 3);
+});
+
+test('a password reaches the game before anybody can join, and only as one word', async t => {
+  let opened;
+  const {control, lines, password, tick} = host(t, {opening:async () => {
+    opened = [...lines];
+    password();
+    return {address:'198.51.100.1:28961', listed:false};
+  }});
+  await control.serverRunning(true);
+  await settle();
+  assert.equal(control.state.locked, false);
+  for (const wrong of ['two words', 'a"b', 'a;quit', 'a\\b', 'a\nquit', 'p\u00e4ss', 'x'.repeat(33), null]) {
+    await control.open(false, wrong);
+    assert.deepEqual([control.state.phase, lines.length], ['closed', 0]);
+  }
+  await control.open(false, 'scrim-night!');
+  assert.deepEqual(opened, ['set g_password "scrim-night!"']);
+  assert.equal(control.state.locked, true);
+  await tick(3000);
+  assert.equal(control.state.locked, true);
+  control.stop();
+  assert.equal(control.state.locked, true);
+  // Opened again without a new one, the server keeps its password.
+  lines.length = 0;
+  await control.open(false);
+  assert.deepEqual(opened, []);
+  assert.equal(control.state.locked, true);
+});
+
+test('a server that had a password before it was opened says so', async t => {
+  const {control, password} = host(t);
+  password();
+  await control.serverRunning(true);
+  await settle();
+  assert.deepEqual([control.state.phase, control.state.locked], ['closed', true]);
+});
+
+test('the notice after a reload goes once it was read, or when a new server starts', async t => {
+  const {control} = host(t, {notice:'reloaded'});
+  assert.deepEqual([control.state.phase, control.state.notice], ['none', 'reloaded']);
+  control.dismiss();
+  assert.equal(control.state.notice, '');
+  t.mock.timers.reset();
+  const again = host(t, {notice:'reloaded'});
+  await again.control.serverRunning(true);
+  assert.deepEqual([again.control.state.phase, again.control.state.notice], ['closed', '']);
 });
 
 test('a server with one map has no next map', async t => {
-  const {control, asked, tick} = host(t, {rotation:''});
+  const {control, lines, tick} = host(t, {rotation:false});
   await control.serverRunning(true);
   await control.open(false);
   await settle();
   assert.equal(control.state.rotation, false);
   control.nextMap();
   await tick(5000);
-  assert(!asked.includes('rcon secret map_rotate'));
+  assert.deepEqual(lines, ['']);
 });
 
 test('each way a match closes says so, and the game goes on', async t => {
@@ -159,9 +197,9 @@ test('each way a match closes says so, and the game goes on', async t => {
   control.serverRunning(false);
   assert.equal(control.state.phase, 'none');
   assert.deepEqual(closed, [1000, undefined, 4001]);
-  const before = asked.length;
+  const before = asked();
   await tick(10000);
-  assert.equal(asked.length, before);
+  assert.equal(asked(), before);
   control.disconnected();
   control.stop();
   assert.equal(control.state.phase, 'none');
@@ -193,7 +231,7 @@ test('a server that ends while its match opens leaves nothing behind', async t =
 });
 
 test('Next Map changes the map once for a double click', async t => {
-  const {control, asked, tick} = host(t);
+  const {control, lines, tick} = host(t);
   await control.serverRunning(true);
   await control.open(true);
   await settle();
@@ -202,25 +240,26 @@ test('Next Map changes the map once for a double click', async t => {
   control.nextMap();
   assert.equal(control.state.rotating, true);
   for (let i=0; i<10; ++i) await tick(600);
-  assert.equal(asked.filter(text => text.endsWith('map_rotate')).length, 1);
+  assert.equal(lines.filter(line => line === 'map_rotate').length, 1);
   assert.equal(control.state.rotating, false);
 });
 
 function panel(phase = 'closed') {
   const frames = [], updates = [], calls = [], classes = new Set(), style = new Map();
-  let load, actions, free = true, closed = 0;
+  let load, actions, free = true, menu = true, closed = 0;
   const control = {state:{phase}};
-  for (const name of ['open', 'stop', 'nextMap', 'kick', 'serverRunning']) control[name] = (...values) => calls.push([name, ...values]);
+  for (const name of ['open', 'stop', 'nextMap', 'kick', 'serverRunning', 'dismiss']) control[name] = (...values) => calls.push([name, ...values]);
   const Panel = runInNewContext(source + '\nCoD2HostPanel', {URL, document:{
     body:{append:frame => frames.push(frame)},
     createElement:() => ({addEventListener:(_name, fn) => { load = fn; }, remove() { this.removed = true; },
       style:{setProperty:(name, value) => style.set(name, value)},
       classList:{toggle:(name, on) => on ? classes.add(name) : classes.delete(name)},
-      contentWindow:{cod2Host:{connect:given => { actions = given; }, update:state => updates.push(state.phase)}}}),
+      contentWindow:{cod2Host:{connect:given => { actions = given; }, update:state => updates.push(state)}}}),
   }});
-  const view = new Panel({home:'https://game.example/index.html#home', control, closed:() => ++closed, free:() => free});
+  const view = new Panel({home:'https://game.example/index.html#home', control, closed:() => ++closed, free:() => free, menu:() => menu,
+    leave:url => calls.push(['leave', url])});
   return {view, control, frames, updates, calls, classes, style, load:() => load(), actions:() => actions,
-    setFree:value => { free = value; }, closed:() => closed};
+    setFree:value => { free = value; }, setMenu:value => { menu = value; }, closed:() => closed};
 }
 
 test('the panel shows only while the mouse is free, or while its sheet is open', () => {
@@ -262,12 +301,12 @@ test('the panel passes on what the player chose, and a launcher without one chan
   const {view, frames, updates, calls, load, actions} = panel();
   view.show();
   load();
-  assert.deepEqual(updates, ['closed']);
-  actions().open(false);
+  assert.deepEqual(updates.map(state => state.phase), ['closed']);
+  actions().open(false, 'word');
   actions().kick(2);
   actions().nextMap();
   actions().stop();
-  assert.deepEqual(calls, [['open', false], ['kick', 2], ['nextMap'], ['stop']]);
+  assert.deepEqual(calls, [['open', false, 'word'], ['kick', 2], ['nextMap'], ['stop']]);
   view.remove();
   view.show();
   assert.deepEqual(calls.at(-1), ['serverRunning', false]);
@@ -280,44 +319,137 @@ test('the panel passes on what the player chose, and a launcher without one chan
   assert(old.frames[0].removed && old.frames.length === 1);
 });
 
+test('the card about an ended server is ready before the connection is lost, and goes above everything', () => {
+  const link = 'https://game.example/index.html#join=198.51.100.1:28961';
+  const {view, frames, updates, calls, load, actions, setFree, closed} = panel('none');
+  setFree(false);
+  view.prepare();
+  view.prepare();
+  load();
+  assert.deepEqual([frames.length, frames[0].hidden], [1, true]);
+  view.serverEnded('offline', link);
+  assert.equal(frames[0].hidden, false);
+  assert.deepEqual({...updates.at(-1).ended}, {why:'offline', link});
+  actions().wide(true);
+  view.show();
+  assert(view.wide, 'the game reports its menu while the card is open');
+  actions().leave(true);
+  actions().leave(false);
+  assert.deepEqual(calls, [['leave', link], ['leave', undefined]]);
+  actions().dismiss();
+  actions().wide(false);
+  assert.equal(frames[0].hidden, true);
+  assert.equal(updates.at(-1).ended, null);
+  assert(closed() >= 1);
+  view.remove();
+  view.serverEnded('host', link);
+  view.prepare();
+  assert.equal(frames.length, 1);
+});
+
+test('the notice after a reload shows over the main menu only', () => {
+  const {view, control, frames, setMenu} = panel('none');
+  control.state = {phase:'none', notice:'reloaded'};
+  setMenu(false);
+  view.show();
+  assert.equal(frames.length, 0);
+  setMenu(true);
+  view.show();
+  assert.equal(frames[0].hidden, false);
+  control.state = {phase:'none', notice:''};
+  view.show();
+  assert.equal(frames[0].hidden, true);
+});
+
 const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
-function gamePage({origin = 'https://game.example/', home = 'https://game.example/index.html?old=1#home', relay = null, cod2x = false} = {}) {
+function gamePage({origin = 'https://game.example/', home = 'https://game.example/index.html?old=1#home', relay = null, cod2x = false,
+                   reloaded, shared = false} = {}) {
   const block = shell.slice(shell.indexOf('let gameHost;'), shell.indexOf('function hostRelayState'));
-  const args = [], made = [], running = [];
-  const context = {URL, Uint8Array, Array, gameLaunch:home && {home}, hostedHostRelay:relay, location:new URL(origin),
-    crypto:globalThis.crypto, Module:cod2x ? {_cod2_set_local_identity() {}} : {}, transport:{}, canvas:{focus() {}},
-    enableBackgroundHost() {}, connectionState:8, gameWantsMouse:false, acceptsGameInput:() => true,
+  const made = [], running = [], lines = [], left = [], notes = new Map(shared ? [['app:shared', '1']] : []);
+  const place = new URL(origin);
+  place.replace = url => left.push(url);
+  const context = {URL, gameLaunch:home && {home, scope:'app:', reloaded}, hostedHostRelay:relay, location:place,
+    Module:{_cod2_web_command() {}, ccall:(name, _type, _types, args) => lines.push([name, ...args]),
+      ...(cod2x ? {_cod2_set_local_identity() {}} : {})}, transport:{}, canvas:{focus() {}},
+    sessionStorage:{getItem:key => notes.get(key) ?? null, setItem:(key, value) => notes.set(key, value), removeItem:key => notes.delete(key)},
+    enableBackgroundHost() {}, connectionState:8, gameWantsMouse:false, acceptsGameInput:() => true, leavingPage:false, leavingFor:undefined,
     CoD2GameHost:class { constructor(options) { made.push(options); } serverRunning(value) { running.push(value); } },
     CoD2HostPanel:class { constructor(options) { Object.assign(this, options); } show() {} }};
   const state = shell.slice(shell.indexOf('async function localServerState'), shell.indexOf('let connectionState = 0;'));
   const start = runInNewContext('let localServerRunning = false, hostGeneration = 0;' + block + state +
     '\n({prepareHosting, localServerState})', context);
-  start.prepareHosting(args);
-  return {args, made, running, context, start};
+  start.prepareHosting();
+  return {made, running, lines, left, notes, context, start};
 }
 
-test('the game page gives its server a new secret and links to the address', async () => {
+test('the game page hands its server lines to the game and links to the address', async () => {
   const first = gamePage(), second = gamePage({cod2x:true});
-  assert.deepEqual(first.args.slice(0, 2), ['+set', 'rcon_password']);
-  assert.match(first.args[2], /^[0-9a-f]{32}$/);
-  assert.notEqual(first.args[2], second.args[2]);
-  assert.equal(first.made[0].password, first.args[2]);
+  first.made[0].command('map_rotate');
+  assert.deepEqual(first.lines, [['cod2_web_command', 'map_rotate']]);
   assert.deepEqual([first.made[0].edition, second.made[0].edition], ['stock', 'cod2x']);
   assert.equal(first.made[0].link('198.51.100.1:28961'), 'https://game.example/index.html#join=198.51.100.1:28961');
   await first.start.localServerState(true);
   await first.start.localServerState(false);
   assert.deepEqual(first.running, [true, false]);
-  const {free} = first.context.cod2HostPanel;
-  assert.equal(free(), true);
+  const {free, menu} = first.context.cod2HostPanel;
+  assert.deepEqual([free(), menu()], [true, false]);
   first.context.gameWantsMouse = true;
   assert.equal(free(), false);
+  first.context.gameWantsMouse = false;
+  first.context.connectionState = 0;
+  assert.deepEqual([free(), menu()], [false, true]);
 });
 
-test('a page that has its own hosting relay, no launcher or no HTTPS sets no secret', () => {
-  for (const options of [{relay:'ws://127.0.0.1/host'}, {home:null}, {origin:'http://127.0.0.1:18743/'}]) {
-    const {args, made} = gamePage(options);
-    assert.deepEqual([args.length, made.length], [0, 0]);
+test('a page that has its own hosting relay, no launcher or no HTTPS hosts nothing for others', () => {
+  for (const options of [{relay:'ws://127.0.0.1/host'}, {home:null}, {origin:'http://127.0.0.1:18743/'}])
+    assert.equal(gamePage(options).made.length, 0);
+});
+
+test('only a reload of a shared match brings the notice, once', () => {
+  for (const [options, notice] of [[{shared:true, reloaded:true}, 'reloaded'], [{shared:true}, ''], [{reloaded:true}, '']]) {
+    const {made, notes, context} = gamePage(options);
+    assert.equal(made[0].notice, notice);
+    assert.equal(notes.size, 0);
+    made[0].changed({phase:'open'});
+    assert.deepEqual([...notes], [['app:shared', '1']]);
+    // The match ends with the page. That is the reload to tell about.
+    context.leavingPage = true;
+    made[0].changed({phase:'none'});
+    assert.equal(notes.size, 1);
+    context.leavingPage = false;
+    made[0].changed({phase:'closed'});
+    assert.equal(notes.size, 0);
   }
+});
+
+test('leaving from a card closes the game first, so that the profile is saved', () => {
+  const link = 'https://game.example/index.html#join=198.51.100.1:28961';
+  const {context, lines, left} = gamePage();
+  context.cod2HostPanel.leave(link);
+  assert.deepEqual([lines, left, context.leavingFor], [[['cod2_web_command', 'quit']], [], link]);
+  assert.match(shell, /location\.replace\(leavingFor \|\| gameLaunch\.home\)/);
+  delete context.Module._cod2_web_command;
+  context.cod2HostPanel.leave(undefined);
+  assert.deepEqual(left, [context.gameLaunch.home]);
+});
+
+test('a lost server shows its reason only to a player who was on it', () => {
+  const block = shell.slice(shell.indexOf('transport.onDisconnect ='), shell.indexOf('let gameWantsMouse'));
+  const run = overrides => {
+    const cards = [], calls = [];
+    const context = {voiceInput:{reset() {}}, stopBackgroundClock() {}, localServerRunning:false, failed:false, connectionState:8,
+      joinedServer:'198.51.100.1:28961', transport:{suspended:false, ending:'match'}, gameHost:undefined,
+      requestDisconnect:leaving => calls.push(leaving), serverLink:address => 'link:' + address,
+      cod2HostPanel:{serverEnded:(...card) => cards.push(card)}, ...overrides};
+    runInNewContext(block, context);
+    context.transport.onDisconnect();
+    return [calls.length, cards];
+  };
+  assert.deepEqual(run(), [1, [['match', 'link:198.51.100.1:28961']]]);
+  assert.deepEqual(run({joinedServer:null}), [1, []]);
+  assert.deepEqual(run({connectionState:0}), [0, []]);
+  assert.deepEqual(run({localServerRunning:true}), [0, []]);
+  assert.deepEqual(run({transport:{suspended:true}}), [0, []]);
 });
 
 test('the game page tells the panel about every change of the mouse, the connection and the server', () => {
@@ -331,5 +463,5 @@ test('the game page tells the panel about every change of the mouse, the connect
     /cod2HostPanel\?\.remove\(\)[^]*transport\.close\(\)/);
   // A game that stopped by itself leaves no open match either.
   assert.match(shell.slice(shell.indexOf('function startupError'), shell.indexOf('const needsKey')), /cod2HostPanel\?\.remove\(\)/);
-  assert.match(shell, /Module\.prepareHosting\?\.\(GAME_ARGS\);[^]*Module\.callMain\(GAME_ARGS\)/);
+  assert.match(shell, /Module\.prepareHosting\?\.\(\);[^]*Module\.callMain\(GAME_ARGS\)/);
 });

@@ -301,6 +301,7 @@
       Module.importedConfig = null;
     }
 
+    let leavingFor;
     async function returnHome() {
       try {
         if (!isWasmfsBuild()) {
@@ -308,7 +309,7 @@
             FS.syncfs(false, error => error ? reject(error) : resolve()));
         }
         finishConfigImport();
-        location.replace(gameLaunch.home);
+        location.replace(leavingFor || gameLaunch.home);
       } catch {
         setMsg('Could not save your profile. Keep this tab open and try again.', true);
         const retry = document.getElementById('retry');
@@ -673,7 +674,7 @@
         }
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
         if (gameLaunch) GAME_ARGS.push(...gameLaunch.args);
-        Module.prepareHosting?.(GAME_ARGS);
+        Module.prepareHosting?.();
         FS.chdir(FS_BASEPATH);
         try {
           const savedKey = await playerKeys.load();
@@ -921,28 +922,49 @@
 
     let localServerRunning = false;
     let hostGeneration = 0;
-    // A server in this tab that others can join through the site's relay. The
-    // page asks it for its players over the admin channel, which needs a
-    // password. It is new for each start and never leaves this page.
+    // A server in this tab that others can join through the site's relay, and
+    // the page's own words about servers over the game.
     let gameHost;
-    function prepareHosting(args) {
+    function serverLink(address) {
+      const url = new URL(gameLaunch.home);
+      url.search = '';
+      url.hash = 'join=' + address;
+      return url.href;
+    }
+    function gameCommand(line) {
+      if (!Module._cod2_web_command) return false;
+      Module.ccall('cod2_web_command', null, ['string'], [line]);
+      return true;
+    }
+    function prepareHosting() {
       if (!gameLaunch?.home || hostedHostRelay || location.protocol !== 'https:') return;
-      const password = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
-      args.push('+set', 'rcon_password', password);
+      // This tab's own note. A reload ends the match, and nothing else would say so.
+      const note = gameLaunch.scope + 'shared';
+      let shared = false;
+      try { shared = !!sessionStorage.getItem(note); sessionStorage.removeItem(note); }
+      catch { /* Only the notice after a reload is lost. */ }
       gameHost = new CoD2GameHost({
-        transport, password, edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
-        link:address => {
-          const url = new URL(gameLaunch.home);
-          url.search = '';
-          url.hash = 'join=' + address;
-          return url.href;
+        transport, command:gameCommand, edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
+        link:serverLink, notice:shared && gameLaunch.reloaded ? 'reloaded' : '',
+        changed({phase}) {
+          if (!leavingPage) {
+            try { phase === 'open' ? sessionStorage.setItem(note, '1') : sessionStorage.removeItem(note); }
+            catch { /* As above. */ }
+          }
+          enableBackgroundHost();
+          panel.show();
         },
-        changed() { enableBackgroundHost(); panel.show(); },
       });
       // During play the page draws nothing over the game.
       const panel = globalThis.cod2HostPanel = new CoD2HostPanel({
         home:gameLaunch.home, control:gameHost, closed:() => canvas.focus(),
         free:() => connectionState === 8 && !gameWantsMouse && acceptsGameInput(),
+        menu:() => connectionState < 3 && !gameWantsMouse && acceptsGameInput(),
+        leave(url) {
+          leavingFor = url;
+          // The game saves the profile and closes itself, then goes on to the page.
+          if (!gameCommand('quit')) location.replace(url || gameLaunch.home);
+        },
       });
     }
     function hostRelayState(generation, state) {
@@ -1012,6 +1034,8 @@
     }
 
     let connectionState = 0;
+    // The server this player is on, until the game joins another or leaves.
+    let joinedServer;
     let backgroundClock;
     function stopBackgroundClock() {
       backgroundClock?.terminate();
@@ -1080,8 +1104,10 @@
       stopBackgroundClock();
       if (localServerRunning) gameHost?.disconnected();
       // A listen server and its local player communicate through engine loopback.
-      if (!failed && !transport.suspended && connectionState >= 3 && !localServerRunning)
+      if (!failed && !transport.suspended && connectionState >= 3 && !localServerRunning) {
         requestDisconnect(false);
+        if (joinedServer) globalThis.cod2HostPanel?.serverEnded(transport.ending, serverLink(joinedServer));
+      }
     };
 
     let gameWantsMouse = false;
@@ -1419,6 +1445,7 @@
       prepareHosting,
       localServerState,
       hostRelayState,
+      serverRotation: rotation => gameHost?.rotationKnown(rotation),
       renderFrame: frameMeter(),
       setGameMouseCapture,
       configureFullscreen,
@@ -1548,6 +1575,10 @@
         connectionState = state;
         if (receivingFromServer || state === 3 || state === 8) Module.dismissDownloadError?.();
         if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address, map, mode);
+        if (state === 8 && address && gameLaunch) {
+          joinedServer = address;
+          globalThis.cod2HostPanel?.prepare();
+        } else if (state < 5) joinedServer = null;
         if (state !== 8) voiceInput.reset();
         enableBackgroundHost();
         globalThis.cod2HostPanel?.show();

@@ -41,9 +41,18 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return id;
   }
 
+  // Why the relay closed a route during a browser player's match. Any other
+  // close is this side's own lost connection.
+  static endings = {4000:'stopped', 4001:'match', 4002:'host'};
+  // The game's thread passes the reason to the page as one number.
+  get endState() {
+    return -(1 + Object.values(CoD2GameTransport.endings).indexOf(this.ending));
+  }
+
   routeState(id, state) {
     const route = this.workerRoute;
     if (route?.id !== id) return;
+    if (state <= 0) this.ending = Object.values(CoD2GameTransport.endings)[-1 - state] || 'offline';
     route.ready = state > 0;
     route.files = state === 2;
     if (!route.ready) this.onDisconnect?.();
@@ -161,20 +170,18 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   // One question at a time for each kind of answer. A stopped server says nothing.
-  askServer(command, timeout = 1000) {
-    const packet = Uint8Array.from('\xff\xff\xff\xff' + command, c => c.charCodeAt(0));
+  askServer(timeout = 1000) {
+    const packet = Uint8Array.from('\xff\xff\xff\xffgetstatus', c => c.charCodeAt(0));
     packet.peer = CoD2GameTransport.pagePeer;
-    const kind = command.startsWith('rcon ') ? 'print' : 'statusResponse';
-    this.answers ??= new Map();
-    this.answers.get(kind)?.(null);
+    this.answer?.(null);
     return new Promise(resolve => {
       const answer = text => {
         clearTimeout(timer);
-        if (this.answers.get(kind) === answer) this.answers.delete(kind);
+        if (this.answer === answer) this.answer = null;
         resolve(text);
       };
       const timer = setTimeout(() => answer(null), timeout);
-      this.answers.set(kind, answer);
+      this.answer = answer;
       this.incoming.push(packet);
       this.onPacket?.();
     });
@@ -183,8 +190,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   answerPage(bytes) {
     // The bytes can live in the game's shared memory.
     const text = String.fromCharCode(...bytes.slice(0, 8196));
-    const kind = /^\xff{4}(\w+)\n/.exec(text)?.[1];
-    this.answers?.get(kind)?.(text.slice(4));
+    if (text.startsWith('\xff\xff\xff\xffstatusResponse\n')) this.answer?.(text.slice(4));
     return true;
   }
 
@@ -425,9 +431,10 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
           resolve();
         }
       };
-      socket.onclose = () => {
+      socket.onclose = event => {
         clearTimeout(timeout);
         if (socket === this.socket) {
+          this.ending = CoD2GameTransport.endings[event?.code] || 'offline';
           this.routeReady = false;
           this.incoming.length = 0;
           this.onDisconnect?.();
@@ -565,6 +572,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     else this.socket?.close();
     this.socket = null;
     this.incoming.length = 0;
-    for (const answer of [...this.answers?.values() || []]) answer(null);
+    this.answer?.(null);
   }
 };
