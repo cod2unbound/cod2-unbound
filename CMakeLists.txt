@@ -84,7 +84,6 @@ set(COD2_SRC_DIR ${CMAKE_SOURCE_DIR}/src)
 if(NOT COD2_X64)
   set_source_files_properties(src/PC/qcommon/port_debug.c PROPERTIES HEADER_FILE_ONLY TRUE)
   set_source_files_properties(src/PC/qcommon/match_summary.c PROPERTIES HEADER_FILE_ONLY TRUE)
-  set_source_files_properties(src/PC/qcommon/demo_facts.c PROPERTIES HEADER_FILE_ONLY TRUE)
   set_source_files_properties(
     # export-begin: codx
     src/PC/gfx_d3d/r_cod2x_film.c
@@ -94,6 +93,7 @@ if(NOT COD2_X64)
     PROPERTIES HEADER_FILE_ONLY TRUE)
   if(NOT EMSCRIPTEN)
     set_source_files_properties(src/PC/universal/com_random.c PROPERTIES HEADER_FILE_ONLY TRUE)
+    set_source_files_properties(src/PC/qcommon/demo_facts.c PROPERTIES HEADER_FILE_ONLY TRUE)
   endif()
 endif()
 
@@ -277,6 +277,8 @@ add_custom_command(TARGET cod2 POST_BUILD
   COMMAND ${CMAKE_COMMAND} "-DROOT=${CMAKE_BINARY_DIR}" -P "${COD2_SRC_DIR}/web/engine_record.cmake"
   BYPRODUCTS "${CMAKE_BINARY_DIR}/cod2-build.txt" VERBATIM)
 # export-begin: app
+include(cmake/demofacts.cmake)
+cod2_add_web_demofacts()
 include(src/web/launcher/assets.cmake)
 # export-else
 #| add_custom_command(TARGET cod2 POST_BUILD
