@@ -294,6 +294,10 @@ jobs:
             --output "$RUNNER_TEMP/browser-stock"
           python3 tests/online/run_browser_packets.py --compile-db build-macos-codx/compile_commands.engine.json \
             --output "$RUNNER_TEMP/browser-codx"
+          python3 tests/matches/run.py --compile-commands build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/matches-stock"
+          python3 tests/matches/run.py --compile-commands build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/matches-codx"
           python3 tests/camera/run_entity_animation.py --compile-commands build-macos/compile_commands.engine.json \
             --output "$RUNNER_TEMP/entity-animation-stock"
           python3 tests/camera/run_entity_animation.py --compile-commands build-macos-codx/compile_commands.engine.json \
