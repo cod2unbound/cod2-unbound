@@ -1,6 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "headers/PC/cgame_mp/cg_local.h"
+#include "cg_demo_bar.h"
 #include <stdlib.h>
 #include <string.h>
 #if COD2_APPLE_SDK
@@ -13,6 +14,7 @@ extern float floorf(float x);
 
 extern int CL_GetKeyCatchers(void);
 extern Bool CL_GetDisplayHUDWithKeycatchUI(void);
+extern float GetRealHeightFromVirtualHeight(float height);
 extern float CL_NormalizedTextScale(FontHandle font, float fontScale);
 extern void CalcScreenPlacement(float *x, float *y, float *scaleX, float *scaleY, int vertAlign, int horzAlign);
 extern void CL_DrawTextPhysical(const char *text, int maxChars, FontHandle font, float x, float y, float scaleX, float scaleY, const float *color, int style);
@@ -1033,6 +1035,8 @@ void CG_Draw2dHudElems(qboolean foreground)
         CG_GetHudElemInfo(elem, &cghe, hudElemString);
 
         if (cghe.color[3] == 0.0f)
+            continue;
+        if (CG_DemoBarHides(cghe.y, GetRealHeightFromVirtualHeight(cghe.height)))
             continue;
 
         if (cghe.hudElemLabel[0]) {

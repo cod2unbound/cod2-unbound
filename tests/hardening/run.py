@@ -25,7 +25,7 @@ from tools.game_data import require_archives
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
          'download_names', 'download_record', 'web_address', 'www_redirect', 'client_message',
-         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
+         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'demo_camera', 'demo_bar', 'file_read',
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
          'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'server_numbers',
          'far_cells', 'csv_text', 'server_twice', 'files',
@@ -283,6 +283,23 @@ if selected('demo'):
     generated += function(msg, 'MSG_ReadLong_core') + function(msg, 'MSG_ReadLong')
     generated += function('src/PC/client_mp/cl_main_mp.c', 'CL_ReadDemoMessage')
     results.append(compile_and_run('demo', generated))
+
+if selected('demo_camera'):
+    camera_source = 'src/PC/cgame_mp/cg_demo_camera.c'
+    if args.baseline and subprocess.run(
+            ['git', 'cat-file', '-e', f'{args.baseline}:{camera_source}'], cwd=ROOT,
+            capture_output=True).returncode:
+        print('SKIP demo_camera: recording cameras did not exist in this baseline')
+    else:
+        angles = function('src/PC/universal/com_math.c', 'AngleVectors')
+        results.append(compile_and_run('demo_camera', angles, [
+            camera_source, 'src/PC/client_mp/cl_demo_control.c', 'src/PC/cgame_mp/cg_demo_bar_layout.c']))
+
+if selected('demo_bar'):
+    if args.baseline:
+        print('SKIP demo_bar: the recording bar did not exist in this baseline')
+    else:
+        results.append(compile_and_run('demo_bar', '', ['src/PC/cgame_mp/cg_demo_bar_layout.c']))
 
 if selected('file_read'):
     generated = function('src/PC/qcommon/com_fileaccess.c', 'FS_FileRead')

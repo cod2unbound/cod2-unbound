@@ -27,6 +27,7 @@ void *imp_bgs = &bgs;
 Bool r_skipScene;
 int msg_unpackByTable;
 demoControl_t cl_demoControl;
+int CL_DemoBarWantsFacts(void) { return cl_demoControl.active; }
 
 static demoFacts_t facts;
 static demoPart_t map_parts[2];

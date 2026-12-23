@@ -1,5 +1,7 @@
 #include "common_types.h"
 #include "cl_demo_control.h"
+#include "PC/cgame_mp/cg_demo_bar.h"
+#include "PC/cgame_mp/cg_demo_camera.h"
 #include "cl_demo_seek.h"
 
 #include <limits.h>
@@ -96,6 +98,7 @@ void CL_DemoControlRegisterCommands(void)
     Cmd_AddCommand("demo_pause", CL_DemoPause_f);
     Cmd_AddCommand("demo_speed", CL_DemoSpeed_f);
     Cmd_AddCommand("demo_step", CL_DemoStep_f);
+    CL_DemoCameraRegisterCommands();
     CL_DemoSeekRegisterCommands();
 }
 
@@ -104,11 +107,13 @@ void CL_DemoControlRemoveCommands(void)
     Cmd_RemoveCommand("demo_pause");
     Cmd_RemoveCommand("demo_speed");
     Cmd_RemoveCommand("demo_step");
+    CL_DemoCameraRemoveCommands();
     CL_DemoSeekRemoveCommands();
 }
 
 void CL_DemoControlReset(void)
 {
+    CL_DemoBarReset();
     CL_DemoSeekReset();
     cl_demoControl = (demoControl_t){ 0 };
 }

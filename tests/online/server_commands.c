@@ -9,6 +9,10 @@
 #include <strings.h>
 #endif
 
+#include "PC/client_mp/cl_demo_control.h"
+
+demoControl_t cl_demoControl;
+void CL_DemoServerLeft(void) { abort(); } /* only in a recording that is being controlled */
 static clientConnection_t connection;
 static clientActive_t active;
 #define CLUI_STATE (&connection)

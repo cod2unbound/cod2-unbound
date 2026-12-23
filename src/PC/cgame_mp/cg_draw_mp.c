@@ -2,6 +2,8 @@
 #include "common_types.h"
 #include "PC/client_mp/cl_demo_control.h"
 #include "cg_cod2x_spectator.h"
+#include "cg_demo_bar.h"
+#include "cg_demo_camera.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #include <stdlib.h>
@@ -1289,7 +1291,7 @@ void CG_DrawActive(void)
 
     CL_RenderScene(&cg->refdef);
 
-    if (!CL_IsRenderingSplitScreen()) {
+    if (!CL_IsRenderingSplitScreen() && !CG_DemoCameraDetached()) {
         /* Pass parms/startTime/duration with their real types. The decomp emitted
          * `*(float*)&field` reinterpretations here; on x86 they harmlessly launder
          * the same 4 bytes, but on x64 (Win64 ABI) a float arg is passed in an xmm
@@ -2188,12 +2190,19 @@ unsigned int CG_Draw2D(void)
         return 0;
     }
 
+    /* Hidden from the recording bar. The scoreboard still answers its key. */
+    if (CG_DemoBarHudHidden()) {
+        CG_DrawScoreboard();
+        return 0;
+    }
+
     if (pm_type == 4) {
         if (drawHudMenus) {
             const char *str = UI_SafeTranslateString("CGAME_SPECTATOR");
             FontHandle font = UI_GetFontHandle(4, 0.5f);
-            UI_DrawText(str, 0x7fffffff, font,
-                        (float)-UI_TextWidth(str, 0, font, 0.5f) * 0.5f, -27.0f, 7, 3, 0.5f, colorWhite, 3);
+            if (!CG_DemoBarShown())
+                UI_DrawText(str, 0x7fffffff, font,
+                            (float)-UI_TextWidth(str, 0, font, 0.5f) * 0.5f, -27.0f, 7, 3, 0.5f, colorWhite, 3);
             CG_DrawCrosshairNames();
             CG_DrawChatMessages();
         }
@@ -2223,11 +2232,14 @@ unsigned int CG_Draw2D(void)
         return 0;
 
 #if defined(COD2_X64)
-    CG_DrawDamageWarnings();
-    CG_DrawGrenadeWarnings();
+    if (!CG_DemoCameraDetached()) {
+        CG_DrawDamageWarnings();
+        CG_DrawGrenadeWarnings();
+    }
 
     if (!drewScoreboard) {
-        CG_DrawSpectatorMessage();
+        if (!CG_DemoBarShown())
+            CG_DrawSpectatorMessage();
 #else
     if (!drewScoreboard) {
         CG_DrawSpectatorMessage();
@@ -2555,8 +2567,10 @@ unsigned int CG_Draw2D(void)
 
                 lineFont = UI_GetFontHandle(0, scale);
                 width = UI_TextWidth(line, 0, lineFont, scale);
-                UI_DrawText(line, 0x7fffffff, lineFont, (float)width * -0.5f, y, 7, 3, scale,
-                            fade, 3);
+                rectDef_t place = { .y = y - (float)lineHeight, .h = (float)lineHeight, .horzAlign = 7, .vertAlign = 3 };
+                if (!CG_DemoBarHidesItem((displayContextDef_t *)imp_cgDC, &place))
+                    UI_DrawText(line, 0x7fffffff, lineFont, (float)width * -0.5f, y, 7, 3, scale,
+                                fade, 3);
                 y += lineStep;
 
                 while (*start && *start != '\n')

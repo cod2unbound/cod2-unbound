@@ -2,6 +2,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
+#include "PC/cgame_mp/cg_demo_bar.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_demo.h"
 #endif
@@ -485,6 +486,7 @@ check_ui:
         viewsIssuedBeforeUi = 1;
     }
 #endif
+    CL_DemoBarDraw();
 
     {
         clientActive_t *dv = *(clientActive_t **)dvar_ptr_195ee78;

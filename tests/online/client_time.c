@@ -108,6 +108,7 @@ void CL_DemoSeekFrame(void) { assert(!"no jump was asked for"); }
 void CL_DemoFactsFrame(void) {}
 int CL_DemoHoldAtEnd(void) { return 0; }
 void CL_DemoSeekReset(void) {}
+void CL_DemoBarReset(void) {}
 void CL_DemoSeekRegisterCommands(void) {}
 void CL_DemoSeekRemoveCommands(void) {}
 #endif

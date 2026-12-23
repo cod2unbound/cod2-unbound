@@ -5,6 +5,7 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "headers/PC/cgame_mp/cg_local.h"
+#include "cg_demo_camera.h"
 #include <math.h>
 #include <string.h>
 
@@ -2206,6 +2207,40 @@ static void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec_t *col
 }
 
 #endif
+static int CG_IsPlayerHudOwnerDraw(int ownerDraw)
+{
+    switch (ownerDraw) {
+    case CG_PLAYER_AMMO_VALUE:
+    case CG_PLAYER_AMMOCLIP_VALUE:
+    case CG_PLAYER_AMMO_BACKDROP:
+    case CG_PLAYER_STANCE:
+    case CG_HOLD_BREATH_HINT:
+    case CG_CURSORHINT:
+    case CG_MANTLE_HINT:
+    case CG_PLAYER_WEAPON_NAME:
+    case CG_PLAYER_WEAPON_NAME_BACK:
+    case CG_PLAYER_WEAPON_MODE_ICON:
+    case CG_PLAYER_COMPASS:
+    case CG_PLAYER_COMPASS_BACK:
+    case CG_PLAYER_COMPASS_POINTERS:
+    case CG_PLAYER_COMPASS_FRIENDS:
+    case CG_OFFHAND_WEAPON_ICON_FRAG:
+    case CG_OFFHAND_WEAPON_ICON_SMOKE:
+    case CG_OFFHAND_WEAPON_AMMO_FRAG:
+    case CG_OFFHAND_WEAPON_AMMO_SMOKE:
+    case CG_OFFHAND_WEAPON_NAME_FRAG:
+    case CG_OFFHAND_WEAPON_NAME_SMOKE:
+    case CG_OFFHAND_WEAPON_SELECT_FRAG:
+    case CG_OFFHAND_WEAPON_SELECT_SMOKE:
+    case CG_PLAYER_BAR_HEALTH:
+    case CG_PLAYER_BAR_HEALTH_BACK:
+    case CG_PLAYER_LOW_HEALTH_OVERLAY:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAlign, float text_x, float text_y, int ownerDraw, int ownerDrawFlags, int align, float special, struct Font_s *font, float scale, vec_t *color, MaterialHandle material, int textStyle)
 {
     rectDef_t rect;
@@ -2215,6 +2250,9 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     (void)ownerDrawFlags;
     (void)align;
     (void)special;
+
+    if (CG_DemoCameraDetached() && CG_IsPlayerHudOwnerDraw(ownerDraw))
+        return;
 
 #if defined(COD2_X64)
     (void)text_x;
