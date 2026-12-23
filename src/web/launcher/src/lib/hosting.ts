@@ -121,6 +121,7 @@ interface Environment {
   location: Pick<Location, 'hash' | 'href'>;
   navigator: {locks?: Pick<LockManager, 'query'>};
   fetch: typeof fetch;
+  setTimeout: (task: () => void, delay: number) => unknown;
 }
 interface Options {
   env?: Environment;
@@ -258,7 +259,7 @@ export class Hosting {
     this.readEnding();
     void this.readPasswords();
     void this.readFiles();
-    void this.followRuns();
+    void this.followRuns(8);
   }
   /* Another tab changed the list, or a server started or ended there. The page can also be back from the browser's
      history, where a start had left it. */
@@ -285,18 +286,22 @@ export class Hosting {
   }
   private setPhase(id: string, phase: HostPhase) { this.show({phases: {...this.state.phases, [id]: phase}}); }
 
-  /** Which servers run in another tab. */
-  async followRuns() {
+  /** Which servers run in another tab. The game page that this one follows can still hold its lock for a moment, so a
+      page that opens asks again before it says so. */
+  async followRuns(again = 0) {
     const locks = await this.env.navigator.locks?.query().catch(() => null);
     if (!locks) return;
     const held = new Set(locks.held?.map(({name}) => name));
     const phases = {...this.state.phases};
+    let wait = false;
     for (const {id} of this.saved) {
       if (['starting', 'running'].includes(this.phase(id).at)) continue;
-      if (held.has(runLock + id)) phases[id] = {at: 'elsewhere'};
+      if (held.has(runLock + id) && again && this.phase(id).at !== 'elsewhere') wait = true;
+      else if (held.has(runLock + id)) phases[id] = {at: 'elsewhere'};
       else if (this.phase(id).at === 'elsewhere') phases[id] = stopped;
     }
     this.show({phases});
+    if (wait) this.env.setTimeout(() => void this.followRuns(again - 1), 500);
   }
   /* The game page's note about a server that ended without being stopped. It is told once. */
   private readEnding() {

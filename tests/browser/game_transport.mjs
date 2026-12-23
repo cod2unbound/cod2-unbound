@@ -619,14 +619,35 @@ test('a lost hosting relay leaves local play active and cannot close the next ma
 
 test('a page that is left takes its match from the relay at once, before the browser can keep it', async () => {
   let closed = 0;
-  const {events, Module, requests} = lifecycle(false, setTimeout, {hostedHostRelay:null, openMatch:{serverRunning() {}, disconnected() { ++closed; }}});
+  const {events, Module, requests} = lifecycle(false, setTimeout, {hostedHostRelay:null, openMatch:{serverRunning() {}, leave() { ++closed; }}});
   await Module.localServerState(true);
   Module.clientState(8);
   events.pagehide({persisted:true});
   assert.deepEqual([closed, requests], [1, []]);
-  const guest = lifecycle(false, setTimeout, {openMatch:{disconnected() { ++closed; }}});
-  guest.events.pagehide();
-  assert.equal(closed, 1, 'a page without a server has none to close');
+});
+
+test('a player learns why a match ended, also when the game heard of the end first', async () => {
+  const cards = [], link = 'https://game.example/index.html#join=198.51.100.1:28961';
+  let now = 0;
+  const join = async () => {
+    const page = lifecycle(false, setTimeout, {gameLaunch:{home:'https://game.example/index.html#home'}, GameLaunch:{remember() {}},
+      performance:{now:() => now}, cod2HostPanel:{prepare() {}, show() {}, serverEnded:(...card) => cards.push(card)}});
+    const opened = page.transport.ensureRoute();
+    page.transport.socket.open();
+    await opened;
+    page.Module.clientState(8, '198.51.100.1:28961');
+    return page;
+  };
+  for (const [first, later, code, expected] of [[false, 0, 4000, [['stopped', link]]], [true, 300, 4001, [['match', link]]], [true, 300, 4002, [['host', link]]],
+    // A connection of this player that ends in the menu, and a match that ends long after it was left.
+    [true, 300, 1006, []], [true, 6000, 4001, []]]) {
+    const {transport, Module} = await join();
+    if (first) Module.clientState(0);
+    now += later;
+    transport.socket.onclose({code});
+    await Promise.resolve();
+    assert.deepEqual(cards.splice(0), expected, String(code));
+  }
 });
 
 test('a cached page arms the relay deadline once and keeps the host through the disconnect frame', () => {

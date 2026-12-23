@@ -32,9 +32,10 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   async serverRunning(running) {
     if (!running) {
       ++this.run;
+      this.clearing = false;
       clearTimeout(this.timer);
       const open = this.state.phase === 'open' || this.state.phase === 'opening';
-      this.set({...this.empty(), phase:'none'});
+      this.set({...this.empty(), phase:'none', notice:this.state.notice === 'away' ? 'away' : ''});
       // Players in other browsers are told that the match is over.
       if (open) this.transport.close(4001);
       return;
@@ -106,6 +107,25 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     clearTimeout(this.timer);
     this.transport.close(1000);
     this.set({...this.empty(), phase:'closed', locked:this.state.locked, notice:'stopped'});
+    this.clear();
+  }
+
+  // The page is going away. A browser can keep it, stopped, with its connection
+  // open: the players would wait in a match that stands still. When such a page
+  // comes back, its game ends the match.
+  leave() {
+    if (this.state.phase !== 'open' && this.state.phase !== 'opening') return;
+    ++this.run;
+    clearTimeout(this.timer);
+    this.transport.close();
+    this.set({...this.empty(), phase:'none', notice:'away'});
+  }
+
+  // Nobody can reach the server any more. Those who were on it would keep their
+  // places until the game's own timeout, so its next report frees them.
+  clear() {
+    this.clearing = true;
+    this.command('');
   }
 
   // The connection to the relay ended by itself. The game goes on.
@@ -115,6 +135,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     clearTimeout(this.timer);
     this.transport.close();
     this.set({...this.empty(), phase:'closed', locked:this.state.locked, notice:'lost'});
+    this.clear();
   }
 
   async refresh(run) {
@@ -130,7 +151,12 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 
   // The game's report: whether there is a rotation, and who is in which place.
   reported(rotation, roster) {
-    if (this.state.phase === 'open') this.set({rotation, players:CoD2GameHost.parseRoster(roster)});
+    const players = CoD2GameHost.parseRoster(roster);
+    if (this.clearing) {
+      this.clearing = false;
+      for (const {id, host} of players) if (!host) this.command('clientkick ' + id);
+    }
+    if (this.state.phase === 'open') this.set({rotation, players});
   }
 
   // The player has read the last notice.
@@ -272,6 +298,11 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
       this.note({});
     } else this.end();
   }
+  // The page is going away, and a browser can keep it with its lock.
+  leave() {
+    this.save();
+    this.release?.();
+  }
   failed() {
     if (this.over || !this.claimed) return;
     this.end();
@@ -319,10 +350,10 @@ globalThis.CoD2HostPanel ??= class CoD2HostPanel {
   show() {
     if (this.gone) return;
     const {state} = this.control;
-    const reloaded = state.phase === 'none' && state.notice === 'reloaded';
+    const over = state.phase === 'none' && !!state.notice;
     if (state.phase === 'none' && !this.ended) this.wide = false;
     // An open sheet stays until the player closes it.
-    const visible = !!this.ended || (state.phase !== 'none' && (this.free() || this.wide || state.startFailed)) || (reloaded && this.menu());
+    const visible = !!this.ended || (state.phase !== 'none' && (this.free() || this.wide || state.startFailed)) || (over && this.menu());
     if (visible && !this.frame) this.load();
     if (!this.frame) return;
     this.frame.hidden = !visible;

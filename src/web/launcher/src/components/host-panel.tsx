@@ -34,7 +34,7 @@ export type HostState = {
   /** The start from the launcher worked, but nobody else can reach the server. `wanted` is the public list. */
   startFailed?: boolean
   wanted?: boolean
-  notice: "" | "stopped" | "lost" | "unlisted" | "reloaded"
+  notice: "" | "stopped" | "lost" | "unlisted" | "reloaded" | "away"
   /** What the server's own maps and game types are called, by their lower-case keys. */
   names: Record<string, string>
   /** Why the server this player was on is gone. */
@@ -102,8 +102,8 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
     setSheet(false)
     actions.stop()
   }
-  const reloaded = state.phase === "none" && state.notice === "reloaded"
-  const line = reloaded ? "The match you shared ended when this page was reloaded. Its address no longer works."
+  const over = state.phase === "none"
+  const line = over ? `The match you shared ended when ${state.notice === "away" ? "you left this page" : "this page was reloaded"}. Its address no longer works.`
     : open
     ? ["Others can join", state.status && `${state.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
     : state.notice === "stopped" ? "Sharing stopped. Nobody else can join now."
@@ -114,9 +114,9 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
     <>
       <div ref={bar} className={cn("mx-auto w-max p-4", wide && "invisible")}>
         <div role="group" aria-label="Who can join this match" className="glass flex h-11 items-center gap-3 rounded-capsule bg-glass-solid pe-1 ps-3 shadow-none!">
-          {state.notice === "lost" || reloaded ? <TriangleAlertIcon aria-hidden className="size-4 text-brand" /> : <Mark size={24} />}
+          {state.notice === "lost" || over ? <TriangleAlertIcon aria-hidden className="size-4 text-brand" /> : <Mark size={24} />}
           <span role="status" className="text-control">{line}</span>
-          {reloaded ? <Button size="md" onClick={actions.dismiss}>OK</Button> : open ? (
+          {over ? <Button size="md" onClick={actions.dismiss}>OK</Button> : open ? (
             <div className="flex gap-1">
               <CopyButton size="md" text={state.link} label="Copy Link" />
               <Button size="md" aria-haspopup="dialog" onClick={() => setSheet(true)}>Manage…</Button>

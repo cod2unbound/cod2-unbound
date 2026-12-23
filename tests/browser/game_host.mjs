@@ -110,6 +110,41 @@ test('the player list follows the game, with its own places', async t => {
   assert.equal(asked(), 4);
 });
 
+test('when nobody can reach the server any more, its players leave their places at once', async t => {
+  const {control, players, lines, tick} = host(t);
+  players(['0 0 1 5 0 Host', '2 -71 0 0 48 Blue', '3 9 0 0 50 Red']);
+  await control.serverRunning(true);
+  for (const end of ['stop', 'disconnected']) {
+    await control.open(false);
+    await settle();
+    lines.length = 0;
+    control[end]();
+    await settle();
+    assert.deepEqual(lines, ['', 'clientkick 2', 'clientkick 3'], end);
+    await tick(3000);
+    assert.equal(lines.length, 3);
+  }
+});
+
+test('a page that is left closes its match, and tells so when it comes back', async t => {
+  const {control, closed} = host(t);
+  await control.serverRunning(true);
+  control.leave();
+  assert.deepEqual([control.state.phase, closed.length], ['closed', 0], 'a match that nobody else can join goes on');
+  await control.open(false);
+  await settle();
+  control.leave();
+  assert.equal(closed.length, 1);
+  assert.deepEqual([control.state.phase, control.state.notice], ['none', 'away']);
+  await control.serverRunning(false);
+  assert.deepEqual([control.state.notice, closed.length], ['away', 1]);
+  control.dismiss();
+  assert.equal(control.state.notice, '');
+  // The next match starts without it.
+  await control.serverRunning(true);
+  assert.deepEqual([control.state.phase, control.state.notice], ['closed', '']);
+});
+
 test('every player but the host can be kicked, whatever the name', async t => {
   const {control, players, tick, kicks, lines} = host(t);
   const names = ['a;b', 'say "hi"', 'J\u00f6rg', 'all', 'Same', '^1same', '//', '', ' ', 'x\\y', '3', 'Host'];
@@ -155,7 +190,7 @@ test('Next Map is a line for the game itself, whatever the admin password is', a
   control.stop();
   control.nextMap();
   control.kick(1, 71);
-  assert.deepEqual([lines.length, kicks.length], [2, 0]);
+  assert.deepEqual([lines, kicks.length], [['', 'map_rotate', ''], 0], 'only the last report is asked for');
 });
 
 test('a password reaches the game before anybody can join, and only as one word', async t => {
@@ -584,6 +619,15 @@ test('the launcher learns how a server ended, and its log has no password', asyn
   reloaded.kind.told('app:');
   assert.equal(reloaded.notes.size, 0);
 
+  const left = Hosted();
+  await left.server.claim();
+  left.server.running(true);
+  let free = 0;
+  left.server.release = () => { ++free; };
+  left.server.add('last line');
+  left.server.leave();
+  assert.deepEqual([free, left.notes.size, left.logs.length], [1, 1, 1], 'the launcher still tells about a reload');
+
   const taken = Hosted({taken:true});
   assert.equal(await taken.server.claim(), false);
   taken.server.failed();
@@ -609,7 +653,7 @@ test('a lost server shows its reason only to a player who was on it', () => {
   const run = overrides => {
     const cards = [], calls = [];
     const context = {voiceInput:{reset() {}}, stopBackgroundClock() {}, localServerRunning:false, failed:false, connectionState:8,
-      joinedServer:'198.51.100.1:28961', transport:{suspended:false, ending:'match'}, gameHost:undefined,
+      joinedServer:'198.51.100.1:28961', endedServer:null, transport:{suspended:false, ending:'match'}, gameHost:undefined,
       requestDisconnect:leaving => calls.push(leaving), serverLink:address => 'link:' + address,
       cod2HostPanel:{serverEnded:(...card) => cards.push(card)}, ...overrides};
     runInNewContext(block, context);
