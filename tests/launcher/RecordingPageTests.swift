@@ -1,0 +1,308 @@
+import Foundation
+
+// Recordings in Library › Demos without a window: what the program demofacts answers, what the page and the
+// rows make of it, and what happens when the program hangs, floods, crashes or stops halfway.
+
+@main @MainActor struct RecordingPageTests {
+    static var failures = 0, passes = 0
+    static func check(_ condition: Bool, _ what: String) {
+        if condition { passes += 1 } else { failures += 1; print("FAIL: \(what)") }
+    }
+    static var fixtures = URL(fileURLWithPath: "/"), scratch = URL(fileURLWithPath: "/")
+    static let weapons = WeaponNames(["mp40_mp": "MP40", "thompson_mp": "Thompson", "luger_mp": "Luger"])
+    /// The name the hanging program runs under, so its end can be seen.
+    static let mark = "cod2-recording-test-\(ProcessInfo.processInfo.processIdentifier)"
+
+    static func answer(_ name: String, status: Int32 = 0) throws -> RecordingProgram.Answer {
+        .init(output: try Data(contentsOf: fixtures.appendingPathComponent(name)), status: status)
+    }
+    static func answer(json: String, status: Int32 = 0) -> RecordingProgram.Answer { .init(output: Data(json.utf8), status: status) }
+    static func page(_ reading: RecordingReading) -> RecordingPage? { RecordingPage(reading, weapons: weapons) }
+    static func script(_ name: String, _ body: String, shell: String = "/bin/sh") throws -> URL {
+        let url = scratch.appendingPathComponent(name)
+        try Data(("#!" + shell + "\n" + body + "\n").utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return url
+    }
+
+    static func main() async throws {
+        fixtures = URL(fileURLWithPath: CommandLine.arguments[1])
+        scratch = URL(fileURLWithPath: CommandLine.arguments[2])
+        try answers(); try pages(); try names()
+        try await programs(); try await rows(); try await openPage()
+        if CommandLine.arguments.count > 4 {
+            try await real(URL(fileURLWithPath: CommandLine.arguments[3]), folder: URL(fileURLWithPath: CommandLine.arguments[4]))
+        } else { print("SKIP: the real program on real recordings (COD2_DEMOFACTS and COD2_RECORDINGS not set)") }
+        print(failures == 0 ? "PASS: recording page (\(passes) checks)" : "FAIL: \(failures) of \(passes + failures) checks")
+        exit(failures == 0 ? 0 : 1)
+    }
+
+    // MARK: The answer
+
+    static func answers() throws {
+        for name in ["original-sd", "cod2x-sd", "original-dm", "cod2x-dm", "original-bomb", "cod2x-bomb", "original-bomb.index", "original-mapchange", "cod2x-mapchange",
+                     "original-nokillcam", "cod2x-nokillcam"] {
+            if case .facts = RecordingReading(try answer(name + ".json")) { passes += 1 } else { check(false, "\(name) reads whole") }
+        }
+        let cut = try answer("state-cut.json")
+        if case .stopsEarly = RecordingReading(cut) { passes += 1 } else { check(false, "a cut file stops early") }
+        let long = String(decoding: cut.output, as: UTF8.self).replacingOccurrences(of: "\"stopped\":\"cut\"", with: "\"stopped\":\"limit\"")
+        if case .tooLong = RecordingReading(answer(json: long)) { passes += 1 } else { check(false, "a file beyond the program's limits is too long") }
+        // The list ends in the last round; the recording goes on, so neither the round nor the recording has that length.
+        if let listed = page(RecordingReading(answer(json: long))), let last = listed.parts.last?.rounds.last {
+            check(listed.facts == "Original 1.3 · 10 players" && listed.length == "4:35", "a list that ends early doesn't give the recording's length (\(listed.facts))")
+            check(last.score == "–" && last.length == "–" && last.spoken == "Round \(last.id.number), not listed in full", "the round the list ends in")
+            check(listed.parts.last?.rounds.dropLast().allSatisfy { $0.length != "–" } == true, "the rounds before it are whole")
+        } else { check(false, "a list that ends early has a page") }
+        check(RecordingReading(try answer("state-not-a-recording.json", status: 1)) == .cannotBeRead, "another kind of file cannot be read")
+        let other = #"{"format":1,"readable":false,"stopped":"otherVersion","stopOffset":0,"edition":"original","version":"1.0","protocol":115}"#
+        check(RecordingReading(answer(json: other, status: 1)) == .otherVersion("1.0"), "another version says which")
+        check(RecordingReading(answer(json: other.replacingOccurrences(of: "1.0", with: ""), status: 1)) == .cannotBeRead, "another version without a number cannot be named")
+        check(RecordingReading(nil) == .cannotBeRead, "no answer")
+        let whole = try answer("original-dm.json"), text = String(decoding: whole.output, as: UTF8.self)
+        check(text.contains("\"length\":329900"), "the fixture has the length the next cases change")
+        let bad: [(String, RecordingProgram.Answer)] = [
+            ("half of an answer", .init(output: whole.output.prefix(whole.output.count / 2), status: 0)),
+            ("nothing", .init(output: Data(), status: 0)),
+            ("exit status 2", .init(output: whole.output, status: 2)),
+            ("a status that contradicts the answer", .init(output: whole.output, status: 1)),
+            ("format 2", answer(json: text.replacingOccurrences(of: "\"format\":1", with: "\"format\":2"))),
+            ("a header where the facts belong", try answer("cod2x-bomb.header.json")),
+            ("a time beyond counting", answer(json: text.replacingOccurrences(of: "\"length\":329900", with: "\"length\":9223372036854775807"))),
+            ("a time that is no number", answer(json: text.replacingOccurrences(of: "\"length\":329900", with: "\"length\":1e999"))),
+        ]
+        for (what, answer) in bad { check(RecordingReading(answer) == .cannotBeRead, "\(what) cannot be read") }
+        check(RecordingHeader(try answer("cod2x-bomb.header.json")) == RecordingHeader(map: "mp_toujane", mode: "sd", server: "^3Harbor ^7Lantern"), "a header gives map, mode and server")
+        check(RecordingHeader(try answer("state-not-a-recording.json", status: 1)) == nil, "no header from another kind of file")
+        let path = #"{"format":1,"readable":true,"stopped":"header","map":"../../etc/x","mode":"sd","server":"x"}"#
+        check(RecordingHeader(answer(json: path)) == nil, "a map name that is a path is refused")
+    }
+
+    // MARK: The page
+
+    static func pages() throws {
+        let sd = page(RecordingReading(try answer("original-sd.json")))!
+        check(sd.title == "Toujane · Search & Destroy" && sd.facts == "Original 1.3 · 10 players · 15:49" && sd.server == "^3Harbor ^7Lantern", "title and facts: \(sd.title) | \(sd.facts)")
+        check(sd.parts.count == 1 && sd.parts[0].rounds.count == 23, "an empty part after the last map is left out")
+        check(sd.parts[0].rounds[4].score == "4 – 1" && sd.parts[0].rounds[5].score == "4 – 1", "a drawn round keeps the score")
+        check(sd.parts[0].rounds[0].length == "0:25" && sd.parts[0].rounds[0].start == 10150, "a round's length and start")
+        check(sd.killsTitle(nil) == "All rounds · 155 kills" && sd.killsTitle(.init(part: 0, number: 1)).hasPrefix("Round 1 · "), "the kill list's titles")
+        check(sd.hasKillCams, "kill cams are noticed")
+        let perRound = sd.parts[0].rounds.reduce(0) { $0 + sd.kills(in: $1.id)[0].kills.count }
+        check(perRound + sd.parts[0].kills.filter { $0.round == nil }.count == 155, "every kill is in its round or in the warm-up")
+        let players = sd.parts[0].teams.flatMap(\.players)
+        check(sd.parts[0].teams.map(\.name) == ["Allies", "Axis"] && players.count == 10, "two sides, ten players")
+        check(players.filter(\.madeRecording).map(\.name) == ["^2Scout"], "the player who recorded")
+        let dm = page(RecordingReading(try answer("cod2x-dm.json")))!
+        check(!dm.hasRounds && dm.killsTitle(nil) == "76 kills" && dm.facts == "CoD2x · 10 players · 5:29", "a mode without rounds: \(dm.facts)")
+        check(dm.parts[0].teams.map(\.name) == [nil] && dm.parts[0].teams[0].players[0].score != nil, "a mode without sides")
+        let maps = page(RecordingReading(try answer("original-mapchange.json")))!
+        let counts = maps.parts.map { $0.teams.flatMap(\.players).count }
+        check(maps.parts.map(\.mapName) == ["Toujane", "Carentan"] && maps.parts[1].rounds.map(\.id.number) == [1, 2, 3, 4], "two maps, each with rounds of its own")
+        check(counts == [10, 7] && maps.facts == "Original 1.3 · 2 maps · 16 players · 4:57", "players of one map only: \(counts), \(maps.facts)")
+        check(maps.players(in: .init(part: 1, number: 2)).map(\.id) == [1] && maps.players(in: nil).count == 2, "a round's players are its map's")
+        let cut = page(RecordingReading(try answer("state-cut.json")))!
+        check(cut.parts[0].rounds.last?.score == "Cut off" && cut.parts[0].rounds.last?.length == "0:12" && cut.length == "4:35", "the round the file ends in")
+        try madeUp()
+    }
+
+    /// Kinds of kills, half-time, no scoreboard, nobody killed: not in our recordings.
+    static func madeUp() throws {
+        func kill(_ time: Int, _ attacker: String, _ weapon: String = "null", _ way: String = "null", bomb: Bool = false) -> String {
+            #"{"time":\#(time),"round":2,"victim":1,"victimTeam":"axis","attacker":\#(attacker),"attackerTeam":null,"weapon":null,"weaponName":\#(weapon),"way":\#(way),"withBomb":\#(bomb),"fromKillCam":false}"#
+        }
+        func made(_ kills: [String], recorder: Int = 0) -> RecordingPage {
+            let players = #"[{"id":0,"name":"^2Alpha","team":"allies"},{"id":1,"name":"Bravo","team":"axis"},{"id":2,"name":"Watcher","team":"spectator"}]"#
+            let rounds = #"[{"number":1,"start":0,"end":60000,"until":70000,"allies":3,"axis":9},{"number":2,"start":70000,"end":90000,"until":100000,"allies":9,"axis":4}]"#
+            let part = #"{"map":"mp_harbor_night","mode":"sd","server":"","start":0,"end":4000000,"recorder":\#(recorder),"rounds":\#(rounds),"kills":[\#(kills.joined(separator: ","))],"killCams":[],"scoreboard":null}"#
+            return page(RecordingReading(answer(json: #"{"format":1,"readable":true,"stopped":"end","edition":"original","version":"1.3","length":4000000,"players":\#(players),"parts":[\#(part)]}"#)))!
+        }
+        let kinds = made([kill(500, "0", #""thompson_mp""#), kill(75000, "0", "null", #""headShot""#), kill(76000, "0", "null", #""melee""#), kill(77000, "null", "null", #""fell""#),
+                          kill(78000, "null", bomb: true), kill(79000, "1", "null", #""suicide""#), kill(80000, "null", "null", #""crushed""#), kill(81000, "0", "null", #""other""#),
+                          kill(82000, "0"), kill(3_750_000, "0", #""raygun_mp""#)])
+        let list = kinds.parts[0].kills
+        check(list.map(\.weapon) == ["Thompson", "Head shot", "Melee", "Fell", "Bomb explosion", "Suicide", "Crushed", "Weapon not recorded", "Weapon not recorded", "raygun"],
+              "weapons in words: \(list.map(\.weapon))")
+        check(list.map(\.weaponMissing) == [false, true, true, false, false, false, false, true, true, false], "what is not recorded says so")
+        check(list.map { $0.player != nil } == [true, true, true, false, false, true, false, true, true, true], "the world has no name")
+        check(list[0].start == 0 && list[1].start == 73000, "a kill is watched from two seconds before it")
+        check(list[9].time == "1:02:30" && list[9].spoken == "1 hour 2 minutes 30 seconds, Alpha killed Bravo, raygun", "an hour in: \(list[9].spoken)")
+        check(list[1].spoken == "1 minute 15 seconds, Alpha killed Bravo, Head shot, weapon not recorded" && list[3].spoken == "1 minute 17 seconds, Bravo died, Fell", "whole sentences: \(list[1].spoken)")
+        check(kinds.parts[0].rounds.map(\.score) == ["3 – 9", "9 – 4"], "after half-time the score follows the sides as the file says")
+        check(kinds.title == "Harbor Night · Search & Destroy" && kinds.server.isEmpty && !kinds.hasKillCams, "a map of a mod, no server name")
+        check(!kinds.parts[0].hasScoreboard && kinds.parts[0].teams.flatMap(\.players).map(\.name) == ["^2Alpha", "Bravo"], "no scoreboard: names only, no spectators")
+        let watched = made([], recorder: 2), last = watched.parts[0].teams.last
+        check(watched.killsTitle(nil) == "Kills" && watched.killCount == 0, "nobody killed")
+        check(last?.name == nil && last?.players.first?.madeRecording == true && watched.facts.contains("2 players"), "a spectator who recorded is named but not counted")
+    }
+
+    // MARK: Names of strangers
+
+    static func names() throws {
+        check(RecordingText.plain("^1Red\u{202E}evil\n^7\u{200F}x\u{0007}") == "Redevilx", "direction and control characters go")
+        check(RecordingText.runs("^1^2^3").isEmpty && RecordingText.runs(" \u{200B} ").isEmpty, "a name of nothing is nothing")
+        let wide = String(repeating: "\u{1F0A1}W", count: 16)
+        check(RecordingText.plain(wide) == wide, "32 wide characters stay whole")
+        check(RecordingText.plain(String(repeating: "W", count: 5000)).count == RecordingText.nameLimit && RecordingText.plain(String(repeating: "W", count: 5000)).hasSuffix("…"), "a name has an end and says it was cut")
+        check(RecordingText.plain("a" + String(repeating: "\u{0301}", count: 500)).unicodeScalars.count <= 3, "marks don't pile up")
+        check(RecordingText.runs("^2Al^9pha^") == [ColorRun(text: "Al", code: 2), ColorRun(text: "pha^", code: 9)], "colours as in the server list")
+        check(RecordingText.time(740_999) == "12:20" && RecordingText.time(-5) == "0:00" && RecordingText.time(3_600_000) == "1:00:00", "times")
+        check(RecordingText.spokenTime(0) == "0 seconds" && RecordingText.spokenTime(61_000) == "1 minute 1 second", "spoken times")
+        check(RecordingText.place(map: "mp_toujane", mode: "") == "Toujane" && RecordingText.place(map: "../x", mode: "sd") == "Unknown map · Search & Destroy", "places")
+        var root = fixtures
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        let stock = try WeaponNames(data: Data(contentsOf: root.appendingPathComponent("launcher/Resources/WeaponNames.json")))
+        check(stock.names.count == 42 && stock.names.keys.allSatisfy { $0.hasSuffix("_mp") }, "all 42 stock weapons have a name")
+        check(stock.shown("KAR98K_mp") == "Kar98k" && stock.shown("shotgun_mp") == "M1897 Trench Gun", "stock weapons")
+        check(stock.shown("^1x\u{202E}y_mp") == "xy" && stock.shown("_mp") == "_mp", "a mod's weapon")
+    }
+
+    // MARK: The program
+
+    static func timed(_ body: () async -> RecordingProgram.Answer?) async -> (RecordingProgram.Answer?, Double) {
+        let start = ContinuousClock.now, answer = await body()
+        return (answer, (ContinuousClock.now - start) / .seconds(1))
+    }
+    static func hangingRuns() -> Bool {
+        let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep"); process.arguments = ["-f", mark]
+        process.standardOutput = FileHandle.nullDevice
+        do { try process.run() } catch { return false }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
+    }
+
+    static func programs() async throws {
+        let recording = scratch.appendingPathComponent("a recording's $(name).dm_1")
+        try Data("x".utf8).write(to: recording)
+        var short = RecordingProgram.Limits(); short.seconds = 1
+        let limits = short
+        func read(_ tool: URL, header: Bool = false, _ limits: RecordingProgram.Limits) async -> (RecordingProgram.Answer?, Double) {
+            await timed { await RecordingProgram.read(recording, header: header, tool: tool, limits: limits) }
+        }
+        let (said, _) = await read(try script("arguments", #"printf '%s|' "$#" "$@"; exit 1"#), header: true, limits)
+        check(said.map { String(decoding: $0.output, as: UTF8.self) } == "2|--header|\(recording.path)|" && said?.status == 1, "the path is one argument and the status comes back")
+        let (much, _) = await read(try script("big", "/usr/bin/head -c 3000000 /dev/zero"), .init())
+        check(much?.output.count == 3_000_000, "an answer larger than a pipe holds arrives whole")
+        let hangs = try script("hangs", "trap '' TERM\nexec -a \(mark) /bin/sleep 60", shell: "/bin/bash")
+        let (none, took) = await read(hangs, limits)
+        check(none == nil && took > 0.9 && took < 3 && !hangingRuns(), "a program that hangs is ended at the limit (\(took) s)")
+        let (closed, closedTook) = await read(try script("silent", "exec >&-\nexec /bin/sleep 5"), limits)
+        check(closed == nil && closedTook < 3, "one that closes its output and stays is ended too (\(closedTook) s)")
+        let (flood, floodTook) = await read(try script("floods", "exec /usr/bin/yes"), .init())
+        check(flood == nil && floodTook < 10, "one that says too much is ended (\(floodTook) s)")
+        let (crash, _) = await read(try script("crashes", "printf '{\"format\":1'\nkill -SEGV $$"), limits)
+        check(crash == nil, "a crash is no answer")
+        let (missing, _) = await read(scratch.appendingPathComponent("nothing"), limits)
+        check(missing == nil, "a missing program is no answer")
+        let task = Task { await read(hangs, .init()) }
+        try await Task.sleep(for: .milliseconds(400))
+        check(hangingRuns(), "the program runs while the page is open")
+        task.cancel()
+        let (cancelled, cancelTook) = await task.value
+        check(cancelled == nil && cancelTook < 2 && !hangingRuns(), "leaving ends it at once (\(cancelTook) s)")
+    }
+
+    // MARK: The rows
+
+    static var longest = Duration.zero, reading = false
+    /// 200 files, a program that notes every start, one file it crashes on and one that is no recording.
+    static func rows() async throws {
+        let folder = scratch.appendingPathComponent("demos"), starts = scratch.appendingPathComponent("starts"), cache = scratch.appendingPathComponent("home/recording-headers.json")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let tool = try script("header", """
+        printf 'x' >> '\(starts.path)'
+        case "$2" in
+        *match-007.dm_1) kill -SEGV $$;;
+        *match-008.dm_1) printf '{"format":1,"readable":false,"stopped":"notARecording","stopOffset":0}'; exit 1;;
+        *) printf '{"format":1,"readable":true,"stopped":"header","map":"mp_toujane","mode":"sd","server":"^4Quarry Row"}';;
+        esac
+        """)
+        func count() -> Int { (try? Data(contentsOf: starts).count) ?? 0 }
+        func files() -> [RecordingFile] {
+            ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).sorted { $0.path < $1.path }.map { RecordingFile(url: $0) }
+        }
+        for index in 0..<200 { try Data("demo \(index)".utf8).write(to: folder.appendingPathComponent(String(format: "match-%03d.dm_1", index))) }
+        let model = RecordingsModel(tool: tool, cacheURL: cache, weapons: weapons)
+        var changes = 0; model.headersChanged = { changes += 1 }
+        let all = files(), start = ContinuousClock.now
+        model.update(all)
+        let listed = ContinuousClock.now - start
+        check(listed < .milliseconds(200) && model.headers.isEmpty, "the list doesn't wait for the reading (\(listed))")
+        // The main thread stays free while the files are read: the longest gap between two short waits.
+        longest = .zero; reading = true
+        let watch = Task { @MainActor in
+            while reading { let before = ContinuousClock.now; try? await Task.sleep(for: .milliseconds(5)); longest = max(longest, ContinuousClock.now - before) }
+        }
+        await model.rowsFinished(); reading = false; await watch.value
+        print("200 files read in \(ContinuousClock.now - start), longest gap on the main thread \(longest), \(changes) changes of the list")
+        check(model.headers.count == 198 && count() == 200 && model.headers["match-000.dm_1"]?.server == "^4Quarry Row", "200 files are read once each (\(model.headers.count), \(count()))")
+        check(changes < 100, "the list changes in steps (\(changes))")
+        model.update(files()); await model.rowsFinished()
+        check(count() == 200, "nothing is read twice, not even a file the program crashed on")
+        let later = RecordingsModel(tool: tool, cacheURL: cache, weapons: weapons)
+        later.update(files())
+        check(later.headers.count == 198, "a later start knows them at once")
+        await later.rowsFinished()
+        check(count() == 201, "and tries only the one without an answer again (\(count()))")
+        check(try FileManager.default.attributesOfItem(atPath: cache.path)[.posixPermissions] as? Int == 0o600, "the memory is private")
+        try Data("another match".utf8).write(to: folder.appendingPathComponent("match-000.dm_1"))
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("match-001.dm_1"))
+        later.update(files())
+        check(later.headers["match-000.dm_1"] == nil && later.headers["match-001.dm_1"] == nil, "a changed file is not described by its old facts")
+        await later.rowsFinished()
+        check(count() == 202 && later.headers["match-000.dm_1"] != nil, "a changed file is read again")
+        check(!String(decoding: try Data(contentsOf: cache), as: UTF8.self).contains("match-001"), "a deleted file is forgotten")
+        try Data("not json".utf8).write(to: cache)
+        let damaged = RecordingsModel(tool: tool, cacheURL: cache, weapons: weapons)
+        damaged.update([]); await damaged.rowsFinished()
+        check(damaged.headers.isEmpty, "a damaged memory starts again")
+    }
+
+    // MARK: The open page
+
+    static func openPage() async throws {
+        let folder = scratch.appendingPathComponent("page"); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("match.dm_1"); try Data("one".utf8).write(to: url)
+        let tool = try script("facts", "exec /bin/cat '\(fixtures.path)/original-mapchange.json'")
+        let model = RecordingsModel(tool: tool, cacheURL: nil, weapons: weapons)
+        model.open(url)
+        check(model.page?.reading == .loading && model.page?.content == nil, "a page opens before it is read")
+        await model.pageFinished()
+        check(model.page?.content?.parts.count == 2, "then shows its facts")
+        model.moveRound(1); model.moveRound(1)
+        check(model.page?.round == .init(part: 0, number: 2), "the arrow keys go through the rounds")
+        for _ in 0..<20 { model.moveRound(1) }
+        check(model.page?.round == .init(part: 1, number: 4), "to the last one of the last map")
+        for _ in 0..<20 { model.moveRound(-1) }
+        check(model.page?.round == nil, "and back to All rounds")
+        model.moveKill(1); check(model.chosenKill?.id == 0, "the first kill")
+        model.moveKill(-1); check(model.chosenKill?.id == 0, "stays the first")
+        model.page?.side = .players; model.choose(round: .init(part: 0, number: 1))
+        check(model.page?.side == .kills && model.page?.kill == nil, "choosing a round shows its kills")
+        let renamed = folder.appendingPathComponent("final.dm_1"); try FileManager.default.moveItem(at: url, to: renamed)
+        model.update([RecordingFile(url: renamed)])
+        check(model.page?.file.url.lastPathComponent == "final.dm_1" && model.page?.content != nil, "a renamed recording keeps its page")
+        model.update([])
+        check(model.page == nil, "a deleted one closes it")
+        let slow = RecordingsModel(tool: scratch.appendingPathComponent("hangs"), cacheURL: nil, weapons: weapons)
+        slow.open(renamed); try await Task.sleep(for: .milliseconds(400))
+        check(hangingRuns(), "a page's program runs"); slow.close()
+        try await Task.sleep(for: .milliseconds(400))
+        check(!hangingRuns(), "leaving the page ends its program")
+    }
+
+    // MARK: The real program
+
+    static func real(_ tool: URL, folder: URL) async throws {
+        let recordings = ((FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []).filter { $0.pathExtension == "dm_1" }
+        check(recordings.count == 10, "ten recordings (\(recordings.count))")
+        for url in recordings.sorted(by: { $0.path < $1.path }) {
+            let name = url.deletingPathExtension().lastPathComponent
+            let header = RecordingHeader(await RecordingProgram.read(url, header: true, tool: tool))
+            let reading = RecordingReading(await RecordingProgram.read(url, header: false, tool: tool))
+            check(header?.server == "^3Harbor ^7Lantern", "\(name): the first message")
+            check(reading == RecordingReading(try answer(name + ".json")), "\(name): the same facts as its fixture")
+        }
+        print("The real program ran on \(recordings.count) recordings")
+    }
+}

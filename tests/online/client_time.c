@@ -101,6 +101,17 @@ void CL_ReadDemoMessage(void)
     active.newSnapshots = 1;
 }
 
+#if defined(CL_DEMO_SEEK_H) && defined(COD2_X64) && !defined(DEDICATED)
+/* Jumps have a test of their own, demo_seek.c. */
+demoSeekStage_t cl_demoSeekStage;
+void CL_DemoSeekFrame(void) { assert(!"no jump was asked for"); }
+void CL_DemoFactsFrame(void) {}
+int CL_DemoHoldAtEnd(void) { return 0; }
+void CL_DemoSeekReset(void) {}
+void CL_DemoSeekRegisterCommands(void) {}
+void CL_DemoSeekRemoveCommands(void) {}
+#endif
+
 static void reset(void)
 {
     memset(&active, 0, sizeof(active));
@@ -137,6 +148,75 @@ int main(int argc, char **argv)
     assert(argc == 2);
     reset();
     const char *test = argv[1];
+#ifdef CL_DEMO_CONTROL_H
+    if (!strcmp(test, "controlled-mapchange")) {
+        /* The server's time ran on, or began again, while it loaded the next map. */
+        for (int next = 500; next <= 90000; next += 89500) {
+            for (int paused = 0; paused <= 1; ++paused) {
+                reset();
+                connection.demoplaying = 1;
+                connection.state = CA_PRIMED;
+                connection.firstDemoFrameSkipped = 1;
+                memset(&active.snap, 0, sizeof(active.snap));
+                active.serverTime = active.oldServerTime = active.oldFrameServerTime = 0;
+                active.snap.serverTime = next - 50;
+                client.realtime = 9000;
+                cl_demoControl = (demoControl_t){
+                    .active = 1, .targetTime = 40000, .speed = 20, .remainder = 7,
+                    .lastRealtime = 7700, .clockStarted = 1, .paused = paused,
+                };
+                CL_SetCGameTime();
+                assert(connection.state == CA_ACTIVE && active.serverTime == next);
+                client.realtime += 8;
+                CL_SetCGameTime();
+                assert(active.serverTime == next + (paused ? 0 : 8));
+                assert(cl_demoControl.paused == paused && cl_demoControl.speed == 20);
+            }
+        }
+        return 0;
+    }
+    if (!strcmp(test, "controlled-clock")) {
+        for (int cadence = 4; cadence <= 8; cadence += 4) {
+            reset();
+            connection.demoplaying = 1;
+            cl_demoControl = (demoControl_t){
+                .active = 1, .targetTime = 1500, .speed = 2,
+                .lastRealtime = client.realtime, .clockStarted = 1,
+            };
+            for (int elapsed = cadence; elapsed <= 1000; elapsed += cadence) {
+                client.realtime = 1000 + elapsed;
+                CL_SetCGameTime();
+                assert(active.serverTime == 1500 + elapsed / 10);
+            }
+            assert(reads == 0);
+
+            cl_demoControl.paused = 1;
+            CL_SyncTimes(); /* Called by the game module on a round restart. */
+            client.realtime += 10000;
+            CL_SetCGameTime();
+            assert(active.serverTime == 1600 && reads == 0);
+            cl_demoControl.pendingSteps = 1;
+            CL_SetCGameTime();
+            assert(active.serverTime == 2000 && reads == 1);
+            client.realtime += 10000;
+            CL_SetCGameTime();
+            assert(active.serverTime == 2000 && reads == 1);
+#ifdef CL_DEMO_SEEK_H
+            /* A jump took a while, a map load perhaps: playback goes on from the picture it ended on. */
+            cl_demoControl.paused = 0;
+            cl_demoControl.speed = 20;
+            cl_demoControl.justSought = 1;
+            client.realtime += 1400;
+            CL_SetCGameTime();
+            assert(active.serverTime == 2000);
+            client.realtime += 8;
+            CL_SetCGameTime();
+            assert(active.serverTime == 2008);
+#endif
+        }
+        return 0;
+    }
+#endif
     if (!strcmp(test, "live-clock")) {
         for (int frozen = 0; frozen <= 1; ++frozen) {
             reset();

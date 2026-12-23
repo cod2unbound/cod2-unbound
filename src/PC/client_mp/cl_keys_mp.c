@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "cl_demo_seek.h"
 #include "imports.h"
 #include "PC/client_mp/cl_box.h"
 #include <ctype.h>
@@ -1521,6 +1522,8 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
         CL_HandleConsoleToggleKey(down);
         return;
     }
+    if (key == K_ESCAPE && down && CL_DemoSeekCancel())
+        return;
 
     if (down && (key <= 0x7f || key == 0xc8) &&
         (clc->demoplaying || clc->state == CA_CINEMATIC || clc->state == CA_LOGO) &&

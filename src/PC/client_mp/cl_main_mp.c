@@ -12,6 +12,8 @@
 #include "../qcommon/cod2x.h"
 #endif
 #include "common_types.h"
+#include "cl_demo_control.h"
+#include "cl_demo_seek.h"
 #if COD2_APPLE_SDK
 #include "PC/universal/windows_number.h"
 #endif
@@ -549,6 +551,7 @@ void CL_ShutdownDemo(void)
 {
     clientConnection_t *conn;
 
+    CL_DemoControlReset();
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     Cod2x_DemoPlayback(0);
 #endif
@@ -1486,6 +1489,7 @@ void CL_InitOnceForAllClients(void)
     Cmd_AddCommand("stoprecord", CL_StopRecord_f);
     Cmd_AddCommand("demo", CL_PlayDemo_f);
     Cmd_AddCommand("timedemo", CL_PlayDemo_f);
+    CL_DemoControlRegisterCommands();
     Cmd_SetAutoComplete("demo", "demos", "dm_1");
     Cmd_SetAutoComplete("timedemo", "demos", "dm_1");
     Cmd_AddCommand("cinematic", CL_PlayCinematic_f);
@@ -2957,6 +2961,9 @@ Lc6:
             goto L183;
         goto Lmain0;
     }
+    /* A controlled recording reads messages only when its clock advances. */
+    if (clc_p->demoplaying && cl_demoControl.active)
+        goto Lmain0;
 #if defined(COD2_X64)
     /* Mac 1.3 CL_Frame: cls.realtime - clc.lastPacketTime (clc+0x10). The
        connect time made every session drop once it was cl_timeout old. */
@@ -3179,6 +3186,8 @@ void CL_Disconnect(void)
     clientActive_t *active = (clientActive_t *)cl;
     connstate_t oldState;
     int sequence;
+
+    CL_DemoControlReset();
 #if defined(COD2_CODX) && COD2_CODX
     Cod2x_Disconnect();
 #endif
@@ -3304,6 +3313,7 @@ void CL_Shutdown(void)
     recursive = 1;
 
     CL_Disconnect();
+    CL_DemoControlRemoveCommands();
 
     if (!(Sys_IsMainThread() && !UI_IsFullscreen() && *(byte *)&clients[0] != 0 && *(int *)&clientConnections[0] > CA_LOGO)) {
         CL_ShutdownDebugData();
@@ -3499,6 +3509,7 @@ void CL_ReadDemoMessage(void)
     }
 
     CL_ParseServerMessage(&buf);
+    CL_DemoMessageRead();
 }
 
 void CL_PlayDemo_f(void)
@@ -3509,8 +3520,11 @@ void CL_PlayDemo_f(void)
     char name[256];
     int argLen;
     int extLen;
+    /* `demo <name> [milliseconds]`: where to start on the recording's own time line */
+    char startTime[16];
+    const int withTime = Cmd_Argc() == 3 && I_stricmp(Cmd_Argv(0), "demo") == 0;
 
-    if (Cmd_Argc() != 2) {
+    if (Cmd_Argc() != 2 && !withTime) {
         Com_Printf((const char *)"%s <demoname>\n", Cmd_Argv(0));
         return;
     }
@@ -3520,6 +3534,7 @@ void CL_PlayDemo_f(void)
         return;
     }
 
+    I_strncpyz(startTime, withTime ? Cmd_Argv(2) : "", sizeof(startTime));
     CL_Disconnect();
 
     arg = Cmd_Argv(1);
@@ -3538,6 +3553,7 @@ void CL_PlayDemo_f(void)
         Com_Error(1, (const char *)"EXE_ERR_NOT_FOUND\x15%s", name);
 
     I_strncpyz(conn->demoName, Cmd_Argv(1), sizeof(conn->demoName));
+    CL_DemoOpened(name);
     Con_Close();
 
     conn->state = CA_CONNECTED;
@@ -3552,6 +3568,8 @@ void CL_PlayDemo_f(void)
         CL_ReadDemoMessage();
 
     conn->firstDemoFrameSkipped = 0;
+    if (withTime)
+        CL_DemoStartAt(startTime);
 }
 
 void CL_ForwardCommandToServer(const char *string)

@@ -44,7 +44,7 @@ resources = app / "Contents/Resources"
 macos.mkdir(parents=True, exist_ok=True)
 resources.mkdir(parents=True, exist_ok=True)
 shutil.copy2(build / "LauncherSnapshots", macos / "LauncherSnapshots")
-for name in ["Fonts", "Assets.car", "ConfigCatalog.json", "ConfigRulesets.json", "ConfigOptimizer.json"]:
+for name in ["Fonts", "Assets.car", "ConfigCatalog.json", "ConfigRulesets.json", "ConfigOptimizer.json", "WeaponNames.json"]:
     source = build / name
     if source.is_dir():
         shutil.copytree(source, resources / name, dirs_exist_ok=True)

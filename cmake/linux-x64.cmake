@@ -105,6 +105,12 @@ target_link_options(cod2_lnxded PRIVATE -Wl,--gc-sections)
 set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
   COMPILE_DEFINITIONS "COD2_GIT_HASH=\"${COD2_GIT_HASH}\"")
 
+# The reader of recordings, a program of its own.
+include(${CMAKE_SOURCE_DIR}/cmake/demofacts.cmake)
+cod2_add_demofacts(-ffunction-sections -fdata-sections -Wno-duplicate-decl-specifier)
+target_compile_definitions(cod2_demofacts PRIVATE ${COD2_LINUX_DEFINITIONS})
+target_link_options(cod2_demofacts PRIVATE -Wl,--gc-sections -Wl,-z,noexecstack -Wl,--defsym,__mh_execute_header=0x1000)
+
 # export-begin: codx
 # CoD2x-layer units as one run, for the error and crash reports (cod2x_report.c).
 include(${CMAKE_SOURCE_DIR}/cmake/cod2x-layer.cmake)

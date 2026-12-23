@@ -12,6 +12,7 @@
 #endif
 #endif
 #include "common_types.h"
+#include "cl_demo_control.h"
 #include "imports.h"
 #include "www_download.h"
 #include "cod2_feature_config.h"
@@ -1345,9 +1346,9 @@ void CL_ParseSnapshot(msg_t *msg)
 #if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
     /* A first intermission snapshot or a fast server restart can end the map
        without sending a new gamestate. The server-count bit is 4. */
-    if ((!cla->snap.valid && newSnap->ps.pm_type == 5) ||
+    if (!cl_demoControl.seeking && ((!cla->snap.valid && newSnap->ps.pm_type == 5) ||
         (cla->snap.valid && cla->snap.ps.pm_type != 5 &&
-         (newSnap->ps.pm_type == 5 || ((newSnap->snapFlags ^ cla->snap.snapFlags) & 4))))
+         (newSnap->ps.pm_type == 5 || ((newSnap->snapFlags ^ cla->snap.snapFlags) & 4)))))
         MacAudio_LogStats("map_end", Com_Printf);
 #endif
     memcpy(&cla->snap, newSnap, sizeof(clSnapshot_t));
