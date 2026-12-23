@@ -63,14 +63,42 @@ const GameLaunch = (() => {
       match[1].split('.').every(n => String(+n) === n && +n <= 255);
   }
 
-  function settings({name = '', display = '', renderer = '', preferExtended = true} = {}) {
+  // Extra launch options, one "dvar value" per line, as the desktop reads them.
+  // Each line becomes one +set; the engine takes 32 in all and the page needs
+  // some for itself.
+  const ownDvars = new Set(['r_mode','fs_basepath','fs_homepath','password','cl_cdkey','cdkey','dpi',
+    'r_renderer','r_rendererpreference','r_renderscale','r_metalfx','r_hdr','cl_matchsummaries']);
+  function launchOptions(text = '') {
+    if (typeof text !== 'string') throw Error('Invalid launch options.');
+    const options = new Map();
+    for (const raw of text.split('\n')) {
+      const line = raw.trim().replace(/^\+?seta? /i, '').trim();
+      if (!line) continue;
+      const [, name = '', rest = ''] = /^([^=\s]+)\s*[=\s]\s*(.*)$/.exec(line) || [];
+      const plain = name.toLowerCase();
+      if (!/^[a-z_][a-z0-9_]{0,63}$/i.test(name) || ownDvars.has(plain) || /password|codkey/.test(plain))
+        throw Error('Extra launch options use one “dvar value” per line. Paths, passwords and the graphics choice are set elsewhere.');
+      if (rest.length > 512 || /[^\x20-\x7e]|["';\\+]/.test(rest))
+        throw Error('Values can’t contain quotes, separators or control characters.');
+      options.delete(name);
+      options.set(name, rest);
+    }
+    const list = [...options];
+    if (list.length > 12 || list.reduce((sum, [name, value]) => sum + name.length + value.length + 12, 0) >= 1500)
+      throw Error('The game can take 12 extra options at a start. Remove some.');
+    return list;
+  }
+
+  function settings({name = '', display = '', renderer = '', preferExtended = true, extraOptions = '', matchSummaries = true} = {}) {
     // linux_common joins argv with spaces before the engine splits commands on "+".
     if (typeof name !== 'string' || name !== name.trim() || !/^[a-zA-Z0-9 ._()^|[\]{}!@#=-]{0,31}$/.test(name))
       throw Error('Use up to 31 characters. Letters, numbers, spaces and color codes are supported.');
     if (!['', 'window', 'fullscreen'].includes(display)) throw Error('Invalid display choice.');
     if (!['', 'dx7', 'dx9'].includes(renderer)) throw Error('Invalid graphics choice.');
     if (typeof preferExtended !== 'boolean') throw Error('Invalid game version.');
-    return {name, display, renderer, preferExtended};
+    if (typeof matchSummaries !== 'boolean') throw Error('Invalid match summaries choice.');
+    launchOptions(extraOptions);
+    return {name, display, renderer, preferExtended, extraOptions, matchSummaries};
   }
 
   // Invitations are explicit launcher fragments: a server's address or host
@@ -183,11 +211,13 @@ const GameLaunch = (() => {
     if (data.edition && (!editions.has(data.edition) || !root.pathname.endsWith('/' + data.edition + '/'))) return null;
     const home = page(data.edition ? '../index.html' : 'index.html');
     const homeScope = scopeFor(home);
-    const {name, display, renderer} = settings(data);
+    const {name, display, renderer, extraOptions, matchSummaries} = settings(data);
     const args = [];
     if (name) args.push('+set', 'name', '"' + name + '"');
     if (display) args.push('+set', 'r_fullscreen', display === 'fullscreen' ? '1' : '0');
     if (renderer) args.push('+set', 'r_rendererPreference', renderer);
+    if (!matchSummaries) args.push('+set', 'cl_matchSummaries', '0');
+    for (const [option, value] of launchOptions(extraOptions)) args.push('+set', option, '"' + value + '"');
     if (data.address) args.push('+connect', data.address);
     const relay = data.address && relays.includes(data.relay) ? data.relay : null;
     // Archive and profile preparation can fail before the engine runs. Leave
@@ -236,6 +266,6 @@ const GameLaunch = (() => {
     } catch { /* Losing a recent entry must never interrupt a match. */ }
   }
 
-  return {launch, cancelStart, prepare, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay,
+  return {launch, cancelStart, prepare, consume, settings, launchOptions, endpoint, invitation, scope, readList, remember, siteRelay,
           proxyZpam: '@WEB_ZPAM_PROXY@' === '1', httpMirrors: '@WEB_HTTP_MIRRORS@' === '1'};
 })();
