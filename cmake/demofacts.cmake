@@ -15,6 +15,7 @@ function(cod2_add_demofacts)
     -fstack-protector-strong ${COD2_WNO} ${ARGN})
 endfunction()
 
+# export-begin: app
 # The same program for the launcher's page: demofacts.js, which a worker loads, and demofacts.wasm. The recording is
 # read from the player's file itself (WORKERFS), and nothing here makes code from text, which the page forbids.
 function(cod2_add_web_demofacts)
@@ -28,3 +29,4 @@ function(cod2_add_web_demofacts)
   set_target_properties(cod2_demofacts PROPERTIES SUFFIX ".js")
   add_dependencies(cod2 cod2_demofacts)
 endfunction()
+# export-end
