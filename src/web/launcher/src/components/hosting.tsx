@@ -53,7 +53,7 @@ export function HostingPage({ hosting }: { hosting: Hosting }) {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <main className="flex h-full flex-col">
       <div className="z-5 flex h-15.5 shrink-0 items-start gap-3 ps-8 pe-6 max-lg:gap-2 max-lg:px-4">
         <ServerScopes current="hosting" />
         <div className="flex-1" />
@@ -95,7 +95,7 @@ export function HostingPage({ hosting }: { hosting: Hosting }) {
           <ExportSheet hosting={hosting} server={current} open={sheet === "export"} onClose={() => setSheet(null)} />
         </>
       )}
-    </div>
+    </main>
   )
 }
 
@@ -183,7 +183,7 @@ function ListRow({ name, detail, icon: Icon, tone, chosen, onChoose }: {
       type="button"
       aria-current={chosen || undefined}
       onClick={onChoose}
-      className="flex w-full cursor-default items-center gap-3 rounded-banner border border-transparent px-2.5 py-2.25 text-start text-foreground outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75 aria-[current=true]:border-selection-stroke aria-[current=true]:bg-selection"
+      className="flex w-full cursor-default items-center gap-3 rounded-banner border border-transparent px-2.5 py-2.25 text-start text-foreground outline-none hover:row-tones hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75 aria-[current=true]:border-selection-stroke aria-[current=true]:bg-selection aria-[current=true]:row-tones"
     >
       <Icon aria-hidden className={cn("size-4 shrink-0", tone)} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.75">

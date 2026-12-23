@@ -390,7 +390,7 @@ function Matches({ matches, on, onTurnOn }: { matches: readonly MatchSummary[]; 
           </div>
         </Banner>
       )}
-      <div aria-hidden className={listHead}>
+      <div aria-hidden className={cn(listHead, "max-md:hidden")}>
         <span className="w-20">Map</span>
         <span className="flex-1">Match</span>
         <span className="w-25 text-end">Ping</span>
@@ -406,21 +406,24 @@ function Matches({ matches, on, onTurnOn }: { matches: readonly MatchSummary[]; 
           const when = `${matchDay(match.endedAt)} ${time}`.trim()
           const ping = match.pingAverageMS === null ? null : Math.round(match.pingAverageMS)
           return (
-            <li key={`${match.endedAt} ${match.serverAddress} ${index}`} className={listRow}>
+            <li key={`${match.endedAt} ${match.serverAddress} ${index}`} className={cn(listRow, "max-md:flex-wrap")}>
               <MapScene map={match.map} className="h-15 w-20 rounded-control" />
               <span className="flex min-w-0 flex-1 flex-col gap-1.25">
                 <span className="truncate text-intro font-semibold">{place}</span>
                 <span className="truncate font-mono text-xs text-muted-foreground uppercase">{[when, matchDuration(match.durationSeconds)].filter(Boolean).join(" · ")}</span>
               </span>
-              <span className="w-25 text-end">
+              {/* Without room beside the match, its figures and the button go under its words. */}
+              <span className="flex items-center gap-4 max-md:basis-full max-md:ps-24">
+              <span className="w-25 text-end max-md:w-auto">
                 <span className="text-subhead leading-none font-panel text-heading tabular-nums">{ping ?? "–"}</span>
                 {ping === null ? <span className="sr-only">not measured</span> : <span className="t-help"> ms</span>}
               </span>
-              <span className="flex w-32.5 justify-end">
+              <span className="flex w-32.5 justify-end max-md:w-auto">
                 <Status tone={connections[connection].tone} icon={connections[connection].icon} circle={false}>{connection}</Status>
               </span>
-              <span className="flex w-27.5 justify-end">
+              <span className="flex w-27.5 justify-end max-md:ms-auto max-md:w-auto">
                 <a className={buttonVariants()} href={checkupHash(match.endedAt)} aria-label={`Check-up for ${place}, ${when}`}>Check-up</a>
+              </span>
               </span>
             </li>
           )
@@ -484,7 +487,7 @@ function Choose({ name, chosen, onChoose, className }: { name: string; chosen: R
   )
 }
 
-const picked = "border-selection-stroke bg-selection hover:bg-selection"
+const picked = "border-selection-stroke bg-selection row-tones hover:bg-selection"
 
 function Demos({ demos, actions, chosen, onChoose, onAdd }: {
   demos: readonly LibraryItem[]

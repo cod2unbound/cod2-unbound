@@ -24,6 +24,12 @@
 :root[data-theme="light"] {
   --system-sheet: #ffffff;
   --system-sheet-edge: rgba(0, 0, 0, 0.06);
+  /* The tones that are too faint on a row under the pointer or a chosen one, a step nearer to the text. */
+  --row-red: color-mix(in srgb, var(--game-red), var(--text) 12%);
+  --row-green: color-mix(in srgb, var(--game-green), var(--text) 18%);
+  --row-yellow: color-mix(in srgb, var(--game-yellow), var(--text) 18%);
+  --row-cyan: color-mix(in srgb, var(--game-cyan), var(--text) 12%);
+  --row-positive: color-mix(in srgb, var(--positive), var(--text) 18%);
 }
 
 @custom-variant short-window {
@@ -212,6 +218,18 @@
 }
 @utility mouse-shape {
   border-radius: 2.6875rem / 3.25rem 3.25rem 2.75rem 2.75rem;
+}
+/* The small text of a row under the pointer or a chosen one keeps its contrast on the row's own ground. */
+@utility row-tones {
+  --tertiary: var(--secondary);
+  --hint: var(--secondary);
+  [data-theme="light"] & {
+    --game-red: var(--row-red);
+    --game-green: var(--row-green);
+    --game-yellow: var(--row-yellow);
+    --game-cyan: var(--row-cyan);
+    --positive: var(--row-positive);
+  }
 }
 @utility server-fade {
   mask-image: linear-gradient(180deg, black calc(100% - 2.5rem), transparent);

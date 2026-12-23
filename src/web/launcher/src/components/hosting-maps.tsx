@@ -56,13 +56,15 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
   }
 
   return (
-    <Section title="Maps, in order" foot="Drag to reorder. The server starts on the first map.">
+    <Section heading="h2" title="Maps, in order" foot="Drag to reorder. The server starts on the first map.">
       <span id={keys} className="sr-only">Use the Left and Right arrow keys to move this map.</span>
       <span role="status" className="sr-only">
         {moved && server.maps.includes(moved) ? `${title(moved)} is map ${server.maps.indexOf(moved) + 1} of ${server.maps.length}` : ""}
       </span>
       <div className="rounded-panel border border-border bg-card p-3">
-        <div ref={list} role="list" aria-label="Maps, in order" className="grid grid-cols-4 gap-x-2.5 gap-y-3 @md:grid-cols-6">
+        <div className="grid grid-cols-4 gap-x-2.5 gap-y-3 @md:grid-cols-6">
+          {/* The tile that adds a map stands in the same grid, but is no map of the list. */}
+          <div ref={list} role="list" aria-label="Maps, in order" className="contents">
           {server.maps.map((map, index) => {
             const name = title(map)
             const own = !hostedMaps.includes(stockMap(map.toLowerCase()))
@@ -121,6 +123,7 @@ export function Rotation({ hosting, server }: { hosting: Hosting; server: Hosted
               </div>
             )
           })}
+          </div>
           <Popover.Root>
             <Popover.Trigger
               disabled={!left.length && !leftCustom.length}

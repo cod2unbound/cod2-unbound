@@ -206,7 +206,7 @@ function movement(match: MatchSummary | null, summariesOn: boolean): Reading {
 function aim({ document, metadata: { dpi } }: ConfigProfileRead, catalog: ConfigCatalog): Reading {
   const setting = catalog.setting("sensitivity")
   const distance = turnDistance(document, dpi, setting && (settingSpec(setting, document.dialect)?.defaultText ?? null))
-  if (distance === null || dpi === null) return nothing("Enter your mouse’s DPI in Settings, under Aim & input, to see how far you move it for a full turn.")
+  if (distance === null || dpi === null) return nothing("Enter your mouse’s DPI in Binds, under Visual, to see how far you move it for a full turn.")
   return { value: `${distance.toFixed(1)} cm`, status: "From your settings", tone: "none", share: null, text: `How far you move the mouse for a full turn, at ${formatNumber(dpi)} DPI.` }
 }
 

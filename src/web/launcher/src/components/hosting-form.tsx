@@ -178,7 +178,7 @@ function ServerSettings({ hosting, server, update }: SettingsProps) {
   const reach = reaches[server.reach]
   const cod2xOpen = hostEngines.includes("cod2x")
   return (
-    <Section title="Server">
+    <Section heading="h2" title="Server">
       <Group>
         <WideRow title="Name" detail="What players see in the server list." detailId={id + "name"}>
           <Input
@@ -286,7 +286,7 @@ function MatchSettings({ hosting, server, update, onFiles }: SettingsProps & { o
   const missing = !zpam && server.mod !== "" && modNamed(content, server.mod) === null
   const types = serverGameTypes(server, content)
   return (
-    <Section title="Match">
+    <Section heading="h2" title="Match">
       <Group>
         <WideRow
           title="Rules"

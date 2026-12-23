@@ -374,13 +374,14 @@ export class ServerBrowser {
     if (!needsDetails) {
       // Recent and Favorites retain saved addresses even when the directory drops them.
       // Cached names are labels only. Discovery, live filters and Join require a reply.
-      const lastName = (address: string) => page === 'recent' && info[address] ? plainName(info[address].name) : undefined;
+      const lastName = (address: string) => (page === 'favorites' || page === 'recent') && info[address] ? plainName(info[address].name) : undefined;
       const matches = (address: string) => inList(address) &&
         (address.includes(search) || lastName(address)?.toLowerCase().includes(search));
       for (const [address, row] of list.unresolved) {
         if (!matches(address)) continue;
         if (++waiting <= this.visibleLimit || address === this.selected || address === this.restoreSelection) {
-          rows.push(page === 'recent' ? {...row, lastName: lastName(address)} : row);
+          const known = lastName(address);
+          rows.push(known === undefined ? row : {...row, lastName: known});
         } else hidden++;
       }
       for (const address of saved) {

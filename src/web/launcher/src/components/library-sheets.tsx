@@ -109,7 +109,7 @@ export function ScreenshotSheet({ shot, title, onCopy, onSave, onDelete, onStep,
         <div className="flex shrink-0 items-center gap-2 ps-2 pe-1 pbe-0.5">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <DialogTitle className="m-0 truncate text-sm leading-parent font-semibold text-heading"><bdi>{title}</bdi></DialogTitle>
-            <DialogDescription className="t-help m-0 tabular-nums">{[date, size].filter(Boolean).join(" · ")}</DialogDescription>
+            <DialogDescription className="m-0 text-xs leading-help text-muted-foreground tabular-nums">{[date, size].filter(Boolean).join(" · ")}</DialogDescription>
           </span>
           <Button size="md" disabled={size === null} onClick={() => void onCopy().then(setCopied)}>{copied ? "Copied" : "Copy Image"}</Button>
           <Button size="md" onClick={onSave}>Save to Computer…</Button>

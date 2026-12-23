@@ -29,6 +29,7 @@ export function Row({
   children,
   strong = false,
   tight = false,
+  wraps = false,
   ...props
 }: Omit<React.ComponentProps<"div">, "title"> & {
   icon?: React.ReactNode
@@ -36,16 +37,18 @@ export function Row({
   detail?: React.ReactNode
   strong?: boolean
   tight?: boolean
+  /** Puts the control under the words where the row has no room for both. */
+  wraps?: boolean
 }) {
   return (
-    <div className={cn("flex min-h-13 items-center gap-3.5 py-2.25", tight ? "px-4" : "px-5", className)} {...props}>
+    <div className={cn("flex min-h-13 items-center gap-3.5 py-2.25", wraps && "flex-wrap", tight ? "px-4" : "px-5", className)} {...props}>
       {icon && (
         <span className="flex size-7.5 shrink-0 items-center justify-center rounded-tile bg-selection text-brand [&_svg]:size-4.25">
           {icon}
         </span>
       )}
       {(title || detail) && (
-        <div className="flex min-w-0 flex-1 flex-col gap-0.75">
+        <div className={cn("flex min-w-0 flex-1 flex-col gap-0.75", wraps && "basis-56")}>
           {title && <span className={cn("text-sm text-foreground", strong && "font-semibold")}>{title}</span>}
           {detail && <span className="t-help">{detail}</span>}
         </div>
@@ -58,18 +61,21 @@ export function Row({
 /** A section of a settings pane: a sentence-case title, its group, and an optional line under it. */
 export function Section({
   title,
+  heading: Heading = "h3",
   foot,
   children,
   className,
 }: {
   title?: string
+  /** A pane of a sheet is under its title (h2). A section right under a page's own title is one step higher. */
+  heading?: "h2" | "h3"
   foot?: React.ReactNode
   children: React.ReactNode
   className?: string
 }) {
   return (
     <section className={className}>
-      {title && <h3 className="px-1.5 pbe-2 text-control font-semibold text-muted-foreground">{title}</h3>}
+      {title && <Heading className="px-1.5 pbe-2 text-control font-semibold text-muted-foreground">{title}</Heading>}
       {children}
       {foot && <p className="t-help px-1.5 pbs-2">{foot}</p>}
     </section>

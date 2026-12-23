@@ -150,7 +150,7 @@ export function PlayerDownloads({ hosting, server, update }: SettingsProps) {
     if (found) saveFile(found)
   }
   return (
-    <Section title="Player downloads">
+    <Section heading="h2" title="Player downloads">
       <Group>
         <WideRow title="Let players download these files" detail={downloadsLine(server, content)}>
           <Switch className={switchLook} aria-label="Let players download these files" checked={server.allowDownload} onCheckedChange={allowDownload => update({ allowDownload })} />
