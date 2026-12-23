@@ -737,6 +737,7 @@ import Network
                 command = packet[4:]
                 if command == b"getstatus":
                     server.sendto(mark + b"statusResponse\\n\\\\mapname\\\\mp_toujane\\n" + b"".join(b'0 40 "%s"\\n' % name for name in names.values()), peer); continue
+                if not command.startswith(b"rcon started "): continue
                 now, hasty = time.monotonic(), time.monotonic() - last < 0.5
                 with open("\(said.path)", "ab") as log: log.write((b"HASTY " if hasty else b"") + command.split(b" ", 2)[2] + b"\\n")
                 if hasty: continue
@@ -757,6 +758,7 @@ import Network
             var notices: [String] = []
             model.notify = { notices.append($0) }
             var server = HostedServer.new(name: "Kick", engine: .original)
+            server.adminPassword = "started"
             server.port = (40100...40200).first { HostingNetwork.portFree($0) }!
             model.draft = server
             let saved = model.saveDraft()!
@@ -777,7 +779,17 @@ import Network
                     "the players go by number, once each, and the pace is kept: \(commands)")
             require(notices == [HostedKick.notice(.gone)!], "the one who left is told of: \(notices)")
             require(HostedStatus.Player(id: 0, name: "Andr\u{c3}\u{a9}^1!", score: 0, ping: 0).shown == "Andr\u{e9}!", "a UTF-8 name is shown as it was meant")
+            // An edit waits for the next start: the running server keeps its port and its password.
+            var edited = saved
+            edited.adminPassword = "changed"; edited.port = saved.port + 1
+            model.update(edited)
+            require(model.servers == [edited] && model.asStarted(edited) == saved, "the running server is still the one that was started")
+            require(model.localAddress(edited).hasSuffix(":\(saved.port)"), "its address is the one it runs on: \(model.localAddress(edited))")
+            model.kick(model.statuses[saved.id]!.players[0], from: edited)
+            try await wait("a kick after the edit") { model.statuses[saved.id]?.players.count == 17 }
             model.stopAllAndWait()
+            try await wait("the server to end") { !model.isRunning(saved.id) }
+            require(model.asStarted(edited) == edited, "the next start takes the edit")
         }
 
         require(regressions.isEmpty, regressions.joined(separator: "\n"))

@@ -71,6 +71,8 @@ enum ZPAMState: Equatable {
         return (try? probe.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
     }
     private var processes: [String: Process] = [:]
+    /// The running servers as they were started: an edit waits for the next start.
+    private var started: [String: HostedServer] = [:]
     private var sessionLogs: [String: GameSessionLog] = [:]
     private var poll: Task<Void, Never>?
     private var commands: Task<Void, Never>?
@@ -232,6 +234,7 @@ enum ZPAMState: Equatable {
             log.closeParentWriter()
             sessionLogs[id] = log
             processes[id] = process
+            started[id] = server
             phases[id] = .starting
             statuses[id] = nil
             startPolling()
@@ -281,6 +284,7 @@ enum ZPAMState: Equatable {
     }
     private func ended(_ id: String, status: Int32, signalled: Bool) {
         processes[id] = nil
+        started[id] = nil
         sessionLogs[id] = nil
         statuses[id] = nil
         if editing == id { editing = nil }
@@ -310,6 +314,8 @@ enum ZPAMState: Equatable {
         monitor.start(queue: .global(qos: .utility))
         pathMonitor = monitor
     }
+    /// What a running server was started with, whatever its settings say by now.
+    func asStarted(_ server: HostedServer) -> HostedServer { started[server.id] ?? server }
     private func startPolling() {
         watchNetwork()
         guard poll == nil else { return }
@@ -322,7 +328,7 @@ enum ZPAMState: Equatable {
     }
     private func refresh() async {
         for server in servers where processes[server.id] != nil {
-            let port = server.port, id = server.id
+            let port = asStarted(server).port, id = server.id
             let answer = await Task.detached { HostingNetwork.exchange(port: port, command: "getstatus") }.value
             guard processes[id] != nil else { continue }
             if let status = answer.flatMap(HostedStatus.parse) {
@@ -351,7 +357,7 @@ enum ZPAMState: Equatable {
     }
     /// Runs on the server's own admin channel on this Mac, one after the other.
     private func admin(_ server: HostedServer, _ work: @escaping @Sendable (_ command: @Sendable (String) async -> String?) async -> Void) {
-        let password = HostingConfig.password(server.adminPassword)
+        let server = asStarted(server), password = HostingConfig.password(server.adminPassword)
         guard isRunning(server.id), !password.isEmpty else { return }
         let port = server.port, previous = commands
         commands = Task.detached {
@@ -366,7 +372,7 @@ enum ZPAMState: Equatable {
     }
     func nextMap(_ server: HostedServer) { admin(server) { _ = await $0("map_rotate") } }
     func kick(_ player: HostedStatus.Player, from server: HostedServer) {
-        let port = server.port, shown = statuses[server.id]?.players ?? [], key = "\(server.id) \(player.id) \(player.name)"
+        let server = asStarted(server), port = server.port, shown = statuses[server.id]?.players ?? [], key = "\(server.id) \(player.id) \(player.name)"
         // A second click while the first is at work would only say that the player is gone.
         guard isRunning(server.id), !kicking.contains(key), !HostingConfig.password(server.adminPassword).isEmpty else { return }
         kicking.insert(key)
@@ -381,7 +387,7 @@ enum ZPAMState: Equatable {
         await refresh()
     }
     /// The address people on the same network join with.
-    func localAddress(_ server: HostedServer) -> String { "\(HostingNetwork.localIPv4() ?? "127.0.0.1"):\(server.port)" }
+    func localAddress(_ server: HostedServer) -> String { "\(HostingNetwork.localIPv4() ?? "127.0.0.1"):\(asStarted(server).port)" }
 
     static func portFree(_ port: Int) -> Bool { HostingNetwork.portFree(port) }
 

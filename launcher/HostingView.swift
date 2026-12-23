@@ -62,7 +62,7 @@ struct HostingView: View {
                 if hosting.showingDraft, let draft = hosting.draft {
                     HostingForm(model: model, hosting: hosting, initial: draft, isNew: true, columns: columns)
                 } else if let server = hosting.selected {
-                    if hosting.isRunning(server.id) && hosting.editing != server.id { HostingRunning(model: model, hosting: hosting, server: server) }
+                    if hosting.isRunning(server.id) && hosting.editing != server.id { HostingRunning(model: model, hosting: hosting, server: hosting.asStarted(server)) }
                     else { HostingForm(model: model, hosting: hosting, initial: server, isNew: false, columns: columns) }
                 }
             }
