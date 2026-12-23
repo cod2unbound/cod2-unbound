@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { mapPlace, modeName } from "@/lib/names"
 
-type Player = { id: number; name: string; score: number; ping: number; host: boolean; canKick: boolean }
+/** `session` tells two players apart who had the same place one after the other. */
+type Player = { id: number; session: number; name: string; score: number; ping: number; host: boolean }
 
 /** What the game page knows about the match in its tab (src/web/game_host.js). */
 export type HostState = {
@@ -25,7 +26,8 @@ export type HostState = {
   link: string
   /** The server asks for a password already. */
   locked: boolean
-  status: { name: string; map: string; mode: string; limit: number; players: Player[] } | null
+  status: { name: string; map: string; mode: string; limit: number } | null
+  players: Player[]
   rotation: boolean
   rotating: boolean
   problem: "" | "busy" | "limit" | "offline"
@@ -38,7 +40,7 @@ export type HostActions = {
   open(listed: boolean, password: string): void
   stop(): void
   nextMap(): void
-  kick(id: number): void
+  kick(id: number, session: number): void
   size(width: number, height: number): void
   wide(open: boolean): void
   /** The notice after a reload, or the card about a server that ended, has been read. */
@@ -76,7 +78,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const [ask, setAsk] = useState(false)
   const bar = useRef<HTMLDivElement>(null)
   const open = state.phase === "open"
-  const others = state.status?.players.filter(player => !player.host).length ?? 0
+  const others = state.players.filter(player => !player.host).length
   const wide = sheet || ask
 
   useEffect(() => actions.wide(wide), [actions, wide])
@@ -96,7 +98,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const reloaded = state.phase === "none" && state.notice === "reloaded"
   const line = reloaded ? "The match you shared ended when this page was reloaded. Its address no longer works."
     : open
-    ? ["Others can join", state.status && `${state.status.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
+    ? ["Others can join", state.status && `${state.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
     : state.notice === "stopped" ? "Sharing stopped. Nobody else can join now."
       : state.notice === "lost" ? "Connection lost, so the others left. Your match goes on."
         : state.available ? "Only you can play in this match."
@@ -260,7 +262,7 @@ function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean, 
 
 function Manage({ state, actions, onStop }: { state: HostState; actions: HostActions; onStop: () => void }) {
   const status = state.status
-  const match = status && [mapPlace(status.map), modeName(status.mode), `${status.players.length} of ${status.limit} players`].join(" · ") + "."
+  const match = status && [mapPlace(status.map), modeName(status.mode), `${state.players.length} of ${status.limit} players`].join(" · ") + "."
   const reach = state.listed ? "In the public server list within a few minutes."
     : state.notice === "unlisted" ? "The public server list isn’t available right now, so only people with the address find it."
       : "Not in the public server list. Anyone who has the address can try to join."
@@ -275,17 +277,17 @@ function Manage({ state, actions, onStop }: { state: HostState; actions: HostAct
           <CopyButton text={state.link} label="Copy Link" />
         </Row>
       </Group>
-      {!!status?.players.length && (
+      {!!state.players.length && (
         <Section title="Players" className="flex min-h-40 flex-col">
           <Group inGlass className="overflow-y-auto">
-            {status.players.map(player => (
+            {state.players.map(player => (
               <Row
-                key={player.id}
+                key={`${player.id}:${player.session}`}
                 tight
                 title={player.name}
                 detail={player.host ? `You · score ${player.score}` : `Score ${player.score} · ${player.ping} ms`}
               >
-                {player.canKick && <Button aria-label={`Kick ${player.name}`} onClick={() => actions.kick(player.id)}>Kick</Button>}
+                {!player.host && <Button aria-label={`Kick ${player.name}`} onClick={() => actions.kick(player.id, player.session)}>Kick</Button>}
               </Row>
             ))}
           </Group>

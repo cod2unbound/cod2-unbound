@@ -4,16 +4,17 @@ import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 
 const source = readFileSync(new URL('../../src/web/game_host.js', import.meta.url), 'utf8');
-const status = (rows = [], fields = '\\mapname\\mp_toujane\\g_gametype\\tdm\\sv_maxclients\\12\\sv_hostname\\^1Maple') =>
-  'statusResponse\n' + fields + '\n' + rows.map(row => row + '\n').join('');
+const status = (fields = '\\mapname\\mp_toujane\\g_gametype\\tdm\\sv_maxclients\\12\\sv_hostname\\^1Maple') =>
+  'statusResponse\n' + fields + '\n0 0 "somebody"\n';
+const latin1 = text => Uint8Array.from(text, c => c.charCodeAt(0));
 const settle = async () => { for (let i=0; i<20; ++i) await Promise.resolve(); };
 
 function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, origin = 'https://game.example/cod2.html',
                   rotation = true, opening, notice} = {}) {
   t.mock.timers.enable({apis:['setTimeout']});
-  const lines = [], closed = [], states = [], rooms = [];
+  const lines = [], kicks = [], closed = [], states = [], rooms = [];
   let asked = 0;
-  let fields, roster = ['5 0 "^2Host"', '10 48 "Blue"'];
+  let fields, answering = true, roster = ['0 0 1 5 0 ^2Host', '1 71 0 10 48 Blue'];
   const transport = {
     hostRoom: async options => {
       rooms.push({...options});
@@ -21,7 +22,7 @@ function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, 
       return {address:'198.51.100.1:28961', listed:options.listed};
     },
     close: code => closed.push(code), probeRoom() {},
-    askServer: async () => { ++asked; return roster && status(roster, fields); },
+    askServer: async () => { ++asked; return answering ? status(fields) : null; },
   };
   const requests = [];
   const Host = runInNewContext(source + '\nCoD2GameHost', {
@@ -32,9 +33,10 @@ function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, 
     },
   });
   const control = new Host({transport, edition, notice, link:address => 'https://game.example/index.html#join=' + address,
-    command:line => { lines.push(line); Promise.resolve().then(() => control.rotationKnown(rotation)); },
+    command:line => { lines.push(line); Promise.resolve().then(() => { if (roster) control.reported(rotation, latin1(roster.map(row => row + '\n').join(''))); }); },
+    kickPlayer:(...player) => kicks.push(player),
     changed:state => states.push(state)});
-  return {control, transport, lines, closed, asked:() => asked, password:() => { fields = '\\sv_maxclients\\12\\pswrd\\1'; }, states, rooms, requests, Host, players:rows => { roster = rows; },
+  return {control, transport, lines, kicks, answer:value => { answering = value; }, closed, asked:() => asked, password:() => { fields = '\\sv_maxclients\\12\\pswrd\\1'; }, states, rooms, requests, Host, players:rows => { roster = rows; },
     tick: async ms => { t.mock.timers.tick(ms); await settle(); }};
 }
 
@@ -85,43 +87,75 @@ test('hosting is offered only where the site can do it', async t => {
   assert.deepEqual([rooms.length, control.state.phase], [0, 'closed']);
 });
 
-test('the player list follows the game and marks who can be kicked', async t => {
-  const {control, players, tick, asked} = host(t);
-  players(['5 0 "^2Host"', '10 48 "^3Blue"', '1 50 "Same"', '1 51 "^1same"', '0 9 "a;b"', '0 9 "all"', '0 999 "J\u00f6rg"', '-2 30 " x"', 'broken']);
+test('the player list follows the game, with its own places', async t => {
+  const {control, players, tick, asked, answer} = host(t);
+  players(['0 0 1 5 0 ^2Host', '2 -71 0 -10 48 ^3Blue', '5 9 0 0 999 J\u00f6rg', '7 8 0 1 2 ', 'broken', '3 1 2 0 0 x']);
   await control.serverRunning(true);
   await control.open(false);
   await settle();
   const {status} = control.state;
   assert.deepEqual([status.name, status.map, status.mode, status.limit], ['Maple', 'mp_toujane', 'tdm', 12]);
-  assert.deepEqual(Array.from(status.players, player => [player.name, player.host, player.canKick]), [
-    ['Host', true, false], ['Blue', false, true], ['Same', false, false], ['same', false, false],
-    ['a;b', false, false], ['all', false, false], ['J\u00f6rg', false, false], [' x', false, false]]);
-  players(['5 0 "^2Host"']);
+  const shown = () => Array.from(control.state.players, ({id, session, name, host, score, ping}) => [id, session, name, host, score, ping]);
+  assert.deepEqual(shown(), [[0, 0, 'Host', true, 5, 0], [2, -71, 'Blue', false, -10, 48], [5, 9, 'J\u00f6rg', false, 0, 999],
+    [7, 8, 'Player 8', false, 1, 2]]);
+  players(['0 0 1 5 0 ^2Host']);
   await tick(3000);
-  assert.equal(control.state.status.players.length, 1);
+  assert.equal(shown().length, 1);
   // A map that is loading does not answer. The last list stays.
   players(null);
+  answer(false);
   await tick(3000);
-  assert.equal(control.state.status.players.length, 1);
+  assert.deepEqual([shown().length, control.state.status.limit], [1, 12]);
   // Once before it was opened, then every three seconds.
   assert.equal(asked(), 4);
 });
 
-test('Next Map and Kick are lines for the game itself, whatever the admin password is', async t => {
-  const {control, lines} = host(t);
+test('every player but the host can be kicked, whatever the name', async t => {
+  const {control, players, tick, kicks, lines} = host(t);
+  const names = ['a;b', 'say "hi"', 'J\u00f6rg', 'all', 'Same', '^1same', '//', '', ' ', 'x\\y', '3', 'Host'];
+  players(['0 0 1 5 0 Host', ...names.map((name, i) => `${i + 2} ${100 + i} 0 0 40 ${name}`)]);
+  await control.serverRunning(true);
+  await control.open(false);
+  await settle();
+  assert.equal(control.state.players.length, names.length + 1);
+  for (const {id, session} of control.state.players) control.kick(id, session);
+  assert.deepEqual(kicks, names.map((_, i) => [i + 2, 100 + i]));
+  assert(lines.every(line => line === ''), 'no name ever reaches the console');
+  // The player left between the list and the click, or somebody else has the place.
+  kicks.length = 0;
+  const [, left, replaced] = control.state.players;
+  players(['0 0 1 5 0 Host', `${replaced.id} 999 0 0 40 New`]);
+  await tick(3000);
+  control.kick(left.id, left.session);
+  control.kick(replaced.id, replaced.session);
+  assert.deepEqual(kicks, []);
+  control.kick(replaced.id, 999);
+  assert.deepEqual(kicks, [[replaced.id, 999]]);
+});
+
+test('the game itself compares the place and the connection before it kicks', () => {
+  const engine = readFileSync(new URL('../../src/web/host_main_loop.c', import.meta.url), 'utf8');
+  const kick = engine.slice(engine.indexOf('static void Web_Kick('), engine.indexOf('static void Web_OnGameThread('));
+  const check = kick.indexOf('cl->challenge != kick.challenge'), run = kick.indexOf('tempBanClient %i');
+  assert(check > 0 && run > check);
+  assert.match(kick, /cl->state <= 1 \|\|/);
+  assert.match(kick, /NA_LOOPBACK\) return;/);
+  const table = readFileSync(new URL('../../src/PC/server_mp/sv_ccmds_mp.c', import.meta.url), 'utf8');
+  assert.match(table, /"tempBanClient", \(void \(\*\)\(void\)\)SV_TempBanNum_f/);
+});
+
+test('Next Map is a line for the game itself, whatever the admin password is', async t => {
+  const {control, lines, kicks} = host(t);
   await control.serverRunning(true);
   await control.open(false);
   await settle();
   control.nextMap();
-  control.kick(1);
-  control.kick(0);
-  control.kick(7);
-  assert.deepEqual(lines, ['', 'map_rotate', 'kick "Blue"']);
+  assert.deepEqual(lines, ['', 'map_rotate']);
   assert.doesNotMatch(source, /rcon/);
   control.stop();
   control.nextMap();
-  control.kick(1);
-  assert.equal(lines.length, 3);
+  control.kick(1, 71);
+  assert.deepEqual([lines.length, kicks.length], [2, 0]);
 });
 
 test('a password reaches the game before anybody can join, and only as one word', async t => {
@@ -179,7 +213,7 @@ test('a server with one map has no next map', async t => {
   assert.equal(control.state.rotation, false);
   control.nextMap();
   await tick(5000);
-  assert.deepEqual(lines, ['']);
+  assert(lines.length && lines.every(line => line === ''));
 });
 
 test('each way a match closes says so, and the game goes on', async t => {
@@ -303,10 +337,10 @@ test('the panel passes on what the player chose, and a launcher without one chan
   load();
   assert.deepEqual(updates.map(state => state.phase), ['closed']);
   actions().open(false, 'word');
-  actions().kick(2);
+  actions().kick(2, -9);
   actions().nextMap();
   actions().stop();
-  assert.deepEqual(calls, [['open', false, 'word'], ['kick', 2], ['nextMap'], ['stop']]);
+  assert.deepEqual(calls, [['open', false, 'word'], ['kick', 2, -9], ['nextMap'], ['stop']]);
   view.remove();
   view.show();
   assert.deepEqual(calls.at(-1), ['serverRunning', false]);
@@ -369,7 +403,7 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
   const place = new URL(origin);
   place.replace = url => left.push(url);
   const context = {URL, gameLaunch:home && {home, scope:'app:', reloaded}, hostedHostRelay:relay, location:place,
-    Module:{_cod2_web_command() {}, ccall:(name, _type, _types, args) => lines.push([name, ...args]),
+    Module:{_cod2_web_command() {}, _cod2_web_kick:(...player) => lines.push(['kick', ...player]), ccall:(name, _type, _types, args) => lines.push([name, ...args]),
       ...(cod2x ? {_cod2_set_local_identity() {}} : {})}, transport:{}, canvas:{focus() {}},
     sessionStorage:{getItem:key => notes.get(key) ?? null, setItem:(key, value) => notes.set(key, value), removeItem:key => notes.delete(key)},
     enableBackgroundHost() {}, connectionState:8, gameWantsMouse:false, acceptsGameInput:() => true, leavingPage:false, leavingFor:undefined,
@@ -385,7 +419,8 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
 test('the game page hands its server lines to the game and links to the address', async () => {
   const first = gamePage(), second = gamePage({cod2x:true});
   first.made[0].command('map_rotate');
-  assert.deepEqual(first.lines, [['cod2_web_command', 'map_rotate']]);
+  first.made[0].kickPlayer(3, -71);
+  assert.deepEqual(first.lines, [['cod2_web_command', 'map_rotate'], ['kick', 3, -71]]);
   assert.deepEqual([first.made[0].edition, second.made[0].edition], ['stock', 'cod2x']);
   assert.equal(first.made[0].link('198.51.100.1:28961'), 'https://game.example/index.html#join=198.51.100.1:28961');
   await first.start.localServerState(true);

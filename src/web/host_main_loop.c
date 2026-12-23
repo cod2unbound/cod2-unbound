@@ -489,39 +489,99 @@ void Host_StartupError(const char *text)
     MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, text);
 }
 
+/* What only the game knows about the server in this tab: whether it has a
+ * rotation, and its players with their numbers. The status reply has no
+ * numbers, and a name is no way to point at somebody. One line for each:
+ * number, challenge, host, score, ping, name. The challenge is the connection's
+ * own, so a number that somebody else took over can be told apart. */
+static void Web_ReportServer(void)
+{
+    extern const char *Dvar_GetString(const char *dvarName);
+    extern int G_GetClientScore(int clientNum);
+    extern qboolean gameInitialized;
+    extern const dvar_t *com_sv_running, *sv_maxclients;
+    extern serverStatic_t svs;
+    char list[64 * 96];
+    int length = 0;
+    if (!com_sv_running || !com_sv_running->current.enabled) return;
+    for (int i = 0; i < sv_maxclients->current.integer && length < (int)sizeof(list) - 96; ++i) {
+        const client_t *cl = &svs.clients[i];
+        if (cl->state <= 1) continue;
+        length += snprintf(list + length, 64, "%i %i %i %i %i ", i, cl->challenge,
+                           cl->netchan.remoteAddress.type == NA_LOOPBACK,
+                           gameInitialized ? G_GetClientScore(i) : 0, cl->ping);
+        for (const char *c = cl->name; *c && c < cl->name + sizeof(cl->name); ++c)
+            list[length++] = (unsigned char)*c < ' ' ? ' ' : *c;
+        list[length++] = '\n';
+    }
+    const char *rotation = Dvar_GetString("sv_mapRotation");
+    MAIN_THREAD_EM_ASM({ Module['serverReport']?.(!!$0, HEAPU8.slice($1, $1 + $2)); },
+                       rotation && *rotation, list, length);
+}
+
 /* One console line from this page, for the server in this tab or to leave the
  * game. It waits for the next frame like a typed line, and needs no admin
- * password, which stays the host's own. The answer says whether the server has
- * a rotation. An empty line only asks. */
+ * password, which stays the host's own. An empty line only asks for the report. */
 static void Web_Command(void *request)
 {
     extern void Cbuf_AddText(const char *text);
-    extern const char *Dvar_GetString(const char *dvarName);
-    extern const dvar_t *com_sv_running;
     char *line = request;
     if (*line) {
         Cbuf_AddText(line);
         Cbuf_AddText("\n");
     }
     free(line);
-    if (com_sv_running && com_sv_running->current.enabled) {
-        const char *rotation = Dvar_GetString("sv_mapRotation");
-        MAIN_THREAD_EM_ASM({ Module['serverRotation']?.(!!$0); }, rotation && *rotation);
+    Web_ReportServer();
+}
+
+typedef struct {
+    int number, challenge;
+} WebKick;
+
+/* Kick by number, and only the player the host saw there. A player who leaves
+ * keeps the place as a zombie for a while, so it cannot change hands before
+ * the line runs in the next frame. tempBanClient is the numbered form of the
+ * game's own kick: a drop, and a short time in which the player stays out. */
+static void Web_Kick(void *request)
+{
+    extern void Cbuf_AddText(const char *text);
+    extern const dvar_t *com_sv_running, *sv_maxclients;
+    extern serverStatic_t svs;
+    WebKick kick = *(WebKick *)request;
+    free(request);
+    if (!com_sv_running || !com_sv_running->current.enabled ||
+        kick.number < 0 || kick.number >= sv_maxclients->current.integer) return;
+    const client_t *cl = &svs.clients[kick.number];
+    if (cl->state <= 1 || cl->challenge != kick.challenge ||
+        cl->netchan.remoteAddress.type == NA_LOOPBACK) return;
+    char line[32];
+    snprintf(line, sizeof(line), "tempBanClient %i\n", kick.number);
+    Cbuf_AddText(line);
+}
+
+static void Web_OnGameThread(void (*work)(void *), void *request)
+{
+#ifdef __EMSCRIPTEN_PTHREADS__
+    if (webFrameQueue) {
+        if (!emscripten_proxy_async(webFrameQueue, webFrameThread, work, request)) free(request);
+        return;
     }
+#endif
+    work(request);
+}
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_kick(int number, int challenge)
+{
+    WebKick *kick = atomic_load(&webFramesRunning) ? malloc(sizeof(*kick)) : NULL;
+    if (!kick) return;
+    *kick = (WebKick){number, challenge};
+    Web_OnGameThread(Web_Kick, kick);
 }
 
 EMSCRIPTEN_KEEPALIVE void cod2_web_command(const char *text)
 {
-    if (!atomic_load(&webFramesRunning)) return;
-    char *line = strdup(text);
-    if (!line) return;
-#ifdef __EMSCRIPTEN_PTHREADS__
-    if (webFrameQueue) {
-        if (!emscripten_proxy_async(webFrameQueue, webFrameThread, Web_Command, line)) free(line);
-        return;
-    }
-#endif
-    Web_Command(line);
+    char *line = atomic_load(&webFramesRunning) ? strdup(text) : NULL;
+    if (line) Web_OnGameThread(Web_Command, line);
 }
 
 static void Web_QuitAfterGraphicsLoss(void *unused)

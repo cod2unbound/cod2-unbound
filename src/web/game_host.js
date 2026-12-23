@@ -8,9 +8,10 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   static editions = ['stock'];
   static poll = 3000;
 
-  constructor({transport, command, link, changed, edition = 'stock', notice = ''}) {
+  constructor({transport, command, kickPlayer, link, changed, edition = 'stock', notice = ''}) {
     this.transport = transport;
     this.command = command;
+    this.kickPlayer = kickPlayer;
     this.link = link;
     this.changed = changed;
     this.edition = edition;
@@ -60,7 +61,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   }
 
   empty() {
-    return {address:'', link:'', listed:false, locked:false, status:null, rotation:false, rotating:false, problem:'', notice:''};
+    return {address:'', link:'', listed:false, locked:false, status:null, players:[], rotation:false, rotating:false, problem:'', notice:''};
   }
 
   // An empty password leaves the server as it is.
@@ -76,7 +77,6 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
       this.set({phase:'open', address:match.address, link:this.link(match.address), listed:match.listed,
         // A list the server's operator turned off a moment ago is no reason to refuse players.
         notice:this.state.listed && !match.listed ? 'unlisted' : ''});
-      this.command('');
       this.refresh(run);
     } catch {
       if (run !== this.run) return;
@@ -102,6 +102,8 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   }
 
   async refresh(run) {
+    // The game answers with its report.
+    this.command('');
     const text = await this.transport.askServer();
     if (run !== this.run) return;
     const status = CoD2GameHost.parseStatus(text);
@@ -110,9 +112,9 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     this.timer = setTimeout(() => this.refresh(run), CoD2GameHost.poll);
   }
 
-  // The game's answer to each line it was given.
-  rotationKnown(rotation) {
-    if (this.state.phase === 'open' && rotation !== this.state.rotation) this.set({rotation});
+  // The game's report: whether there is a rotation, and who is in which place.
+  reported(rotation, roster) {
+    if (this.state.phase === 'open') this.set({rotation, players:CoD2GameHost.parseRoster(roster)});
   }
 
   // The player has read the last notice.
@@ -129,40 +131,35 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     setTimeout(() => { if (run === this.run) this.set({rotating:false}); }, 5000);
   }
 
-  kick(id) {
-    const player = this.state.status?.players.find(player => player.id === id);
-    if (this.state.phase !== 'open' || !player?.canKick) return;
-    this.command('kick "' + player.name + '"');
+  // By place and connection, never by name: anybody can pick a name that is
+  // no use on a console line, or somebody else's. The game compares both once
+  // more, because the place can have changed hands since the last report.
+  kick(id, session) {
+    const player = this.state.players.find(player => player.id === id && player.session === session);
+    if (this.state.phase === 'open' && player && !player.host) this.kickPlayer(id, session);
   }
 
   static plain(text) {
     return text.replace(/\^[0-9]/g, '').replace(/[\x00-\x1f\x7f]/g, '');
   }
 
-  // A line of \key\value pairs, then one `score ping "name"` line per player.
+  // One line for each player: number, challenge, host, score, ping, name. Names
+  // are single bytes, as the game draws them.
+  static parseRoster(bytes) {
+    return [...String.fromCharCode(...bytes).matchAll(/^(\d+) (-?\d+) ([01]) (-?\d+) (-?\d+) (.*)$/gm)].map(
+      ([, id, session, host, score, ping, name]) => ({id:+id, session:+session, host:host === '1',
+        name:CoD2GameHost.plain(name).trim() || 'Player ' + (+id + 1), score:+score, ping:+ping}));
+  }
+
+  // A line of \key\value pairs. The players come with the game's report.
   static parseStatus(text) {
     const lines = (text || '').split('\n');
     if (lines.length < 2 || !lines[0].endsWith('statusResponse')) return null;
     const pairs = lines[1].split('\\'), fields = new Map();
     for (let i=1; i+1<pairs.length; i+=2) fields.set(pairs[i].toLowerCase(), pairs[i+1]);
-    const players = [];
-    lines.slice(2).forEach((line, id) => {
-      const row = /^(-?\d+) +(-?\d+) +"(.*)"$/.exec(line);
-      if (row) players.push({id, name:CoD2GameHost.plain(row[3]), score:+row[1], ping:+row[2]});
-    });
-    // The engine takes a name, so it has to be one that names a single player.
-    // The first place is the player who runs the server in this tab.
-    const same = name => players.filter(other => other.name.toLowerCase() === name.toLowerCase()).length === 1;
-    for (const [index, player] of players.entries()) {
-      player.host = index === 0;
-      // "all" is the engine's word for everybody.
-      player.canKick = index > 0 && player.name.length <= 32 && player.name === player.name.trim() &&
-        player.name.toLowerCase() !== 'all' &&
-        /^(?!.*\/\/)[ !#-:<-~]+$/.test(player.name) && same(player.name);
-    }
     return {name:CoD2GameHost.plain(fields.get('sv_hostname') || ''), map:fields.get('mapname') || '',
       mode:fields.get('g_gametype') || '', limit:Number.parseInt(fields.get('sv_maxclients'), 10) || 0,
-      locked:fields.get('pswrd') === '1', players};
+      locked:fields.get('pswrd') === '1'};
   }
 };
 
@@ -225,7 +222,7 @@ globalThis.CoD2HostPanel ??= class CoD2HostPanel {
       if (!this.page) return this.remove();
       this.page.connect({
         open:(listed, password) => this.control.open(listed, password), stop:() => this.control.stop(),
-        nextMap:() => this.control.nextMap(), kick:id => this.control.kick(id),
+        nextMap:() => this.control.nextMap(), kick:(id, session) => this.control.kick(id, session),
         dismiss:() => {
           this.ended = null;
           this.control.dismiss();
