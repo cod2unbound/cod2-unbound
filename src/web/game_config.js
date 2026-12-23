@@ -1,6 +1,11 @@
 /* Import data from a player-selected multiplayer config. Rebuild accepted
  * settings and bindings from known names. Never execute or store the file. */
 const GameConfig = (() => {
+  // What a new profile starts with here: the picture at the size of the page, and full textures. The game's first run
+  // and the launcher's New Loadout both take it from this list.
+  const firstRun = Object.freeze({r_fullscreen:'0', r_mode:'Native', r_picmip_manual:'1',
+                                  r_picmip:'0', r_picmip_bump:'0', r_picmip_spec:'0'});
+
   const variables = new Map();
   function register(kind, names) {
     for (const name of names.trim().split(/\s+/)) variables.set(name.toLowerCase(), {kind, name});
@@ -189,5 +194,5 @@ const GameConfig = (() => {
       ' This file replaces all your key bindings.' : ' Your other key bindings stay.');
   }
 
-  return {parse, pending, read, summary};
+  return {firstRun, parse, pending, read, summary};
 })();
