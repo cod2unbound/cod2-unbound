@@ -2009,6 +2009,14 @@ static void RB_SetViewportCmd(GfxRenderCommandExecState *execState)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
 
+#if defined(COD2_X64)
+    /* RB_UpdateViewportConstants marks the state as 3D. After a flat picture (glow, the sun's
+     * glare) the flat matrices would stay behind that mark, and head icons and objective
+     * markers would be drawn with them, off the screen. The client sends this command before
+     * them whenever its view is smaller than the display (cg_viewsize). */
+    if (backEnd.projection2D && backEnd.viewParms)
+        RB_Set3D();
+#endif
     backEnd.sceneViewport = cmd->viewport;
     backEnd.viewportIsDirty = 1;
     RB_UpdateViewportConstants();
