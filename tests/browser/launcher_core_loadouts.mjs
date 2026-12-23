@@ -182,8 +182,9 @@ const names = await core('profile-names');
     }, expected, JSON.stringify(raw));
   });
   cases('extras', 'loadouts', row => assert.equal(names.profileIdentifier(row.input, existing), row.id), row => row.input);
-  leaveOut('extras', ['addresses', 'artwork', 'cod2x', 'contrast', 'duration', 'input', 'library', 'preferences', 'session'],
-    'server list, pictures, mouse setup and start of the desktop launchers: not part of these rules');
+  leaveOut('extras', ['addresses'], 'run by launcher_core_address.mjs');
+  leaveOut('extras', ['artwork', 'cod2x', 'contrast', 'duration', 'input', 'library', 'preferences', 'session'],
+    'saved servers, pictures, mouse setup and start of the desktop launchers: not part of these rules');
 
   check('an advanced bind is shown before it is saved, and settings are listed', async () => {
     const {newChainDraft} = await core('chain-draft');
