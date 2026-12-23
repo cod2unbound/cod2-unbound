@@ -266,7 +266,8 @@ const GameLaunch = (() => {
       if (sessionStorage.getItem(ticket) !== request)
         throw Error('The launch request changed. Start again from the launcher.');
       sessionStorage.removeItem(ticket);
-      history.replaceState({cod2Launcher:data.edition || '', cod2Invite:data.invite}, '', page('cod2.html').href);
+      history.replaceState({cod2Launcher:data.edition || '', ...(data.invite ? {cod2Invite:data.invite} : {})},
+        '', page('cod2.html').href);
       recentScope = homeScope;
       // A server link can start a game before the first visit to Home.
       try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }

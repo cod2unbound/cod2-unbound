@@ -879,3 +879,121 @@ test('a late launch cannot clear a newer selection in the same tab', () => {
   next.commit();
   assert.equal(page().prepare(),null);
 });
+
+const inviteCode = '0123456789abcdef'.repeat(2);
+const plainHome = 'https://test.invalid/original/index.html';
+function invitedTab(edition = '') {
+  const opened = tab();
+  const {page, location, history} = opened;
+  history.replaceState = (state, _, url) => { history.state = state; location.href = url; };
+  location.href = plainHome;
+  page().launch(null, {name:'Blue'}, edition, undefined, inviteCode);
+  return opened;
+}
+
+test('an invitation link carries one code, and only its own form is accepted', () => {
+  const {page, location} = tab();
+  const link = page().inviteLink(inviteCode, home);
+  assert.equal(link, plainHome + '#invite=' + inviteCode);
+  assert.equal(page().friendInvitation(new URL(link).hash), inviteCode);
+  assert.equal(page().invitation(new URL(link).hash), null);
+  assert.equal(page().friendInvitation('#join=192.0.2.1:28960'), null);
+  for (const hash of ['#invite=', '#invite=' + inviteCode.slice(1), '#invite=' + inviteCode.toUpperCase(),
+                      '#invite=' + inviteCode + '%0A', '#invite=' + inviteCode + '&name=x',
+                      '#invite=' + inviteCode + '&invite=' + inviteCode, '#join=192.0.2.1:1&invite=' + inviteCode])
+    assert.throws(() => page().friendInvitation(hash), /isn’t complete/);
+  for (const target of ['http://test.invalid/original/index.html', 'https://other.invalid/index.html',
+                        'https://a:b@test.invalid/original/index.html', 'https://test.invalid/original/cod2.html'])
+    assert.throws(() => page().inviteLink(inviteCode, target));
+  for (const code of ['', 'x'.repeat(32), undefined, [inviteCode]])
+    assert.throws(() => page().inviteLink(code, home));
+  location.protocol = 'http:';
+  assert.throws(() => page().friendInvitation('#invite=' + inviteCode));
+  assert.throws(() => page().launch(null, {}, '', undefined, inviteCode));
+});
+
+test('an invited start keeps the code out of the address and the game arguments', () => {
+  const {page, location} = invitedTab();
+  assert(!location.href.includes(inviteCode));
+  const game = page();
+  const start = game.prepare();
+  assert.equal(start.invite, inviteCode);
+  assert.equal(start.address, null);
+  assert.equal(start.relay, null);
+  assert.deepEqual([...start.args], ['+set','name','"Blue"']);
+  start.commit();
+  assert(!location.href.includes(inviteCode));
+  assert.throws(() => page().launch('192.0.2.1:28960', {}, '', undefined, inviteCode));
+  assert.throws(() => page().launch(null, {}, '', undefined, inviteCode + '+quit'));
+});
+
+test('an invited start with a changed ticket joins nothing', () => {
+  for (const change of [{address:'192.0.2.1:28960'}, {relay:'https://test.invalid:8443/route'}, {invite:'x'}, {invite:null}]) {
+    const {page, sessionStorage} = invitedTab();
+    const ticket = page().scope + 'pending';
+    sessionStorage.setItem(ticket, JSON.stringify({...JSON.parse(sessionStorage.getItem(ticket)), ...change}));
+    assert.equal(page().prepare(), null);
+  }
+});
+
+function checkInviteReload(edition) {
+  const {page, location, history} = invitedTab(edition);
+  page().prepare().commit();
+  assert.deepEqual({...history.state}, {cod2Launcher:edition, cod2Invite:inviteCode});
+  const game = location.href;
+  assert.equal(page().reopenInvite(), true);
+  assert.equal(location.href, plainHome + '#invite=' + inviteCode);
+  const launcher = page();
+  assert.equal(launcher.takeInviteNote(), 'left');
+  assert.equal(launcher.takeInviteNote(), '');
+  // A saved state that names no code is an ordinary reload.
+  location.href = game;
+  history.state = {cod2Launcher:edition, cod2Invite:'../elsewhere'};
+  assert.equal(page().reopenInvite(), false);
+  assert.equal(page().prepare().home, plainHome);
+}
+
+test('reloading an invited match shows the invitation again and never joins by itself', () => {
+  checkInviteReload('');
+});
+
+test('a finished match forgets its invitation, and one that never opened goes back with the reason', () => {
+  const played = invitedTab();
+  const start = played.page().prepare();
+  start.commit();
+  start.forgetInvite();
+  assert.deepEqual({...played.history.state}, {cod2Launcher:''});
+  assert.equal(played.page().reopenInvite(), false);
+  assert.deepEqual([...played.page().prepare().args], []);
+
+  const refused = invitedTab();
+  const ticket = refused.page().scope + 'pending';
+  refused.page().prepare().returnToInvite('full');
+  assert.equal(refused.sessionStorage.getItem(ticket), null);
+  assert.equal(refused.location.href, plainHome + '#invite=' + inviteCode);
+  assert.equal(refused.page().takeInviteNote(), 'full');
+  refused.page().noteInvite('<b>anything else</b>');
+  assert.equal(refused.page().takeInviteNote(), '');
+});
+
+test('the starting card finds only the invitation of its own start, and Cancel drops it', () => {
+  const {page, location, sessionStorage} = invitedTab();
+  const game = location.href, ticket = page().scope + 'pending';
+  location.href = plainHome + '?start';
+  const card = page();
+  assert.equal(card.startInvite(game), inviteCode);
+  assert.equal(card.startInvite(game.replace(/launch=.*/, 'launch=other')), null);
+  assert.equal(card.startInvite(game.replace('test.invalid', 'other.invalid')), null);
+  assert.equal(card.cancelStart(game), plainHome);
+  assert.equal(sessionStorage.getItem(ticket), null);
+  assert.equal(card.startInvite(game), null);
+  location.href = plainHome;
+  page().launch(null, {});
+  assert.equal(page().prepare().invite, undefined);
+});
+
+// export-begin: app
+test('an invitation comes back to the paired launcher in either edition', () => {
+  for (const edition of ['stock','cod2x']) checkInviteReload(edition);
+});
+// export-end
