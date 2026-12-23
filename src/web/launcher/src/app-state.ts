@@ -5,6 +5,7 @@ import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
 import type { WatchedRecording } from "@/lib/env"
 import { GameTab } from "@/lib/game-tab.ts"
 import type { PaneName } from "@/lib/jump.ts"
+import { JoinChoices, settleJoin } from "@/lib/join-choice.ts"
 import { lastMatch, matchSummaries, type LastMatch } from "@/lib/last-match.ts"
 import { loadoutChoices, type LoadoutChoice } from "@/lib/loadouts.ts"
 import { NewsFeed } from "@/lib/news.ts"
@@ -63,6 +64,7 @@ export function createLauncher() {
   const settings = new LauncherSettings()
   const page = new PageState()
   const setup = new Setup({ paired, settings })
+  const choices = new JoinChoices()
   const servers = new ServerBrowser({
     paired,
     extended,
@@ -70,7 +72,10 @@ export function createLauncher() {
     autoRefresh: () => settings.page.autoRefresh,
     setupOpen: () => setup.state.open,
     launch: (address, options, folder, relay, password, recording) =>
-      GameLaunch.launch(address, options, folder, relay, password, recording),
+      choices.launch(address, options, folder, relay, password, recording, reason => {
+        servers.notify(reason)
+        look()
+      }),
   })
   const news = new NewsFeed()
   const gameTab = new GameTab()
@@ -109,10 +114,18 @@ export function createLauncher() {
   /* What another tab, the game or the browser itself may have changed since the page last looked. */
   const look = async () => {
     gameTab.look()
+    // The game may have played with another loadout on one server. Before anything reads which one is in use, that ends.
+    if (!choices.starting) await settleJoin().catch(() => undefined)
     lookAtMatches()
     attention().then(found => page.set({ attention: found }), () => page.set({ attention: null }))
     await showLoadouts()
   }
+  let playing = false
+  gameTab.subscribe(() => {
+    const over = playing && !gameTab.state.running
+    playing = gameTab.state.running
+    if (over) look()
+  })
   const loadoutUsed = async (id: string) => {
     const failure = await import("@/components/configs").then(({ chooseLoadout }) => chooseLoadout(id), () => "Couldn’t choose this loadout. Load the page again, then try once more.")
     await showLoadouts()
@@ -159,6 +172,7 @@ export function createLauncher() {
     news,
     gameTab,
     playerKey,
+    choices,
     useLoadout: loadoutUsed,
     /** Goes to a page now, without waiting for the browser to say that the address changed. */
     goTo(place: string) {

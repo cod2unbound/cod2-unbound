@@ -53,6 +53,7 @@ const typingPause = 600;
 export class ServerBrowser {
   readonly env;
   readonly paired;
+  readonly extended;
   readonly preferences;
   readonly autoRefresh;
   readonly setupOpen;
@@ -82,6 +83,7 @@ export class ServerBrowser {
   constructor({paired, extended, preferences, autoRefresh, setupOpen, launch}: BrowserOptions, env = pageEnv) {
     this.env = env;
     this.paired = paired;
+    this.extended = extended;
     this.preferences = preferences;
     this.autoRefresh = autoRefresh;
     this.setupOpen = setupOpen;
@@ -247,6 +249,8 @@ export class ServerBrowser {
           ['Access', requirements(server) || (server.pending ? '–' : 'Open')], ['Ping, relay included', server.ping + ' ms'],
         ],
         files: customFiles(server),
+        claims: server.claims,
+        extended: this.paired ? prefs.preferExtended || server.extended === true : this.extended,
         rosterCount: rosterCount(server),
         roster: server.roster || [],
         rosterNote: server.roster?.length ? '' : server.pending ? 'Waiting for roster…' :

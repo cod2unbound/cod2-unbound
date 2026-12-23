@@ -20,9 +20,9 @@ interface ActiveConfig {
   file: File
 }
 
-async function withPlayerHome<T>(env: ProfileEnvironment, action: () => Promise<T>, mode: LockMode = "exclusive"): Promise<T> {
+async function withPlayerHome<T>(env: ProfileEnvironment, action: () => Promise<T>): Promise<T> {
   if (!env.navigator.locks) throw Error("Profile storage is unavailable in this browser.")
-  return env.navigator.locks.request("cod2-player-home", { ifAvailable: true, mode }, async lock => {
+  return env.navigator.locks.request("cod2-player-home", { ifAvailable: true }, async lock => {
     if (!lock) throw Error("Close the game in the other tab, then try again.")
     return action()
   })
@@ -59,24 +59,6 @@ async function withActiveConfig<T>(
       throw error
     }
   })
-}
-
-// A name on Home can outlive the file. Check what the next launch can
-// actually use, without consuming the import or creating a player profile.
-export async function configReady(
-  settings: LauncherSettings,
-  env: ProfileEnvironment = { navigator, Cod2Fs, GameConfig },
-): Promise<boolean> {
-  try {
-    return await withPlayerHome(env, async () => {
-      if (settings.pending()) return true
-      const { file } = await activeConfig(env)
-      await env.GameConfig.read(file)
-      return true
-    }, "shared")
-  } catch {
-    return false
-  }
 }
 
 export function profileCopy(

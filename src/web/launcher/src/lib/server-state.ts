@@ -17,6 +17,16 @@ export interface ServerReply {
   ping: number
   locked: boolean
   punkbuster: boolean
+  /** What the server says about itself, as it sent it. Only the ready check reads this. */
+  claims?: ServerClaims
+}
+
+export interface ServerClaims {
+  readonly fields: Readonly<Record<string, string>>
+  /** Fields on which its two replies disagree. */
+  readonly conflicts: readonly string[]
+  /** In milliseconds since 1970. */
+  readonly observedAt: number
 }
 
 export type ServerRow = ServerReply
@@ -40,6 +50,9 @@ interface ServerDetails {
   roster: { name: string; displayName?: string; score: string; ping: string }[]
   rosterCount: string
   rosterNote: string
+  claims?: ServerClaims
+  /** Whether a join starts CoD2x. */
+  extended?: boolean
 }
 
 export interface LaunchPreferences {

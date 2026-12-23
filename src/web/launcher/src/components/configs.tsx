@@ -12,6 +12,7 @@ import { DropArea, ImportSheets, useAdd } from "@/components/configs-import"
 import { Jump } from "@/components/configs-jump"
 import { barItem, barPill, pageBar, pageBody, when } from "@/components/configs-parts"
 import { NewLoadoutSheet, RenameLoadoutSheet } from "@/components/configs-sheets"
+import { readyPart } from "@/components/configs-ready"
 import { LevelSwitch, Settings } from "@/components/configs-settings"
 import { SetupPage } from "@/components/configs-setup"
 import { SavedPage, SetupsBar, SetupsPage } from "@/components/configs-setups"
@@ -96,6 +97,9 @@ export async function openConfigs() {
     return <Pages key={changed} tools={tools} dialect={dialect} />
   }
 }
+
+/** The part beside a server that says whether the loadout in use fits it. */
+export const openReady = async () => readyPart(await loadConfigsData())
 
 const pageVersion = (): string => document.body.dataset.version ?? ""
 
