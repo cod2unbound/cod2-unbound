@@ -5,7 +5,9 @@
 
 int Cod2x_WebPlayerIdentity(const char *key, char id[33], int *shortId)
 {
-    static const char label[] = "CoD2 Unbound browser identity 1\n";
+    /* Never change this text after the first release: every player would get another identity, and
+     * every ban made by it would be void. tools/web/game_messages.py has the same. */
+    static const char label[] = "browser player identity 1\n";
     unsigned char digest[32];
     char normal[16];
     size_t used = 0;
