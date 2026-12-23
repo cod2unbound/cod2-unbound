@@ -221,10 +221,12 @@ target_compile_options(cod2 PRIVATE -sUSE_SDL=2 -w ${lto_options} ${COD2_WNO}
 set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
   COMPILE_DEFINITIONS "COD2_GIT_HASH=\"${COD2_GIT_HASH}\"")
 
+# A function that nobody defines ends the link, as on the other platforms (ERROR_ON_UNDEFINED_SYMBOLS is on by
+# default). Otherwise the page starts and stops in the middle of a game, at the first call. There are no exceptions.
 set(WEB_LINK
   ${lto_options} -sUSE_SDL=2 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=256MB -sSTACK_SIZE=5242880
-  -sFORCE_FILESYSTEM=1 "$<$<NOT:$<CONFIG:Release>>:-sASSERTIONS=1>" -sEXIT_RUNTIME=0 -sERROR_ON_UNDEFINED_SYMBOLS=0
+  -sFORCE_FILESYSTEM=1 "$<$<NOT:$<CONFIG:Release>>:-sASSERTIONS=1>" -sEXIT_RUNTIME=0
   -sEXPORTED_RUNTIME_METHODS=callMain,FS,ccall
   --shell-file ${COD2_SRC_DIR}/web/shell.html
   -Wl,--allow-multiple-definition
