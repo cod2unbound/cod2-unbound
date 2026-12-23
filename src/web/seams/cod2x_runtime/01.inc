@@ -4,6 +4,7 @@ int Cod2x_FeaturesDemo(void)
     return cod2x_demo;
 }
 
+#if COD2_HOSTED
 #include "web/cod2x_player_identity.h"
 static const dvar_t *webShortIdentity;
 
@@ -20,3 +21,4 @@ static void Cod2x_WebIdentity(void)
         webShortIdentity = Dvar_RegisterInt("cl_hwid", 0, (int)0x80000000u, 0x7fffffff, 0x12);
     Dvar_SetInt(webShortIdentity, shortId);
 }
+#endif
