@@ -17,6 +17,16 @@ export interface ServerReply {
   ping: number
   locked: boolean
   punkbuster: boolean
+  /** What the server says about itself, as it sent it. Only the ready check reads this. */
+  claims?: ServerClaims
+}
+
+export interface ServerClaims {
+  readonly fields: Readonly<Record<string, string>>
+  /** Fields on which its two replies disagree. */
+  readonly conflicts: readonly string[]
+  /** In milliseconds since 1970. */
+  readonly observedAt: number
 }
 
 export type ServerRow = ServerReply
@@ -40,13 +50,16 @@ interface ServerDetails {
   roster: { name: string; displayName?: string; score: string; ping: string }[]
   rosterCount: string
   rosterNote: string
+  claims?: ServerClaims
+  /** Whether a join starts CoD2x. */
+  extended?: boolean
 }
 
 export interface LaunchPreferences {
   name: string
   display: "" | "window" | "fullscreen"
   renderer: "" | "dx7" | "dx9"
-  /** How much of the display's size the 3D picture is drawn with, in percent: one of GameLaunch.renderScales. */
+  /** How much of the display's size the 3D picture is drawn with, in percent: one of lib/render-scale.ts. */
   renderScale: number
   preferExtended: boolean
   /** One "dvar value" per line, as typed in Settings › Advanced. */

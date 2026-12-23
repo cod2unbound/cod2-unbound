@@ -23,6 +23,7 @@ tests/browser/setups_catalogue.mjs
 tests/browser/launcher_configs*
 tests/browser/launcher_core_*
 tests/browser/launcher_env.mjs
+tests/browser/launcher_game_keys.mjs
 tests/browser/launcher_game_record.mjs
 tests/browser/launcher_home*
 tests/browser/launcher_hosting*

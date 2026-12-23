@@ -5,6 +5,7 @@ import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
 import type { WatchedRecording } from "@/lib/env"
 import { GameTab } from "@/lib/game-tab.ts"
 import type { PaneName } from "@/lib/jump.ts"
+import { JoinChoices, settleJoin } from "@/lib/join-choice.ts"
 import { lastMatch, matchSummaries, type LastMatch } from "@/lib/last-match.ts"
 import { loadoutChoices, type LoadoutChoice } from "@/lib/loadouts.ts"
 import { NewsFeed } from "@/lib/news.ts"
@@ -102,6 +103,7 @@ export function createLauncher() {
     configs: async () => (await loadPart(() => import("@/components/setup-import")))
       .openSetupImport((paired ? settings.preferences.preferExtended : extended) ? "cod2x" : "stock"),
   })
+  const choices = new JoinChoices()
   /** The one question this player still owes an answer, asked over Home once the page is still. */
   const owed = (): Question | null =>
     crashes.service && settings.page.crashReports === "" ? "crash" : usage.service && settings.page.usageData === "" ? "usage" : null
@@ -112,12 +114,17 @@ export function createLauncher() {
     autoRefresh: () => settings.page.autoRefresh,
     setupOpen: () => setup.state.open,
     launch: (address, options, folder, relay, password, recording) => {
-      GameLaunch.launch(address, options, folder, relay, password, recording)
       const how = address === null ? null : jump?.address === address ? jump.how : servers.joinSource(address)
       jump = null
-      recordStart(usage, {
-        extended: paired ? folder === "cod2x" : extended, preferences: options,
-        join: how && { how, extended: servers.list.servers.get(address ?? "")?.extended ?? null },
+      choices.launch(address, options, folder, relay, password, recording, {
+        started: () => recordStart(usage, {
+          extended: paired ? folder === "cod2x" : extended, preferences: options,
+          join: how && { how, extended: servers.list.servers.get(address ?? "")?.extended ?? null },
+        }),
+        failed: reason => {
+          servers.notify(reason)
+          look()
+        },
       })
     },
   })
@@ -172,10 +179,18 @@ export function createLauncher() {
   /* What another tab, the game or the browser itself may have changed since the page last looked. */
   const look = async () => {
     gameTab.look()
+    // The game may have played with another loadout on one server. Before anything reads which one is in use, that ends.
+    if (!choices.starting) await settleJoin().catch(() => undefined)
     lookAtMatches()
     attention().then(found => page.set({ attention: found }), () => page.set({ attention: null }))
     await showLoadouts()
   }
+  let playing = false
+  gameTab.subscribe(() => {
+    const over = playing && !gameTab.state.running
+    playing = gameTab.state.running
+    if (over) look()
+  })
   const loadoutUsed = async (id: string) => {
     const failure = await loadPart(() => import("@/components/configs")).then(({ chooseLoadout }) => chooseLoadout(id), () => "Couldn’t choose this loadout. Load the page again, then try once more.")
     await showLoadouts()
@@ -222,6 +237,7 @@ export function createLauncher() {
     news,
     gameTab,
     playerKey,
+    choices,
     useLoadout: loadoutUsed,
     /** Goes to a page now, without waiting for the browser to say that the address changed. */
     goTo(place: string) {

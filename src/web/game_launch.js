@@ -137,16 +137,18 @@ const GameLaunch = (() => {
     return {name, time};
   }
 
-  function launch(address, options, edition = '', relay, password, recording, hosted) {
+  // `loadout` names the choice that stands for this server only; Cod2Fs.settleConnection keeps it.
+  function launch(address, options, edition = '', relay, password, recording, hosted, loadout) {
     if (address !== null && !endpoint(address)) throw Error('This server address isn’t valid.');
     if (password !== undefined && (address === null || !handed(password))) throw Error('Invalid launch request.');
+    if (loadout !== undefined && (address === null || !handed(loadout))) throw Error('Invalid launch request.');
     if (recordingOf(recording) && address !== null) throw Error('Invalid launch request.');
     if (hosted !== undefined && (address !== null || recording !== undefined || !handed(hosted))) throw Error('Invalid launch request.');
     if (edition !== '' && !editions.has(edition)) throw Error('Invalid game version.');
     const target = page(gamePath(edition));
     const id = crypto.randomUUID();
     const request = JSON.stringify({
-      id, address, edition, password, recording, hosted, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
+      id, address, edition, password, recording, hosted, loadout, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
     });
     try { sessionStorage.setItem(scopeFor(target) + 'pending', request); }
     catch (error) {
@@ -237,6 +239,7 @@ const GameLaunch = (() => {
     }
     if (data.address !== null && !endpoint(data.address)) return null;
     if (data.password !== undefined && (data.address === null || !handed(data.password))) return null;
+    if (data.loadout !== undefined && (data.address === null || !handed(data.loadout))) return null;
     let recording;
     try { recording = recordingOf(data.recording); } catch { return null; }
     if (recording && data.address !== null) return null;
@@ -270,7 +273,7 @@ const GameLaunch = (() => {
       // A server link can start a game before the first visit to Home.
       try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }
     }
-    return {args, home:homeOf(home, recording, data.hosted).href, scope:homeScope, relay, address:data.address, password:data.password, hosted:data.hosted, commit};
+    return {args, home:homeOf(home, recording, data.hosted).href, scope:homeScope, relay, address:data.address, password:data.password, hosted:data.hosted, loadout:data.loadout, commit};
   }
 
   // Older game pages consume the launch in one step.

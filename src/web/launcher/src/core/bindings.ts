@@ -4,6 +4,7 @@ import type { ConfigDialect } from "./config-document.ts"
 import type { ConfigCatalog } from "./config-catalog.ts"
 import { ConfigProfileError, sameVersion } from "./profile.ts"
 import type { ConfigProfileRead, ConfigProfileVersion } from "./profile.ts"
+import { standingKeys } from "./game-keys.ts"
 
 // Which key runs which action, and changes to one key at a time. A key is the game's own
 // number, with capital letters folded into small ones.
@@ -84,6 +85,8 @@ export interface ConfigBindingEntry {
   readonly action: string | null
   /** Whether releasing the key runs commands too. */
   readonly hasReleaseTail: boolean
+  /** The game sets this key by itself, and the player's file leaves it so. */
+  readonly fromGame: boolean
 }
 
 export interface ConfigBindingRow {
@@ -115,11 +118,17 @@ export class ConfigBindings {
   readonly actions: readonly ConfigBindingAction[]
   readonly entries: readonly ConfigBindingEntry[]
   readonly #actions: ReadonlyMap<string, ConfigBindingAction>
+  readonly #gameKeys: ReadonlyMap<number, Uint8Array>
 
-  /** `titles` gives an action another name than the game's own menu does. */
+  /**
+   * `titles` gives an action another name than the game's own menu does. `gameKeys` is what the game sets before it
+   * runs the player's file.
+   */
   constructor(document: ConfigDocument, catalog: ConfigCatalog, dialect: ConfigDialect = document.dialect,
-    titles: ReadonlyMap<string, string> = new Map()) {
+    titles: ReadonlyMap<string, string> = new Map(), gameKeys: ReadonlyMap<number, Uint8Array> = new Map()) {
     this.document = document
+    this.#gameKeys = gameKeys
+    const standing = standingKeys(document, gameKeys)
     this.actions = catalog.data.commands.flatMap(command => {
       const title = titles.get(command.name.toLowerCase()) ?? command.menuLabel
       if (!title || !command.bindable || !command.variants[dialect] || command.name.startsWith("-")) return []
@@ -129,10 +138,10 @@ export class ConfigBindings {
     const entries: ConfigBindingEntry[] = []
     for (let key = 1; key < 256; key++) {
       if (key >= 65 && key <= 90) continue
-      const bytes = document.effectiveBindBytes(keySpelling(key))
+      const bytes = standing.get(key) ?? document.effectiveBindBytes(keySpelling(key))
       if (!bytes || bytes.length === 0) continue
       const text = latin1(bytes)
-      entries.push({ key, bytes, text, action: this.action(text)?.name ?? null, hasReleaseTail: bytes[0] === 43 && bytes.includes(59) })
+      entries.push({ key, bytes, text, action: this.action(text)?.name ?? null, hasReleaseTail: bytes[0] === 43 && bytes.includes(59), fromGame: standing.has(key) })
     }
     this.entries = entries
   }
@@ -176,7 +185,7 @@ export class ConfigBindings {
     if (!previous) throw new ConfigProfileError("conflict")
     const row = previous.action === null ? null : this.row(previous.action)
     if (row) return this.#prepareRow(profile, row, old, key)
-    const document = key === old ? this.document : this.document.removeBind(keySpelling(old)).setBind(keySpelling(key), previous.bytes)
+    const document = key === old ? this.document : this.#clear(old).setBind(keySpelling(key), previous.bytes)
     return this.#edit(profile, null, old, key, key === old ? null : this.entry(key), document)
   }
 
@@ -189,7 +198,7 @@ export class ConfigBindings {
     const existing = this.entry(key)
     const conflict = value && existing && !sameBytes(value, existing.bytes) ? existing : null
     return this.#edit(profile, value && this.action(latin1(value)), key, value ? key : null, conflict,
-      value ? this.document.setBind(name, value) : this.document.removeBind(name))
+      value ? this.document.setBind(name, value) : this.#clear(key))
   }
 
   #prepareRow(profile: ConfigProfileRead, { action, keys }: ConfigBindingRow, old: number | null, key: number | null): ConfigBindingEdit {
@@ -197,10 +206,17 @@ export class ConfigBindings {
     if (key !== null && key !== old && keys.includes(key)) throw new ConfigBindingError("duplicateActionKey")
     let { document } = this
     if (key !== old) {
-      if (old !== null) document = document.removeBind(keySpelling(old))
+      if (old !== null) document = this.#clear(old)
       if (key !== null) document = document.setBind(keySpelling(key), action.name)
     }
     return this.#edit(profile, action, old, key, key === old || key === null ? null : this.entry(key), document)
+  }
+
+  /** Without the player's own line the game's key would be back, so an empty one takes its place. */
+  #clear(key: number): ConfigDocument {
+    const name = keySpelling(key)
+    const without = this.document.removeBind(name)
+    return standingKeys(without, this.#gameKeys).has(key) ? without.setBind(name, "") : without
   }
 
   #edit(profile: ConfigProfileRead, action: ConfigBindingAction | null, oldKey: number | null, key: number | null,
@@ -234,12 +250,11 @@ function checkBindingLocks(edit: ConfigBindingEdit, profile: ConfigProfileRead):
   if (profile.metadata.locks.length === 0) return
   const keys = [edit.oldKey, edit.key].filter(key => key !== null)
   const names = new Set<string>(edit.action ? [edit.action.name.toLowerCase()] : [])
-  for (const key of keys)
-    for (const document of [profile.document, edit.document]) {
-      const bytes = document.effectiveBindBytes(keySpelling(key))
-      const first = bytes && new ConfigDocument(bytes, document.dialect).commands[0]
-      if (first && first.tokens.length > 0) names.add(first.name)
-    }
+  const texts = keys.flatMap(key => [profile.document, edit.document].map(document => document.effectiveBindBytes(keySpelling(key))))
+  for (const bytes of [...texts, edit.conflict?.bytes]) {
+    const first = bytes && new ConfigDocument(bytes, edit.document.dialect).commands[0]
+    if (first && first.tokens.length > 0) names.add(first.name)
+  }
   for (const lock of [...profile.metadata.locks].sort(compareText)) {
     const name = lock.toLowerCase()
     const key = name.startsWith("bind:") ? parseKey(name.slice(5)) : null

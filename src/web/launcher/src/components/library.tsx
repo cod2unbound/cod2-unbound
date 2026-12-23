@@ -24,6 +24,7 @@ import { mapName, modeName } from "@/core/maps"
 import type { RecordingHeader } from "@/core/recording-facts"
 import { weaponNames } from "@/core/recording-page"
 import { cleanName, plainName, recordingPlace } from "@/core/recording-text"
+import { checkupHash } from "@/lib/configs-door"
 import { ProfileFiles } from "@/lib/configs-files"
 import { features } from "@/lib/features.ts"
 import { deleteSummaries } from "@/lib/last-match"
@@ -375,7 +376,7 @@ function Matches({ matches, on, onTurnOn }: { matches: readonly MatchSummary[]; 
   if (history === "empty")
     return (
       <Empty title="No matches yet" className="pbs-32">
-        <p className="t-sub m-0 max-w-105">After each match the game notes how it ran. Play one and it shows up here.</p>
+        <p className="t-sub m-0 max-w-105">After each match the game notes how it ran, so Check-up can advise you. Play one and it shows up here.</p>
         <FindServer />
       </Empty>
     )
@@ -394,6 +395,7 @@ function Matches({ matches, on, onTurnOn }: { matches: readonly MatchSummary[]; 
         <span className="flex-1">Match</span>
         <span className="w-25 text-end">Ping</span>
         <span className="w-32.5 text-end">Connection</span>
+        <span className="w-27.5" />
       </div>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {matches.map((match, index) => {
@@ -416,6 +418,9 @@ function Matches({ matches, on, onTurnOn }: { matches: readonly MatchSummary[]; 
               </span>
               <span className="flex w-32.5 justify-end">
                 <Status tone={connections[connection].tone} icon={connections[connection].icon} circle={false}>{connection}</Status>
+              </span>
+              <span className="flex w-27.5 justify-end">
+                <a className={buttonVariants()} href={checkupHash(match.endedAt)} aria-label={`Check-up for ${place}, ${when}`}>Check-up</a>
               </span>
             </li>
           )

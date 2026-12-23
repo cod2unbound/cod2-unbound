@@ -203,14 +203,14 @@ test('the lists are asked for once, and again after a failure', async () => {
   const data = await loadConfigsData({fetch});
   assert.equal(await loadConfigsData({fetch}), data);
   assert.equal(data.catalog.setting('SENSITIVITY').title, 'Mouse speed');
-  assert.deepEqual(asked, ['ConfigCatalog.json', 'ConfigRulesets.json', 'ConfigCatalog.json', 'ConfigRulesets.json']);
+  assert.deepEqual(asked, ['ConfigCatalog.json', 'ConfigRulesets.json', 'ConfigOptimizer.json', 'ConfigCatalog.json', 'ConfigRulesets.json', 'ConfigOptimizer.json']);
 });
 
 test('an address names a place in Configs and nothing else', () => {
   assert.equal(door.isConfigsHash('#configs'), true);
   assert.equal(door.isConfigsHash('#configsx'), false);
-  assert.deepEqual(route.configsRoute('#configs/loadout'), {place: 'loadout', id: null, tab: 'settings'});
-  assert.deepEqual(route.configsRoute(route.loadoutHash('Scrim_nights', 'history')), {place: 'loadout', id: 'Scrim_nights', tab: 'history'});
-  assert.deepEqual(route.configsRoute('#configs/loadout/..%2f/binds'), {place: 'loadout', id: null, tab: 'binds'});
+  assert.deepEqual(route.configsRoute('#configs/loadout'), {place: 'loadout', id: null, tab: 'settings', match: null});
+  assert.deepEqual(route.configsRoute(route.loadoutHash('Scrim_nights', 'history')), {place: 'loadout', id: 'Scrim_nights', tab: 'history', match: null});
+  assert.deepEqual(route.configsRoute('#configs/loadout/..%2f/binds'), {place: 'loadout', id: null, tab: 'binds', match: null});
   assert.deepEqual(route.configsRoute(route.checkerHash), {place: 'checker'});
 });

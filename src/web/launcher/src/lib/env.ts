@@ -18,7 +18,7 @@ declare global {
     settings(options?: unknown): LaunchPreferences;
     /** The extra options as the game gets them. Throws with the reason when it can't take one. */
     launchOptions(text: string): readonly (readonly string[])[];
-    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording, hosted?: string): void;
+    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording, hosted?: string, loadout?: string): void;
     cancelStart(gameURL: string): string;
     readList(name: 'favorites' | 'recent'): string[];
     invitation(hash: string): ServerState['invite'];
@@ -40,9 +40,11 @@ declare global {
     hasOpfs(): boolean;
     pickDirectory(): Promise<FileSystemDirectoryHandle>;
     opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle>;
+    /** Puts the player's own loadout back after a join that chose another. Only with the game's lock. */
+    settleConnection(home: FileSystemDirectoryHandle, keep?: string): Promise<boolean>;
     getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>;
     queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>;
-    inspectInstall(handle: FileSystemDirectoryHandle): Promise<Install>;
+    inspectInstall(handle: FileSystemDirectoryHandle): Promise<{files: (FileEntry & {file: File})[]}>;
     getCacheMeta(): Promise<Install | null>;
     readCached(file: FileEntry): Promise<File>;
     clearCache(): Promise<void>;

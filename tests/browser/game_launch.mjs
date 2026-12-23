@@ -257,12 +257,35 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     const start = runInNewContext(block + '\nstartGame', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
-      hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      opfsHome:null, hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => { assert.equal(page().prepare(),null); calls.push([...args]); }},
     });
     await start();
     await start();
     assert.deepEqual(calls, [['+set','com_introPlayed','1', ...(address ? ['+connect',address] : [])]]);
+  }
+});
+
+test('the game puts an old choice back first, runs the advanced binds and stops when its own choice is gone', async () => {
+  const block = shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('// ---- Buttons'));
+  const loadout = 'b4b84cc0-3b2a-489e-a80c-36ffef482b56';
+  for (const [chosen, stands] of [[undefined, false], [loadout, true], [loadout, false]]) {
+    const {page} = tab();
+    page().launch('192.0.2.1:28960', {}, '', undefined, undefined, undefined, undefined, chosen);
+    const order = [], errors = [];
+    const start = runInNewContext(block + '\nstartGame', {
+      started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
+      canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(), console:{error() {}},
+      Cod2Fs:{settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
+      opfsHome:{}, hasActiveProfile:async () => { order.push('profile'); return true; }, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      startupError:error => errors.push(error.message),
+      GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => order.push([...args])},
+    });
+    await start();
+    const gone = chosen && !stands;
+    assert.deepEqual(order, gone ? [['settle',chosen]] :
+      [['settle',chosen], 'profile', 'binds', ['+set','com_introPlayed','1','+exec','cs_ab.cfg','+connect','192.0.2.1:28960']]);
+    assert.deepEqual(errors, gone ? ['The loadout chosen for this server is gone. Join again from the launcher.'] : []);
   }
 });
 
@@ -962,6 +985,22 @@ test('a recording starts in the chosen version from the chosen time, and Quit an
     {name:'a.dm_1', time:-1}, {name:'a.dm_1', time:1.5}, {name:'a.dm_1', time:'5'}, {name:'a.dm_1', time:1e12}];
   for (const recording of refused) assert.throws(() => page().launch(null, {}, '', null, undefined, recording), /Invalid launch request/);
   assert.throws(() => page().launch('192.0.2.1:28960', {}, '', null, undefined, {name:'a.dm_1', time:0}), /Invalid launch request/);
+});
+
+test('a loadout chosen for one server travels with a join and never with a plain start', () => {
+  const {page, location, sessionStorage} = tab();
+  const loadout = 'b4b84cc0-3b2a-489e-a80c-36ffef482b56';
+  page().launch('192.0.2.2:28960', {}, '', undefined, undefined, undefined, undefined, loadout);
+  assert(!location.href.includes(loadout));
+  assert.equal(page().prepare().loadout, loadout);
+  assert.throws(() => page().launch(null, {}, '', undefined, undefined, undefined, undefined, loadout), /Invalid launch request/);
+  assert.throws(() => page().launch('192.0.2.2:28960', {}, '', undefined, undefined, undefined, undefined, {}), /Invalid launch request/);
+  page().launch('192.0.2.2:28960');
+  assert.equal(page().prepare().loadout, undefined);
+  const key = page().scope + 'pending';
+  page().launch('192.0.2.2:28960', {}, '', undefined, undefined, undefined, undefined, loadout);
+  sessionStorage.setItem(key, JSON.stringify({...JSON.parse(sessionStorage.getItem(key)), address: null}));
+  assert.equal(page().prepare(), null);
 });
 
 test('the game page keeps the words from before the record was there, and plays on without a record', async () => {

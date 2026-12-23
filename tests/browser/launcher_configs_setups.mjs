@@ -108,7 +108,10 @@ test('a setup is compared with the loadout in use and written nowhere', async ()
   await configs.create('Main');
   await configs.edit('Changed', ({document, metadata}) => ({document: document.setSetting('sensitivity', '2.6').setSetting('r_gamma', '1.4'), metadata: {...metadata, locks: ['r_gamma']}}));
   const history = configs.state.history.length;
+  const heard = [];
+  configs.count = (name, fields) => heard.push([name, fields.setup_id]);
   await setups.open();
+  await setups.look('vargr');
   await setups.look('vargr');
   const {summary, phase} = setups.state.detail;
   assert.equal(phase, 'ready');
@@ -135,6 +138,8 @@ test('a setup is compared with the loadout in use and written nowhere', async ()
   assert.equal(importer.state.review.from.signed, true);
   assert.equal(asked.length, before, 'the checked download is used again');
   assert.equal(await importer.apply(), 'vargr');
+  assert.deepEqual(heard, [...['vargr', 'mako', 'vargr'].map(id => ['player setup viewed', id]),
+    ['player setup tried', 'vargr'], ['player setup imported', 'vargr'], ['loadout made', undefined]]);
   assert.deepEqual(configs.state.current.metadata.origin, {kind: 'imported', source: 'https://configs.example/vargr', credit: 'vargr'});
 });
 
@@ -155,5 +160,5 @@ test('the pages of Player Setups have addresses', () => {
   assert.deepEqual(route.configsRoute(route.setupHash('vargr')), {place: 'setup', id: 'vargr'});
   assert.deepEqual(route.configsRoute('#configs/setup/..%2f'), {place: 'setups', filter: null});
   assert.deepEqual(route.configsRoute(route.savedHash), {place: 'saved'});
-  assert.deepEqual(route.configsRoute(route.loadoutsHash), {place: 'loadout', id: null, tab: 'settings'});
+  assert.deepEqual(route.configsRoute(route.loadoutsHash), {place: 'loadout', id: null, tab: 'settings', match: null});
 });

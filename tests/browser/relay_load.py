@@ -218,7 +218,18 @@ def used(pid):
     return seconds + 86400 * int(days or 0), int(size) / 1024
 
 
-def step(players, matches, seconds, up, down):
+def newcomer(path):
+    """What the relay tells somebody who arrives now."""
+    async def ask():
+        async with ClientSession(connector=UnixConnector(path=path)) as http:
+            async with http.post('http://localhost/servers', data=b'127.0.0.1:1', headers={
+                    'Origin': ORIGIN, 'X-Real-IP': '198.19.255.1'}) as reply:
+                return (await reply.json())['result']
+
+    return asyncio.run(ask())
+
+
+def step(players, matches, seconds, up, down, busy_at=None):
     """One relay, `players` on servers and `matches` full matches hosted by browsers."""
     with tempfile.TemporaryDirectory(prefix='relay-load-') as folder:
         path = str(Path(folder) / 'relay.sock')
@@ -233,7 +244,7 @@ def step(players, matches, seconds, up, down):
                    'host_port': None, 'list_server': [(LOCAL, port) for port in servers], 'master': [],
                    'any_server': True, 'server_downloads': True, 'local_cod2x_identity': None, 'download_base': None,
                    'forward_authorization': bool(matches), 'browser_matches': bool(matches), 'match_ports': rooms,
-                   'authority': ports[0], 'connections': 100000}
+                   'authority': ports[0], 'connections': 100000, 'busy_at': busy_at}
         process = subprocess.Popen([sys.executable, '-B', __file__, '--serve', json.dumps(options)])
         workers, context = [], multiprocessing.get_context('spawn')
         results = context.Queue()
@@ -259,6 +270,8 @@ def step(players, matches, seconds, up, down):
                 workers.append(worker)
             time.sleep(max(0, begin - time.monotonic()))
             before = used(process.pid)[0]
+            time.sleep(max(0, until - time.monotonic() - 1))
+            door = newcomer(path)
             time.sleep(max(0, until - time.monotonic()))
             after, memory = used(process.pid)
             sent = {'player': 0, 'server': 0}
@@ -282,7 +295,7 @@ def step(players, matches, seconds, up, down):
     count = sent['player'] + sent['server']
     return {'players': players, 'matches': matches, 'people': players + matches * (MATCH_GUESTS + 1),
             'packets_per_second': round(count / seconds), 'processor': round(100 * (after - before) / seconds),
-            'memory_mib': round(memory), 'median_ms': round(1000 * everything[len(everything) // 2], 2),
+            'memory_mib': round(memory), 'full': door == 'full', 'median_ms': round(1000 * everything[len(everything) // 2], 2),
             'p99_ms': round(1000 * everything[int(len(everything) * .99)], 2),
             'lost': round(max(0, 1 - len(everything) / count), 5)}
 
@@ -300,6 +313,7 @@ def main():
     parser.add_argument('--down', type=float, default=20, help='Snapshots a second to a player')
     parser.add_argument('--up-size', type=int, default=70)
     parser.add_argument('--down-size', type=int, default=500)
+    parser.add_argument('--busy-at', type=int, metavar='PERCENT', help='As the option of the relay')
     parser.add_argument('--serve', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.serve:
@@ -307,11 +321,12 @@ def main():
         return
     print('people  players  matches  packets/s  processor  memory  median  99 of 100   lost')
     for players in args.players or (50, 100, 150, 200, 300, 400, 600, 800):
-        result = step(players, args.matches, args.seconds, (args.up, args.up_size), (args.down, args.down_size))
+        result = step(players, args.matches, args.seconds, (args.up, args.up_size), (args.down, args.down_size),
+                      args.busy_at)
         print('%6d  %7d  %7d  %9d  %8d%%  %3d MB  %3.1f ms  %6.1f ms  %4.1f%%%s' % (
             result['people'], result['players'], result['matches'], result['packets_per_second'], result['processor'],
             result['memory_mib'], result['median_ms'], result['p99_ms'], 100 * result['lost'],
-            '' if good(result) else '  too slow'), flush=True)
+            ('' if good(result) else '  too slow') + ('  full for newcomers' if result['full'] else '')), flush=True)
         if not args.players and not good(result):
             break
 

@@ -15,6 +15,8 @@ export interface ConfigsViewState {
   /** The setting Jump brought up. */
   readonly found: string | null
   readonly binds: "list" | "visual"
+  /** The advanced bind beside the list. Null stands for the first one. */
+  readonly chain: string | null
   readonly pointer: "mouse" | "trackpad"
   /** The key or button chosen in the drawing, with its place when it is on the keyboard. */
   readonly chosen: { readonly key: number | null; readonly code: string | null }
@@ -24,7 +26,7 @@ export class ConfigsView {
   readonly #listeners = new Set<() => void>()
   state: ConfigsViewState = {
     level: "guided", group: "aim", filter: null, text: false, rules: { stock: "stock-1.3", cod2x: "public-cod2x" }, compare: null, found: null,
-    binds: "list", pointer: "mouse", chosen: { key: 119, code: "KeyW" },
+    binds: "list", chain: null, pointer: "mouse", chosen: { key: 119, code: "KeyW" },
   }
 
   subscribe(listener: () => void): () => void {

@@ -29,7 +29,7 @@ const paneNames: Readonly<Record<PaneName, ScreenName>> = {
 const pageNames: Readonly<Record<PageName, ScreenName>> = { home: "Home", servers: "Servers", library: "Library", configs: "Configs" }
 const configsNames: Readonly<Record<string, ScreenName>> = {
   setups: "Configs › Player Setups", setup: "Configs › Player Setup", saved: "Configs › Saved", checker: "Configs › Check a Config",
-  settings: "Configs › Loadout settings", binds: "Configs › Binds", history: "Configs › History",
+  settings: "Configs › Loadout settings", binds: "Configs › Binds", checkup: "Configs › Check-up", history: "Configs › History",
 }
 
 /** The page of Configs from the part of the address behind "#configs", which can also name a loadout. That is left out. */

@@ -46,6 +46,10 @@ const vocabulary = {
   "usage data turned on": { where: ["setup", "sheet", "settings"] },
 } as const
 
+/** What the pages of Configs can say. */
+export type ConfigsEvent = "player setup viewed" | "player setup tried" | "player setup imported" | "loadout made" | "check run" | "setup shared" | "setup withdrawn" | "error shown"
+export type CountConfigs = <Name extends ConfigsEvent>(name: Name, fields: UsageFields<Name>) => void
+
 /** The settings by the names of their rows. One without values is only named: its value is the player's own. */
 const settingValues = {
   "Game version": games,

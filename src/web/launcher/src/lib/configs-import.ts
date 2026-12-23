@@ -59,6 +59,8 @@ interface ImportPlan {
   readonly from: Partial<ImportFrom> & Pick<ImportFrom, "kind" | "source">
   readonly origin: ConfigOrigin
   readonly platform?: ConfigImportPlatform
+  /** The setup of the public list that this is. */
+  readonly setup?: string
   load(): Promise<ConfigImportBundle>
 }
 
@@ -72,6 +74,7 @@ export class Importer {
   readonly #mac: boolean
   readonly #listeners = new Set<() => void>()
   #session: ConfigImportSession | null = null
+  #setup: string | null = null
   /** Counts the imports begun, so that an answer to an older one is dropped. */
   #turn = 0
   state: ImportState = { step: null, link: emptyLink, review: null }
@@ -178,9 +181,11 @@ export class Importer {
   // The review
 
   /** Opens the review at once. The source is read while it says so. */
-  async begin({ name, from, origin, platform = "native", load }: ImportPlan): Promise<void> {
+  async begin({ name, from, origin, platform = "native", setup, load }: ImportPlan): Promise<void> {
     const turn = ++this.#turn
     this.#session = null
+    this.#setup = setup ?? null
+    if (setup !== undefined) this.#configs.count("player setup tried", { setup_id: setup })
     const { loadouts } = this.#configs.state
     const free = freeName(name, loadouts.map(({ displayName }) => displayName))
     const whole: ImportFrom = { detail: null, credit: null, publishedBy: null, signed: false, windows: false, ...from }
@@ -193,7 +198,9 @@ export class Importer {
       this.#session = session
       this.#show({ phase: "ready" })
     } catch (error) {
-      if (turn === this.#turn) this.#show({ phase: "failed", problem: importProblem(error) })
+      if (turn !== this.#turn) return
+      this.#configs.count("error shown", { kind: "a config could not be imported" })
+      this.#show({ phase: "failed", problem: importProblem(error) })
     }
   }
 
@@ -230,9 +237,13 @@ export class Importer {
   async apply(): Promise<string | null> {
     const session = this.#session
     if (!session || this.state.review?.phase !== "ready") return null
+    const { into } = this.state.review
+    const setup = this.#setup
     this.#show({ phase: "applying", problem: null })
     try {
       const { profileId } = await this.#configs.import(session)
+      if (setup !== null) this.#configs.count("player setup imported", { setup_id: setup })
+      if (into === null) this.#configs.count("loadout made", {})
       this.close()
       return profileId
     } catch (error) {

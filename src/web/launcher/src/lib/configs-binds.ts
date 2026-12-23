@@ -88,8 +88,17 @@ export type KeyPlace =
   | { readonly kind: "slot"; readonly action: string; readonly slot: ConfigBindingSlot }
   | { readonly kind: "move"; readonly key: number }
 
-function prepare(read: ConfigProfileRead, catalog: ConfigCatalog, place: KeyPlace, key: number | null): ConfigBindingEdit {
-  const bindings = new ConfigBindings(read.document, catalog)
+/** What the rules need beside the loadout: the list of actions, and the keys that the game sets by itself. */
+export interface BindRules {
+  readonly catalog: ConfigCatalog
+  readonly gameKeys: ReadonlyMap<number, Uint8Array>
+}
+
+export const bindingsOf = (document: ConfigDocument, { catalog, gameKeys }: BindRules): ConfigBindings =>
+  new ConfigBindings(document, catalog, document.dialect, undefined, gameKeys)
+
+function prepare(read: ConfigProfileRead, rules: BindRules, place: KeyPlace, key: number | null): ConfigBindingEdit {
+  const bindings = bindingsOf(read.document, rules)
   if (place.kind === "slot") return bindings.prepare(read, place.action, place.slot, key)
   return key === null ? bindings.prepareKey(read, place.key, null) : bindings.prepareMove(read, place.key, key)
 }
@@ -109,14 +118,14 @@ function holds(text: string, { dialect }: ConfigDocument): boolean {
 }
 
 /** Throws the rules' own words when the key cannot go there. `both` keeps what the key ran and adds the action. */
-export function changeKey(read: ConfigProfileRead, catalog: ConfigCatalog, place: KeyPlace, key: number | null, both = false): KeyChange {
-  const { summary, conflict } = prepare(read, catalog, place, key)
-  const mine = place.kind === "slot" ? place.action : new ConfigBindings(read.document, catalog).entry(place.key)?.text ?? ""
+export function changeKey(read: ConfigProfileRead, rules: BindRules, place: KeyPlace, key: number | null, both = false): KeyChange {
+  const { summary, conflict } = prepare(read, rules, place, key)
+  const mine = place.kind === "slot" ? place.action : bindingsOf(read.document, rules).entry(place.key)?.text ?? ""
   const canShare = conflict !== null && !holds(conflict.text, read.document) && !holds(mine, read.document)
   return {
     summary, conflict, canShare,
     editor: now => {
-      const edit = prepare(now, catalog, place, key)
+      const edit = prepare(now, rules, place, key)
       const document = confirmBinding(edit, now, true)
       const added = edit.key === null ? null : document.effectiveBind(keySpelling(edit.key))
       const together = both && canShare && edit.conflict && added !== null ? latin1Bytes(`${edit.conflict.text}; ${added}`) : null
@@ -126,9 +135,9 @@ export function changeKey(read: ConfigProfileRead, catalog: ConfigCatalog, place
 }
 
 /** Puts one action on a key that is free or runs something else. */
-export function giveAction(catalog: ConfigCatalog, key: number, action: string): Change {
+export function giveAction(rules: BindRules, key: number, action: string): Change {
   return {
     summary: `Changed ${keySpelling(key)} binding`,
-    editor: now => ({ document: confirmBinding(new ConfigBindings(now.document, catalog).prepareKey(now, key, latin1Bytes(action)), now, true) }),
+    editor: now => ({ document: confirmBinding(bindingsOf(now.document, rules).prepareKey(now, key, latin1Bytes(action)), now, true) }),
   }
 }
