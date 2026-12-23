@@ -3,7 +3,7 @@ import type {HostedRecord} from './hosting-files.ts';
 import type {PlayerConfig} from './profile-config.ts';
 import type {LaunchPreferences, ServerState} from './server-state.ts';
 import type {Directory} from './servers.ts';
-import type {ImportFile, OnCopy} from './setup.ts';
+import type {CopyOptions, ImportFile, OnCopy} from './setup.ts';
 
 /** A recording to watch, from a time in milliseconds after its start. */
 export interface WatchedRecording { readonly name: string; readonly time: number }
@@ -46,10 +46,10 @@ declare global {
     getCacheMeta(): Promise<Install | null>;
     readCached(file: FileEntry): Promise<File>;
     clearCache(): Promise<void>;
-    enumerateInstall(handle: FileSystemDirectoryHandle): Promise<Install>;
-    ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy): Promise<Install>;
+    enumerateInstall(handle: FileSystemDirectoryHandle, options?: Pick<CopyOptions, 'check'>): Promise<Install>;
+    ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>;
     folderFiles(files: FileList): ImportFile[];
-    cacheFolderFiles(entries: ImportFile[], progress: OnCopy): Promise<Install>;
+    cacheFolderFiles(entries: ImportFile[], progress: OnCopy, options?: CopyOptions): Promise<Install>;
     /** The files of servers hosted in this browser, and their logs. */
     hosted: {
       space(): Promise<number>;

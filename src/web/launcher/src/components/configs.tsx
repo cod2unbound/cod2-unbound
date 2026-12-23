@@ -44,8 +44,9 @@ import { ConfigsView } from "@/lib/configs-view"
 import { useLight } from "@/lib/use-light"
 import { useStore } from "@/lib/use-store"
 
-// Home chooses a loadout through this part too, so the rules load only once and only when they are needed.
+// Home and Remove Everything go through this part too, so the rules load only once and only when they are needed.
 export { chooseLoadout } from "@/lib/loadout-choice"
+export { sharedSetups, takeBackSetups } from "@/lib/shared-setups"
 
 /* Configs: the loadouts beside the page, and for the one shown its settings, binds and history. */
 
@@ -84,10 +85,13 @@ function makeTools(data: ConfigsData, dialect: ConfigDialect): Tools {
 export async function openConfigs() {
   const data = await loadConfigsData()
   let tools: Tools | null = null
+  let made = 0
   return function ConfigsPage({ launcher }: { launcher: Launcher }) {
     const dialect = useStore(launcher.settings, () => dialectOf(launcher))
-    tools ??= makeTools(data, dialect)
-    return <Pages tools={tools} dialect={dialect} />
+    const changed = useStore(launcher.page, () => launcher.page.state.recordsChanged)
+    if (!tools || made !== changed) tools = makeTools(data, dialect)
+    made = changed
+    return <Pages key={changed} tools={tools} dialect={dialect} />
   }
 }
 
@@ -395,7 +399,7 @@ function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
         />
       )}
       {field}
-      {route.place !== "checker" && <DropArea importer={importer} disabled={running || sheet !== null} />}
+      <DropArea importer={importer} disabled={running || sheet !== null || route.place === "checker"} />
       <ImportSheets importer={importer} configs={configs} catalog={data.catalog} actions={actions} onDone={id => { location.hash = loadoutHash(id) }} />
       <ShareSheets sharing={sharing} version={pageVersion()} />
       {notice && (

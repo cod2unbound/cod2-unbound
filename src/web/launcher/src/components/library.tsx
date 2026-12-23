@@ -29,6 +29,7 @@ import { features } from "@/lib/features.ts"
 import { deleteSummaries } from "@/lib/last-match"
 import { isNearlyFull, isPlayable, Library, stamp, totalSize } from "@/lib/library"
 import type { LibraryItem } from "@/lib/library"
+import { takeSent } from "@/lib/library-door"
 import { libraryRoute, recordingHash, tabHash } from "@/lib/library-route"
 import type { LibraryTab } from "@/lib/library-route"
 import { RecordingReader } from "@/lib/recording-reader"
@@ -108,6 +109,10 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
   const [quiet, setQuiet] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   useFreshLists()
+  useEffect(() => {
+    const sent = takeSent()
+    if (sent.length > 0) void library.add(sent)
+  }, [])
 
   useEffect(() => {
     if (status !== "ready") return

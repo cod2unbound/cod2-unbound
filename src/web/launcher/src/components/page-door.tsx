@@ -4,28 +4,20 @@ import type * as React from "react"
 
 import { Empty } from "@/components/parts"
 import { Button } from "@/components/ui/button"
+import { loadPart } from "@/lib/load-part.ts"
 
 /* Configs and the Library are large, so each loads when it is opened for the first time. */
 
 type Page<Props> = (props: Props) => React.ReactNode
 
-/* The page's own script is asked for again under a new address when its first load failed. Another part would then
-   load the first one as well, and the page would run twice. */
-const wasRetried = (): boolean =>
-  [...document.scripts].some(({ src }) => src !== "" && new URL(src).searchParams.has("retry"))
-
 export function pageDoor<Props extends object>({ name, safe, load }: { name: string; safe: string; load: () => Promise<Page<Props>> }): Page<Props> {
   let opened: Page<Props> | null = null
-  const open = async (): Promise<Page<Props>> => {
-    if (wasRetried()) throw Error("The page's own script was loaded a second time.")
-    return load()
-  }
   return function PageDoor(props) {
     const [state, setState] = useState<"loading" | "failed" | "open">(opened ? "open" : "loading")
     useEffect(() => {
       if (opened) return
       let here = true
-      open().then(
+      loadPart(load).then(
         page => {
           opened = page
           if (here) setState("open")

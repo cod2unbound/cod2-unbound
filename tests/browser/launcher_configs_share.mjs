@@ -107,3 +107,20 @@ test('records that cannot be read are kept, and sharing says so', async () => {
   assert.match(configs.state.failure.message, /could not be read/);
   assert.equal(new TextDecoder().decode(await new RecordFiles(page.env).read('shared-setups.json')), '{broken');
 });
+
+test('what was shared is counted and taken back before its records are removed', async () => {
+  const {sharedSetups, takeBackSetups} = await lib('shared-setups');
+  const {sharing, page} = await start(() => json(receipt, 201));
+  const files = new RecordFiles(page.env);
+  assert.equal(await sharedSetups(files), 0);
+  await sharing.open('Main');
+  sharing.rename('morrow');
+  await sharing.send();
+  assert.equal(await sharedSetups(files), 1);
+  const refused = await takeBackSetups(files, sharePost({fetch: async () => json({error: 'forbidden'}, 403)}));
+  assert.equal(refused.left, 1);
+  assert.match(refused.said[0], /^Couldn’t stop sharing “morrow”\. cod2unbound\.com doesn’t recognise/);
+  assert.deepEqual(await takeBackSetups(files, sharePost({fetch: async () => json({state: 'withdrawn'}, 200)})), {left: 0, said: ['“morrow” is no longer shared.']});
+  await files.write('shared-setups.json', new TextEncoder().encode('{broken'));
+  assert.equal(await sharedSetups(files), null);
+});
