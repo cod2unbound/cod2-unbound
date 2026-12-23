@@ -1,5 +1,6 @@
 #!/bin/sh
 # Exercise launcher actions and setup's import transaction without windows or an engine.
+# For many games that end at random moments: LauncherFlowTests --game-ends COUNT, with COD2_TEST_LOOK_MICROSECONDS=5000 for a look as long as the real one.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 # Setup's search for a game folder follows no link, and macOS reaches its own temporary folders through one.

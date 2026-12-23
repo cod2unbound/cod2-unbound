@@ -144,6 +144,8 @@ struct MediaEntry: Identifiable {
     /// What each engine can't hold of the other's saved settings, from the catalogue.
     var engineLimits: ConfigEngineLimits?
     var attachedGames: [pid_t: NSRunningApplication] = [:]
+    /// Asks the system for the running games. The launcher tests end a game in the middle of this look.
+    var findApplications: @MainActor (String) -> [NSRunningApplication] = { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
     var attachmentTask: Task<Void, Never>?
     var connectionTask: Task<Void, Never>?
     var handOffTask: Task<Void, Never>?
@@ -819,7 +821,7 @@ struct MediaEntry: Identifiable {
     private func attachExistingGame() -> Bool {
         guard !snapshot, !gameRunning, let identifier = Bundle.main.bundleIdentifier else { return false }
         let expected = gameExecutables
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier + ".game").filter {
+        let apps = findApplications(identifier + ".game").filter {
             !$0.isTerminated && $0.executableURL.map { expected.contains($0.resolvingSymlinksInPath()) } == true
         }
         guard let app = apps.first else { return false }
@@ -851,7 +853,7 @@ struct MediaEntry: Identifiable {
         }
         let expected = gameExecutables
         let identifier = (Bundle.main.bundleIdentifier ?? "") + ".game"
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter {
+        let apps = findApplications(identifier).filter {
             !$0.isTerminated && $0.executableURL.map { expected.contains($0.resolvingSymlinksInPath()) } == true
         }
         attachedGames = Dictionary(uniqueKeysWithValues: apps.map { ($0.processIdentifier, $0) })

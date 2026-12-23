@@ -2,10 +2,24 @@ import AppKit
 import Combine
 import SwiftUI
 
+/// The launcher comes to the front when a game ends. A test run never does, nor does it get a Dock icon.
+final class QuietApplication: NSApplication {
+    override func activate(ignoringOtherApps flag: Bool) {}
+    override func activate() {}
+    override func setActivationPolicy(_ activationPolicy: NSApplication.ActivationPolicy) -> Bool { true }
+    override func activationPolicy() -> NSApplication.ActivationPolicy { .regular }
+}
+
 @main struct LaunchSetupTests {
     @MainActor static func main() async throws {
         precondition(NSHomeDirectory() == ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"])
+        precondition(QuietApplication.shared is QuietApplication)
         let args = CommandLine.arguments.dropFirst()
+        // Many games that end at random moments, for the look that must not lose an exit code.
+        if args.first == "--game-ends", let count = args.dropFirst().first.flatMap({ Int($0) }) {
+            if try await !randomGameEnds(count) { exit(1) }
+            return
+        }
         if args.first == "--display-defaults", let expected = args.dropFirst().first {
             if try !displayDefaults(expected: expected) { exit(1) }
             return
@@ -24,6 +38,7 @@ import SwiftUI
             try await updateWithHostedServer(feed: URL(string: standIn)!, game: URL(fileURLWithPath: fixture))
         }
         try await homeIdle()
+        guard try await gameEndsDuringLook() else { exit(1) }
         guard try await serverDownloads() else { exit(1) }
         guard try wayBackToRecording() else { exit(1) }
     }
@@ -133,6 +148,109 @@ import SwiftUI
         expect(model.page == .library && model.recordings.page == nil && model.selectedMedia == nil, "A recording that is gone leaves the Demos list.")
         model.recordings.close()
         return failures == 0
+    }
+
+    /// A launcher that is set up, with a script in the game's place: it notes what it was started with and the
+    /// demos folder, then ends with the code in `end`, or by itself after the seconds in there.
+    @MainActor private final class StandInGame {
+        let model: LauncherModel, demos: URL, end: URL, seen: URL
+        private let folders: [URL], endsItself: Bool
+        init(endsItself: Bool = false) throws {
+            self.endsItself = endsItself
+            let files = FileManager.default, home = URL(fileURLWithPath: LauncherHome())
+            let data = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("stand-in-data")
+            demos = home.appendingPathComponent("main/demos"); end = home.appendingPathComponent("stand-in-end"); seen = home.appendingPathComponent("stand-in-seen")
+            try files.createDirectory(at: demos, withIntermediateDirectories: true)
+            try files.createDirectory(at: data.appendingPathComponent("main"), withIntermediateDirectories: true)
+            for archive in GameArchives.names { try Data().write(to: data.appendingPathComponent("main/" + archive)) }
+            model = LauncherModel()
+            model.onboard = false; model.dataPath = data.path; model.installedEngines = [.original]; model.settings.engine = .original
+            model.settings.checkUpdatesAutomatically = false; model.settings.introFilmsPlayed = true
+            let bundle = model.gameBundle, game = GameEngine.original.executable(in: bundle)
+            folders = [data, bundle, demos, end, seen]
+            try files.createDirectory(at: game.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let ending = endsItself ? "exec /bin/sleep \"$(/bin/cat stand-in-end)\"" : "while [ ! -e stand-in-end ]; do /bin/sleep 0.02; done\nexit \"$(/bin/cat stand-in-end)\""
+            try Data("#!/bin/sh\n{ printf '%s\\n' \"$@\"; /bin/ls -A main/demos; /bin/cat main/demos/.unbound-watching/*; } > stand-in-seen 2>/dev/null\n\(ending)\n".utf8).write(to: game)
+            try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: game.path)
+        }
+        func remove() {
+            model.attachmentTask?.cancel()
+            for folder in folders { try? FileManager.default.removeItem(at: folder) }
+        }
+        /// Watches `file` from its page, and leaves the launcher as the game's start does.
+        func watch(_ file: URL, at time: Int? = nil, reading: RecordingReading) throws {
+            if !endsItself { try? FileManager.default.removeItem(at: end) }
+            try? FileManager.default.removeItem(at: seen)
+            model.libraryTab = .demos; model.page = .library; model.loadMedia()
+            var page = RecordingsModel.Page(file: RecordingFile(url: file))
+            page.reading = reading; page.content = RecordingPage(reading, weapons: .bundled); page.round = .init(part: 0, number: 1)
+            model.recordings.page = page
+            model.watch(file, at: time)
+            model.recordings.close(); model.selectedMedia = nil; model.page = .home
+        }
+        func waitForEnd() async throws {
+            for _ in 0..<1000 where model.gameRunning { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        func waitUntilSeen() async throws {
+            for _ in 0..<500 where !FileManager.default.fileExists(atPath: seen.path) { try await Task.sleep(for: .milliseconds(10)) }
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        /// The game ends between the launcher's two questions of one look.
+        func endInsideNextLook(code: Int) {
+            model.findApplications = { [weak self] _ in
+                guard let self, let engine = self.model.engine else { return [] }
+                try? Data("\(code)".utf8).write(to: self.end)
+                for _ in 0..<500 where engine.isRunning { usleep(10_000) }
+                return []
+            }
+        }
+    }
+    private static let madeUpReading = RecordingReading(.init(output: Data(#"{"format":1,"readable":true,"stopped":"end","edition":"original","version":"1.3","length":9000,"players":[],"parts":[{"map":"mp_toujane","mode":"sd","server":"","start":0,"end":9000,"recorder":null,"rounds":[{"number":1,"start":0,"end":8000,"until":9000,"allies":1,"axis":0}],"kills":[],"killCams":[],"scoreboard":null}]}"#.utf8), status: 0))
+
+    @MainActor private static func gameEndsDuringLook() async throws -> Bool {
+        let game = try StandInGame(), model = game.model, file = game.demos.appendingPathComponent("look.dm_1")
+        defer { game.remove() }
+        try Data("recording".utf8).write(to: file)
+        var failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        for code in [0, 1] {
+            game.endInsideNextLook(code: code)
+            try game.watch(file, reading: madeUpReading)
+            expect(model.gameRunning, "The stand-in game runs (\(model.launchProblem?.message ?? "started"), \(model.mediaMessage ?? "no message")).")
+            try await game.waitForEnd()
+            expect(!model.gameRunning && model.page == .library && model.recordings.page?.file.url == file && model.notice.isEmpty,
+                   "A game that ends with \(code) while the launcher looks counts as a normal end, and the recording's page is back.")
+        }
+        game.endInsideNextLook(code: 9)
+        try game.watch(file, reading: madeUpReading)
+        try await game.waitForEnd()
+        expect(!model.gameRunning && model.page == .home && model.notice.hasPrefix("The game closed unexpectedly"), "One that ends with 9 there is still told as a crash.")
+        return failures == 0
+    }
+
+    @MainActor private static func randomGameEnds(_ count: Int) async throws -> Bool {
+        let game = try StandInGame(endsItself: true), model = game.model, file = game.demos.appendingPathComponent("many.dm_1")
+        defer { game.remove() }
+        try Data("recording".utf8).write(to: file)
+        var ends = 0, stayed = 0
+        // The look asks the system for the running programs; with the real game's look that took a few milliseconds.
+        let slow = UInt32(ProcessInfo.processInfo.environment["COD2_TEST_LOOK_MICROSECONDS"] ?? "0") ?? 0
+        let find = model.findApplications
+        model.findApplications = { if slow > 0 { usleep(slow) }; return find($0) }
+        for _ in 0..<count {
+            try Data(String(format: "%.4f", Double.random(in: 0.05...0.55)).utf8).write(to: game.end)
+            try game.watch(file, reading: madeUpReading)
+            guard model.gameRunning else { print("FAIL: the stand-in game did not start (\(model.notice))"); return false }
+            try await game.waitForEnd()
+            guard !model.gameRunning else { print("FAIL: the stand-in game did not end"); return false }
+            ends += 1
+            if model.page != .library || model.recordings.page?.file.url != file { stayed += 1 }
+        }
+        print("\(stayed == 0 ? "PASS" : "FAIL"): \(ends) games ended at random moments, look slowed by \(slow) µs: \(ends - stayed) came back to the recording's page, \(stayed) stayed on Home.")
+        return stayed == 0
     }
 
     /// Settings › Game Data stands open while the game downloads: its list is read again when the game
