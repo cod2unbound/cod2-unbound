@@ -391,7 +391,7 @@ test('Jump back in ignores incomplete cached details without losing other recent
 test('a complete Recent address excludes other servers with the same prefix', async () => {
   const saved = '192.0.2.1:2981', longer = saved+'0';
   const row = address => ({address, name: address, map: '', mode: '', mod: '', ping: 1});
-  const list = {servers: new Map([[longer, row(longer)], [saved, row(saved)]]), unresolved: new Map(), prioritize() {}, stop() {}};
+  const list = {servers: new Map([[longer, row(longer)], [saved, row(saved)]]), unresolved: new Map(), unanswered: new Set(), prioritize() {}, stop() {}};
   const view = await browser(list, {recent: [longer, saved], favorites: [longer]});
   const rows = (search, page = 'recent') => {
     view.page = page;
@@ -749,6 +749,27 @@ test('saved servers on no list are asked through the relay and join the list wit
   assert.equal(servers.servers.get(saved[0]).name,'Pine');
   assert.match(messages.at(-1), /^Updated/);
   servers.stop();
+});
+
+test('a stopped refresh keeps what answered and hears nothing more', async () => {
+  const {servers,transport,sent,reply,advance,timers,messages} = fixture();
+  const other = Uint8Array.of(192,0,2,2,113,32);
+  const second = '192.0.2.2:28960';
+  transport.findServer = async () => ({result:'answered', address:second, peer:other});
+  transport.refreshServers = async ready => { transport.directoryReply = peer; ready(); };
+  await servers.refresh('/route', null, [], [second]);
+  reply(peer,sent[0].id,'\\protocol\\118\\hostname\\Oak');
+  reply(peer,sent[1].id,'','statusResponse');
+  advance(500);
+  const late = sent.find(query => query.to[3] === 2);
+  assert(late);
+  servers.halt('Refresh stopped');
+  assert.equal(messages.at(-1), 'Refresh stopped');
+  assert.equal(timers.size, 0);
+  reply(other,late.id,'\\protocol\\118\\hostname\\Late');
+  assert.deepEqual([...servers.servers.keys()], [address]);
+  assert.equal(servers.servers.get(address).pending, false);
+  assert.equal(servers.unresolved.size, 0);
 });
 
 test('one server can be asked again beside the list, and silence takes nothing away', async () => {

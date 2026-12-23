@@ -37,6 +37,13 @@ function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, 
     unanswered = new Set();
     constructor(_transport, _extended, changed) { this.changed = changed; }
     stop(_message, keepRows) { if (!keepRows) this.servers.clear(); }
+    prioritize() {}
+    halt(message) {
+      for (const [address, server] of this.servers) if (server.pending) this.servers.delete(address);
+      this.unresolved.clear();
+      this.changed(message);
+    }
+    async ask(_relay, address) { return this.answers?.(address) ?? {result: 'silent'}; }
     keep(server) { this.servers.set(server.address, server); }
     preferList(first) { priorities.push([...first].filter(Boolean)); }
     async refresh(relay, invite, first) {
@@ -70,6 +77,98 @@ function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, 
   };
 }
 
+const reply = (address, more) => ({address, name: '^2Oak ^7Hill', map: 'mp_carentan', mode: 'tdm', mod: '', ping: 40, pending: false,
+  extended: false, players: 5, capacity: 12, ...more});
+
+test('Stop ends a refresh where it is and keeps the servers that answered', async () => {
+  const first = '192.0.2.1:28960', second = '192.0.2.2:28960', third = '192.0.2.3:28960';
+  const {servers} = page({hash: 'servers', favorites: [third]});
+  await servers.refresh();
+  servers.list.servers.set(first, reply(first));
+  servers.list.servers.set(second, reply(second, {pending: true}));
+  servers.list.unresolved.set(third, {address: third, unresolved: true, pending: true});
+  servers.render(true);
+  assert.deepEqual({...servers.state.progress}, {answered: 1, total: 3});
+  servers.halt();
+  assert.equal(servers.state.refreshing, false);
+  assert.equal(servers.state.progress, null);
+  assert.equal(servers.state.status, 'Refresh stopped');
+  assert(servers.state.updated);
+  assert.deepEqual(servers.state.rows.map(row => row.address), [first]);
+  assert.equal(servers.state.details.canJoin, true);
+  // An address that was never reached is not called unavailable.
+  servers.page = 'favorites';
+  servers.list.unresolved.clear();
+  servers.render();
+  assert.equal(servers.state.rows[0].reason, 'Not checked yet');
+});
+
+test('one server is asked again without a refresh, and every outcome is said', async () => {
+  const address = '192.0.2.1:28960';
+  const {servers, calls} = page({hash: 'servers'});
+  const {list} = servers;
+  servers.env.GameLaunch.siteRelay = async () => '/route';
+  list.servers.set(address, reply(address));
+  servers.render();
+  const said = async answer => {
+    list.answers = () => answer;
+    const asked = servers.refreshServer(address);
+    assert.equal(servers.state.asking, address);
+    await asked;
+    assert.equal(servers.state.asking, null);
+    return servers.state.notice;
+  };
+  assert.equal(await said({result: 'ready', server: reply(address, {players: 7})}), 'Oak Hill answered: 7 of 12 players, 40 ms.');
+  assert.equal(list.servers.get(address).players, 7);
+  assert.equal(await said({result: 'silent'}), 'Oak Hill didn’t answer. It may be offline or busy; try again in a moment.');
+  assert.match(await said({result: 'offline'}), /^The relay didn’t answer\./);
+  assert.equal(list.servers.get(address).players, 7);
+  assert.deepEqual(calls, []);
+  // Leaving the page drops the answer.
+  servers.notify('');
+  let finish;
+  list.answers = () => new Promise(resolve => { finish = resolve; });
+  const asked = servers.refreshServer(address);
+  await new Promise(resolve => setImmediate(resolve));
+  servers.pagehide();
+  finish({result: 'silent'});
+  await asked;
+  assert.equal(servers.state.notice, '');
+});
+
+test('Clear Recent Servers forgets the recent list and its names, and nothing else', async () => {
+  const address = '192.0.2.1:28960';
+  const {servers, data} = page({hash: 'recent', recent: [address], favorites: [address]});
+  data.set('cod2:/site/:recentInfo', JSON.stringify({[address]: {name: '^1Maple', map: 'mp_toujane', mode: 'sd', extended: false, when: 5}}));
+  assert.deepEqual({...servers.recentAddresses()[0]}, {address, name: 'Maple', when: 5});
+  servers.clearRecent();
+  assert.deepEqual(servers.state.rows, []);
+  assert.deepEqual([...servers.recentAddresses()], []);
+  assert.equal(data.get('cod2:/site/:recent'), '[]');
+  assert.equal(data.get('cod2:/site/:recentInfo'), '{}');
+  assert.equal(data.get('cod2:/site/:favorites'), JSON.stringify([address]));
+});
+
+test('Connect to Address can add its server to Favorites', async () => {
+  const address = '192.0.2.1:28960';
+  const {servers, data} = page({hash: 'servers'});
+  const started = [];
+  servers.launchGame = target => started.push(target);
+  const join = async favorite => {
+    servers.openConnect();
+    assert.equal(servers.state.connect.favorite, false);
+    servers.setFavorite(favorite);
+    servers.state.connect = {...servers.state.connect, check: 'ready', server: reply(address)};
+    await servers.joinTarget();
+  };
+  await join(false);
+  assert.equal(data.get('cod2:/site/:favorites'), '[]');
+  await join(true);
+  await join(true);
+  assert.equal(data.get('cod2:/site/:favorites'), JSON.stringify([address]));
+  assert.deepEqual(started, [address, address, address]);
+});
+
 test('no automatic refresh without an explicit opt-in, including a direct Servers link', () => {
   for (const autoRefresh of [undefined, false, 'true', 1]) {
     const p = page({saved: {page: {autoRefresh}}, hash: 'servers'});
@@ -91,6 +190,14 @@ test('one refresh per visit, including restored pages, and no launcher flags in 
   p.servers.pagehide();
   p.servers.navigate();
   assert.equal(p.calls.length, 2);
+  // Back within two minutes shows the same list. Later, it is asked for again.
+  p.servers.list.servers.set('192.0.2.1:28960', reply('192.0.2.1:28960'));
+  p.servers.list.changed('Updated at 12:00:00');
+  p.go('home');
+  p.go('servers');
+  assert.equal(p.calls.length, 2);
+  assert.deepEqual(p.servers.state.rows.map(row => row.address), ['192.0.2.1:28960']);
+  p.servers.state.updated -= 120000;
   p.go('home');
   p.go('servers');
   assert.equal(p.calls.length, 3);
@@ -147,7 +254,7 @@ test('All Recent keeps the saved order and names when a server misses a refresh'
   assert.equal(servers.state.showFirst, false);
   assert.deepEqual(calls, []);
   data.set('cod2:/site/:recentInfo', JSON.stringify({
-    [saved]: {name: 'Maple Club', map: 'mp_toujane', mode: 'sd', extended: false},
+    [saved]: {name: '^3Maple ^7Club', map: 'mp_toujane', mode: 'sd', extended: false},
   }));
   list.unanswered.add(saved);
   servers.render(true);

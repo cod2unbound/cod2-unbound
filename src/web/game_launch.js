@@ -73,15 +73,18 @@ const GameLaunch = (() => {
     return {name, display, renderer, preferExtended};
   }
 
-  // Invitations are explicit launcher fragments. Never accept commands,
-  // edition, ports for the relay or persistent settings from an invitation.
+  // Invitations are explicit launcher fragments: a server's address or host
+  // name, with port 28960 unless it names another. Never accept commands,
+  // edition, a password or persistent settings from an invitation.
   function invitation(hash) {
     const params = new URLSearchParams(hash.slice(1));
     if (!params.has('join')) return null;
-    const address = params.get('join');
-    if (!endpoint(address) || params.getAll('join').length !== 1 || params.getAll('name').length > 1 ||
+    const [, host, port = '28960'] = /^([a-z0-9.-]{1,253})(?::([1-9][0-9]{0,4}))?$/.exec(params.get('join').toLowerCase()) || [];
+    const address = host + ':' + port;
+    // Digits and dots alone are an IPv4 address or a mistake, never a name.
+    if (!host || port > 65535 || (/^[0-9.]+$/.test(host) && !endpoint(address)) || params.getAll('join').length !== 1 || params.getAll('name').length > 1 ||
         [...params.keys()].some(key => key !== 'join' && key !== 'name'))
-      throw Error('Invalid server link. Use #join=IPv4:port with an optional player name.');
+      throw Error('Invalid server link. Use #join= with an address, an optional port and an optional player name.');
     return {address, name:settings({name:params.get('name') ?? ''}).name};
   }
 
@@ -220,7 +223,7 @@ const GameLaunch = (() => {
     if (!endpoint(address)) return;
     try {
       const recent = readList('recent', recentScope).filter(value => value !== address);
-      localStorage.setItem(recentScope + 'recent', JSON.stringify([address, ...recent].slice(0, 10)));
+      localStorage.setItem(recentScope + 'recent', JSON.stringify([address, ...recent].slice(0, 30)));
       // A server can rotate several times after its last directory reply.
       // Keep the listed name, edition and join time, even on a mixed-edition join.
       if (!map || !mode) return;

@@ -355,7 +355,8 @@ list works, so the limits bound the total and not that one reply. When a host
 disappears, the relay tells the players, who would otherwise wait for a
 timeout. A port that was just used is the last to be used again. Run
 `python tests/browser/voice_transport.py` for the loopback checks. They use
-stand-ins for the key server and the masters.
+stand-ins for the key server and the masters. The checks run in the
+`web-relay-venv` environment: Python 3.12 with `aiohttp` 3.14.5.
 
 ### Host a LAN match with a paired site
 

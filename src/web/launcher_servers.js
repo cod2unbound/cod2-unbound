@@ -20,10 +20,9 @@ class LauncherServers {
     transport.onDisconnect = () => this.stop('Relay disconnected. Refresh to try again.');
   }
 
-  stop(message = '', keepRows = false) {
+  end() {
     this.run = null;
     this.finish = null;
-    this.unanswered.clear();
     this.unresolved.clear();
     this.preferred = null;
     this.first = [];
@@ -40,6 +39,11 @@ class LauncherServers {
     this.transport.close();
     this.waiting.clear();
     this.asking = 0;
+  }
+
+  stop(message = '', keepRows = false) {
+    this.end();
+    this.unanswered.clear();
     if (keepRows) {
       // Preserve the visible list while resolving the relay. No previous
       // reply may enable Join or supply a player roster for this refresh.
@@ -47,6 +51,14 @@ class LauncherServers {
         if (!server.pending) this.servers.set(address, {...server, pending:true, roster:null});
       }
     } else this.servers.clear();
+    this.changed(message);
+  }
+
+  // End a refresh where it is. Servers that answered keep their row and can be
+  // joined; whatever was still waited for is not on the list.
+  halt(message) {
+    this.end();
+    for (const [address, server] of this.servers) if (server.pending) this.servers.delete(address);
     this.changed(message);
   }
 

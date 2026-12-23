@@ -1,10 +1,11 @@
 import { Checkbox } from "@base-ui/react/checkbox"
+import { ContextMenu } from "@base-ui/react/context-menu"
 import { cn } from "cn"
-import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CheckIcon, CopyIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, StarIcon, TriangleAlertIcon, XIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CheckIcon, CircleEllipsisIcon, CopyIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, SquareIcon, StarIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react"
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
-import { Empty, GameName, Scene, Status } from "@/components/parts"
+import { Empty, GameName, Group, Row, Scene, Status } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,9 +22,10 @@ import {
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
-import { capsuleInput, checkLook, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, sheetTop } from "@/components/controls"
-import { defaultPort, passwordLength, passwordProblem } from "@/core/server-address"
-import { colourRuns, mapName, mapPlace, modeName, scene, serverLabel, shortMode, version } from "@/lib/names"
+import { Switch } from "@/components/ui/switch"
+import { capsuleInput, checkLook, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, sheetTop, switchLook } from "@/components/controls"
+import { defaultPort, joinLink, passwordLength, passwordProblem } from "@/core/server-address"
+import { colourRuns, dayOf, isFull, mapName, mapPlace, modeName, scene, serverLabel, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
 import { serverProblem, type ServerBrowser } from "@/lib/servers"
 import { configReady } from "@/lib/profile-config"
@@ -40,6 +42,8 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
   const listRef = useRef<HTMLDivElement>(null)
   const scopeRef = useRef<HTMLAnchorElement>(null)
   const removedFavorite = useRef<string | null>(null)
+  // The row whose menu a right click opened.
+  const [menuFor, setMenuFor] = useState<string | null>(null)
 
   function toggleFavorite(address: string) {
     if (state.page === "favorites" && browser.favorites.has(address)) removedFavorite.current = address
@@ -102,6 +106,8 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
     ? "Checking 1 server…"
     : linkFailed
       ? "No reply"
+      : state.progress
+    ? `${state.progress.answered} of ${state.progress.total} answered`
       : state.refreshing
     ? "Refreshing…"
     : state.status.startsWith("Updated at ") && state.updated
@@ -178,9 +184,15 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
         <div className="flex-1" />
         <div className="glass flex h-11 items-center gap-1.5 rounded-capsule pe-1 ps-4">
           <span role="status" title={statusLine} className="max-w-56 truncate text-xs text-muted-foreground tabular-nums max-xl:max-w-36 max-lg:max-w-28">{statusLine}</span>
-          <Button variant="icon" size="icon" aria-label="Refresh the list" disabled={state.refreshing} onClick={() => browser.refresh()}>
-            <RefreshCwIcon aria-hidden className="size-4.25" />
-          </Button>
+          {state.refreshing ? (
+            <Button key="stop" variant="icon" size="icon" aria-label="Stop refreshing" onClick={() => browser.halt()}>
+              <SquareIcon aria-hidden className="size-2.75" fill="currentColor" />
+            </Button>
+          ) : (
+            <Button key="refresh" variant="icon" size="icon" aria-label="Refresh the list" onClick={() => browser.refresh()}>
+              <RefreshCwIcon aria-hidden className="size-4.25" />
+            </Button>
+          )}
         </div>
         <button type="button" className={cn(glassButton, "ps-3")} aria-haspopup="dialog" onClick={() => browser.openConnect()}>
           <PlusIcon aria-hidden />
@@ -190,12 +202,26 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
 
       <div className="flex min-h-0 flex-1 gap-6.5 ps-8.5 pe-6 max-lg:gap-4 max-lg:px-4">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex flex-col gap-1.5 pbs-3 pe-0 pbe-4.5 ps-4">
-            <h1 className="t-page m-0">Servers</h1>
-            <p className="t-sub m-0">
-              Original 1.3 and CoD2x servers from the public master lists, reached through the CoD2 Unbound relay. Nothing is contacted until you refresh.
-            </p>
+          <div className="flex items-end gap-4 pbs-3 pe-0 pbe-4.5 ps-4">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <h1 className="t-page m-0">Servers</h1>
+              <p className="t-sub m-0">
+                Original 1.3 and CoD2x servers from the public master lists, reached through the CoD2 Unbound relay. Nothing is contacted until you refresh.
+              </p>
+            </div>
+            {tab === "recent" && browser.recent.length > 0 && (
+              <Button className="shrink-0" onClick={() => browser.clearRecent()}>Clear Recent Servers</Button>
+            )}
           </div>
+          {state.progress && (
+            <div className="mbe-3 ms-2.5 flex items-center gap-2.5 rounded-banner border bg-well px-3.5 py-3 text-control">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <span>Asking {state.progress.total} {state.progress.total === 1 ? "server" : "servers"}. {state.progress.answered} {state.progress.answered === 1 ? "has" : "have"} answered.</span>
+                <Progress value={state.progress.answered} max={state.progress.total} aria-label="Servers that answered" />
+              </div>
+              <Button onClick={() => browser.halt()}>Stop</Button>
+            </div>
+          )}
           {linkWait && invite ? (
             <Empty title="Joining from a link" className="pbs-23">
               <LinkIcon aria-hidden className="order-first size-10 text-brand" strokeWidth={1.3} />
@@ -260,8 +286,17 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
               <span id="server-navigation" className="sr-only">
                 Use Up and Down to select a server, Home and End to jump to the first and last, and Tab for actions.
               </span>
-              <div
+              <ContextMenu.Root>
+              <ContextMenu.Trigger
                 ref={listRef}
+                onContextMenu={event => {
+                  const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-server]") : null
+                  const address = row?.dataset["server"]
+                  // Beside the rows the page's own menu opens.
+                  if (!address) return event.preventBaseUIHandler()
+                  setMenuFor(address)
+                  browser.choose(address)
+                }}
                 role="list"
                 aria-describedby="server-navigation"
                 aria-label="Servers"
@@ -295,7 +330,9 @@ export function Servers({ browser, settings, paired }: { browser: ServerBrowser;
                     <span className="t-help">{state.hidden} more haven’t answered yet.</span>
                   </div>
                 )}
-              </div>
+              </ContextMenu.Trigger>
+              {menuFor && <ServerMenu browser={browser} address={menuFor} onFavorite={toggleFavorite} />}
+              </ContextMenu.Root>
             </>
           )}
         </main>
@@ -346,10 +383,12 @@ function ServerRow({
 }) {
   const name = server.unresolved ? server.address : server.name
   const ping = server.unresolved ? null : server.ping
+  const full = !server.unresolved && isFull(server)
   const bars = ping === null ? 0 : ping < 60 ? 4 : ping < 90 ? 3 : ping < 150 ? 2 : 1
   return (
     <div
       role="listitem"
+      data-server={server.address}
       className={cn(
         "flex items-center gap-4 rounded-panel border border-transparent py-2.5 ps-2.5 pe-5 hover:bg-hover max-lg:gap-2 max-lg:pe-3",
         selected && "border-selection-stroke bg-selection hover:bg-selection"
@@ -400,7 +439,7 @@ function ServerRow({
         <span className="w-20 shrink-0 text-end text-subhead max-lg:w-16 font-panel text-heading tabular-nums">
           {server.unresolved ? <span className="text-tertiary">–</span> : (
             <>
-              {server.players ?? "–"}
+              <span className={cn(full && "text-negative")}>{server.players ?? "–"}</span>
               <span className="text-control font-normal text-tertiary"> / {server.capacity || "–"}</span>
             </>
           )}
@@ -416,7 +455,7 @@ function ServerRow({
         onKeyDown={onKeyDown}
         aria-pressed={favorite}
         aria-description={name.replace(/\^\d/g, "") || server.address}
-        aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
+        aria-label={favorite ? "Remove from Favorites" : "Add to Favorites"}
         onClick={onFavorite}
       >
         <StarIcon aria-hidden className="size-3.75" fill={favorite ? "currentColor" : "none"} />
@@ -532,7 +571,14 @@ function Details({
               ))}
             </dl>
           )}
-          {details.canJoin && <ConfigStatus settings={settings} />}
+          {state.asking === details.address ? (
+            <Status tone="none" icon={<RefreshCwIcon aria-hidden />} className="px-1.5">Asking this server again…</Status>
+          ) : details.canJoin && (
+            <>
+              {details.full && <Status tone="none" icon={<UsersIcon aria-hidden />} className="px-1.5">This server is full.</Status>}
+              <ConfigStatus settings={settings} />
+            </>
+          )}
           <div className="mx-1.5 h-0.25 bg-separator" />
           <div className="flex items-center justify-between px-1.5">
             <span className="eyebrow text-xs tracking-section text-tertiary">Roster · {details.rosterCount}</span>
@@ -557,15 +603,43 @@ function Details({
               size="md"
               className={cn("w-9 px-0", details.favorite ? "text-brand" : "text-tertiary")}
               aria-pressed={details.favorite}
-              aria-label={details.favorite ? "Remove from favorites" : "Add to favorites"}
+              aria-label={details.favorite ? "Remove from Favorites" : "Add to Favorites"}
               onClick={() => toggleFavorite(details.address)}
             >
               <StarIcon aria-hidden className="size-4" fill={details.favorite ? "currentColor" : "none"} />
             </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button size="md" className="w-9 px-0" aria-label="More for this server" />}>
+                <CircleEllipsisIcon aria-hidden className="size-4" />
+              </DropdownMenuTrigger>
+              <ServerMenu browser={browser} address={details.address} onFavorite={toggleFavorite} />
+            </DropdownMenu>
           </div>
         </>
       )}
     </aside>
+  )
+}
+
+/* What can be done with one server, on a right click and from the button beside Join. */
+function ServerMenu({ browser, address, onFavorite }: { browser: ServerBrowser; address: string; onFavorite: (address: string) => void }) {
+  const state = useStore(browser)
+  const server = browser.list.servers.get(address)
+  const copy = (text: string, done: string) => {
+    const failed = () => browser.notify("This browser didn’t let the page copy.")
+    if (!navigator.clipboard) return failed()
+    navigator.clipboard.writeText(text).then(() => browser.notify(done), failed)
+  }
+  return (
+    <DropdownMenuContent className="min-w-59" aria-label={server?.name.replace(/\^\d/g, "") || address}>
+      <DropdownMenuItem disabled={!server || server.pending} onClick={() => browser.start(address)}>Join</DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={() => onFavorite(address)}>{browser.favorites.has(address) ? "Remove from Favorites" : "Add to Favorites"}</DropdownMenuItem>
+      <DropdownMenuItem onClick={() => copy(address, "Address copied.")}>Copy Address</DropdownMenuItem>
+      <DropdownMenuItem onClick={() => copy(joinLink(address) ?? address, "Join link copied.")}>Copy Join Link</DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={state.asking === address} onClick={() => browser.refreshServer(address)}>Refresh This Server</DropdownMenuItem>
+    </DropdownMenuContent>
   )
 }
 
@@ -584,6 +658,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
   const connect = state.connect
   const line = browser.connectLine()
   const bad = line?.tone === "bad"
+  const recent = connect.open ? browser.recentAddresses() : []
   return (
     <Dialog open={connect.open} onOpenChange={open => { if (!open) browser.closeConnect() }}>
       <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop)}>
@@ -591,7 +666,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
           className="flex flex-col gap-4"
           onSubmit={event => {
             event.preventDefault()
-            browser.joinTarget()
+            void browser.joinTarget()
           }}
         >
           <div className={sheetHead}>
@@ -603,7 +678,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
           </div>
           <div className="flex flex-col gap-2">
             <Input
-              className={cn(capsuleInput, "font-mono text-intro font-bold md:text-intro", bad && "border-negative")}
+              className={cn(capsuleInput, "text-intro font-bold md:text-intro", bad && "border-negative")}
               autoFocus
               value={connect.target}
               onChange={event => browser.setTarget(event.target.value)}
@@ -627,6 +702,29 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
             placeholder="Password, only if the server needs one"
             label="Server password"
           />
+          <Group>
+            <Row title="Add to Favorites">
+              <Switch className={switchLook} checked={connect.favorite} onCheckedChange={value => browser.setFavorite(value)} aria-label="Add to Favorites" />
+            </Row>
+          </Group>
+          {recent.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <span className="px-1 pbe-0.5 text-xs font-semibold text-muted-foreground">Recent addresses</span>
+              {recent.map(server => (
+                <button
+                  key={server.address}
+                  type="button"
+                  aria-label={`Use ${server.address}${server.name && `, ${server.name}`}`}
+                  className="flex h-7.5 cursor-pointer items-center gap-2 rounded-tile px-2 text-control outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-ring/75"
+                  onClick={() => browser.setTarget(server.address)}
+                >
+                  <span className="w-42.5 truncate text-start font-mono text-address">{server.address}</span>
+                  <span className="min-w-0 flex-1 truncate text-start text-muted-foreground">{server.name}</span>
+                  <span className="text-xs text-tertiary">{dayOf(server.when)}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <DialogFooter className={dialogFooter}>
             <span className="mr-auto text-xs text-tertiary">Without a port, {defaultPort} is used.</span>
             <DialogClose render={<Button size="md" className={sheetButton} />}>Cancel</DialogClose>

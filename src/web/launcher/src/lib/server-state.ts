@@ -32,6 +32,7 @@ interface ServerDetails {
   unavailable: boolean
   unresolved: boolean
   canJoin: boolean
+  full: boolean
   join: string
   favorite: boolean
   facts: [string, string][]
@@ -59,6 +60,10 @@ export interface ServerState {
   public: boolean
   filtersShown: boolean
   refreshing: boolean
+  /** How far a refresh of the list has come. */
+  progress: { answered: number; total: number } | null
+  /** The one server that is being asked again. */
+  asking: string | null
   status: string
   rows: ServerRow[]
   count: string
@@ -97,6 +102,7 @@ export interface ServerState {
     asked: string
     server: ServerReply | null
     password: string
+    favorite: boolean
   }
 }
 
@@ -115,6 +121,8 @@ export function initialServerState(): ServerState {
     public: false,
     filtersShown: false,
     refreshing: false,
+    progress: null,
+    asking: null,
     status: idleStatus,
     rows: [],
     count: "",
@@ -135,6 +143,6 @@ export function initialServerState(): ServerState {
     waiting: null,
     switchJoin: null,
     password: null,
-    connect: { open: false, target: "", check: "", asked: "", server: null, password: "" },
+    connect: { open: false, target: "", check: "", asked: "", server: null, password: "", favorite: false },
   }
 }
