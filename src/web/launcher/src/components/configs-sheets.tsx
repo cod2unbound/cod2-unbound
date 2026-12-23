@@ -84,7 +84,9 @@ export function NewLoadoutSheet({ loadouts, onCreate, onClose }: {
   return (
     <NameSheet
       title="New loadout"
-      detail="A loadout is its own Call of Duty 2 player profile. It isn’t used for your next game until you choose it."
+      detail={`A loadout is its own Call of Duty 2 player profile. ${loadouts.length === 0
+        ? "Your first one is used for your next game right away."
+        : "It isn’t used for your next game until you choose it."}`}
       icon={<PlusIcon />}
       action="Create Loadout"
       start=""
