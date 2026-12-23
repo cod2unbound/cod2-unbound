@@ -10,8 +10,9 @@ joined an internet server. Mac game windows drew with the original shaders.
 code, with no window.
 
 The Windows checks ran on three states while faults were being fixed. The
-last one differs from the release only in its version and in its built-in
-What's New line.
+last one differs from the release only in its version, in its built-in What's
+New line and in the sentence about joining again after a kick. The signed Setup
+is checked by itself.
 
 ## For players
 
@@ -44,8 +45,11 @@ Ten names with colours, spaces, quotes, brackets, digits only and two players
 of the same name were kicked correctly from a real dedicated server by the
 Mac launcher's own code, with no window. In the virtual machine Kick was
 pressed three times, and the player's game said "Server Disconnected - Player
-kicked." The two sentences about joining again are covered by tests; nobody
-waited the 5 minutes.
+kicked." On two dedicated servers on the Mac with the default setting, the same
+stand-in player came back: Original 1.3 let them in at once, and CoD2x refused
+them after 1.5 and 290 seconds and let them in after 305. That an Original 1.3
+server on the internet also holds a player out for 5 minutes was read in the
+game's code, not tried.
 
 **A menu file with mistakes no longer crashes the game.** A test with 30
 broken files crashed or failed in 21 of them before, and passes in both
@@ -102,6 +106,6 @@ virtual machine, with windows and silent.
 
 ## Technical
 
-- **Core tests.** The Windows launcher's 1,566 tests passed on the Mac at this
+- **Core tests.** The Windows launcher's 1,567 tests passed on the Mac at this
   version; 1,568 passed in the virtual machine on the last build there.
 - **Mac and Windows packages are built from the same release commit.**
