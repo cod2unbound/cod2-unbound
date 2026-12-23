@@ -343,6 +343,9 @@ test('the report of a crash holds places in the program and no address of a page
 test('the contact list says what this build does, and what the relay really keeps', () => {
   const who = sends => contacts(sends).map(({who: name}) => name);
   assert.deepEqual(who({crash: true, usage: true}).filter(name => !who({crash: false, usage: false}).includes(name)), ['Crash reports', 'PostHog, in the EU']);
+  // What Configs asks for has its lines too.
+  const all = contacts({crash: true, usage: true}).map(({who: name, when}) => name + ' ' + when).join('\n');
+  for (const name of ['player setups', 'share a loadout', 'Report a Problem', 'An address you type']) assert(all.includes(name), name);
   const lifetime = Number(/^KEY_LIFETIME = (\d+)/m.exec(source('tools/web/game_relay.py'))[1]);
   assert(contacts({crash: false, usage: false}).some(({when}) => when.includes(`works out an ID from your CD key to check it, and forgets it after ${lifetime / 60} minutes.`)));
 });

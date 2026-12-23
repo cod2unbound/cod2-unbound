@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { EllipsisIcon, LockIcon, PlusIcon, SearchIcon, TriangleAlertIcon, Undo2Icon, XIcon } from "lucide-react"
+import { EllipsisIcon, LockIcon, PlusIcon, RefreshCwIcon, SearchIcon, TriangleAlertIcon, Undo2Icon, XIcon } from "lucide-react"
 import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react"
 
 import type { Launcher } from "@/app-state"
@@ -12,6 +12,7 @@ import { DropArea, ImportSheets, useAdd } from "@/components/configs-import"
 import { Jump } from "@/components/configs-jump"
 import { barItem, barPill, pageBar, pageBody, when } from "@/components/configs-parts"
 import { NewLoadoutSheet, RenameLoadoutSheet } from "@/components/configs-sheets"
+import { CheckupPage, TuneSwitch } from "@/components/configs-checkup"
 import { readyPart } from "@/components/configs-ready"
 import { LevelSwitch, Settings } from "@/components/configs-settings"
 import { SetupPage } from "@/components/configs-setup"
@@ -30,6 +31,7 @@ import type { ConfigHistoryEntry, ConfigMetadata, ConfigOrigin } from "@/core/pr
 import { ConfigSettingsList } from "@/core/settings-list"
 import { Configs } from "@/lib/configs"
 import { Checker } from "@/lib/configs-check"
+import { Checkup } from "@/lib/configs-checkup"
 import { loadConfigsData } from "@/lib/configs-data"
 import type { ConfigsData } from "@/lib/configs-data"
 import { textFetcher, sharePost } from "@/lib/configs-fetch"
@@ -56,6 +58,7 @@ export { sharedSetups, takeBackSetups } from "@/lib/shared-setups"
 const tabs: readonly { readonly tab: ConfigsTab; readonly label: string }[] = [
   { tab: "settings", label: "Settings" },
   { tab: "binds", label: "Binds" },
+  { tab: "checkup", label: "Check-up" },
   { tab: "history", label: "History" },
 ]
 
@@ -65,6 +68,7 @@ interface Tools {
   readonly files: ProfileFiles
   readonly configs: Configs
   readonly checker: Checker
+  readonly checkup: Checkup
   readonly importer: Importer
   readonly setups: Setups
   readonly sharing: Sharing
@@ -82,7 +86,7 @@ function makeTools(data: ConfigsData, dialect: ConfigDialect, count: CountConfig
   const checker = new Checker(data, dialect)
   configs.count = checker.count = count
   return {
-    data, files, configs, view: new ConfigsView(), keyboard: new KeyboardStore(), gameKeys: new GameKeys(), checker,
+    data, files, configs, view: new ConfigsView(), keyboard: new KeyboardStore(), gameKeys: new GameKeys(), checker, checkup: new Checkup(data, configs),
     importer: new Importer(configs, catalog, fetcher, onMac), setups: new Setups(configs, catalog, records, fetcher, onMac),
     sharing: new Sharing(configs, catalog, records, sharePost(), pageVersion()),
   }
@@ -97,7 +101,8 @@ export async function openConfigs() {
     const changed = useStore(launcher.page, () => launcher.page.state.recordsChanged)
     if (!tools || made !== changed) tools = makeTools(data, dialect, (name, fields) => launcher.usage.record(name, fields))
     made = changed
-    return <Pages key={changed} tools={tools} dialect={dialect} />
+    const summariesOn = useStore(launcher.settings, () => launcher.settings.preferences.matchSummaries)
+    return <Pages key={changed} tools={tools} dialect={dialect} summariesOn={summariesOn} onSummaries={() => launcher.openSettings("privacy")} />
   }
 }
 
@@ -136,8 +141,8 @@ const onMac = /Mac/.test(navigator.userAgent)
 const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || target.matches("input:not([type=range]), textarea, select"))
 
-function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
-  const { data, files, configs, checker, importer, setups, sharing, view, keyboard, gameKeys } = tools
+function Pages({ tools, dialect, summariesOn, onSummaries }: { tools: Tools; dialect: ConfigDialect; summariesOn: boolean; onSummaries: () => void }) {
+  const { data, files, configs, checker, checkup, importer, setups, sharing, view, keyboard, gameKeys } = tools
   const state = useStore(configs)
   const light = useLight()
   const { saved, snapshot } = useStore(setups)
@@ -337,6 +342,11 @@ function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
                     <PlusIcon aria-hidden />
                   </Button>
                 )}
+                {tab === "checkup" && (
+                  <Button variant="icon" size="icon" aria-label="Run the check-up again" onClick={() => { void checkup.readMatches(); void configs.refresh() }}>
+                    <RefreshCwIcon aria-hidden />
+                  </Button>
+                )}
                 {menu}
               </div>
             </div>
@@ -354,6 +364,7 @@ function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
                   )}
                   {tab === "settings" && <LevelSwitch view={view} />}
                   {tab === "binds" && <BindsSwitch view={view} />}
+                  {tab === "checkup" && <TuneSwitch checkup={checkup} />}
                   {tab === "history" && <HistoryFilter value={filter} onPick={setFilter} />}
                 </div>
               </header>
@@ -365,6 +376,19 @@ function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
               {failure && <Failure title={failure.title} message={failure.message} onClose={() => configs.dismiss()} />}
               {tab === "settings" && <Settings configs={configs} view={view} data={data} list={list} current={current} running={running} />}
               {tab === "binds" && <Binds key={profile.id} configs={configs} view={view} data={data} list={list} gameKeys={gameKeys} keyboard={keyboard} current={current} running={running} />}
+              {tab === "checkup" && (
+                <CheckupPage
+                  key={profile.id}
+                  checkup={checkup}
+                  view={view}
+                  data={data}
+                  current={current}
+                  running={running}
+                  match={route.match}
+                  summariesOn={summariesOn}
+                  onTurnOn={onSummaries}
+                />
+              )}
               {tab === "history" && <History key={profile.id} configs={configs} current={current} catalog={data.catalog} filter={filter} />}
             </div>
           </>

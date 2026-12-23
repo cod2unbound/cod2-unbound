@@ -160,5 +160,5 @@ test('the pages of Player Setups have addresses', () => {
   assert.deepEqual(route.configsRoute(route.setupHash('vargr')), {place: 'setup', id: 'vargr'});
   assert.deepEqual(route.configsRoute('#configs/setup/..%2f'), {place: 'setups', filter: null});
   assert.deepEqual(route.configsRoute(route.savedHash), {place: 'saved'});
-  assert.deepEqual(route.configsRoute(route.loadoutsHash), {place: 'loadout', id: null, tab: 'settings'});
+  assert.deepEqual(route.configsRoute(route.loadoutsHash), {place: 'loadout', id: null, tab: 'settings', match: null});
 });
