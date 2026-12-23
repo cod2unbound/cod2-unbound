@@ -36,6 +36,8 @@ import UserNotifications
     /// Quitting with the game open asks whether to leave the game running or quit both.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let model = LauncherState.model
+        // A removal takes seconds and ends with Quit of its own.
+        if model.uninstallWorking { return .terminateCancel }
         if model.gameRunning && !model.quitConfirmed {
             LauncherState.showWindow()
             model.confirmQuitWithGame()
@@ -128,7 +130,7 @@ struct LauncherCommands: Commands {
         NSApp.activate(ignoringOtherApps: true)
     }
     /// Settings and its panes stay reachable while the game runs; not during setup or an update install.
-    private var settingsAvailable: Bool { !model.onboard && !model.installingUpdate }
+    private var settingsAvailable: Bool { !model.onboard && !model.appIsLeaving }
     /// The Server menu's row commands act on the selection Servers is showing.
     private var selectedServer: GameServer? { model.page == .servers && model.canNavigate ? model.selected : nil }
     var body: some Commands {

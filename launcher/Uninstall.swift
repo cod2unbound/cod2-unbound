@@ -8,7 +8,7 @@ struct UninstallChoice: Equatable, Sendable {
     /// Move the player's files too; keeping them is what the sheet opens with.
     var files = false
     /// Remove the CD key too, whatever happens to the files.
-    var key = false
+    var cdKey = false
 }
 
 struct UninstallPlaces: Sendable {
@@ -174,12 +174,14 @@ enum UninstallGame {
 }
 
 /// The parts of a removal that reach outside the places above. A check run passes its own, so nothing
-/// it does lands in the account's Trash or keychain.
+/// it does lands in the account's Trash or keychain, and no helper stays behind.
 struct UninstallActions: Sendable {
     var trash: @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     /// How many passwords a keychain service holds, and deleting them; no password is ever read.
     var passwordCount: @Sendable (String) -> Int = UninstallKeychain.count
     var deletePasswords: @Sendable (String) -> Bool = UninstallKeychain.delete
+    /// Starts the helper that clears up after the app has quit.
+    var cleanUp: @Sendable ([String]) throws -> Void = UninstallCleanup.start
 }
 
 enum UninstallKeychain {
@@ -279,7 +281,7 @@ struct Uninstaller: Sendable {
     var actions = UninstallActions()
 
     /// The steps this choice takes, in order.
-    var steps: [UninstallStep] { UninstallStep.allCases.filter { $0 == .files ? choice.files : $0 == .key ? choice.key : true } }
+    var steps: [UninstallStep] { UninstallStep.allCases.filter { $0 == .files ? choice.files : $0 == .key ? choice.cdKey : true } }
 
     /// A game writes to the folder for as long as it runs, however it was started: it holds `.running` locked.
     static func gameIsRunning(_ places: UninstallPlaces) -> Bool {
@@ -313,7 +315,7 @@ struct Uninstaller: Sendable {
                 failures.append(.init(path: UninstallWords.passwords, reason: .keychain))
             }
         }
-        if choice.key {
+        if choice.cdKey {
             progress(.key)
             for item in places.keyItems { failures += move(item) }
             removeEmptyKeyFolder()
@@ -402,6 +404,9 @@ enum UninstallCleanup {
 enum UninstallWords {
     static let title = "Uninstall CoD2 Unbound?"
     static let passwords = "Saved server passwords"
+    static let failedTitle = "Some files couldn’t be moved to the Trash"
+    static let appStayedTitle = "CoD2 Unbound couldn’t be moved to the Trash"
+    static let doneTitle = "CoD2 Unbound is in the Trash"
     /// In place of moving the files, before the player chooses.
     static let gameUnclear = "These files can’t be moved: CoD2 Unbound couldn’t tell your Call of Duty 2 game folder apart from them."
     static let gameRunning = "The game is running. Quit the game to uninstall."
@@ -421,7 +426,7 @@ enum UninstallWords {
         if sizes.passwords > 0 { lines.append((passwords, "Deleted from your keychain")) }
         return lines
     }
-    static func key(ending: String, removed: Bool) -> String {
+    static func cdKeyDetail(ending: String, removed: Bool) -> String {
         removed ? "The key ending in \(ending) moves to the Trash. You need it to play online again."
             : "The key ending in \(ending) stays for the next time you install."
     }
@@ -453,6 +458,12 @@ enum UninstallWords {
         let count = servers.compactMap(\.players).reduce(0, +)
         return count == 0 ? nil : count == 1 ? "1 player" : "\(count) players"
     }
+    static func didNotStop(_ names: [String]) -> String {
+        let after = "so nothing was removed. Try again, or stop"
+        if names.count > 1 { return "Your \(names.count) servers didn’t stop in time, \(after) them in Servers › Hosting first." }
+        let name = names.first.flatMap { $0.isEmpty ? nil : "“\($0)”" } ?? "Your server"
+        return "\(name) didn’t stop in time, \(after) it in Servers › Hosting first."
+    }
     static func stopAction(_ count: Int) -> String { count == 1 ? "Stop Server and Uninstall" : "Stop Servers and Uninstall" }
     static func reason(_ failure: UninstallFailure) -> String {
         let text = switch failure.reason {
@@ -467,7 +478,7 @@ enum UninstallWords {
     static func done(_ choice: UninstallChoice, hadKey: Bool, freed: Int64) -> String {
         let free = "Empty the Trash to free \(SettingsText.bytes(freed))."
         let again = "Install CoD2 Unbound again to pick up where you left off."
-        switch (choice.files, hadKey ? choice.key : nil) {
+        switch (choice.files, hadKey ? choice.cdKey : nil) {
         case (true, true?): return "Your files and your CD key are in the Trash too. \(free)"
         case (true, false?): return "Your files are in the Trash too. Your CD key is still on this Mac. \(free)"
         case (true, nil): return "Your files are in the Trash too. \(free)"

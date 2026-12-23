@@ -8,8 +8,9 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ### For players
 
-- Uninstalling on Windows asks what should happen to your files: keep them, or
-  move them to the Recycle Bin. Removing your CD key is a separate choice.
+- Uninstall CoD2 Unbound on a Mac from Settings › Advanced. On both systems it
+  asks what should happen to your files: keep them, or move them to the Trash or
+  Recycle Bin. Removing your CD key is a separate choice.
 
 ## [0.5.2] - 2026-12-23
 

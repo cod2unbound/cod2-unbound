@@ -197,8 +197,17 @@ trusted engine arguments after `--`.
 
 ## Uninstalling
 
-**On a Mac:** quit CoD2 Unbound and the game, then drag the app from
-Applications to the Trash. Your files stay until you remove them yourself:
+**On a Mac:** open Settings → Advanced and choose **Uninstall…**. The app and
+its caches move to the Trash. You choose what happens to the rest:
+
+- **Keep my files** leaves everything where it is, ready if you install again.
+- **Move my files to the Trash too** also deletes the server passwords you saved
+  from your keychain. You can put the files back until you empty the Trash.
+- **Remove my CD key from this Mac** moves the file with your key to the Trash.
+  You need the key to play online again.
+
+A dedicated server you set up on its own isn't touched. If you drag the app from
+Applications to the Trash instead, your files stay until you remove them:
 
 - `~/Library/Application Support/CoD2 Unbound` holds your loadouts, settings,
   demos, screenshots, logs and hosted servers.

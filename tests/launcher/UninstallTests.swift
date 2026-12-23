@@ -58,7 +58,7 @@ struct Home {
     var appThere: Bool { FileManager.default.fileExists(atPath: app.path) }
     var places: UninstallPlaces { .init(user: user, app: app, bundleID: Self.id, gameFolder: user.appendingPathComponent("Games/CoD2").path) }
     func run(files: Bool = false, key: Bool = false, places: UninstallPlaces? = nil) -> Uninstaller.Outcome {
-        Uninstaller(places: places ?? self.places, choice: .init(files: files, key: key), actions: bin.actions).run()
+        Uninstaller(places: places ?? self.places, choice: .init(files: files, cdKey: key), actions: bin.actions).run()
     }
     var othersThere: Bool {
         ["Library/Application Support/CoD2 Unbound Server/server.cfg", "Library/Application Support/Another App/data",
@@ -330,7 +330,7 @@ struct Home {
         check(UninstallWords.serversQuestion([("A", 5)]).message == "5 players are on it and will be disconnected.", "the question counts players")
         check(UninstallWords.serversQuestion([("A", nil)]).message == "Anyone still playing will be disconnected.", "a server that hasn't said")
         check(UninstallWords.serversQuestion([("A", 0), ("B", 0)]).message == "Nobody is playing right now.", "empty servers")
-        check(UninstallWords.done(.init(files: true, key: true), hadKey: true, freed: 316_000_000) == "Your files and your CD key are in the Trash too. Empty the Trash to free 316 MB.", "all removed")
+        check(UninstallWords.done(.init(files: true, cdKey: true), hadKey: true, freed: 316_000_000) == "Your files and your CD key are in the Trash too. Empty the Trash to free 316 MB.", "all removed")
         check(UninstallWords.done(.init(), hadKey: true, freed: 0) == "Your files and your CD key are still on this Mac. Install CoD2 Unbound again to pick up where you left off.", "all kept")
         check(UninstallWords.reason(.init(path: "", reason: .refused, isKey: true)) == "macOS didn’t allow it. This file holds your CD key.", "the key's file is named as such")
     }

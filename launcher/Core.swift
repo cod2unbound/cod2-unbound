@@ -3,6 +3,7 @@ import Carbon
 import Darwin
 import CryptoKit
 import Security
+import os
 
 struct LauncherError: LocalizedError, Sendable {
     var message: String
@@ -361,7 +362,14 @@ extension GameLaunchPlan {
 }
 
 enum PrivateFile {
+    /// The launcher's folder once an uninstall takes it away: nothing may make it again.
+    private static let sealed = OSAllocatedUnfairLock<String?>(initialState: nil)
+    static func seal(below folder: URL) { sealed.withLock { $0 = folder.standardizedFileURL.path + "/" } }
+    static func unseal() { sealed.withLock { $0 = nil } }
     static func write(_ data: Data, to target: URL) throws {
+        if let folder = sealed.withLock({ $0 }), target.standardizedFileURL.path.hasPrefix(folder) {
+            throw LauncherError(message: "CoD2 Unbound is being uninstalled.")
+        }
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let temporary = target.appendingPathExtension(UUID().uuidString)
         let fd = open(temporary.path, O_CREAT | O_EXCL | O_WRONLY, 0o600)

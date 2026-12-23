@@ -859,7 +859,13 @@ struct AdvancedPane: View {
                     SettingsFeedbackLine(model: model, pane: .advanced).padding(.horizontal, -6)
                 }
             }
+            FormGroup {
+                FormRow("Uninstall CoD2 Unbound", detail: "Moves the app to the Trash. You choose whether your loadouts, demos and screenshots stay.") {
+                    Button("Uninstall…", action: model.openUninstall).glassAction().controlSize(.large).disabled(!model.canUninstall)
+                }
+            }
         }
+        .sheet(isPresented: Binding(get: { model.uninstall != nil }, set: { if !$0 { model.cancelUninstall() } })) { UninstallSheet(model: model).sheetShapeAudit() }
         .onChange(of: copied?.text) { if let text = copied?.text { NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text]) } }
     }
     private var warningsDetail: String {
