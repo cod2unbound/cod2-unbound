@@ -214,6 +214,7 @@ void Cod2x_Init(void)
     CG_Cod2xSpectatorInit();
     CG_Cod2xRadarInit();
     Cod2x_InitHudControls();
+    Cod2x_InitClientControls();
     Cod2x_RegisterProcessedList();
 #endif
 #if defined(COD2_X64) && COD2_X64
