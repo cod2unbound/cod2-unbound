@@ -605,8 +605,12 @@ test('a configured HTTPS site serves only the two direct mod archive families', 
                      root+'zpam334.iwd#frag',root+'sub/zpam334.iwd',
                      'https://mirror.example/zpam/main/zpam334.iwd'])
     assert.equal(enabled.archiveURL(url), url);
+  // A relay passes on only what a server named, and the game asks for these itself.
   enabled.routeState(enabled.workerRoute.id, 2);
-  const local = new URL(enabled.archiveURL(root+'zpam334.iwd'));
+  assert.equal(enabled.archiveURL(root+'zpam334.iwd'), 'https://play.example/zpam/main/zpam334.iwd');
+  const other = setup(false);
+  other.routeState(other.workerRoute.id, 2);
+  const local = new URL(other.archiveURL(root+'zpam334.iwd'));
   assert.equal(local.pathname, '/archive');
   assert.equal(local.searchParams.get('url'), root+'zpam334.iwd');
 });

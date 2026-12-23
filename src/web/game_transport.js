@@ -476,14 +476,15 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   archiveURL(url) {
+    // export-begin: codx
+    // Only remap the two HTTPS archives from Cod2x_ZpamDirectURL. The game asks
+    // for them itself, and a relay passes on only what the server named.
+    if (this.acceptIdentity && typeof GameLaunch !== 'undefined' && GameLaunch.proxyZpam &&
+        location.protocol === 'https:' &&
+        /^https:\/\/cod2x\.me\/zpam\/main\/zpam(?:_maps_v)?[0-9]+\.iwd$/i.test(url))
+      return location.origin + new URL(url).pathname;
+    // export-end
     if (!(this.workerRoute?.files || this.socket?.protocol.endsWith('.files.v1'))) {
-      // export-begin: codx
-      // Only remap the two HTTPS archives from Cod2x_ZpamDirectURL.
-      if (this.acceptIdentity && typeof GameLaunch !== 'undefined' && GameLaunch.proxyZpam &&
-          location.protocol === 'https:' &&
-          /^https:\/\/cod2x\.me\/zpam\/main\/zpam(?:_maps_v)?[0-9]+\.iwd$/i.test(url))
-        return location.origin + new URL(url).pathname;
-      // export-end
       // Mixed content cannot be fetched from the HTTPS game. The site
       // serves only fixed mirror directories. Keep query strings and credentials out of this route.
       if (typeof GameLaunch !== 'undefined' && GameLaunch.httpMirrors && location.protocol === 'https:' &&

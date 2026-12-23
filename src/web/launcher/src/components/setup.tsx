@@ -13,7 +13,7 @@ import {
   TriangleAlertIcon,
   UserIcon,
 } from "lucide-react"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import type * as React from "react"
 
 import { Banner, GameName, Group, HeroScene, Mark, Row, Status } from "@/components/parts"
@@ -25,7 +25,7 @@ import { bytes } from "@/lib/game-data.ts"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.ts"
 import { colourRuns } from "@/lib/names"
 import type { PlayerConfig } from "@/lib/profile-config"
-import { stepNames, steps, type Setup } from "@/lib/setup.ts"
+import { measureRoom, stepNames, steps, type Setup } from "@/lib/setup.ts"
 import { useStore } from "@/lib/use-store"
 
 
@@ -450,7 +450,6 @@ export function SetupPage({ setup, light, link = null }: { setup: Setup; light: 
         <div className="flex-1" />
         {alt && <Button size="md" disabled={state.busy} onClick={() => (link && group === "ready" ? setup.notNow() : setup.skip())}>{alt}</Button>}
         <Button variant="prominent" size="md" disabled={blocked} onClick={() => setup.next()}>
-          {group === "ready" && <CheckIcon aria-hidden className="hidden" />}
           {primary}
         </Button>
       </div>
@@ -467,7 +466,17 @@ function configSummary(config: PlayerConfig, fromConfig: boolean) {
 }
 
 /* This browser can't run the game: what is missing, and the app as the other way to play. */
-export function CantRun({ checks, light }: { checks: { t: string; d: string; ok: boolean; state: string }[]; light: boolean }) {
+export function CantRun({ checks: found, light }: { checks: { t: string; d: string; ok: boolean; state: string }[]; light: boolean }) {
+  const [checks, setChecks] = useState(found)
+  useEffect(() => {
+    let shown = true
+    void measureRoom(found).then(rows => {
+      if (shown) setChecks(rows)
+    })
+    return () => {
+      shown = false
+    }
+  }, [found])
   return (
     <div role="main" className="fixed inset-0 overflow-y-auto">
       <SetupBackdrop light={light} />

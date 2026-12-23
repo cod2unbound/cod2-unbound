@@ -1,0 +1,104 @@
+"""Read the few parts of the game's own packets that the relay has to check."""
+import re
+
+OOB = b'\xff' * 4
+# The game packs its messages with one fixed code per byte. Each entry is the
+# code's length times 4096 plus its bits, first bit lowest. The engine derives
+# them from the weights in msg_mp.c; tests/browser/message_codes.c compares.
+CODES = [int(code, 16) for code in """
+02002 0501b 07048 0706c 080a1 08011 07010 0603f 05015 07034 07069 0700b 07013 0602d 08039 090ac
+07025 09058 091f0 091f8 0a1dd 0a3f3 0a22b 0a323 090f4 0a18d 0a0ab 0a363 0a1eb 08043 0904f 080d4
+06037 0a0d3 09044 0a2cd 0a3c5 0a3f9 0a30d 0a3cd 09094 0a1ac 0a033 0a014 0a271 0a2f0 091f4 08078
+07027 080c3 080ef 09197 08053 080b1 0900d 09161 09007 090f1 09199 0a191 0a123 090bc 09144 0a1f3
+080cf 07050 0707c 07004 08021 08051 09080 09070 0913d 0a063 0a2d7 0a371 0919d 0a2ab 0a1c7 0a333
+0912c 0a09d 0a16b 0a36b 0a1d3 0a171 0a1e3 0a233 0a0d7 0a2cb 09170 090a8 090c7 09105 090eb 080d8
+090f3 0803c 091ab 0918f 09097 07030 08041 0914f 0601c 08028 090bd 090c4 08098 0908f 0800c 080b3
+08085 0808c 08047 08079 07059 07040 08017 08019 0804b 080e1 080a3 08073 0806f 07068 07008 07065
+0601f 07029 0704c 0707d 0800f 08083 08001 08087 08067 080e7 08057 08074 091cb 091c4 09081 0904d
+09131 0a163 09180 0a3d7 0a02b 0a145 0a06b 0a03d 0a32b 0a0f9 0a0e3 0a245 0a12b 0a031 0a3eb 0a1b9
+09114 0a1f9 0a133 0a02c 0a2dd 0a1c1 0a31d 0a1d1 09138 0a061 0a2e3 0a345 0a26b 0a0cd 0a0cb 0a14d
+09038 0a3c1 0a23d 0a3bc 0a0c5 0a3ac 0a3e3 0a299 0a3d3 0a214 0a203 0a1bc 0a29d 0a381 0a263 0a08d
+08054 09103 0805d 06020 07009 0a3c7 0a307 080b8 091f1 0a22c 0a045 0a003 0a11d 0a1c5 0a34d 0a01d
+09000 0a3b9 0a0dd 0a181 0a10d 0a0b9 0a1cd 0a394 0a1bd 0a194 0a38d 0a158 0a3bd 0a0c1 0a3dd 0a0f8
+090d1 09091 0a099 0a2f8 0a023 0a071 0a2d3 0a391 07049 0a231 0a107 0a261 0a223 08018 0a205 0a2c1
+0a1d7 0a0f0 0a2c5 0a300 0a3d1 0a3a8 0a21d 0b500 0a005 0a358 0a2f9 0a1a8 0a2b9 0a28d 0702f 06024
+""".split()]
+LONGEST = 11
+LARGEST = 0x20000
+
+
+def _by_first_bits():
+    table = [None] * (1 << LONGEST)
+    for byte, code in enumerate(CODES):
+        length, bits = code >> 12, code & 0xfff
+        for rest in range(1 << (LONGEST - length)):
+            table[bits | rest << length] = byte, length
+    return table
+
+
+FIRST_BITS = _by_first_bits()
+
+
+def unpack(data):
+    """Undo the game's compression. Stops where the packet ends."""
+    out = bytearray()
+    bit, end = 0, len(data) * 8
+    while bit < end and len(out) < LARGEST:
+        at = bit >> 3
+        entry = FIRST_BITS[int.from_bytes(data[at:at + 3], 'little') >> (bit & 7) & (1 << LONGEST) - 1]
+        if entry is None or bit + entry[1] > end:
+            break
+        out.append(entry[0])
+        bit += entry[1]
+    return bytes(out)
+
+
+def pack(data):
+    bits = size = 0
+    for byte in data:
+        bits |= (CODES[byte] & 0xfff) << size
+        size += CODES[byte] >> 12
+    return bits.to_bytes((size + 7) // 8, 'little')
+
+
+def disguise(data, challenge, sequence, command):
+    """The game's exclusive-or over a server message. Applied twice it is undone."""
+    key = (challenge ^ sequence) & 255
+    out = bytearray(data)
+    for i in range(len(out)):
+        key ^= command[i % len(command)] << (i & 1) & 255
+        out[i] ^= key
+    return bytes(out)
+
+
+def connect_info(packet):
+    """The settings in a player's connection request, in order, or None when it is not a proper one."""
+    request = re.fullmatch(OOB + br'connect "((?:\\[^\\"\x00-\x1f]+\\[^\\"\x00-\x1f]*)+)"[\x00\r\n]*', packet)
+    if not request:
+        return None
+    parts = request[1].split(b'\\')[1:]
+    return [(key.lower(), value) for key, value in zip(parts[::2], parts[1::2])]
+
+
+def one_value(info, name):
+    """A setting that is in the request exactly once, or None."""
+    values = [value for key, value in info or () if key == name]
+    return values[0] if len(values) == 1 else None
+
+
+def web_download(packet, challenge, file):
+    """The web address and size a server names for `file`, or None.
+
+    A server that sends players to a web address says so in a message to that
+    player. It is disguised with the player's challenge and their last request,
+    which was `download <file>`.
+    """
+    if len(packet) < 9 or packet.startswith(OOB) or packet[3] & 0x80:
+        return None
+    sequence = int.from_bytes(packet[:4], 'little')
+    message = unpack(disguise(packet[8:], challenge, sequence, b'download ' + file))
+    named = re.search(br'\x05\xff\xff([Hh][Tt][Tt][Pp][Ss]?://[!-~]{1,1000})\x00(.{4})[\x00\x01]\x00\x00\x00', message, re.S)
+    if not named:
+        return None
+    size = int.from_bytes(named[2], 'little', signed=True)
+    return (named[1].decode('ascii'), size) if size > 0 else None

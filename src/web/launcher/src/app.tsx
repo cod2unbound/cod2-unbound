@@ -9,7 +9,7 @@ import { SettingsDialog } from "@/components/settings"
 import { CantRun, SetupPage } from "@/components/setup"
 import { StartCard, type StartState } from "@/components/start-card"
 import { TopBar } from "@/components/top-bar"
-import { mapPlace, modeName, editionName } from "@/lib/names"
+import { dayOf, editionName, mapPlace, modeName } from "@/lib/names"
 import { recentInfo } from "@/lib/servers"
 import { useStore } from "@/lib/use-store"
 
@@ -35,7 +35,7 @@ function recentRows(): RecentRow[] {
       name: server.name,
       map: server.map,
       meta: [mapPlace(server.map), modeName(server.mode), server.extended === null ? "" : editionName(server.extended)].filter(Boolean).join(" · "),
-      when: when(server.when),
+      when: dayOf(server.when),
     }
   })
 }
@@ -56,15 +56,6 @@ function Contours() {
 }
 
 /* "Today", "Yesterday" or the day and month, as on the board. */
-function when(time?: number) {
-  if (!time) return undefined
-  const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const days = Math.round((day(new Date()) - day(new Date(time))) / 86400000)
-  if (days === 0) return "Today"
-  if (days === 1) return "Yesterday"
-  return new Date(time).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
-}
-
 /* The page as a whole: Home or Servers under the top bar, Settings over them, setup over everything on a first
    visit, and the starting card after Launch. */
 export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: boolean) => void } }) {
