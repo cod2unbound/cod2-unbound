@@ -149,19 +149,22 @@ public sealed class ServerDownloads(Func<string, IDisposable?>? holdDirectory = 
             return new(Review(home, dataPath, gameRunning: true), null);
 
         List<string> failed = [], tooBig = [];
+        string? changed = null;
         var current = List(home, dataPath);
         var reviewed = review.Items.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var item in items.DistinctBy(item => item.Id).Where(item => reviewed.Contains(item.Id)))
         {
             try { RemoveCurrent(item, current, recycle); }
+            catch (NoRecycleBinException error) when (error.SettingsChanged) { changed = error.Message; }
             catch (NoRecycleBinException) { tooBig.Add(item.Name); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { failed.Add(item.Name); }
         }
         return new(Review(home, dataPath, gameRunning()),
-            failed.Count + tooBig.Count == 0 ? null : string.Join(' ', new[]
+            failed.Count + tooBig.Count == 0 && changed is null ? null : string.Join(' ', new[]
             {
                 failed.Count == 0 ? "" : $"Couldn’t move {string.Join(", ", failed)} to the Recycle Bin.",
                 tooBig.Count == 0 ? "" : $"The Recycle Bin can’t hold {string.Join(", ", tooBig)}. You can delete it yourself.",
+                changed ?? ""
             }.Where(line => line.Length != 0)));
     }
 

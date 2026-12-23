@@ -79,6 +79,14 @@ internal static partial class Program
             Equal((false, true), (RecycleBinRoom.Holds(bin with { PolicyPercent = 5 }, 60 * megabyte), RecycleBinRoom.Holds(bin with { PolicyPercent = 5 }, 40 * megabyte)));
             Equal(false, RecycleBinRoom.Holds(bin with { PolicyPercent = 90 }, 100 * megabyte));
         });
+        Check("the Recycle Bin counts as it was when Windows first read it", () =>
+        {
+            var small = bin with { MaxMegabytes = 2 };
+            Equal((small, small), (RecycleBinRoom.Stricter(small, bin), RecycleBinRoom.Stricter(bin, small)));
+            Equal(true, RecycleBinRoom.Stricter(bin with { DeletesAtOnce = true }, bin).DeletesAtOnce);
+            Equal(bin, RecycleBinRoom.Stricter(bin with { MaxMegabytes = null }, bin));
+            Equal((false, true), (new NoRecycleBinException().SettingsChanged, new NoRecycleBinException(settingsChanged: true).SettingsChanged));
+        });
         Check("what goes to the Recycle Bin is measured without following links", () =>
         {
             string root = Directory.CreateTempSubdirectory("recycle-room-").FullName;

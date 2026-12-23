@@ -21,6 +21,13 @@ public static class RecycleBinRoom
         return bytes <= limit - limit / 20 - Megabyte;
     }
 
+    /// <summary>The settings now, but never with more room than before.</summary>
+    public static RecycleBinSettings Stricter(RecycleBinSettings kept, RecycleBinSettings now) => now with
+    {
+        MaxMegabytes = kept.MaxMegabytes < now.MaxMegabytes ? kept.MaxMegabytes : now.MaxMegabytes,
+        DeletesAtOnce = kept.DeletesAtOnce || now.DeletesAtOnce
+    };
+
     /// <summary>What a file or folder takes on the drive. A link counts for itself, not for where it leads. Throws when
     /// something in it can't be read.</summary>
     public static long Size(string path)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using CoD2Unbound.Core;
 using Microsoft.Win32;
@@ -13,6 +14,10 @@ internal static class WindowsRecycleBin
     private const uint WantNukeWarning = 0x4000, EarlyFailure = 0x00100000, RecycleOnDelete = 0x00080000;
 
     private const uint NoConnectedElements = 0x2000;
+
+    // Windows keeps the settings it read first for as long as the program runs. So does this, or it would let an item
+    // through that Windows still finds too big.
+    private static readonly ConcurrentDictionary<string, RecycleBinSettings> Kept = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The room an item needs in the Recycle Bin of its drive. Throws when the bin wouldn't take it, or when
     /// that can't be told: Windows would offer to delete the item for good.</summary>
@@ -40,10 +45,12 @@ internal static class WindowsRecycleBin
             using var user = Registry.CurrentUser.OpenSubKey(policies);
             using var machine = Registry.LocalMachine.OpenSubKey(policies);
             long? Policy(string value) => Number(machine, value) ?? Number(user, value);
-            var bin = new RecycleBinSettings(Number(settings, "MaxCapacity"), Number(settings, "NukeOnDelete") is not (null or 0),
+            var now = new RecycleBinSettings(Number(settings, "MaxCapacity"), Number(settings, "NukeOnDelete") is not (null or 0),
                 Policy("NoRecycleFiles") is not (null or 0), Policy("RecycleBinSize"), new DriveInfo(drive).TotalSize);
             long size = RecycleBinRoom.Size(path);
-            return RecycleBinRoom.Holds(bin, checked(size + besides)) ? size : throw new NoRecycleBinException();
+            long needed = checked(size + besides);
+            var bin = Kept.AddOrUpdate(id, now, (_, kept) => RecycleBinRoom.Stricter(kept, now));
+            return RecycleBinRoom.Holds(bin, needed) ? size : throw new NoRecycleBinException(settingsChanged: RecycleBinRoom.Holds(now, needed));
         }
         catch (Exception error) when (error is not NoRecycleBinException &&
             error is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or OverflowException)

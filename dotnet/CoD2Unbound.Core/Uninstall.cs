@@ -15,7 +15,13 @@ public sealed record UninstallFacts(string Folder, bool FolderThere, long Bytes,
     IReadOnlyList<string> ServerFiles, bool ServerRunning, bool GameUnclear = false);
 
 /// <summary>The recycler couldn't keep the item: a drive without a Recycle Bin, or not enough room in it.</summary>
-public sealed class NoRecycleBinException() : IOException(Uninstall.Reason(UninstallReason.NoRecycleBin));
+/// <param name="settingsChanged">It has the room now, but Windows still goes by the settings from when the launcher opened.</param>
+public sealed class NoRecycleBinException(bool settingsChanged = false) : IOException(settingsChanged
+    ? "You changed the Recycle Bin’s settings. Quit CoD2 Unbound, open it again, then try once more."
+    : Uninstall.Reason(UninstallReason.NoRecycleBin))
+{
+    public bool SettingsChanged => settingsChanged;
+}
 
 public interface IUninstallPlatform
 {
