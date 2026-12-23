@@ -77,7 +77,7 @@ const GameLaunch = (() => {
   // edition, ports for the relay or persistent settings from an invitation.
   function invitation(hash) {
     const params = new URLSearchParams(hash.slice(1));
-    if (params.has('invite') || !params.has('join')) return null;
+    if (!params.has('join')) return null;
     const address = params.get('join');
     if (!endpoint(address) || params.getAll('join').length !== 1 || params.getAll('name').length > 1 ||
         [...params.keys()].some(key => key !== 'join' && key !== 'name'))
@@ -85,61 +85,15 @@ const GameLaunch = (() => {
     return {address, name:settings({name:params.get('name') ?? ''}).name};
   }
 
-  // A friend's invitation carries one random code and nothing else. It is
-  // never a command, an address or a setting, and only an HTTPS page can use it.
-  const inviteCode = code => typeof code === 'string' && /^[a-f0-9]{32}$/.test(code);
-
-  function friendInvitation(hash) {
-    const params = new URLSearchParams(hash.slice(1));
-    if (!params.has('invite')) return null;
-    const code = params.get('invite');
-    if (location.protocol !== 'https:' || !inviteCode(code) || params.size !== 1)
-      throw Error('This link isn’t complete.');
-    return code;
-  }
-
-  function inviteLink(code, home) {
-    const link = new URL(home);
-    if (!inviteCode(code) || link.origin !== location.origin || link.protocol !== 'https:' ||
-        link.username || link.password || !link.pathname.endsWith('/index.html'))
-      throw Error('Invalid invitation.');
-    link.search = '';
-    link.hash = 'invite=' + code;
-    return link.href;
-  }
-
-  // One word for the invitation page about how the player came back to it.
-  // It names a state the page knows, never text to show.
-  const inviteNotes = new Set(['left', 'setup', 'ended', 'full', 'offline']);
-  function noteInvite(note, homeScope = scope) {
-    try { sessionStorage.setItem(homeScope + 'inviteNote', note); }
-    catch { /* The invitation still opens, without the explanation. */ }
-  }
-  function takeInviteNote() {
-    try {
-      const note = sessionStorage.getItem(scope + 'inviteNote');
-      sessionStorage.removeItem(scope + 'inviteNote');
-      return inviteNotes.has(note) ? note : '';
-    } catch { return ''; }
-  }
-
-  function backToInvite(code, home, note) {
-    noteInvite(note, scopeFor(home));
-    location.replace(inviteLink(code, home));
-  }
-
   const gamePath = edition => edition ? edition + '/cod2.html' : 'cod2.html';
 
-  function launch(address, options, edition = '', relay, invite) {
-    if (invite !== undefined && (!inviteCode(invite) || address !== null || location.protocol !== 'https:'))
-      throw Error('This link isn’t complete.');
+  function launch(address, options, edition = '', relay) {
     if (address !== null && !endpoint(address)) throw Error('Choose a listed server.');
     if (edition !== '' && !editions.has(edition)) throw Error('Invalid game version.');
-    // An invitation always uses the site it was opened on.
-    const target = invite ? page(gamePath(edition), '') : page(gamePath(edition));
+    const target = page(gamePath(edition));
     const id = crypto.randomUUID();
     const request = JSON.stringify({
-      id, address, edition, invite, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
+      id, address, edition, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
     });
     try { sessionStorage.setItem(scopeFor(target) + 'pending', request); }
     catch (error) {
@@ -169,33 +123,14 @@ const GameLaunch = (() => {
 
   // The starting card runs in the launcher folder. The parent game page
   // carries the relay choices and owns the pending request for its edition.
-  const ownGame = game => game.origin === root.origin &&
-    ['', ...editions].some(edition => game.pathname === new URL(gamePath(edition), root).pathname);
-  function startingId(game) {
-    if (!game.hash && globalThis.parent?.location.href === game.href)
-      return parent.history.state?.cod2Starting;
-    return new URLSearchParams(game.hash.slice(1)).get('launch');
-  }
-
-  // The invitation a start belongs to, for a card that offers setup first.
-  function startInvite(gameURL) {
-    const game = new URL(gameURL);
-    if (!ownGame(game)) return null;
-    let code;
-    try {
-      const id = startingId(game);
-      if (id) {
-        const data = JSON.parse(sessionStorage.getItem(scopeFor(game) + 'pending'));
-        if (data?.id === id) code = data.invite;
-      } else if (globalThis.parent?.location.href === game.href) code = parent.history.state?.cod2Invite;
-    } catch { /* Setup still opens, without the invitation. */ }
-    return inviteCode(code) ? code : null;
-  }
-
   function cancelStart(gameURL) {
     const game = new URL(gameURL);
-    if (!ownGame(game)) return new URL('index.html', root).href;
-    const id = startingId(game);
+    if (game.origin !== root.origin ||
+        !['', ...editions].some(edition => game.pathname === new URL(gamePath(edition), root).pathname))
+      return new URL('index.html', root).href;
+    let id = new URLSearchParams(game.hash.slice(1)).get('launch');
+    if (!game.hash && globalThis.parent?.location.href === game.href)
+      id = parent.history.state?.cod2Starting;
     if (id) {
       const ticket = scopeFor(game) + 'pending';
       try {
@@ -208,23 +143,11 @@ const GameLaunch = (() => {
   // Reload can be the way back to the menu after a failed Join. Keep only
   // the launcher layout on this history entry, never the invitation or args.
   let reloadEdition = globalThis.history?.state?.cod2Launcher;
-  function reloadHome() {
+  function menuAfterReload() {
     if (location.hash || location.pathname !== page('cod2.html').pathname) return null;
     if (reloadEdition !== '' && !(editions.has(reloadEdition) &&
         root.pathname.endsWith('/' + reloadEdition + '/'))) return null;
-    return page(reloadEdition ? '../index.html' : 'index.html');
-  }
-  // A match joined from an invitation ends with its page. Show the invitation
-  // again instead of the game's menu. Only a click there joins once more.
-  function reopenInvite() {
-    const code = globalThis.history?.state?.cod2Invite, home = inviteCode(code) && reloadHome();
-    if (!home || location.protocol !== 'https:') return false;
-    backToInvite(code, home, 'left');
-    return true;
-  }
-  function menuAfterReload() {
-    const home = reloadHome();
-    if (!home) return null;
+    const home = page(reloadEdition ? '../index.html' : 'index.html');
     const homeScope = scopeFor(home);
     return {args:[], address:null, relay:null, home:home.href, scope:homeScope,
       commit() {
@@ -248,8 +171,6 @@ const GameLaunch = (() => {
       throw Error('Could not read the launch request. Allow site storage in this browser, then reload.');
     }
     if (data.address !== null && !endpoint(data.address)) return null;
-    if (data.invite !== undefined && (location.protocol !== 'https:' || data.address !== null ||
-        data.relay !== undefined || !inviteCode(data.invite))) return null;
     if (data.edition && (!editions.has(data.edition) || !root.pathname.endsWith('/' + data.edition + '/'))) return null;
     const home = page(data.edition ? '../index.html' : 'index.html');
     const homeScope = scopeFor(home);
@@ -266,24 +187,12 @@ const GameLaunch = (() => {
       if (sessionStorage.getItem(ticket) !== request)
         throw Error('The launch request changed. Start again from the launcher.');
       sessionStorage.removeItem(ticket);
-      history.replaceState({cod2Launcher:data.edition || '', ...(data.invite ? {cod2Invite:data.invite} : {})},
-        '', page('cod2.html').href);
+      history.replaceState({cod2Launcher:data.edition || ''}, '', page('cod2.html').href);
       recentScope = homeScope;
       // A server link can start a game before the first visit to Home.
       try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }
     }
-    // The match is over, or never opened. Later reloads show the game's menu.
-    function forgetInvite() {
-      const {cod2Invite, ...state} = history.state || {};
-      if (cod2Invite) history.replaceState(state, '', location.href);
-    }
-    function returnToInvite(note) {
-      if (sessionStorage.getItem(ticket) === request) sessionStorage.removeItem(ticket);
-      forgetInvite();
-      backToInvite(data.invite, home, note);
-    }
-    return {args, home:home.href, scope:homeScope, relay, address:data.address, commit,
-      ...(data.invite ? {invite:data.invite, forgetInvite, returnToInvite} : {})};
+    return {args, home:home.href, scope:homeScope, relay, address:data.address, commit};
   }
 
   // Older game pages consume the launch in one step.
@@ -318,7 +227,6 @@ const GameLaunch = (() => {
     } catch { /* Losing a recent entry must never interrupt a match. */ }
   }
 
-  return {launch, cancelStart, prepare, consume, settings, endpoint, invitation, friendInvitation, inviteLink,
-          noteInvite, takeInviteNote, startInvite, reopenInvite, scope, readList, remember, siteRelay,
+  return {launch, cancelStart, prepare, consume, settings, endpoint, invitation, scope, readList, remember, siteRelay,
           proxyZpam: '@WEB_ZPAM_PROXY@' === '1', httpMirrors: '@WEB_HTTP_MIRRORS@' === '1'};
 })();

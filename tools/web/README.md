@@ -258,8 +258,10 @@ the match. Internet players need a reachable UDP port on the relay.
 ### Let browsers host public matches
 
 A shared relay behind an HTTPS proxy can give each browser host a public UDP
-port. Mac, Windows and original 1.3 players join by address, and browser
-players join by address or invitation. The game still runs in the host's
+port. Everybody joins by that address, from a Mac, from Windows, with the
+original 1.3 game or in a browser, where `index.html#join=ADDRESS` opens it.
+There is no separate invitation. Anybody who has the address can try to join,
+so a match for friends needs a password. The game still runs in the host's
 browser and ends with that tab. The machine must hold the public IPv4 address
 itself, not behind address translation, and its firewall must let the chosen
 UDP ports in. Add these options to the shared relay, with your own address.
@@ -269,8 +271,8 @@ UDP ports in. Add these options to the shared relay, with your own address.
   --announce stock=cod2master.activision.com:20710
 ```
 
-The [HTTPS proxy](relay-proxy.md) must also pass `/match`, `/join` and
-`/authorize` to the relay. The game page offers to let others join only when
+The [HTTPS proxy](relay-proxy.md) must also pass `/match` and `/authorize`
+to the relay. The game page offers to let others join only when
 `/match` answers.
 
 `--announce` names the masters that hear about a match when its host chose to
@@ -280,8 +282,10 @@ list a CoD2x match either. The relay sends the server's
 own heartbeat every three minutes from the match's port, asks the host's game
 for its status every ten, and reports the end. `HEAD /match` returns the
 editions that can be listed in `X-CoD2-Listing`. A host opens
-`/match?edition=stock|cod2x&listed=0|1` and receives its invitation, public
-address and whether the match is listed as one JSON message.
+`/match?edition=stock|cod2x&listed=0|1` and receives the public address and
+whether the match is listed as one JSON message. When a match ends, the relay
+closes the route of its browser players with 4000 (the host stopped sharing),
+4001 (the match ended) or 4002 (the host is gone).
 
 | Limit | Why |
 | --- | --- |

@@ -17,7 +17,7 @@ function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, 
     hostRoom: async options => {
       rooms.push({...options});
       if (opening) return opening(transport);
-      return {invite:'a'.repeat(32), address:'198.51.100.1:28961', listed:options.listed};
+      return {address:'198.51.100.1:28961', listed:options.listed};
     },
     close: code => closed.push(code), probeRoom() {},
     askServer: async command => {
@@ -162,13 +162,13 @@ test('each way a match closes says so, and the game goes on', async t => {
 });
 
 test('a refused opening says why and can be tried again', async t => {
-  let reason = 'full';
-  const {control, closed} = host(t, {opening:async transport => { transport.roomEnd = reason; throw Error('closed'); }});
+  let reason = 'busy';
+  const {control, closed} = host(t, {opening:async transport => { transport.roomProblem = reason; throw Error('closed'); }});
   await control.serverRunning(true);
-  for (const [end, problem] of [['full','busy'], ['ended','limit'], ['offline','offline']]) {
-    reason = end;
+  for (const problem of ['busy', 'limit', 'offline', undefined]) {
+    reason = problem;
     await control.open(true);
-    assert.deepEqual([control.state.phase, control.state.problem], ['closed', problem]);
+    assert.deepEqual([control.state.phase, control.state.problem], ['closed', problem || 'offline']);
   }
   assert.deepEqual(closed, []);
 });
@@ -180,7 +180,7 @@ test('a server that ends while its match opens leaves nothing behind', async t =
   const opening = control.open(true);
   assert.equal(control.state.phase, 'opening');
   control.serverRunning(false);
-  finish({invite:'a'.repeat(32), address:'198.51.100.1:28961', listed:true});
+  finish({address:'198.51.100.1:28961', listed:true});
   await opening;
   assert.equal(control.state.phase, 'none');
   assert.deepEqual(closed, [4001]);

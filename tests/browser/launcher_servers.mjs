@@ -1163,41 +1163,24 @@ test('a late reply leaves time for fallback and a version retry, and refresh res
   assert.equal(timers.size,0);
 });
 
-test('private invitations query only the room peer and wait for its edition', async () => {
-  const {servers,transport,sent,reply} = fixture(true);
-  let opened=0, directory=0, joined=0;
-  transport.refreshServers = async () => { directory++; };
-  transport.joinRoom = async room => {
-    assert.equal(room,'e'.repeat(32));
-    opened++;
-    transport.roomPeer = peer.slice();
-    return address;
-  };
-  await servers.refresh('https://game.example/',{
-    address:'Private match', room:'e'.repeat(32), join(){joined++;}
-  });
-  assert.equal(opened,1);
-  assert.equal(directory,0);
-  assert.deepEqual(sent.map(q=>q.command),['getinfo','getstatus']);
-  for (const q of sent) assert.deepEqual([...q.to],[...peer]);
-  reply(peer,sent[0].id,'\\protocol\\118\\hostname\\Farm\\mapname\\mp_farmhouse\\gametype\\tdm');
-  assert.equal(joined,0);
-  reply(peer,sent[0].id,'\\protocol\\120\\shortversion\\1.4.6.8\\sv_hostname\\Farm\\mapname\\mp_farmhouse\\g_gametype\\tdm\n','statusResponse');
-  assert.equal(joined,1);
-  assert.equal(servers.servers.get(address).extended,true);
-});
-
-test('a late room handshake after Cancel cannot enter discovery or join', async () => {
-  const {servers,transport,sent} = fixture(true);
-  let complete, directory=0;
-  transport.refreshServers = async () => { directory++; };
-  transport.joinRoom=()=>new Promise(done=>{complete=done});
-  const pending=servers.refresh('https://game.example/',{
-    address:'Private match',room:'d'.repeat(32),join(){assert.fail('cancelled')},
-  });
+test('a link reaches a match that is kept off the list, once the relay knows it', async () => {
+  const link = '198.51.100.7:28961', bytes = [198,51,100,7,113,33];
+  for (const known of [true, false]) {
+    const {servers,transport,sent} = fixture(true);
+    const asked = [];
+    transport.checkJoin = async (...question) => {
+      asked.push(question);
+      if (!known) throw Error('not in reach, or no answer');
+    };
+    await servers.refresh('https://game.example/', {address:link, join(){}});
+    assert.deepEqual(asked, [[link]]);
+    assert.deepEqual(sent.map(query => [...query.to]), known ? [bytes, bytes] : []);
+    servers.stop();
+  }
+  // A listed server needs no second question, and a list refresh asks none.
+  const {servers,transport} = fixture(true);
+  transport.checkJoin = async () => assert.fail('asked');
+  await servers.refresh('https://game.example/', {address, join(){}});
+  await servers.refresh('https://game.example/');
   servers.stop();
-  complete(address);
-  await pending;
-  assert.equal(directory,0);
-  assert.deepEqual(sent,[]);
 });

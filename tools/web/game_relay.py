@@ -9,7 +9,6 @@ import secrets
 import signal
 import socket
 import struct
-import uuid
 from collections import deque
 from contextlib import closing, contextmanager, nullcontext, suppress
 from pathlib import Path
@@ -303,10 +302,11 @@ def remember_status(data, pending, address, now):
 
 HOST_AUTHORITY = ('cod2master.activision.com', 20700)
 HOST_AUTH_ADDRESS = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
-# Close codes a guest can tell apart. The host's page closes with 1000 when it
-# stops sharing and 4001 when its match ends. Anything else means it went away.
-MATCH_ENDINGS = (1000, 4001)
-MATCH_GUESTS = 64
+# A browser player learns from the close code of its route why a match ended.
+# The host's page closes with 1000 when it stops sharing and 4001 when its
+# match ends. Anything else means that it went away.
+MATCH_ENDINGS = {1000: 4000, 4001: 4001}
+HOST_GONE = 4002
 # Two matches cover one that is ending while the next opens, or two tabs.
 MATCHES_PER_HOST = 2
 MATCH_PEERS = 256
@@ -614,7 +614,6 @@ class BrowserMatches:
                         for edition in ('stock', 'cod2x')}
         self.forward_authorization = forward_authorization
         self.visitors = MatchVisitors(self.ip)
-        self.rooms = {}
         self.open = {}
         self.hosts = {}
         self.closing = set()
@@ -689,19 +688,16 @@ class BrowserMatches:
         if port is None:
             await ws.close(code=1013)
             return
-        invitation = uuid.uuid4().hex
         tasks = [asyncio.create_task(match.deliver())]
         try:
-            # Keep invitations out of URLs, directory responses and access logs.
-            await ws.send_json({'invite': invitation, 'address': '%s:%d' % match.address, 'listed': bool(masters)})
-            self.rooms[invitation] = self.open[match.address] = match
+            await ws.send_json({'address': '%s:%d' % match.address, 'listed': bool(masters)})
+            self.open[match.address] = match
             if masters:
                 tasks.append(asyncio.create_task(match.announce(masters)))
             await match.serve()
         except ConnectionError:
             pass
         finally:
-            self.rooms.pop(invitation, None)
             self.open.pop(match.address, None)
             for task in tasks:
                 task.cancel()
@@ -712,7 +708,7 @@ class BrowserMatches:
             self.closing.add(ending)
             ending.add_done_callback(self.closing.discard)
             await asyncio.gather(*tasks, return_exceptions=True)
-            code = ws.close_code if ws.close_code in MATCH_ENDINGS else 1001
+            code = MATCH_ENDINGS.get(ws.close_code, HOST_GONE)
             await asyncio.gather(*(guest.close(code=code) for guest in list(match.guests)), return_exceptions=True)
 
     async def finish(self, match, port):
@@ -781,7 +777,7 @@ async def run(args, *, stop=None):
 
     @web.middleware
     async def limit_sockets(request, handler):
-        if request.path not in ('/route', '/game', '/authorize', '/host', '/match', '/join'):
+        if request.path not in ('/route', '/game', '/authorize', '/host', '/match'):
             return await handler(request)
         peer = proxy_peer(request) if proxy is not None else request.remote
         if sum(connections.values()) >= 128 or connections.get(peer, 0) >= 8:
@@ -855,34 +851,6 @@ async def run(args, *, stop=None):
         await exchange(ws, lambda addr: addr in directory.servers or (matches and matches.owns(addr)))
         return ws
 
-    async def join(request):
-        if request.headers.getall('Origin', []) != [args.origin]:
-            raise web.HTTPForbidden()
-        ws = web.WebSocketResponse(protocols=['cod2.route.v1'], compress=False, heartbeat=20,
-                                   max_msg_size=ADDRESSED_FRAME_LIMIT)
-        if not ws.can_prepare(request).protocol:
-            raise web.HTTPBadRequest(text='Addressed game transport required')
-        await ws.prepare(request)
-        try:
-            message = await ws.receive(timeout=5)
-        except TimeoutError:
-            await ws.close(code=1008)
-            return ws
-        match = matches.rooms.get(message.data) if message.type == WSMsgType.TEXT else None
-        if match is None:
-            await ws.close(code=1008)
-        elif len(match.guests) >= MATCH_GUESTS:
-            # The invitation still works once someone leaves.
-            await ws.close(code=1013)
-        else:
-            match.guests.add(ws)
-            try:
-                await ws.send_str('%s:%d' % match.address)
-                await exchange(ws, lambda addr: addr == match.address)
-            finally:
-                match.guests.discard(ws)
-        return ws
-
     async def exchange(ws, allowed):
         """Carry one player's packets to and from the servers they may reach."""
         loop = asyncio.get_running_loop()
@@ -890,12 +858,13 @@ async def run(args, *, stop=None):
             udp.bind(('0.0.0.0', 0))
             udp.setblocking(False)
             contacted = set()
-            joining = None
+            joining = match = None
             # Reuse replies from ordinary player refreshes on this route.
             pending_info = {}
             pending_status = {}
 
             async def receive():
+                nonlocal match
                 while True:
                     data, sender = await loop.sock_recvfrom(udp, 65535)
                     # A full scoreboard and up to 40 voice frames can each
@@ -904,8 +873,12 @@ async def run(args, *, stop=None):
                     status = (data.startswith(OOB + b'statusResponse') and
                               requested_status(data, pending_status, sender, loop.time()))
                     if sender in contacted and (0 < len(data) <= 2048 or status or voice_packet(data, from_server=True)):
-                        if public_files and sender == joining and data.startswith(OOB + b'connectResponse'):
-                            joined.add(ws)
+                        if sender == joining and data.startswith(OOB + b'connectResponse'):
+                            if public_files:
+                                joined.add(ws)
+                            if matches and matches.owns(sender):
+                                match = matches.open[sender]
+                                match.guests.add(ws)
                         if status:
                             challenge, start = status
                             directory.record_status(sender, data, challenge, start, loop.time())
@@ -930,8 +903,10 @@ async def run(args, *, stop=None):
                             pending_info[addr] = (challenge, loop.time())
                     elif data.startswith(OOB + b'getstatus'):
                         remember_status(data, pending_status, addr, loop.time())
-                    if public_files and data.startswith(OOB + b'connect '):
+                    if data.startswith(OOB + b'connect '):
                         joined.discard(ws)
+                        if match and match.address != addr:
+                            match.guests.discard(ws)
                         joining = addr
                     contacted.add(addr)
                     await loop.sock_sendto(udp, data, addr)
@@ -943,6 +918,8 @@ async def run(args, *, stop=None):
                     task.result()
             finally:
                 joined.discard(ws)
+                if match:
+                    match.guests.discard(ws)
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
@@ -1120,7 +1097,6 @@ async def run(args, *, stop=None):
     app = web.Application(middlewares=[limit_sockets])
     if matches:
         app.add_routes(matches.routes)
-        app.router.add_get('/join', join)
         app.on_cleanup.append(matches.stop)
     if lan:
         app.add_routes(lan.routes)

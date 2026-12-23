@@ -71,8 +71,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
       this.refresh(run);
     } catch {
       if (run !== this.run) return;
-      const problem = {full:'busy', ended:'limit'}[this.transport.roomEnd] || 'offline';
-      this.set({...this.empty(), phase:'closed', problem});
+      this.set({...this.empty(), phase:'closed', problem:this.transport.roomProblem || 'offline'});
     }
   }
 

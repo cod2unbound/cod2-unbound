@@ -102,24 +102,24 @@ class LauncherServers {
     try {
       if (!endpoint) throw Error();
       this.transport.configure(endpoint);
-      let bytes;
-      if (invite?.room) {
-        // Only the room relay supplies the address. The public directory
-        // must never see the invitation or supply a replacement peer.
-        const address = await this.transport.joinRoom(invite.room);
-        if (run !== this.run) return;
-        invite = {...invite, address};
-        bytes = this.transport.roomPeer;
-      } else {
-        await this.transport.refreshServers(() => {}, {launcher:true});
-        if (run !== this.run) return;
-        bytes = this.transport.directoryReply;
-      }
+      await this.transport.refreshServers(() => {}, {launcher:true});
+      if (run !== this.run) return;
+      const bytes = this.transport.directoryReply;
       if (!bytes) throw Error();
       const addresses = new Map();
       for (let i=0; i<bytes.length; i+=6) {
         const peer = bytes.slice(i,i+6);
         addresses.set(this.address(peer), peer);
+      }
+      if (invite && !addresses.has(invite.address)) {
+        // A match that its host keeps off the public list is still in reach
+        // for whoever has the address. Only the relay knows those.
+        const known = await this.transport.checkJoin(invite.address).then(() => true, () => false);
+        if (run !== this.run) return;
+        if (known) {
+          const [ip, port] = invite.address.split(':');
+          addresses.set(invite.address, Uint8Array.of(...ip.split('.').map(Number), port >> 8, port & 255));
+        }
       }
       if (invite && !addresses.has(invite.address)) {
         const host = invite.address.split(':')[0] + ':';

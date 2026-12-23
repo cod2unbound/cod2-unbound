@@ -59,11 +59,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   async checkJoin(address, refused) {
-    if (this.room) {
-      if (this.connected && this.roomAddress && address === this.roomAddress) return;
-      if (refused) return refused('address');
-      throw Error('This room is unavailable. Ask for a new invitation.');
-    }
     if (!this.routeURL) throw Error('This game has no multiplayer relay configured.');
     const url = new URL('/servers', this.routeURL);
     url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
@@ -100,13 +95,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     const generation = this.directoryGeneration = (this.directoryGeneration || 0) + 1;
     this.directoryReply = undefined;
     this.directoryDetails = undefined;
-    if (this.room) {
-      // Only a live guest has a server to query. Never send a private
-      // address or an invitation to the public directory.
-      this.directoryReply = this.connected && this.roomPeer ? this.roomPeer.slice() : null;
-      ready();
-      return;
-    }
     try {
       if (!this.routeURL) throw Error('No game relay configured');
       const url = new URL('/servers', this.routeURL);
@@ -204,7 +192,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     if (CoD2GameTransport.pagePeer.every((value, i) => value === address[i])) return this.answerPage(bytes);
     if (this.workerHost || this.workerRoute) return false;
     if (this.hosting) return this.sendToPeer(bytes, address);
-    if (this.room && (!this.roomPeer || !this.roomPeer.every((value,i) => value === address[i]))) return false;
     if (!this.routeURL || !bytes.length || bytes.length > 2048) return false;
     const packet = new Uint8Array(6 + bytes.length);
     packet.set(address);
@@ -214,7 +201,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       this.socket.send(packet);
       return true;
     }
-    if (this.room) return false;
     // Only the original socket can carry the last packets of a match.
     if (this.suspended || (this.socket && this.socket.readyState === WebSocket.CLOSING)) return false;
     this.ensureRoute().catch(() => {});
@@ -238,7 +224,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   ensureRoute() {
     if (this.suspended || this.workerRoute) return Promise.reject(Error('Game connection is closing.'));
     if (this.routeReady && this.socket?.readyState === WebSocket.OPEN) return Promise.resolve();
-    if (this.room) return Promise.reject(Error('The room is closed.'));
     if (!this.openingRoute) {
       const protocols = ['cod2.route.files.v1', 'cod2.route.v1'];
       // export-begin: codx
@@ -284,88 +269,51 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     }
   }
 
-  // Why the relay closed a room, in terms the pages can explain. Only the
-  // relay's own codes count. Anything else is this side's lost connection.
-  static roomEnding(code, opened) {
-    if (!opened) return {1008:'ended', 1013:'full'}[code] || 'offline';
-    return {1000:'stopped', 4001:'match', 1001:'host'}[code] || 'offline';
-  }
-
-  // Resolves to the invitation, the public address and whether the match is listed.
+  // Opens a match for others on this site's relay. Resolves to its public
+  // address and whether the match is listed.
   async hostRoom({edition = 'stock', listed = false} = {}) {
-    return this.openRoom(null, new URLSearchParams({edition, listed:listed ? '1' : '0'}));
-  }
-
-  static peerFor(address) {
-    const [, ip, port] = /^(\d{1,3}(?:\.\d{1,3}){3}):([1-9]\d{0,4})$/.exec(address) || [];
-    if (!ip || +port > 65535 || !ip.split('.').every(n => String(+n) === n && +n <= 255)) return null;
-    return Uint8Array.of(...ip.split('.').map(Number), +port >> 8, +port & 255);
-  }
-
-  async joinRoom(invitation) {
-    if (typeof invitation !== 'string' || !/^[0-9a-f]{32}$/.test(invitation))
-      throw Error('Invalid invitation.');
-    return this.openRoom(invitation);
-  }
-
-  async openRoom(invitation, options = '') {
     if (this.suspended) throw Error('Game connection is closing.');
-    const hosting = invitation === null;
-    const url = new URL(hosting ? '/match?' + options : '/join', location.origin);
-    if (url.protocol !== 'https:') throw Error('Private matches require HTTPS.');
+    const url = new URL('/match?' + new URLSearchParams({edition, listed:listed ? '1' : '0'}), location.origin);
+    if (url.protocol !== 'https:') throw Error('Hosting for others requires HTTPS.');
     url.protocol = 'wss:';
     this.close();
     this.room = true;
-    this.roomEnd = undefined;
-    const protocol = hosting ? 'cod2.host.v1' : 'cod2.route.v1';
-    const connected = this.open(url, [protocol]);
+    this.roomProblem = 'offline';
+    const connected = this.open(url, ['cod2.host.v1']);
     const socket = this.socket;
     const onMessage = socket.onmessage, onOpen = socket.onopen, onClose = socket.onclose;
-    let timer, opened = false;
+    let timer;
     try {
       const accepted = new Promise((resolve, reject) => {
-        const refuse = () => reject(Error('Could not open this room. Ask for a new invitation.'));
+        const refuse = () => reject(Error('Could not open this match.'));
         timer = setTimeout(refuse, 8000);
         socket.onopen = event => {
           onOpen(event);
-          if (socket !== this.socket || socket.protocol !== protocol) return refuse();
-          if (!hosting) socket.send(invitation);
+          if (socket !== this.socket || socket.protocol !== 'cod2.host.v1') refuse();
         };
         socket.onclose = event => {
-          if (socket === this.socket) this.roomEnd = CoD2GameTransport.roomEnding(event?.code, opened);
+          // The relay's own codes for a person with too many matches and for no free port.
+          if (socket === this.socket) this.roomProblem = {1008:'limit', 1013:'busy'}[event?.code] || 'offline';
           onClose(event);
           refuse();
         };
         socket.onmessage = ({data}) => {
           if (socket !== this.socket || typeof data !== 'string') return refuse();
-          let result = data;
-          if (hosting) {
-            try {
-              const {invite, address, listed} = JSON.parse(data);
-              if (!/^[0-9a-f]{32}$/.test(invite) || !CoD2GameTransport.peerFor(address)) return refuse();
-              result = {invite, address, listed:listed === true};
-            } catch { return refuse(); }
-          } else {
-            const peer = CoD2GameTransport.peerFor(data);
-            if (!peer) return refuse();
-            this.roomAddress = data;
-            this.roomPeer = peer;
-            this.routeReady = true;
-          }
-          opened = true;
-          socket.onmessage = onMessage;
-          resolve(result);
+          try {
+            const {address, listed} = JSON.parse(data);
+            if (!/^\d{1,3}(?:\.\d{1,3}){3}:[1-9]\d{0,4}$/.test(address) || +address.split(':')[1] > 65535 ||
+                address.split(':')[0].split('.').some(n => String(+n) !== n || +n > 255)) return refuse();
+            socket.onmessage = onMessage;
+            resolve({address, listed:listed === true});
+          } catch { refuse(); }
         };
       });
-      const [, result] = await Promise.all([connected, accepted]);
+      const [, match] = await Promise.all([connected, accepted]);
       if (this.socket !== socket || socket.readyState !== WebSocket.OPEN)
-        throw Error('The room was closed.');
-      return result;
+        throw Error('The match was closed.');
+      return match;
     } catch (error) {
-      if (this.socket === socket) {
-        this.roomEnd ??= 'offline';
-        this.close();
-      }
+      if (this.socket === socket) this.close();
       throw error;
     } finally {
       clearTimeout(timer);
@@ -581,8 +529,8 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       if (!authorize || !this.workerRoute.ready) return false;
     } else if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 262144) return false;
     if (this.hosting) {
-      // The room host receives replies on its game socket. Keep the
-      // operator relay's authorization endpoint separate from guest peers.
+      // A match on this site's relay gets the key server's replies on its
+      // own socket, from an address no player can have.
       if (!this.room || !authorize) return false;
       return this.sendToPeer(bytes, Uint8Array.of(192, 0, 2, 2, 20700 >> 8, 20700 & 255));
     }
@@ -597,7 +545,6 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
 
   close(code) {
     this.room = false;
-    this.roomAddress = this.roomPeer = undefined;
     if (this.workerRoute) {
       this.workerRoute.control(this.workerRoute.id, -1);
       this.workerRoute = null;
@@ -613,7 +560,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     this.openingRoute = null;
     this.pendingRoute = [];
     this.closeAuthorization();
-    // A room's host says why it ends, so the relay can tell the guests.
+    // A host says why its match ends, so the relay can tell the players.
     if (code) this.socket?.close(code);
     else this.socket?.close();
     this.socket = null;
