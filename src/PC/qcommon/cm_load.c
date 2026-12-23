@@ -49,7 +49,7 @@ void CM_LoadMap(const char *name, int *checksum)
     void *alloc;
 
     if (name == NULL || *name == '\0') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "CM_LoadMap: NULL name");
 #else
         Com_Error(1, "CM_LoadMap: NULL name");
@@ -177,7 +177,7 @@ void CM_SaveLump(int lumpnum, byte *newLump, int size, int *checksum)
 
     length = FS_FOpenFileRead(*(char **)&cm, &h, 0);
     if (h == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "EXE_ERR_COULDNT_LOAD\x15%s", *(char **)&cm);
 #else
         Com_Error(1, "EXE_ERR_COULDNT_LOAD%s", *(char **)&cm);
