@@ -884,6 +884,15 @@ emcc -O2 -Isrc -Isrc/headers -DCOD2_FEATURE_WWW_DOWNLOAD=1 \
 node build/web/archive-check/install.js
 ```
 
+Every entry of a downloaded archive is read once and compared with its own
+checksum before the archive is kept. The check covers damaged, cut off and
+wrongly sized files. With the path of a large archive it also prints how long
+that one takes.
+
+```sh
+python3 tests/browser/archive_check.py
+```
+
 The browser fixture interrupts a transfer, installs another server’s
 same-named file, then reloads and resumes the first transfer with a
 checksum-suffixed destination. It checks the first progress percentage

@@ -473,6 +473,10 @@ test('download failures remain visible after joining from inside the game', asyn
   assert.match(notice.textContent,/map-test.iwd.*interrupted/);
   Module.clientState(3);
   assert.equal(notice.hidden,true);
+  report(-8);
+  elapse(1000);
+  assert.match(notice.textContent,/map-test.iwd.*damaged. Join again/);
+  Module.clientState(3);
   report(-503);
   Module.clientState(3);
   assert.equal(timers.size,0);
