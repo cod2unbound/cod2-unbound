@@ -56,6 +56,9 @@ export function serverLabel(server: ServerRow) {
 export const scene = (key: string) => /toujane|matmata|decoy|elalamein|desert/.test(key) ? 'desert'
   : /leningrad|stalingrad|moscow|railyard|harbor/.test(key) ? 'winter' : 'village';
 
+/** A name without the game's colour codes. */
+export const plainName = (name: string) => name.replace(/\^\d/g, '');
+
 /** Split a name on the game's ^digit colour codes into runs: [{text, colour}] with colour 1 to 7 (7 = default). */
 export function colourRuns(name: string) {
   const parts = String(name).split(/\^(\d)/);
