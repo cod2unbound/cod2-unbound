@@ -1,7 +1,7 @@
 #ifndef COD2_MATERIAL_DISK_H
 #define COD2_MATERIAL_DISK_H
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* ===== 32-bit .material on-disk layout (kept binary-compatible) =====
  * The .material file is a 32-bit memory image: "pointers" are 4-byte
  * blob-relative offsets. On x64 we cannot relocate those in place (an 8-byte
@@ -219,6 +219,6 @@ static Material *Material_Marshal32To64(const byte *blob, int blobSize, int imag
     }
     return m;
 }
-#endif /* COD2_X64 */
+#endif /* COD2_RECONCILED */
 
 #endif
