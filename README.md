@@ -195,6 +195,34 @@ Replace the address with your server. For a source install, use the app under
 append `--exit-after-game` to close the launcher when the game quits, or pass
 trusted engine arguments after `--`.
 
+## Uninstalling
+
+**On a Mac:** quit CoD2 Unbound and the game, then drag the app from
+Applications to the Trash. Your files stay until you remove them yourself:
+
+- `~/Library/Application Support/CoD2 Unbound` holds your loadouts, settings,
+  demos, screenshots, logs and hosted servers.
+- `~/.cod2/preferences` holds your CD key.
+- Server passwords you saved are in Keychain Access under
+  `com.cod2unbound.app.server-password`.
+
+**On Windows:** open Settings → Apps → Installed apps and uninstall
+CoD2 Unbound. The uninstaller asks what should happen to your files:
+
+- **Keep my files** leaves everything in `%LocalAppData%\CoD2 Unbound`, ready
+  if you install again.
+- **Move my files to the Recycle Bin** moves that folder and deletes the server
+  passwords you saved. If the Recycle Bin can't hold it, it stays where it is
+  and the uninstaller says so.
+- **Remove my CD key from this PC** deletes the key CoD2 Unbound stored. You
+  need it to play online again.
+
+An installation for all users, and a silent uninstall, always keep your files.
+The record CoD2x keeps of this PC in the Windows registry stays, as it does when
+you uninstall CoD2x itself.
+
+Your Call of Duty 2 game folder isn't touched on either system.
+
 ## Reporting a problem
 
 **Settings → About → Report a Problem** opens a new issue on GitHub in your

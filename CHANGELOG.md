@@ -6,6 +6,11 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+### For players
+
+- Uninstalling on Windows asks what should happen to your files: keep them, or
+  move them to the Recycle Bin. Removing your CD key is a separate choice.
+
 ## [0.5.2] - 2026-12-23
 
 A player for your recordings, custom maps and mods, downloads that resume, and
