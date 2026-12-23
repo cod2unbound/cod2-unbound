@@ -15,7 +15,7 @@ parser.add_argument('--compiler-source', type=Path, default=ROOT / 'src/PC/scrip
 args = parser.parse_args()
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=True)
-view = subprocess.run(['unifdef', '-DCOD2_X64', '-D__aarch64__', str(args.compiler_source)], capture_output=True, text=True)
+view = subprocess.run(['unifdef', '-DCOD2_X64', '-DCOD2_RECONCILED=1', '-D__aarch64__', str(args.compiler_source)], capture_output=True, text=True)
 if view.returncode not in (0, 1):
     raise SystemExit(view.stderr)
 source = re.sub(r'#    if 0[\s\S]*?#    endif', '', view.stdout)
