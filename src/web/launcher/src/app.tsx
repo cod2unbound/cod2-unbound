@@ -11,6 +11,7 @@ import { SettingsDialog } from "@/components/settings"
 import { CantRun, SetupPage } from "@/components/setup"
 import { StartCard, type StartState } from "@/components/start-card"
 import { TopBar } from "@/components/top-bar"
+import type { WatchedRecording } from "@/lib/env"
 import { dayOf, editionName, mapPlace, modeName } from "@/lib/names"
 import { recentInfo } from "@/lib/servers"
 import { useStore } from "@/lib/use-store"
@@ -82,7 +83,10 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
     if (!starting) return
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        launcher.servers.start(null)
+        const { watching } = launcher.page.state
+        launcher.page.set({ watching: null })
+        if (watching) launcher.servers.watch(watching)
+        else launcher.servers.start(null)
         if (launcher.servers.state.notice) setStarting(null)
       })
     })
@@ -100,6 +104,10 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const dismissStopped = () => {
     setStopped(false)
     try { sessionStorage.removeItem(GameLaunch.scope + "stopped") } catch { /* Nothing to forget. */ }
+  }
+  const watch = (recording: WatchedRecording) => {
+    launcher.page.set({ watching: recording })
+    launch()
   }
   const onServers = !!servers.page && !start
   const onConfigs = page.page === "configs" && !start
@@ -131,7 +139,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       ) : onLibrary ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
           {top}
-          <LibraryDoor launcher={launcher} />
+          <LibraryDoor onWatch={watch} />
         </div>
       ) : onConfigs ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>

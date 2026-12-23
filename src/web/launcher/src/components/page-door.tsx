@@ -2,26 +2,25 @@ import { LoaderCircleIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import type * as React from "react"
 
-import type { Launcher } from "@/app-state"
 import { Empty } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 
 /* Configs and the Library are large, so each loads when it is opened for the first time. */
 
-type Page = (props: { launcher: Launcher }) => React.ReactNode
+type Page<Props> = (props: Props) => React.ReactNode
 
 /* The page's own script is asked for again under a new address when its first load failed. Another part would then
    load the first one as well, and the page would run twice. */
 const wasRetried = (): boolean =>
   [...document.scripts].some(({ src }) => src !== "" && new URL(src).searchParams.has("retry"))
 
-export function pageDoor({ name, safe, load }: { name: string; safe: string; load: () => Promise<Page> }): Page {
-  let opened: Page | null = null
-  const open = async (): Promise<Page> => {
+export function pageDoor<Props extends object>({ name, safe, load }: { name: string; safe: string; load: () => Promise<Page<Props>> }): Page<Props> {
+  let opened: Page<Props> | null = null
+  const open = async (): Promise<Page<Props>> => {
     if (wasRetried()) throw Error("The page's own script was loaded a second time.")
     return load()
   }
-  return function PageDoor({ launcher }) {
+  return function PageDoor(props) {
     const [state, setState] = useState<"loading" | "failed" | "open">(opened ? "open" : "loading")
     useEffect(() => {
       if (opened) return
@@ -42,7 +41,7 @@ export function pageDoor({ name, safe, load }: { name: string; safe: string; loa
 
     if (state === "open" && opened) {
       const Page = opened
-      return <Page launcher={launcher} />
+      return <Page {...props} />
     }
     return (
       <main className="flex min-h-0 flex-1 flex-col items-center justify-center">

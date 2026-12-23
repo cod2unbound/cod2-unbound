@@ -10,11 +10,18 @@ export interface ReaderRequest {
   readonly headerOnly: boolean
 }
 
-/** Null when the reader itself could not be loaded, which says nothing about the recording. */
-export type ReaderReply = RecordingAnswer | null
+/** Why there is no reader: this site has none, or it did not load. Neither says anything about the recording. */
+export type NoReader = "missing" | "notLoaded"
+export type ReaderReply = RecordingAnswer | NoReader
 
-/** The reader could not be loaded. */
-export class ReaderUnavailable extends Error {}
+export class ReaderUnavailable extends Error {
+  readonly reason: NoReader
+
+  constructor(reason: NoReader) {
+    super("The reader of recordings is not there.")
+    this.reason = reason
+  }
+}
 
 export type ReaderWorker = Pick<Worker, "postMessage" | "terminate" | "addEventListener">
 
@@ -26,7 +33,7 @@ export class RecordingReader {
   readonly #seconds: number
   #worker: ReaderWorker | null = null
   #stop: (() => void) | null = null
-  #unavailable = false
+  #unavailable: NoReader | null = null
 
   constructor(start = startWorker, seconds: number = recordingAnswerLimits.seconds) {
     this.#start = start
@@ -35,7 +42,7 @@ export class RecordingReader {
 
   /** Null when there was no answer: the reader took too long, broke down or was stopped. */
   read(file: File, headerOnly = false): Promise<RecordingAnswer | null> {
-    if (this.#unavailable) return Promise.reject(new ReaderUnavailable())
+    if (this.#unavailable) return Promise.reject(new ReaderUnavailable(this.#unavailable))
     this.close()
     const worker = this.#worker ??= this.#start()
     return new Promise((resolve, reject) => {
@@ -55,11 +62,11 @@ export class RecordingReader {
       this.#stop = fail
       worker.addEventListener("message", ({ data }: MessageEvent<ReaderReply>) => {
         finish()
-        if (data === null) {
-          this.#unavailable = true
+        if (typeof data === "string") {
+          this.#unavailable = data
           this.#worker = null
           worker.terminate()
-          reject(new ReaderUnavailable())
+          reject(new ReaderUnavailable(data))
         } else {
           resolve(data.output.length <= recordingAnswerLimits.bytes ? data : null)
         }

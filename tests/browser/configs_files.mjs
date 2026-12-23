@@ -39,7 +39,7 @@ class PrivateFile {
   async createWritable() {
     const parts = [];
     return {
-      write: async part => { if (PrivateFile.full) throw new DOMException('Full.', 'QuotaExceededError'); parts.push(...part); },
+      write: async part => { if (PrivateFile.full) throw new DOMException('Full.', 'QuotaExceededError'); parts.push(...part instanceof Blob ? await part.bytes() : part); },
       close: async () => { this.data = Uint8Array.from(parts); this.lastModified = Date.now(); },
       abort: async () => {},
     };

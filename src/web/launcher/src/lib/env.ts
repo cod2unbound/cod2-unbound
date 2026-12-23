@@ -4,6 +4,8 @@ import type {LaunchPreferences, ServerState} from './server-state.ts';
 import type {Directory} from './servers.ts';
 import type {ImportFile, OnCopy} from './setup.ts';
 
+/** A recording to watch, from a time in milliseconds after its start. */
+export interface WatchedRecording { readonly name: string; readonly time: number }
 type Install = {files: FileEntry[]};
 type Manifest = {files: (FileEntry & {sha256: string})[]; relay?: string};
 
@@ -15,7 +17,7 @@ declare global {
     settings(options?: unknown): LaunchPreferences;
     /** The extra options as the game gets them. Throws with the reason when it can't take one. */
     launchOptions(text: string): readonly (readonly string[])[];
-    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string): void;
+    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording): void;
     cancelStart(gameURL: string): string;
     readList(name: 'favorites' | 'recent'): string[];
     invitation(hash: string): ServerState['invite'];

@@ -1,37 +1,48 @@
 import { cn } from "cn"
-import { ChevronRightIcon, LoaderCircleIcon, LockIcon, MinusIcon } from "lucide-react"
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react"
+import { Checkbox } from "@base-ui/react/checkbox"
+import { ContextMenu } from "@base-ui/react/context-menu"
+import { CheckIcon, ChevronRightIcon, DownloadIcon, EllipsisIcon, LoaderCircleIcon, LockIcon, MinusIcon, PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import type * as React from "react"
 
 import weaponList from "../../../../../launcher/Resources/WeaponNames.json"
 
 import { barItem, barPill, pageBar } from "@/components/configs-parts"
-import { FileName, listHead, listRow, MapScene, RecordedName } from "@/components/library-parts"
+import { useConfirm } from "@/components/confirm"
+import { checkLook } from "@/components/controls"
+import type { LibraryProps } from "@/components/library-door"
+import { DropToAdd } from "@/components/library-drop"
+import { FileName, listHead, listRow, MapScene, RecordedName, usePicture } from "@/components/library-parts"
 import { RecordingView } from "@/components/library-recording"
-import { Empty, Group, Row, Status } from "@/components/parts"
+import { RenameSheet, ScreenshotSheet } from "@/components/library-sheets"
+import { Banner, Empty, Group, Row, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { matchConnection, matchDay, matchDuration, matchHistoryState } from "@/core/matches"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { deleteMatchesTitle, matchConnection, matchDay, matchDuration, matchHistoryState } from "@/core/matches"
 import type { MatchConnection, MatchSummary } from "@/core/matches"
 import { mapName, modeName } from "@/core/maps"
 import type { RecordingHeader } from "@/core/recording-facts"
 import { weaponNames } from "@/core/recording-page"
 import { cleanName, plainName, recordingPlace } from "@/core/recording-text"
 import { ProfileFiles } from "@/lib/configs-files"
-import { Library, stamp, totalSize } from "@/lib/library"
+import { deleteSummaries } from "@/lib/last-match"
+import { isNearlyFull, isPlayable, Library, stamp, totalSize } from "@/lib/library"
 import type { LibraryItem } from "@/lib/library"
-import { writesMatchSummaries } from "@/lib/library-engine"
+import { jumpsInRecordings, writesMatchSummaries } from "@/lib/library-engine"
 import { libraryRoute, recordingHash, tabHash } from "@/lib/library-route"
 import type { LibraryTab } from "@/lib/library-route"
 import { RecordingReader } from "@/lib/recording-reader"
+import { saveToComputer } from "@/lib/save-files"
 import { useStore } from "@/lib/use-store"
 
 /* The Library: the matches, recordings and screenshots that the game saved in this browser. */
 
 const files = new ProfileFiles()
-const library = new Library({ files, newReader: () => new RecordingReader(), weapons: weaponNames(weaponList) })
+const library = new Library({ files, newReader: () => new RecordingReader(), weapons: weaponNames(weaponList), storage: navigator.storage })
 
 const headings: Record<LibraryTab, { readonly title: string; readonly sub: string }> = {
   matches: { title: "Matches", sub: "How your recent matches ran: ping and connection." },
-  demos: { title: "Demos", sub: "Recorded matches play back in the game, from any point. Open one for its rounds and kills." },
+  demos: { title: "Demos", sub: `Recorded matches play back in the game${jumpsInRecordings ? ", from any point" : ""}. Open one for its rounds and kills.` },
   screenshots: { title: "Screenshots", sub: "Screenshots you take in a match." },
 }
 
@@ -45,21 +56,26 @@ function useHash(): string {
   )
 }
 
-export function LibraryPage() {
-  const state = useStore(library)
-  const { tab, recording } = libraryRoute(useHash())
-  const { demos, screenshots, matches, status } = state
-  const showsMatches = writesMatchSummaries || matches.length > 0
-  const tabs: readonly LibraryTab[] = showsMatches ? ["matches", "demos", "screenshots"] : ["demos", "screenshots"]
-  const shown = tabs.includes(tab) ? tab : "demos"
+const pill = "glass flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-capsule px-4 text-control font-semibold text-foreground outline-none hover:text-heading focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 [&_svg]:size-4"
 
+const save = (items: readonly LibraryItem[]) => void saveToComputer(items.map(({ file }) => file))
+
+/* What a player can do with a recording or a screenshot, wherever it is shown. */
+interface Actions {
+  readonly open: (item: LibraryItem) => void
+  readonly watch: (item: LibraryItem, time?: number) => Promise<void>
+  readonly rename: (item: LibraryItem) => void
+  /** Asks first. Whether they are gone. */
+  readonly remove: (items: readonly LibraryItem[]) => Promise<boolean>
+}
+
+function useFreshLists() {
   // What the game saved is there when the player comes back to this page, and when the game closes.
-  const running = useEffectEvent(() => files.gameIsRunning)
   useEffect(() => {
     let waiting: AbortController | null = null
     const load = async () => {
       await library.load()
-      if (!running() || waiting?.signal.aborted === false) return
+      if (!files.gameIsRunning || waiting?.signal.aborted === false) return
       waiting = new AbortController()
       const { signal } = waiting
       if (await files.whenFree(signal)) {
@@ -75,30 +91,141 @@ export function LibraryPage() {
       waiting?.abort()
     }
   }, [])
+}
+
+export function LibraryPage({ onWatch }: LibraryProps) {
+  const state = useStore(library)
+  const { tab, recording } = libraryRoute(useHash())
+  const { demos, screenshots, matches, status } = state
+  const showsMatches = writesMatchSummaries || matches.length > 0
+  const tabs: readonly LibraryTab[] = showsMatches ? ["matches", "demos", "screenshots"] : ["demos", "screenshots"]
+  const shown = tabs.includes(tab) ? tab : "demos"
+  const confirm = useConfirm()
+  const [renaming, setRenaming] = useState<LibraryItem | null>(null)
+  const [viewing, setViewing] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null)
+  const [quiet, setQuiet] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  useFreshLists()
 
   useEffect(() => {
     if (status !== "ready") return
     if (recording === null) library.closeRecording()
     else void library.openRecording(recording)
   }, [demos, recording, status])
+  // What was said, and what was chosen, belongs to the place it was about.
+  useEffect(() => {
+    setChosen(null)
+    library.moved(recording)
+  }, [shown, recording])
+
+  const items = shown === "demos" ? demos : shown === "screenshots" ? screenshots : []
+  const picked = chosen ? items.filter(({ name }) => chosen.has(name)) : []
+  const known = recording === null ? undefined : demos.find(({ name }) => name === recording)
+  const viewed = screenshots.findIndex(({ name }) => name === viewing)
+
+  const actions: Actions = {
+    open: ({ kind, name }) => {
+      if (kind === "demo") location.hash = recordingHash(name)
+      else setViewing(name)
+    },
+    watch: async (item, time = 0) => {
+      if (await library.gameRuns()) library.note("Close the game before watching a recording.")
+      else if (!isPlayable(item)) library.note("Rename this recording using letters, numbers, dots, underscores or hyphens before playback.")
+      else onWatch({ name: item.name, time })
+    },
+    rename: setRenaming,
+    remove: async removed => {
+      const [item] = removed
+      if (!item || !await confirm(questionFor(removed))) return false
+      const gone = await library.remove(removed)
+      if (gone && item.kind === "demo" && item.name === recording) location.replace(tabHash("demos"))
+      return gone
+    },
+  }
+  const forget = async () => {
+    const sure = await confirm({
+      title: deleteMatchesTitle(matches.length),
+      body: "Check-up loses its history and starts again from your next match. This can’t be undone.",
+      action: "Delete Summaries",
+      danger: true,
+    })
+    if (!sure) return
+    const problem = await deleteSummaries().then(() => null, (error: unknown) => error instanceof Error ? error.message : "Try again.")
+    await library.load()
+    if (problem !== null) library.note(problem)
+  }
 
   const { title, sub } = headings[shown]
+  const notes = (
+    <>
+      {state.notes.map(({ tone, text }) => (
+        <Note key={text} tone={tone} text={text} onClose={() => library.dismiss()} />
+      ))}
+      {shown === "demos" && recording === null && !quiet && isNearlyFull(state.room) && (
+        <Note
+          tone="tip"
+          text={`Storage is nearly full. This browser has about ${Math.round(state.room / 1_000_000)} MB left for this site, and a long match can take 20 MB. Save recordings to your computer, then delete them here.`}
+          onClose={() => setQuiet(true)}
+        >
+          {demos.length > 0 && chosen === null && <Button onClick={() => setChosen(new Set())}>Choose Several</Button>}
+        </Note>
+      )}
+    </>
+  )
   return (
     <div className="relative z-1 flex min-h-0 flex-1 flex-col">
       <div className={cn(pageBar, "ps-6 max-xl:ps-6")}>
         <nav aria-label="Library section" className={barPill}>
-          {tabs.map(known => (
-            <a key={known} className={barItem} href={tabHash(known)} aria-current={known === shown ? "page" : undefined}>{headings[known].title}</a>
+          {tabs.map(name => (
+            <a key={name} className={barItem} href={tabHash(name)} aria-current={name === shown ? "page" : undefined}>{headings[name].title}</a>
           ))}
         </nav>
+        <div className="flex-1" />
+        {status === "ready" && known && (
+          <button type="button" className={pill} onClick={() => save([known])}><DownloadIcon aria-hidden />Save to Computer…</button>
+        )}
+        {status === "ready" && recording === null && (
+          <>
+            {chosen === null ? (
+              <>
+                {items.length > 0 && <button type="button" className={pill} onClick={() => setChosen(new Set())}>Choose Several</button>}
+                {shown === "demos" && <button type="button" className={pill} onClick={() => picker.current?.click()}><PlusIcon aria-hidden />Add a Recording…</button>}
+                {shown === "matches" && matches.length > 0 && <button type="button" className={pill} onClick={() => void forget()}><Trash2Icon aria-hidden />Delete Summaries…</button>}
+              </>
+            ) : (
+              <div role="toolbar" aria-label={shown === "demos" ? "Chosen recordings" : "Chosen screenshots"} className="glass flex h-11 shrink-0 items-center gap-2 rounded-capsule ps-4 pe-1.5">
+                <span role="status" className="text-control whitespace-nowrap tabular-nums">{picked.length} chosen{picked.length > 0 && ` · ${totalSize(picked)}`}</span>
+                <Button disabled={picked.length === 0} onClick={() => save(picked)}>Save to Computer…</Button>
+                <Button variant="danger" disabled={picked.length === 0} onClick={() => void actions.remove(picked).then(gone => { if (gone) setChosen(null) })}>Delete…</Button>
+                <Button variant="quiet" onClick={() => setChosen(null)}>Done</Button>
+              </div>
+            )}
+          </>
+        )}
       </div>
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        accept=".dm_1"
+        onChange={event => {
+          const files = [...event.target.files ?? []]
+          event.target.value = ""
+          if (files.length > 0) void library.add(files)
+        }}
+      />
       {recording !== null && status === "ready" ? (
         <RecordingView
           key={recording}
           name={recording}
           recording={state.recording}
-          known={demos.find(({ name }) => name === recording) ?? null}
-          header={headerOf(demos.find(({ name }) => name === recording))}
+          known={known ?? null}
+          header={known ? library.header(known) : null}
+          notes={notes}
+          menu={known && <DemoMenu item={known} actions={actions} />}
+          onWatch={time => { if (known) void actions.watch(known, time) }}
           onRetry={() => void library.openRecording(recording)}
         />
       ) : (
@@ -125,19 +252,98 @@ export function LibraryPage() {
             </Empty>
           )}
           {status === "ready" && (
-            <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pbe-6">
-              {shown === "matches" && <Matches matches={matches} />}
-              {shown === "demos" && <Demos demos={demos} />}
-              {shown === "screenshots" && <Screenshots screenshots={screenshots} />}
-            </div>
+            <>
+              {notes}
+              <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pbe-6">
+                {shown === "matches" && <Matches matches={matches} />}
+                {shown === "demos" && <Demos demos={demos} actions={actions} chosen={chosen} onChoose={setChosen} onAdd={() => picker.current?.click()} />}
+                {shown === "screenshots" && <Screenshots screenshots={screenshots} actions={actions} chosen={chosen} onChoose={setChosen} />}
+              </div>
+            </>
           )}
         </main>
+      )}
+      <DropToAdd
+        onFiles={dropped => {
+          if (shown !== "demos" || recording !== null) location.hash = tabHash("demos")
+          void library.add(dropped)
+        }}
+      />
+      {renaming && (
+        <RenameSheet
+          item={renaming}
+          onClose={() => setRenaming(null)}
+          onRename={async typed => {
+            const { name, problem } = await library.rename(renaming, typed)
+            if (name !== null && recording === renaming.name && name !== recording) location.replace(recordingHash(name))
+            return problem
+          }}
+        />
+      )}
+      {viewed >= 0 && (
+        <ScreenshotSheet
+          shot={screenshots[viewed]!}
+          title={titleOf(screenshots[viewed]!)}
+          onCopy={() => copyImage(screenshots[viewed]!.file)}
+          onSave={() => save([screenshots[viewed]!])}
+          onDelete={() => void actions.remove([screenshots[viewed]!])}
+          onStep={step => setViewing(screenshots[viewed + step]?.name ?? viewing)}
+          onClose={() => setViewing(null)}
+        />
       )}
     </div>
   )
 }
 
-const headerOf = (demo: LibraryItem | undefined): RecordingHeader | null => (demo ? library.header(demo) : null)
+function questionFor(items: readonly LibraryItem[]) {
+  const [item] = items
+  const kind = item?.kind === "screenshot" ? "screenshot" : "recording"
+  const first = { label: "Save to Computer…", run: () => save(items) }
+  if (items.length > 1) return {
+    title: `Delete ${items.length} ${kind}s?`,
+    body: `${totalSize(items)}. They are deleted from this browser for good. Save them to your computer first if you want to keep them.`,
+    action: `Delete ${items.length} ${kind === "recording" ? "Recordings" : "Screenshots"}`, danger: true, first,
+  }
+  if (kind === "screenshot")
+    return { title: "Delete this screenshot?", body: "It is deleted from this browser for good.", action: "Delete", danger: true }
+  return {
+    title: `Delete “${cleanName(item?.name ?? "", 200)}”?`,
+    body: "It is deleted from this browser for good. Save it to your computer first if you want to keep it.",
+    action: "Delete", danger: true, first,
+  }
+}
+
+function Note({ tone, text, onClose, children }: { tone: "ok" | "bad" | "tip"; text: string; onClose: () => void; children?: React.ReactNode }) {
+  return (
+    <Banner role={tone === "bad" ? "alert" : "status"} tone={tone} icon={tone === "ok" ? <CheckIcon aria-hidden /> : <TriangleAlertIcon aria-hidden />} className="mbe-3.5 shrink-0 items-center">
+      <div className="flex items-center gap-2.5">
+        <span className="min-w-0 flex-1 wrap-anywhere">{text}</span>
+        {children}
+        <Button variant="icon" size="icon-sm" className="-my-1" aria-label="Close this message" onClick={onClose}><XIcon aria-hidden /></Button>
+      </div>
+    </Banner>
+  )
+}
+
+/** Whether the picture is on the clipboard. A clipboard takes PNG, so a photo is turned into one. */
+async function copyImage(file: File): Promise<boolean> {
+  const png = async (): Promise<Blob> => {
+    if (file.type === "image/png") return file
+    const picture = await createImageBitmap(file)
+    const canvas = new OffscreenCanvas(picture.width, picture.height)
+    canvas.getContext("2d")?.drawImage(picture, 0, 0)
+    picture.close()
+    return canvas.convertToBlob({ type: "image/png" })
+  }
+  try {
+    // The clipboard is asked for at once, while the browser still knows of the click.
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png() })])
+    return true
+  } catch {
+    library.note("The screenshot wasn’t copied. Allow this page to use the clipboard, then try again.")
+    return false
+  }
+}
 
 const FindServer = () => <a href="#servers" className={cn(buttonVariants({ size: "md" }), "mbs-2")}>Find a Server</a>
 
@@ -209,11 +415,59 @@ function placeOf({ mapHint }: LibraryItem, header: RecordingHeader | null): stri
   return [mapHint === null ? null : mapName(mapHint), "Recorded match"].filter(Boolean).join(" · ")
 }
 
-function Demos({ demos }: { demos: readonly LibraryItem[] }) {
+/** The menu of a recording, in its row and on its page. */
+function DemoMenu({ item, actions, inRow = false }: { item: LibraryItem; actions: Actions; inRow?: boolean }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={inRow
+          ? <Button variant="icon" size="icon-sm" className="z-1" aria-label={`More actions for ${cleanName(item.name, 200)}`} />
+          : <Button size="icon" aria-label="More actions" />}
+      >
+        <EllipsisIcon aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {inRow && <DropdownMenuItem onClick={() => actions.open(item)}>Open</DropdownMenuItem>}
+        <DropdownMenuItem onClick={() => void actions.watch(item)}>Watch</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => save([item])}>Save to Computer…</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => actions.rename(item)}>Rename…</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => void actions.remove([item])}>Delete…</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+type Chosen = ReadonlySet<string> | null
+
+/** The box covers its whole row or picture, so a click anywhere on it chooses. */
+function Choose({ name, chosen, onChoose, className }: { name: string; chosen: ReadonlySet<string>; onChoose: (chosen: Chosen) => void; className?: string }) {
+  return (
+    <Checkbox.Root
+      className={cn(checkLook, "after:absolute after:inset-0", className)}
+      checked={chosen.has(name)}
+      aria-label={`Choose ${cleanName(name, 200)}`}
+      onCheckedChange={on => onChoose(new Set(on ? [...chosen, name] : [...chosen].filter(other => other !== name)))}
+    >
+      <Checkbox.Indicator><CheckIcon aria-hidden strokeWidth={3} /></Checkbox.Indicator>
+    </Checkbox.Root>
+  )
+}
+
+const picked = "border-selection-stroke bg-selection hover:bg-selection"
+
+function Demos({ demos, actions, chosen, onChoose, onAdd }: {
+  demos: readonly LibraryItem[]
+  actions: Actions
+  chosen: Chosen
+  onChoose: (chosen: Chosen) => void
+  onAdd: () => void
+}) {
   if (demos.length === 0)
     return (
       <Empty title="No recordings" className="pbs-32">
-        <p className="t-sub m-0 max-w-105">Record a match, then watch it back from any point.</p>
+        <p className="t-sub m-0 max-w-105">Record a match, then watch it back{jumpsInRecordings && " from any point"}. You can also drop a recording from your computer on this page.</p>
         <Group role="list" className="mbs-2 w-110 text-start">
           {steps.map(({ step, key }, index) => (
             <Row key={key} role="listitem" className="min-h-11">
@@ -223,16 +477,18 @@ function Demos({ demos }: { demos: readonly LibraryItem[] }) {
             </Row>
           ))}
         </Group>
+        <Button size="md" className="mbs-2" onClick={onAdd}>Add a Recording…</Button>
       </Empty>
     )
   return (
     <>
       <div aria-hidden className={listHead}>
+        {chosen && <span className="w-4" />}
         <span className="w-20">Map</span>
         <span className="flex-1">Recording</span>
         <span className="w-27.5 text-end">File date</span>
         <span className="w-17.5 text-end max-xl:hidden">Size</span>
-        <span className="w-7" />
+        <span className="w-42.5" />
       </div>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {demos.map(demo => {
@@ -242,7 +498,8 @@ function Demos({ demos }: { demos: readonly LibraryItem[] }) {
           const name = cleanName(demo.name, 200)
           const date = stamp(demo.file.lastModified)
           return (
-            <li key={demo.name} className={listRow}>
+            <li key={demo.name} className={cn(listRow, chosen?.has(demo.name) && picked)}>
+              {chosen && <Choose name={demo.name} chosen={chosen} onChoose={onChoose} />}
               <MapScene map={header?.map ?? demo.mapHint ?? demo.name} className="h-15 w-20 rounded-control" />
               <span className="flex min-w-0 flex-1 flex-col gap-1.25">
                 <span className="truncate text-sm font-bold text-heading"><FileName>{name}</FileName></span>
@@ -253,20 +510,26 @@ function Demos({ demos }: { demos: readonly LibraryItem[] }) {
               </span>
               <span className="w-27.5 text-end font-mono text-control text-muted-foreground uppercase">{date}</span>
               <span className="w-17.5 text-end text-control text-tertiary tabular-nums max-xl:hidden">{demo.size}</span>
-              <a
-                href={recordingHash(demo.name)}
-                aria-label={`Open ${name}`}
-                title="Open"
-                className="flex size-7 items-center justify-center rounded-full text-chip-icon outline-none after:absolute after:inset-0 after:rounded-panel focus-visible:after:outline-3 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring/75 focus-visible:after:outline-solid"
-              >
-                <ChevronRightIcon aria-hidden className="size-3.5" strokeWidth={2} />
-              </a>
+              {chosen ? <span className="w-42.5" /> : (
+                <span className="flex w-42.5 items-center justify-end gap-2">
+                  <Button className="z-1" aria-label={`Watch ${name}`} onClick={() => void actions.watch(demo)}><PlayIcon aria-hidden className="fill-current" />Watch</Button>
+                  <DemoMenu item={demo} actions={actions} inRow />
+                  <a
+                    href={recordingHash(demo.name)}
+                    aria-label={`Open ${name}`}
+                    title="Open"
+                    className="flex size-7 items-center justify-center rounded-full text-chip-icon outline-none after:absolute after:inset-0 after:rounded-panel focus-visible:after:outline-3 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring/75 focus-visible:after:outline-solid"
+                  >
+                    <ChevronRightIcon aria-hidden className="size-3.5" strokeWidth={2} />
+                  </a>
+                </span>
+              )}
             </li>
           )
         })}
       </ul>
       <p className="t-help m-0 max-w-215 px-1.5 pbs-4">
-        {demos.length === 1 ? "1 recording" : `${demos.length} recordings`}, {totalSize(demos)}, kept in this browser. Clearing this site’s data deletes them.
+        {demos.length === 1 ? "1 recording" : `${demos.length} recordings`}, {totalSize(demos)}, kept in this browser. Clearing this site’s data deletes them, so save the ones you want to keep to your computer. A recording you drop on this page is added here.
       </p>
     </>
   )
@@ -274,7 +537,14 @@ function Demos({ demos }: { demos: readonly LibraryItem[] }) {
 
 /* Screenshots */
 
-function Screenshots({ screenshots }: { screenshots: readonly LibraryItem[] }) {
+const titleOf = ({ name, mapHint }: LibraryItem): string => mapHint === null ? cleanName(name, 200) : mapName(mapHint)
+
+function Screenshots({ screenshots, actions, chosen, onChoose }: {
+  screenshots: readonly LibraryItem[]
+  actions: Actions
+  chosen: Chosen
+  onChoose: (chosen: Chosen) => void
+}) {
   if (screenshots.length === 0)
     return (
       <Empty title="No screenshots" className="pbs-32">
@@ -285,47 +555,50 @@ function Screenshots({ screenshots }: { screenshots: readonly LibraryItem[] }) {
   return (
     <>
       <ul className="m-0 grid list-none grid-cols-4 gap-4.5 p-0 max-md:grid-cols-2">
-        {screenshots.map(shot => <Screenshot key={shot.name} shot={shot} />)}
+        {screenshots.map(shot => <Screenshot key={shot.name} shot={shot} actions={actions} chosen={chosen} onChoose={onChoose} />)}
       </ul>
-      <p className="t-help m-0 px-1.5 pbs-4">They are kept in this browser until you clear this site’s data.</p>
+      <p className="t-help m-0 px-1.5 pbs-4">
+        Click a screenshot to see it large. Right-click for Copy Image, Save to Computer and Delete. They are kept in this browser until you delete them or clear this site’s data.
+      </p>
     </>
   )
 }
 
 /** The picture as it was taken, never cut. One that the browser can't draw keeps the map's drawing. */
-function Screenshot({ shot }: { shot: LibraryItem }) {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    const address = URL.createObjectURL(shot.file)
-    setUrl(address)
-    return () => {
-      setUrl(null)
-      URL.revokeObjectURL(address)
-    }
-  }, [shot])
-  const title = shot.mapHint === null ? cleanName(shot.name, 200) : mapName(shot.mapHint)
+function Screenshot({ shot, actions, chosen, onChoose }: { shot: LibraryItem; actions: Actions; chosen: Chosen; onChoose: (chosen: Chosen) => void }) {
+  const url = usePicture(shot.file)
+  const [undrawn, setUndrawn] = useState(false)
+  const title = titleOf(shot)
   const date = stamp(shot.file.lastModified)
   return (
-    <li>
-      <figure className="m-0 overflow-hidden rounded-crate border border-border bg-card">
+    <ContextMenu.Root>
+      <ContextMenu.Trigger render={<li className={cn("relative overflow-hidden rounded-crate border border-border bg-card", chosen?.has(shot.name) && "border-selection-stroke")} />}>
         <span className="relative block aspect-4/3">
           <MapScene map={shot.mapHint ?? shot.name} className="absolute inset-0" />
-          {url !== null && (
-            <img
-              src={url}
-              alt={`Screenshot, ${title}, ${date}`}
-              loading="lazy"
-              decoding="async"
-              className="absolute inset-0 size-full bg-crate object-contain"
-              onError={() => setUrl(null)}
-            />
+          {url !== null && !undrawn && (
+            <img src={url} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full bg-crate object-contain" onError={() => setUndrawn(true)} />
           )}
         </span>
-        <figcaption className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+        <span className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
           <span className="min-w-0 truncate font-semibold"><bdi>{title}</bdi></span>
           <span className="shrink-0 font-mono text-muted-foreground uppercase">{date}</span>
-        </figcaption>
-      </figure>
-    </li>
+        </span>
+        {chosen ? <Choose name={shot.name} chosen={chosen} onChoose={onChoose} className="absolute inset-bs-3 inset-s-3" /> : (
+          <button
+            type="button"
+            aria-label={`Open screenshot, ${title}, ${date}`}
+            className="absolute inset-0 cursor-pointer rounded-crate border-0 bg-transparent outline-none focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-ring/75 focus-visible:outline-solid"
+            onClick={() => actions.open(shot)}
+          />
+        )}
+      </ContextMenu.Trigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem onClick={() => actions.open(shot)}>Open</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void copyImage(shot.file)}>Copy Image</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => save([shot])}>Save to Computer…</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => void actions.remove([shot])}>Delete…</DropdownMenuItem>
+      </DropdownMenuContent>
+    </ContextMenu.Root>
   )
 }

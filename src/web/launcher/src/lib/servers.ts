@@ -2,7 +2,7 @@
  * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
 import {canonicalAddress, defaultPort, parseServer, passwordProblem} from '../core/server-address.ts';
-import {pageEnv} from './env.ts';
+import {pageEnv, type WatchedRecording} from './env.ts';
 import {customFiles, editionName, rosterCount, hasRoom, isFull, mapName, mapPlace, modeName, requirements, version} from './names.ts';
 import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
 
@@ -19,7 +19,7 @@ interface BrowserOptions {
   preferences(): LaunchPreferences;
   autoRefresh(): boolean;
   setupOpen(): boolean;
-  launch(address: Address, options: LaunchPreferences, folder: string, relay: string | null, password?: string): void;
+  launch(address: Address, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording): void;
 }
 
 // The classic directory script owns discovery and the lifetime of each reply.
@@ -142,8 +142,13 @@ export class ServerBrowser {
     if (password) this.launchLocked(address, options, folder, password, this.joinId);
     else this.launch(address, options, folder);
   }
-  private launch(address: Address, options: LaunchPreferences, folder: string, password?: string) {
-    try { this.launchGame(address, options, folder, this.listedRelay, password); }
+  /* Starts the player's own version of the game with a recording. */
+  watch(recording: WatchedRecording, options = this.preferences()) {
+    ++this.joinId;
+    this.launch(null, options, this.paired ? this.folder(options.preferExtended) : '', undefined, recording);
+  }
+  private launch(address: Address, options: LaunchPreferences, folder: string, password?: string, recording?: WatchedRecording) {
+    try { this.launchGame(address, options, folder, this.listedRelay, password, recording); }
     catch (error) { this.notify(error instanceof Error ? error.message : 'Could not launch the game.'); }
   }
   /* The password goes to the game page through the encrypted store. The launch request only names it. */

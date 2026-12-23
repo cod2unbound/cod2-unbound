@@ -1,4 +1,5 @@
 import { cn } from "cn"
+import { useEffect, useState } from "react"
 import type * as React from "react"
 
 import { GameName, Scene } from "@/components/parts"
@@ -33,3 +34,17 @@ export function RecordedName({ name, className }: { name: string; className?: st
 
 /** A name in the page's own color. */
 export const FileName = ({ children }: { children: React.ReactNode }) => <bdi className="font-mono">{children}</bdi>
+
+/** An address for a picture while a component shows it. */
+export function usePicture(file: File): string | null {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    const address = URL.createObjectURL(file)
+    setUrl(address)
+    return () => {
+      setUrl(null)
+      URL.revokeObjectURL(address)
+    }
+  }, [file])
+  return url
+}

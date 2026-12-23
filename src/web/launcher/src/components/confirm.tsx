@@ -7,7 +7,14 @@ import { Button } from "@/components/ui/button"
 import { dialogPanel, dialogText, dialogTitle } from "@/components/controls"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 
-type Ask = { title: string; body: string; action: string; danger?: boolean }
+type Ask = {
+  title: string
+  body: string
+  action: string
+  danger?: boolean
+  /** Something worth doing first, such as saving what is about to be deleted. The question stays. */
+  first?: { label: string; run: () => void }
+}
 const ConfirmContext = createContext<(ask: Ask) => Promise<boolean>>(async () => false)
 
 /* A short question before something that cannot be undone, as a Mac alert: the app mark, the question, and the two
@@ -48,8 +55,9 @@ export function ConfirmDialog({ ask, close }: { ask: Ask | null; close: (accepte
         <Mark size={56} />
         <DialogTitle className={cn(dialogTitle, "pbs-1.5 text-sm font-bold wrap-anywhere")}>{ask?.title}</DialogTitle>
         <DialogDescription className={cn(dialogText, "pbe-2 text-xs leading-help")}>{ask?.body}</DialogDescription>
-        <div className="flex w-full gap-2">
+        <div className={cn("flex w-full gap-2", ask?.first && "flex-col-reverse *:flex-none")}>
           <DialogClose render={<Button className="h-8 flex-1" autoFocus={ask?.danger} />}>Cancel</DialogClose>
+          {ask?.first && <Button className="h-8" onClick={ask.first.run}>{ask.first.label}</Button>}
           <Button className="h-8 flex-1" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus={!ask?.danger}>
             {ask?.action}
           </Button>

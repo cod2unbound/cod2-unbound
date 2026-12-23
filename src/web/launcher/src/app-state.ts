@@ -1,6 +1,7 @@
 /* Wiring: one settings record, one server list and one setup for the page, created once from the page's globals. */
 import { isConfigsHash } from "@/lib/configs-door"
 import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
+import type { WatchedRecording } from "@/lib/env"
 import { isLibraryHash } from "@/lib/library-door"
 import { ServerBrowser } from "@/lib/servers"
 import { LauncherSettings, type Appearance } from "@/lib/settings.ts"
@@ -21,6 +22,8 @@ class PageState {
     revisionTime: "",
     revisionOnOpen: false,
     versionMenu: false,
+    /** The recording that is about to start. */
+    watching: null as WatchedRecording | null,
   }
   subscribe(listener: Listener) {
     this.listeners.add(listener)
@@ -46,8 +49,8 @@ export function createLauncher() {
     preferences: () => settings.preferences,
     autoRefresh: () => settings.page.autoRefresh,
     setupOpen: () => setup.state.open,
-    launch: (address, options, folder, relay, password) =>
-      GameLaunch.launch(address, options, folder, relay, password),
+    launch: (address, options, folder, relay, password, recording) =>
+      GameLaunch.launch(address, options, folder, relay, password, recording),
   })
   if (settings.problem) page.set({ notice: settings.problem })
 
