@@ -1,5 +1,5 @@
 // Every word of Save Problem Report…, and the text about the report inside it. The desktop launchers say the same,
-// except where a page has something else.
+// except where a page has something else: one log instead of ten, no render scale, and no account name to blank.
 
 export const reportWords = {
   action: "Save Problem Report…",
@@ -33,16 +33,16 @@ export interface ReportRows {
 /** `release` is “CoD2 Unbound 0.6.0”, `system` the browser and what it runs on, “Safari 27 on macOS”. */
 export const reportRows = (release: string, system: string): ReportRows => ({
   goesIn: [
-    { title: "Logs", detail: "The game’s last 10 sessions, your hosted servers’ last sessions, and any crash or freeze reports." },
-    { title: "Settings", detail: "Launcher settings, each loadout’s game config, and the settings of servers you host." },
-    { title: "Graphics", detail: "What your browser says about your graphics, render scale, and your display." },
-    { title: "Game files", detail: "Checked as you save: which of the 16 game archives are there, and their sizes." },
+    { title: "Logs", detail: "The last game’s log, also when it hosted a server, and any crash reports." },
+    { title: "Settings", detail: "The settings of this page, each loadout’s game config, and the settings of servers you host." },
+    { title: "Graphics", detail: "Direct3D 9 or DirectX 7, the size of your display, how the game is opened, and what the browser says about your graphics." },
+    { title: "Game files", detail: "Checked as you save: which of the 16 game archives are in this browser, and their sizes." },
     { title: "Versions", detail: `${release}, both game versions and ${system}.` },
   ],
   staysOut: [
     { title: "CD key", detail: "Never read. A line that looks like a key is left out." },
     { title: "Passwords", detail: "Server passwords, and the join and admin passwords of servers you host, are blanked." },
-    { title: "Your name", detail: "An account name in folder paths becomes ~, and your name in the game is blanked." },
+    { title: "Your name", detail: "Your name in the game is blanked. A web page never learns the name you sign in to your computer with." },
   ],
 })
 

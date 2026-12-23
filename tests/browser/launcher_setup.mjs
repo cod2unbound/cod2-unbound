@@ -252,7 +252,7 @@ test('picker cancellation, too little room, a folder that isn’t the game and a
   assert.deepEqual(s().short, {need: 3_700_000_000, room: 2e9});
   assert.equal(s().view, 'data');
   await pick();
-  assert.deepEqual(s().missing, {folder: 'That folder'});
+  assert.deepEqual(s().missing, {folder: 'cod2-backup', names: []});
   await pick();
   assert.match(s().ready, /in this browser’s storage/);
   assert(!s().missing && !s().short);
@@ -359,7 +359,7 @@ test('direct access, a folder input and an existing cache follow their own paths
   none.setup.open();
   await none.setup.next();
   await none.setup.selectFolder(async () => ({files: [{size: 1, webkitRelativePath: 'Downloads/readme.txt'}]}));
-  assert.deepEqual(none.s().missing, {folder: 'Downloads'});
+  assert.deepEqual(none.s().missing, {folder: 'Downloads', names: []});
   const cached = page({fs: {getCacheMeta: async () => ({files: [{size: 999}]})}});
   cached.setup.open();
   await cached.setup.next();

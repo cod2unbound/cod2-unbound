@@ -9,12 +9,17 @@ const {IwdDirectory} = await core('iwd-directory');
 const reference = fixture('problem-report');
 const pairs = rows => rows.map(({title, detail}) => [title, detail]);
 
-// The page has no Finder, and its graphics and accounts are other ones than a Mac's.
+// The page has no Finder and no account name, keeps one log, and has other graphics than a Mac.
 const page = words.reportRows(reference.release, 'Safari 27 on macOS');
-const desktop = ([title, detail]) => [title, detail
-  .replace('Metal or OpenGL, render scale, whether the shaders are original or approximate, and your display.', 'What your browser says about your graphics, render scale, and your display.')
-  .replace('both game versions, macOS 27.0 and your Mac’s model.', 'both game versions and Safari 27 on macOS.')
-  .replace('Your Mac account name in folder paths becomes ~', 'An account name in folder paths becomes ~')];
+const own = {
+  Logs: 'The last game’s log, also when it hosted a server, and any crash reports.',
+  Settings: 'The settings of this page, each loadout’s game config, and the settings of servers you host.',
+  Graphics: 'Direct3D 9 or DirectX 7, the size of your display, how the game is opened, and what the browser says about your graphics.',
+  'Game files': 'Checked as you save: which of the 16 game archives are in this browser, and their sizes.',
+  'Your name': 'Your name in the game is blanked. A web page never learns the name you sign in to your computer with.',
+};
+const desktop = ([title, detail]) => [title, own[title] ?? detail
+  .replace('both game versions, macOS 27.0 and your Mac’s model.', 'both game versions and Safari 27 on macOS.')];
 record('problem-report', 'words', () => {
   const {show, checkFailed, ...shared} = reference.words;
   assert.equal(show, 'Show in Finder');

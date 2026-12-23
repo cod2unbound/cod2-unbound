@@ -72,6 +72,8 @@ export class ServerBrowser {
   typing: ReturnType<typeof setTimeout> | null = null;
   connectId = 0;
   joinId = 0;
+  /* The server that was typed or pasted into Connect to Address and is being joined. */
+  typed: Address = null;
   askId = 0;
   listedRelay: string | null = null;
   selectedByPlayer = false;
@@ -119,6 +121,12 @@ export class ServerBrowser {
     for (const listener of this.listeners) listener();
   }
   folder(extended: boolean) { return extended ? 'cod2x' : 'stock'; }
+
+  /* How the player came to the server that is being joined now. */
+  joinSource(address: string) {
+    return this.activeInvite ? 'from a link' : this.typed === address ? 'from a typed address' :
+      this.page === 'favorites' ? 'from a favourite' : 'from the list';
+  }
 
   /* Launch opens the game's menu; Join a server that answered. Either way the game page takes the tab.
      A locked server's password is asked first, as on the desktop, then the version when it needs another one. */
@@ -189,6 +197,7 @@ export class ServerBrowser {
   /* No question and no store that answers late may start a game after the player went elsewhere. */
   private dropJoin() {
     ++this.joinId;
+    this.typed = null;
     this.state.switchJoin = this.state.password = null;
   }
   answerSwitch(accepted: boolean) {
@@ -198,7 +207,10 @@ export class ServerBrowser {
     this.emit();
     if (accepted) this.start(request.address, request.options, true, request.password);
   }
-  join() { if (this.selected) this.start(this.selected); }
+  join() {
+    this.typed = null;
+    if (this.selected) this.start(this.selected);
+  }
   notify(message: string) {
     this.state.notice = message;
     this.emit();
@@ -757,6 +769,7 @@ export class ServerBrowser {
       await this.toggleFavorite(server.address);
       if (id !== this.joinId) return;
     }
+    this.typed = server.address;
     this.start(server.address, this.preferences(), false, password);
   }
 

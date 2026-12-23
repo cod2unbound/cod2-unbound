@@ -5,6 +5,7 @@ import type { Launcher } from "@/app-state"
 import { useConfirm } from "@/components/confirm"
 import { switchLook } from "@/components/controls"
 import { Banner, Group, Row, Section, Status } from "@/components/parts"
+import { SeeWhatsSent } from "@/components/questions"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { deleteMatchesTitle } from "@/core/matches"
@@ -12,12 +13,15 @@ import { contacts } from "@/lib/contacts.ts"
 import { features } from "@/lib/features.ts"
 import { maskKey } from "@/lib/key.ts"
 import { deleteSummaries, matchSummaries } from "@/lib/last-match.ts"
-import type { PageSettings } from "@/lib/settings.ts"
+import type { Question } from "@/lib/setup.ts"
+import { crashesKept } from "@/lib/session-log.ts"
 import { privacyAddress } from "@/lib/sites.ts"
 import { useStore } from "@/lib/use-store"
 
 export function Privacy({ launcher }: { launcher: Launcher }) {
-  const { settings, playerKey } = launcher
+  const { settings, playerKey, usage, crashes } = launcher
+  const { visitor } = useStore(usage)
+  const sends = { crash: crashes.service !== null, usage: usage.service !== null }
   const confirm = useConfirm()
   const { lastFour } = useStore(playerKey)
   const page = useStore(settings, () => settings.page)
@@ -44,12 +48,13 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
       launcher.lookAtMatches()
     })
   }
-  const answer = (patch: Partial<PageSettings>) => attempt("Couldn’t save your answer.", () => settings.save(settings.preferences, undefined, { ...settings.page, ...patch }))
-  const unsent = "This version sends nothing yet. Your answer is kept in this browser until it can."
+  const answer = (question: Question, yes: boolean) => setProblem(
+    launcher.answer(question, yes, "settings") ? "" : "Couldn’t save your answer, so nothing is sent. Check your browser storage and try again.")
+  const unsent = "This version has no service to send to, so nothing is sent."
   return (
     <>
       <Banner tone="tip" icon={<LockIcon aria-hidden />}>
-        CoD2 Unbound has no account. {features.sharing ? "Its crash reports and usage data stay off unless you turn them on." : "This version sends no crash reports and no usage data."} The game and this page contact the services listed below.
+        CoD2 Unbound has no account. {sends.crash || sends.usage ? "Its crash reports and usage data stay off unless you turn them on." : "This version sends no crash reports and no usage data."} The game and this page also contact the services listed below.
       </Banner>
       <Section title="CD key">
         <Group>
@@ -72,21 +77,32 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
         <Group>
           <Row
             title="Send crash reports to CoD2 Unbound"
-            detail={features.sharing ? "If the game crashes or freezes: what failed and when, the game version, your browser and its version, your system, and the game’s report. Reports that may contain your CD key stay in this browser." : unsent}
+            detail={sends.crash ? "If the game crashes: what failed and when, the game version, your browser and its version, your system, and where in the program it stopped. Reports that may contain your CD key stay in this browser." : unsent}
           >
-            <Switch className={switchLook} aria-label="Send crash reports to CoD2 Unbound" checked={page.crashReports === "yes"} onCheckedChange={on => answer({ crashReports: on ? "yes" : "no" })} />
+            {sends.crash && <SeeWhatsSent launcher={launcher} question="crash" />}
+            <Switch className={switchLook} aria-label="Send crash reports to CoD2 Unbound" disabled={!sends.crash} checked={sends.crash && page.crashReports === "yes"} onCheckedChange={on => answer("crash", on)} />
           </Row>
           <Row
             title="Send usage data to CoD2 Unbound"
-            detail={features.sharing ? "Which pages and features you use, how long games ran and the choices you pick, with your browser, system, versions and country, to PostHog in the EU. Never your name, CD key, servers or configs." : unsent}
+            detail={sends.usage ? "Which pages and features you use, how long games ran and the choices you pick, with your browser, system, versions and country, to PostHog in the EU. Never your name, CD key, servers or configs." : unsent}
           >
-            <Switch className={switchLook} aria-label="Send usage data to CoD2 Unbound" checked={page.usageData === "yes"} onCheckedChange={on => answer({ usageData: on ? "yes" : "no" })} />
+            {sends.usage && <SeeWhatsSent launcher={launcher} question="usage" />}
+            <Switch className={switchLook} aria-label="Send usage data to CoD2 Unbound" disabled={!sends.usage} checked={sends.usage && page.usageData === "yes"} onCheckedChange={on => answer("usage", on)} />
           </Row>
+          {visitor && (
+            <Row title="Visitor number" detail="Made at random in this browser, it links your usage data from one visit to the next. Reset starts a new one; turning usage data off forgets it.">
+              <span className="font-mono text-xs text-address" title={visitor}>{visitor.slice(0, 8)}…</span>
+              <Button onClick={() => setProblem(usage.resetNumber() ? "" : "Couldn’t make a new number. Check your browser storage and try again.")}>Reset Number</Button>
+            </Row>
+          )}
         </Group>
       </Section>
       {problem && <p role="alert" className="t-help m-0 px-1.5 text-negative">{problem}</p>}
-      {features.matchSummaries && (
-        <Section title="In this browser">
+      <Section
+        title="In this browser"
+        foot={`This page keeps the log of the last game, up to 4 MB, and the last ${crashesKept} crash reports. Passwords and CD keys are removed. Find the log in Advanced › Logs.`}
+      >
+        {features.matchSummaries && (
           <Group>
             <Row title="Match summaries" detail="Notes on how each match ran, such as its ping and connection. Kept in this browser, the last 200 matches.">
               <Button disabled={matches === 0} onClick={remove}>Delete Summaries…</Button>
@@ -98,11 +114,11 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
               />
             </Row>
           </Group>
-        </Section>
-      )}
+        )}
+      </Section>
       <Section title="What CoD2 Unbound contacts">
         <Group>
-          {contacts.map(({ who, when }) => (
+          {contacts(sends).map(({ who, when }) => (
             <div key={who} className="flex min-h-10 items-center gap-3.5 px-5 py-2.25">
               <span className="w-47.5 shrink-0 text-sm">{who}</span>
               <span className="flex-1 text-control leading-help text-muted-foreground">{when}</span>
