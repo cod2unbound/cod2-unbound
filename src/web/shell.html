@@ -1675,8 +1675,26 @@
           return;
         }
         if (!path) { fileLine.textContent = ''; return; }
+        const name = path.split('/').pop().replace(/\.tmp$/, '');
+        if (percent > 100) {
+          // The game reads the whole file once before it keeps it, and draws nothing meanwhile.
+          setMsg('Checking server files…');
+          setProgress(100, 100, name);
+          const notice = document.getElementById('downloadError');
+          const timer = setTimeout(() => {
+            notice.textContent = 'Checking ' + name + '…';
+            notice.hidden = overlay.style.display !== 'none';
+          }, 300);
+          Module.dismissDownloadError = () => {
+            clearTimeout(timer);
+            notice.hidden = true;
+            notice.textContent = '';
+            Module.dismissDownloadError = null;
+          };
+          return;
+        }
         setMsg('Downloading server files…');
-        setProgress(percent, 100, path.split('/').pop().replace(/\.tmp$/, '') + ' · ' + percent + '%');
+        setProgress(percent, 100, name + ' · ' + percent + '%');
       },
       shaderResult: shaderResult,
       gpuProgramResult,

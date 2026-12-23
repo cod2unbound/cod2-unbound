@@ -41,7 +41,7 @@ static int keep(const char *name, const char *destination)
 
 int main(int argc, char **argv)
 {
-    EM_ASM({ Module.archiveProgress = (path, percent) => { Module.said = percent; }; });
+    EM_ASM({ Module.archiveProgress = (path, percent) => { Module.said = percent; if (percent === 101) Module.checks = (Module.checks || 0) + 1; }; });
     if (argc > 1) {
         double start = emscripten_get_now();
         int kept = DL_InstallArchive(argv[1], "timed.iwd");
@@ -49,6 +49,7 @@ int main(int argc, char **argv)
         return 0;
     }
     assert(keep("good.iwd", "map.iwd"));
+    assert(EM_ASM_INT({ return Module.checks; }) == 1); /* the page heard that it was being read */
     static const char *wrong[] = {"packed.iwd", "stored.iwd", "short.iwd", "endless.iwd", "page.iwd"};
     for (unsigned i = 0; i < sizeof(wrong) / sizeof(*wrong); ++i) {
         assert(!keep(wrong[i], "map.iwd"));
