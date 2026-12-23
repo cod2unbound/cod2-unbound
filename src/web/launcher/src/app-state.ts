@@ -208,7 +208,7 @@ export function createLauncher() {
     clearTimeout(timer)
     if (checking !== current) return
     checking = null
-    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    const time = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
     page.set({
       revision: result,
       revisionTime: time,

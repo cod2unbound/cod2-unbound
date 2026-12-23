@@ -50,7 +50,7 @@ export function newsAction(launcher: Launcher, { link, open }: NewsItem): { labe
 
 export function NewsSheet({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const { items, checked, state } = useStore(launcher.news)
-  const time = checked?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  const time = checked?.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
   return (
     <Sheet
       open
