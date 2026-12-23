@@ -3,8 +3,8 @@ import { cn } from "cn"
 import { CheckIcon } from "lucide-react"
 import type * as React from "react"
 
-/* The website's shadcn menu on Base UI, in the launcher's look: a glass menu, items 24 px high, and the highlighted
-   item in dark ink on gold, as macOS draws an accent-coloured highlight. */
+/* The website's shadcn menu on Base UI, in the launcher's look: a solid menu, so that no words behind it show, items
+   24 px high, and the highlighted item in dark ink on gold, as macOS draws an accent-coloured highlight. */
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />
 }
@@ -34,7 +34,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "glass z-50 flex max-h-(--available-height) min-w-58 origin-(--transform-origin) flex-col overflow-y-auto rounded-banner p-[5px] text-[13px] text-foreground outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2",
+            "glass z-50 flex bg-glass-solid max-h-(--available-height) min-w-58 origin-(--transform-origin) flex-col overflow-y-auto rounded-banner p-[5px] text-[13px] text-foreground outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2",
             className
           )}
           {...props}
