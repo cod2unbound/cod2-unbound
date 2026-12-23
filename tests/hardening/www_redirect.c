@@ -318,6 +318,16 @@ static void question(void)
     frame();
     frame();
     CHECK(!strcmp(chosenText, "No"));
+    /* From Yes to No with the click in the same frame: the click counts where the pointer is. */
+    pointerY = 310;
+    frame();
+    frame();
+    CHECK(!strcmp(chosenText, "Yes"));
+    pointerY = 335;
+    CL_WebQuestionPointer(pointerX, pointerY);
+    CHECK(press(MOUSE1) && !CL_BoxActive() && !opened);
+    ask("main/coastal_pack.iwd", page);
+    quiet();
     pointerY = 200;
     frame();
     CHECK(press(MOUSE1) && CL_BoxActive() && !opened);

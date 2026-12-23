@@ -1605,6 +1605,7 @@ void UI_MouseEvent(int dx, int dy)
     else if (*cursorY > 480)
         *cursorY = 480;
 
+    CL_WebQuestionPointer(*cursorX, *cursorY);
     if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive()) {
         Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
     }
@@ -1630,6 +1631,7 @@ void UI_MouseEventAbsolute(int x, int y)
     *cursorX = x;
     *cursorY = y;
 
+    CL_WebQuestionPointer(*cursorX, *cursorY);
     if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive())
         Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
 }
@@ -6206,6 +6208,7 @@ void UI_MouseEvent(int dx, int dy)
     else if (*cursorY > 480)
         *cursorY = 480;
 
+    CL_WebQuestionPointer(*cursorX, *cursorY);
     if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive()) {
         Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
     }
@@ -6229,6 +6232,7 @@ void UI_MouseEventAbsolute(int x, int y)
     *cursorX = x;
     *cursorY = y;
 
+    CL_WebQuestionPointer(*cursorX, *cursorY);
     if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive())
         Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
 }
