@@ -680,6 +680,18 @@ begin
   Result.AdjustHeight;
 end;
 
+{ The arrow keys go through everything that shares a parent, texts included, so the choices get one of their own.
+  The texts are made after it and lie over it. }
+function AddUninstallChoices(Form: TSetupForm; Left, Top: Integer): TPanel;
+begin
+  Result := TPanel.Create(Form);
+  Result.Parent := Form;
+  Result.ParentBackground := False;
+  Result.BevelOuter := bvNone;
+  Result.Color := Form.Color;
+  Result.SetBounds(Left, Top, Form.ClientWidth - 2 * Left, ScaleY(18));
+end;
+
 { Returns False when the player cancels. Keeping everything is what it opens with. }
 function AskAboutFiles(const Answer: String): Boolean;
 var
@@ -688,7 +700,7 @@ var
   Keep, Move: TNewRadioButton;
   CdKey: TNewCheckBox;
   Line: TBevel;
-  Footer: TPanel;
+  Choices, Footer: TPanel;
   Proceed, Cancel: TNewButton;
   Left, Inner, Top, Wide: Integer;
 begin
@@ -707,16 +719,18 @@ begin
     Top := Text.Top + Text.Height + ScaleY(14);
 
     Keep := TNewRadioButton.Create(Form);
-    Keep.Parent := Form;
-    Keep.SetBounds(Left, Top, Wide, ScaleY(18));
+    Choices := AddUninstallChoices(Form, Left, Top);
+    Keep.Parent := Choices;
+    Keep.SetBounds(0, 0, Wide, ScaleY(18));
     Keep.Caption := '&Keep my files';
     Keep.Checked := True;
     Text := AddUninstallText(Form, GetIniString('facts', 'Keep', '', Answer), Inner, Top + ScaleY(20));
     Top := Text.Top + Text.Height + ScaleY(14);
 
     Move := TNewRadioButton.Create(Form);
-    Move.Parent := Form;
-    Move.SetBounds(Left, Top, Wide, ScaleY(18));
+    Move.Parent := Choices;
+    Move.SetBounds(0, Top - Choices.Top, Wide, ScaleY(18));
+    Choices.Height := Move.Top + Move.Height;
     Move.Caption := '&Move my files to the Recycle Bin';
     Move.Enabled := GetIniString('facts', 'Wait', '1', Answer) = '0';
     Text := AddUninstallText(Form, GetIniString('facts', 'Move', '', Answer), Inner, Top + ScaleY(20));
@@ -728,8 +742,8 @@ begin
     Top := Line.Top + ScaleY(14);
 
     CdKey := TNewCheckBox.Create(Form);
-    CdKey.Parent := Form;
-    CdKey.SetBounds(Left, Top, Wide, ScaleY(18));
+    CdKey.Parent := AddUninstallChoices(Form, Left, Top);
+    CdKey.SetBounds(0, 0, Wide, ScaleY(18));
     CdKey.Caption := '&Remove my CD key from this PC';
     Text := AddUninstallText(Form, 'It is deleted and can’t be put back. You need it to play online again.', Inner, Top + ScaleY(20));
     if GetIniString('facts', 'CdKey', '0', Answer) = '1' then
