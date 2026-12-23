@@ -14,9 +14,10 @@
 #include "common_types.h"
 #include "cl_demo_control.h"
 #include "cl_demo_seek.h"
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int com_runningStartCommands;
-#elif COD2_HOSTED
+#endif
+#if COD2_HOSTED
 #include "cl_main_mp/01.inc"
 #endif
 #if COD2_APPLE_SDK
@@ -3635,7 +3636,7 @@ void CL_PlayDemo_f(void)
 
     I_strncpyz(conn->demoName, Cmd_Argv(1), sizeof(conn->demoName));
     CL_DemoOpened(name);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     CL_DemoStarted(com_runningStartCommands);
 #endif
     Con_Close();
@@ -3647,6 +3648,9 @@ void CL_PlayDemo_f(void)
 #endif
     conn->isTimeDemo = I_stricmp(Cmd_Argv(0), (const char *)"timedemo") == 0;
     I_strncpyz(cls.servername, Cmd_Argv(1), sizeof(cls.servername));
+#if COD2_HOSTED
+    Host_RecordingStarted(com_runningStartCommands);
+#endif
 
     while (conn->state == CA_CONNECTED || conn->state == CA_LOADING)
         CL_ReadDemoMessage();

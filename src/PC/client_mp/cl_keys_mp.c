@@ -1,9 +1,10 @@
+#include "common_types.h"
 #include "PC/cgame_mp/cg_demo_bar.h"
 #include "PC/cgame_mp/cg_demo_camera.h"
-#include "common_types.h"
 #include "PC/client_mp/cl_demo_seek.h"
 #include "imports.h"
 #include "PC/client_mp/cl_box.h"
+#include "cod2_host.h"
 #include <ctype.h>
 #include <string.h>
 #if defined(COD2_X64)
@@ -1627,6 +1628,10 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
 
     if (down && !repeated && (key < 0xcf || key > 0xde))
         CL_Gamepad_NoteKbmActive();
+#endif
+#if COD2_HOSTED
+    if (Host_RecordingKey(key, down, repeated, time))
+        return;
 #endif
     if (CL_BoxKeyEvent(key, down, repeated, time))
         return;

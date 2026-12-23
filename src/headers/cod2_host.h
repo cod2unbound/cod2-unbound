@@ -35,6 +35,13 @@ void Host_StopFrames(void);
 void Host_VoiceFrame(void);
 void Host_StopVoice(void);
 void Host_Quit(int exitCode);
+
+/* The player for recordings (src/web/recording_player.c). */
+int Host_RecordingPlays(void);
+int Host_RecordingWantsMouse(void);
+void Host_RecordingStarted(int withGame);
+void Host_RecordingFrame(void);
+int Host_RecordingKey(int key, int down, int repeated, unsigned int time); /* 1: it was the recording's */
 #endif
 
 #endif

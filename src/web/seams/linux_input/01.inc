@@ -1,4 +1,5 @@
 /* Included by src/unix/linux_input.c in the browser build (COD2_HOSTED). */
+#include "cod2_host.h"
 static int sdl_to_keynum(SDL_Keycode sym);
 
 /* Safari needs a synchronous answer inside keydown. Publish only which
@@ -55,6 +56,11 @@ static void WebInput_UpdateCapture(int wanted)
     if (!wanted && cl_bypassMouseInput && cl_bypassMouseInput->current.enabled &&
         CL_GetKeyCatchers() == 8)
         wanted = 1;
+    const int recording = Host_RecordingPlays();
+    if (recording) {
+        Host_RecordingFrame();
+        wanted = wanted && Host_RecordingWantsMouse();
+    }
 
     extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
     extern const dvar_t *Dvar_FindVar(const char *);
@@ -82,8 +88,8 @@ static void WebInput_UpdateCapture(int wanted)
         unsigned char movement[256];
         if (wanted) WebInput_MovementKeys(movement);
         MAIN_THREAD_EM_ASM({
-            Module['setGameMouseCapture']?.(!!$0, !!$1, $0 ? HEAPU8.slice($2, $2 + 256) : null);
-        }, wanted, raw, movement);
+            Module['setGameMouseCapture']?.(!!$0, !!$1, $0 ? HEAPU8.slice($2, $2 + 256) : null, !!$3);
+        }, wanted, raw, movement, recording);
         lastWanted = wanted;
         lastRaw = raw;
     }
