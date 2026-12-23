@@ -126,7 +126,7 @@ void NetProf_PrepProfiling(netProfileInfo_t **pProf)
 
         {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int sv_running = com_sv_running->current.enabled;
 #else
             int sv_running = (com_sv_running)->current.integer;
@@ -134,7 +134,7 @@ void NetProf_PrepProfiling(netProfileInfo_t **pProf)
             if (sv_running != 0) {
 
                 int lh_field = (*(LegacyHacks **)imp_legacyHacks)->cl_running;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (lh_field != 0 && net_profile_val == 2) {
 #else
                 if (lh_field != 0 && net_iProfilingOn == 2) {
@@ -147,7 +147,7 @@ void NetProf_PrepProfiling(netProfileInfo_t **pProf)
             } else {
                 net_iProfilingOn = 1;
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("Net Profiling turned on: %s\n", netsrcString[net_iProfilingOn - 1]);
 #else
             Com_Printf("Net Profiling turned on: %s\n", g_qport);
@@ -409,7 +409,7 @@ qboolean NET_StringToAdr(const char *s, netadr_t *a)
     char base[0x400];
     char *port;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x15843f compares only "localhost", including its terminator. */
     if (strcmp(s, "localhost") == 0) {
 #else
@@ -459,7 +459,7 @@ qboolean NET_StringToAdr(const char *s, netadr_t *a)
 Bool NET_SendPacket(netsrc_t sock, int length, const void *data, netadr_t to)
 {
     if (showpackets->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (*(int *)data == -1) {
 #else
         if (*(int *)data != -1) {
@@ -539,7 +539,7 @@ Bool NET_SendPacket(netsrc_t sock, int length, const void *data, netadr_t to)
 
 void NET_OutOfBandVoiceData(netsrc_t sock, netadr_t adr, byte *format, int len)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     char string_large_local[8];
     LargeLocal_LargeLocal(string_large_local, MAX_MSGLEN + 4);
     byte *string = (byte *)LargeLocal_GetBuf((const LargeLocal *)string_large_local);
@@ -568,7 +568,7 @@ void NET_OutOfBandVoiceData(netsrc_t sock, netadr_t adr, byte *format, int len)
         CL_Netchan_AddOOBProfilePacket(len);
 #endif
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ZN10LargeLocalD1Ev(string_large_local);
 #endif
 }
@@ -661,7 +661,7 @@ Bool NET_OutOfBandPrint(netsrc_t sock, netadr_t adr, const char *data)
     }
 
     iLength = strlen(data);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)iLength + 1 > MAX_MSGLEN - 4) {
 #else
     if (iLength + 1 > 0x3ffc) {
@@ -701,7 +701,7 @@ qboolean NET_CompareAdr(netadr_t a, netadr_t b)
         return 1;
     }
     if (a.type != 4) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("NET_CompareAdrSigned: bad address type\n");
         return 1;
 #else
@@ -736,7 +736,7 @@ qboolean NET_CompareBaseAdr(netadr_t a, netadr_t b)
         return diff == 0 ? 1 : 0;
     }
     if (a.type != 4) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("NET_CompareBaseAdrSigned: bad address type\n");
 #else
         Com_Printf("NET_CompareBaseAdr: bad address type\n");
@@ -775,7 +775,7 @@ qboolean NET_GetLoopPacket(netsrc_t sock, netadr_t *net_from, msg_t *net_message
         memcpy(net_message->data, m, m->datalen);
         net_message->cursize = m->datalen;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* The retail 12-byte netadr_t had padding after port; port ends the
            native 20-byte struct, so the int store wrote past the caller's. */
         memset(net_from, 0, sizeof(*net_from));
@@ -814,7 +814,7 @@ Bool Netchan_TransmitNextFragment(netchan_t *chan)
             fragmentLength = 0x514;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Protocol 118 sends fragmentStart as a long from both sides (Mac
            0x158e21); a short from the client misparses on a retail server. */
         MSG_WriteLong(&send, fragStart);
@@ -875,12 +875,12 @@ Bool Netchan_Transmit(netchan_t *chan, int length, const byte *data)
     int res;
     int iSize;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (length > MAX_MSGLEN) {
 #else
     if (length > 0x4000) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "Netchan_Transmit: length = %i", length);
 #else
         Com_Error(1, "Netchan_Transmit: length = %i", length);
@@ -970,7 +970,7 @@ qboolean Netchan_Process(netchan_t *chan, msg_t *msg)
 
     if (fragmented) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0x15963a: fragmentStart is always a long in protocol 118. */
         fragmentStart = MSG_ReadLong(msg);
 #else
@@ -1016,7 +1016,7 @@ qboolean Netchan_Process(netchan_t *chan, msg_t *msg)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define CHAN_INCOMING_SEQUENCE (chan->incomingSequence)
 #define CHAN_DROPPED (chan->dropped)
 #else
@@ -1067,7 +1067,7 @@ qboolean Netchan_Process(netchan_t *chan, msg_t *msg)
 
     if (fragmentLength < 0 ||
         msg->readcount + fragmentLength > msg->cursize ||
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         (unsigned int)fragmentStart + (unsigned int)fragmentLength > MAX_MSGLEN) {
 #else
         fragmentStart + fragmentLength > MAX_MSGLEN) {
