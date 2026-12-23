@@ -691,6 +691,11 @@ void Script_ScriptMenuResponse(displayContextDef_t *dc, itemDef_t *item, const c
     Cbuf_ExecuteText(2, va("cmd mr %i %i %s\n", Dvar_GetInt("sv_serverId"), iIndex, val));
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* Scripts running inside each other. An error leaves them all, so each frame starts at none. */
+static int cod2xScriptDepth;
+#endif
+
 void Item_RunScript(displayContextDef_t *dc, itemDef_t *item, const char *s)
 {
     char script[0x400];
@@ -702,6 +707,14 @@ void Item_RunScript(displayContextDef_t *dc, itemDef_t *item, const char *s)
     if (!item || !s || s[0] == '\0')
         return;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    /* A menu whose script opens it again, or two that open each other, never ended. */
+    if (cod2xScriptDepth >= 32) {
+        cod2xScriptDepth = 0;
+        Com_Error(1, "\x15Too many menus opened");
+    }
+    ++cod2xScriptDepth;
+#endif
     I_strncat(script, 0x400, s);
     p = script;
 
@@ -729,6 +742,10 @@ void Item_RunScript(displayContextDef_t *dc, itemDef_t *item, const char *s)
         UI_RunMenuScript(&p);
     next_command:;
     }
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (cod2xScriptDepth > 0)
+        --cod2xScriptDepth;
+#endif
 }
 
 static inline __attribute__((always_inline)) void Controls_GetConfig_core(void)
@@ -999,6 +1016,9 @@ qboolean Menu_CheckOnKey(displayContextDef_t *dc, menuDef_t *menu, int key)
     ItemKeyHandler *node = menu->onKey;
     while (node && (uintptr_t)node > 0x10000) {
         if (node->key == key) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            memset(tempItem, 0, sizeof(tempItem));   /* scripts read more of it than the menu */
+#endif
             *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
             Item_RunScript(dc, (itemDef_t *)tempItem, node->action);
             return 1;
@@ -1026,6 +1046,9 @@ qboolean Menu_CheckOnKey(displayContextDef_t *dc, menuDef_t *menu, int key)
         node = ((itemDef_t *)item)->onKey;
         while (node) {
             if (node->key == key) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                memset(tempItem, 0, sizeof(tempItem));   /* scripts read more of it than the menu */
+#endif
                 *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
                 Item_RunScript(dc, (itemDef_t *)tempItem, node->action);
                 return 1;
@@ -1063,6 +1086,20 @@ menuDef_t *Menu_GetFocused(displayContextDef_t *dc)
     return NULL;
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+/* The rows or columns of a list box that fit; elements of no size do not count as endless. */
+static int Item_ListBox_Fits(float room, float element)
+{
+    float fits = room / element;
+    if (!(fits > 0.0f))
+        return 0;
+    return fits < 1000000.0f ? (int)fits : 1000000;
+}
+#define LISTBOX_FITS(room, element) Item_ListBox_Fits(room, element)
+#else
+#define LISTBOX_FITS(room, element) ((int)((room) / (element)))
+#endif
+
 int Item_ListBox_MaxScroll(itemDef_t *item)
 {
     byte *it = (byte *)item;
@@ -1073,10 +1110,10 @@ int Item_ListBox_MaxScroll(itemDef_t *item)
     int visibleRows;
     if ((((Window *)it)->staticFlags & 0x200000)) {
 
-        visibleRows = (int)((((rectDef_t*)(it))->w) / (((listBoxDef_s*)(listPtr))->elementWidth));
+        visibleRows = LISTBOX_FITS((((rectDef_t*)(it))->w), (((listBoxDef_s*)(listPtr))->elementWidth));
     } else {
 
-        visibleRows = (int)((((rectDef_t*)(it))->h) / (((listBoxDef_s*)(listPtr))->elementHeight));
+        visibleRows = LISTBOX_FITS((((rectDef_t*)(it))->h), (((listBoxDef_s*)(listPtr))->elementHeight));
     }
     int maxScroll = count - visibleRows + 1;
     if (maxScroll < 0)
@@ -1214,6 +1251,9 @@ void Menus_Close(displayContextDef_t *dc, menuDef_t *menu)
 #endif
     int flags = menu->window.dynamicFlags[0];
     if ((flags & 4) && (*(void **)&((menuDef_t *)menu)->onClose)) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        memset(tempItem, 0, sizeof(tempItem));   /* scripts read more of it than the menu */
+#endif
         *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
         Item_RunScript(dc, (itemDef_t *)tempItem, ((menuDef_t *)menu)->onClose);
         openCount = (((displayContextDef_s*)(d))->openMenuCount);
@@ -2439,6 +2479,9 @@ void Menus_Open(displayContextDef_t *dc, menuDef_t *menu)
     (((displayContextDef_s*)(d))->openMenuCount) = idx + 1;
     Window_AddDynamicFlags( (itemDef_t *)((void *)menu), 6);
     if ((*(void **)&((menuDef_t *)m)->onOpen)) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        memset(tempItem, 0, sizeof(tempItem));   /* scripts read more of it than the menu */
+#endif
         *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
         Item_RunScript(dc, (itemDef_t *)tempItem, ((menuDef_t *)m)->onOpen);
     }
@@ -2472,7 +2515,7 @@ void Menus_Open(displayContextDef_t *dc, menuDef_t *menu)
                 it = *(byte **)((char *)&((menuDef_t *)om)->items[j]);
             }
             if ((((itemDef_s*)(it))->type) == 8)
-                CIN_StopCinematic(-((itemDef_t *)it)->window.ownerDraw);
+                CIN_StopCinematic((int)(0u - (unsigned int)((itemDef_t *)it)->window.ownerDraw));
         }
     }
     Display_MouseMove(dc, NULL, ((displayContextDef_t *)d)->cursorx, (((displayContextDef_s*)(d))->cursory));
@@ -2576,6 +2619,12 @@ itemDef_t *Menu_SetNextCursorItem(displayContextDef_t *dc, menuDef_t *menu)
         Menu_SetCursorItem(menu, cursor + 1);
         cursor = (((menuDef_t*)(m))->cursorItem[0]);
         if (cursor >= (((menuDef_t*)(m))->itemCount)) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            if (wrapped && oldCursor < 0) {   /* no item had the focus and none takes it */
+                Menu_SetCursorItem(menu, oldCursor);
+                return NULL;
+            }
+#endif
             if (wrapped)
                 return *(itemDef_t **)((char *)&((menuDef_t *)m)->items[oldCursor]);
             Menu_SetCursorItem(menu, 0);
@@ -4126,7 +4175,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
     if ((((Window *)it)->staticFlags & 0x200000)) {
 
-        viewmax = (int)((((rectDef_t*)(it))->w) / (((listBoxDef_s*)(listPtr))->elementWidth));
+        viewmax = LISTBOX_FITS((((rectDef_t*)(it))->w), (((listBoxDef_s*)(listPtr))->elementWidth));
 
 #if defined(COD2_X64)
         if (key == 0x9c || key == 0xb9) {
@@ -4176,7 +4225,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
     } else {
 
-        viewmax = (int)((((rectDef_t*)(it))->h) / (((listBoxDef_s*)(listPtr))->elementHeight));
+        viewmax = LISTBOX_FITS((((rectDef_t*)(it))->h), (((listBoxDef_s*)(listPtr))->elementHeight));
 
 #if defined(COD2_X64)
         if (key == 0x9a || key == 0xb7 || key == 0xce) {
@@ -4512,6 +4561,10 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
 
         if (!down)
             return 0;
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (!item->dvar)   /* no command to give the key to */
+            return 0;
+#endif
         if (key == 0xd)
             goto enter_bind;
         if (key == 0xc8) {
@@ -4892,6 +4945,11 @@ qboolean Item_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, qbool
                 return 0;
         }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        const dvar_t *choices = item->dataType == 13 && item->typeData.data ? Dvar_FindVar((const char *)item->typeData.data) : NULL;
+        if (!choices || choices->type != 6 || !item->dvar)
+            return 0;
+#endif
         struct dvar_s *enumDvar = Dvar_FindVar((*(const char **)&((itemDef_t *)it)->typeData.listBox));
         int current = 0;
         if (enumDvar->type == 6) {
@@ -4980,7 +5038,7 @@ void Item_ListBox_MouseEnter(itemDef_t *item, float x, float y)
             CalcScreenPlacement(&rx, &ry, &rw, &rh, horzAlign, vertAlign);
             if (cx < rx || cx > rx + rw || cy < ry || cy > ry + rh)
                 return;
-            int cursorPos = (int)((x - itemX) / (((listBoxDef_s*)(listPtr))->elementWidth)) + *(int *)listPtr;
+            int cursorPos = LISTBOX_FITS((x - itemX), (((listBoxDef_s*)(listPtr))->elementWidth)) + *(int *)listPtr;
             ListBox_SetCursorPos((itemDef_t *)listPtr, cursorPos);
             if ((((listBoxDef_s*)(listPtr))->cursorPos[0]) >= (((listBoxDef_s*)(listPtr))->endPos[0]))
                 ListBox_SetCursorPos((itemDef_t *)listPtr, (((listBoxDef_s*)(listPtr))->endPos[0]));
@@ -4999,7 +5057,7 @@ void Item_ListBox_MouseEnter(itemDef_t *item, float x, float y)
         CalcScreenPlacement(&rx, &ry, &rw, &rh, horzAlign, vertAlign);
         if (cx < rx || cx > rx + rw || cy < ry || cy > ry + rh)
             return;
-        int cursorPos = (int)((y - 2.0f - itemY) / (((listBoxDef_s*)(listPtr))->elementHeight)) + *(int *)listPtr;
+        int cursorPos = LISTBOX_FITS((y - 2.0f - itemY), (((listBoxDef_s*)(listPtr))->elementHeight)) + *(int *)listPtr;
         ListBox_SetCursorPos((itemDef_t *)listPtr, cursorPos);
         if ((((listBoxDef_s*)(listPtr))->cursorPos[0]) > (((listBoxDef_s*)(listPtr))->endPos[0]))
             ListBox_SetCursorPos((itemDef_t *)listPtr, (((listBoxDef_s*)(listPtr))->endPos[0]));
@@ -5556,6 +5614,9 @@ resume_menu:
     if (key == 0x1b) {
         if (!g_waitingForKey && (*(void **)&((menuDef_t *)m)->onESC)) {
             byte tempItem[SCRIPT_ITEM_SIZE];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            memset(tempItem, 0, sizeof(tempItem));   /* scripts read more of it than the menu */
+#endif
             *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
             Item_RunScript(dc, (itemDef_t *)tempItem, ((menuDef_t *)m)->onESC);
         }
@@ -5621,10 +5682,6 @@ resume_menu:
                 return;
 
             if (itemType <= 0x12 && ((1 << itemType) & 0x70210)) {
-                editFieldDef_t *ep = Item_GetEditFieldDef((itemDef_t *)focusedItem);
-                if (ep)
-                    ep->paintOffset = 0;
-                Item_SetCursorPos((itemDef_t *)focusedItem, 0);
 #if defined(COD2_CODX_147) && COD2_CODX_147
                 g_editingField = 1;
                 g_editItem = (itemDef_t *)focusedItem;
@@ -5634,6 +5691,10 @@ resume_menu:
                     UI_Cod2xBeginEdit(g_editItem);
                 return;
 #else
+                editFieldDef_t *ep = Item_GetEditFieldDef((itemDef_t *)focusedItem);
+                if (ep)
+                    ep->paintOffset = 0;
+                Item_SetCursorPos((itemDef_t *)focusedItem, 0);
                 g_editingField = 1;
                 g_editItem = (itemDef_t *)focusedItem;
                 Key_SetOverstrikeMode(1);
@@ -5986,6 +6047,10 @@ void Item_Paint(displayContextDef_t *dc, itemDef_t *item)
         case 0x0d:  {
             const char *text;
             const char *enumDvarName = (*(const char **)&((itemDef_t *)it)->typeData.listBox);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+            if (item->dataType != 13)
+                enumDvarName = NULL;
+#endif
             if (!enumDvarName) {
                 text = "<dvarEnumList not set>";
             } else {
@@ -6157,6 +6222,9 @@ void Menu_PaintAll(displayContextDef_t *dc)
     byte *d = (byte *)dc;
     int i, j;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    cod2xScriptDepth = 0;
+#endif
     (((displayContextDef_s*)(d))->blurRadiusOut) = 0.0f;
 
     if (captureFunc)
@@ -6231,6 +6299,9 @@ void Menus_HandleOOBClick(displayContextDef_t *dc, menuDef_t *menu, int key, qbo
 
             if (((*(byte *)&((menuDef_t *)m)->window.dynamicFlags[0]) & 4) && (*(void **)&((menuDef_t *)m)->onClose)) {
                 byte tempItem[SCRIPT_ITEM_SIZE];
+#if defined(COD2_CODX_147) && COD2_CODX_147
+                memset(tempItem, 0, sizeof(tempItem));   /* scripts read more of it than the menu */
+#endif
                 *(void **)&(*(unsigned char *)&((itemDef_t *)tempItem)->parent) = menu;
                 Item_RunScript(dc, (itemDef_t *)tempItem, ((menuDef_t *)m)->onClose);
             }
@@ -6370,7 +6441,7 @@ count_visible:;
                     item = *(byte **)((char *)&((menuDef_t *)openMenu)->items[j]);
                 }
                 if ((((itemDef_s*)(item))->type) == 8)
-                    CIN_StopCinematic(-((itemDef_t *)item)->window.ownerDraw);
+                    CIN_StopCinematic((int)(0u - (unsigned int)((itemDef_t *)item)->window.ownerDraw));
             }
         }
 #if !defined(COD2_X64)

@@ -299,7 +299,7 @@ static inline __attribute__((always_inline)) qboolean UI_ParseIntToken(int handl
 
     *out = token.intvalue;
     if (negative)
-        *out = -token.intvalue;
+        *out = (int)(0u - (unsigned int)token.intvalue);
     return 1;
 }
 
@@ -328,7 +328,7 @@ static inline __attribute__((always_inline)) void UI_ParseOptionalIntLine(int ha
         return;
     }
 
-    *out = negative ? -token.intvalue : token.intvalue;
+    *out = negative ? (int)(0u - (unsigned int)token.intvalue) : token.intvalue;
 }
 
 static inline __attribute__((always_inline)) qboolean UI_ParseFloatArray(int handle, float *out, int count)
@@ -682,6 +682,10 @@ qboolean ItemParse_dvarStrList(const char (*item)[4], int handle)
         return 0;
 
     multiPtr = Item_GetMultiDef(itemDef);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!multiPtr)
+        return 0;
+#endif
     multiPtr->count = 0;
     multiPtr->strDef = 1;
 
@@ -880,6 +884,14 @@ qboolean ItemParse_textfile(const char (*item)[4], int handle)
     len = FS_FOpenFileByMode(token.string, &f, FS_READ);
     text = NULL;
     if (f) {
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        if (len < 0 || len >= (int)sizeof(menuBuf1)) {
+            FS_FCloseFile(f);
+            PC_SourceError(handle, "text file too large: %s is %i, max allowed is %i", token.string, len,
+                           (int)sizeof(menuBuf1) - 1);
+            return 0;
+        }
+#endif
         FS_Read(menuBuf1, len, f);
         menuBuf1[len] = '\0';
         FS_FCloseFile(f);
@@ -1476,6 +1488,10 @@ qboolean ItemParse_dvarFloatList(const char (*item)[4], int handle)
         return 0;
 
     multiPtr = Item_GetMultiDef(itemDef);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (!multiPtr)
+        return 0;
+#endif
     multiPtr->count = 0;
     multiPtr->strDef = 0;
 
@@ -1602,6 +1618,13 @@ qboolean ItemParse_type(const char (*item)[4], int handle)
     if (!UI_ParseIntToken(handle, &itemDef->type))
         return 0;
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+    if (itemDef->type < 0 || itemDef->type > 0x12) {
+        PC_SourceError(handle, "unknown item type %d", itemDef->type);
+        itemDef->type = 0;
+        return 0;
+    }
+#endif
 #if defined(COD2_X64)
     Item_ValidateTypeData(itemDef, handle);
 #else
