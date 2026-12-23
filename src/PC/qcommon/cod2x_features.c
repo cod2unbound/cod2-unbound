@@ -497,7 +497,9 @@ void Cod2x_FocusPriority(int focused)
     (void)focused;
 #endif
 }
+#endif
 
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 int Cod2x_TextEnabled(void)
 {
     /* CoD2x's own text codes came after 1.4.6.8, and they are read in the menus whatever a server
