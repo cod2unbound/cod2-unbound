@@ -4,6 +4,8 @@
 #if COD2_APPLE_SDK
 #include <math.h>
 #include "platform/macos_system.h"
+#elif defined(__EMSCRIPTEN__)
+#include <math.h>
 #endif
 
 const dvar_t *player_view_pitch_up;
@@ -662,7 +664,7 @@ void BG_EvaluateTrajectoryDelta(const trajectory_t *tr, int atTime, vec_t *resul
     case TR_SINE:
         /* A zero length divided zero by zero; such a move has no phase yet. */
         elapsed = tr->trDuration ? (float)(atTime - tr->trTime) / (float)tr->trDuration : 0.0f;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         scale = cosf(elapsed * 6.2831854820251465f) * 0.5f;
 #else
         scale = (float)cos((double)elapsed * 3.141592653589793 * 2.0) * 0.5f;
@@ -820,7 +822,7 @@ qboolean BG_CheckProneValid(int passEntityNum, const vec_t *vPos, const float fS
         vEnd[2] = vPos[2] + 10.0f;
 
         traceFunc(&trace, vStart, vMins, vMaxs, vEnd, passEntityNum, iTraceMask);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (trace.allsolid) {
 #else
         if (trace.startsolid) {
@@ -910,7 +912,7 @@ qboolean BG_CheckProneValid(int passEntityNum, const vec_t *vPos, const float fS
 
     traceFunc(&trace, vStart, vMins, vMaxs, vEnd, passEntityNum, iTraceMask);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (trace.fraction == 1.0f) {
 #else
     if (trace.fraction >= 1.0f) {
@@ -933,7 +935,7 @@ qboolean BG_CheckProneValid(int passEntityNum, const vec_t *vPos, const float fS
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     secondHit[0] = firstHit[0];
     secondHit[1] = firstHit[1];
     secondHit[2] = firstHit[2];
@@ -973,7 +975,7 @@ qboolean BG_CheckProneValid(int passEntityNum, const vec_t *vPos, const float fS
     secondHit[1] = vStart[1] + (vEnd[1] - vStart[1]) * frac;
     secondHit[2] = vStart[2] + (vEnd[2] - vStart[2]) * frac;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     }
 #endif
     vStart[0] = secondHit[0];
@@ -984,7 +986,7 @@ qboolean BG_CheckProneValid(int passEntityNum, const vec_t *vPos, const float fS
     vEnd[2] = secondHit[2] - ((secondHit[2] - waistPoint[2]) * 2.0f + fSize);
 
     traceFunc(&trace, vStart, vMins, vMaxs, vEnd, passEntityNum, iTraceMask);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (trace.fraction == 1.0f) {
 #else
     if (trace.fraction >= 1.0f) {
@@ -1013,7 +1015,7 @@ qboolean BG_CheckProneValid(int passEntityNum, const vec_t *vPos, const float fS
         vDelta[1] = lowerPoint[1] - waistPoint[1];
         vDelta[2] = lowerPoint[2] - waistPoint[2];
         fPitchDiff = AngleSubtract(vectopitch(vDelta), fTorsoPitch);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         success = !(fPitchDiff < -50.0f || fPitchDiff > 70.0f);
 #else
         success = (fPitchDiff >= -50.0f && fPitchDiff <= 70.0f);
@@ -1125,7 +1127,7 @@ void BG_EvaluateTrajectory(const trajectory_t *tr, int atTime, vec_t *result)
 
     case TR_SINE:
         elapsed = tr->trDuration ? (float)(atTime - tr->trTime) / (float)tr->trDuration : 0.0f;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         {
             /* FSIN retains extra precision until the first x87 multiply. */
             double phase = sin((double)(elapsed * 6.2831854820251465f));
@@ -1143,7 +1145,7 @@ void BG_EvaluateTrajectory(const trajectory_t *tr, int atTime, vec_t *result)
         elapsed = (float)(atTime - tr->trTime) * 0.001f;
         result[0] = tr->trBase[0] + tr->trDelta[0] * elapsed;
         result[1] = tr->trBase[1] + tr->trDelta[1] * elapsed;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         result[2] = (tr->trBase[2] + tr->trDelta[2] * elapsed) - (elapsed * elapsed) * 400.0f;
 #else
         result[2] = tr->trBase[2] + tr->trDelta[2] * elapsed + -400.0f * elapsed * elapsed;

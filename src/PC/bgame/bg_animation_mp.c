@@ -1536,7 +1536,7 @@ static qboolean __attribute_regparm__(2)
 
                 conditionValue[0] = BG_IndexForString(valueToken, animConditionsTable[conditionIndex].values, 0);
             }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         } else {
             BG_AnimParseError("BG_ParseConditions: expected condition value, found end of line");
 #endif
