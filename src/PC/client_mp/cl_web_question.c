@@ -70,6 +70,12 @@ void CL_WebQuestionAsk(const webAddress_t *address, const char *file)
     webState = WEB_ASKED;
 }
 
+void CL_WebQuestionPointer(int pointerX, int pointerY)
+{
+    if (webState == WEB_SHOWN)
+        CL_BoxPointer((float)pointerX, (float)pointerY);
+}
+
 void CL_WebQuestionFrame(int pointerX, int pointerY)
 {
     clBox_t box;
