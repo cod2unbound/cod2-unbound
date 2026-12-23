@@ -1,0 +1,93 @@
+/* A saved server in the browser: which archives it loads, and which file a player gets.
+ * Build with -Isrc -Isrc/headers and run it in an empty folder. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* The few types the file needs, instead of the engine's headers. */
+#define COMMON_TYPES_H
+typedef int fileHandle_t;
+typedef struct { union { const char *string; int enabled; } current; } dvar_t;
+typedef struct { struct { union { FILE *o; } file; } handleFiles; int handleSync; void *zipFile; char name[256]; } fileHandleData_t;
+#include "web/hosted_server.c"
+
+fileHandleData_t fsh[74];
+static dvar_t running, base, home;
+const dvar_t *com_sv_running, *fs_basepath, *fs_homepath = &home;
+static int fallback;
+
+FILE *FS_FileOpen(const char *filename, const char *mode)
+{
+    /* /server and /opfs/home are folders of this test's own. */
+    return fopen(filename + 1, mode);
+}
+int FS_filelength(fileHandle_t f)
+{
+    struct stat st;
+    return fstat(fileno(fsh[f].handleFiles.file.o), &st) ? -1 : (int)st.st_size;
+}
+fileHandle_t FS_HandleForFile(int flags) { (void)flags; return 7; }
+int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp) { (void)filename; ++fallback; *fp = 3; return 33; }
+void I_strncpyz(char *dest, const char *src, int size) { snprintf(dest, size, "%s", src); }
+
+static int loads(const char *path)
+{
+    int loaded = 0;
+    for (int once = 1; once; once = 0) {
+#define return continue
+#include "web/seams/com_files/02.inc"
+#undef return
+        loaded = 1;
+    }
+    return loaded;
+}
+
+static void put(const char *path, const char *text)
+{
+    FILE *file = fopen(path, "wb");
+    assert(file && fputs(text, file) >= 0 && !fclose(file));
+}
+
+int main(void)
+{
+    fileHandle_t handle = -1;
+    home.current.string = "/home";
+    /* The engine opens its folders before it has its settings. */
+    assert(loads("/home"));
+    com_sv_running = &running;
+    fs_basepath = &base;
+    base.current.string = "/server";
+
+    /* Before the server starts, and after it has ended: the player's own archives are back for the next server. */
+    for (int round = 0; round < 2; ++round) {
+        running.current.enabled = 0;
+        assert(loads("/home") && loads("/server") && loads("/install"));
+        assert(Web_OpenServerDownload("main/map.iwd", &handle) == 33 && handle == 3);
+        running.current.enabled = 1;
+        assert(!loads("/home") && loads("/server") && loads("/install"));
+    }
+    /* A server from the game's own menu is the player's, with everything in their folder. */
+    base.current.string = "/install";
+    assert(loads("/home") && Web_OpenServerDownload("main/map.iwd", &handle) == 33);
+    base.current.string = "/server";
+
+    assert(!mkdir("server", 0700) && !mkdir("server/main", 0700) && !mkdir("home", 0700) && !mkdir("home/main", 0700));
+    put("server/main/map.iwd", "the server's");
+    put("home/main/map.iwd", "another file of that name");
+    put("home/main/mine.iwd", "the player's");
+    fallback = 0;
+    fsh[7].zipFile = &running;
+    assert(Web_OpenServerDownload("main/map.iwd", &handle) == 12 && handle == 7);
+    assert(!fsh[7].zipFile && !strcmp(fsh[7].name, "main/map.iwd") && !fclose(fsh[7].handleFiles.file.o));
+    assert(!Web_OpenServerDownload("main/mine.iwd", &handle) && !handle);
+    char longest[400];
+    memset(longest, 'a', sizeof(longest));
+    longest[sizeof(longest) - 1] = 0;
+    assert(!Web_OpenServerDownload(longest, &handle) && !handle && !fallback);
+
+    assert(!unlink("server/main/map.iwd") && !unlink("home/main/map.iwd") && !unlink("home/main/mine.iwd"));
+    assert(!rmdir("server/main") && !rmdir("server") && !rmdir("home/main") && !rmdir("home"));
+    puts("PASS a saved server loads and sends its own files only, and the player's come back after it");
+}

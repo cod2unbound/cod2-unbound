@@ -13,6 +13,7 @@ import type { HostedServer } from "@/core/hosted-server"
 import { gameTypeTitle } from "@/core/hosted-server"
 import { serverGameType, serverMaps } from "@/core/hosting-config"
 import type { Hosting, LiveServer } from "@/lib/hosting"
+import { browserRate } from "@/lib/hosting-list"
 import { editionName } from "@/lib/names"
 import { saveFile } from "@/lib/save-file"
 import { useStore } from "@/lib/use-store"
@@ -33,7 +34,7 @@ export function HostingRunning({ hosting, server, live }: { hosting: Hosting; se
   const limit = host?.status?.limit || server.players
   const type = host?.status?.mode || serverGameType(server, content)
   const mode = serverGameTypes(server, content).find(known => known.id === type)?.title ?? gameTypeTitle(type)
-  const line = runningLine(server, content)
+  const line = runningLine(server, content, browserRate)
   const who = server.reach === "listed" ? "The Internet" : "Link or Address"
   const reach = lost ? "not reachable now" : server.reach !== "listed" ? "not in the public list"
     : starting ? "listed once it has started" : host?.listed ? "in the public list" : "the public list isn’t available"

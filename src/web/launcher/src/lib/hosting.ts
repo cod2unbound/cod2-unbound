@@ -12,6 +12,7 @@ import {HostingFileError, replaceQuestion, withFile, withMod, withoutFile} from 
 import {passwordProblem} from '../core/server-address.ts';
 import {utf8Bytes} from '../core/bytes.ts';
 import {zipFile} from '../core/zip.ts';
+import {archiveRoom} from './hosting-list.ts';
 import type {ZpamRelease} from '../core/zpam-release.ts';
 import {pageEnv} from './env.ts';
 import {HostedFiles, inspectSource} from './hosting-files.ts';
@@ -61,7 +62,7 @@ export interface HostedStart {
 }
 
 /** Why a server can't be started as it is. */
-export type Blocker = 'edition' | 'password' | 'lost' | 'mod' | 'zpam' | 'second' | 'elsewhere';
+export type Blocker = 'edition' | 'password' | 'lost' | 'mod' | 'zpam' | 'second' | 'elsewhere' | 'room';
 
 export interface HostingState {
   open: boolean;
@@ -197,6 +198,8 @@ export class Hosting {
   private fileChanges = 0;
   private releases = new Map<ZpamLine, ZpamRelease>();
   private asked = new Set<ZpamLine>();
+  /* The archives of the zPAM that is in this browser. */
+  private zpamArchives = new Map<ZpamLine, string[]>();
   private download: AbortController | null = null;
 
   constructor({env = pageEnv, notify, play}: Options) {
@@ -390,6 +393,8 @@ export class Hosting {
   running() {
     return this.state.servers.find(({id}) => ['starting', 'running'].includes(this.phase(id).at)) ?? null;
   }
+  /** How many custom archives a server has, and how many the original game has room for. */
+  room(server: HostedServer) { return archiveRoom(server, this.content(server.id), this.zpamArchives.get(zpamLine(server))); }
   blocker(server: HostedServer): Blocker | null {
     const running = this.running();
     if (running && running.id !== server.id) return 'second';
@@ -399,6 +404,8 @@ export class Hosting {
     if (!passwordFits(server.joinPassword) || !passwordFits(server.adminPassword)) return 'password';
     if (missingModMessage(server, this.content(server.id)) !== null) return 'mod';
     if (server.rules === 'zpam' && this.zpam(server).at !== 'ready') return 'zpam';
+    const {files, fit} = this.room(server);
+    if (server.engine === 'original' && fit < files) return 'room';
     return null;
   }
 
@@ -530,13 +537,17 @@ export class Hosting {
   }
 
   private setZpam(line: ZpamLine, zpam: ZpamState) { this.show({zpam: {...this.state.zpam, [line]: zpam}}); }
+  private gotZpam(line: ZpamLine, version: string, paths: string[]) {
+    this.zpamArchives.set(line, paths.filter(path => /^main\/[^/]+\.iwd$/i.test(path)).map(path => path.slice('main/'.length)));
+    this.setZpam(line, {at: 'ready', version});
+  }
   /** Which zPAM is in this browser, and which one its project offers. Asked once, when a server has its rules. */
   async lookUpZpam(server: HostedServer) {
     const line = zpamLine(server);
     if (this.asked.has(line)) return;
     this.asked.add(line);
     const kept = await this.files.zpam(line).catch(() => null);
-    if (kept) this.setZpam(line, {at: 'ready', version: kept.version});
+    if (kept) this.gotZpam(line, kept.version, Object.keys(kept.stored));
     try {
       const release = await findZpam(line, {fetch: this.env.fetch, home: this.env.location.href});
       this.releases.set(line, release);
@@ -567,7 +578,7 @@ export class Hosting {
         onBytes: received => { if (received - shown > bytes / 200) getting(shown = received); },
       });
       await this.files.keepZpam(line, found);
-      this.setZpam(line, {at: 'ready', version});
+      this.gotZpam(line, version, found.parts.map(({path}) => path));
     } catch (error) {
       // The next click asks which version there is.
       if (error instanceof ReleaseReplaced) { this.releases.delete(line); this.asked.delete(line); }

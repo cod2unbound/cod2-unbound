@@ -58,11 +58,11 @@ function mount() {
         for (const listener of listeners) listener()
       },
     }
-    function leave(setup = false) {
+    function leave(setup: StartState["offerSetup"] = false) {
       const back = GameLaunch.cancelStart(window.parent.location.href)
       // A start that failed offers Home by name. One that was canceled goes back to where it began.
       const home = setup || state.failed ? back.split("#", 1)[0] : back
-      window.parent.location.replace(setup ? home + "#setup" : home)
+      window.parent.location.replace(setup ? `${home}#${setup === "key" ? "key" : "setup"}` : home)
     }
 
     function Start() {

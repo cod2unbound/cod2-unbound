@@ -695,6 +695,8 @@
 
     // export-begin: codx
     cod2xFiles: {
+      // Where the game finds them in the player's folder, or null.
+      async placed(home) { return await homeFile(home, COD2X_PLACED) && COD2X_PLACED; },
       async read() {
         try { return await homeFile(await opfsHomeDir(false), COD2X_KEPT); }
         catch (error) { if (error?.name === 'NotFoundError') return null; throw error; }

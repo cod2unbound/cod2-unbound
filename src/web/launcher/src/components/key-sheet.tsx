@@ -8,8 +8,8 @@ import { Sheet, SheetButton } from "@/components/sheet"
 import { groupKey, normalizeKey, validKey } from "@/lib/key.ts"
 import { useStore } from "@/lib/use-store"
 
-/* Replace your CD key, from the player card and Settings › Privacy. The key is only in this form until it is stored. */
-export function KeySheet({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
+/* Replace your CD key, from the player card, Settings › Privacy and a game that lacked it. The key is only in this form until it is stored. */
+export function KeySheet({ launcher, onStored, onClose }: { launcher: Launcher; onStored: () => void; onClose: () => void }) {
   const { lastFour } = useStore(launcher.playerKey)
   const [typed, setTyped] = useState("")
   const [problem, setProblem] = useState("")
@@ -22,6 +22,7 @@ export function KeySheet({ launcher, onClose }: { launcher: Launcher; onClose: (
     setSaving(true)
     try {
       await launcher.playerKey.replace(typed)
+      onStored()
       onClose()
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "This browser couldn’t store the key.")

@@ -556,22 +556,24 @@
       failed = true;
       globalThis.cod2HostPanel?.remove();
       globalThis.cod2HostedServer?.failed();
+      const needsKey = String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
       // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
+      // One that only lacks a CD key did not crash.
       if (started && gameLaunch) {
-        try { sessionStorage.setItem(gameLaunch.scope + 'stopped', '1'); } catch { /* Only the notice on Home is lost. */ }
-        Module.gameStopped?.(reason);
+        try { sessionStorage.setItem(gameLaunch.scope + 'stopped', needsKey ? 'key' : '1'); } catch { /* Only the notice on Home is lost. */ }
+        if (needsKey) Module.gameClosed?.();
+        else Module.gameStopped?.(reason);
       }
       overlay.style.display = 'grid';
       showBar(false);
-      // A launcher start has Set Up Again. Only the standalone panel has Reload.
-      const needsKey = String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
+      // A launcher start leads to the place that puts it right. Only the standalone panel has Reload.
       const message = needsKey
         ? 'A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again.'
         : startupMessage(reason);
       setMsg(message, true);
       globalThis.cod2StartCard?.fail(needsKey
-        ? 'A valid CD key is required to join. Choose Set Up Again to enter your key, then rejoin the server.'
-        : message, needsKey);
+        ? 'No CD key. The game needs one to join servers.'
+        : message, needsKey && 'key');
       const retry = document.getElementById('retry');
       retry.textContent = 'Reload';
       retry.hidden = false;
@@ -776,7 +778,13 @@
       const hosted = isWasmfsBuild() ? CoD2HostedServer.read(text, {scope:gameLaunch.scope, storage:Cod2Fs.hosted}) : null;
       if (!hosted) throw Error('The server could not be read. Start it again in Servers › Hosting.');
       if (!await hosted.claim()) throw Error('“' + hosted.server.name + '” already runs in another tab of this browser.');
-      hosted.mount(FS);
+      const own = [];
+      // export-begin: codx
+      // CoD2x's own menus and icons are the player's, and belong to the game.
+      const menus = opfsHome && await Cod2Fs.cod2xFiles.placed(opfsHome);
+      if (menus) own.push(menus);
+      // export-end
+      hosted.mount(FS, own);
       hosted.into(GAME_ARGS);
       globalThis.cod2HostedServer = hosted;
     }
