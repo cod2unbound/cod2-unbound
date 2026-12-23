@@ -35,6 +35,7 @@ static const netadr_t guest = {NA_IP, {8, 7, 6, 5}, 100}, authority = {NA_IP, {1
 int Cod2x_ServerGameVersion(void) { return revision; }
 const char *Cod2x_HostRelease(void) { return COD2X_RELEASE; }
 void SV_Cod2xMatchInit(void) {}
+void G_Cod2xWallbangInit(void) {}
 const dvar_t *Dvar_RegisterString(const char *name, const char *value, unsigned short flags)
 {
     none.current.string = "";

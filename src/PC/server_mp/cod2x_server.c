@@ -63,8 +63,8 @@ void SV_Cod2xServerInit(void)
     sv_showPacketStrings = Dvar_RegisterBool("showPacketStrings", 0, 0x1000);
     /* Tells CoD2x clients to hide this server's address, for streamed matches. */
     sv_hideServerIp = Dvar_RegisterBool("sv_hideServerIp", 0, 0x1004);
-#if COD2_X64
     G_Cod2xWallbangInit();
+#if COD2_X64
     SV_Cod2xZpamInit();
     SV_Cod2xUpdaterInit();
 #endif
