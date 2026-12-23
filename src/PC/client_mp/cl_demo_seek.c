@@ -174,7 +174,8 @@ static const demoFacts_t *CL_DemoReadFacts(int msec)
 
 void CL_DemoFactsFrame(void)
 {
-    if (CL_DemoBarWantsFacts() && !seek.factsReady)
+    /* Once begun they are read to the end, also when the bar has gone again: a slow computer needs longer. */
+    if ((seek.facts || CL_DemoBarWantsFacts()) && !seek.factsReady)
         CL_DemoReadFacts(FACTS_SLICE_MSEC);
 }
 

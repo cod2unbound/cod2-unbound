@@ -26,7 +26,8 @@ static void *bgs;
 void *imp_bgs = &bgs;
 Bool r_skipScene;
 demoControl_t cl_demoControl;
-int CL_DemoBarWantsFacts(void) { return cl_demoControl.active; }
+static int barShown;
+int CL_DemoBarWantsFacts(void) { return barShown || cl_demoControl.active; }
 
 static demoFacts_t facts;
 static demoPart_t map_parts[2];
@@ -419,6 +420,19 @@ int main(void)
     CL_ReadDemoMessage(); /* playback goes on to the goodbye once more */
     assert(CL_DemoHoldAtEnd());
     jump(40000, 40000);
+
+    /* The bar has gone again before the list was complete: the reading goes on. */
+    begin(MESSAGES, DEMO_STOP_END);
+    factReads = 0;
+    clock_reads = 10;
+    barShown = 1;
+    CL_DemoFactsFrame();
+    barShown = 0;
+    assert(!CL_DemoFacts());
+    for (int i = 0; i < 40; ++i)
+        CL_DemoFactsFrame();
+    assert(CL_DemoFacts() && !cl_demoControl.active);
+    clock_reads = 0;
 
     /* Untouched playback and a timedemo hold nothing and jump nowhere. */
     begin(MESSAGES, DEMO_STOP_END);
