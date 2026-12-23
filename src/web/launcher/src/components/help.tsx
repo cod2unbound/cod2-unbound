@@ -1,11 +1,13 @@
 import { BugIcon, InfoIcon, KeyboardIcon } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import type * as React from "react"
 
 import type { Launcher } from "@/app-state"
 import { Banner, Group, Mark, Row } from "@/components/parts"
 import { KeyCap, Sheet, SheetButton } from "@/components/sheet"
 import { reportWords } from "@/core/problem-report-words"
 import { copyText } from "@/lib/copy.ts"
+import { loadPart } from "@/lib/load-part.ts"
 import type { NewsItem } from "@/lib/news.ts"
 import { hasPage, pageLabels } from "@/lib/pages.ts"
 import { browserName, displaySize, graphicsName, issueAddress, reportLines, systemName, type ReportFacts } from "@/lib/report.ts"
@@ -98,17 +100,39 @@ export function reportFacts({ paired, edition, settings }: Launcher): ReportFact
   }
 }
 
-export function ReportSheet({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
+interface ReportProps {
+  readonly launcher: Launcher
+  readonly overDialog: boolean
+  readonly onClose: () => void
+}
+
+/** Report a Problem: the form, which is a part of its own and loads when it is opened. */
+export function ReportSheet(props: ReportProps) {
+  const [part, setPart] = useState<{ readonly Form: React.ComponentType<ReportProps> | null } | null>(null)
+  useEffect(() => {
+    let here = true
+    void loadPart(() => import("@/components/report-form")).then(({ ReportForm }) => ReportForm, () => null)
+      .then(Form => { if (here) setPart({ Form }) })
+    return () => { here = false }
+  }, [])
+  if (!part) return null
+  return part.Form ? <part.Form {...props} /> : <GitHubReportSheet {...props} />
+}
+
+/** The way over GitHub's own form, for when the project's form can't be used. */
+export function GitHubReportSheet({ launcher, overDialog, onClose }: ReportProps) {
   const [facts] = useState(() => reportFacts(launcher))
   const [copied, setCopied] = useState("")
   const lines = reportLines(facts)
   return (
     <Sheet
       open
+      overDialog={overDialog}
       onClose={onClose}
+      className="w-150"
       icon={<BugIcon aria-hidden />}
       title="Report a problem"
-      text="Opens a new issue on GitHub in a new tab, filled in with the details below. You can edit everything before you post it."
+      text="The form that needs no account can’t be used at the moment. This opens a new issue on GitHub in a new tab instead, filled in with the details below. You need a GitHub account to post it."
       footer={
         <>
           <SheetButton className="me-auto" onClick={async () => setCopied(await copyText(lines.join("\n")) ? "Copied" : "Couldn’t Copy")}>{copied || "Copy Details"}</SheetButton>
