@@ -567,6 +567,11 @@ test('a saved server gets its own folder in the game, its settings only in memor
   const {server} = Hosted(), made = [], links = [], written = [];
   server.mount({mkdirTree:path => made.push(path), symlink:(...link) => links.push(link), writeFile:(...file) => written.push(file)});
   assert.deepEqual(links, [['/opfs/hosting/' + '0'.repeat(36), '/server/main/old_mill.iwd'], ['/opfs/hosting/' + '1'.repeat(36), '/server/league/sub/z.iwd']]);
+  links.length = 0;
+  server.mount({mkdirTree() {}, writeFile() {}, symlink:(...link) => links.push(link)}, ['main/menus.iwd']);
+  assert.deepEqual(links[0], ['/opfs/home/main/menus.iwd', '/server/main/menus.iwd']);
+  // The game knows a saved server by its folder.
+  assert.match(readFileSync(new URL('../../src/web/hosted_server.c', import.meta.url), 'utf8'), new RegExp('"' + server.constructor.folder + '"'));
   assert(made.includes('/server/main') && made.includes('/server/league/sub'));
   assert.equal(written.length, 1);
   assert.equal(written[0][0], '/server/main/unbound_server.cfg');

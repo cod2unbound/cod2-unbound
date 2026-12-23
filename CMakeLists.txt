@@ -181,7 +181,7 @@ list(APPEND WEB_C
   src/PC/zlib/inflate.c src/PC/zlib/inftrees.c src/PC/zlib/infutil.c src/PC/zlib/zutil.c
   src/web/web_download.c src/web/webgl2_compat.c src/web/wasm_aliases.c src/web/cod2_wasmfs_mount.c
   src/web/host_main_loop.c src/web/host_system.c src/web/match_history.c src/web/voice_input.c
-  src/web/recording_player.c)
+  src/web/recording_player.c src/web/hosted_server.c)
 
 # export-begin: codx
 if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")

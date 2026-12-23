@@ -133,13 +133,13 @@ function downloadsOf(server: HostedServer, content: HostedContent): { files: num
   return { files: archiveCount(playable), bytes: playable.reduce((sum, file) => sum + file.archiveBytes, 0) }
 }
 
-/** The most a game server sends one player, a limit of the game's own network protocol. */
+/** The most a game server sends one player, in bytes a second: a limit of the game's own network protocol. */
 const serverRate = 25_000
 
 /** How long one player waits, at best, for these bytes from the server itself, in steps that suit the length:
  *  whole minutes under ten, five under an hour, ten from there. */
-export function downloadWait(bytes: number): { words: string; underAMinute: boolean } {
-  const minute = serverRate * 60
+export function downloadWait(bytes: number, rate = serverRate): { words: string; underAMinute: boolean } {
+  const minute = rate * 60
   if (bytes < minute) return { words: "less than a minute", underAMinute: true }
   const step = bytes < 10 * minute ? 1 : bytes < 60 * minute ? 5 : 10
   const minutes = Math.floor((bytes + (step * minute) / 2) / (step * minute)) * step
@@ -148,9 +148,9 @@ export function downloadWait(bytes: number): { words: string; underAMinute: bool
   return { words: minutes < 60 ? count(minutes, "minute") : count(Math.floor(minutes / 60), "hour") + rest, underAMinute: false }
 }
 
-function waitForEach(bytes: number): string {
+function waitForEach(bytes: number, rate?: number): string {
   if (bytes <= 0) return ""
-  const { words, underAMinute } = downloadWait(bytes)
+  const { words, underAMinute } = downloadWait(bytes, rate)
   return underAMinute ? `, ${words} each` : `, at least ${words} each`
 }
 
@@ -176,36 +176,36 @@ export function checkDownloadAddress(text: string): DownloadAddress {
 }
 
 /** The text under the web address while it has no problem. */
-export function downloadAddressDetail(server: HostedServer, content: HostedContent): string {
+export function downloadAddressDetail(server: HostedServer, content: HostedContent, rate = serverRate): string {
   const { bytes } = downloadsOf(server, content)
   if (!server.allowDownload || bytes <= 0)
     return "Optional, and much faster than the server. Put the same files there, in the same folders."
   if (checkDownloadAddress(server.downloadAddress).address !== null)
     return "Players download from here, as fast as this address sends. Keep the same files there, in the same folders."
-  const { words, underAMinute } = downloadWait(bytes)
-  return `Without one, each player waits ${underAMinute ? "" : "at least "}${words}: a game server sends no more than 25 KB a second. ` +
+  const { words, underAMinute } = downloadWait(bytes, rate)
+  return `Without one, each player waits ${underAMinute ? "" : "at least "}${words}: a game server sends no more than ${rate / 1000} KB a second. ` +
     "Put the same files on a web server, in the same folders."
 }
 
 const downloadsOff = "Players need these files already to join."
 
-export function downloadsLine(server: HostedServer, content: HostedContent): string {
+export function downloadsLine(server: HostedServer, content: HostedContent, rate?: number): string {
   if (!server.allowDownload) return downloadsOff
   const { files, bytes } = downloadsOf(server, content)
   const sentence = `Players who don’t have them download ${fileCount(files)}, ${fileSize(bytes)}`
   return server.rules === "zpam"
-    ? `${sentence}, from this server${waitForEach(bytes)}. zPAM’s own files still come from cod2x.me.`
+    ? `${sentence}, from this server${waitForEach(bytes, rate)}. zPAM’s own files still come from cod2x.me.`
     : `${sentence}.`
 }
 
-export function runningLine(server: HostedServer, content: HostedContent): string | null {
+export function runningLine(server: HostedServer, content: HostedContent, rate?: number): string | null {
   if (content.length === 0) return null
   const mod = activeMod(server, content)
   const { files, bytes } = downloadsOf(server, content)
   const runs = `Runs ${mod === null ? "" : `the mod ${hostedFileTitle(mod)} `}with ${files} custom ${files === 1 ? "file" : "files"}, ${fileSize(bytes)}.`
   if (!server.allowDownload) return `${runs} ${downloadsOff}`
   const fromAddress = server.rules === "public" && checkDownloadAddress(server.downloadAddress).address !== null
-  return `${runs} Players who don’t have them download them from ${fromAddress ? "your web address" : `this server${waitForEach(bytes)}`}.`
+  return `${runs} Players who don’t have them download them from ${fromAddress ? "your web address" : `this server${waitForEach(bytes, rate)}`}.`
 }
 
 /** What a server in the list runs beyond the game's own files. */
