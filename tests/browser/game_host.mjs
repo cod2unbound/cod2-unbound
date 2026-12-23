@@ -68,13 +68,17 @@ test('hosting is offered only where the site can do it', async t => {
     assert.equal(control.state.phase, 'none');
     t.mock.timers.reset();
   }
-  // An edition without a public list is never promised one.
-  const {control, rooms} = host(t, {edition:'cod2x', listing:'stock'});
-  await control.serverRunning(true);
-  assert.equal(control.state.listing, false);
-  await control.open(true);
-  assert.deepEqual(rooms, [{edition:'cod2x', listed:false}]);
-  assert.equal(control.state.listed, false);
+  // A site without a public list never promises one, and a CoD2x server in
+  // the browser stays off it even where the site has one.
+  for (const [edition, listing] of [['stock', ''], ['stock', 'cod2x'], ['cod2x', 'stock,cod2x']]) {
+    const {control, rooms} = host(t, {edition, listing});
+    await control.serverRunning(true);
+    assert.equal(control.state.listing, false);
+    await control.open(true);
+    assert.deepEqual(rooms, [{edition, listed:false}]);
+    assert.equal(control.state.listed, false);
+    t.mock.timers.reset();
+  }
 });
 
 test('the player list follows the game and marks who can be kicked', async t => {

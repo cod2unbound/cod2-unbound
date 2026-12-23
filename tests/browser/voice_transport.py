@@ -688,7 +688,13 @@ class MatchLimits(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.match.accepts(relay.OOB + b'getchallenge', address, now))
         self.assertTrue(self.match.reply(relay.OOB + b'challengeResponse 5', address, now))
         self.assertTrue(self.match.accepts(relay.OOB + b'connect "\\challenge\\5"', address, now))
+        self.assertFalse(self.match.accepts(self.answer(address), address, now))
         self.assertTrue(self.match.peers[address].player)
+
+    def answer(self, address):
+        """What the game's client says to the echo that the relay sent to this address."""
+        questions = [data for data, to in self.sent if to == address and data.startswith(relay.OOB + b'echo ')]
+        return relay.OOB + questions[-1][len(relay.OOB + b'echo '):]
 
     def test_only_public_addresses_and_this_machine_take_part(self):
         for ip in ('10.0.0.1', '192.168.1.5', '172.16.0.1', '127.0.0.1', '169.254.1.1', '100.64.0.1',
@@ -721,23 +727,70 @@ class MatchLimits(unittest.IsolatedAsyncioTestCase):
                 total += len(reply)
         self.assertLessEqual(total, 64 * 1024 * 6)
         self.assertLessEqual(len(self.match.peers), relay.MATCH_PEERS)
-        self.assertLessEqual(len(self.match.visitors), 4 * relay.MATCH_PEERS)
+        self.assertLessEqual(len(self.match.visitors.known), relay.MATCH_VISITORS)
 
-    def test_only_the_number_that_was_sent_makes_a_player(self):
-        address = '8.8.8.8', 1000
+    def test_only_who_receives_the_relays_own_word_becomes_a_player(self):
+        address, elsewhere = ('8.8.8.8', 1000), ('8.8.8.8', 1001)
         connect = relay.OOB + b'connect "\\challenge\\%s\\name\\x"'
         self.assertTrue(self.match.accepts(connect % b'5', address, 0))
-        self.assertFalse(self.match.peers[address].player)
         self.match.reply(relay.OOB + b'challengeResponse 5', address, 0)
         for wrong in (b'6', b'55', b'-5', b''):
             self.match.accepts(connect % wrong, address, 1)
-            self.assertFalse(self.match.peers[address].player)
         self.assertFalse(self.match.accepts(b'\1\0\0\0x', address, 2))
-        # Another port of the same address proved nothing.
-        self.match.accepts(connect % b'5', ('8.8.8.8', 1001), 2)
-        self.assertFalse(self.match.peers['8.8.8.8', 1001].player)
-        self.match.accepts(connect % b'5', address, 3)
+        self.assertEqual([data for data, _ in self.sent], [relay.OOB + b'challengeResponse 5'])
+        # The right number lets the join go on, and asks for the word.
+        self.match.accepts(connect % b'5', elsewhere, 3)
+        self.assertFalse(self.match.peers[elsewhere].joining)
+        self.assertTrue(self.match.accepts(connect % b'5', address, 3))
         self.assertTrue(self.match.accepts(b'\1\0\0\0x', address, 3))
+        self.assertFalse(self.match.peers[address].player)
+        word = self.answer(address)
+        self.assertRegex(word, br'^\xff{4}cod2-[0-9a-f]{16}$')
+        for wrong in (word[:-1], word + b'0', relay.OOB, relay.OOB + b'cod2-' + b'0' * 16):
+            self.match.accepts(wrong, address, 3)
+        self.match.accepts(word, elsewhere, 3)
+        self.assertFalse(self.match.peers[address].player or self.match.peers[elsewhere].player)
+        # A lost question is asked again, but not with every packet.
+        self.sent.clear()
+        for tick in range(30):
+            self.match.accepts(b'\1\0\0\0x', address, 4 + tick / 10)
+        self.assertEqual(len(self.sent), 3)
+        self.assertFalse(self.match.accepts(word, address, 7))
+        self.assertTrue(self.match.peers[address].player)
+        self.assertFalse(self.match.accepts(word, address, 7))
+
+    def test_a_dishonest_host_cannot_turn_a_forged_join_into_a_flood(self):
+        victim = '8.8.8.8', 28960
+        self.match.accepts(relay.OOB + b'getchallenge', victim, 0)
+        self.match.reply(relay.OOB + b'challengeResponse 5', victim, 0)
+        # The host knows its number and can tell it to whoever forges packets.
+        self.match.accepts(relay.OOB + b'connect "\\challenge\\5"', victim, 0)
+        for tick in range(10000):
+            now = tick / 1000
+            self.match.accepts(b'\1\0\0\0forged', victim, now)
+            self.match.reply(bytes(1400), victim, now)
+        self.assertFalse(self.match.peers[victim].player)
+        self.assertLess(sum(len(data) for data, _ in self.sent), 10240 + 2048 * 10)
+
+    def test_many_matches_give_one_address_no_more_than_one(self):
+        shared = relay.MatchVisitors(self.HOME)
+        matches = [relay.BrowserMatch(None, self.HOME, shared) for _ in range(20)]
+        victim, reply, total = ('8.8.8.8', 28960), relay.OOB + bytes(1500), 0
+        for match in matches:
+            match.authority, match.transport = self.match.authority, self.match.transport
+        for tick in range(2000):
+            for match in matches:
+                if match.accepts(self.INFO, victim, tick / 200) and match.reply(reply, victim, tick / 200):
+                    total += len(reply)
+        self.assertLess(total, 10240 + 2048 * 10)
+
+    def test_a_browser_player_of_this_machine_needs_no_word(self):
+        address = self.HOME, 40000
+        self.match.accepts(relay.OOB + b'getchallenge', address, 0)
+        self.match.reply(relay.OOB + b'challengeResponse 5', address, 0)
+        self.match.accepts(relay.OOB + b'connect "\\challenge\\5"', address, 0)
+        self.assertTrue(self.match.peers[address].player)
+        self.assertEqual(len(self.sent), 1)
 
     def test_key_checks_name_somebody_present_and_stay_rare(self):
         request = relay.OOB + b'getIpAuthorize %d 8.8.8.8 "mods/x" 0 PB "abc"'

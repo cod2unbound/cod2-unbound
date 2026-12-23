@@ -5,6 +5,7 @@ import errno
 import ipaddress
 import os
 import re
+import secrets
 import signal
 import socket
 import struct
@@ -309,6 +310,7 @@ MATCH_GUESTS = 64
 # Two matches cover one that is ending while the next opens, or two tabs.
 MATCHES_PER_HOST = 2
 MATCH_PEERS = 256
+MATCH_VISITORS = 4096
 # A visitor who only asked something is forgotten after a minute. A player is
 # kept for longer than the game's own timeout, which is 240 seconds.
 VISITOR_LIFETIME = 60
@@ -342,8 +344,15 @@ class MatchPeer:
 
     def __init__(self):
         self.seen = 0
+        self.joining = False
         self.player = False
         self.challenge = None
+        self.owed = 0
+        # The host page knows the game's challenge number, so repeating that
+        # proves nothing about a third address. The game's client repeats an
+        # echo to whoever asks, and only the relay knows this word.
+        self.word = b'cod2-' + secrets.token_hex(8).encode('ascii')
+        self.next_word = 0
         self.budget = GamePacketBudget()
         self.sending = Allowance(256 * 1024, 256 * 1024)
         self.next_authorization = 0
@@ -355,7 +364,25 @@ class MatchVisitor:
     def __init__(self):
         self.asking = Allowance(10, 20)
         self.replying = Allowance(2048, 10240)
-        self.owed = 0
+
+
+class MatchVisitors:
+    """One allowance for each IP address, whichever of the matches it writes to."""
+
+    def __init__(self, ip):
+        self.ip = ip
+        self.known = {}
+
+    def __getitem__(self, address):
+        # Players of the site's own server list all arrive from this machine.
+        # Each has a socket with limits of its own, so tell them apart by port.
+        key = address if address[0] == self.ip else address[0]
+        visitor = self.known.pop(key, None) or MatchVisitor()
+        if len(self.known) >= MATCH_VISITORS:
+            del self.known[next(iter(self.known))]
+        # The longest silent one is first, and the first to be forgotten.
+        self.known[key] = visitor
+        return visitor
 
 
 class BrowserMatch(asyncio.DatagramProtocol):
@@ -365,15 +392,15 @@ class BrowserMatch(asyncio.DatagramProtocol):
     trusted either. It can only answer addresses that wrote to this port.
     """
 
-    def __init__(self, host, ip):
+    def __init__(self, host, ip, visitors=None):
         self.host = host
         self.ip = ip
+        self.visitors = visitors or MatchVisitors(ip)
         self.address = None
         self.transport = None
         self.authority = None
         self.guests = set()
         self.peers = {}
-        self.visitors = {}
         self.pending_status = {}
         self.pending = {}
         self.incoming = asyncio.Queue(maxsize=512)
@@ -392,17 +419,6 @@ class BrowserMatch(asyncio.DatagramProtocol):
     @staticmethod
     def header(address):
         return socket.inet_aton(address[0]) + struct.pack('!H', address[1])
-
-    def visitor(self, address):
-        # Players of the site's own server list all arrive from this machine.
-        # Each has a socket with limits of its own, so tell them apart by port.
-        key = address if address[0] == self.ip else address[0]
-        visitor = self.visitors.pop(key, None) or MatchVisitor()
-        if len(self.visitors) >= 4 * MATCH_PEERS:
-            del self.visitors[next(iter(self.visitors))]
-        # The longest silent one is first, and the first to be forgotten.
-        self.visitors[key] = visitor
-        return visitor
 
     def peer(self, address, now):
         peer = self.peers.get(address)
@@ -423,7 +439,8 @@ class BrowserMatch(asyncio.DatagramProtocol):
                 strangers = [known for known, other in self.peers.items() if not other.player]
                 if not strangers:
                     return None
-                self.forget(min(strangers, key=lambda known: self.peers[known].seen))
+                # Somebody halfway in goes last.
+                self.forget(min(strangers, key=lambda known: (self.peers[known].joining, self.peers[known].seen)))
             peer = self.peers[address] = MatchPeer()
         peer.seen = now
         return peer
@@ -441,25 +458,37 @@ class BrowserMatch(asyncio.DatagramProtocol):
                 return False
             peer.seen = now
         else:
+            visitor = self.visitors[address]
+            if peer and peer.joining and data.rstrip(b'\0\r\n') == OOB + peer.word:
+                peer.player = True
+                peer.seen = now
+                return False
             # Only the questions a server answers for anybody. This list has
             # no remote administration, for strangers and players alike.
-            if not data.startswith(OOB) or data.startswith(VOICE) or not GamePacketBudget().accepts(data, now):
+            game = not data.startswith(OOB)
+            if (game and not (peer and peer.joining)) or data.startswith(VOICE) or \
+                    not (peer.budget if peer else GamePacketBudget()).accepts(data, now):
                 return False
             # Without the key check nobody can be let in.
             if not self.authority and not data.startswith((OOB + b'getinfo', OOB + b'getstatus')):
                 return False
-            visitor = self.visitor(address)
-            if not visitor.asking.take(1, now) or not self.asking.take(1, now):
+            if not game and (not visitor.asking.take(1, now) or not self.asking.take(1, now)):
                 return False
             peer = self.remember(address, now)
             if peer is None:
                 return False
-            visitor.owed = min(visitor.owed + 1, 20)
-            # The number went only to this address, so repeating it proves
-            # that someone there receives what this port sends.
-            echo = re.match(OOB + br'connect .*?\\challenge\\(-?[0-9]{1,10})(?=[\\"])', data, re.S | re.I)
-            if echo and peer.challenge is not None and echo[1] == peer.challenge:
-                peer.player = True
+            peer.owed = min(peer.owed + 1, 20)
+            challenge = re.match(OOB + br'connect .*?\\challenge\\(-?[0-9]{1,10})(?=[\\"])', data, re.S | re.I)
+            if challenge and peer.challenge is not None and challenge[1] == peer.challenge:
+                peer.joining = True
+                # The kernel accepts this machine's own address only from this
+                # machine, where the site's own players have their sockets.
+                peer.player = address[0] == self.ip
+            if peer.joining and not peer.player and now >= peer.next_word:
+                question = OOB + b'echo ' + peer.word
+                if visitor.replying.take(len(question), now):
+                    peer.next_word = now + 1
+                    self.transport.sendto(question, address)
         if data.startswith(OOB + b'getstatus'):
             remember_status(data, self.pending_status, self.header(address), now)
         return True
@@ -510,13 +539,14 @@ class BrowserMatch(asyncio.DatagramProtocol):
             if not peer.sending.take(len(data), now):
                 return False
         else:
-            # One question, one answer, and no more than a slow trickle of
-            # bytes. A forged sender address gains nothing worth forging.
-            visitor = self.visitor(address)
-            if not visitor.owed or not data.startswith(OOB) or \
-                    not visitor.replying.take(len(data), now) or not self.replying.take(len(data), now):
+            # One packet for each that came, and no more than a slow trickle
+            # of bytes, also while somebody is joining. A forged sender
+            # address gains nothing worth forging.
+            if not peer.owed or not (peer.joining or data.startswith(OOB)) or \
+                    not self.visitors[address].replying.take(len(data), now) or \
+                    not self.replying.take(len(data), now):
                 return False
-            visitor.owed -= 1
+            peer.owed -= 1
             challenge = re.fullmatch(OOB + br'challengeResponse (-?[0-9]{1,10})[\x00\r\n]*', data)
             if challenge:
                 peer.challenge = challenge[1]
@@ -552,8 +582,9 @@ class BrowserMatch(asyncio.DatagramProtocol):
                 # The server also sends its status without being asked. Only
                 # the host's game knows it, so ask in the master's name.
                 if now >= next_status:
-                    if self.remember(master, now):
-                        self.visitor(master).owed += 1
+                    peer = self.remember(master, now)
+                    if peer:
+                        peer.owed += 1
                         query = OOB + b'getstatus'
                         remember_status(query, self.pending_status, self.header(master), now)
                         with suppress(asyncio.QueueFull):
@@ -582,6 +613,7 @@ class BrowserMatches:
         self.masters = {edition: [master for name, master in masters if name == edition]
                         for edition in ('stock', 'cod2x')}
         self.forward_authorization = forward_authorization
+        self.visitors = MatchVisitors(self.ip)
         self.rooms = {}
         self.open = {}
         self.hosts = {}
@@ -643,7 +675,7 @@ class BrowserMatches:
         return ws
 
     async def play(self, ws, edition, listed):
-        match = BrowserMatch(ws, self.ip)
+        match = BrowserMatch(ws, self.ip, self.visitors)
         masters = []
         try:
             if self.forward_authorization:

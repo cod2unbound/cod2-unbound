@@ -266,12 +266,13 @@ UDP ports in. Add these options to the shared relay, with your own address.
 
 ```sh
 --browser-matches 198.51.100.1 --match-ports 28960-28991 --forward-authorization \
-  --announce stock=cod2master.activision.com:20710 \
-  --announce cod2x=cod2master.activision.com:20710 --announce cod2x=master.cod2x.me:20710
+  --announce stock=cod2master.activision.com:20710
 ```
 
 `--announce` names the masters that hear about a match when its host chose to
-list it. Without it no match is ever reported. The relay sends the server's
+list it. Without it no match is ever reported. Leave the CoD2x masters out
+while the browser build lacks CoD2x's server side. The page doesn't offer to
+list a CoD2x match either. The relay sends the server's
 own heartbeat every three minutes from the match's port, asks the host's game
 for its status every ten, and reports the end. `HEAD /match` returns the
 editions that can be listed in `X-CoD2-Listing`. A host opens
@@ -282,14 +283,15 @@ address and whether the match is listed as one JSON message.
 | --- | --- |
 | Strangers may only send `getinfo`, `getstatus`, `getchallenge` and `connect` | Nothing else is meant for somebody who has not joined |
 | `rcon` never passes, for players either | The host administers the match in the page |
-| An address is a player once it repeats the number the game sent it | A forged sender never sees that number |
-| Before that, one answer for each question, at most 10 KB at once and 2 KB/s for each address, 64 KB/s in all | Forged questions cannot flood somebody else |
+| An address is a player once it repeats a random word the relay sent it | A forged sender never sees the word, and neither does the host page |
+| Before that, one packet for each that came, at most 10 KB at once and 2 KB/s for each address over all matches, 64 KB/s for a match | Forged questions cannot flood somebody else |
 | 256 addresses in a match, and strangers never displace players | A crowd cannot fill the match's memory or push players out |
 | 256 KB/s to each player and 2 MB/s for a match | A dishonest host page cannot use more than a full match needs |
 | The host reaches only addresses that wrote to its port, never private or reserved ones | A page must not reach into other networks |
 | Two matches for each person, and one port for each match | One person cannot take every port |
 
-A single status reply is larger than its question. That is how every server
+The word travels in the game's own `echo` message, which the original client
+and CoD2x both answer. A single status reply is larger than its question. That is how every server
 list works, so the limits bound the total and not that one reply. When a host
 disappears, the relay tells the players, who would otherwise wait for a
 timeout. A port that was just used is the last to be used again. Run

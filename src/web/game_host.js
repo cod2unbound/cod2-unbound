@@ -2,6 +2,10 @@
  * address. This side opens and closes it, and reads and steers the game's own
  * server the way the desktop launcher does, over the server's admin channel. */
 globalThis.CoD2GameHost ??= class CoD2GameHost {
+  // The browser build has no CoD2x server side yet: it checks neither the
+  // version nor the identity of who joins. Until it does, such a server stays
+  // off the public list, whatever the site offers.
+  static listable = ['stock'];
   static poll = 3000;
   // The engine drops an admin command within half a second of the last one.
   static pause = 550;
@@ -41,7 +45,8 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
         redirect:'error', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(8000)});
     } catch { return; }
     if (run !== this.run || reply.status !== 204 || reply.headers.get('X-CoD2-Matches') !== '1') return;
-    const listing = (reply.headers.get('X-CoD2-Listing') || '').split(',').includes(this.edition);
+    const listing = CoD2GameHost.listable.includes(this.edition) &&
+      (reply.headers.get('X-CoD2-Listing') || '').split(',').includes(this.edition);
     this.set({...this.empty(), phase:'closed', listing});
   }
 
