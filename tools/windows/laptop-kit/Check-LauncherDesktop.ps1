@@ -37,7 +37,8 @@ function Invoke-KitQueuedNavigation {
         $sidebar = (Find-KitControl $window 'ConfigsItem').Current.BoundingRectangle
         $x = [int]($sidebar.Left + $sidebar.Width / 2)
         $y = [int]($sidebar.Top + $sidebar.Height / 2)
-        $delays = @(0,100,300,1000)
+        # A silent server is given up after 650 ms and a little more, so every request must come before that.
+        $delays = @(0,100,300,600)
         $listItem = [Windows.Automation.PropertyCondition]::new(
             [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ListItem)
         foreach ($trial in 0..19) {
