@@ -362,7 +362,7 @@ test('Connect to Address says why it cannot join and never offers to', async t =
 });
 
 test('Connect to Address reads what the desktop launchers read', async () => {
-  const {parseServer, joinLink} = await launcherLib('address.ts');
+  const {parseServer, joinLink} = await import(new URL('../../src/web/launcher/src/core/server-address.ts', import.meta.url));
   for (const [text, address, password = ''] of [
     ['203.0.113.24', '203.0.113.24:28960'], [' Play.Example.com:28961 ', 'play.example.com:28961'],
     ['cod2://203.0.113.24:28960', '203.0.113.24:28960'], ['COD2X://203.0.113.24/', '203.0.113.24:28960'],

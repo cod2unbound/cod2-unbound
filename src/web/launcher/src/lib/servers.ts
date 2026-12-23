@@ -1,7 +1,7 @@
 /* The server list behind the Servers page and the join links: which list is shown, refresh and its relay, filters,
  * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
-import {canonicalAddress, defaultPort, parseServer, passwordProblem} from './address.ts';
+import {canonicalAddress, defaultPort, parseServer, passwordProblem} from '../core/server-address.ts';
 import {pageEnv} from './env.ts';
 import {editionName, hasRoom, mapName, mapPlace, modeName, requirements, version} from './names.ts';
 import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';

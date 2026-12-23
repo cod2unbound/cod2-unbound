@@ -22,7 +22,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { capsuleInput, checkLook, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, sheetTop } from "@/components/controls"
-import { defaultPort, passwordLength, passwordProblem } from "@/lib/address"
+import { defaultPort, passwordLength, passwordProblem } from "@/core/server-address"
 import { colourRuns, mapName, mapPlace, modeName, scene, serverLabel, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
 import { serverProblem, type ServerBrowser } from "@/lib/servers"
