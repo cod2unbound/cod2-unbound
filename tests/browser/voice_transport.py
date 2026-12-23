@@ -499,6 +499,14 @@ class ProxyRelay(LoopbackRelay):
                 self.assertEqual(again, match)
 
     async def test_browser_players_learn_why_the_match_closed(self):
+        await self.why_the_match_closed()
+
+    async def test_browser_players_learn_it_from_a_relay_that_passes_on_maps(self):
+        # Such a relay stops a request as soon as its connection is gone.
+        self.args.server_downloads = True
+        await self.why_the_match_closed()
+
+    async def why_the_match_closed(self):
         await self.start_matches()
         # The page closes with 1000 for Stop Sharing and 4001 when the match ends.
         # A closed tab, a lost connection or any other code reads as a host that left.
