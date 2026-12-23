@@ -14,6 +14,9 @@
 #include "common_types.h"
 #include "cl_demo_control.h"
 #include "cl_demo_seek.h"
+#if defined(COD2_X64)
+extern int com_runningStartCommands;
+#endif
 #if COD2_APPLE_SDK
 #include "PC/universal/windows_number.h"
 #endif
@@ -3554,6 +3557,9 @@ void CL_PlayDemo_f(void)
 
     I_strncpyz(conn->demoName, Cmd_Argv(1), sizeof(conn->demoName));
     CL_DemoOpened(name);
+#if defined(COD2_X64)
+    CL_DemoStarted(com_runningStartCommands);
+#endif
     Con_Close();
 
     conn->state = CA_CONNECTED;
