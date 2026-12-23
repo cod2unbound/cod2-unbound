@@ -35,7 +35,7 @@ import subprocess
 import sys
 import time
 
-RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py', 'release_files.py')
+RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py', 'release_files.py', 'relay_counts.py')
 # Files whose content never changes under the same name. Everything else is
 # asked for again at each visit and costs nothing when it is unchanged.
 KEPT = '*.ttf *.webp'
@@ -52,6 +52,9 @@ DEFAULTS = {
     'match_ports': '28960-28971', 'connections': 200, 'busy_at': 70, 'memory_mib': 512,
     # zPAM for players who join, and zPAM and CoD2x's menus and icons for the site's own pages.
     'zpam': True, 'release_files': True,
+    # Leave visitors out of the web server's messages about interrupted requests. It cannot do that for one site
+    # alone, so this is the owner's to decide: with it, other sites' messages of this kind lose the visitor too.
+    'quiet_proxy_errors': True,
 }
 
 
@@ -84,7 +87,7 @@ def values_from(path):
     for key, low, high in (('connections', 8, 5000), ('busy_at', 20, 100), ('memory_mib', 128, 65536)):
         if type(values[key]) is not int or not low <= values[key] <= high:
             raise ValueError(f'{key}: a number from {low} to {high}')
-    for key in ('zpam', 'release_files'):
+    for key in ('zpam', 'release_files', 'quiet_proxy_errors'):
         if type(values[key]) is not bool:
             raise ValueError(f'{key}: true or false')
     ipaddress.ip_address(values['resolver'])
@@ -152,9 +155,11 @@ Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
 
-# Nothing it says is kept, and no memory of it reaches the disk.
-StandardOutput=null
+# It says one line about an unexpected error: the kind and the place in its code, never a message or a value.
+# What a library or Python would say can hold both, so that is thrown away. No memory of it reaches the disk.
+StandardOutput=journal
 StandardError=null
+SyslogIdentifier={NAME}
 LimitCORE=0
 MemorySwapMax=0
 
@@ -226,7 +231,7 @@ def caddy_site(values, revision, policies):
     pages = '\n'.join('\t\t' + line for line in policies.split('\n'))
     return f'''# Made by site_server.py. Change the values and prepare a new version instead.
 {values['host']} {{
-	# No visit is recorded. The name also lets the settings in {NAME}-log.caddy leave the player out of errors.
+	# No visit is recorded.{f' The name also lets the settings in {NAME}-log.caddy leave the player out of errors.' if values['quiet_proxy_errors'] else ''}
 	log {LOG} {{
 		output discard
 	}}
@@ -331,6 +336,18 @@ def without_log(text, line):
 def runs(values, revision):
     """What the server runs, in words, for whoever gives the go-ahead."""
     first, last = match_ports(values)
+    settings = f"  {values['caddy_sites']}/{values['host']}"
+    if values['quiet_proxy_errors']:
+        settings += f""", {Path(values['caddyfile']).parent}/{NAME}-log.caddy   the site's settings
+  one line in {values['caddyfile']}   reads the second of these"""
+        recorded = """Recorded about players: nothing. No visits, addresses, keys, names or servers.
+For that, the web server's messages about interrupted requests leave out the visitor and the address they asked
+for. It cannot do so for one site alone: messages of this kind about the other sites on this server lose them too."""
+    else:
+        settings += "   the site's settings. The main settings stay as they are"
+        recorded = """Recorded about players: no visits, keys or names. But an interrupted download on this site, or any request that
+fails half way, leaves the visitor's address and the file's path in the web server's log. That path names the server
+they joined. The Privacy page may then not say that no record of it is kept."""
     return f'''What runs for https://{values['host']}, version {revision[:12]}
 
 One program besides the web server that is there already:
@@ -340,8 +357,7 @@ One program besides the web server that is there already:
 Folders
   {release_folder(values, revision)}   pages, relay and its Python packages, never written to while running
   {values['state']}   which version is on, and the web server's settings as they were before
-  {values['caddy_sites']}/{values['host']}, {Path(values['caddyfile']).parent}/{NAME}-log.caddy   the site's settings
-  one line in {values['caddyfile']}   reads the second of these
+{settings}
 
 Open to the internet
   TCP 80 and 443   the web server, open already
@@ -355,8 +371,10 @@ Reached from here, besides game servers and the servers' own file hosts
   the game's server lists and its key server
   {'cod2x.me for zPAM' if values['zpam'] else 'no zPAM for players who join'}, {'GitHub for the releases of zPAM and CoD2x' if values['release_files'] else 'no releases for hosts'}
 
-Written to disk while it runs: nothing by the relay. The web server keeps its certificate.
-Recorded about players: nothing. No visits, addresses, keys, names or servers.
+Written to disk while it runs: one line in the system's journal when the relay meets an unexpected error, with the
+kind and the place in its code and nothing of a person. The web server keeps its certificate.
+{recorded}
+"check" also shows what the relay counted since its start: joins, key checks, downloads and matches, as numbers only.
 '''
 
 
@@ -389,7 +407,7 @@ def prepare(args):
         'REVISION': revision + '\n', 'values.json': json.dumps(values, indent=2) + '\n',
         'RUNS.txt': runs(values, revision), 'server/relay.service': unit(values, revision),
         'server/site.caddy': caddy_site(values, revision, site_policy.caddy(site_policy.site(args.out / 'site'))),
-        'server/log.caddy': caddy_log(),
+        **({'server/log.caddy': caddy_log()} if values['quiet_proxy_errors'] else {}),
     }.items():
         (args.out / name).write_text(text, 'utf-8')
     (args.out / 'SHA256SUMS').write_text(checksums(args.out), 'utf-8')
@@ -493,16 +511,26 @@ class Server:
         raise Stop(f'{service} did not answer within 30 seconds. "systemctl status {service}" says how it ended')
 
     def answers(self, revision):
+        reply = self.ask_relay(revision, '/ping', {'X-Real-IP': '192.0.2.1'})
+        return reply is not None and reply[0] == 204
+
+    def counts(self, revision):
+        """The relay's numbers. It gives them to nobody who comes through the web server."""
+        reply = self.ask_relay(revision, '/counts', {})
+        return json.loads(reply[1]) if reply and reply[0] == 200 else None
+
+    def ask_relay(self, revision, page, headers):
         """Ask the relay itself, past the web server. This contacts nobody else."""
         link = http.client.HTTPConnection('localhost', timeout=3)
         try:
             link.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             link.sock.settimeout(3)
             link.sock.connect(str(self.path(socket_path(revision))))
-            link.request('GET', '/ping', headers={'X-Real-IP': '192.0.2.1'})
-            return link.getresponse().status == 204
+            link.request('GET', page, headers=headers)
+            reply = link.getresponse()
+            return reply.status, reply.read()
         except OSError:
-            return False
+            return None
         finally:
             link.close()
 
@@ -572,11 +600,12 @@ class Server:
         if revision is None:
             return {self.values['caddyfile']: without_log(main, self.log_line()), self.site_file(): None,
                     self.log_file(): None}
-        changed = with_log(main, self.log_line())
+        quiet = self.read(self.release(revision) + '/server/log.caddy')
+        changed = without_log(main, self.log_line()) if quiet is None else with_log(main, self.log_line())
         if changed is None:
             raise Stop(f'{self.values["caddyfile"]} has log settings of its own. Join them with '
                        f'{self.release(revision)}/server/log.caddy by hand first')
-        return {self.log_file(): self.read(self.release(revision) + '/server/log.caddy'),
+        return {self.log_file(): quiet,
                 self.values['caddyfile']: changed,
                 self.site_file(): self.read(self.release(revision) + '/server/site.caddy')}
 
@@ -630,7 +659,7 @@ def ready(server, revision):
             raise Stop(f'UDP ports in use by something else: {", ".join(map(str, sorted(taken)))}')
     if shutil.disk_usage(server.path('/')).free < 500 * 1024 * 1024:
         raise Stop('Less than 500 MB of disk are free')
-    if with_log(main, server.log_line()) is None:
+    if values['quiet_proxy_errors'] and with_log(main, server.log_line()) is None:
         raise Stop(f'{values["caddyfile"]} has log settings of its own. Join them with server/log.caddy by hand first')
 
 
@@ -731,6 +760,10 @@ def findings(server):
     logs = server.adapted().get('logging', {}).get('logs', {})
     named = f'http.log.error.{LOG}'
     yield 'no visit is recorded', logs.get(LOG, {}).get('writer', {}).get('output') == 'discard'
+    if server.read(server.release(revision) + '/server/log.caddy') is None:
+        yield 'by choice, an interrupted download leaves the visitor and the file in the web server\'s log', None
+        yield from served(server, revision)
+        return
     yield 'errors leave out who was visiting', all(
         name in (logs.get('default', {}).get('exclude') or []) for name in ('http.handlers.reverse_proxy', named)) and \
         logs.get(f'{NAME}-proxy', {}).get('encoder', {}).get('format') == 'filter'
@@ -773,6 +806,23 @@ def must_be_right(server):
         raise Stop('Not right: ' + '; '.join(wrong))
 
 
+def numbers(server, revision):
+    """How it went since the relay started. Whoever reads this sees that joins fail, and nobody's name."""
+    found = server.counts(revision)
+    if not found:
+        return
+    restarts = server.run('systemctl', 'show', '-p', 'NRestarts', '--value', service_name(revision), check=False).strip()
+    minutes = found['seconds'] // 60
+    yield f'since the relay started {minutes // 1440} d {minutes // 60 % 24} h {minutes % 60} min ago, ' \
+          f'restarted by the system {restarts or "?"} times'
+    for name, now in found['now'].items():
+        yield f'  {name.replace("_", " ")}: {now} now, {found["most"][name]} at most'
+    for kind, ends in found.items():
+        if kind not in ('seconds', 'now', 'most'):
+            some = ', '.join(f'{number} {name.replace("_", " ")}' for name, number in ends.items() if number)
+            yield f'  {kind.replace("_", " ")}: {some or "none"}'
+
+
 def check(server):
     wrong = 0
     for text, right in findings(server):
@@ -780,6 +830,9 @@ def check(server):
         wrong += right is False
     for service in server.services():
         print(f'       {service}: {server.players(service)} connections')
+    if revision := server.state()['current']:
+        for line in numbers(server, revision):
+            print('       ' + line)
     if wrong:
         raise Stop(f'{wrong} of these are wrong')
 
