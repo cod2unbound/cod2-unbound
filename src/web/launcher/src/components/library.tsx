@@ -1,7 +1,7 @@
 import { cn } from "cn"
 import { Checkbox } from "@base-ui/react/checkbox"
 import { ContextMenu } from "@base-ui/react/context-menu"
-import { CheckIcon, ChevronRightIcon, DownloadIcon, EllipsisIcon, LoaderCircleIcon, LockIcon, MinusIcon, PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon, CirclePauseIcon, DownloadIcon, EllipsisIcon, LoaderCircleIcon, LockIcon, MinusIcon, PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type * as React from "react"
 
@@ -93,7 +93,8 @@ function useFreshLists() {
   }, [])
 }
 
-export function LibraryPage({ onWatch }: LibraryProps) {
+export function LibraryPage({ launcher, onWatch }: LibraryProps) {
+  const { matchSummaries: summariesOn } = useStore(launcher.settings, () => launcher.settings.preferences)
   const state = useStore(library)
   const { tab, recording } = libraryRoute(useHash())
   const { demos, screenshots, matches, status } = state
@@ -146,13 +147,14 @@ export function LibraryPage({ onWatch }: LibraryProps) {
   const forget = async () => {
     const sure = await confirm({
       title: deleteMatchesTitle(matches.length),
-      body: "Check-up loses its history and starts again from your next match. This can’t be undone.",
+      body: "Home forgets your last match and starts again from the next one. This can’t be undone.",
       action: "Delete Summaries",
       danger: true,
     })
     if (!sure) return
     const problem = await deleteSummaries().then(() => null, (error: unknown) => error instanceof Error ? error.message : "Try again.")
     await library.load()
+    void launcher.lookAtMatches()
     if (problem !== null) library.note(problem)
   }
 
@@ -255,7 +257,7 @@ export function LibraryPage({ onWatch }: LibraryProps) {
             <>
               {notes}
               <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pbe-6">
-                {shown === "matches" && <Matches matches={matches} />}
+                {shown === "matches" && <Matches matches={matches} on={summariesOn} onTurnOn={() => launcher.openSettings("privacy")} />}
                 {shown === "demos" && <Demos demos={demos} actions={actions} chosen={chosen} onChoose={setChosen} onAdd={() => picker.current?.click()} />}
                 {shown === "screenshots" && <Screenshots screenshots={screenshots} actions={actions} chosen={chosen} onChoose={setChosen} />}
               </div>
@@ -355,16 +357,33 @@ const connections: Record<MatchConnection, { readonly tone: "ok" | "warn" | "non
   "Not measured": { tone: "none", icon: <MinusIcon aria-hidden /> },
 }
 
-function Matches({ matches }: { matches: readonly MatchSummary[] }) {
-  if (matchHistoryState(true, matches) !== "ready")
+function Matches({ matches, on, onTurnOn }: { matches: readonly MatchSummary[]; on: boolean; onTurnOn: () => void }) {
+  const history = matchHistoryState(on, matches)
+  const turnOn = <Button size="md" className="shrink-0" onClick={onTurnOn}>Turn On in Settings…</Button>
+  if (history === "off")
+    return (
+      <Empty title="Match summaries are off" className="pbs-32">
+        <p className="t-sub m-0 max-w-105">Turn them on to see how each match ran. They stay in this browser.</p>
+        <div className="mbs-2">{turnOn}</div>
+      </Empty>
+    )
+  if (history === "empty")
     return (
       <Empty title="No matches yet" className="pbs-32">
-        <p className="t-sub m-0 max-w-105">After each match the game notes how it ran, so Check-up can advise you. Play one and it shows up here.</p>
+        <p className="t-sub m-0 max-w-105">After each match the game notes how it ran. Play one and it shows up here.</p>
         <FindServer />
       </Empty>
     )
   return (
     <>
+      {history === "offWithHistory" && (
+        <Banner icon={<CirclePauseIcon aria-hidden />} className="mbe-3.5 items-center">
+          <div className="flex items-center gap-2.5">
+            <span className="min-w-0 flex-1">Match summaries are off, so new matches aren’t added. These stay in this browser until you delete them.</span>
+            {turnOn}
+          </div>
+        </Banner>
+      )}
       <div aria-hidden className={listHead}>
         <span className="w-20">Map</span>
         <span className="flex-1">Match</span>

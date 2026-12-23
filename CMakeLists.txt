@@ -83,7 +83,6 @@ set(COD2_SRC_DIR ${CMAKE_SOURCE_DIR}/src)
 # The common native trace state must not add an object to legacy builds.
 if(NOT COD2_X64)
   set_source_files_properties(src/PC/qcommon/port_debug.c PROPERTIES HEADER_FILE_ONLY TRUE)
-  set_source_files_properties(src/PC/qcommon/match_summary.c PROPERTIES HEADER_FILE_ONLY TRUE)
   set_source_files_properties(
     # export-begin: codx
     src/PC/gfx_d3d/r_cod2x_film.c
@@ -93,6 +92,7 @@ if(NOT COD2_X64)
     PROPERTIES HEADER_FILE_ONLY TRUE)
   if(NOT EMSCRIPTEN)
     set_source_files_properties(src/PC/universal/com_random.c PROPERTIES HEADER_FILE_ONLY TRUE)
+    set_source_files_properties(src/PC/qcommon/match_summary.c PROPERTIES HEADER_FILE_ONLY TRUE)
     set_source_files_properties(src/PC/qcommon/demo_facts.c PROPERTIES HEADER_FILE_ONLY TRUE)
   endif()
 endif()
@@ -180,7 +180,7 @@ list(APPEND WEB_C
   src/PC/zlib/adler32.c src/PC/zlib/infblock.c src/PC/zlib/infcodes.c src/PC/zlib/inffast.c
   src/PC/zlib/inflate.c src/PC/zlib/inftrees.c src/PC/zlib/infutil.c src/PC/zlib/zutil.c
   src/web/web_download.c src/web/webgl2_compat.c src/web/wasm_aliases.c src/web/cod2_wasmfs_mount.c
-  src/web/host_main_loop.c src/web/host_system.c src/web/voice_input.c)
+  src/web/host_main_loop.c src/web/host_system.c src/web/match_history.c src/web/voice_input.c)
 
 # export-begin: codx
 if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
