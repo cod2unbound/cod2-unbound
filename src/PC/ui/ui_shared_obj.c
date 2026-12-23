@@ -299,7 +299,7 @@ static inline __attribute__((always_inline)) qboolean UI_ParseIntToken(int handl
 
     *out = token.intvalue;
     if (negative)
-        *out = (int)(0u - (unsigned int)token.intvalue);
+        *out = -token.intvalue;
     return 1;
 }
 
@@ -328,7 +328,7 @@ static inline __attribute__((always_inline)) void UI_ParseOptionalIntLine(int ha
         return;
     }
 
-    *out = negative ? (int)(0u - (unsigned int)token.intvalue) : token.intvalue;
+    *out = negative ? -token.intvalue : token.intvalue;
 }
 
 static inline __attribute__((always_inline)) qboolean UI_ParseFloatArray(int handle, float *out, int count)

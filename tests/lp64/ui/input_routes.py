@@ -54,8 +54,8 @@ oob = function(active('src/PC/ui_mp/ui_shared_mp.c'), 'Menus_HandleOOBClick')
 cleanup = oob[oob.index('int menuCount ='):oob.rfind('}')]
 source = out / 'routes.c'
 source.write_text(f'#define CASE_KEY {int(args.case != "oob")}\n#define CASE_OOB {int(args.case != "key")}\n'
-                  # CoD2x 1.4.7: left, right and Delete repeat in a menu too.
-                  f'#define LIST_KEYS {int("-DCOD2_CODX_147=1" in flags)}\n' + '''#include "common_types.h"
+                  # Whether left, right and Delete repeat in a menu too.
+                  f'#define LIST_KEYS {int("K_LEFTARROW" in repeats)}\n' + '''#include "common_types.h"
 #include <assert.h>
 #include <stdio.h>
 static int bypass, wants, queries, uiKeys, gameplay, pauses, stops;

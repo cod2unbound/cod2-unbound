@@ -8,7 +8,7 @@ trap '/bin/rm -r "$work"' EXIT HUP INT TERM
 sources="tests/cod2x/test_menu147.c src/PC/ui_mp/ui_shared_mp.c src/PC/ui/ui_shared_obj.c src/PC/ui/ui_utils.c
     src/PC/botlib/l_precomp.c src/PC/botlib/l_script.c src/PC/universal/dvar.c src/PC/universal/q_shared.c
     src/PC/universal/q_parse.c src/PC/universal/com_shared.c"
-flags="-std=gnu11 -g -w -DCOD2_X64=1 -DCOD2_CODX=1 -Isrc/headers -Isrc
+flags="-std=gnu11 -g -w -fwrapv -DCOD2_X64=1 -DCOD2_CODX=1 -Isrc/headers -Isrc
     -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
 clang $flags $sources -o "$work/off"
 "$work/off"

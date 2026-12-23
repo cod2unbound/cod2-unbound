@@ -1097,7 +1097,8 @@ static int Item_ListBox_Fits(float room, float element)
 }
 #define LISTBOX_FITS(room, element) Item_ListBox_Fits(room, element)
 #else
-#define LISTBOX_FITS(room, element) ((int)((room) / (element)))
+/* The arguments bring their own parentheses, so that the game's own words stand here. */
+#define LISTBOX_FITS(room, element) (int)(room / element)
 #endif
 
 int Item_ListBox_MaxScroll(itemDef_t *item)
@@ -2515,7 +2516,7 @@ void Menus_Open(displayContextDef_t *dc, menuDef_t *menu)
                 it = *(byte **)((char *)&((menuDef_t *)om)->items[j]);
             }
             if ((((itemDef_s*)(it))->type) == 8)
-                CIN_StopCinematic((int)(0u - (unsigned int)((itemDef_t *)it)->window.ownerDraw));
+                CIN_StopCinematic(-((itemDef_t *)it)->window.ownerDraw);
         }
     }
     Display_MouseMove(dc, NULL, ((displayContextDef_t *)d)->cursorx, (((displayContextDef_s*)(d))->cursory));
@@ -6441,7 +6442,7 @@ count_visible:;
                     item = *(byte **)((char *)&((menuDef_t *)openMenu)->items[j]);
                 }
                 if ((((itemDef_s*)(item))->type) == 8)
-                    CIN_StopCinematic((int)(0u - (unsigned int)((itemDef_t *)item)->window.ownerDraw));
+                    CIN_StopCinematic(-((itemDef_t *)item)->window.ownerDraw);
             }
         }
 #if !defined(COD2_X64)
