@@ -789,6 +789,9 @@ for test in render_scale_size render_scale_commands; do
     tests/browser/$test.c -sENVIRONMENT=node -o build/web/render-scale-check/$test.js
   node build/web/render-scale-check/$test.js
 done
+emcc -O2 -flto -fno-strict-aliasing -DCOD2_CODX=1 -Isrc -Isrc/headers -Isrc/web/seams \
+  tests/browser/render_scale_commands.c -sENVIRONMENT=node -o build/web/render-scale-check/codx.js
+node build/web/render-scale-check/codx.js
 ```
 
 Run the world sprite command with a pending HUD batch and with the camera

@@ -34,6 +34,20 @@ int webgl2_scene_is_open(void) { return open; }
 void webgl2_scene_begin(void) { assert(scaled && !open); open = 1; ++begun; }
 void webgl2_scene_end(void) { assert(open); open = 0; ++ended; }
 
+#if COD2X_FILM
+static int depths, films;
+void webgl2_scene_depth_to_canvas(void)
+{
+    assert(scaled && !open && !films);
+    ++depths;
+}
+void R_Cod2xFilm_Apply(const Cod2xFilmPass *pass)
+{
+    assert(!open && dxState.renderTargetWidth == 1920);
+    ++films;
+}
+#endif
+
 static void check_target(void)
 {
     const GfxRenderTarget *frame = &dx.renderTargets[R_RENDERTARGET_FRAME_BUFFER];
@@ -201,6 +215,19 @@ int main(void)
             assert(!open && ended == scaled);
             RB_SceneFrameEnd();
         }
+
+#if COD2X_FILM
+        /* CoD2x's film colors: on the canvas, with the scene's depth if the sky is treated apart. */
+        for (int apart = 0; apart <= 1; ++apart) {
+            GfxCmdCod2xFilm film = {.pass.settings = {.saturation = 0.5f, .skySaturation = apart ? 1 : 0.5f}};
+            depths = films = 0;
+            frame_begins();
+            select_target(R_RENDERTARGET_FRAME_BUFFER);
+            run(RB_Cod2xFilmCmd, &film.header, sizeof(film));
+            assert(films == 1 && depths == (scaled && apart) && ended == scaled);
+            RB_SceneFrameEnd();
+        }
+#endif
     }
     return 0;
 }
