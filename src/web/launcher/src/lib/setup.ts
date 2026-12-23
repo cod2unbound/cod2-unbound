@@ -8,6 +8,7 @@ import {pageEnv} from './env.ts';
 import {FolderFaultsError, requireArchives, type FolderFaults} from './game-archives.ts';
 import {bytes} from './game-data.ts';
 import {normalizeKey, validKey} from './key.ts';
+import {loadoutChoices, unnamed} from './loadouts.ts';
 
 export const stepNames = {
   welcome: 'Welcome', data: 'Game files', key: 'CD key', yours: 'Make it yours', crash: 'Crash reports', usage: 'Usage data', ready: 'Ready',
@@ -73,7 +74,7 @@ interface SetupEnvironment {
   GameLaunch: Pick<typeof GameLaunch, 'scope'>;
   HostedAssets: Pick<typeof HostedAssets, 'manifest'>;
   Cod2Fs: Pick<typeof Cod2Fs, 'getSavedHandle' | 'hasOpfs' | 'getCacheMeta' | 'enumerateInstall' |
-    'ingestHandle' | 'folderFiles' | 'cacheFolderFiles'>;
+    'ingestHandle' | 'folderFiles' | 'cacheFolderFiles' | 'opfsHomeDir'>;
   PlayerKeyStore?: typeof PlayerKeyStore;
   location: Pick<Location, 'hash'>;
   localStorage: Pick<Storage, 'getItem' | 'setItem'>;
@@ -99,7 +100,10 @@ interface SetupState {
   name: string;
   display: 'fullscreen' | 'window';
   summary: {
-    files: string; filesDone: boolean; key: boolean; name: string; config: string;
+    files: string; filesDone: boolean; key: boolean;
+    /** The name the next game starts with, or nothing. */
+    name: string;
+    config: string;
     kept: 'unknown' | 'kept' | 'not-kept';
     /** Whether crash reports are sent, or null when that was not asked. */
     reports: boolean | null;
@@ -257,12 +261,13 @@ export class Setup {
     if (this.configs && this.takesOwn()) {
       this.set({busy: true, problem: ''});
       const problem = await this.configs.apply().catch(() => 'Check your browser storage.');
-      this.set({busy: false});
       if (problem !== null) {
         this.dropConfig();
-        const summary = this.state.summary && {...this.state.summary, config: defaultsWords};
-        return this.set({own: null, summary, problem: `Your config wasn’t brought in. ${problem} You continue with the game’s defaults, or go back and choose it again.`});
+        this.set({own: null});
+        const summary = this.state.summary && {...this.state.summary, ...await this.player()};
+        return this.set({busy: false, summary, problem: `Your config wasn’t brought in. ${problem} You continue with the game’s defaults, or go back and choose it again.`});
       }
+      this.set({busy: false});
     }
     leave();
   }
@@ -538,6 +543,16 @@ export class Setup {
       this.forward();
     } catch (error) { this.set({problem: error instanceof Error ? error.message : String(error)}); }
   }
+  /* The name of the next game, and what it starts with. A name left out here can still be in the loadout. One read from
+     the player's own config never is: that name goes into the field above, where the player left it out. */
+  private async player() {
+    const own = this.takesOwn() ? this.state.own : null;
+    const loadout = own ? undefined : (await loadoutChoices(this.env).catch(() => [])).find(({inUse}) => inUse);
+    const {name} = this.settings.preferences;
+    if (!name && loadout?.player) return {name: loadout.player, config: `The name in your loadout “${loadout.name}”`};
+    const start = own ? `your own ${own.source}` : loadout ? `your loadout “${loadout.name}”` : 'the game’s defaults';
+    return {name, config: name ? `Your name, with ${start}` : `The game calls you ${unnamed}. You start with ${start}.`};
+  }
   async summary() {
     this.show(this.state.steps.indexOf('ready'));
     let kept: NonNullable<SetupState['summary']>['kept'] = 'unknown';
@@ -546,15 +561,13 @@ export class Setup {
       files: (this.state.ready || 'Choose a game folder when you launch.').replace(/\.$/, ''),
       filesDone: !!this.state.ready,
       key: !!this.state.keyStored,
-      name: this.settings.preferences.name || 'Game profile',
-      config: this.takesOwn() ? 'Your name, with your own ' + this.state.own?.source : defaultsWords,
+      ...await this.player(),
       kept,
       reports: this.state.steps.includes('crash') ? this.settings.page.crashReports === 'yes' : null,
     }});
   }
 }
 
-const defaultsWords = 'Your name, with the game’s defaults';
 const describe = (files: FolderFiles['files']) => bytes(files.reduce((sum, file) => sum + file.size, 0));
 
 /* The name a config would give the player: its last seta name line, without colour codes counted. */

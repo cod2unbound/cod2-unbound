@@ -213,6 +213,36 @@ test('changing configs follows the imported name until the player types a name',
   assert.equal(s().name, 'Pilot');
 });
 
+test('without a name the last step says what the next game calls the player', async () => {
+  const home = new PrivateFolder();
+  const put = async (id, name) => {
+    let folder = home;
+    for (const part of ['main', 'players', id]) folder = await folder.getDirectoryHandle(part, {create: true});
+    const file = await (await folder.getFileHandle('config_mp.cfg', {create: true})).createWritable();
+    await file.write(new Blob([`seta sensitivity "2"\nseta name "${name}"\n`]));
+    await file.close();
+  };
+  const {setup, s} = page({fs: {opfsHomeDir: async () => home}});
+  const last = async () => { await setup.summary(); return [s().summary.name, s().summary.config]; };
+  setup.open();
+  assert.deepEqual(await last(), ['', 'The game calls you Unknown Soldier. You start with the game’s defaults.']);
+  await put('Scrim', '^3Morrow');
+  assert.deepEqual(await last(), ['', 'The game calls you Unknown Soldier. You start with the game’s defaults.'], 'no loadout is in use');
+  const players = await (await home.getDirectoryHandle('main')).getDirectoryHandle('players');
+  const active = await (await players.getFileHandle('active.txt', {create: true})).createWritable();
+  await active.write(new Blob(['Scrim']));
+  await active.close();
+  assert.deepEqual(await last(), ['^3Morrow', 'The name in your loadout “Scrim”']);
+  await put('Scrim', 'Unknown Soldier');
+  assert.deepEqual(await last(), ['', 'The game calls you Unknown Soldier. You start with your loadout “Scrim”.']);
+  await setup.readConfig(configFile('seta sensitivity 2\nseta name "Sample"'));
+  setup.setName('');
+  assert.deepEqual(await last(), ['', 'The game calls you Unknown Soldier. You start with your own config_mp.cfg.'], 'the config’s name was left out');
+  setup.setName('Pilot');
+  setup.saveYours();
+  assert.deepEqual(await last(), ['Pilot', 'Your name, with your own config_mp.cfg']);
+});
+
 test('leaving setup early writes no loadout, and a loadout that can’t be written is said before setup closes', async () => {
   const {setup, s, files} = page();
   setup.open();
@@ -231,7 +261,7 @@ test('leaving setup early writes no loadout, and a loadout that can’t be writt
   await setup.next();
   assert(s().open);
   assert.match(s().problem, /wasn’t brought in\. Configs are read-only while/);
-  assert.equal(s().summary.config, 'Your name, with the game’s defaults');
+  assert.equal(s().summary.config, 'The game calls you Unknown Soldier. You start with the game’s defaults.');
   await setup.next();
   assert(!s().open);
   assert.deepEqual(loadouts(files), []);
@@ -326,7 +356,7 @@ test('Find a Server on the last step closes setup on Servers; Skip for Now on th
   setup.skip();
   await new Promise(done => setTimeout(done));
   assert.equal(s().step, 4);
-  assert.equal(s().summary.name, 'Game profile');
+  assert.deepEqual([s().summary.name, s().summary.config], ['', 'The game calls you Unknown Soldier. You start with the game’s defaults.']);
   assert.match(s().summary.files, /when you launch/);
   setup.skip();
   assert(!s().open);
