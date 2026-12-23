@@ -28,15 +28,16 @@ function browser({plain = new Map(), kept = new Map()} = {}) {
   const site = {answer: () => new Response(null, {status: 204, headers: {'X-CoD2-Matches': '1'}}), asked: []};
   const fetch = async (url, options) => { site.asked.push([String(url), options.method ?? 'GET']); return site.answer(String(url), options); };
   const sessionStorage = {getItem: name => session.get(name) ?? null, removeItem: name => session.delete(name)};
+  const later = [];
   const tab = (options = {}) => {
     const notices = [], location = {hash: '#hosting', href: 'https://game.example/index.html#hosting'};
     const hosting = new Hosting({
-      env: {GameLaunch: {scope: 'cod2:/:'}, HostedPasswords, ServerPasswords, localStorage, sessionStorage, location, fetch, ...storage.tab()},
+      env: {GameLaunch: {scope: 'cod2:/:'}, HostedPasswords, ServerPasswords, localStorage, sessionStorage, location, fetch, setTimeout: task => { later.push(task); }, ...storage.tab()},
       notify: message => notices.push(message), ...options,
     });
     return {hosting, notices, location};
   };
-  return {plain, kept, calls, broken, held, storage, handed, session, site, tab, started: () => JSON.parse(handed.get('start')).config, list: () => JSON.parse(plain.get(key) ?? '[]')};
+  return {plain, kept, calls, broken, held, later, storage, handed, session, site, tab, started: () => JSON.parse(handed.get('start')).config, list: () => JSON.parse(plain.get(key) ?? '[]')};
 }
 /* A saved server, with its passwords kept. */
 async function saved(where, patch = {}, options) {
@@ -258,6 +259,30 @@ test('a server in another tab is seen, and its end too', async () => {
   where.storage.held.clear();
   await hosting.followRuns();
   assert.equal(hosting.phase(id).at, 'stopped');
+});
+
+test('the game page that was just left does not read as another tab', async () => {
+  const where = browser(), {id} = await saved(where), lock = 'cod2-hosting:' + id;
+  where.storage.held.add(lock);
+  const back = where.tab().hosting;
+  back.navigate();
+  await settle();
+  assert.equal(back.phase(id).at, 'stopped');
+  where.storage.held.delete(lock);
+  where.later.shift()();
+  await settle();
+  assert.deepEqual([back.phase(id).at, where.later.length], ['stopped', 0]);
+  // A server that really runs in another tab holds on to it.
+  where.storage.held.add(lock);
+  const other = where.tab().hosting;
+  other.navigate();
+  await settle();
+  for (let left = 8; left; left--) {
+    assert.equal(other.phase(id).at, 'stopped');
+    where.later.shift()();
+    await settle();
+  }
+  assert.deepEqual([other.phase(id).at, where.later.length], ['elsewhere', 0]);
 });
 
 test('how the last server ended is told once', async () => {

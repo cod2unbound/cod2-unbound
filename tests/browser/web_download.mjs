@@ -409,7 +409,7 @@ test('a direct join shows the game once its download screen is ready', () => {
       assert.equal(focused,true);
       refreshes++;
     },
-    overlay, canvas:{focus() { focused = true; }}, Module:{}, failed:false, gameLaunch:{},
+    overlay, canvas:{focus() { focused = true; }}, Module:{}, failed:false, gameLaunch:{}, joinedServer:null,
     transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {}, setMsg() {},
   });
   for (const phase of [3,4,5]) client.clientState(phase,null,false);
@@ -445,7 +445,7 @@ test('download failures remain visible after joining from inside the game', asyn
     };
     Module`, {
     document:{getElementById:id=>id==='downloadError' ? notice : null},
-    overlay, fileLine:{}, canvas:{focus() {}}, failed:false, gameLaunch:null,
+    overlay, fileLine:{}, canvas:{focus() {}}, failed:false, gameLaunch:null, joinedServer:null,
     transport:{workerRoute:{}}, voiceInput:{reset() {}}, enableBackgroundHost() {},
     setMsg:text=>messages.push(text), showBar() {}, setProgress() {},
     setTimeout(fn, ms) { timers.set(fn, ms); return fn; }, clearTimeout(fn) { timers.delete(fn); },

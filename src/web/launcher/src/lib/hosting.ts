@@ -3,7 +3,7 @@
  * can edit different servers. Nothing is contacted before a server starts, but for zPAM's list of releases once a
  * server has its rules. */
 import type {GameEdition} from '../core/game-settings.ts';
-import {activeMod, hostedFileId, missingModMessage, serverGameTypes} from '../core/hosted-content.ts';
+import {activeMod, customMaps, hostedFileId, hostedMapName, missingModMessage, serverGameTypes} from '../core/hosted-content.ts';
 import type {HostedContent, HostedFile} from '../core/hosted-content.ts';
 import {gameTypes, matchModes, newHostedServer, randomPassword} from '../core/hosted-server.ts';
 import type {HostedServer} from '../core/hosted-server.ts';
@@ -54,6 +54,8 @@ export interface HostedStart {
   listed: boolean;
   /** Every file by its path in a game folder, with its name in this browser's storage. */
   files: StoredFiles;
+  /** What its own maps and its game type are called, by their lower-case keys. */
+  names: Record<string, string>;
   /** Words that the server's log must never show. */
   secrets: string[];
 }
@@ -119,6 +121,7 @@ interface Environment {
   location: Pick<Location, 'hash' | 'href'>;
   navigator: {locks?: Pick<LockManager, 'query'>};
   fetch: typeof fetch;
+  setTimeout: (task: () => void, delay: number) => unknown;
 }
 interface Options {
   env?: Environment;
@@ -256,7 +259,7 @@ export class Hosting {
     this.readEnding();
     void this.readPasswords();
     void this.readFiles();
-    void this.followRuns();
+    void this.followRuns(8);
   }
   /* Another tab changed the list, or a server started or ended there. The page can also be back from the browser's
      history, where a start had left it. */
@@ -283,18 +286,22 @@ export class Hosting {
   }
   private setPhase(id: string, phase: HostPhase) { this.show({phases: {...this.state.phases, [id]: phase}}); }
 
-  /** Which servers run in another tab. */
-  async followRuns() {
+  /** Which servers run in another tab. The game page that this one follows can still hold its lock for a moment, so a
+      page that opens asks again before it says so. */
+  async followRuns(again = 0) {
     const locks = await this.env.navigator.locks?.query().catch(() => null);
     if (!locks) return;
     const held = new Set(locks.held?.map(({name}) => name));
     const phases = {...this.state.phases};
+    let wait = false;
     for (const {id} of this.saved) {
       if (['starting', 'running'].includes(this.phase(id).at)) continue;
-      if (held.has(runLock + id)) phases[id] = {at: 'elsewhere'};
+      if (held.has(runLock + id) && again && this.phase(id).at !== 'elsewhere') wait = true;
+      else if (held.has(runLock + id)) phases[id] = {at: 'elsewhere'};
       else if (this.phase(id).at === 'elsewhere') phases[id] = stopped;
     }
     this.show({phases});
+    if (wait) this.env.setTimeout(() => void this.followRuns(again - 1), 500);
   }
   /* The game page's note about a server that ended without being stopped. It is told once. */
   private readEnding() {
@@ -668,6 +675,10 @@ export class Hosting {
       // This page alone controls the server, so nobody needs its admin password.
       config: serverConfig({...server, adminPassword: ''}, {template: zpam?.template ?? null, content}),
       files: Object.fromEntries([...Object.entries(zpam?.stored ?? {}).filter(([path]) => !names.has(path.toLowerCase())), ...own]),
+      names: Object.fromEntries([
+        ...customMaps(server, content).map(({map}) => [map.toLowerCase(), hostedMapName(content, map)]),
+        ...serverGameTypes(server, content).map(({id, title}) => [id.toLowerCase(), title]),
+      ]),
       secrets: [server.joinPassword].filter(Boolean),
     };
   }

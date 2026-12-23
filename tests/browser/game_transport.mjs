@@ -436,6 +436,7 @@ function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
   const complete = shell.slice(shell.indexOf('connectionEventComplete:'), shell.indexOf('      renderFrame: frameMeter()'));
   const client = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const Module = runInNewContext(handlers + `
+    gameHost = openMatch;
     const Module = {
       _cod2_web_connection_event(n) { requests.push(n); },
       _cod2_web_stop_host(id) { stopped.push(id); },
@@ -448,7 +449,7 @@ function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
     document:{hidden, getElementById(id) { assert.equal(id,'hostError'); return notice; }},
     location:new URL('http://127.0.0.1/'), URL, hostedHostRelay:'ws://127.0.0.1/host', crypto:{randomUUID},
     Worker:class { postMessage() {} terminate() {} },
-    transport, WebSocket:{OPEN:1}, requests, frames, stopped, failed:false,
+    transport, WebSocket:{OPEN:1}, requests, frames, stopped, failed:false, openMatch:undefined,
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}, gameLaunch:null,
     setTimeout:schedule, clearTimeout, ...overrides
   });
@@ -614,6 +615,39 @@ test('a lost hosting relay leaves local play active and cannot close the next ma
   assert.deepEqual(requests, []);
   await Module.localServerState(false);
   assert.deepEqual(stopped, [first, second]);
+});
+
+test('a page that is left takes its match from the relay at once, before the browser can keep it', async () => {
+  let closed = 0;
+  const {events, Module, requests} = lifecycle(false, setTimeout, {hostedHostRelay:null, openMatch:{serverRunning() {}, leave() { ++closed; }}});
+  await Module.localServerState(true);
+  Module.clientState(8);
+  events.pagehide({persisted:true});
+  assert.deepEqual([closed, requests], [1, []]);
+});
+
+test('a player learns why a match ended, also when the game heard of the end first', async () => {
+  const cards = [], link = 'https://game.example/index.html#join=198.51.100.1:28961';
+  let now = 0;
+  const join = async () => {
+    const page = lifecycle(false, setTimeout, {gameLaunch:{home:'https://game.example/index.html#home'}, GameLaunch:{remember() {}},
+      performance:{now:() => now}, cod2HostPanel:{prepare() {}, show() {}, serverEnded:(...card) => cards.push(card)}});
+    const opened = page.transport.ensureRoute();
+    page.transport.socket.open();
+    await opened;
+    page.Module.clientState(8, '198.51.100.1:28961');
+    return page;
+  };
+  for (const [first, later, code, expected] of [[false, 0, 4000, [['stopped', link]]], [true, 300, 4001, [['match', link]]], [true, 300, 4002, [['host', link]]],
+    // A connection of this player that ends in the menu, and a match that ends long after it was left.
+    [true, 300, 1006, []], [true, 6000, 4001, []]]) {
+    const {transport, Module} = await join();
+    if (first) Module.clientState(0);
+    now += later;
+    transport.socket.onclose({code});
+    await Promise.resolve();
+    assert.deepEqual(cards.splice(0), expected, String(code));
+  }
 });
 
 test('a cached page arms the relay deadline once and keeps the host through the disconnect frame', () => {

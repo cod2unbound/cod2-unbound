@@ -762,7 +762,7 @@
       if (!hosted) throw Error('The server could not be read. Start it again in Servers › Hosting.');
       if (!await hosted.claim()) throw Error('“' + hosted.server.name + '” already runs in another tab of this browser.');
       hosted.mount(FS);
-      GAME_ARGS.push(...hosted.args);
+      hosted.into(GAME_ARGS);
       globalThis.cod2HostedServer = hosted;
     }
 
@@ -1019,6 +1019,7 @@
         edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
         // export-end
         link:serverLink, notice:reloaded ? 'reloaded' : '', start:savedServer ? {listed:!!savedServer.server.listed} : null,
+        names:savedServer?.server.names,
         changed({phase}) {
           if (!leavingPage) {
             try { phase === 'open' ? sessionStorage.setItem(note, '1') : sessionStorage.removeItem(note); }
@@ -1111,6 +1112,9 @@
     let connectionState = 0;
     // The server this player is on, until the game joins another or leaves.
     let joinedServer;
+    // The one that just ended for this player. The game often hears of the end
+    // before the relay says why.
+    let endedServer;
     let backgroundClock;
     function stopBackgroundClock() {
       backgroundClock?.terminate();
@@ -1166,14 +1170,15 @@
       // cache. Give the local relay its own deadline for this match only.
       if (event?.persisted) transport.workerHost?.leave();
       voiceInput.reset();
-      globalThis.cod2HostedServer?.save();
+      globalThis.cod2HostedServer?.leave();
       stopBackgroundClock();
       transport.suspended = true;
-      if (disconnectPending) return;
-      if (!failed && connectionState >= 3 && transport.connected)
+      if (disconnectPending) { /* Its last packets are on their way. */ }
+      else if (!failed && connectionState >= 3 && transport.connected)
         requestDisconnect(true);
       else
         transport.close();
+      gameHost?.leave();
     });
     transport.onDisconnect = () => {
       voiceInput.reset();
@@ -1183,7 +1188,10 @@
       if (!failed && !transport.suspended && connectionState >= 3 && !localServerRunning) {
         requestDisconnect(false);
         if (joinedServer) globalThis.cod2HostPanel?.serverEnded(transport.ending, serverLink(joinedServer));
-      }
+      } else if (!failed && !transport.suspended && !localServerRunning && connectionState < 3 && endedServer &&
+                 transport.ending !== 'offline' && performance.now() - endedServer.time < 5000)
+        globalThis.cod2HostPanel?.serverEnded(transport.ending, serverLink(endedServer.address));
+      endedServer = null;
     };
 
     let gameWantsMouse = false;
@@ -1615,6 +1623,8 @@
         voiceInput.reset();
         failed = true;
         stopBackgroundClock();
+        // Quit from the menu ends the server without another frame.
+        globalThis.cod2HostedServer?.running(false);
         ++hostGeneration;
         globalThis.cod2HostPanel?.remove();
         document.getElementById('hostError').hidden = true;
@@ -1701,7 +1711,11 @@
         if (state === 8 && address && gameLaunch) {
           joinedServer = address;
           globalThis.cod2HostPanel?.prepare();
-        } else if (state < 5) joinedServer = null;
+          endedServer = null;
+        } else if (state < 5) {
+          if (joinedServer) endedServer = {address:joinedServer, time:performance.now()};
+          joinedServer = null;
+        }
         if (state !== 8) voiceInput.reset();
         enableBackgroundHost();
         globalThis.cod2HostPanel?.show();

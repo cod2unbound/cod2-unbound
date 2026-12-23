@@ -9,8 +9,9 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   static editions = ['stock'];
   static poll = 3000;
 
-  // `start` opens the first server by itself: the player asked for that in the launcher.
-  constructor({transport, command, kickPlayer, link, changed, edition = 'stock', notice = '', start = null}) {
+  // `start` opens the first server by itself: the player asked for that in the launcher. `names` are those that its
+  // own maps and mod give, by their keys.
+  constructor({transport, command, kickPlayer, link, changed, edition = 'stock', notice = '', start = null, names = {}}) {
     this.transport = transport;
     this.command = command;
     this.kickPlayer = kickPlayer;
@@ -19,7 +20,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     this.edition = edition;
     this.start = start;
     this.run = 0;
-    this.state = {...this.empty(), phase:'none', listing:false, available:false, notice};
+    this.state = {...this.empty(), phase:'none', listing:false, available:false, notice, names};
   }
 
   set(patch) {
@@ -31,9 +32,10 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   async serverRunning(running) {
     if (!running) {
       ++this.run;
+      this.clearing = false;
       clearTimeout(this.timer);
       const open = this.state.phase === 'open' || this.state.phase === 'opening';
-      this.set({...this.empty(), phase:'none'});
+      this.set({...this.empty(), phase:'none', notice:this.state.notice === 'away' ? 'away' : ''});
       // Players in other browsers are told that the match is over.
       if (open) this.transport.close(4001);
       return;
@@ -105,6 +107,25 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     clearTimeout(this.timer);
     this.transport.close(1000);
     this.set({...this.empty(), phase:'closed', locked:this.state.locked, notice:'stopped'});
+    this.clear();
+  }
+
+  // The page is going away. A browser can keep it, stopped, with its connection
+  // open: the players would wait in a match that stands still. When such a page
+  // comes back, its game ends the match.
+  leave() {
+    if (this.state.phase !== 'open' && this.state.phase !== 'opening') return;
+    ++this.run;
+    clearTimeout(this.timer);
+    this.transport.close();
+    this.set({...this.empty(), phase:'none', notice:'away'});
+  }
+
+  // Nobody can reach the server any more. Those who were on it would keep their
+  // places until the game's own timeout, so its next report frees them.
+  clear() {
+    this.clearing = true;
+    this.command('');
   }
 
   // The connection to the relay ended by itself. The game goes on.
@@ -114,6 +135,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     clearTimeout(this.timer);
     this.transport.close();
     this.set({...this.empty(), phase:'closed', locked:this.state.locked, notice:'lost'});
+    this.clear();
   }
 
   async refresh(run) {
@@ -129,7 +151,12 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 
   // The game's report: whether there is a rotation, and who is in which place.
   reported(rotation, roster) {
-    if (this.state.phase === 'open') this.set({rotation, players:CoD2GameHost.parseRoster(roster)});
+    const players = CoD2GameHost.parseRoster(roster);
+    if (this.clearing) {
+      this.clearing = false;
+      for (const {id, host} of players) if (!host) this.command('clientkick ' + id);
+    }
+    if (this.state.phase === 'open') this.set({rotation, players});
   }
 
   // The player has read the last notice.
@@ -181,8 +208,8 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 /* A server that the player saved in the launcher and started here: its files and its settings for the game, its log,
  * and a word for the launcher when it ends without being stopped. */
 globalThis.CoD2HostedServer ??= class CoD2HostedServer {
-  // The game reads it as its third place for files (fs_cdpath), apart from its own folder and the player's. A site
-  // that brings its own game files has them in /hosted.
+  // The game's own files stand behind it, as they do for a server of the desktop, so that a server's archive can
+  // replace one of the game's. A site that brings its own game files has them in /hosted.
   static folder = '/server';
   static config = 'unbound_server.cfg';
   static lines = 2000;
@@ -194,7 +221,8 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     try { server = JSON.parse(text); } catch { return null; }
     const folder = name => /^[A-Za-z0-9_-]{1,32}$/.test(name);
     const good = server && /^[\w-]{1,64}$/.test(server.id) && typeof server.name === 'string' && typeof server.config === 'string' &&
-      (server.mod === '' || folder(server.mod)) && Array.isArray(server.secrets) && server.files &&
+      (server.mod === '' || folder(server.mod)) && Array.isArray(server.secrets) && server.names && server.files &&
+      Object.values(server.names).every(name => typeof name === 'string') &&
       Object.entries(server.files).every(([path, stored]) => {
         const [top, ...rest] = path.split('/');
         return folder(top) && rest.length && rest.every(part => part && part !== '.' && part !== '..') && /^[0-9a-f-]{36}$/.test(stored);
@@ -241,9 +269,11 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
       return code < 256 ? code : 63;
     }));
   }
-  get args() {
-    const {folder, config} = CoD2HostedServer;
-    return ['+set', 'fs_cdpath', folder, ...(this.server.mod ? ['+set', 'fs_game', this.server.mod] : []), '+exec', config];
+  // `args` name the game's folder. It moves to the last place (fs_cdpath), and the server's takes its own.
+  into(args) {
+    const {folder, config} = CoD2HostedServer, base = args.indexOf('fs_basepath') + 1;
+    args.push('+set', 'fs_cdpath', args[base], ...(this.server.mod ? ['+set', 'fs_game', this.server.mod] : []), '+exec', config);
+    args[base] = folder;
   }
 
   note(value) {
@@ -267,6 +297,11 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
       // Taken back when the server is stopped. A reload can't do that.
       this.note({});
     } else this.end();
+  }
+  // The page is going away, and a browser can keep it with its lock.
+  leave() {
+    this.save();
+    this.release?.();
   }
   failed() {
     if (this.over || !this.claimed) return;
@@ -315,10 +350,10 @@ globalThis.CoD2HostPanel ??= class CoD2HostPanel {
   show() {
     if (this.gone) return;
     const {state} = this.control;
-    const reloaded = state.phase === 'none' && state.notice === 'reloaded';
+    const over = state.phase === 'none' && !!state.notice;
     if (state.phase === 'none' && !this.ended) this.wide = false;
     // An open sheet stays until the player closes it.
-    const visible = !!this.ended || (state.phase !== 'none' && (this.free() || this.wide || state.startFailed)) || (reloaded && this.menu());
+    const visible = !!this.ended || (state.phase !== 'none' && (this.free() || this.wide || state.startFailed)) || (over && this.menu());
     if (visible && !this.frame) this.load();
     if (!this.frame) return;
     this.frame.hidden = !visible;

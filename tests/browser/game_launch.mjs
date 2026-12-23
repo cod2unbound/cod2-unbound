@@ -186,7 +186,7 @@ test('Join shows the connection stage on the starting card until play begins', (
   const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const details = [], messages = [];
   const card = {active:true, send(patch) { details.push(patch.detail); }, close() { this.active = false; }};
-  const client = runInNewContext('({' + state + '})', {Module:{}, gameLaunch:null, failed:false,
+  const client = runInNewContext('({' + state + '})', {Module:{}, gameLaunch:null, joinedServer:null, failed:false,
     cod2StartCard:card, setMsg:text => messages.push(text), enableBackgroundHost() {}, transport:{workerRoute:{}},
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
   // The server can request authorization without advancing past CA_CONNECTING.
@@ -207,7 +207,7 @@ test('only active matches contribute to a bounded, per-edition recent list', () 
   const {page} = tab();
   const GameLaunch = page();
   const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
-  const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch:{}, failed:false,
+  const client = runInNewContext('({' + state + '})', {GameLaunch, Module:{}, gameLaunch:{}, joinedServer:null, failed:false,
     enableBackgroundHost() {}, transport:{}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
   client.clientState(3, '192.0.2.1:1234');
   client.clientState(8, null);
