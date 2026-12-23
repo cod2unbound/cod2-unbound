@@ -90,12 +90,14 @@ export function HostingForm({ hosting, server, onDelete, onFiles }: { hosting: H
   const opening = !running && phase.at === "starting"
   const blocker = hosting.blocker(server)
   const other = hosting.running()
+  const room = hosting.room(server)
   const update = (patch: Partial<Omit<HostedServer, "id">>) => hosting.update(server.id, patch)
   const hint = running
     ? "Changes apply the next time it starts."
     : {
         edition: "This server can’t start in a browser yet.",
         password: "", lost: "It needs its password first.", mod: "The mod is missing.", second: "", elsewhere: "",
+        room: "It has too many custom files.",
         zpam: hosting.zpam(server).at === "getting" ? "Start is ready when zPAM is." : "Competitive rules need zPAM first.",
         none: hostStart.hint,
       }[blocker ?? "none"]
@@ -142,6 +144,14 @@ export function HostingForm({ hosting, server, onDelete, onFiles }: { hosting: H
           <Told
             title={`“${other.name}” is running in this tab.`}
             text="A tab runs one server at a time. Stop that one first, or open CoD2 Unbound in another tab and start this one there."
+          />
+        </Banner>
+      )}
+      {blocker === "room" && (
+        <Banner tone="tip" role="status" icon={<TriangleAlertIcon aria-hidden />} className="items-center">
+          <Told
+            title="This server has too many custom files for the original 1.3."
+            text={`The original game can tell players about ${room.fit} of its ${room.files} files, so nobody could join. Remove ${room.files - room.fit} in Custom files.`}
           />
         </Banner>
       )}

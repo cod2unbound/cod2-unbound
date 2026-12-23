@@ -65,12 +65,12 @@ test('added maps and a mod are copied, survive a visit, and the first mod is cho
   assert.deepEqual(shown(hosting, id), all);
   assert.equal(kept(where), 5);
   assert.equal(list()[0].mod, 'northwind');
-  assert.equal(hosting.blocker(hosting.current()), null);
+  assert.notEqual(hosting.blocker(hosting.current()), 'mod');
   const later = tab().hosting;
   assert.equal(later.state.reading, true);
   await until(() => !later.state.reading);
   assert.deepEqual(shown(later, id), all);
-  assert.equal(later.blocker(later.current()), null);
+  assert.notEqual(later.blocker(later.current()), 'mod');
 });
 
 test('a folder field gives the same as a folder picker', async () => {

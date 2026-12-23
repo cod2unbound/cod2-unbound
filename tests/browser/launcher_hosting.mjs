@@ -315,7 +315,7 @@ test('what keeps a server from starting', async () => {
   assert.equal(why({joinPassword: 'two words'}), 'password');
   assert.equal(why({joinPassword: '', adminPassword: 'say "hi"'}), 'password');
   assert.equal(why({adminPassword: 'fine', mod: 'northwind'}), 'mod');
-  hosting.state.contents[id] = [{kind: 'mod', name: 'Northwind', maps: [], gameTypes: []}];
+  hosting.state.contents[id] = [{kind: 'mod', name: 'Northwind', maps: [], archives: [], gameTypes: []}];
   assert.equal(why({}), null);
   assert.equal(why({rules: 'zpam'}), 'zpam');
   hosting.state.zpam = {3: {at: 'ready', version: '3.36'}};
@@ -327,6 +327,39 @@ test('what keeps a server from starting', async () => {
   assert.equal(hosting.blocker(hosting.current()), 'second');
   hosting.state.phases[id] = {at: 'elsewhere'};
   assert.equal(hosting.blocker(hosting.state.servers[0]), 'elsewhere');
+});
+
+test('the original game has room for a few custom archives, and one too many is refused before the match opens', async () => {
+  const {archiveRoom, browserRate} = await import(new URL('src/web/launcher/src/lib/hosting-list.ts', root));
+  const {downloadAddressDetail, runningLine} = await import(new URL('src/web/launcher/src/core/hosted-content.ts', root));
+  const where = browser(), {hosting, id} = await saved(where);
+  const map = (name, archiveBytes = 5e6) => ({kind: 'map', name, archives: [name], maps: [], gameTypes: [], names: new Map(), bytes: archiveBytes, archiveBytes});
+  const mod = (...archives) => ({kind: 'mod', name: 'proofmod', archives, maps: [], gameTypes: [], names: new Map(), title: '', bytes: 8e3, archiveBytes: 8e3});
+  const maps = ['mp_first.iwd', 'mp_second.iwd', 'mp_third.iwd'].map(name => map(name));
+  const server = () => hosting.state.servers[0], why = content => { hosting.state.contents[id] = content; return hosting.blocker(server()); };
+  assert.equal(why([]), null);
+  assert.equal(why(maps.slice(1)), null);
+  assert.equal(why(maps), 'room');
+  assert.deepEqual(archiveRoom(server(), maps), {files: 3, fit: 2});
+  await hosting.start();
+  assert.equal(hosting.phase(id).at, 'stopped');
+  // This map and this mod together were played in the first real match.
+  hosting.update(id, {mod: 'proofmod'});
+  const played = [map('mp_rigmap.iwd'), mod('z_proof.iwd')];
+  assert.equal(why(played), null);
+  // A mod the server doesn't start with takes no room, and a longer name takes more.
+  hosting.update(id, {mod: ''});
+  assert.equal(why([...maps.slice(1), mod('a.iwd', 'b.iwd', 'c.iwd')]), null);
+  assert.deepEqual(archiveRoom(server(), [map('mp_' + 'x'.repeat(40) + '.iwd'), maps[0]]), {files: 2, fit: 1});
+  // zPAM's own two archives come first, but a copy of the host's takes the place of one.
+  hosting.update(id, {rules: 'zpam'});
+  const zpam = ['zpam336.iwd', 'zpam_maps_v5.iwd'];
+  assert.deepEqual(archiveRoom(server(), [], zpam), {files: 0, fit: 0});
+  assert.deepEqual(archiveRoom(server(), maps.slice(0, 1), zpam), {files: 1, fit: 0});
+  assert.deepEqual(archiveRoom(server(), [map('ZPAM_maps_v5.iwd')], zpam), {files: 1, fit: 1});
+  hosting.update(id, {rules: 'public'});
+  assert.match(downloadAddressDetail(server(), [map('a.iwd', 30e6)], browserRate), /each player waits at least 30 minutes: a game server sends no more than 18 KB a second\./);
+  assert.match(runningLine(server(), [map('a.iwd', 30e6)], browserRate), /from this server, at least 30 minutes each\.$/);
 });
 
 test('the rotation keeps its order, holds a map once and is never empty', async () => {

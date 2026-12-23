@@ -16,6 +16,7 @@ import { checkDownloadAddress, contentSummary, downloadAddressDetail, downloadsL
 import type { HostedServer } from "@/core/hosted-server"
 import type { Hosting } from "@/lib/hosting"
 import { folderFieldSource, folderSource, mapSources, type HostingSource } from "@/lib/hosting-files"
+import { browserRate } from "@/lib/hosting-list"
 import { saveFile } from "@/lib/save-file"
 import { useStore } from "@/lib/use-store"
 
@@ -152,7 +153,7 @@ export function PlayerDownloads({ hosting, server, update }: SettingsProps) {
   return (
     <Section heading="h2" title="Player downloads">
       <Group>
-        <WideRow title="Let players download these files" detail={downloadsLine(server, content)}>
+        <WideRow title="Let players download these files" detail={downloadsLine(server, content, browserRate)}>
           <Switch className={switchLook} aria-label="Let players download these files" checked={server.allowDownload} onCheckedChange={allowDownload => update({ allowDownload })} />
         </WideRow>
         {server.rules !== "zpam" && (
@@ -174,7 +175,7 @@ export function PlayerDownloads({ hosting, server, update }: SettingsProps) {
                   autoComplete="off"
                   spellCheck={false}
                 />
-                {problem ? <Problem>{problem}</Problem> : downloadAddressDetail(server, content)}
+                {problem ? <Problem>{problem}</Problem> : downloadAddressDetail(server, content, browserRate)}
               </span>
             }
           >
