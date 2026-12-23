@@ -28,7 +28,7 @@ import { Switch } from "@/components/ui/switch"
 import { capsuleInput, checkLook, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, sheetTop, switchLook } from "@/components/controls"
 import { defaultPort, joinLink, passwordLength, passwordProblem } from "@/core/server-address"
 import type { JoinChoices } from "@/lib/join-choice"
-import { colourRuns, dayOf, isFull, mapName, mapPlace, modeName, plainName, scene, serverLabel, shortMode, version } from "@/lib/names"
+import { colourRuns, dayOf, isFull, mapName, modeName, plainName, scene, serverLabel, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
 import { serverProblem, type ServerBrowser } from "@/lib/servers"
 import type { LauncherSettings } from "@/lib/settings"
@@ -426,7 +426,7 @@ function ServerRow({
               </>
             ) : (
               <>
-                <span className="truncate">{mapPlace(server.map)} · {shortMode(server.mode)}</span>
+                <span className="truncate">{mapName(server.map)} · {shortMode(server.mode)}</span>
                 {server.extended === null && !server.pending ? (
                   <Badge>Version unknown</Badge>
                 ) : (
@@ -520,7 +520,7 @@ function Details({
             <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-black/50" />
           </div>
           <div className="flex flex-col gap-1.5 px-1.5 short-window:gap-0.5">
-            {details.map && <span className="eyebrow text-xs tracking-notice short-window:truncate" title={details.map}>{details.map.replace(/, [^·]+·/, " ·")}</span>}
+            {details.map && <span className="eyebrow text-xs tracking-notice short-window:truncate" title={details.map}>{details.map}</span>}
             <span className="line-clamp-2 text-section leading-panel font-bold wrap-anywhere text-heading" title={colourRuns(details.hostname).map(run => run.text).join("")}>
               <GameName runs={colourRuns(details.hostname)} />
             </span>

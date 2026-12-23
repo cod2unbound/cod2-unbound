@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import type { Launcher } from "@/app-state"
 import { useConfirm } from "@/components/confirm"
 import { Group, Row, Section, Status } from "@/components/parts"
+import { Cod2xFilesRow } from "@/components/settings-cod2x"
 import { Sheet, SheetButton } from "@/components/sheet"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -202,6 +203,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               <Badge>Original 1.3</Badge>
             </Row>
           )}
+          {(paired || launcher.extended) && <Cod2xFilesRow launcher={launcher} />}
         </Group>
         {problem && <p role="alert" className="t-help px-1.5 pbs-2 text-negative">{problem}</p>}
       </Section>

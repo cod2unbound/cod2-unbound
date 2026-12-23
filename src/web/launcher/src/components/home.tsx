@@ -267,7 +267,8 @@ function SavedRow({ launcher, row, blocked }: { launcher: Launcher; row: SavedSe
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.75">
         <span className={cn("truncate text-sm font-semibold", !row.name && "font-mono")}>{name}</span>
-        <span className="truncate text-xs text-muted-foreground">{row.meta}</span>
+        <span className="truncate text-xs text-muted-foreground max-lg:hidden">{row.meta}</span>
+        <span className="truncate text-xs text-muted-foreground lg:hidden">{row.brief}</span>
       </span>
       {row.when && <span className="t-help font-mono whitespace-nowrap uppercase max-lg:hidden">{row.when}</span>}
       <Button aria-label={`Join ${name}`} disabled={blocked} onClick={() => launcher.join(row.address)}>

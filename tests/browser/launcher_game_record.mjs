@@ -164,7 +164,7 @@ test('a problem report holds the logs, configs and hosted servers of this browse
     HostedAssets: {manifest: async () => null}, HostedPasswords: class { async load() { return {join: 'let me in', admin: 'adminword'}; } },
     Cod2Fs: {
       opfsHomeDir: async () => home, hasOpfs: () => true, getCacheMeta: async () => ({files: [{path: 'main/iw_00.iwd'}]}), readCached: async () => new Blob(['12345']),
-      hosted: {log: async () => 'said adminword aloud\nserver line\n'},
+      cod2xFiles: {read: async () => new Blob(['menus'])}, hosted: {log: async () => 'said adminword aloud\nserver line\n'},
     },
   });
   assert.deepEqual(input.archives.slice(0, 2), [{name: 'main/iw_00.iwd', bytes: 5}, {name: 'main/iw_01.iwd', bytes: null}]);
@@ -180,6 +180,7 @@ test('a problem report holds the logs, configs and hosted servers of this browse
     assert.match(all, /Reason: unreachable/);
     assert.match(all, /com_maxfps 125/);
     assert.match(all, /CD key stored: yes/);
+    assert.match(all, /CoD2x menus and icons installed: yes/);
     assert.doesNotMatch(all, /Vargr|Morrow|adminword|let me in|old\.cfg/);
   } finally { rmSync(dirname(file), {recursive: true}); }
 });

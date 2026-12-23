@@ -80,7 +80,7 @@ export function JumpPalette({ launcher, onClose, onGo }: { launcher: Launcher; o
                         <Icon aria-hidden className="size-4.25 shrink-0 text-chip-icon" />
                         <span className="truncate font-semibold">{item.title}</span>
                         <span className="truncate text-control text-muted-foreground">{item.detail}</span>
-                        <span className={cn("ms-auto shrink-0 text-xs text-tertiary", item.target.kind === "server" && "invisible group-data-highlighted/jump:visible")}>{item.key}</span>
+                        <span className={cn("ms-auto shrink-0 text-xs text-muted-foreground", item.target.kind === "server" && "invisible group-data-highlighted/jump:visible")}>{item.key}</span>
                       </Autocomplete.Item>
                     )
                   }}
@@ -89,7 +89,7 @@ export function JumpPalette({ launcher, onClose, onGo }: { launcher: Launcher; o
             )}
           </Autocomplete.List>
         </Autocomplete.Root>
-        <div className="t-help mbs-1.5 flex flex-wrap items-center gap-3.5 border-bs border-separator px-3 pbs-2.5 pbe-1.5">
+        <div className="mbs-1.5 flex flex-wrap text-xs text-muted-foreground items-center gap-3.5 border-bs border-separator px-3 pbs-2.5 pbe-1.5">
           <span className="flex items-center gap-1.25"><KeyCap>↑</KeyCap><KeyCap>↓</KeyCap>to move</span>
           <span className="flex items-center gap-1.25"><KeyCap>↩</KeyCap>to open</span>
           <span className="flex items-center gap-1.25"><KeyCap>{mac ? "⌘↩" : `${commandKey(mac)} ↩`}</KeyCap>to join a server</span>

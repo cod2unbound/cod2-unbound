@@ -52,7 +52,7 @@ export function newsAction(launcher: Launcher, { link, open }: NewsItem): { labe
 
 export function NewsSheet({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const { items, checked, state } = useStore(launcher.news)
-  const time = checked?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  const time = checked?.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
   return (
     <Sheet
       open
@@ -141,10 +141,10 @@ export function GitHubReportSheet({ launcher, overDialog, onClose }: ReportProps
         </>
       }
     >
-      <div className="flex flex-col rounded-well border border-input bg-muted px-3.5 py-3 font-mono text-xs leading-relaxed text-muted-foreground">
+      <div className="flex shrink-0 flex-col rounded-well border border-input bg-muted px-3.5 py-3 font-mono text-xs leading-relaxed text-muted-foreground">
         {lines.map(line => <span key={line}>{line}</span>)}
       </div>
-      <Group inGlass>
+      <Group inGlass className="shrink-0">
         <Row tight title="Add the logs" detail="Save a problem report first: one file with the logs, names and passwords blanked. Drop it into the issue yourself.">
           <SheetButton size="default" aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "saveReport" })}>{reportWords.action}</SheetButton>
         </Row>

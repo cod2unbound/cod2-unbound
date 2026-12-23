@@ -169,7 +169,7 @@ test('Jump to finds servers, loadouts, settings and actions by their visible nam
 });
 
 test('every row Jump to knows is in the pane it names', () => {
-  const screens = ['settings', 'settings-data', 'settings-privacy', 'settings-advanced', 'name-field']
+  const screens = ['settings', 'settings-data', 'settings-privacy', 'settings-advanced', 'settings-cod2x', 'name-field']
     .map(name => readFileSync(new URL(`launcher/src/components/${name}.tsx`, root), 'utf8')).join('\n');
   for (const [title, pane] of settingsRows) {
     assert(settingsPanes.some(({id}) => id === pane), pane);

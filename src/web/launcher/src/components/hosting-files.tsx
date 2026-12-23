@@ -30,7 +30,7 @@ export function FilesSheet({ hosting, server, open, onClose }: { hosting: Hostin
     void hosting.addFiles(sources, ({ title, message }) => confirm({ title, body: message, action: "Replace", keep: "Keep Current" }))
   return (
     <Dialog open={open} onOpenChange={next => { if (!next && !state.copying) onClose() }}>
-      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "max-h-dialog w-150 overflow-y-auto")}>
+      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "w-150")}>
         <div className={sheetHead}>
           <span className={sheetSymbol}><LayersIcon aria-hidden /></span>
           <div className="flex min-w-0 flex-col gap-1">

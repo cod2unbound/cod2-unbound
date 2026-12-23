@@ -41,7 +41,7 @@ export async function missingFiles(env: Pick<AttentionEnvironment, "Cod2Fs"> = p
 
 /** About how much, in the words of the boards: 40 MB, 38 GB. */
 export const about = (bytes: number): string =>
-  bytes >= 1e10 ? `${Math.round(bytes / 1e9)} GB` : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`
+  bytes >= 1e10 ? `${Math.round(bytes / 1e9)} GB` : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${bytes > 0 ? Math.max(1, Math.round(bytes / 1e6)) : 0} MB`
 
 export async function attention(env: AttentionEnvironment = pageEnv): Promise<Attention | null> {
   const missing = await missingFiles(env)
