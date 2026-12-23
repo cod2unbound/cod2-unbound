@@ -344,6 +344,32 @@ test('only packaged game folders and known renderer settings can be selected', (
 });
 // export-end
 
+test('the render scale is one of five steps and only a smaller one reaches the game', () => {
+  const {page} = tab();
+  assert.deepEqual([page().settings().renderScale, page().settings({renderScale:67}).renderScale], [100, 67]);
+  for (const scale of [100,85,75,67,50]) {
+    page().launch(null,{renderScale:scale});
+    assert.deepEqual([...page().consume().args], scale === 100 ? [] : ['+set','r_renderScale',String(scale)]);
+  }
+  // Anything else is full size, as on the desktop, and it is never a launch option of the player's own.
+  for (const scale of [0,10,49,99,101,200,'75','75+quit',NaN,null,{},[75]]) {
+    page().launch(null,{renderScale:scale});
+    assert.deepEqual([...page().consume().args], []);
+  }
+  assert.throws(() => page().launchOptions('r_renderScale 60'), /set elsewhere/);
+});
+
+test('the fullest start stays within the 32 commands the engine reads', () => {
+  const {page} = tab();
+  const {firstRun} = runInNewContext(load('game_config.js') + ';GameConfig', {TextDecoder, TextEncoder});
+  page().launch(null, {name:'Blue', display:'window', renderer:'dx7', renderScale:50, matchSummaries:false,
+    extraOptions:Array.from({length:12}, (_, n) => `a${n} 1`).join('\n')});
+  const chosen = page().consume().args.filter(word => word.startsWith('+')).length;
+  // The program's own line, the two folders, a first run's settings, the intro, and a hosted server's three.
+  assert.equal(chosen, 17);
+  assert(1 + 2 + Object.keys(firstRun).length + 1 + chosen + 3 <= 32);
+});
+
 function configured(ports, fetch, performance = globalThis.performance) {
   const {location, ...ctx} = tab();
   location.search = '';
