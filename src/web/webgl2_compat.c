@@ -1090,7 +1090,7 @@ static int scene_samples, scene_rgba;
 static int scene_scaled, scene_open;
 static int canvas_width, canvas_height;
 static GLuint scene_copy_framebuffer;
-static GLuint sky_depth, sky_framebuffer; /* the scaled scene's depth as a texture */
+static GLuint sky_depth, sky_framebuffer, depth_program; /* the scaled scene's depth as a texture */
 static GLuint filter_framebuffer;
 static GLint filter_previous_read, filter_previous_draw;
 static GLuint filter_texture, attached_depth;
@@ -1388,14 +1388,10 @@ void webgl2_scene_end(void)
     if (scissor) glEnable(GL_SCISSOR_TEST);
 }
 
-/* The depth of the scene last drawn, for a pass that follows it on the canvas and has to
- * tell the sky from the world. 0 when the canvas's own depth is the scene's. */
-unsigned webgl2_scene_depth(int *width, int *height)
+/* The smaller scene's depth, copied into a texture of its size: neither the scene's buffer nor
+ * its samples can be read by a shader. */
+static void copy_scene_depth(void)
 {
-    if (!scene_scaled) return 0;
-    GLint draw, read;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
-    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
     if (!sky_framebuffer) {
         GLint texture;
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
@@ -1409,18 +1405,96 @@ unsigned webgl2_scene_depth(int *width, int *height)
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sky_framebuffer);
         glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, sky_depth, 0);
     }
-    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
-    if (scissor) glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, scene_target);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sky_framebuffer);
     glBlitFramebuffer(0, 0, scene_width, scene_height, 0, 0, scene_width, scene_height,
                       GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+}
+
+static int prepare_depth_program(void)
+{
+    static const char *vertex =
+        "#version 300 es\n"
+        "void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
+        "gl_Position=vec4(p*2.0-1.0,0.0,1.0); }";
+    static const char *fragment =
+        "#version 300 es\nprecision highp float;\n"
+        "uniform highp sampler2D depth; uniform vec2 share;"
+        "void main(){ gl_FragDepth=texelFetch(depth,min(ivec2(gl_FragCoord.xy*share),"
+        "textureSize(depth,0)-1),0).r; }";
+    if (depth_program) return 1;
+    GLuint vs = glCreateShader(GL_VERTEX_SHADER), fs = glCreateShader(GL_FRAGMENT_SHADER);
+    GLint linked = 0;
+    glShaderSource(vs, 1, &vertex, NULL);
+    glShaderSource(fs, 1, &fragment, NULL);
+    glCompileShader(vs);
+    glCompileShader(fs);
+    depth_program = glCreateProgram();
+    glAttachShader(depth_program, vs);
+    glAttachShader(depth_program, fs);
+    glLinkProgram(depth_program);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    glGetProgramiv(depth_program, GL_LINK_STATUS, &linked);
+    if (linked) return 1;
+    glDeleteProgram(depth_program);
+    depth_program = 0;
+    return 0;
+}
+
+/* Once the scene is on the canvas: give the canvas the scene's depth too, for a pass that has
+ * to tell the sky from the world (CoD2x's film). Nothing to do when the scene was drawn at
+ * the canvas's size, with its depth. */
+void webgl2_scene_depth_to_canvas(void)
+{
+    static const GLenum caps[] = {GL_SCISSOR_TEST, GL_STENCIL_TEST, GL_BLEND, GL_CULL_FACE, GL_POLYGON_OFFSET_FILL};
+    GLboolean enabled[sizeof(caps) / sizeof(caps[0])], depth_test, depth_mask, color_mask[4];
+    GLint read, draw, program, active, texture, sampler, depth_func, viewport[4];
+    if (!scene_scaled || scene_open || !prepare_depth_program()) return;
+    for (unsigned i = 0; i < sizeof(caps) / sizeof(caps[0]); ++i) {
+        enabled[i] = glIsEnabled(caps[i]);
+        if (enabled[i]) glDisable(caps[i]);
+    }
+    depth_test = glIsEnabled(GL_DEPTH_TEST);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &depth_mask);
+    glGetBooleanv(GL_COLOR_WRITEMASK, color_mask);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    glGetIntegerv(GL_DEPTH_FUNC, &depth_func);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
+
+    copy_scene_depth();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glUseProgram(depth_program);
+    glBindTexture(GL_TEXTURE_2D, sky_depth);
+    glBindSampler(0, 0);
+    glUniform2f(glGetUniformLocation(depth_program, "share"), (float)scene_width / canvas_width,
+                (float)scene_height / canvas_height);
+    glViewport(0, 0, canvas_width, canvas_height);
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_ALWAYS);
+    glDepthMask(GL_TRUE);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindSampler(0, sampler);
+    glActiveTexture(active);
+    glUseProgram(program);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
-    if (scissor) glEnable(GL_SCISSOR_TEST);
-    *width = scene_width;
-    *height = scene_height;
-    return sky_depth;
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    glColorMask(color_mask[0], color_mask[1], color_mask[2], color_mask[3]);
+    glDepthMask(depth_mask);
+    glDepthFunc(depth_func);
+    if (!depth_test) glDisable(GL_DEPTH_TEST);
+    for (unsigned i = 0; i < sizeof(caps) / sizeof(caps[0]); ++i)
+        if (enabled[i]) glEnable(caps[i]);
 }
 
 void webgl2_resolve_for_present(void)

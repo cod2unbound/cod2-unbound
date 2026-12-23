@@ -16,7 +16,7 @@ extern void webgl2_scene_end(void);
 extern int webgl2_scene_scaled(void);
 extern int webgl2_scene_is_open(void);
 extern int webgl2_scene_has_alpha(void);
-extern unsigned webgl2_scene_depth(int *width, int *height);
+extern void webgl2_scene_depth_to_canvas(void);
 extern void webgl2_resolve_for_present(void);
 extern void webgl2_resume_after_present(void);
 extern void glBegin(unsigned mode);
@@ -137,20 +137,35 @@ static void check_scale(int width, int height, int percent, int samples, int alp
     /* CoD2x's film: grey sky above, colour kept below. */
     Cod2xFilmPass pass = {.width = width, .height = height, .targetWidth = width, .targetHeight = height,
         .settings = {1, 0, 1, 1, 0, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}}};
-    GLuint smooth; /* what a material left on the depth's unit must neither be used nor lost */
+    GLuint smooth; /* what a material left on the first unit must neither be used nor lost */
     glGenSamplers(1, &smooth);
     glSamplerParameteri(smooth, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glBindSampler(1, smooth);
-    glActiveTexture(GL_TEXTURE1);
+    glBindSampler(0, smooth);
     glBindTexture(GL_TEXTURE_2D, small);
-    glActiveTexture(GL_TEXTURE0);
+    glEnable(GL_STENCIL_TEST);
+    glStencilFunc(GL_NEVER, 0, 255);
+    glDepthFunc(GL_EQUAL);
+    glDepthMask(GL_FALSE);
+    glViewport(1, 2, 3, 4);
+    webgl2_scene_depth_to_canvas();
+    GLint viewport[4];
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &mask);
+    assert(viewport[0] == 1 && viewport[1] == 2 && viewport[2] == 3 && viewport[3] == 4);
+    assert(!mask && glIsEnabled(GL_STENCIL_TEST) && !glIsEnabled(GL_DEPTH_TEST));
+    assert(value(GL_DRAW_FRAMEBUFFER_BINDING) == 0 && value(GL_READ_FRAMEBUFFER_BINDING) == 0);
+    assert(value(GL_TEXTURE_BINDING_2D) == (GLint)small && value(GL_SAMPLER_BINDING) == (GLint)smooth);
+    assert(value(GL_DEPTH_FUNC) == GL_EQUAL);
+    glDepthFunc(GL_LESS);
+    glStencilFunc(GL_ALWAYS, 0, 255);
+    glDisable(GL_STENCIL_TEST);
+    glDepthMask(GL_TRUE);
+    glViewport(0, 0, width, height);
+    glDeleteSamplers(1, &smooth);
+    check(0, 0, 255, 0, 0); /* depth alone */
     const char *problem = Cod2xFilm_GLApply(&pass);
     if (problem) puts(problem);
     assert(!problem);
-    glActiveTexture(GL_TEXTURE1);
-    assert(value(GL_TEXTURE_BINDING_2D) == (GLint)small && value(GL_SAMPLER_BINDING) == (GLint)smooth);
-    glDeleteSamplers(1, &smooth);
-    glActiveTexture(GL_TEXTURE0);
     check(1, 1, 255, 0, 0);
     check(width - 2, 1, 0, 0, 255);
     check(1, height - 2, 76, 76, 76);
@@ -244,9 +259,9 @@ int main(void)
     webgl2_set_samples(1, 200, 40, 1);
     assert(!webgl2_scene_scaled() && webgl2_scene_has_alpha());
     GLint scene = value(GL_DRAW_FRAMEBUFFER_BINDING);
-    int width, height;
     webgl2_scene_begin();
-    assert(scene && !webgl2_scene_is_open() && !webgl2_scene_depth(&width, &height));
+    assert(scene && !webgl2_scene_is_open());
+    webgl2_scene_depth_to_canvas();
     webgl2_scene_end();
     assert(value(GL_DRAW_FRAMEBUFFER_BINDING) == scene);
 

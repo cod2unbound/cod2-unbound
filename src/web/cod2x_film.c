@@ -2,15 +2,11 @@
 #include <GLES3/gl3.h>
 #include <string.h>
 
-extern unsigned webgl2_scene_depth(int *width, int *height);
-
 /* The scene command runs before the HUD. Preserve the active scene depth for
- * the sky test, including when rendering to the multisample framebuffer. With a
- * render scale the picture is on the canvas and the depth is the smaller scene's:
- * there the shader looks the sky up in it. */
+ * the sky test, including when rendering to the multisample framebuffer. */
 static struct {
     GLuint program, image, copy;
-    GLint adjustment, shadow, highlight, sky;
+    GLint adjustment, shadow, highlight;
     int width, height;
     GLenum format;
 } film;
@@ -32,13 +28,10 @@ static int prepare_program(void)
     static const char *fragment =
         "#version 300 es\nprecision highp float;\n"
         "uniform sampler2D scene; uniform vec4 adjustment;"
-        "uniform highp sampler2D sceneDepth; uniform vec3 sky;" /* its share of the picture each way, its saturation */
         "uniform vec3 shadowGain,highlightGain; out vec4 result;"
         "void main(){ vec3 rgb=texelFetch(scene,ivec2(gl_FragCoord.xy),0).rgb;"
-        "float saturation=adjustment.z; if(sky.x>0.0&&texelFetch(sceneDepth,min(ivec2(gl_FragCoord.xy*sky.xy),"
-        "textureSize(sceneDepth,0)-1),0).r>=1.0) saturation=sky.z;"
         "rgb=rgb*adjustment.x+adjustment.y; float grey=dot(rgb,vec3(.299,.587,.114));"
-        "rgb=mix(vec3(grey),rgb,saturation)*(shadowGain+highlightGain*clamp(grey,0.0,1.0));"
+        "rgb=mix(vec3(grey),rgb,adjustment.z)*(shadowGain+highlightGain*clamp(grey,0.0,1.0));"
         "result=vec4(pow(clamp(rgb,0.0,1.0),vec3(adjustment.w)),1.0); }";
     if (film.program) return 1;
     GLuint vs = glCreateShader(GL_VERTEX_SHADER), fs = glCreateShader(GL_FRAGMENT_SHADER);
@@ -61,12 +54,6 @@ static int prepare_program(void)
     film.adjustment = glGetUniformLocation(film.program, "adjustment");
     film.shadow = glGetUniformLocation(film.program, "shadowGain");
     film.highlight = glGetUniformLocation(film.program, "highlightGain");
-    film.sky = glGetUniformLocation(film.program, "sky");
-    GLint before;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &before);
-    glUseProgram(film.program);
-    glUniform1i(glGetUniformLocation(film.program, "sceneDepth"), 1);
-    glUseProgram(before);
     return 1;
 }
 
@@ -82,10 +69,6 @@ const char *Cod2xFilm_GLApply(const Cod2xFilmPass *pass)
     if (right <= left || top <= bottom) return NULL;
     if (!prepare_program()) return "the WebGL film program could not be linked";
 
-    int depthWidth = 1, depthHeight = 1;
-    GLuint depth = pass->settings.skySaturation != pass->settings.saturation ?
-        webgl2_scene_depth(&depthWidth, &depthHeight) : 0;
-    GLint depthTexture = 0, depthSampler = 0;
     GLint source, originalRead, active, texture, program, viewport[4], depthFunc, alphaBits;
     GLboolean colorMask[4], depthMask;
     GLfloat depthRange[2];
@@ -145,20 +128,9 @@ const char *Cod2xFilm_GLApply(const Cod2xFilmPass *pass)
         }
         glUniform3fv(film.shadow, 1, shadow);
         glUniform3fv(film.highlight, 1, highlight);
-        glUniform3f(film.sky, 0, 0, 0);
-        if (depth) {
-            glActiveTexture(GL_TEXTURE1);
-            glGetIntegerv(GL_TEXTURE_BINDING_2D, &depthTexture);
-            glGetIntegerv(GL_SAMPLER_BINDING, &depthSampler);
-            glBindTexture(GL_TEXTURE_2D, depth);
-            glBindSampler(1, 0);
-            glActiveTexture(GL_TEXTURE0);
-            glUniform3f(film.sky, (float)depthWidth / pass->targetWidth, (float)depthHeight / pass->targetHeight,
-                        s->skySaturation);
-        }
         float bias = s->brightness + .5f - .5f*s->contrast;
         float exponent = 1.0f / s->gamma;
-        if (s->skySaturation != s->saturation && !depth) {
+        if (s->skySaturation != s->saturation) {
             glEnable(GL_DEPTH_TEST);
             glDepthFunc(GL_LEQUAL);
             glUniform4f(film.adjustment, s->contrast, bias, s->skySaturation, exponent);
@@ -167,12 +139,6 @@ const char *Cod2xFilm_GLApply(const Cod2xFilmPass *pass)
         }
         glUniform4f(film.adjustment, s->contrast, bias, s->saturation, exponent);
         glDrawArrays(GL_TRIANGLES, 0, 3);
-        if (depth) {
-            glActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, depthTexture);
-            glBindSampler(1, depthSampler);
-            glActiveTexture(GL_TEXTURE0);
-        }
     }
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, originalRead);

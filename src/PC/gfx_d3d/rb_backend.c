@@ -676,7 +676,7 @@ static void RB_Cod2xFilmCmd(GfxRenderCommandExecState *execState)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
 #if COD2_HOSTED
-    RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
+    RB_SceneEndForFilm(&cmd->pass);
 #endif
     R_Cod2xFilm_Apply(&cmd->pass);
     execState->cmd = (const byte *)cmd + cmd->header.byteCount;

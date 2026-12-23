@@ -53,3 +53,14 @@ static void RB_SceneFrameEnd(void)
     RB_SceneEndBefore2D();
     rb_sceneDone = 0;
 }
+
+#if COD2X_FILM
+/* The film colors are drawn in the display's pixels, and find the sky by its depth. */
+static void RB_SceneEndForFilm(const Cod2xFilmPass *pass)
+{
+    extern void webgl2_scene_depth_to_canvas(void);
+    RB_SceneEndBefore2D();
+    if (R_SceneScaled() && pass->settings.skySaturation != pass->settings.saturation)
+        webgl2_scene_depth_to_canvas();
+}
+#endif
