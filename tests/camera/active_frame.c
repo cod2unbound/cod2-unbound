@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* No jump in a recording runs here. */
+int cl_demoSeekStepping;
+
 cg_t cgArray[1];
 unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));
 static centity_t entities[1024];
@@ -183,7 +186,6 @@ static float input_angle;
 extern void BG_WeaponFireRecoil(const playerState_t *, vec_t *, vec_t *);
 
 /* The camera of a recording stays with the player in these frames. */
-int cl_demoSeekStepping;
 static int camera_updates;
 void CG_DemoCameraUpdate(void) { ++camera_updates; }
 int CG_DemoCameraDetached(void) { assert(camera_updates == 1); return 0; }

@@ -837,12 +837,11 @@ void CG_PlaySmokeGrenadesAtTime(int gametime)
     EffectTemplate *smokeFx = (EffectTemplate *)cgs->smokeGrenadeFx;
     int minTime;
     byte *smokeGrenadeES;
-    const int say = cl_demoSeekStage == DEMO_SEEK_NONE;
 
     if (!smokeFx)
         return;
 
-    if (say)
+    if (cl_demoSeekStage == DEMO_SEEK_NONE)
         Com_Printf("Playing smoke grenades at time %i\n", gametime);
 
     minTime = gametime - (int)(FX_GetEffectLength(smokeFx) + 1.0f);
@@ -856,17 +855,17 @@ void CG_PlaySmokeGrenadesAtTime(int gametime)
 
     FX_Rewind(*(int *)(smokeGrenadeES + 0x54));
     FX_WarpTime(gametime + 0x1d4c0);
-    if (say)
+    if (cl_demoSeekStage == DEMO_SEEK_NONE)
         Com_Printf("Warping FX time to %i to kill off existing effects\n", gametime + 0x1d4c0);
 
     do {
         int smokeTime = *(int *)(smokeGrenadeES + 0x54);
 
-        if (say)
+        if (cl_demoSeekStage == DEMO_SEEK_NONE)
             Com_Printf("Warping FX time to %i\n", smokeTime);
         FX_WarpTime(smokeTime);
 
-        if (say)
+        if (cl_demoSeekStage == DEMO_SEEK_NONE)
             Com_Printf("Playing smoke grenade at time %i\n", smokeTime);
         FX_PlayEffect(smokeFx, (const vec_t *)(smokeGrenadeES + 0x18), up);
 
@@ -874,7 +873,7 @@ void CG_PlaySmokeGrenadesAtTime(int gametime)
     } while (smokeGrenadeES);
 
 done:
-    if (say)
+    if (cl_demoSeekStage == DEMO_SEEK_NONE)
         Com_Printf("Done with smoke grenades, now warping FX time to current time %i\n", gametime);
     FX_WarpTime(gametime);
 }

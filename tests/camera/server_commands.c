@@ -6,6 +6,9 @@
 #include <stdarg.h>
 #include <strings.h>
 
+/* No jump in a recording runs here. */
+demoSeekStage_t cl_demoSeekStage;
+
 int cod2_native_trace_enabled;
 cg_t cgArray[1];
 unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));
@@ -35,7 +38,6 @@ WeaponDef *BG_GetWeaponDef(int n) { assert(n > 0 && n < 128); ++lookup_calls; re
 int BG_GetNumWeapons(void) { return 127; }
 void CG_WrongServerNumber(const char *what, int number)
 { assert(!strcmp(what, "weapon") && number == 128); ++wrong_numbers; }
-demoSeekStage_t cl_demoSeekStage;
 void CL_DemoRememberDvar(const char *name) { (void)name; abort(); }
 void CL_DemoSeekMusic(const char *alias) { (void)alias; abort(); }
 int CL_GetLocalClientActiveCount(void) { return 1; }
