@@ -31,6 +31,9 @@ export type HostState = {
   rotation: boolean
   rotating: boolean
   problem: "" | "busy" | "limit" | "offline"
+  /** The start from the launcher worked, but nobody else can reach the server. `wanted` is the public list. */
+  startFailed?: boolean
+  wanted?: boolean
   notice: "" | "stopped" | "lost" | "unlisted" | "reloaded"
   /** Why the server this player was on is gone. */
   ended: { why: keyof typeof endings; link: string } | null
@@ -81,6 +84,8 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const others = state.players.filter(player => !player.host).length
   const wide = sheet || ask
 
+  // The player asked for a server that others can reach: say at once that they can't.
+  useEffect(() => { if (state.startFailed) setSheet(true) }, [state.startFailed])
   useEffect(() => actions.wide(wide), [actions, wide])
   useEffect(() => {
     const element = bar.current
@@ -119,7 +124,14 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
           )}
         </div>
       </div>
-      <Dialog open={sheet} onOpenChange={next => { if (!next) setSheet(false) }}>
+      <Dialog
+        open={sheet}
+        onOpenChange={next => {
+          if (next) return
+          setSheet(false)
+          if (state.startFailed) actions.dismiss()
+        }}
+      >
         <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, "max-h-dialog overflow-y-auto")}>
           {open
             ? <Manage state={state} actions={actions} onStop={stop} />
@@ -173,7 +185,7 @@ function Ended({ ended, actions }: { ended: NonNullable<HostState["ended"]>; act
   )
 }
 
-function CopyButton({ text, label, size }: { text: string; label: string; size?: "md" }) {
+export function CopyButton({ text, label, size }: { text: string; label: string; size?: "md" }) {
   const [copied, setCopied] = useState("")
   useEffect(() => {
     if (!copied) return
@@ -200,7 +212,7 @@ function Head({ title, children }: { title: string; children: React.ReactNode })
 }
 
 function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean, password: string) => void }) {
-  const [choice, setChoice] = useState("link")
+  const [choice, setChoice] = useState(state.wanted ? "internet" : "link")
   const [password, setPassword] = useState("")
   const fits = passwordFits(password)
   const listed = state.listing && choice === "internet"

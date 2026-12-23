@@ -50,6 +50,7 @@ export const fillDisk = full => { PrivateFile.full = full; };
 // Exclusive locks with the options the launcher uses.
 export class Locks {
   #held = new Map();
+  async query() { return {held: [...this.#held.keys()].map(name => ({name}))}; }
   async request(name, options, run) {
     if (!run) [options, run] = [{}, options];
     for (;;) {

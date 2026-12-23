@@ -22,6 +22,7 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
   const { lastFour } = useStore(launcher.playerKey)
   const { running } = useStore(launcher.gameTab)
   const { servers: hosted } = useStore(launcher.hosting)
+  const server = launcher.hosting.running()
   const [items, setItems] = useState<StoredItems | null>(null)
   const [step, setStep] = useState<Step>({ at: "ask" })
   const [withKey, setWithKey] = useState(false)
@@ -42,7 +43,7 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
         setItems(await storedItems().catch(() => items))
         return setStep({ at: "done", result, withKey })
       }
-      setProblem("The game is running in another tab, or game files are being copied. Close that tab, then try again.")
+      setProblem("The game or a server is running in another tab, or files are being copied. Close that tab, then try again.")
     } catch (error) {
       setProblem(error instanceof Error && error.message ? error.message : "Nothing could be removed. Close other tabs of this site, then try again.")
     }
@@ -97,9 +98,9 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
     { title: "Game files", value: size(items.game), there: items.game > 0 },
     { title: "Loadouts and settings", value: items.loadouts > 0 ? size(items.loadouts) : "", there: true },
     { title: "Recordings and screenshots", value: size(items.media), there: items.media > 0, save: true },
+    { title: hosted.length === 1 ? "1 hosted server and its files" : `${hosted.length} hosted servers and their files`, value: items.hosting > 0 ? size(items.hosting) : "", there: hosted.length > 0 || items.hosting > 0 },
     { title: "Server downloads and logs", value: size(items.rest), there: items.rest > 0 },
     { title: "Saved server passwords", value: String(items.passwords), there: items.passwords > 0 },
-    { title: "Servers you host", value: String(hosted.length), there: hosted.length > 0 },
   ] : []
   return (
     <Sheet
@@ -113,11 +114,12 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
       footer={
         <>
           <SheetButton autoFocus onClick={onClose}>Cancel</SheetButton>
-          <SheetButton variant="danger" disabled={!items || running || saving} onClick={remove}>Remove Everything</SheetButton>
+          <SheetButton variant="danger" disabled={!items || running || !!server || saving} onClick={remove}>Remove Everything</SheetButton>
         </>
       }
     >
       {running && <Banner role="status" icon={<InfoIcon aria-hidden />}>The game is running in another tab. Quit it there first.</Banner>}
+      {server && <Banner role="status" icon={<InfoIcon aria-hidden />}>{`“${server.name}” is running. Stop it first.`}</Banner>}
       <Group inGlass>
         {items === null && !problem && <p role="status" className="t-sub m-0 px-4 py-2.5">Looking at what is stored…</p>}
         {rows.filter(({ there }) => there).map(({ title, value, save: canSave }) => (

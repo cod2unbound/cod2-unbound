@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button"
 import { dialogPanel, dialogText, dialogTitle } from "@/components/controls"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 
-type Ask = {
+export type Ask = {
   title: string
   body: string
   action: string
+  /** The button that changes nothing, when Cancel doesn't say it. */
+  keep?: string
   danger?: boolean
   /** Something worth doing first, such as saving what is about to be deleted. The question stays. */
   first?: { label: string; run: () => void }
@@ -56,7 +58,7 @@ export function ConfirmDialog({ ask, close }: { ask: Ask | null; close: (accepte
         <DialogTitle className={cn(dialogTitle, "pbs-1.5 text-sm font-bold wrap-anywhere")}>{ask?.title}</DialogTitle>
         <DialogDescription className={cn(dialogText, "pbe-2 text-xs leading-help")}>{ask?.body}</DialogDescription>
         <div className={cn("flex w-full gap-2", ask?.first && "flex-col-reverse *:flex-none")}>
-          <DialogClose render={<Button className="h-8 flex-1" autoFocus={ask?.danger} />}>Cancel</DialogClose>
+          <DialogClose render={<Button className="h-8 flex-1" autoFocus={ask?.danger} />}>{ask?.keep ?? "Cancel"}</DialogClose>
           {ask?.first && <Button className="h-8" onClick={ask.first.run}>{ask.first.label}</Button>}
           <Button className="h-8 flex-1" variant={ask?.danger ? "danger" : "prominent"} onClick={() => close(true)} autoFocus={!ask?.danger}>
             {ask?.action}
