@@ -9,10 +9,11 @@ joined an internet server. Mac game windows drew with the original shaders.
 "Test" below means an automated check built from the app's or the game's own
 code, with no window.
 
-The Windows checks ran on three states while faults were being fixed. The
-last one differs from the release only in its version, in its built-in What's
-New line, in the sentence about joining again after a kick and in how Check-up
-reads the game's own keys. The signed Setup is checked by itself.
+The Windows checks ran on three states while faults were being fixed. After the
+last one came the picture at odd screen sizes, the limits of the game's lists,
+Check-up, History, the check before joining and the sentence about joining again
+after a kick. For Windows those have only the tests and builds named below. The
+signed Setup is checked by itself.
 
 ## For players
 
@@ -32,6 +33,14 @@ question was looked at from 100 to 200 percent. A screen reader was not
 listened to.
 
 ### Fixed
+
+**Team mates' flags, objective letters, glow and blur show at every screen
+size.** On the Mac, in both editions, a made-up recording on Toujane was looked
+at in 1280 x 657 and 1728 x 1117, sizes a test copy of the game offers. With
+Metal the icons, glow and blur were missing before and are there after; with
+Metal and with OpenGL the light line at the bottom is gone. At 1280 x 720 the
+picture in Original 1.3 is the same as before, byte for byte. It was not run on
+a 16-inch MacBook Pro or on Windows, which uses the same code.
 
 **When an update is offered, What's New lists what it brings.** Tests in both
 launchers read the notes of 0.4.9 to 0.5.2. In the virtual machine 0.5.3 was
@@ -59,6 +68,18 @@ the launcher and quit at its menu; it wrote its Pause key into the loadout, and
 Check-up then offered three suggestions. Tests in both launchers give up on
 such a loadout before the change and judge it after, in both places. It was not
 looked at in the Windows launcher's window.
+
+**After the first game with a loadout, History no longer lists what the game only
+wrote down.** A loadout the game had written was compared by the launchers' own
+code: 253 rows before, 229 of them the same on both sides, and 24 real ones
+after. On the Mac, after one real CoD2x game quit at its menu, History listed 11
+changes in the launcher's window, none of them the same on both sides. Tests
+cover both launchers; the Windows page was not looked at.
+
+**The check before you join a server no longer counts settings that the server
+sets itself.** The Windows launcher's code was given the answer of a dedicated
+CoD2x server that names zPAM 4.08: it asked for four changes before and calls the
+loadout ready now. The page was not looked at. The Mac already did it this way.
 
 **A menu file with mistakes no longer crashes the game.** A test with 30
 broken files crashed or failed in 21 of them before, and passes in both
@@ -122,6 +143,11 @@ virtual machine, with windows and silent.
 
 ## Technical
 
-- **Core tests.** The Windows launcher's 1,573 tests passed on the Mac at this
+- **The size of the game's tables.** Small runs of the game's own code under a
+  memory checker, before and after, for four tables: the largest number each
+  allows works as before, and one more ended outside the table before and is
+  left out or refused now. The game's own maps load and draw on the Mac, in both
+  editions with Metal and with OpenGL, and so does a custom map made for this.
+- **Core tests.** The Windows launcher's 1,584 tests passed on the Mac at this
   version; 1,568 passed in the virtual machine on the last build there.
 - **Mac and Windows packages are built from the same release commit.**
