@@ -16,6 +16,7 @@ import type { ConfigChange } from "@/core/config-diff"
 import { historyDate, sameVersion } from "@/core/profile"
 import type { ConfigHistoryEntry, ConfigHistorySource, ConfigProfileRead } from "@/core/profile"
 import type { Configs } from "@/lib/configs"
+import type { GameKeys } from "@/lib/configs-game-keys"
 import { useStore } from "@/lib/use-store"
 
 /* A loadout's snapshots, newest first, with how it is now at the top. Choosing one only shows what differs; restoring
@@ -60,23 +61,26 @@ export function HistoryFilter({ value, onPick }: { value: Filter; onPick: (value
 }
 export type { Filter as HistoryFilterValue }
 
-export function History({ configs, current, catalog, filter }: {
+export function History({ configs, current, catalog, gameKeys, filter }: {
   configs: Configs
   current: ConfigProfileRead
   catalog: ConfigCatalog
+  gameKeys: GameKeys
   filter: Filter
 }) {
   const { history, running } = useStore(configs)
   const [chosen, setChosen] = useState<string | null>(null)
   const [restored, setRestored] = useState<string | null>(null)
   const entry = history.find(({ id }) => id === chosen) ?? null
+  const { keys } = useStore(gameKeys)
   const { dialect } = current.document
+  useEffect(() => void gameKeys.look(dialect), [gameKeys, dialect])
   const rows = useMemo(
     () => history.filter(({ source }) => fits(filter, source))
-      .map(item => ({ item, detail: item.summary === created ? "Started from the game’s defaults." : changeSentence(configChanges(item.before, item.after, dialect, catalog)) })),
-    [history, filter, dialect, catalog]
+      .map(item => ({ item, detail: item.summary === created ? "Started from the game’s defaults." : changeSentence(configChanges(item.before, item.after, dialect, catalog, keys)) })),
+    [history, filter, dialect, catalog, keys]
   )
-  const since = useMemo(() => entry && configChanges(entry.after, current.version, dialect, catalog), [entry, current.version, dialect, catalog])
+  const since = useMemo(() => entry && configChanges(entry.after, current.version, dialect, catalog, keys), [entry, current.version, dialect, catalog, keys])
   const pick = (id: string | null) => {
     setChosen(id)
     setRestored(null)

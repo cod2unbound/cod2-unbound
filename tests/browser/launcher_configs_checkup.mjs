@@ -174,6 +174,15 @@ test('a loadout that runs other files gets no advice, and the rules never claim 
   assert.equal(standing({policy: [], rulesetIds: [], tuneFor: 'balanced'}, '').status, null);
 });
 
+test('the key that the game itself writes for Pause leaves the advice as it is', async () => {
+  const saved = async lines => (await start(`unbindall\nbind W "+forward"\n${lines}${filled}`)).report();
+  const [plain, paused] = [await saved(''), await saved('bind PAUSE "toggle cl_paused"\n')];
+  assert.equal(paused.unresolvedScripts, false);
+  assert.ok(paused.suggestions.length > 0);
+  assert.deepEqual(paused.suggestions.map(({id}) => id), plain.suggestions.map(({id}) => id));
+  assert.equal((await saved('toggle cl_paused\n')).unresolvedScripts, true, 'run while the file is read, its value depends on the game');
+});
+
 test('the advice speaks of any computer', () => {
   for (const {why, notice, evidence} of data.optimizer.rules) for (const words of [why, notice, evidence]) assert.doesNotMatch(plain(words), /\bMac\b/);
 });
