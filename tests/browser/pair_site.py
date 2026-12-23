@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools' / 'web'))
 import pair_site
-from check_release_input import check_reporting
+from check_release_input import check_reporting, game_rows
 
 
 class PairedSite(unittest.TestCase):
@@ -71,6 +71,12 @@ class PairedSite(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'native report'):
             self.pair()
         self.assertFalse(self.output.exists())
+
+    def test_a_file_of_the_recording_reader_is_not_the_game(self):
+        rows = [{'file': 'msg_mp.c', 'command': f'emcc -o CMakeFiles/{target}.dir/src/msg_mp.c.o -c msg_mp.c'}
+                for target in ('demofacts', 'cod2')]
+        rows += [{'file': 'q.c', 'output': f'CMakeFiles/{target}.dir/q.c.o'} for target in ('cod2', 'demofacts')]
+        self.assertEqual(game_rows(rows), rows[1:3])
 
     def test_report_in_original_binary(self):
         self.reject_report(self.stock, 'cod2.wasm', 'errors')

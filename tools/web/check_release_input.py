@@ -33,6 +33,12 @@ def check_reporting(build, database, edition):
     check_report_files(build.iterdir())
 
 
+def game_rows(database):
+    """The game's own compile commands. The recording reader compiles some of the same files."""
+    return [row for row in database if "CMakeFiles/cod2.dir/" in
+            (row.get("output") or row.get("command") or " ".join(row.get("arguments", ())))]
+
+
 def preprocess(database, source):
     rows = [row for row in database if Path(row["file"]).as_posix().endswith("/" + source)]
     if len(rows) != 1:
@@ -129,7 +135,7 @@ def check_server_fields(client, host, replies, edition):
     info = re.search(r"\bvoid\s+SVC_Info\s*\([^;{}]*\)\s*\{(.*?)^\}", replies, re.M | re.S)
     keys = re.findall(r'Info_SetValueForKey\s*\(\s*infostring\s*,\s*"(\w+)"', info[1]) if info else []
     expected = ("challenge protocol hostname mapname clients sv_maxclients gametype pure minPing maxPing "
-                "game sv_allowAnonymous con_disabled pswrd ff kc hw mod voice pb").split()
+                "game sv_allowAnonymous con_disabled pswrd ff kc hw mod voice pb run").split()
     if keys != expected:
         raise ValueError(f"{edition}: unexpected server info fields {keys!r}")
     # Server Info reads the host's protocol dvar via getstatus. The initial
@@ -302,6 +308,7 @@ def check_address_display(database, client, commands, edition):
 def check(build, edition):
     database = json.loads((build / "compile_commands.json").read_text())
     check_reporting(build, database, edition)
+    database = game_rows(database)
     keys = preprocess(database, "src/PC/client_mp/cl_keys_mp.c")
     if not re.search(r"^#define __EMSCRIPTEN__ 1$", keys, re.MULTILINE):
         raise ValueError(f"{edition}: expected an Emscripten compile command")
