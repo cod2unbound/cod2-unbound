@@ -74,6 +74,8 @@ enum ZPAMState: Equatable {
     private var sessionLogs: [String: GameSessionLog] = [:]
     private var poll: Task<Void, Never>?
     private var commands: Task<Void, Never>?
+    /// The rows whose Kick is at work.
+    private var kicking: Set<String> = []
     private var download: Task<Void, Never>?
     /// The release listing, for tests and the review harness to replace: no network there.
     var listReleases: @Sendable () async throws -> Data = {
@@ -347,22 +349,36 @@ enum ZPAMState: Equatable {
     static func plain(_ line: String) -> String {
         line.replacingOccurrences(of: #"\^[0-9]"#, with: "", options: .regularExpression)
     }
-    /// A console command for the server, sent over its own admin channel on this Mac.
-    func send(_ command: String, to server: HostedServer) {
+    /// Runs on the server's own admin channel on this Mac, one after the other.
+    private func admin(_ server: HostedServer, _ work: @escaping @Sendable (_ command: @Sendable (String) async -> String?) async -> Void) {
         let password = HostingConfig.password(server.adminPassword)
         guard isRunning(server.id), !password.isEmpty else { return }
         let port = server.port, previous = commands
-        // The engine drops an admin command that comes within half a second of the last one, so they queue.
         commands = Task.detached {
             await previous?.value
-            _ = HostingNetwork.exchange(port: port, command: "rcon \(password) \(command)")
-            try? await Task.sleep(for: .milliseconds(550))
+            await work { command in
+                let answer = HostingNetwork.console(port: port, command: "rcon \(password) \(command)", list: command == "status")
+                // The engine drops an admin command that comes within half a second of the last one.
+                try? await Task.sleep(for: .milliseconds(550))
+                return answer
+            }
         }
     }
-    func nextMap(_ server: HostedServer) { send("map_rotate", to: server) }
+    func nextMap(_ server: HostedServer) { admin(server) { _ = await $0("map_rotate") } }
     func kick(_ player: HostedStatus.Player, from server: HostedServer) {
-        // By name, as the engine's `kick` takes it; colour codes are not part of the name it compares.
-        send("kick \"\(HostingConfig.safe(HostingModel.plain(player.name), limit: 32))\"", to: server)
+        let port = server.port, shown = statuses[server.id]?.players ?? [], key = "\(server.id) \(player.id) \(player.name)"
+        // A second click while the first is at work would only say that the player is gone.
+        guard isRunning(server.id), !kicking.contains(key), !HostingConfig.password(server.adminPassword).isEmpty else { return }
+        kicking.insert(key)
+        admin(server) { [weak self] command in
+            let outcome = await HostedKick.run(player, shown: shown, command: command) { HostingNetwork.exchange(port: port, command: "getstatus") }
+            await self?.kicked(key, outcome)
+        }
+    }
+    private func kicked(_ key: String, _ outcome: HostedKick.Outcome) async {
+        kicking.remove(key)
+        if let notice = HostedKick.notice(outcome) { notify(notice) }
+        await refresh()
     }
     /// The address people on the same network join with.
     func localAddress(_ server: HostedServer) -> String { "\(HostingNetwork.localIPv4() ?? "127.0.0.1"):\(server.port)" }
@@ -834,13 +850,30 @@ enum ZPAMInstaller {
 
 /// The few UDP exchanges hosting needs with a server on this Mac.
 enum HostingNetwork {
-    /// Sends one connectionless command to 127.0.0.1 and returns the answer's text, or nil in a second.
+    /// Sends one connectionless command to 127.0.0.1 and returns the answer's text, or nil in a second. The game's
+    /// text has no fixed encoding, so each byte is one character (Latin-1), and names compare as the game holds them.
     static func exchange(port: Int, command: String, timeout: Int = 1) -> String? {
+        packets(port: port, command: command, timeout: timeout) { _ in nil }.first.flatMap { String(data: $0, encoding: .isoLatin1) }
+    }
+    /// The answer to an admin command. The engine cuts a long one into packets; `list` reads on to the empty line that
+    /// ends `status`, and gives nil when it never comes.
+    static func console(port: Int, command: String, list: Bool) -> String? {
+        let mark = Data("print\n".utf8)
+        var text = Data()
+        let received = packets(port: port, command: command, timeout: 1) { packet in
+            guard list, packet.starts(with: mark) else { return nil }
+            text += packet.dropFirst(mark.count)
+            // A name could end a packet the same way: a moment more tells.
+            return text.suffix(2) == Data("\n\n".utf8) ? 100 : 1000
+        }
+        guard list else { return received.first.flatMap { String(data: $0, encoding: .isoLatin1) } }
+        return text.suffix(2) == Data("\n\n".utf8) ? String(data: text, encoding: .isoLatin1) : nil
+    }
+    /// The packets of an answer without their mark. `more` says how many milliseconds to wait for another one.
+    private static func packets(port: Int, command: String, timeout: Int, more: (Data) -> Int?) -> [Data] {
         let descriptor = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
-        guard descriptor >= 0 else { return nil }
+        guard descriptor >= 0 else { return [] }
         defer { close(descriptor) }
-        var wait = timeval(tv_sec: timeout, tv_usec: 0)
-        setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET); address.sin_port = in_port_t(port).bigEndian
         address.sin_addr.s_addr = inet_addr("127.0.0.1")
@@ -848,11 +881,18 @@ enum HostingNetwork {
         let sent = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(descriptor, packet, packet.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
-        guard sent == packet.count else { return nil }
-        var buffer = [UInt8](repeating: 0, count: 16384)
-        let count = recv(descriptor, &buffer, buffer.count, 0)
-        guard count > 4 else { return nil }
-        return String(decoding: buffer[4..<count], as: UTF8.self)
+        guard sent == packet.count else { return [] }
+        var result: [Data] = [], buffer = [UInt8](repeating: 0, count: 16384), wait = timeout * 1000
+        while result.count < 64 {
+            var limit = timeval(tv_sec: wait / 1000, tv_usec: Int32(wait % 1000) * 1000)
+            setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &limit, socklen_t(MemoryLayout<timeval>.size))
+            let count = recv(descriptor, &buffer, buffer.count, 0)
+            guard count > 4 else { break }
+            result.append(Data(buffer[4..<count]))
+            guard let next = more(result[result.count - 1]) else { break }
+            wait = next
+        }
+        return result
     }
     /// Wi-Fi only when the path works and the interface the system prefers is Wi-Fi: wired, a VPN in
     /// front, no network or any doubt is not Wi-Fi.

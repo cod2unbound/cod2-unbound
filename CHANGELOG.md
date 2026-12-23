@@ -20,6 +20,9 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   was missing.
 - A menu file with mistakes, from a mod or a server, no longer crashes the
   game.
+- Kick on a server you host now works for every player. The list of players also
+  says when they can join again: after 5 minutes on a server anyone can find, at
+  once on your own network.
 
 **On Mac**
 

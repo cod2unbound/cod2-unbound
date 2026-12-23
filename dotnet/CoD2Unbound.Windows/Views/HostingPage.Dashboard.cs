@@ -234,8 +234,7 @@ public sealed partial class HostingPage
                 var controls = (PlayerControls)row.Tag;
                 controls.Player = player;
                 controls.Ping.Text = FormattableString.Invariant($"{player.Ping} ms");
-                controls.Kick.IsEnabled = HostingConfig.Password(server.AdminPassword).Length > 0 &&
-                    HostedDashboard.CanKick(roster, player);
+                controls.Kick.IsEnabled = HostingConfig.Password(server.AdminPassword).Length > 0;
                 next.Add(row);
             }
             rows.Reconcile(next, row => ((PlayerControls)row.Tag).Identity);
@@ -251,8 +250,8 @@ public sealed partial class HostingPage
             AutomationProperties.SetName(kick, $"Kick {name}");
             kick.Click += async (_, _) => await page.shell.RunAsync(async () =>
             {
-                if (!await page.hosting.KickAsync(server.Id, controls.Player))
-                    page.Notify("This player is no longer available to kick.");
+                if (HostedKick.Notice(await page.hosting.KickAsync(server.Id, controls.Player)) is { } notice)
+                    page.Notify(notice);
                 await page.hosting.PollAsync();
                 await page.UpdateRunStateAsync();
             });
@@ -274,7 +273,7 @@ public sealed partial class HostingPage
             var count = Caption("");
             updateModal = roster =>
             {
-                count.Text = $"{roster.Length} of {status.MaxPlayers}. A player you kick can join again.";
+                count.Text = $"{roster.Length} of {status.MaxPlayers}. A player you kick can join again{(server.Reach == HostedReach.Listed ? " after 5 minutes" : "")}.";
                 empty.Visibility = IsVisible(roster.IsEmpty);
                 UpdateRoster(rows, roster, int.MaxValue);
             };
