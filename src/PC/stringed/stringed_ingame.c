@@ -476,9 +476,10 @@ qboolean CStringEdPackage_ReadLine(const CStringEdPackage *_this, const char **p
 
     {
         char *s = psDest;
+        /* Counted over the whole line: a text can hold more than one "//". */
+        int quoteCount = 0;
         for (;;) {
             char *comment = strstr(s, (const char *)"//");
-            int quoteCount = 0;
             if (!comment)
                 return 1;
 
@@ -786,9 +787,8 @@ void CStringEdPackage_SetupNewFileParse(const CStringEdPackage *_this, const cha
         webStringPackageName[i] = (char)toupper(base[i]);
     }
     webStringPackageName[len] = '\0';
-    webStringLocalReference[0] = '\0';
-    webStringEnglishValue[0] = '\0';
-    webStringFoundEndMarker = 0;
+    /* The last reference, its English text and the end marker belong to the
+       whole table, not to one file: only CStringEdPackage_Clear resets them. */
 }
 
 void CStringEdPackage_AddEntry(const CStringEdPackage *_this, const char *psLocalReference)
