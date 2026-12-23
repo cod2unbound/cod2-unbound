@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import AsyncExitStack, suppress
 from pathlib import Path
+import signal
 import socket
 import struct
 import sys
@@ -93,6 +94,25 @@ class ProxyRelay(LoopbackRelay):
                                     bind=LOCAL, listen=0, server=LOCAL, port=28960,
                                     host_port=None, list_server=[], master=[], local_cod2x_identity=None,
                                     download_base=None, forward_authorization=False)
+
+    async def test_proxy_stop_is_queued_until_socket_cleanup(self):
+        loop = asyncio.get_running_loop()
+        start = web.SockSite.start
+
+        async def stop_after_start(site):
+            await start(site)
+            self.assertTrue(self.path.is_socket())
+            signum, stop = register.call_args.args
+            self.assertEqual(signum, signal.SIGTERM)
+            loop.call_soon(stop)
+            loop.call_soon(stop)
+
+        with patch.object(loop, 'add_signal_handler') as register, \
+                patch.object(loop, 'remove_signal_handler') as remove, \
+                patch.object(web.SockSite, 'start', stop_after_start):
+            await asyncio.wait_for(relay.run_cli(self.args), 2)
+        remove.assert_called_once_with(signal.SIGTERM)
+        self.assertFalse(self.path.exists())
 
     async def start_proxy(self):
         await self.listen(self.args, web.SockSite)

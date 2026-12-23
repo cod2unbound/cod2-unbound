@@ -466,7 +466,7 @@ def browser_match_routes(origin, address, forward_authorization=False):
             web.get('/join', match)]
 
 
-async def run(args):
+async def run(args, *, stop=None):
     proxy = getattr(args, 'proxy_socket', None)
     if proxy is not None:
         if (not args.origin or urlsplit(args.origin).scheme != 'https' or
@@ -860,9 +860,26 @@ async def run(args):
                     await web.TCPSite(runner, args.bind, args.listen).start()
                 if lan:
                     print(lan.links, flush=True)
-                await asyncio.Future()
+                if stop is None:
+                    await asyncio.Future()
+                else:
+                    await stop.wait()
             finally:
                 await runner.cleanup()
+
+
+async def run_cli(args):
+    if args.proxy_socket is None or os.name != 'posix':
+        return await run(args)
+    # Raising KeyboardInterrupt in an arbitrary callback can lose the stop
+    # request. Let the server coroutine close the runner and unlink its socket.
+    loop = asyncio.get_running_loop()
+    stop = asyncio.Event()
+    loop.add_signal_handler(signal.SIGTERM, stop.set)
+    try:
+        await run(args, stop=stop)
+    finally:
+        loop.remove_signal_handler(signal.SIGTERM)
 
 
 if __name__ == "__main__":
@@ -903,11 +920,8 @@ if __name__ == "__main__":
         parser.error("--invite requires --host-site")
     if not (args.server or args.list_server or args.master or args.browser_matches) and args.host_port is None:
         parser.error("select --server, --list-server, --master, --browser-matches or --host-port")
-    if args.proxy_socket is not None and os.name == 'posix':
-        # A normal service stop should remove the socket just like Ctrl-C.
-        signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
-        asyncio.run(run(args))
+        asyncio.run(run_cli(args))
     except (ValueError, OSError) as error:
         parser.error(str(error))
     except KeyboardInterrupt:
