@@ -13,7 +13,9 @@ internal static class WindowsRecycleBin
 
     private const uint NoConnectedElements = 0x2000;
 
-    internal static string Recycle(string path, nint owner, bool singleFile = false)
+    /// <param name="ask">Whether Windows may offer to delete for good what the Recycle Bin can't hold. Without it the
+    /// sink refuses that, and the item stays.</param>
+    internal static string Recycle(string path, nint owner, bool singleFile = false, bool ask = true)
     {
         const string message = "Windows couldn’t move this item to the Recycle Bin.";
         nint item = 0, progress = 0;
@@ -22,7 +24,9 @@ internal static class WindowsRecycleBin
         {
             Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(path, 0, ShellItemInterface, out item));
             progress = Marshal.GetComInterfaceForObject(sink, typeof(IRecycleProgressSink));
-            uint flags = Silent | NoErrorUi | EarlyFailure | NoConfirmation | AllowUndo | WantNukeWarning | RecycleOnDelete;
+            uint flags = Silent | NoErrorUi | EarlyFailure | NoConfirmation | AllowUndo | RecycleOnDelete;
+            if (ask)
+                flags |= WantNukeWarning;
             if (singleFile)
             {
                 // Fail before asking the Shell to remove a file on a drive without a Recycle Bin.

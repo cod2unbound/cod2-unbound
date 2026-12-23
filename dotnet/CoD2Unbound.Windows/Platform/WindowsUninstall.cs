@@ -50,7 +50,7 @@ internal static class WindowsUninstall
     {
         private readonly WindowsCredentials credentials = new();
 
-        public void Recycle(string path) => WindowsRecycleBin.Recycle(path, owner: 0);
+        public void Recycle(string path) => WindowsRecycleBin.Recycle(path, owner: 0, ask: false);
 
         public string? RealPath(string path) => WindowsFiles.RealPath(path);
 
