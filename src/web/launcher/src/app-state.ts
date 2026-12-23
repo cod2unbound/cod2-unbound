@@ -3,14 +3,14 @@ import { isConfigsHash } from "@/lib/configs-door"
 import { attention, type Attention } from "@/lib/attention.ts"
 import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
 import { GameTab } from "@/lib/game-tab.ts"
-import { Hosting } from "@/lib/hosting"
 import type { PaneName } from "@/lib/jump.ts"
-import { isLibraryHash } from "@/lib/library-door"
 import { lastMatch, matchSummaries, type LastMatch } from "@/lib/last-match.ts"
 import { loadoutChoices, type LoadoutChoice } from "@/lib/loadouts.ts"
 import { NewsFeed } from "@/lib/news.ts"
 import type { PageName } from "@/lib/pages.ts"
 import { PlayerKey } from "@/lib/player-key.ts"
+import { Hosting } from "@/lib/hosting"
+import { isLibraryHash } from "@/lib/library-door"
 import { ServerBrowser } from "@/lib/servers"
 import { LauncherSettings } from "@/lib/settings.ts"
 import { browserCheck, firstVisit, phone, Setup } from "@/lib/setup.ts"
@@ -67,10 +67,10 @@ export function createLauncher() {
     launch: (address, options, folder, relay, password) =>
       GameLaunch.launch(address, options, folder, relay, password),
   })
-  const hosting = new Hosting({ notify: notice => page.set({ notice }) })
   const news = new NewsFeed()
   const gameTab = new GameTab()
   const playerKey = new PlayerKey()
+  const hosting = new Hosting({ notify: notice => page.set({ notice }) })
   if (settings.problem) page.set({ notice: settings.problem })
 
   // Theme: the saved choice, or the system's while "Match System" is chosen.
@@ -84,8 +84,8 @@ export function createLauncher() {
 
   const follow = () => {
     servers.navigate()
-    hosting.navigate()
     const before = page.state.page
+    hosting.navigate()
     const next = servers.page || hosting.state.open ? "servers"
       : isLibraryHash(location.hash) ? "library"
       : isConfigsHash(location.hash) ? "configs" : "home"
@@ -171,6 +171,7 @@ export function createLauncher() {
       page.set({ emptied: true })
       settings.reload()
       servers.reloadSaved(null)
+      hosting.reload(null)
       playerKey.load()
       look()
     },

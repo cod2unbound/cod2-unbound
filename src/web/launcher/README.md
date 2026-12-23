@@ -10,8 +10,14 @@ Configs loads when it is opened: its own script, then `ConfigCatalog.json` and
 `ConfigRulesets.json` from `launcher/Resources`, the lists every launcher uses.
 The Library loads the same way. A worker, `home-recording-worker.js`, runs the
 reader of recordings (`tools/demofacts`).
-A new file in `dist/` or a new list also belongs in `assets.cmake` and in
-`HOME` in `tools/web/pair_site.py`.
+The build and `tools/web/pair_site.py` take every `home*` file that `dist/`
+holds. A new list also belongs in `assets.cmake` and in `HOME` in that script.
+
+Settings opens over any page. What the page keeps in the browser (files,
+databases and records) is listed by name in `src/lib/remove-all.ts`, which
+Remove Everything works through: a new store has to be added there. Screens
+that wait for something the game or the page doesn't do yet are switched off in
+`src/lib/features.ts`, and the pages in the bar are listed in `src/lib/pages.ts`.
 
 After changing anything under `src/`, `index.html` or `design-tokens.json`:
 

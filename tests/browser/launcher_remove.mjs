@@ -52,7 +52,7 @@ async function full(open) {
       'cod2-hosted-passwords': ['match'], 'cod2-web-fs-v1': ['x'], 'other-database': ['x']}, open),
     caches: {has: async name => kept.has(name), delete: async name => kept.delete(name),
       open: async () => ({keys: async () => [...cached.keys()], match: async name => cached.get(name)})},
-    localStorage: storage(['cod2:/site/:preferences', 'cod2:/site/cod2x/:recent', 'cod2:/other/:preferences', 'someone']),
+    localStorage: storage(['cod2:/site/:preferences', 'cod2:/site/:hosting', 'cod2:/site/cod2x/:recent', 'cod2:/other/:preferences', 'someone']),
     sessionStorage: storage(['cod2:/site/:stopped']),
     GameLaunch: {scope: 'cod2:/site/:'},
   };
@@ -83,7 +83,7 @@ test('a running game keeps everything', async () => {
   const quit = await page.play();
   assert.equal(await removeEverything(true, undefined, env), null);
   assert.equal(page.root.children.size, 4);
-  assert.equal(env.localStorage.data.size, 4);
+  assert.equal(env.localStorage.data.size, 5);
   await quit();
   assert.equal((await removeEverything(true, undefined, env)).failed.length, 0);
 });
