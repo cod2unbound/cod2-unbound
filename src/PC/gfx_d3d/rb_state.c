@@ -682,7 +682,7 @@ void RB_ChangeGenTexCoords(int samplerIndex, int genTexCoords)
         break;
     case 2:
         MatrixIdentity44(transform.m);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         transform._32 = -backEnd.texScrollAmountDx7;
 #else
         transform._32 = -backEnd.viewParms->depthHackNearClip;
@@ -1259,7 +1259,7 @@ void RB_UpdateViewportConstants(void)
 #endif
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     halfViewportWidth = (invRenderTargetWidth * (float)viewport.width) * 0.5f;
     halfViewportHeight = (invRenderTargetHeight * (float)viewport.height) * 0.5f;
 #else

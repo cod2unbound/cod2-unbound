@@ -712,17 +712,17 @@ void (*const RB_RenderCommandTable[34])(GfxRenderCommandExecState *execState) = 
     RB_ReturnCmd,
     RB_SetMaterialColorCmd,
     RB_SetLightPropertiesCmd,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_SetStencilRefValueCmd,
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_StencilPlanesCmd,
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_SetClipPlanesCmd,
 #else
     NULL,
@@ -756,17 +756,17 @@ void (*const RB_RenderCommandTable[34])(GfxRenderCommandExecState *execState) = 
     NULL,
 #endif
     RB_BlendSavedScreenCmd,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_DrawPointsCmd,
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_DrawLinesCmd,
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_DrawTrianglesCmd,
 #else
     NULL,
@@ -1353,7 +1353,7 @@ static void RB_DrawSunCmd(GfxRenderCommandExecState *execState)
     execState->cmd = (const void *)(cmd + byteCount);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static byte RB_ClearColorByte(float component)
 {
     float rounded = floorf(component * 255.0f + 0.5f);
@@ -1389,7 +1389,7 @@ void RB_ClearScreen(int whichToClear, const vec_t *color, float depth, int stenc
     RB_SetViewport( (const GfxViewport *)(viewport));
     backEnd.viewportIsDirty = 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     r = RB_ClearColorByte(color[0]);
     g = RB_ClearColorByte(color[1]);
     b = RB_ClearColorByte(color[2]);
@@ -1460,7 +1460,7 @@ static void RB_ClearScreenCmd(GfxRenderCommandExecState *execState)
 
 static void RB_BACKEND_REGPARM2_ABI RB_UpdateColorInternal(const vec_t *floatColor, byte *color)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Windows gfx 0x100328f0 writes RGBA without clamping; FISTP is
        nearest-even after the single-precision product. */
     color[0] = (byte)(int)__builtin_rintf(floatColor[0] * 255.0f);
@@ -3146,7 +3146,7 @@ static void RB_DrawTrianglesCmd(GfxRenderCommandExecState *execState)
 
     if (tess.indexCount != 0 || tess.optimizedIndexCount != 0)
         RB_EndSurface();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (backEnd.projection2D)
 #else
     if (!backEnd.projection2D)
@@ -3199,7 +3199,7 @@ static void RB_DrawTrianglesCmd(GfxRenderCommandExecState *execState)
             ((GfxVertexDx7 *)v)->xyz[0] = px / pw;
             ((GfxVertexDx7 *)v)->xyz[1] = py / pw;
             ((GfxVertexDx7 *)v)->xyz[2] = pz / pw;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             memcpy(&((GfxVertexDx7 *)v)->normal[0], &nx, sizeof(nx));
             memcpy(&((GfxVertexDx7 *)v)->normal[1], &ny, sizeof(ny));
 #else
@@ -3217,7 +3217,7 @@ static void RB_DrawTrianglesCmd(GfxRenderCommandExecState *execState)
             ((GfxVertexDx7 *)v)->xyz[1] = py;
             ((GfxVertexDx7 *)v)->xyz[2] = pz;
             ((GfxVertex *)v)->xyzw[3] = pw;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             memcpy(&((GfxVertex *)v)->normal[0], &nx, sizeof(nx));
             memcpy(&((GfxVertex *)v)->normal[1], &ny, sizeof(ny));
 #else
@@ -3433,7 +3433,7 @@ static inline void RB_SetLineVertex(char *tessBase, int vertIndex, int isDx7,
         char *v = tessBase + vertIndex * 36;
         ((GfxVertexDx7 *)v)->xyz[0] = px;
         ((GfxVertexDx7 *)v)->xyz[1] = py;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         memcpy(&((GfxVertexDx7 *)v)->xyz[2], &zBits, sizeof(zBits));
 #else
         ((GfxVertexDx7 *)v)->xyz[2] = zBits;
@@ -3448,7 +3448,7 @@ static inline void RB_SetLineVertex(char *tessBase, int vertIndex, int isDx7,
         char *v = tessBase + vertIndex * 64;
         ((GfxVertexDx7 *)v)->xyz[0] = px;
         ((GfxVertexDx7 *)v)->xyz[1] = py;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         memcpy(&((GfxVertexDx7 *)v)->xyz[2], &zBits, sizeof(zBits));
 #else
         ((GfxVertexDx7 *)v)->xyz[2] = zBits;
@@ -3643,12 +3643,12 @@ void RB_DrawTextInSpace(const char *text, FontHandle font, const vec_t *org, con
         }
 
         vc = RB_CheckTessOverflow4(t);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         RB_WriteQuadIndicesAt(t, vc, (unsigned short)tess.indexCount);
 #endif
         tess.vertexCount = vc + 4;
         tess.indexCount += 6;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         RB_WriteQuadIndices(t, vc);
 #endif
 
@@ -4167,7 +4167,7 @@ extern void RB_ChangeIndices(int value);
 #endif
 extern void RB_ClearAllStreamSources(void);
 extern void Image_RebuildCosinePowerMap(float shift);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static const Material *RB_FillTestMaterial(int macOffset)
 {
     const r_global_permanent_t *permanent = (const r_global_permanent_t *)imp_rgp;
@@ -4358,7 +4358,7 @@ void RB_ExecuteRenderCommands(const void *data)
     if (needToTouchImages)
         RB_TouchAllImages();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (RB_DVAR(imp_r_skipBackEnd)->current.enabled) {
         if (backEnd.viewportIsDirty)
             RB_UpdateViewport();
@@ -4431,7 +4431,7 @@ post_render:
         }
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (backEnd.viewportIsDirty) {
         RB_UpdateViewport();
     }
@@ -4475,7 +4475,7 @@ post_render:
             if (!RB_DVAR(imp_r_testFillEnable)->current.enabled) {
                 typedef void (*PrintFunc)(int, const char *, ...);
                 PrintFunc ri_printf = *(PrintFunc *)&ri;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ri_printf(0, "Fill testing uses extra textures and materials, so it is usually unavailable.\n");
                 ri_printf(0, "You must set 'r_testFillEnable' to 1 and vid_restart to test fill rates.\n");
 #else
@@ -4763,7 +4763,7 @@ static void RB_BlendSavedScreenCmd(GfxRenderCommandExecState *execState)
         unsigned int sh = (unsigned int)dxState.renderTargetHeight;
         screenWidth = (float)sw;
         screenHeight = (float)sh;
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if COD2_RECONCILED
         pow2Width = screenWidth;
         pow2Height = screenHeight;
 #else
@@ -4907,7 +4907,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
     xPos = x;
     xAdj = 0.0f;
     count = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cursor = (unsigned char)cursor;
 #endif
 
@@ -5226,7 +5226,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         float bloomCutoff = r_glowBloomCutoff->current.value;
         int bloomDesat = r_glowBloomDesaturation->current.integer;
         backEnd.codeConsts[32][0] = bloomCutoff;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* At a cutoff of 1 only pure white passes, and white stays 1 at any finite scale. */
         backEnd.codeConsts[32][1] = bloomCutoff < 1.0f ? 1.0f / (1.0f - bloomCutoff) : 1.0f;
 #else
@@ -5443,13 +5443,13 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         const Material *colorMtl = rgp.frameColorDebugMaterial;
 
         RB_DrawStretchPic(colorMtl, halfW * 0.5f, 0.5f * halfH, halfW * 0.5f, 0.5f * halfH,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                           0, 0, 1.0f, 1.0f, 0x0000ffff, (GfxPrimStatsTarget)10);
 #else
                           0, 0, 1.0f, 1.0f, 0xff000000, (GfxPrimStatsTarget)10);
 #endif
         RB_DrawStretchPic(colorMtl, halfW, 0.5f * halfH, halfW * 0.5f, 0.5f * halfH,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                           0, 0, 1.0f, 1.0f, 0x00ff00ff, (GfxPrimStatsTarget)10);
 #else
                           0, 0, 1.0f, 1.0f, 0xff000000, (GfxPrimStatsTarget)10);
@@ -5534,7 +5534,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         int halfH = (int)((float)dxState.renderTargetHeight * 0.5f);
         int halfW = (int)((float)dxState.renderTargetWidth * 0.5f);
         const Material *mixMtl = rgp.colorChannelMixerMaterial;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float savedColor[4];
         memcpy(savedColor, backEnd.codeConsts[27], sizeof(savedColor));
 #else
@@ -5552,7 +5552,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                           0.25f, 0.25f, 0.75f, 0.75f, 0xffffffff, (GfxPrimStatsTarget)10);
         RB_EndSurface();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         memcpy(backEnd.codeConsts[27], savedColor, sizeof(savedColor));
 #else
         backEnd.codeConsts[27][3] = save3;
@@ -5607,7 +5607,7 @@ static void RB_StretchPicRotateCmd(GfxRenderCommandExecState *execState)
     halfH = ((GfxCmdStretchPicRotate *)cmd)->h * 0.5f;
     midX = ((GfxCmdStretchPicRotate *)cmd)->x + halfW;
     midY = ((GfxCmdStretchPicRotate *)cmd)->y + halfH;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     radians = (float)((double)((GfxCmdStretchPicRotate *)cmd)->rotation * (3.14159265358979323846 / 180.0));
 #else
     radians = ((GfxCmdStretchPicRotate *)cmd)->rotation * (float)(3.14159265358979323846 / 180.0);
@@ -5850,7 +5850,7 @@ void RB_DrawLines3D(int count, int width, const GfxPointVertex *verts, int depth
                 ((GfxVertexDx7 *)vp_)->normal[0] = posA_w;
                 ((GfxVertexDx7 *)vp_)->normal[1] = 0;
                 ((GfxVertexDx7 *)vp_)->normal[2] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->normal[2] = 1.0f;
                 ((GfxVertex *)vp_)->color.packed = colA;
 #else
@@ -5860,7 +5860,7 @@ void RB_DrawLines3D(int count, int width, const GfxPointVertex *verts, int depth
                 ((GfxVertex *)vp_)->texCoord[0] = 0;
                 ((GfxVertex *)vp_)->texCoord[1] = 0;
                 ((GfxVertex *)vp_)->binormal[0] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)vp_)->binormal[1] = 0.0f;
@@ -5899,7 +5899,7 @@ void RB_DrawLines3D(int count, int width, const GfxPointVertex *verts, int depth
                 ((GfxVertex *)vp_)->color.packed = colB;
                 ((GfxVertex *)vp_)->texCoord[0] = 1.0f;
                 ((GfxVertex *)vp_)->texCoord[1] = 1.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)vp_)->binormal[0] = 1.0f;
@@ -5921,12 +5921,12 @@ void RB_DrawLines3D(int count, int width, const GfxPointVertex *verts, int depth
                 ((GfxVertex *)vp_)->color.packed = colA;
                 ((GfxVertex *)vp_)->texCoord[0] = 1.0f;
                 ((GfxVertex *)vp_)->texCoord[1] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)vp_)->binormal[0] = 1.0f;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)vp_)->binormal[1] = 0;
@@ -5991,7 +5991,7 @@ static inline void RB_SetClipSpaceVertex(char *tessBase, int vertIndex, int isDx
         ((GfxVertexDx7 *)v)->normal[0] = pw;
         ((GfxVertexDx7 *)v)->normal[1] = 0;
         ((GfxVertexDx7 *)v)->normal[2] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ((GfxVertex *)v)->normal[2] = 1.0f;
 #else
         ((GfxVertexDx7 *)v)->color.packed = 1.0f;
@@ -6070,7 +6070,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
 {
     char *t = (char *)&tess;
     const byte *cmd = (const byte *)execState->cmd;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     const Material *debugMtl = backEnd.projection2D ? rgp.whiteMaterial : rgp.pointMaterial;
 #else
     const Material *debugMtl = rgp.whiteMaterial;
@@ -6089,7 +6089,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
 
     isDx7 = r_rendererInUse->current.integer == 2;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!backEnd.projection2D) {
 #else
     if (backEnd.projection2D) {
@@ -6125,7 +6125,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
             cy = xyz[0] * row0[1] + xyz[1] * row1[1] + xyz[2] * row2[1] + row3[1];
             cz = xyz[0] * row0[2] + xyz[1] * row1[2] + xyz[2] * row2[2] + row3[2];
             cw = xyz[0] * row0[3] + xyz[1] * row1[3] + xyz[2] * row2[3] + row3[3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             cz -= 0.001f * cw;
 #endif
             ox = cw * invWidth;
@@ -6135,7 +6135,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
             ic = tess.indexCount;
 
             indices = tess.indices;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             indices[ic + 0] = (r_index_t)(vc + 3);
 #else
             indices[ic + 0] = (r_index_t)(vc + 1);
@@ -6144,7 +6144,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
             indices[ic + 2] = (r_index_t)(vc + 2);
             indices[ic + 3] = (r_index_t)(vc + 2);
             indices[ic + 4] = (r_index_t)vc;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             indices[ic + 5] = (r_index_t)(vc + 1);
 #else
             indices[ic + 5] = (r_index_t)(vc + 3);
@@ -6207,7 +6207,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->texCoord[0] = 0;
                 ((GfxVertex *)v)->texCoord[1] = 0;
                 ((GfxVertex *)v)->binormal[0] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)v)->binormal[1] = 0.0f;
@@ -6244,7 +6244,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->color.packed = color;
                 ((GfxVertex *)v)->texCoord[0] = 1.0f;
                 ((GfxVertex *)v)->texCoord[1] = 1.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)v)->binormal[0] = 1.0f;
@@ -6265,12 +6265,12 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->color.packed = color;
                 ((GfxVertex *)v)->texCoord[0] = 1.0f;
                 ((GfxVertex *)v)->texCoord[1] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)v)->binormal[0] = 1.0f;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)v)->binormal[1] = 0;
@@ -6312,7 +6312,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 0) * 36;
                 ((GfxVertexDx7 *)v)->xyz[0] = px - size;
                 ((GfxVertexDx7 *)v)->xyz[1] = py - size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertexDx7 *)v)->xyz[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertexDx7 *)v)->xyz[2] = pz_i;
@@ -6326,7 +6326,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 1) * 36;
                 ((GfxVertexDx7 *)v)->xyz[0] = px - size;
                 ((GfxVertexDx7 *)v)->xyz[1] = py + size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertexDx7 *)v)->xyz[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertexDx7 *)v)->xyz[2] = pz_i;
@@ -6340,7 +6340,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 2) * 36;
                 ((GfxVertexDx7 *)v)->xyz[0] = px + size;
                 ((GfxVertexDx7 *)v)->xyz[1] = py + size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertexDx7 *)v)->xyz[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertexDx7 *)v)->xyz[2] = pz_i;
@@ -6354,7 +6354,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 3) * 36;
                 ((GfxVertexDx7 *)v)->xyz[0] = px + size;
                 ((GfxVertexDx7 *)v)->xyz[1] = py - size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertexDx7 *)v)->xyz[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertexDx7 *)v)->xyz[2] = pz_i;
@@ -6370,7 +6370,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 0) * 64;
                 ((GfxVertex *)v)->xyzw[0] = px - size;
                 ((GfxVertex *)v)->xyzw[1] = py - size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertex *)v)->xyzw[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertex *)v)->xyzw[2] = pz_i;
@@ -6383,7 +6383,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->texCoord[0] = 0;
                 ((GfxVertex *)v)->texCoord[1] = 0;
                 ((GfxVertex *)v)->binormal[0] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)v)->binormal[1] = 0.0f;
@@ -6395,7 +6395,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 1) * 64;
                 ((GfxVertex *)v)->xyzw[0] = px - size;
                 ((GfxVertex *)v)->xyzw[1] = py + size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertex *)v)->xyzw[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertex *)v)->xyzw[2] = pz_i;
@@ -6416,7 +6416,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 2) * 64;
                 ((GfxVertex *)v)->xyzw[0] = px + size;
                 ((GfxVertex *)v)->xyzw[1] = py + size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertex *)v)->xyzw[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertex *)v)->xyzw[2] = pz_i;
@@ -6428,7 +6428,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->color.packed = color;
                 ((GfxVertex *)v)->texCoord[0] = 1.0f;
                 ((GfxVertex *)v)->texCoord[1] = 1.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)v)->binormal[0] = 1.0f;
@@ -6441,7 +6441,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 3) * 64;
                 ((GfxVertex *)v)->xyzw[0] = px + size;
                 ((GfxVertex *)v)->xyzw[1] = py - size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertex *)v)->xyzw[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertex *)v)->xyzw[2] = pz_i;
@@ -6453,12 +6453,12 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->color.packed = color;
                 ((GfxVertex *)v)->texCoord[0] = 1.0f;
                 ((GfxVertex *)v)->texCoord[1] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)v)->binormal[0] = 1.0f;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)v)->binormal[1] = 0;
@@ -6471,7 +6471,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
             tess.vertexCount += 4;
         }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         RB_EndSurface();
 #endif
     }

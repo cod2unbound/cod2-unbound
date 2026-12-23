@@ -26,7 +26,7 @@ extern const dvar_t *r_multiGpu;
 extern const dvar_t *r_skinCache;
 extern const dvar_t *r_specularColorScale;
 extern const dvar_t *r_sun_from_dvars;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const dvar_t *r_zFeather;
 extern const dvar_t *r_rendererInUse;
 #endif
@@ -411,6 +411,9 @@ static inline __attribute__((always_inline)) void *R_AllocCmd(int byteCount, int
     int availBytes;
     GfxCmdHeader *cmd;
 
+    /* The record's length has sixteen bits. */
+    if (byteCount <= 0 || byteCount > 65528)
+        return NULL;
     usedBytes = cl->usedTotal;
     availBytes = (int)sizeof(cl->cmds) - usedBytes;
     availBytes += cl->usedCritical;
@@ -484,6 +487,9 @@ static inline __attribute__((always_inline)) void *R_AllocCriticalCmd(int byteCo
     int usedBytes;
     GfxCmdHeader *cmd;
 
+    /* The record's length has sixteen bits. */
+    if (byteCount <= 0 || byteCount > 65528)
+        return NULL;
     usedBytes = cl->usedTotal;
     if ((int)sizeof(cl->cmds) - usedBytes <= byteCount - 1) {
         cl->lastCmd = NULL;
@@ -607,7 +613,7 @@ void R_AbortRenderCommands(void)
     cl->lastCmd = NULL;
 #endif
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     dx = (DxGlobals *)imp_dx;
     if (!dx->tempSkinPos) {
         return;
@@ -659,7 +665,7 @@ static void R_BeginFrame_impl(void)
         R_UpdateGpuSyncType();
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (R_ClearModifiedDvar(r_zFeather) && r_rendererInUse->current.integer != 2 &&
         r_zFeather->current.enabled && !dx.renderTargets[R_RENDERTARGET_FLOAT_Z].colorSurface) {
         ri.Printf(0, "Because r_zFeather was 0 during renderer initialization,\n"
@@ -746,7 +752,7 @@ void R_InitBackendData(void)
 
     data = (GfxBackEndData *)s_backEndData;
     frontEndDataOut = data;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0xc7e63 decommits pending temporary skin storage before reuse. */
     dx = (DxGlobals *)imp_dx;
     if (dx->tempSkinPos != 0) {
@@ -799,7 +805,7 @@ static void R_EndFrame_impl(void)
 
     data = (GfxBackEndData *)s_backEndData;
     frontEndDataOut = data;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0xc8038 releases the previous frame before selecting its cache. */
     dx = (DxGlobals *)imp_dx;
     if (dx->tempSkinPos != 0) {
@@ -817,7 +823,7 @@ static void R_EndFrame_impl(void)
     R_SelectSkinnedCacheForFrame(dx);
     R_ResetFrameBackendData();
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (dx->tempSkinPos != 0) {
         ri.Z_VirtualDecommitInternal(dx->tempSkinBuf, dx->tempSkinPos);
         dx->tempSkinPos = 0;
@@ -973,7 +979,7 @@ void R_AddCmdDrawTextWithCursor(const char *text, int maxChars, FontHandle font,
 {
     char hidden[1024];
     text = Cod2x_HideIpText(text, hidden, sizeof(hidden));
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (R_Cod2xDrawText(text, maxChars, font, x, y, xScale, yScale, color, style, cursorPos, cursor))
         return;
 #endif

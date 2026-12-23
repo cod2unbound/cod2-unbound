@@ -352,7 +352,7 @@ static void RB_DrawPolyInteriors(void)
                     ((GfxVertex *)to)->texCoord[1] = 0.0f;
 
                     ((GfxVertex *)to)->binormal[0] = 0.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     ((GfxVertex *)to)->binormal[1] = 1.0f;
                     ((GfxVertex *)to)->binormal[2] = 0.0f;
 #endif

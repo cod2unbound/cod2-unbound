@@ -10,7 +10,7 @@ extern double exp(double x);
 extern float fabsf(float x);
 extern float sqrtf(float x);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern double log(double x);
 
 /* Windows' renderer DLL owns its CRT random stream independently of the game.
@@ -134,7 +134,7 @@ void R_CreateWaterSetup(const water_t *source, int waterMapSetupIndex, water_t *
         for (m = -(M / 2); m < M / 2; m++) {
             ky = (float)m * m_scale;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             R_WaterGaussianRandom(&E_real, &E_imag);
 #else
             GaussianRandom(&E_real, &E_imag);
@@ -147,7 +147,7 @@ void R_CreateWaterSetup(const water_t *source, int waterMapSetupIndex, water_t *
 
             dot = kx * destination->winddir[0] + ky * destination->winddir[1];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac's jb takes the spectrum branch for unordered dot products. */
             if (!(dot <= 0.0f)) {
 #else

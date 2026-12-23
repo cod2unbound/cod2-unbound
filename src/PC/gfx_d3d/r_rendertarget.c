@@ -60,11 +60,11 @@ const char *R_DescribeFormat(int format)
 {
     switch (format) {
     case D3DFMT_A8R8G8B8:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 32:
 #endif
         return "24-bit color with 8-bit alpha";
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 23:
         return "16-bit color";
 #else
@@ -73,7 +73,7 @@ const char *R_DescribeFormat(int format)
 #endif
     case D3DFMT_A1R5G5B5:
         return "15-bit color with 1-bit alpha";
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     case D3DFMT_D32:
         return "32-bit depth without stencil";
 #endif
@@ -84,7 +84,7 @@ const char *R_DescribeFormat(int format)
     case D3DFMT_D24X8:
         return "24-bit depth without stencil";
     case D3DFMT_D16:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 70:
 #endif
         return "16-bit depth without stencil";
@@ -399,7 +399,7 @@ void R_InitRenderTargets(void)
     device = ((DxGlobals *)(dxPtr))->device;
     vtable = VTABLE(device);
     hr = ((HRESULT(D3DVTCC *)(void *, UINT, byte *))vtable[0x38 / 4])(
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         device, 0, (byte *)&DX_PTR()->windows[0].swapChain);
 #else
         device, 0, (byte *)&DX_PTR()->windows[0]);

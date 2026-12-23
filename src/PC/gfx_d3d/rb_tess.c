@@ -111,7 +111,7 @@ void RB_TessParticleCloud(const GfxEntity *re)
     R_LOG("--- RB_TessParticleCloud( %s ) ---\n", ((materialCommands_t *)RB_TessBase())->material->info.name);
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     args.vertexCount = 0x1000;
     args.primCount = 0x800;
 #else
@@ -120,7 +120,7 @@ void RB_TessParticleCloud(const GfxEntity *re)
 #endif
     args.firstVertexFromBase = 0;
     args.u.buf.baseVertex = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     args.u.buf.baseIndex = 0;
 #else
     args.u.buf.baseIndex = 0x800;
@@ -495,7 +495,7 @@ static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStamp_impl(const vec_t *origin, c
     v2 = v0 + 128;
     v3 = v0 + 192;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     lx = left[0] + up[0];
     ly = left[1] + up[1];
     lz = left[2] + up[2];
@@ -1383,7 +1383,7 @@ void RB_TessTriangles(const surfaceType_t *surfType)
     ((materialCommands_t *)tess)->optimizedVertexCount = (int)tri->vertexCount;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac RB_TessEntity type 9, 0xff56f and 0x1000f2. The untouched vertex
    attributes retain the defined storage already owned by the tess buffer. */
 static void RB_TessCylinderNative(const GfxEntity *re, int isDx7)
@@ -1505,7 +1505,7 @@ void RB_TessEntity(const GfxEntity *re)
     isDx7 = (r_rendererInUse->current.integer == 2);
 
     switch (reType) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 9:
         RB_TessCylinderNative(re, isDx7);
         return;
@@ -1630,7 +1630,7 @@ void RB_TessEntity(const GfxEntity *re)
         return;
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     case 5:
     {
 
@@ -1668,7 +1668,7 @@ void RB_TessEntity(const GfxEntity *re)
 
             MakeNormalVectors(((GfxEntity *)ent)->axis[0], right, fwd);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             angle = (float)((double)re->rotation * 0.017453292519943295);
 #else
             angle = ((GfxEntity *)ent)->rotation * 0.017453292519943295f;
@@ -1706,7 +1706,7 @@ void RB_TessEntity(const GfxEntity *re)
 
         {
             byte *texInfo = (*(byte **)&((GfxEntity *)ent)->customMaterial);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int cols = ((Material *)texInfo)->info.textureAtlasColumnCount;
             int rows = ((Material *)texInfo)->info.textureAtlasRowCount;
 #else
@@ -1796,7 +1796,7 @@ void RB_TessEntity(const GfxEntity *re)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 5:
 #else
     case 9:
@@ -1818,7 +1818,7 @@ void RB_TessEntity(const GfxEntity *re)
             segLen = sqrtf(segLen);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         color = (int)((unsigned int)re->materialRGBA[3] |
                       ((unsigned int)re->materialRGBA[0] << 8) |
                       ((unsigned int)re->materialRGBA[1] << 16) |
@@ -1834,7 +1834,7 @@ void RB_TessEntity(const GfxEntity *re)
             float railWidth;
             railWidth = r_railCoreWidth->current.value;
             float invLen = segLen * 0.00390625f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* One texture width across the line, one repeat every 256 units along it. */
             if (isDx7)
                 RB_AddLineDx7_impl((float *)b_start, (float *)b_end,

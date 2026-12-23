@@ -43,7 +43,7 @@ extern void *R_AllocStaticIndexBuffer(IDirect3DIndexBuffer9 **outBuf, int size);
 extern void R_FinishStaticVertexBuffer(IDirect3DVertexBuffer9 *buf);
 extern void R_FinishStaticIndexBuffer(IDirect3DIndexBuffer9 *ib);
 extern int rand(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void R_ResetRendererRandom(void);
 extern int R_RendererRandom(void);
 #endif
@@ -89,7 +89,7 @@ extern void R_AddCmdDrawStretchRaw(int x, int y, int w, int h, int cols, int row
 extern void R_AddCmdDrawQuadPic(vec2_t *verts, const vec_t *color, MaterialHandle material);
 extern void R_AddCmdDrawSprite(MaterialHandle material, const byte *rgbaColor, const vec_t *pos, float radius, float minScreenRadius, int renderFxFlags);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static vec2_t cornerTexCoords[4] = {{0, 0}, {0, 1}, {1, 0}, {1, 1}};
 static const r_index_t quadIndices[6] = {0, 1, 2, 2, 1, 3};
 #else
@@ -122,7 +122,7 @@ void R_SetColorMappings(void);
 static Bool R_CreateForInitOrReset(void);
 void R_BeginRegistration(vidConfig_t *vidConfigOut);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void R_InitModelDObj(void)
 {
     /* The original renderer reserved 100 bytes for an ILP32 DObj and passed
@@ -172,7 +172,7 @@ static void R_CreateParticleCloudBuffer(void)
 
             for (zIter = 0; zIter < 16; zIter++) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* Windows 10011d47..10011dba uses the renderer DLL CRT and
                  * float 1/32767, also advancing the subsequent water stream. */
                 float px = ((float)R_RendererRandom() * 3.0518509447574615e-5f + xBase) * 0.25f - 1.0f;
@@ -229,7 +229,7 @@ static void R_ReleaseForShutdownOrReset(void)
     R_Cod2xXrayRelease();
 #endif
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int i, j;
     SunFlareDynamic *flares = (SunFlareDynamic *)imp_sunFlareArray;
     for (i = 0; i < dx.windowCount; ++i)
@@ -393,7 +393,7 @@ static HRESULT R_CreateDevice(HWND hwnd, DWORD behavior, void *d3dpp)
 
 void R_UpdateGpuSyncType(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     dx.gpuSync = (*(const dvar_t **)imp_r_multiGpu)->current.enabled ? 0 :
                  (*(const dvar_t **)imp_r_gpuSync)->current.integer;
 #else
@@ -451,7 +451,7 @@ refexport_t *GetRefAPI(int apiVersion, refimport_t *rimp)
         return NULL;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     R_ResetRendererRandom();
 #endif
 
@@ -633,7 +633,7 @@ void R_GammaCorrect(byte *buffer, int bufSize)
     float invGamma;
     int i;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     invGamma = 1.0f / (*(const dvar_t **)imp_r_gamma)->current.value;
 #else
     invGamma = 1.0f / *(float *)(*(int *)imp_r_gamma + 8);
@@ -719,7 +719,7 @@ static void R_Shutdown(qboolean destroyWindow)
 #endif
         R_ReleaseForShutdownOrReset();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         while (dx.windowCount != 0) {
             int idx = --dx.windowCount;
             dx.windows[idx].hwnd = NULL;
@@ -764,7 +764,7 @@ void R_SetColorMappings(void)
         return;
     }
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     invGamma = 1.0f / (*(const dvar_t **)imp_r_gamma)->current.value;
 #if defined(__APPLE__)
     if ((*(const dvar_t **)imp_r_ignoreHwGamma)->current.enabled)
@@ -796,7 +796,7 @@ extern const char *va(const char *fmt, ...);
 
 static void R_DxFatalError(const char *fmt, int size, HRESULT hr)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     R_FatalInitError(va(fmt, size, DXGetErrorDescription9A(hr)));
 #else
     typedef void (*ri_fn)(int, const char *, ...);
@@ -818,13 +818,13 @@ static Bool R_CreateForInitOrReset(void)
     byte *dxp = (byte *)(void *)&dx;
     int i;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((ri_fn)ri.Printf)(0, "Initializing render targets...\n");
 #else
     ((ri_fn)ri.Printf)(0, "R_InitRenderTargets");
 #endif
     R_InitRenderTargets();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((ri_fn)ri.Printf)(0, "Initializing static model cache...\n");
 #else
     ((ri_fn)ri.Printf)(0, "R_InitStaticModelCache");
@@ -837,7 +837,7 @@ static Bool R_CreateForInitOrReset(void)
 #if defined(COD2_X64)
     )
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((ri_fn)ri.Printf)(0, "Initializing dynamic buffers...\n");
 #else
     ((ri_fn)ri.Printf)(0, "Dynamic buffers");
@@ -888,13 +888,13 @@ static Bool R_CreateForInitOrReset(void)
 
     dx.tempSkinBuf = (byte *)((void *(*)(int))ri.Z_VirtualReserveInternal)(0xa00000);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((ri_fn)ri.Printf)(0, "Initializing particle cloud buffer...\n");
 #else
     ((ri_fn)ri.Printf)(0, "Particle cloud");
 #endif
     R_CreateParticleCloudBuffer();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((ri_fn)ri.Printf)(0, "Creating Direct3D queries...\n");
 #else
     ((ri_fn)ri.Printf)(0, "State");
@@ -902,7 +902,7 @@ static Bool R_CreateForInitOrReset(void)
 
     dx.tempSkinPos = 0;
     dx.dynamicBufferFrame = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     dx.flushGpuQueryIssued = 0;
     dx.flushGpuQuery = NULL;
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
@@ -941,7 +941,7 @@ static Bool R_CreateForInitOrReset(void)
 #if defined(COD2_X64)
     )
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((ri_fn)ri.Printf)(0, "Setting initial state...\n");
 #else
     ((ri_fn)ri.Printf)(0, "Initial state");
@@ -1583,7 +1583,7 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
     if (!ri_printf)
         return;
     ri_printf(0, "----- R_Init -----\n");
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     extern void Cod2x_FeaturesRenderer(void);
     Cod2x_FeaturesRenderer();
 #endif
@@ -1753,7 +1753,7 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
         int i;
         float *sinTable = rg.sinTable;
         for (i = 0; i < 1024; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             double angle = (double)((float)i * 0.3515625f) * 0.017453292519943295;
 #else
             double angle = (double)i * 0.3515625 * 0.017453292519943295;
@@ -1765,7 +1765,7 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
     FFT_Init(rg.fftBitswap, rg.fftTrigTable);
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         R_InitModelDObj();
 #else
         int args[3] = { 0, 0, 0 };
@@ -1829,7 +1829,7 @@ Bool R_RecoverLostDevice(void)
     if (hr == (HRESULT)0x88760868)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Printf(0, "Recovering lost device...\n");
 #else
     Printf(0, "Recovering lost device");
@@ -1842,7 +1842,7 @@ Bool R_RecoverLostDevice(void)
     if (rgp.world)
         R_ReleaseWorld();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The native device provider takes presentation words and owns the SDL
      * window; it does not consume the original HWND word. */
     int displayMode = 0;
@@ -1856,7 +1856,7 @@ Bool R_RecoverLostDevice(void)
     int refreshRate = vidConfig.displayFrequency;
     int isFullscreen = vidConfig.isFullscreen != 0;
 #if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int aaSamples = (*(const dvar_t **)imp_r_aaSamples)->current.integer;
     dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
     dx.multiSampleQuality = 0;
@@ -1899,7 +1899,7 @@ aa_done:;
     d3dpp[6] = 1;
     d3dpp[8] = 0x4b;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int swapInterval = (*(const dvar_t **)imp_r_swapInterval)->current.enabled;
 #else
     int swapInterval = *(byte *)(*(int *)imp_r_swapInterval + 8);
@@ -1929,7 +1929,7 @@ aa_done:;
 #endif
 
     if (hr < 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         R_FatalInitError(va("Couldn't reset a lost Direct3D device - IDirect3DDevice9::Reset returned 0x%08x (%s)",
                             (unsigned int)hr, DXGetErrorDescription9A(hr)));
 #else
@@ -1945,7 +1945,7 @@ aa_done:;
     dx.deviceLost = 0;
 
     if (!R_CreateForInitOrReset()) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         R_FatalInitError("Couldn't reinitialize after a lost Direct3D device");
 #else
         Printf(0, "------- Initializing Renderer -------");
@@ -1970,7 +1970,7 @@ aa_done:;
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     R_SetColorMappings();
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Printf(0, "Finished recovering lost device.\n");
 #else
     Printf(0, "Device recovered successfully");
@@ -2077,7 +2077,7 @@ void ZSt16__introsort_loopIP15_D3DDISPLAYMODEiPFhRKS0_S3_EEvT_S6_T0_T1_(
             lo = first;
             hi = last;
             for (;;) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 while (comp(lo, &pivot))
                     lo++;
                 hi--;

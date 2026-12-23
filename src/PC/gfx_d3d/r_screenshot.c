@@ -15,7 +15,7 @@
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 
 static int lastNumber;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static vec3_t cubemapShotAxis[7][3] = {
     {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
     {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}},
@@ -38,7 +38,7 @@ typedef struct PendingScreenshot {
 } PendingScreenshot;
 static PendingScreenshot *pendingScreenshotHead, *pendingScreenshotTail;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define dx ((DxGlobals *)imp_dx)
 #else
 extern DxGlobals *dx;
@@ -345,7 +345,7 @@ void R_EndCubemapShot(const CubemapShot shotIndex)
     int *pixels;
     int gammaVal;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (shotIndex < 1 || shotIndex > 6)
         return;
     if (cubeShotGlob[shotIndex - 1]) {
@@ -357,7 +357,7 @@ void R_EndCubemapShot(const CubemapShot shotIndex)
     bufferSizeInBytes = res * res * 4;
     buffer = (byte *)ri.Z_MallocInternal(bufferSizeInBytes);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int border = dx->cubemapShotPixelBorder;
     int paddedRes = res + 2 * border;
     byte *padded = border ? (byte *)malloc((size_t)paddedRes * paddedRes * 4) : buffer;
@@ -395,7 +395,7 @@ void R_EndCubemapShot(const CubemapShot shotIndex)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     gammaVal = (*(const dvar_t **)imp_r_overbrightBits)->current.integer;
 #else
     gammaVal = (*r_gammaSetting)[2];
@@ -574,7 +574,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
     allocSize = maxWidth * maxHeight * bytesPerPixel + headerSize;
     buffer = (byte *)ri.Z_MallocInternal(allocSize);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac reads at the allocation base, then resamples after the header.
      * Z_MallocInternal zeroes the allocation, including the trailing bytes. */
     if (!R_GetFrontBufferData(vidConfig.width, vidConfig.height, bytesPerPixel, buffer)) {
@@ -705,7 +705,7 @@ void R_SaveCubemapShot(const char *filename, const CubemapShot shotIndex, const 
     vec3_t dir;
     float scale;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (shotIndex < 1 || shotIndex > 6 || !cubeShotGlob[shotIndex - 1])
         return;
 #endif
@@ -790,7 +790,7 @@ void R_SaveCubemapShot(const char *filename, const CubemapShot shotIndex, const 
     ri.FS_WriteFile(filename, targa, fileSize);
     ri.Z_FreeInternal(targa);
     ri.Z_FreeInternal(((byte **)&cubeShotGlob)[imgIndex]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cubeShotGlob[imgIndex] = NULL;
 #endif
 }
@@ -813,7 +813,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
     byte *pixel;
     float heightF;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (int face = 0; face < 6; ++face)
         if (!cubeShotGlob[face]) {
             for (int captured = 0; captured < 6; ++captured) {
@@ -853,7 +853,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                 for (y = 0; y < height; y++) {
                     for (x = 0; x < height; x++) {
                         byte *srcPixel = cubeShotPtr[faceIdx - 1] + pixelIndex * 4;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         faceLinear[pixelIndex * 3 + 0] = (float)pow((double)((float)srcPixel[2] * (1.0f / 255.0f)), (double)2.2f);
                         faceLinear[pixelIndex * 3 + 1] = (float)pow((double)((float)srcPixel[1] * (1.0f / 255.0f)), (double)2.2f);
                         faceLinear[pixelIndex * 3 + 2] = (float)pow((double)((float)srcPixel[0] * (1.0f / 255.0f)), (double)2.2f);
@@ -939,7 +939,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
 
                             dot = dir[0] * sourceDir[0] + dir[1] * sourceDir[1] + dir[2] * sourceDir[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             if (!(dot <= 0.0f)) {
 #else
                             if (dot > 0.0f) {
@@ -955,7 +955,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                 }
 
                 invSampleCount = 1.0f / (float)sampleCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ambientR = (float)pow((double)(sampleR * invSampleCount), (double)0.45454545f);
                 ambientG = (float)pow((double)(sampleG * invSampleCount), (double)0.45454545f);
                 ambientB = (float)pow((double)(sampleB * invSampleCount), (double)0.45454545f);
@@ -972,7 +972,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                 {
                     float rVal, gVal, bVal;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!(ambientR < 1.0f)) {
 #else
                     if (ambientR >= 1.0f) {
@@ -983,7 +983,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                     }
                     pixel[2] = (byte)(int)floorf(rVal + 0.5f);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!(ambientG < 1.0f)) {
 #else
                     if (ambientG >= 1.0f) {
@@ -994,7 +994,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                     }
                     pixel[1] = (byte)(int)floorf(gVal + 0.5f);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!(ambientB < 1.0f)) {
 #else
                     if (ambientB >= 1.0f) {
@@ -1161,7 +1161,7 @@ void R_ScreenshotCommand(GfxScreenshotType type)
     }
 
     arg = ri.Cmd_Argv(1);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (strcmp(arg, "savegame") == 0 && ri.Cmd_Argc() == 3) {
 #else
     if (strcmp(arg, "savegame") == 0 && ri.Cmd_Argc() >= 3) {

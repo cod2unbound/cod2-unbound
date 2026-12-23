@@ -6,7 +6,7 @@
 #if defined(COD2_X64)
 #include "PC/gfx_d3d/r_log.h"
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #include <stdlib.h>
 #endif
 extern dvar_t *r_rendererInUse;
@@ -78,7 +78,7 @@ extern r_global_permanent_t rgp;
 extern r_globals_t rg;
 extern refimport_t ri;
 extern const dvar_t *r_dlightLimit;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 extern void qsort(void *base, unsigned int nmemb, unsigned int size, int (*compar)(const void *, const void *));
 #endif
 
@@ -144,7 +144,7 @@ static int R_CompareDumpSceneEntities(const void *e0, const void *e1)
     sceneEnt0 = &scene.sceneEnts[index0];
     sceneEnt1 = &scene.sceneEnts[index1];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     uintptr_t key0, key1;
     if (type == 0) {
         key0 = (uintptr_t)DObjGetModel((void *)sceneEnt0->u.obj, 0);
@@ -303,7 +303,7 @@ void R_DefaultVertexFrames(int vertCount, GfxWorldVertex *verts)
 
 void qsortDrawSurfs(GfxDrawSurf *drawSurfs, int drawSurfCount)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     GfxDrawSurf *loStack[30], *hiStack[30];
     GfxDrawSurf *lo = drawSurfs, *hi;
     int top = 0;
@@ -541,7 +541,7 @@ void R_AddPolyToScene(MaterialHandle materialHandle, int lmapIndex, int vertCoun
     poly->verts = destVerts;
     memcpy(destVerts, verts, vc * sizeof(GfxWorldVertex));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     lmapIndex = (unsigned short)lmapIndex;
     entIndex = (scene.polyCount % 0x800) + 0x800;
 #else
@@ -642,7 +642,7 @@ static void __attribute_regparm__(2)
     zNear = refdef->zNear;
     if (!(zNear > 0.0f)) {
         zNear = (r_znear)->current.value;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         zNear = zNear > 0.01f ? zNear : 0.01f;
 #else
         if (zNear < 0.01f) {
@@ -704,7 +704,7 @@ static void __attribute_regparm__(1)
     r_globals_t *rgg;
 
     whichToClear = 7;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The original clears colour alone when the driver's multisample quality is above
      * zero and an earlier pass drew depth. That pass uses the single-sample depth
      * buffer, never this multisampled one, which would keep the last frame's depth. */
@@ -827,7 +827,7 @@ void R_RenderScene(const refdef_t *refdef)
     {
         void *world = rgp_p->world;
         if (!world) {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             /* Mac 1.3 (0xc5e5c) and the Windows 1.3 renderer both say this. */
             R_Error(1, "\x15R_RenderScene: NULL worldmodel");
 #else
@@ -849,7 +849,7 @@ void R_RenderScene(const refdef_t *refdef)
     blurRadius = ((const refdef_t *)refdef)->blurRadius;
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         isSplitscreen = refdef->width == ((const vidConfig_t *)imp_vidConfig)->width &&
                         refdef->height == ((const vidConfig_t *)imp_vidConfig)->height;
 #else
@@ -879,7 +879,7 @@ void R_RenderScene(const refdef_t *refdef)
             memcpy(fogActive, fogTarget, sizeof(GfxFog));
         } else {
             int prevTime = fogTarget->startTime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (fogPrev->techniqueOffset == fogTarget->techniqueOffset) {
 #else
             if (prevTime != fogTarget->techniqueOffset) {
@@ -887,7 +887,7 @@ void R_RenderScene(const refdef_t *refdef)
 
                 int duration = sunTime - prevTime;
                 float frac;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 frac = (float)(sceneTime - prevTime) / (duration > 0 ? (float)duration : 1.0f);
                 if (frac > 1.0f)
                     frac = 1.0f;
@@ -911,7 +911,7 @@ void R_RenderScene(const refdef_t *refdef)
                 for (i = 0; i < 4; i++) {
                     byte prev = ((byte *)&fogPrev->color)[i];
                     byte curr = ((byte *)&fogTarget->color)[i];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     ((byte *)&fogActive->color)[i] = (byte)(int)(prev + (int)(curr - prev) * frac);
 #else
                     ((byte *)&fogActive->color)[i] = (byte)(prev + (int)(curr - prev) * frac);
@@ -1107,7 +1107,7 @@ void R_RenderScene(const refdef_t *refdef)
             R_AddCmdDrawSurfs(drawSurfStart, drawSurfCount, (MaterialTechniqueType)1);
             R_AddCmdDrawSurfs(drawSurfStart, drawSurfCount, (MaterialTechniqueType)6);
             R_AddCmdDrawSun(viewIndex);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!R_EndDrawGroupLoop(2, viewIndex) && isSplitscreen)
                 R_AddCmdApplyEarlyPostEffects();
 #else
@@ -1153,7 +1153,7 @@ void R_RenderScene(const refdef_t *refdef)
             }
             R_BeginDrawGroupLoop((GfxDrawGroupType)4, viewIndex);
             R_AddCmdBeginView(scene.viewCount, &scene.def, (const GfxViewParms *)(viewParms), lodParms);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (isSplitscreen)
                 R_AddCmdApplyLatePostEffects(blurRadius);
 #else
@@ -1190,7 +1190,7 @@ void R_RenderScene(const refdef_t *refdef)
         if (debugEntCounts && debugEntCounts < scene.def.entityCount) {
 
             ri.Dvar_SetInt(r_debugEntCounts, 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             {
                 static const char *const typeNames[10] = {
                     "dobj", "xmodel", "smodel", "bmodel", "sprite", "rail core",
@@ -1244,7 +1244,7 @@ int R_AddStaticModelToScene(int smodelIndex)
         if (buf->frameCount == warnCount_007f1dcc)
             return -1;
         warnCount_007f1dcc = buf->frameCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         rii->Printf(2, "too many scene entities (more than %i)\n", 0x7fe);
 #else
         rii->Printf(2, "too many scene entities (more than %%i)\n", 0x7fe);
@@ -1336,7 +1336,7 @@ GfxEntity *R_AddRefEntityToScene(const GfxEntity *refEnt, GfxModel sceneModel, c
             }
 
             if (refEnt->reType > 9)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                 R_Error(1, "\x15R_AddRefEntityToScene: bad reType %i", refEnt->reType); /* as Mac 1.3 */
 #else
                 R_Error(1, "R_AddRefEntityToScene: bad reType %i", refEnt->reType);
