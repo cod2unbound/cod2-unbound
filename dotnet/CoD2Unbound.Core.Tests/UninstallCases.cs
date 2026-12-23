@@ -29,6 +29,33 @@ internal static partial class Program
         public void DeleteCdKey() { if (CredentialsRefuse) throw new IOException("refused"); KeyThere = false; }
         public void DeleteServerPasswords() { if (CredentialsRefuse) throw new IOException("refused"); PasswordsThere = false; }
         public bool SeparateServerRuns() => ServerRuns;
+
+        /// <summary>Other names for a folder, as a short name or a second drive letter gives it.</summary>
+        internal readonly Dictionary<string, string> OtherNames = [];
+        internal string? Unreadable;
+        public string? RealPath(string path)
+        {
+            if (path == Unreadable)
+                throw new UnauthorizedAccessException();
+            foreach (var (other, name) in OtherNames)
+                if (path == other || path.StartsWith(other + "/", StringComparison.Ordinal))
+                    path = name + path[other.Length..];
+            string real = "/";
+            foreach (string part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                // The disk ignores upper and lower case; the answer has its own spelling.
+                string? entry = Directory.EnumerateFileSystemEntries(real)
+                    .FirstOrDefault(item => string.Equals(Path.GetFileName(item), part, StringComparison.OrdinalIgnoreCase));
+                if (entry is null)
+                    return null;
+                if (new DirectoryInfo(entry).LinkTarget is { } target)
+                    entry = RealPath(Path.GetFullPath(target, real));
+                if (entry is null)
+                    return null;
+                real = entry;
+            }
+            return real;
+        }
     }
 
     private static void UninstallCases()
@@ -123,6 +150,67 @@ internal static partial class Program
             Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
             Equal(true, File.Exists(Path.Combine(folder, "games/CoD2/main/iw_00.iwd")));
             Equal((false, false), (File.Exists(Path.Combine(folder, "games/other.txt")), Directory.Exists(Path.Combine(folder, "main"))));
+            Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
+            Equal(true, File.Exists(Path.Combine(folder, "games/CoD2/main/iw_00.iwd")));
+        });
+        foreach (string way in new[] { "another spelling", "a link", "a short name" })
+            Case($"keeps a game folder inside that is remembered by {way}", (root, folder, platform) =>
+            {
+                Put(folder, "games/CoD2/main/iw_00.iwd", "game");
+                string inside = Path.Combine(folder, "games", "CoD2"), other = Path.Combine(root, "Shortcut");
+                if (way == "a link")
+                    Directory.CreateSymbolicLink(other, Path.Combine(folder, "games"));
+                if (way == "a short name")
+                    platform.OtherNames[other] = Path.Combine(folder, "games");
+                File.WriteAllText(Path.Combine(folder, "data-path.txt"),
+                    (way == "another spelling" ? Path.Combine(folder, "GAMES", "cod2") : Path.Combine(other, "CoD2")) + "\n");
+                Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
+                Equal((true, false), (File.Exists(Path.Combine(inside, "main/iw_00.iwd")), Directory.Exists(Path.Combine(folder, "main"))));
+            });
+        var unclear = new Dictionary<string, Action<string, string, string, UninstallStandIn>>
+        {
+            ["is empty"] = (_, _, file, _) => File.WriteAllText(file, "\n"),
+            ["is too long"] = (_, _, file, _) => File.WriteAllText(file, "/" + new string('a', 40_000)),
+            ["is a link"] = (root, _, file, _) => { Put(root, "elsewhere.txt", "/Games\n"); File.Delete(file); File.CreateSymbolicLink(file, Path.Combine(root, "elsewhere.txt")); },
+            ["is a folder"] = (_, _, file, _) => { File.Delete(file); Directory.CreateDirectory(file); },
+            ["is no text"] = (_, _, file, _) => File.WriteAllBytes(file, [(byte)'/', 0xff, 0xfe, 0x80]),
+            ["holds no whole path"] = (_, _, file, _) => File.WriteAllText(file, "Games/CoD2\n"),
+            ["holds two lines"] = (root, _, file, _) => File.WriteAllText(file, root + "/Games\n/CoD2\n"),
+            ["names a folder inside that is gone"] = (_, folder, file, _) => File.WriteAllText(file, folder + "/games/gone\n"),
+            ["names one inside by a link, and it is gone"] = (root, folder, file, _) =>
+            {
+                Directory.CreateSymbolicLink(Path.Combine(root, "Shortcut"), folder);
+                File.WriteAllText(file, root + "/Shortcut/gone/CoD2\n");
+            },
+            ["names this very folder"] = (_, folder, file, _) => File.WriteAllText(file, folder + "\n"),
+            ["names a folder that can't be followed"] = (root, _, file, platform) =>
+            {
+                platform.Unreadable = root + "/Closed/CoD2";
+                File.WriteAllText(file, platform.Unreadable + "\n");
+            },
+            ["can't be opened"] = (_, _, file, _) => { if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.None); },
+        };
+        foreach (var (what, make) in unclear)
+            Case($"moves nothing when the file that remembers the game folder {what}", (root, folder, platform) =>
+            {
+                make(root, folder, Path.Combine(folder, "data-path.txt"), platform);
+                var facts = Uninstall.Read(folder, platform);
+                Equal((true, true), (facts.GameUnclear, Uninstall.Facts(facts).Contains("Wait=1\r\nKeep", StringComparison.Ordinal)));
+                Equal(true, Uninstall.Facts(facts).Contains("Move=These files can’t be moved: ", StringComparison.Ordinal));
+                Sequence([new UninstallFailure(folder, UninstallReason.GameFolder)], Uninstall.Remove(folder, true, false, platform));
+                Equal((0, true, true), (platform.Moved.Count, platform.PasswordsThere, File.Exists(Path.Combine(folder, "main/players/one/config_mp.cfg"))));
+            });
+        Case("moves the folder when no game folder was ever chosen", (_, folder, platform) =>
+        {
+            File.Delete(Path.Combine(folder, "data-path.txt"));
+            Equal(false, Uninstall.Read(folder, platform).GameUnclear);
+            Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
+            Equal(false, Directory.Exists(folder));
+        });
+        Case("moves the folder when the game's own drive isn't there", (root, folder, platform) =>
+        {
+            File.WriteAllText(Path.Combine(folder, "data-path.txt"), root + "/Volumes/Away/CoD2\n");
+            Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
         });
         Case("names credentials that stayed", (_, folder, platform) =>
         {

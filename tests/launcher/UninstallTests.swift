@@ -184,10 +184,62 @@ struct Home {
         places.gameFolder = home.user.appendingPathComponent(support + "/games/cod2").path
         check(home.run(files: true, places: places) == .done, "a game folder inside ours doesn't stop it")
         check(home.has(support + "/games/CoD2/main/iw_00.iwd") && !home.has(support + "/games/other.txt") && !home.has(support + "/main"), "everything around it goes, and the game stays")
-        // The folder itself chosen as the game folder: nothing in it goes.
-        let same = try Home(run, "game-same")
-        places = same.places; places.gameFolder = same.user.appendingPathComponent(support).path
-        check(same.run(files: true, places: places) == .done && same.has(support + "/main/players/loadout.cfg"), "a game folder is never moved")
+        // Later, with nothing but the file in the folder to say so.
+        let again = try Home(run, "game-again")
+        try again.write("game", support + "/games/CoD2/main/iw_00.iwd")
+        try again.write(again.user.appendingPathComponent(support + "/games/CoD2").path + "\n", support + "/data-path.txt")
+        places = again.places; places.gameFolder = ""
+        for _ in 0..<2 {
+            check(again.run(files: true, places: places) == .done && again.has(support + "/games/CoD2/main/iw_00.iwd") && !again.has(support + "/main"), "the remembered game folder stays, every time")
+        }
+        // By a link from outside.
+        let link = try Home(run, "game-link")
+        try link.write("game", support + "/games/CoD2/main/iw_00.iwd")
+        try FileManager.default.createSymbolicLink(at: link.user.appendingPathComponent("Shortcut"), withDestinationURL: link.user.appendingPathComponent(support + "/games"))
+        places = link.places; places.gameFolder = link.user.appendingPathComponent("Shortcut/CoD2").path
+        check(link.run(files: true, places: places) == .done && link.has(support + "/games/CoD2/main/iw_00.iwd") && !link.has(support + "/main"), "a game folder named by a link stays")
+        try gameUnclear(run)
+    }
+
+    /// The game folder may be in ours and nothing says where: no file moves, and the folder is named.
+    static func gameUnclear(_ run: URL) throws {
+        // “~” in a game folder is the made-up home.
+        func stops(_ name: String, gameFolder: String? = nil, _ make: (Home, URL) throws -> Void = { _, _ in }) throws {
+            let home = try Home(run, "unclear " + name)
+            try make(home, home.user.appendingPathComponent(support + "/data-path.txt"))
+            var places = home.places; if let gameFolder { places.gameFolder = gameFolder.replacingOccurrences(of: "~", with: home.user.path) }
+            check(UninstallSizes.read(places, downloads: 0, hostedServers: 0, actions: home.bin.actions).gameUnclear, "\(name): known before the choice")
+            check(home.run(files: true, places: places) == .failed([.init(path: home.user.appendingPathComponent(support).path, reason: .gameFolder)]), "\(name): stops and is named")
+            check(home.has(support + "/main/players/loadout.cfg") && home.bin.passwords.count == 3 && home.appThere && home.othersThere, "\(name): nothing moved")
+            check(home.run(places: places) == .done, "\(name): keeping the files still works")
+        }
+        try stops("gone, inside", gameFolder: "~/" + support + "/games/gone")
+        try stops("gone, inside, another spelling", gameFolder: "~/" + support.uppercased() + "/gone")
+        try stops("gone, inside by a link", gameFolder: "~/Shortcut/gone/CoD2") { home, _ in
+            try FileManager.default.createSymbolicLink(at: home.user.appendingPathComponent("Shortcut"), withDestinationURL: home.user.appendingPathComponent(support))
+        }
+        try stops("the folder itself", gameFolder: "~/" + support)
+        try stops("no whole path", gameFolder: "Games/CoD2")
+        try stops("closed folder", gameFolder: "~/Closed/CoD2") { home, _ in
+            try FileManager.default.createDirectory(at: home.user.appendingPathComponent("Closed"), withIntermediateDirectories: true, attributes: [.posixPermissions: 0])
+        }
+        try stops("empty file") { _, file in try Data("\n".utf8).write(to: file) }
+        try stops("long file") { _, file in try Data(("/" + String(repeating: "a", count: 40_000)).utf8).write(to: file) }
+        try stops("no text") { _, file in try Data([0x2f, 0xff, 0xfe, 0x80]).write(to: file) }
+        try stops("two lines") { _, file in try Data("/Games\n/CoD2\n".utf8).write(to: file) }
+        try stops("file is a link") { home, file in try FileManager.default.createSymbolicLink(at: file, withDestinationURL: home.user.appendingPathComponent("Games/CoD2/main/iw_00.iwd")) }
+        try stops("file is a folder") { _, file in try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false) }
+        try stops("closed file") { _, file in try Data("/Games\n".utf8).write(to: file); chmod(file.path, 0) }
+        // An older version's folder counts too, and then none of the files moves.
+        let older = try Home(run, "unclear older")
+        try older.write("\n", "Library/Application Support/CoD2 Silicon/data-path.txt")
+        check(older.run(files: true) == .failed([.init(path: older.user.appendingPathComponent("Library/Application Support/CoD2 Silicon").path, reason: .gameFolder)]) && older.has(support), "an older folder stops it too")
+        // A game on a drive that isn't there, and no game folder at all, stop nothing.
+        for (name, game) in [("away", "/Volumes/cod2-unbound-not-there/CoD2"), ("never", "")] {
+            let home = try Home(run, "unclear " + name)
+            var places = home.places; places.gameFolder = game
+            check(home.run(files: true, places: places) == .done && !home.has(support), "\(name): the files move")
+        }
     }
 
     static func refusals(_ run: URL) throws {
@@ -217,7 +269,7 @@ struct Home {
         func read(_ places: UninstallPlaces? = nil) -> UninstallSizes { .read(places ?? home.places, downloads: 0, hostedServers: 1, actions: home.bin.actions) }
         let sizes = read()
         check(sizes.app > 0 && sizes.caches > 0 && sizes.loadouts > 0 && sizes.recordings > 0 && sizes.hosting > 0 && sizes.rest > 0, "every line has a size: \(sizes)")
-        check(sizes.files == UninstallSizes.measure(home.user.appendingPathComponent(support), except: nil), "the lines add up to the folder")
+        check(sizes.files == UninstallSizes.measure(home.user.appendingPathComponent(support)), "the lines add up to the folder")
         check(sizes.older == 0 && sizes.passwords == 3, "no older files; passwords are counted, not read")
         try home.write(String(repeating: "x", count: 100_000), "Library/Application Support/CoD2 Silicon/main/a.cfg")
         check(read().older >= 100_000, "an older version's files have their own size")

@@ -52,6 +52,8 @@ internal static class WindowsUninstall
 
         public void Recycle(string path) => WindowsRecycleBin.Recycle(path, owner: 0);
 
+        public string? RealPath(string path) => WindowsFiles.RealPath(path);
+
         public bool CdKeyStored() =>
             credentials.ReadAsync(SetupSession.KeySecret, default).AsTask().GetAwaiter().GetResult() is not null;
 

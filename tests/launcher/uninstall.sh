@@ -5,7 +5,7 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 mkdir -p "$root/output"
 scratch=$(mktemp -d "$root/output/cod2-uninstall.XXXXXX")
-trap '/usr/bin/chflags -R nouchg "$scratch"; rm -rf "$scratch"' EXIT INT TERM
+trap '/bin/chmod -R u+rwX "$scratch"; /usr/bin/chflags -R nouchg "$scratch"; rm -rf "$scratch"' EXIT INT TERM
 sdk=$(/usr/bin/xcrun --sdk macosx --show-sdk-path)
 clang="/usr/bin/xcrun clang -target arm64-apple-macos26 -isysroot $sdk -DCOD2_X64=1 -DCOD2_CODX=1"
 $clang -fobjc-arc -c "$root/launcher/NativeSetup.m" -o "$scratch/setup.o"

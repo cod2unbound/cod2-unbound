@@ -66,7 +66,7 @@ struct UninstallPlaces: Sendable {
 }
 
 struct UninstallFailure: Error, Equatable, Identifiable, Sendable {
-    enum Reason: Equatable, Sendable { case linkedFolder, linkedFile, refused, keychain }
+    enum Reason: Equatable, Sendable { case linkedFolder, linkedFile, refused, gameFolder, keychain }
     var path: String
     var reason: Reason
     var isKey = false
@@ -102,10 +102,10 @@ enum UninstallPath {
         return String(cString: found)
     }
     static func holds(_ folder: String, _ path: String) -> Bool { path == folder || path.hasPrefix(folder + "/") }
-    /// `folder` whole, or in pieces around `kept` when that lies inside it. A folder that is `kept` gives nothing.
-    static func pieces(_ folder: URL, around kept: String?) throws -> [URL] {
-        guard let kept, holds(folder.path, kept) else { return [folder] }
-        if kept == folder.path { return [] }
+    /// `folder` whole, or in pieces around what is `kept` inside it. A folder that is kept gives nothing.
+    static func pieces(_ folder: URL, around kept: [String]) throws -> [URL] {
+        if kept.contains(folder.path) { return [] }
+        guard kept.contains(where: { holds(folder.path, $0) }) else { return [folder] }
         return try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted().flatMap {
             try pieces(folder.appendingPathComponent($0), around: kept)
         }
@@ -114,6 +114,62 @@ enum UninstallPath {
     static func inode(_ url: URL) -> UInt64? {
         var info = stat()
         return lstat(url.path, &info) == 0 ? UInt64(info.st_ino) : nil
+    }
+}
+
+/// The Call of Duty 2 game folder, when it lies in a folder that is about to move.
+enum UninstallGame {
+    /// Where the launcher remembers it.
+    static let marker = "data-path.txt"
+    private enum Remembered { case never, at(String), unreadable }
+
+    /// What stays when `folder` moves: nothing in most cases, else the game folder and the file that remembers it, so
+    /// that the next removal knows about it too. Nil when the game can't be told apart from the player's files: the
+    /// file can't be read, or the folder it names can't be followed and may be in here.
+    static func kept(in folder: URL, gameFolder: String) -> [String]? {
+        var paths = gameFolder.isEmpty ? [] : [gameFolder]
+        switch remembered(folder) {
+        case .never: break
+        case .at(let path): paths.append(path)
+        case .unreadable: return nil
+        }
+        var kept: [String] = []
+        for path in paths {
+            guard path.hasPrefix("/") else { return nil }
+            if let real = UninstallPath.real(path) {
+                if real == folder.path { return nil }
+                if UninstallPath.holds(folder.path, real) { kept.append(real) }
+            } else {
+                guard errno == ENOENT || errno == ENOTDIR, let place = nearest(path) else { return nil }
+                // The disk ignores upper and lower case, and there is nothing here to give the right spelling.
+                if [place, path].contains(where: { UninstallPath.holds(plain(folder.path), plain($0)) }) { return nil }
+            }
+        }
+        return kept.isEmpty ? [] : kept + [folder.appendingPathComponent(marker).path]
+    }
+    private static func plain(_ path: String) -> String { path.precomposedStringWithCanonicalMapping.lowercased() }
+    /// Only a missing file means that no folder was ever chosen.
+    private static func remembered(_ folder: URL) -> Remembered {
+        let fd = open(folder.appendingPathComponent(marker).path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { return errno == ENOENT ? .never : .unreadable }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= 32_768,
+              let data = try? file.readToEnd(), let text = String(data: data, encoding: .utf8) else { return .unreadable }
+        let path = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard path.hasPrefix("/"), !path.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else { return .unreadable }
+        return .at(path)
+    }
+    /// Where a path that isn't there would be: its last part that exists, followed, and the rest as written.
+    private static func nearest(_ path: String) -> String? {
+        var parts = path.split(separator: "/").map(String.init), rest: [String] = []
+        while let last = parts.popLast() {
+            guard last != "..", last != "." else { return nil }
+            rest.insert(last, at: 0)
+            if let real = UninstallPath.real("/" + parts.joined(separator: "/")) { return (real == "/" ? "" : real) + "/" + rest.joined(separator: "/") }
+            guard errno == ENOENT || errno == ENOTDIR else { return nil }
+        }
+        return nil
     }
 }
 
@@ -159,22 +215,26 @@ struct UninstallSizes: Equatable, Sendable {
     var rest: Int64 = 0
     var older: Int64 = 0
     var passwords = 0
+    /// The files can't be moved, because the game folder can't be told apart from them.
+    var gameUnclear = false
     var files: Int64 { loadouts + recordings + hosting + rest }
 
     static func read(_ places: UninstallPlaces, downloads: Int64, hostedServers: Int, actions: UninstallActions = .init()) -> UninstallSizes {
         var sizes = UninstallSizes()
-        let game = places.gameFolder.isEmpty ? nil : UninstallPath.real(places.gameFolder)
+        func kept(_ folder: URL) -> [String] { UninstallGame.kept(in: folder, gameFolder: places.gameFolder) ?? [] }
         func size(_ items: [UninstallPlaces.Item]) -> Int64 {
             items.reduce(0) { total, item in
                 guard case .ready(let url) = UninstallPath.find(item, in: places.user) else { return total }
-                return total + measure(url, except: game)
+                return total + measure(url, except: kept(url))
             }
         }
-        sizes.app = measure(places.app, except: nil)
+        sizes.app = measure(places.app)
         sizes.caches = size(places.caches)
         sizes.older = size(places.older)
         sizes.hostedServers = hostedServers
+        sizes.gameUnclear = !Uninstaller.unclear(places).isEmpty
         if case .ready(let home) = UninstallPath.find(places.files[0], in: places.user) {
+            let game = kept(home)
             let total = measure(home, except: game)
             sizes.hosting = measure(home.appendingPathComponent("hosting"), except: game)
             let own = ["shaders", "shaders-previous", "logs", "steam", "tmp", "map-artwork-v1", "directory"]
@@ -189,7 +249,7 @@ struct UninstallSizes: Equatable, Sendable {
         return sizes
     }
     /// Links are not followed: a linked file or folder counts for nothing.
-    static func measure(_ folder: URL, except kept: String?) -> Int64 {
+    static func measure(_ folder: URL, except kept: [String] = []) -> Int64 {
         let keys: Set<URLResourceKey> = [.totalFileAllocatedSizeKey, .isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey]
         guard let root = try? folder.resourceValues(forKeys: keys), root.isSymbolicLink != true else { return 0 }
         if root.isRegularFile == true { return Int64(root.totalFileAllocatedSize ?? 0) }
@@ -197,7 +257,7 @@ struct UninstallSizes: Equatable, Sendable {
         var total: Int64 = 0
         for case let url as URL in walker {
             guard let values = try? url.resourceValues(forKeys: keys) else { continue }
-            if values.isDirectory == true, let kept, UninstallPath.real(url.path) == kept { walker.skipDescendants(); continue }
+            if values.isDirectory == true, !kept.isEmpty, let real = UninstallPath.real(url.path), kept.contains(real) { walker.skipDescendants(); continue }
             if values.isRegularFile == true { total += Int64(values.totalFileAllocatedSize ?? 0) }
         }
         return total
@@ -231,12 +291,22 @@ struct Uninstaller: Sendable {
         return flock(fd, LOCK_SH | LOCK_NB) != 0 && errno == EWOULDBLOCK
     }
 
+    /// The folders of the player's files that can't be told apart from the game folder. With one of them, none moves.
+    static func unclear(_ places: UninstallPlaces) -> [UninstallFailure] {
+        (places.files + places.older).filter { $0.kind == .folder }.compactMap { item in
+            guard case .ready(let url) = UninstallPath.find(item, in: places.user),
+                  UninstallGame.kept(in: url, gameFolder: places.gameFolder) == nil else { return nil }
+            return .init(path: places.user.appendingPathComponent(item.path).path, reason: .gameFolder)
+        }
+    }
+
     func run(progress: @Sendable (UninstallStep) -> Void = { _ in }) -> Outcome {
         var failures: [UninstallFailure] = []
-        let game = places.gameFolder.isEmpty ? nil : UninstallPath.real(places.gameFolder)
-        if choice.files {
+        let unclear = choice.files ? Self.unclear(places) : []
+        failures += unclear
+        if choice.files && unclear.isEmpty {
             progress(.files)
-            for item in places.files + places.older { failures += move(item, around: game) }
+            for item in places.files + places.older { failures += move(item) }
             let services = [places.passwordService].compactMap { $0 } + [UninstallPlaces.olderPasswordService]
             let refused = services.filter { !actions.deletePasswords($0) }
             if !refused.isEmpty {
@@ -245,18 +315,19 @@ struct Uninstaller: Sendable {
         }
         if choice.key {
             progress(.key)
-            for item in places.keyItems { failures += move(item, around: game) }
+            for item in places.keyItems { failures += move(item) }
             removeEmptyKeyFolder()
         }
         progress(.caches)
-        // Caches somebody moved elsewhere behind a link are left there, and don't keep the app from going.
-        for item in places.caches { failures += move(item, around: game).filter { $0.reason != .linkedFolder && $0.reason != .linkedFile } }
+        // Caches behind a link somebody made, or near a game folder that can't be told, are left there, and don't
+        // keep the app from going.
+        for item in places.caches { failures += move(item).filter { ![.linkedFolder, .linkedFile, .gameFolder].contains($0.reason) } }
         guard failures.isEmpty else { return .failed(failures) }
         progress(.app)
         return moveApp() ? .done : .appStayed
     }
 
-    private func move(_ item: UninstallPlaces.Item, around game: String?) -> [UninstallFailure] {
+    private func move(_ item: UninstallPlaces.Item) -> [UninstallFailure] {
         func failure(_ reason: UninstallFailure.Reason, _ url: URL? = nil) -> UninstallFailure {
             .init(path: url?.path ?? places.user.appendingPathComponent(item.path).path, reason: reason, isKey: item.isKey)
         }
@@ -265,7 +336,9 @@ struct Uninstaller: Sendable {
         case .linked: return [failure(item.kind == .file ? .linkedFile : .linkedFolder)]
         case .other: return [failure(.refused)]
         case .ready(let url):
-            guard let pieces = try? UninstallPath.pieces(url, around: game) else { return [failure(.refused)] }
+            // Asked again right before the move.
+            guard let kept = item.kind == .file ? [] : UninstallGame.kept(in: url, gameFolder: places.gameFolder) else { return [failure(.gameFolder)] }
+            guard let pieces = try? UninstallPath.pieces(url, around: kept) else { return [failure(.refused)] }
             return pieces.compactMap { piece in
                 do { try actions.trash(piece) } catch { return failure(.refused, pieces.count == 1 ? nil : piece) }
                 return nil
@@ -329,6 +402,8 @@ enum UninstallCleanup {
 enum UninstallWords {
     static let title = "Uninstall CoD2 Unbound?"
     static let passwords = "Saved server passwords"
+    /// In place of moving the files, before the player chooses.
+    static let gameUnclear = "These files can’t be moved: CoD2 Unbound couldn’t tell your Call of Duty 2 game folder apart from them."
     static let gameRunning = "The game is running. Quit the game to uninstall."
 
     static func message(_ sizes: UninstallSizes?) -> String {
@@ -384,6 +459,7 @@ enum UninstallWords {
         case .linkedFolder: "It’s a link to a folder somewhere else, so it was left alone."
         case .linkedFile: "It’s a link to a file somewhere else, so it was left alone."
         case .refused: "macOS didn’t allow it."
+        case .gameFolder: "CoD2 Unbound couldn’t tell your Call of Duty 2 game folder apart from this one, so nothing in it was moved."
         case .keychain: "Your keychain didn’t allow it. You can delete them in Keychain Access."
         }
         return failure.isKey ? text + " This file holds your CD key." : text
