@@ -1,28 +1,33 @@
 /* Included by src/PC/gfx_d3d/r_rendertarget.c in the browser build (COD2_HOSTED). */
-static int s_sceneRefused; /* WebGL would not make the smaller scene */
+extern int webgl2_scene_scaled(void);
+static int s_sceneAsked; /* its size is being chosen for WebGL to make it */
 
+/* Once WebGL has been asked, the scene is only smaller than the display if it could make it so. */
 int RB_SceneTarget_Wanted(void)
 {
-    return !s_sceneRefused;
+    return s_sceneAsked || webgl2_scene_scaled();
 }
 
-/* Called when the device has been made and the display's size is known. */
-void Web_MakeScene(int samples, int alpha)
+/* The device has been made for this display and its scene comes next (webgl2_set_samples). */
+void Web_ChooseScene(int width, int height)
 {
-    extern void webgl2_set_scene(int samples, int width, int height, int scene_width, int scene_height, int alpha);
-    extern int webgl2_scene_scaled(void);
-    const vidConfig_t *display = VIDCONFIG();
+    extern void webgl2_scale_scene(int width, int height);
 
-    s_sceneRefused = 0;
+    vidConfig.width = width;
+    vidConfig.height = height;
+    s_sceneAsked = 1;
     R_ChooseSceneSize();
-    webgl2_set_scene(samples, display->width, display->height, s_sceneWidth, s_sceneHeight, alpha);
-    if (!R_SceneScaled())
-        return;
-    if (webgl2_scene_scaled()) {
+    s_sceneAsked = 0;
+    webgl2_scale_scene(s_sceneWidth, s_sceneHeight);
+}
+
+void Web_SceneMade(void)
+{
+    const int asked = R_SceneScaled();
+
+    R_ChooseSceneSize();
+    if (R_SceneScaled())
         ri.Printf(0, "The 3D scene is drawn at %i x %i (r_renderScale)\n", s_sceneWidth, s_sceneHeight);
-        return;
-    }
-    s_sceneRefused = 1;
-    R_ChooseSceneSize();
-    ri.Printf(0, "WebGL can't make a scene smaller than the display: it is drawn at full size\n");
+    else if (asked)
+        ri.Printf(0, "WebGL can't make a scene smaller than the display: it is drawn at full size\n");
 }

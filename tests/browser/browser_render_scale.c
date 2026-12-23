@@ -9,7 +9,8 @@
 #include "platform/cod2x_film_gl.h"
 #include "webgl2_compat.h"
 
-extern void webgl2_set_scene(int requested, int full_width, int full_height, int width, int height, int scene_alpha);
+extern void webgl2_scale_scene(int width, int height);
+extern void webgl2_set_samples(int requested, int width, int height, int scene_alpha);
 extern void webgl2_scene_begin(void);
 extern void webgl2_scene_end(void);
 extern int webgl2_scene_scaled(void);
@@ -75,7 +76,8 @@ static void check_scale(int width, int height, int percent, int samples, int alp
     const int w = ((width * percent + 50) / 100) & ~1, h = ((height * percent + 50) / 100) & ~1;
     GLboolean mask;
 
-    webgl2_set_scene(samples, width, height, w, h, alpha);
+    webgl2_scale_scene(w, h);
+    webgl2_set_samples(samples, width, height, alpha);
     assert(webgl2_scene_scaled() && !webgl2_scene_is_open());
     assert(webgl2_scene_has_alpha() == alpha);
     assert(value(GL_DRAW_FRAMEBUFFER_BINDING) == 0);
@@ -239,7 +241,7 @@ int main(void)
     }
 
     /* Full size after a smaller one: as before the setting, and begin and end do nothing. */
-    webgl2_set_scene(1, 200, 40, 200, 40, 1);
+    webgl2_set_samples(1, 200, 40, 1);
     assert(!webgl2_scene_scaled() && webgl2_scene_has_alpha());
     GLint scene = value(GL_DRAW_FRAMEBUFFER_BINDING);
     int width, height;
@@ -250,11 +252,12 @@ int main(void)
 
     /* More than WebGL can make: no smaller scene, and the canvas is drawn on. */
     int most = value(GL_MAX_RENDERBUFFER_SIZE);
-    webgl2_set_scene(1, most * 2 + 4, 16, most + 2, 8, 0);
+    webgl2_scale_scene(most + 2, 8);
+    webgl2_set_samples(1, most * 2 + 4, 16, 0);
     assert(!webgl2_scene_scaled() && value(GL_DRAW_FRAMEBUFFER_BINDING) == 0);
     while (glGetError()) {}
 
-    webgl2_set_scene(1, 16, 16, 16, 16, 0);
+    webgl2_set_samples(1, 16, 16, 0);
     Cod2xFilm_GLRelease();
     puts("PASS");
     return 0;

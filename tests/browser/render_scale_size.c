@@ -29,7 +29,7 @@ void *imp_vidConfig = &vidConfig, *imp_dx = &dx;
 const dvar_t *r_fullscreen;
 
 static int percent, webglRefuses, lines;
-static struct { int width, height, sceneWidth, sceneHeight, samples, alpha; } made;
+static struct { int sceneWidth, sceneHeight; } made;
 static char line[256];
 
 int Dvar_GetInt(const char *name)
@@ -37,18 +37,14 @@ int Dvar_GetInt(const char *name)
     assert(!strcmp(name, "r_renderScale"));
     return percent;
 }
-void webgl2_set_scene(int samples, int width, int height, int sceneWidth, int sceneHeight, int alpha)
+void webgl2_scale_scene(int width, int height)
 {
-    made.samples = samples;
-    made.width = width;
-    made.height = height;
-    made.sceneWidth = sceneWidth;
-    made.sceneHeight = sceneHeight;
-    made.alpha = alpha;
+    made.sceneWidth = width;
+    made.sceneHeight = height;
 }
 int webgl2_scene_scaled(void)
 {
-    return !webglRefuses && (made.sceneWidth != made.width || made.sceneHeight != made.height);
+    return !webglRefuses && (made.sceneWidth != vidConfig.width || made.sceneHeight != vidConfig.height);
 }
 static void print(int channel, const char *format, ...)
 {
@@ -61,12 +57,11 @@ static void print(int channel, const char *format, ...)
 
 static void make(int width, int height, int scale)
 {
-    vidConfig.width = width;
-    vidConfig.height = height;
     percent = scale;
     lines = 0;
-    Web_MakeScene(4, 1);
-    assert(made.width == width && made.height == height && made.samples == 4 && made.alpha == 1);
+    Web_ChooseScene(width, height);
+    assert(vidConfig.width == width && vidConfig.height == height);
+    Web_SceneMade();
     /* The engine works the size out again when it makes its own targets. */
     R_ChooseSceneSize();
 }

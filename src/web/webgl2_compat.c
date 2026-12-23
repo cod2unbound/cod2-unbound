@@ -1197,7 +1197,7 @@ int webgl2_set_float_z_texture(unsigned texture, int width, int height)
 
 /* The scene's buffers, scene_width by scene_height. Smaller than the canvas, the scene
  * always has a buffer of its own; else only for alpha or anti-aliasing. */
-void webgl2_set_scene(int requested, int full_width, int full_height, int width, int height, int scene_alpha)
+static void set_scene(int requested, int full_width, int full_height, int width, int height, int scene_alpha)
 {
     const int scaled = width > 0 && height > 0 && (width != full_width || height != full_height);
     webgl2_set_filter_texture(0);
@@ -1269,7 +1269,7 @@ void webgl2_set_scene(int requested, int full_width, int full_height, int width,
         glRenderbufferStorage(GL_RENDERBUFFER, color_format, width, height);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, resolved_color);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            webgl2_set_scene(1, full_width, full_height, width, height, scene_alpha);
+            set_scene(1, full_width, full_height, width, height, scene_alpha);
             return;
         }
     }
@@ -1287,9 +1287,9 @@ void webgl2_set_scene(int requested, int full_width, int full_height, int width,
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         fprintf(stderr, "Could not allocate the scene framebuffer at %dx%d (%d samples).\n", width, height, samples);
         if (samples)
-            webgl2_set_scene(1, full_width, full_height, width, height, scene_alpha);
+            set_scene(1, full_width, full_height, width, height, scene_alpha);
         else
-            webgl2_set_scene(1, full_width, full_height, full_width, full_height, 0);
+            set_scene(1, full_width, full_height, full_width, full_height, 0);
         return;
     }
     scene_samples = samples;
@@ -1300,9 +1300,20 @@ void webgl2_set_scene(int requested, int full_width, int full_height, int width,
     if (scaled) glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
+static int next_width, next_height;
+
+/* The next webgl2_set_samples makes the scene this size. */
+void webgl2_scale_scene(int width, int height)
+{
+    next_width = width;
+    next_height = height;
+}
+
 void webgl2_set_samples(int requested, int width, int height, int scene_alpha)
 {
-    webgl2_set_scene(requested, width, height, width, height, scene_alpha);
+    const int own = next_width > 0 && next_height > 0;
+    set_scene(requested, width, height, own ? next_width : width, own ? next_height : height, scene_alpha);
+    next_width = next_height = 0;
 }
 
 int webgl2_scene_scaled(void)
