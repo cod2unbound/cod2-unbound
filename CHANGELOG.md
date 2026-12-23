@@ -6,6 +6,40 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+### For players
+
+#### New
+
+- Uninstall CoD2 Unbound on a Mac from Settings › Advanced. On both systems it
+  asks what should happen to your files: keep them, or move them to the Trash or
+  Recycle Bin. Removing your CD key is a separate choice.
+
+#### Fixed
+
+- When an update is offered, What's New lists what it brings. Before, the button
+  was missing.
+- A menu file with mistakes, from a mod or a server, no longer crashes the
+  game.
+- Kick on a server you host now works for every player. The list of players also
+  says when they can join again: after 5 minutes on a server anyone can find, at
+  once on your own network.
+- On the Mac, a server you host keeps its address, its player list, Kick and Next
+  Map when you change its port or admin password while it runs. The change applies
+  the next time it starts.
+
+**On Mac**
+
+- The launcher always returns to the recording's page after you watch it.
+  Before, it sometimes stayed on Home.
+- A recording with a space in its name now plays without being renamed first.
+- In Settings › Advanced, the Tab key moves on from the extra launch options to
+  the buttons below. Before, it stayed in the text.
+
+**On Windows**
+
+- Watching a recording with a space in its name no longer leaves a second one in
+  Library.
+
 ## [0.5.2] - 2026-12-23
 
 A player for your recordings, custom maps and mods, downloads that resume, and

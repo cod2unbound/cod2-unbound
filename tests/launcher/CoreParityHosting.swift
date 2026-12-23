@@ -129,10 +129,106 @@ enum HostingParity {
         let downloads: [String: Any] = ["files": downloadFiles.map { ["path": $0.0, "bytes": $0.1] }, "record": downloadRecord.base64EncodedString(), "listed": listed]
         for (path, _) in downloadFiles { try FileManager.default.removeItem(at: downloadHome.appendingPathComponent(path)) }
         try FileManager.default.removeItem(at: downloadHome)
-        return ["configs": configs, "status": statuses, "listing": listing.base64EncodedString(), "releases": releases, "configName": HostingConfig.configName,
+        return ["configs": configs, "status": statuses, "kicks": try KickParity.build(), "listing": listing.base64EncodedString(), "releases": releases, "configName": HostingConfig.configName,
                 "custom": ["archives": archives, "content": contentJSON, "cases": customCases,
                            "summary": HostingCustom.summary(content), "footer": HostingCustom.footer(content), "sizes": sizes,
                            "names": names, "folders": folders, "serverLines": serverLines, "downloads": downloads]]
 
+    }
+}
+
+/// Kick, with a server made up here that prints like the engine: `SV_Status_f` and `SVC_Status` in src/PC/server_mp.
+enum KickParity {
+    struct Client {
+        var slot: Int, name: String, score = 0, ping = 40, state = 4
+        var draw: Int { name.replacingOccurrences(of: "\\^[0-9]", with: "", options: .regularExpression).count }
+    }
+    static func pad(_ value: String, _ width: Int) -> String { String(repeating: " ", count: max(0, width - value.count)) + value }
+    static func console(_ clients: [Client]) -> String {
+        var text = "map: mp_toujane\nnum score ping guid   name            lastmsg address               qport rate\n"
+            + "--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n"
+        for one in clients {
+            let ping = one.state == 2 ? "CNCT" : one.state == 1 ? "ZMBI" : pad(String(one.ping), 4), address = "127.0.0.1:\(28970 + one.slot)"
+            text += "\(pad(String(one.slot), 3)) \(pad(String(one.score), 5)) \(ping) \(pad("0", 6)) \(one.name)^7" + String(repeating: " ", count: max(0, 16 - one.draw))
+            text += "\(pad("50", 7)) \(address)" + String(repeating: " ", count: max(0, 22 - address.count)) + "\(pad(String(4000 + one.slot), 5)) \(pad("25000", 5))\n"
+        }
+        return text + "\n"
+    }
+    static func status(_ clients: [Client]) -> String {
+        "statusResponse\n\\g_gametype\\sd\\mapname\\mp_toujane\\sv_maxclients\\20\n" + clients.filter { $0.state > 1 }.map { "\($0.score) \($0.ping) \"\($0.name)\"\n" }.joined()
+    }
+    /// `row` is the clicked line; the server is in `then` from the first command on, and in `last` for the second look.
+    struct Case { var title: String, shown: [Client], row = 1, then: [Client]? = nil, compared: [Client]? = nil, last: [Client]? = nil, want: String }
+
+    static func build() throws -> [[String: Any]] {
+        let ash = Client(slot: 0, name: "Ash", score: 4), oak = Client(slot: 5, name: "Oak", score: 9)
+        func one(_ title: String, _ name: String, _ slot: Int = 3) -> Case {
+            Case(title: title, shown: [ash, Client(slot: slot, name: name), oak], want: "tempBanClient \(slot)")
+        }
+        let birch = Client(slot: 1, name: "Birch", score: 3), other = Client(slot: 4, name: "Birch", score: 7)
+        let row = "x^7 0 a 1 1\n  5 0 1 0 Oak", line = "x\"\n5 10 \"Oak"
+        var cases = [
+            one("plain", "Rowan"), one("colours", "^2Ro^1wan"), one("colour at the end", "Rowan^7"), one("spaces outside", "  Rowan "), one("spaces inside", "Old  Rowan Tree"),
+            one("semicolon", "Rowan;Tree"), one("quotes", "Ro\"wan\""), one("accented letter", "Andr\u{e9} \u{df}"), one("32 characters", String(repeating: "Rowan-Tree", count: 3) + "ab"),
+            one("digits only", "12"), one("all", "all"), one("all with a space before", " all"), one("all with a semicolon", "all;"), one("all in colour", "^1all"),
+            one("no name", ""), one("percent and backslash", "50%s\\n"), one("two digits", "Rowan", 17), one("a console row in the name", row), one("a list line in the name", line),
+            one("line breaks in the name", "a\n\nb"),
+            Case(title: "still connecting", shown: [ash, Client(slot: 2, name: "Rowan", ping: 999, state: 2)], want: "tempBanClient 2"),
+            Case(title: "one is leaving", shown: [ash, Client(slot: 2, name: "Gone", state: 1), Client(slot: 3, name: "Rowan")], want: "tempBanClient 3"),
+            Case(title: "beside a console row in a name", shown: [ash, Client(slot: 2, name: row), oak], row: 3, want: "tempBanClient 5"),
+            Case(title: "the made-up console row", shown: [ash, Client(slot: 2, name: row), oak], row: 2, want: "tempBanClient 2"),
+            Case(title: "the made-up list line", shown: [ash, Client(slot: 2, name: line), Client(slot: 6, name: "Elm")], row: 2, want: "tempBanClient 2"),
+            Case(title: "beside a list line in a name", shown: [ash, Client(slot: 2, name: line), Client(slot: 6, name: "Elm")], row: 3, want: "tempBanClient 6"),
+            Case(title: "equal names, the first", shown: [birch, other], row: 0, want: "tempBanClient 1"),
+            Case(title: "equal names, the second", shown: [birch, other], row: 1, want: "tempBanClient 4"),
+            Case(title: "equal names, someone came", shown: [birch, other], row: 1, then: [ash, birch, other], want: "tempBanClient 4"),
+            Case(title: "equal names, the other one left", shown: [birch, other], row: 1, then: [other], want: "tempBanClient 4"),
+            Case(title: "equal names, this one left", shown: [birch, other], row: 0, then: [other], want: "alike"),
+            Case(title: "equal names and scores in a changed list", shown: [birch, Client(slot: 4, name: "Birch", score: 3)], row: 1, then: [ash, birch, Client(slot: 4, name: "Birch", score: 3)], want: "alike"),
+            Case(title: "a second one came", shown: [ash, birch], then: [ash, birch, Client(slot: 4, name: "Birch", score: 3)], want: "alike"),
+            Case(title: "left before", shown: [ash, birch], then: [ash], want: "gone"),
+            Case(title: "renamed", shown: [ash, birch], then: [ash, Client(slot: 1, name: "Beech", score: 3)], want: "gone"),
+            Case(title: "left in between", shown: [ash, birch], compared: [ash], want: "gone"),
+            Case(title: "left, and another took the number", shown: [ash, birch], compared: [ash, Client(slot: 1, name: "Beech")], want: "gone"),
+            Case(title: "someone else came in between", shown: [ash, oak], compared: [ash, birch, oak], last: [ash, birch, oak], want: "tempBanClient 5"),
+            Case(title: "someone keeps coming and going", shown: [ash, oak], compared: [ash, birch, oak], last: [ash, oak], want: "changed")
+        ]
+        // More than one packet of `status`: the engine cuts it every 1,294 bytes.
+        let full = (0..<20).map { Client(slot: $0, name: "Player number \($0) of twenty", score: $0) }
+        cases.append(Case(title: "a full server", shown: full, row: 18, want: "tempBanClient 18"))
+        return try cases.map { one in
+            let then = one.then ?? one.shown, consoles = [console(then), console(one.last ?? then)]
+            // The second look finds what `last` says; for "keeps coming and going" the list differs again.
+            let nows = [status(one.compared ?? then), status(one.title == "someone keeps coming and going" ? one.compared! : one.last ?? then)]
+            let shown = HostedStatus.parse(status(one.shown))!.players, player = shown[one.row]
+            let ran = Ran(consoles: consoles, nows: nows)
+            let done = DispatchSemaphore(value: 0), result = Box()
+            Task.detached {
+                result.outcome = await HostedKick.run(player, shown: shown, command: { ran.command($0) }, status: { ran.status() })
+                done.signal()
+            }
+            done.wait()
+            let outcome = result.outcome
+            let kick = ran.commands.first { $0.hasPrefix("tempBanClient") }
+            guard (kick ?? outcome.rawValue) == one.want, (kick != nil) == (outcome == .kicked) else {
+                throw NSError(domain: "Kick", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(one.title): \(ran.commands) \(outcome), wanted \(one.want)"])
+            }
+            return ["title": one.title, "shown": status(one.shown), "row": one.row, "consoles": consoles, "nows": nows, "commands": ran.commands,
+                    "outcome": outcome.rawValue, "notice": HostedKick.notice(outcome) as Any? ?? NSNull()]
+        }
+    }
+    final class Box: @unchecked Sendable { var outcome = HostedKick.Outcome.noAnswer }
+    final class Ran: @unchecked Sendable {
+        var commands: [String] = []
+        private let consoles: [String], nows: [String]
+        private var asked = 0
+        init(consoles: [String], nows: [String]) { self.consoles = consoles; self.nows = nows }
+        func command(_ text: String) -> String? {
+            commands.append(text)
+            guard text == "status" else { return "print\n" }
+            defer { asked += 1 }
+            return consoles[asked]
+        }
+        func status() -> String? { commands.append("getstatus"); return nows[asked - 1] }
     }
 }

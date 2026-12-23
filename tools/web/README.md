@@ -443,10 +443,10 @@ browser's storage for this site. If you skipped the folder step in Setup,
 choose your installation when the game asks for it. Select the directory
 containing `main`.
 
-**CoD2x on macOS** can require the player's native identity before the
-server offers any downloads. If you see “You have invalid HWID2”, use
-the [local Mac helper](#local-cod2x-multiplayer-on-macos) on the guest's
-own machine. Build it once as described below, then start the guest relay
+**CoD2x** servers ask for an identity before they offer any downloads. It
+comes from the guest's player key. To join with the Mac's own identity
+instead, use the [local Mac helper](#local-cod2x-multiplayer-on-macos) on the
+guest's own machine. Build it once as described below, then start the guest relay
 with the same site, address and port and the additional option shown here.
 
 ```sh
@@ -925,6 +925,21 @@ emcc -O2 -Isrc -Isrc/headers tests/browser/draw_timing.c \
 node build/web/timing/check.js
 ```
 
+Check the CoD2x client controls, bullet lines, third-person view, mounted gun
+sensitivity, command splitting, model cache and player identity with
+
+```sh
+mkdir -p build/web/cod2x-client
+for t in controls debug_bullets third_person mounted_gun commands model_cache player_identity; do
+  emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -Isrc -Isrc/headers \
+    -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_$t.c \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
+    -o build/web/cod2x-client/$t.js && node build/web/cod2x-client/$t.js || break
+done
+```
+
+The CoD2x pose settings use `tests/cod2x/test_pose.c` with the same options.
+
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
 or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).
@@ -965,7 +980,9 @@ and interrupted staging when the browser supports moving files.
 
 Open the host root for the in-game menu. Add `?perf` to display submitted FPS and p95
 frame time. Stock 1.3 gameplay has been verified on local and public dedicated servers.
-The CoD2x build supports native identity on loopback with the helper below.
+In the CoD2x build a player's identity comes from the player key and starts
+with `c0d2eb` (`src/web/cod2x_player_identity.h`). On loopback the helper below
+can supply the native identity instead.
 Both renderer modes apply the archived CoD2x `r_filmTweak*` controls to the
 scene before drawing the HUD. Identity settings skip the framebuffer copy and
 shader pass.

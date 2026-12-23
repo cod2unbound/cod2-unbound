@@ -28,6 +28,7 @@ internal sealed class ReleaseNotesDialog : ContentDialog
             ? $"You have {current}. This update is {Math.Round(offer.Archive.Size / 1048576d).ToString(CultureInfo.CurrentCulture)} MB."
             : version == current ? "The changes in the version you have." : $"The changes in CoD2 Unbound {version}.";
         var rows = new StackPanel { Spacing = 12 };
+        string group = "";
         foreach (var note in notes.Take(offer is null ? 6 : 12))
         {
             var words = new StackPanel { Spacing = 2 };
@@ -35,7 +36,12 @@ internal sealed class ReleaseNotesDialog : ContentDialog
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
             if (note.Detail.Length != 0)
                 words.Children.Add(Body(note.Detail));
-            if (offer is null)
+            // The name of a group (“Custom maps and mods”) stands over its changes; a kind (New, Fixed) beside each.
+            bool kind = ReleaseNotes.IsKind(note.Tag);
+            if (offer is not null && !kind && note.Tag != group && note.Tag.Length != 0)
+                rows.Children.Add(new TextBlock { Text = note.Tag, Style = StyleFor("GroupLabelText"), TextWrapping = TextWrapping.Wrap });
+            group = note.Tag;
+            if (offer is null || !kind)
                 rows.Children.Add(words);
             else
             {

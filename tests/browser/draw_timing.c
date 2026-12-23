@@ -1,4 +1,5 @@
 /* A replay may never encounter a water material or a filtered draw. */
+#define COD2_DRAW_TIMING 1
 #include "web/draw_timing.c"
 #include <assert.h>
 

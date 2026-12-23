@@ -14,7 +14,7 @@ if ! git -C "$root" diff --quiet "$revision" -- launcher \
     ':(glob)tests/launcher/CoreParity*' tests/launcher/artwork_fixtures.py \
     tests/launcher/custom_content_fixture.py tests/launcher/ArchiveFixture.swift tests/launcher/DirectoryFixture.swift tests/launcher/ConfigImportTests.swift tests/launcher/ConfigImportSafetyTests.swift \
     tests/launcher/ConfigImportSessionTests.swift tests/launcher/ConfigShareTests.swift \
-    ':(glob)tests/launcher/fixtures/recordings/*' ':(glob)tests/launcher/fixtures/*.bin' tests/launcher/fixtures/releases.json tests/launcher/fixtures/match-freezes.json \
+    ':(glob)tests/launcher/fixtures/recordings/*' ':(glob)tests/launcher/fixtures/*.bin' tests/launcher/fixtures/releases.json ':(glob)tests/launcher/fixtures/release-notes/*' tests/launcher/fixtures/match-freezes.json \
     tests/launcher/fixtures/match-freeze-legacy.json; then
     echo "Swift sources, resources or input fixtures differ from $revision." >&2
     exit 1

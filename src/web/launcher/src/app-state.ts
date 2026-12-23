@@ -9,6 +9,8 @@ import { loadoutChoices, type LoadoutChoice } from "@/lib/loadouts.ts"
 import { NewsFeed } from "@/lib/news.ts"
 import type { PageName } from "@/lib/pages.ts"
 import { PlayerKey } from "@/lib/player-key.ts"
+import { Hosting } from "@/lib/hosting"
+import { isLibraryHash } from "@/lib/library-door"
 import { ServerBrowser } from "@/lib/servers"
 import { LauncherSettings } from "@/lib/settings.ts"
 import { browserCheck, firstVisit, phone, Setup } from "@/lib/setup.ts"
@@ -68,6 +70,7 @@ export function createLauncher() {
   const news = new NewsFeed()
   const gameTab = new GameTab()
   const playerKey = new PlayerKey()
+  const hosting = new Hosting({ notify: notice => page.set({ notice }) })
   if (settings.problem) page.set({ notice: settings.problem })
 
   // Theme: the saved choice, or the system's while "Match System" is chosen.
@@ -82,7 +85,10 @@ export function createLauncher() {
   const follow = () => {
     servers.navigate()
     const before = page.state.page
-    const next = servers.page ? "servers" : isConfigsHash(location.hash) ? "configs" : "home"
+    hosting.navigate()
+    const next = servers.page || hosting.state.open ? "servers"
+      : isLibraryHash(location.hash) ? "library"
+      : isConfigsHash(location.hash) ? "configs" : "home"
     page.set({ page: next })
     // Home draws from what the other pages may have changed.
     if (next === "home" && before !== "home") look()
@@ -144,6 +150,7 @@ export function createLauncher() {
     page,
     setup,
     servers,
+    hosting,
     news,
     gameTab,
     playerKey,
@@ -164,6 +171,7 @@ export function createLauncher() {
       page.set({ emptied: true })
       settings.reload()
       servers.reloadSaved(null)
+      hosting.reload(null)
       playerKey.load()
       look()
     },
@@ -179,6 +187,7 @@ export function createLauncher() {
       addEventListener("storage", event => {
         if (event.key === settings.key || event.key === null) settings.reload()
         servers.reloadSaved(event.key)
+        hosting.reload(event.key)
       })
       addEventListener("hashchange", follow)
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") look() })
@@ -187,6 +196,7 @@ export function createLauncher() {
         if (event.persisted) {
           settings.reload()
           servers.reloadSaved(null)
+          hosting.reload(null)
           follow()
           trim()
         }

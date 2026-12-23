@@ -6,8 +6,10 @@ import { ConfirmProvider } from "@/components/confirm"
 import { useCommands } from "@/components/commands"
 import { NewsSheet, ReportSheet, ShortcutsSheet } from "@/components/help"
 import { Home } from "@/components/home"
+import { HostingPage } from "@/components/hosting"
 import { JumpPalette } from "@/components/jump"
 import { KeySheet } from "@/components/key-sheet"
+import { LibraryDoor } from "@/components/library-door"
 import { PhoneNotice } from "@/components/phone"
 import { Servers } from "@/components/servers"
 import { SettingsDialog } from "@/components/settings"
@@ -42,12 +44,13 @@ function Contours() {
   )
 }
 
-/* The page as a whole: Home, Servers or Configs under the top bar, Settings over them, setup over everything on a first
+/* The page as a whole: Home, Servers, Library or Configs under the top bar, Settings over them, setup over everything on a first
    visit, and the starting card after Launch. */
 export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: boolean) => void } }) {
   const light = useLight()
   const page = useStore(launcher.page)
   const servers = useStore(launcher.servers)
+  const hosting = useStore(launcher.hosting)
   const setup = useStore(launcher.setup)
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const [starting, setStarting] = useState<StartState | null>(null)
@@ -87,9 +90,11 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   if (launcher.phone && !start) return <PhoneNotice light={light} />
   if (launcher.unsupported && !start) return <CantRun checks={launcher.unsupported} light={light} />
 
-  const onServers = !!servers.page && !start
+  const onHosting = hosting.open && !start
+  const onServers = (!!servers.page || onHosting) && !start
   const onConfigs = page.page === "configs" && !start
-  const current = page.settingsOpen ? "settings" : onServers ? "servers" : onConfigs ? "configs" : "home"
+  const onLibrary = page.page === "library" && !start
+  const current = page.settingsOpen ? "settings" : onServers ? "servers" : onLibrary ? "library" : onConfigs ? "configs" : "home"
   const top = (
     <TopBar
       current={current}
@@ -106,14 +111,21 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       {onServers ? (
         // Setup can open over Servers too, when a join link is the first visit: nothing behind it takes focus.
         <div
-          className={`relative flex h-screen flex-col overflow-hidden ${servers.rows.length && !servers.invite ? "min-h-120" : "min-h-150"}`}
+          className={`relative flex h-screen flex-col overflow-hidden ${!onHosting && servers.rows.length && !servers.invite ? "min-h-120" : "min-h-150"}`}
           inert={!!cardState || setup.open}
         >
           <Contours />
           {top}
           <div className="min-h-0 flex-1">
-            <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} />
+            {onHosting
+              ? <HostingPage hosting={launcher.hosting} />
+              : <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} />}
           </div>
+        </div>
+      ) : onLibrary ? (
+        <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
+          {top}
+          <LibraryDoor launcher={launcher} />
         </div>
       ) : onConfigs ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>

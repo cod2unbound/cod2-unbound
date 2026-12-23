@@ -60,6 +60,10 @@ Both editions can use the CoD2 Unbound CD Key credential for the same Windows
 user. Keep it out of command lines and server config files. Keep all licensed
 game data in the original game installation.
 
+Uninstalling CoD2 Unbound from the same Windows account can move
+"%LOCALAPPDATA%\CoD2 Unbound" to the Recycle Bin, with the servers in it.
+The uninstaller asks first and names them. Choose "Keep my files" to keep them.
+
 To update, stop the instance, verify the new download and extract its files
 to a new folder. Start it with the same game and instance arguments. Keep
 the old binaries until you have checked the new build.

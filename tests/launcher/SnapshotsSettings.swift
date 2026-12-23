@@ -22,6 +22,9 @@ extension Snapshots {
         "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation",
         "settings-updates-updated", "settings-update-stop-failed", "settings-update-stop-failed-two",
         "settings-advanced", "settings-reset",
+        "settings-uninstall", "settings-uninstall-all", "settings-uninstall-older", "settings-uninstall-reading", "settings-uninstall-unclear",
+        "settings-uninstall-game", "settings-uninstall-server", "settings-uninstall-server-confirm", "settings-uninstall-working",
+        "settings-uninstall-failed", "settings-uninstall-app-stayed", "settings-uninstall-done", "settings-uninstall-done-all",
         "about", "about-footer", "about-update", "settings-sheet-report", "settings-sheet-acknowledgement",
     ]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
@@ -60,7 +63,7 @@ extension Snapshots {
         "settings-updates-updated": ["Updated to CoD2 Unbound 0.5.2", "What’s New", "Check Now"],
         "settings-update-stop-failed": ["Couldn’t install the update", "Problem: “Sunday Rifles · Scrim” didn’t stop in time, so nothing was installed.", "Try Again"],
         "settings-update-stop-failed-two": ["Problem: Your 2 servers didn’t stop in time, so nothing was installed."],
-        "settings-advanced": ["Extra launch options, one per line", "Show in Finder", "Copy Last Game Log", "Reset Warnings", "Reset Settings…"],
+        "settings-advanced": ["Extra launch options, one per line", "Show in Finder", "Copy Last Game Log", "Reset Warnings", "Reset Settings…", "Uninstall…"],
         "about-footer": ["Call of Duty is a registered trademark"],
         "settings-sheet-report": ["Report a problem", "Logs and settings", "Save Problem Report…", "Copy Details", "Open GitHub"],
         "about": ["CoD2 Unbound", "Copy Version Info", "Save Problem Report…", "Release Notes", "Website", "Report a Problem…", "Acknowledgements", "Check for Updates…"],

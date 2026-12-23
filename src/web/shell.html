@@ -950,7 +950,10 @@
       try { shared = !!sessionStorage.getItem(note); sessionStorage.removeItem(note); }
       catch { /* Only the notice after a reload is lost. */ }
       gameHost = new CoD2GameHost({
-        transport, command:gameCommand, kickPlayer:(id, session) => Module._cod2_web_kick?.(id, session), edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
+        transport, command:gameCommand, kickPlayer:(id, session) => Module._cod2_web_kick?.(id, session),
+        // export-begin: codx
+        edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
+        // export-end
         link:serverLink, notice:shared && gameLaunch.reloaded ? 'reloaded' : '',
         changed({phase}) {
           if (!leavingPage) {

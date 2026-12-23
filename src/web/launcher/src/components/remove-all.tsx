@@ -21,6 +21,7 @@ const list = (items: readonly string[]): string => new Intl.ListFormat("en", { t
 export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launcher; onClose: () => void; onSetup: () => void }) {
   const { lastFour } = useStore(launcher.playerKey)
   const { running } = useStore(launcher.gameTab)
+  const { servers: hosted } = useStore(launcher.hosting)
   const [items, setItems] = useState<StoredItems | null>(null)
   const [step, setStep] = useState<Step>({ at: "ask" })
   const [withKey, setWithKey] = useState(false)
@@ -98,6 +99,7 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
     { title: "Recordings and screenshots", value: size(items.media), there: items.media > 0, save: true },
     { title: "Server downloads and logs", value: size(items.rest), there: items.rest > 0 },
     { title: "Saved server passwords", value: String(items.passwords), there: items.passwords > 0 },
+    { title: "Servers you host", value: String(hosted.length), there: hosted.length > 0 },
   ] : []
   return (
     <Sheet

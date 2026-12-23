@@ -8,7 +8,7 @@
 #if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
 #endif
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #include "PC/qcommon/cod2x.h"
 #endif
@@ -335,7 +335,7 @@ void CG_OffsetThirdPersonView(float height, int clientNum, int chase)
     view[0] += scale * forward[0];
     view[1] += scale * forward[1];
     view[2] += scale * forward[2];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!chase && Cod2x_ThirdPersonMode() == 1) {
         memcpy(cg->refdef.vieworg, view, sizeof(view));
         cg->refdefViewAngles[0] *= 1.2f;

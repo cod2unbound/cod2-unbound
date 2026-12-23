@@ -1,5 +1,8 @@
 /* Included by src/unix/linux_input.c in the browser build (COD2_HOSTED). */
 #if defined(COD2_CODX) && COD2_CODX
+            extern void Com_Printf(const char *format, ...);
+            if (webMouseDebug && webMouseDebug->current.enabled && (ev.motion.xrel || ev.motion.yrel))
+                Com_Printf("Mouse move offset: (%d %d) (source: system)\n", ev.motion.xrel, ev.motion.yrel);
             /* CoD2x stops both menu and view motion, keeping buttons and capture. */
             if (webMouseEnabled && !webMouseEnabled->current.enabled)
                 break;

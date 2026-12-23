@@ -1,15 +1,23 @@
 # The launcher's screens
 
-Home, Servers, Configs, Settings, setup and the starting card are a React app in
-this folder, built with Vite, Tailwind and shadcn-style components on Base UI,
+Home, Servers with Hosting, the Library, Configs, Settings, setup and the starting card are a
+React app in this folder, built with Vite, Tailwind and shadcn-style components on Base UI,
 in the same versions as the website. `dist/` holds the built page
-(`index.html`, `home.js`, `home-configs.js`, `home.css`) and is committed, so building the game
+(`index.html`, `home.css`, `home.js` and a few `home-….js`) and is committed, so building the game
 needs neither Node nor these packages: CMake copies `dist/` beside the game.
 
 Configs loads when it is opened: its own script, then `ConfigCatalog.json` and
 `ConfigRulesets.json` from `launcher/Resources`, the lists every launcher uses.
-A new file in `dist/` or a new list also belongs in `assets.cmake` and in
-`HOME` in `tools/web/pair_site.py`.
+The Library loads the same way. A worker, `home-recording-worker.js`, runs the
+reader of recordings (`tools/demofacts`).
+The build and `tools/web/pair_site.py` take every `home*` file that `dist/`
+holds. A new list also belongs in `assets.cmake` and in `HOME` in that script.
+
+Settings opens over any page. What the page keeps in the browser (files,
+databases and records) is listed by name in `src/lib/remove-all.ts`, which
+Remove Everything works through: a new store has to be added there. Screens
+that wait for something the game or the page doesn't do yet are switched off in
+`src/lib/features.ts`, and the pages in the bar are listed in `src/lib/pages.ts`.
 
 After changing anything under `src/`, `index.html` or `design-tokens.json`:
 

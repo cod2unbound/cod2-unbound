@@ -11,6 +11,8 @@ void Cod2x_InitHudControls(void);
 void Cod2x_InitCompassControls(void);
 void Cod2x_InitMessageControls(void);
 void Cod2x_RegisterProcessedList(void);
+/* The browser build's share of Cod2x_FeaturesInit. */
+void Cod2x_InitClientControls(void);
 #endif
 
 void Cod2x_FeaturesInit(void);

@@ -390,7 +390,12 @@ enum HostingConfig {
 
 /// What the engine's `getstatus` answer says about a hosted server.
 struct HostedStatus: Equatable, Sendable {
-    struct Player: Equatable, Sendable, Identifiable { var id: Int; var name: String; var score: Int; var ping: Int }
+    /// `id` is the player's line in the answer; `name` holds the game's own bytes, one character each.
+    struct Player: Equatable, Sendable, Identifiable {
+        var id: Int; var name: String; var score: Int; var ping: Int
+        /// The name to show, without colour codes. Some clients send UTF-8.
+        var shown: String { QuakeColors.plain(name.data(using: .isoLatin1).flatMap { String(data: $0, encoding: .utf8) } ?? name) }
+    }
     var map: String
     var gameType: String
     var maxPlayers: Int
@@ -410,7 +415,11 @@ struct HostedStatus: Equatable, Sendable {
         for (slot, line) in lines.dropFirst(2).enumerated() where !line.isEmpty {
             let words = line.split(separator: " ", maxSplits: 2).map(String.init)
             guard words.count == 3, let score = Int(words[0]), let ping = Int(words[1]) else { continue }
-            players.append(Player(id: slot, name: words[2].trimmingCharacters(in: CharacterSet(charactersIn: "\"")), score: score, ping: ping))
+            // Only the quotes the server puts around it: the name may have some of its own.
+            var name = Substring(words[2])
+            if name.first == "\"" { name.removeFirst() }
+            if name.last == "\"" { name.removeLast() }
+            players.append(Player(id: slot, name: String(name), score: score, ping: ping))
         }
         // zPAM 4 calls it _match_info, zPAM 3 _match_round.
         let match = (fields["_match_info"] ?? fields["_match_round"]).map { safeText($0) }.flatMap { $0.isEmpty ? nil : $0 }
@@ -421,4 +430,105 @@ struct HostedStatus: Equatable, Sendable {
         let plain = value.replacingOccurrences(of: #"\^[0-9]"#, with: "", options: .regularExpression)
         return String(String(plain.unicodeScalars.filter { $0.value >= 32 && $0.value != 127 }).trimmingCharacters(in: .whitespaces).prefix(60))
     }
+}
+
+/// Kick on a running server. A player goes by number: a name can hold anything, `all` and a made-up row included.
+/// `tempBanClient` is the engine's `kick` with a number: the player is out, and on a listed server
+/// stays out for `sv_kickBanTime`, 5 minutes. On the local network the engine knows nobody well enough for that.
+enum HostedKick {
+    enum Outcome: String, Sendable { case kicked, gone, alike, changed, noAnswer }
+    enum Match: Equatable, Sendable { case number(Int), gone, alike, changed }
+
+    /// What the host is told; nothing when the player was kicked.
+    static func notice(_ outcome: Outcome) -> String? {
+        switch outcome {
+        case .kicked: nil
+        case .gone: "That player left or changed their name. Nobody was kicked."
+        case .alike: "Players with the same name can’t be told apart right now. Nobody was kicked."
+        case .changed: "The players on the server just changed. Nobody was kicked. Try again."
+        case .noAnswer: "The server didn’t answer. Nobody was kicked."
+        }
+    }
+
+    /// Asks for the numbers, compares with who is there right before the kick, and starts over once when someone came
+    /// or left in between. `command` runs on the admin channel and keeps its pace; `status` is the open `getstatus`.
+    static func run(_ player: HostedStatus.Player, shown: [HostedStatus.Player], command: (String) async -> String?,
+                    status: () async -> String?) async -> Outcome {
+        var outcome = Outcome.noAnswer
+        for _ in 0..<2 {
+            guard let console = await command("status"), let now = await status() else { outcome = .noAnswer; continue }
+            switch match(player, shown: shown, now: now, console: console) {
+            case .number(let number): return await command("tempBanClient \(number)") == nil ? .noAnswer : .kicked
+            case .gone: return .gone
+            case .alike: return .alike
+            case .changed: outcome = .changed
+            }
+        }
+        return outcome
+    }
+
+    /// The number of the player whose row was clicked. `shown` is the list it was clicked in, `now` the answer to
+    /// `getstatus`, `console` the one to `status`.
+    static func match(_ player: HostedStatus.Player, shown: [HostedStatus.Player], now: String, console: String) -> Match {
+        guard let place = shown.firstIndex(where: { $0.id == player.id && $0.name == player.name }) else { return .gone }
+        guard let players = HostedStatus.parse(now)?.players else { return .changed }
+        let before = shown.filter { $0.name == player.name }, after = players.filter { $0.name == player.name }
+        guard !after.isEmpty else { return .gone }
+        let row: HostedStatus.Player
+        if before.count == 1, after.count == 1 {
+            row = after[0]
+        } else if players.map(\.name) == shown.map(\.name) {
+            row = players[place]
+        } else {
+            // Equal names in a list that changed: the score tells them apart, or nothing does. Pings move too much.
+            let score = shown[place].score, same = after.filter { $0.score == score }
+            guard before.filter({ $0.score == score }).count == 1, same.count == 1 else { return .alike }
+            row = same[0]
+        }
+        return numbers(now: now, console: console)?[row.id].map(Match.number) ?? .changed
+    }
+
+    /// The player number behind each line of `getstatus`, or nil when the two answers don't fit together. Either one
+    /// alone can be led astray by a name with quotes, line breaks or a whole row in it, so they are read side by side:
+    /// a name ends only where it ends in both.
+    static func numbers(now: String, console: String) -> [Int: Int]? {
+        var lines = now.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).dropFirst(2).map { String($0) }
+        if lines.last == "" { lines.removeLast() }
+        let text = console as NSString, header = text.range(of: ruler)
+        guard header.location != NSNotFound else { return nil }
+        var at = NSMaxRange(header), line = 0, result: [Int: Int] = [:]
+        func take(_ pattern: NSRegularExpression, from start: Int) -> NSTextCheckingResult? {
+            pattern.firstMatch(in: console, options: .anchored, range: NSRange(location: start, length: text.length - start))
+        }
+        while let start = take(rowStart, from: at), let number = Int(text.substring(with: start.range(at: 1))) {
+            let name = NSMaxRange(start.range)
+            if text.substring(with: start.range(at: 2)) == "ZMBI" {
+                // Already leaving: `getstatus` doesn't list it.
+                guard let end = take(leaving, from: name) else { return nil }
+                at = NSMaxRange(end.range); continue
+            }
+            var fits: (next: Int, line: Int)?
+            for last in line..<max(line, lines.count) {
+                let joined = lines[line...last].joined(separator: "\n") as NSString
+                guard let open = statusStart.firstMatch(in: joined as String, options: .anchored, range: NSRange(location: 0, length: joined.length)) else { return nil }
+                let from = NSMaxRange(open.range)
+                guard joined.length > from, joined.hasSuffix("\"") else { continue }
+                let candidate = joined.substring(with: NSRange(location: from, length: joined.length - from - 1)) as NSString
+                guard text.length - name >= candidate.length, text.compare(candidate as String, options: .literal, range: NSRange(location: name, length: candidate.length)) == .orderedSame,
+                      let end = take(rowEnd, from: name + candidate.length) else { continue }
+                fits = (NSMaxRange(end.range), last); break
+            }
+            guard let fits else { return nil }
+            for index in line...fits.line { result[index] = number }
+            at = fits.next; line = fits.line + 1
+        }
+        return line == lines.count && text.substring(from: at) == "\n" ? result : nil
+    }
+    // The engine's own columns (SV_Status_f): number, score, ping or state, guid and one space, then the name.
+    private static let ruler = "--- ----- ---- ------ --------------- ------- --------------------- ----- -----\n"
+    private static let rowStart = try! NSRegularExpression(pattern: #" {0,2}([0-9]{1,3}) +-?[0-9]+ +(CNCT|ZMBI|-?[0-9]+) +-?[0-9]+ "#)
+    private static let rowEnd = try! NSRegularExpression(pattern: rowEndPattern)
+    private static let leaving = try! NSRegularExpression(pattern: #"[\s\S]*?"# + rowEndPattern)
+    private static let rowEndPattern = #"\^7 *-?[0-9]+ +[^ \n]+ +-?[0-9]+ +-?[0-9]+\n"#
+    private static let statusStart = try! NSRegularExpression(pattern: #"-?[0-9]+ -?[0-9]+ ""#)
 }

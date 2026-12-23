@@ -1,12 +1,17 @@
-import { EllipsisIcon, LockIcon, PlusIcon, TriangleAlertIcon, XIcon } from "lucide-react"
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react"
+import { cn } from "cn"
+import { EllipsisIcon, LockIcon, PlusIcon, SearchIcon, TriangleAlertIcon, Undo2Icon, XIcon } from "lucide-react"
+import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from "react"
 
 import type { Launcher } from "@/app-state"
+import { Binds, BindsSwitch } from "@/components/configs-binds"
+import { CheckerPage } from "@/components/configs-checker"
 import { Column } from "@/components/configs-column"
 import { History, HistoryFilter } from "@/components/configs-history"
 import type { HistoryFilterValue } from "@/components/configs-history"
+import { Jump } from "@/components/configs-jump"
 import { barItem, barPill, pageBar, pageBody, when } from "@/components/configs-parts"
 import { NewLoadoutSheet, RenameLoadoutSheet } from "@/components/configs-sheets"
+import { LevelSwitch, Settings } from "@/components/configs-settings"
 import { useConfirm } from "@/components/confirm"
 import { Banner, Empty, Status } from "@/components/parts"
 import { Button } from "@/components/ui/button"
@@ -16,13 +21,17 @@ import {
 import type { ConfigDialect } from "@/core/config-document"
 import { historyDate } from "@/core/profile"
 import type { ConfigHistoryEntry, ConfigMetadata } from "@/core/profile"
+import { ConfigSettingsList } from "@/core/settings-list"
 import { Configs } from "@/lib/configs"
+import { Checker } from "@/lib/configs-check"
 import { loadConfigsData } from "@/lib/configs-data"
 import type { ConfigsData } from "@/lib/configs-data"
 import { configsHash } from "@/lib/configs-door"
 import { ProfileFiles } from "@/lib/configs-files"
 import { configsRoute, loadoutHash } from "@/lib/configs-route"
 import type { ConfigsTab } from "@/lib/configs-route"
+import { KeyboardStore } from "@/lib/configs-keyboard-store"
+import { ConfigsView } from "@/lib/configs-view"
 import { useStore } from "@/lib/use-store"
 
 // Home chooses a loadout through this part too, so the rules load only once and only when they are needed.
@@ -31,17 +40,23 @@ export { chooseLoadout } from "@/lib/loadout-choice"
 /* Configs: the loadouts beside the page, and for the one shown its settings, binds and history. */
 
 const tabs: readonly { readonly tab: ConfigsTab; readonly label: string }[] = [
+  { tab: "settings", label: "Settings" },
+  { tab: "binds", label: "Binds" },
   { tab: "history", label: "History" },
 ]
 
 export async function openConfigs() {
   const data = await loadConfigsData()
   const files = new ProfileFiles()
+  const view = new ConfigsView()
+  const keyboard = new KeyboardStore()
   let configs: Configs | null = null
+  let checker: Checker | null = null
   return function ConfigsPage({ launcher }: { launcher: Launcher }) {
     const dialect = useStore(launcher.settings, () => dialectOf(launcher))
     configs ??= new Configs(files, dialect)
-    return <Loadouts configs={configs} files={files} data={data} dialect={dialect} />
+    checker ??= new Checker(data, dialect)
+    return <Loadouts configs={configs} checker={checker} view={view} keyboard={keyboard} files={files} data={data} dialect={dialect} />
   }
 }
 
@@ -64,14 +79,25 @@ function about({ origin }: ConfigMetadata, last: ConfigHistoryEntry | undefined)
   return [origin.source ? `From ${origin.source}` : null, last ? `Edited ${when(historyDate(last))}` : null].filter(Boolean).join(" · ")
 }
 
+const onMac = /Mac/.test(navigator.userAgent)
 const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || target.matches("input:not([type=range]), textarea, select"))
 
-function Loadouts({ configs, files, data, dialect }: { configs: Configs; files: ProfileFiles; data: ConfigsData; dialect: ConfigDialect }) {
+function Loadouts({ configs, checker, view, keyboard, files, data, dialect }: {
+  configs: Configs
+  checker: Checker
+  view: ConfigsView
+  keyboard: KeyboardStore
+  files: ProfileFiles
+  data: ConfigsData
+  dialect: ConfigDialect
+}) {
   const state = useStore(configs)
   const route = configsRoute(useHash())
   const wanted = route.place === "loadout" ? route.id : null
   const [sheet, setSheet] = useState<"new" | "rename" | null>(null)
+  const [jumping, setJumping] = useState(false)
+  const list = useMemo(() => new ConfigSettingsList(data.catalog, dialect), [data, dialect])
   const [filter, setFilter] = useState<HistoryFilterValue>("all")
   const confirm = useConfirm()
   const { current, loadouts, running, history, failure, notice } = state
@@ -103,16 +129,22 @@ function Loadouts({ configs, files, data, dialect }: { configs: Configs; files: 
     return () => clearTimeout(timer)
   }, [configs, notice])
 
-  useEffect(() => {
-    const undo = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "z" || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return
-      if (typing(event.target) || document.querySelector("[role=dialog], [role=alertdialog]") || !configs.canUndo) return
+  const shortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || document.querySelector("[role=dialog], [role=alertdialog]")) return
+    const key = event.key.toLowerCase()
+    if (key === "z" && !typing(event.target) && configs.canUndo) {
       event.preventDefault()
       void configs.undo()
+    } else if (key === "k" && current) {
+      event.preventDefault()
+      setJumping(true)
     }
-    addEventListener("keydown", undo)
-    return () => removeEventListener("keydown", undo)
-  }, [configs])
+  })
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => shortcut(event)
+    addEventListener("keydown", press)
+    return () => removeEventListener("keydown", press)
+  }, [])
 
   const create = async (name: string, from: string | null) => {
     setSheet(null)
@@ -167,7 +199,8 @@ function Loadouts({ configs, files, data, dialect }: { configs: Configs; files: 
         onNew={() => setSheet("new")}
       />
       <main className="flex min-w-0 flex-1 flex-col">
-        {current && profile && (
+        {route.place === "checker" && <CheckerPage checker={checker} configs={configs} data={data} />}
+        {route.place === "loadout" && current && profile && (
           <>
             <div className={pageBar}>
               <nav aria-label="Loadout sections" className={barPill}>
@@ -177,6 +210,18 @@ function Loadouts({ configs, files, data, dialect }: { configs: Configs; files: 
               </nav>
               <div className="flex-1" />
               <div className={barPill}>
+                {tab === "binds" && (
+                  <Button variant="icon" size="icon" aria-label="Undo the last change" disabled={running || !configs.canUndo} onClick={() => void configs.undo()}>
+                    <Undo2Icon aria-hidden />
+                  </Button>
+                )}
+                {tab === "settings" && (
+                  <button type="button" aria-keyshortcuts="Meta+K Control+K" className={cn(barItem, "px-3 text-foreground")} onClick={() => setJumping(true)}>
+                    <SearchIcon aria-hidden className="size-3.75 text-muted-foreground" />
+                    Jump to Any Setting
+                    <kbd className="font-sans text-xs font-normal text-hint">{onMac ? "⌘K" : "Ctrl K"}</kbd>
+                  </button>
+                )}
                 {tab === "history" && (
                   <Button variant="icon" size="icon" aria-label="Save a snapshot now" disabled={running} onClick={() => void configs.saveSnapshot()}>
                     <PlusIcon aria-hidden />
@@ -197,6 +242,8 @@ function Loadouts({ configs, files, data, dialect }: { configs: Configs; files: 
                   ) : (
                     <Button size="md" disabled={running} onClick={() => void configs.use(profile.id)}>Use for Next Game</Button>
                   )}
+                  {tab === "settings" && <LevelSwitch view={view} />}
+                  {tab === "binds" && <BindsSwitch view={view} />}
                   {tab === "history" && <HistoryFilter value={filter} onPick={setFilter} />}
                 </div>
               </header>
@@ -206,11 +253,13 @@ function Loadouts({ configs, files, data, dialect }: { configs: Configs; files: 
                 </Banner>
               )}
               {failure && <Failure title={failure.title} message={failure.message} onClose={() => configs.dismiss()} />}
+              {tab === "settings" && <Settings configs={configs} view={view} data={data} list={list} current={current} running={running} />}
+              {tab === "binds" && <Binds key={profile.id} configs={configs} view={view} data={data} keyboard={keyboard} current={current} running={running} />}
               {tab === "history" && <History key={profile.id} configs={configs} current={current} catalog={data.catalog} filter={filter} />}
             </div>
           </>
         )}
-        {!current && state.status !== "loading" && (
+        {route.place === "loadout" && !current && state.status !== "loading" && (
           <div className={pageBody}>
             {failure ? <Failure title={failure.title} message={failure.message} onClose={() => configs.dismiss()} /> : (
               <Empty title="No loadouts yet" className="flex-1 justify-center">
@@ -223,6 +272,19 @@ function Loadouts({ configs, files, data, dialect }: { configs: Configs; files: 
           </div>
         )}
       </main>
+      {jumping && current && profile && (
+        <Jump
+          list={list}
+          catalog={data.catalog}
+          current={current}
+          onClose={() => setJumping(false)}
+          onPick={({ setting }) => {
+            setJumping(false)
+            view.set({ level: "expert", group: setting.group, filter: null, text: false, found: setting.name })
+            if (tab !== "settings") location.hash = loadoutHash(profile.id, "settings")
+          }}
+        />
+      )}
       {sheet === "new" && <NewLoadoutSheet loadouts={loadouts} onCreate={(name, from) => void create(name, from)} onClose={() => setSheet(null)} />}
       {sheet === "rename" && profile && (
         <RenameLoadoutSheet

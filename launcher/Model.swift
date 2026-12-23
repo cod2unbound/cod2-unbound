@@ -89,6 +89,10 @@ struct MediaEntry: Identifiable {
     @Published var showingServerDownloads = false
     /// Remove All's question in that list.
     @Published var serverDownloadsConfirmation: ConfirmationRequest?
+    /// Settings › Advanced › Uninstall…: the sheet while it is open, and its question about running servers.
+    @Published var uninstall: UninstallSheetState?
+    @Published var uninstallConfirmation: ConfirmationRequest?
+    var uninstallActions = UninstallActions()
     /// The toast at the bottom of the main window (things that happened elsewhere).
     @Published var notice = ""
     @Published var crashReport: URL?
@@ -144,6 +148,8 @@ struct MediaEntry: Identifiable {
     /// What each engine can't hold of the other's saved settings, from the catalogue.
     var engineLimits: ConfigEngineLimits?
     var attachedGames: [pid_t: NSRunningApplication] = [:]
+    /// Asks the system for the running games. The launcher tests end a game in the middle of this look.
+    var findApplications: @MainActor (String) -> [NSRunningApplication] = { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
     var attachmentTask: Task<Void, Never>?
     var connectionTask: Task<Void, Never>?
     var handOffTask: Task<Void, Never>?
@@ -444,7 +450,7 @@ struct MediaEntry: Identifiable {
         studio.onLoadoutCreated = { [weak self] in self?.recordUsage(.loadoutMade) }
         studio.onSaveFailure = { [weak self] in self?.recordUsage(.errorShown(.saveLoadout)) }
         hosting.dataPath = { [weak self] in self?.dataPath ?? "" }
-        hosting.canStart = { [weak self] in self?.installingUpdate == false }
+        hosting.canStart = { [weak self] in self?.appIsLeaving == false }
         hosting.notify = { [weak self] in self?.notice = $0 }
         hosting.onStarted = { [weak self] reach, engine in self?.recordUsage(.hostingStarted(reach, engine: engine)) }
         hosting.onFailure = { [weak self] in self?.recordUsage(.errorShown(.hosting)) }
@@ -563,7 +569,8 @@ struct MediaEntry: Identifiable {
         startSettings()  // ship-settings: appearance, the last Settings pane, the daily update check
         askAboutCrashReportsOnce()
         offerUsageQuestionOnThisLaunch()
-        _ = attachExistingGame()
+        // The copy an unfinished session watched a recording from, unless its game still runs.
+        if !attachExistingGame() { DemoPlayback.clear(home: home) }
         startGameMonitor()
         let args = CommandLine.arguments
         fastPlay = args.contains("--play")
@@ -647,9 +654,9 @@ struct MediaEntry: Identifiable {
     }
 
     // MARK: Navigation
-    var canNavigate: Bool { !onboard && !gameRunning && !installingUpdate }
+    var canNavigate: Bool { !onboard && !gameRunning && !appIsLeaving }
     /// A Join confirmation can hand the address to the game that is already running.
-    var canJoinServer: Bool { !onboard && !installingUpdate }
+    var canJoinServer: Bool { !onboard && !appIsLeaving }
     var canImport: Bool { canNavigate && discover.step == nil }
     func navigate(to destination: LauncherPage) {
         guard canNavigate else { return }
@@ -819,7 +826,7 @@ struct MediaEntry: Identifiable {
     private func attachExistingGame() -> Bool {
         guard !snapshot, !gameRunning, let identifier = Bundle.main.bundleIdentifier else { return false }
         let expected = gameExecutables
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier + ".game").filter {
+        let apps = findApplications(identifier + ".game").filter {
             !$0.isTerminated && $0.executableURL.map { expected.contains($0.resolvingSymlinksInPath()) } == true
         }
         guard let app = apps.first else { return false }
@@ -851,12 +858,13 @@ struct MediaEntry: Identifiable {
         }
         let expected = gameExecutables
         let identifier = (Bundle.main.bundleIdentifier ?? "") + ".game"
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter {
+        let apps = findApplications(identifier).filter {
             !$0.isTerminated && $0.executableURL.map { expected.contains($0.resolvingSymlinksInPath()) } == true
         }
         attachedGames = Dictionary(uniqueKeysWithValues: apps.map { ($0.processIdentifier, $0) })
         var pids = Set(attachedGames.keys)
-        if let engine, engine.isRunning { pids.insert(engine.processIdentifier) }
+        // Asked once, above: a game that ends in between is the next look's, with its exit code.
+        if let engine { pids.insert(engine.processIdentifier) }
         let wasRunning = gameRunning, isRunning = !pids.isEmpty
         if isRunning != wasRunning {
             if isRunning { gameStartedAt = Date() }
@@ -882,7 +890,7 @@ struct MediaEntry: Identifiable {
             guard mediaFileExists(demo) else { return }
             pendingLink = nil
         }
-        guard !snapshot, !gameRunning else { return }
+        guard !snapshot, !gameRunning, !uninstalling else { return }
         refreshDisplay()
         flushSettings()
         if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, at: time, atMenu: atMenu) }; return }
@@ -934,8 +942,9 @@ struct MediaEntry: Identifiable {
                 connectionProfileID: connectionProfileID, connection: connectionLaunch,
                 connectionExpectedVersion: connectionExpectedVersion, connectionChainBytes: connectionChainBytes)
             let loadout = ConfigDocument.launchLoadout(home: home, profileID: configLaunch?.profileID)
+            let demoName = try demo.map { try DemoPlayback.prepare($0, home: home) }
             let plan = try GameLaunchPlan(settings: settings, dataPath: dataPath, homePath: home.path, link: pendingLink,
-                demo: demo?.deletingPathExtension().lastPathComponent, demoTime: time, forwarded: forwardedArguments, configStudio: configLaunch, connection: connectionLaunch,
+                demo: demoName, demoTime: time, forwarded: forwardedArguments, configStudio: configLaunch, connection: connectionLaunch,
                 loadout: { loadout?.effectiveSetting(named: $0) }, metal: renderer == .metal, engine: gameEngine)
             let process = Process(); process.executableURL = executable; process.arguments = plan.arguments
             process.currentDirectoryURL = home
@@ -981,6 +990,7 @@ struct MediaEntry: Identifiable {
             fflush(stdout)
         } catch {
             sessionLog?.finish(); sessionLog = nil
+            DemoPlayback.clear(home: home)
             // ship-shell: the Game Couldn't Start sheet says why and offers the fix (ModelShell.swift).
             do { try configStudio?.cancelLaunch() } catch { notice = error.localizedDescription }
             launchFailed(error, demo: demo, at: time, atMenu: atMenu)
@@ -1030,6 +1040,7 @@ struct MediaEntry: Identifiable {
     private func gameEnded(code: Int32?) {
         connectionTask?.cancel(); handOffTask?.cancel()
         engine = nil
+        DemoPlayback.clear(home: home)
         restoreRegularPolicy()
         NSApp.windows.first?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         let closed = code == 0 || code == 1

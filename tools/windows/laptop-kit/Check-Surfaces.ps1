@@ -176,9 +176,10 @@ function Invoke-KitJumpPointer([ValidateRange(1,5)][int]$Rounds = 1, [switch]$St
                 if ($case.Server -and $StatusDuringPress) {
                     # Connect to Address already opened Servers. A second request can
                     # be queued and dismiss the Jump to popup during this check.
+                    # Saved servers are asked as soon as a refresh starts and have 650 ms to answer, so the
+                    # refresh starts right before the press. Started during it, it takes the pointer capture.
                     $refresh = Wait-KitCondition { Find-KitControl $app 'Refresh server list' -Name } 12 'the Servers refresh button'
-                    $refresh.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-                    Wait-KitCondition { Find-KitControl $app 'RefreshMessage' } 6 'the refresh to start' | Out-Null
+                    $startRefresh = $refresh.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
                     $pressTrace = Join-Path $pictures 'server-press.txt'
                     $sendStatus = Join-Path $fixture.Folder 'send-status.txt'
                     $whilePressed = [Action]{
@@ -212,6 +213,7 @@ function Invoke-KitJumpPointer([ValidateRange(1,5)][int]$Rounds = 1, [switch]$St
                 $file = $case.Query -replace '[^a-z0-9]+','-'
                 Save-KitWindow $app (Join-Path $pictures "$file-before.png")
                 $area = $button.Current.BoundingRectangle
+                if ($whilePressed) { $startRefresh.Invoke() }
                 if ($area.IsEmpty -or -not [KitDesktop]::ClickSurface($app,
                         [int]($area.Left + $area.Width/2), [int]($area.Top + $area.Height/2), $true, $whilePressed)) {
                     throw "The $($case.Name) Jump to button could not receive a pointer click."

@@ -52,12 +52,14 @@ public interface IGameSessionHost
 }
 
 public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost host, IGameFiles files, TimeProvider clock,
-    Func<string, bool>? unfinishedSteam = null)
+    Func<string, bool>? unfinishedSteam = null, DemoPlayback? playback = null)
 {
     private readonly SemaphoreSlim gate = new(1);
     private IEngineProcess? owned;
     private GameProcessIdentity? ownedIdentity;
     private (GameProcessIdentity Process, DateTimeOffset ObservedAt, int Code)? exitedClient;
+    // The first look clears what a launcher that was closed or crashed left behind.
+    private bool copyMayRemain = playback is not null;
     private int quitting;
     private GameSessionState state = new(null, [], null);
 
@@ -78,12 +80,24 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
             if (SetupDiscovery.InspectRemembered(files, request.DataPath, unfinishedSteam).State != SetupDataState.Found)
                 return GameStartState.MissingData;
 
+            string? demo = Path.GetFileNameWithoutExtension(request.Demo), copied = null;
+            if (playback is not null && request.Demo is { } named && DemoPlayback.NeedsCopy(named))
+            {
+                demo = copied = named;
+                request = request with { Demo = DemoPlayback.Name };
+            }
             await using var reservation = await host.ReserveAsync(request, cancellationToken).ConfigureAwait(false);
             // Check again inside the cross-process lease after any preflight or other launcher wins it.
             await ReconcileLockedAsync(cancellationToken).ConfigureAwait(false);
             if (State.Running)
                 return GameStartState.Attached;
 
+            if (copied is not null)
+            {
+                // Whatever stops the start from here on, the next look without a game removes the copy.
+                copyMayRemain = true;
+                await playback!.PrepareAsync(copied, cancellationToken).ConfigureAwait(false);
+            }
             var start = reservation.Plan.Start;
             if (request.Link is { HasPassword: true } link)
                 start = start with { LogSecrets = [.. start.LogSecrets, link.Password] };
@@ -97,7 +111,7 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
                 exitedClient = null;
                 string? address = request.Link is { } target ? LaunchLink.CanonicalAddress(target.Address) : null;
                 Publish(new(clock.GetUtcNow(), [identity], null,
-                    Activity: new(identity, address, Path.GetFileNameWithoutExtension(request.Demo))));
+                    Activity: new(identity, address, demo)));
                 return GameStartState.Started;
             }
             catch
@@ -143,6 +157,9 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
             games = games.Add(identity);
         var ordered = games.OrderBy(game => game.CreatedAt).ThenBy(game => game.Id).ToImmutableArray();
         await host.ReconcileProfilesAsync(ordered, cancellationToken).ConfigureAwait(false);
+        // Tried again at the next look while the ending game still holds the file.
+        if (ordered.IsEmpty && copyMayRemain)
+            copyMayRemain = !playback!.Clear();
         var previous = State;
         if (!ordered.IsEmpty)
         {
