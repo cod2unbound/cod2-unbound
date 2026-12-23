@@ -340,7 +340,7 @@ static inline __attribute__((always_inline)) byte Dvar_FloatToColorComponent(flo
         value = 0.0f;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Windows color dvars (0x438419) round packed channels to nearest-even. */
     return (byte)(int)__builtin_rintf(value * 255.0f);
 #else
@@ -506,7 +506,7 @@ static int Dvar_StringToEnumIndex(DvarLimits domain, const char *string)
         index = 0;
         for (i = 0; string[i]; ++i) {
             if (string[i] < '0' || string[i] > '9') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 return DVAR_INVALID_ENUM_INDEX;
 #else
                 index = DVAR_INVALID_ENUM_INDEX;
@@ -1250,7 +1250,7 @@ float Dvar_GetFloat(const char *dvarName)
         return var->current.value;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (var->type == DVAR_TYPE_STRING) {
         return (float)atof(var->current.string);
     }
@@ -1271,7 +1271,7 @@ int Dvar_GetInt(const char *dvarName)
         return var->current.integer;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (var->type == DVAR_TYPE_STRING) {
         return atoi(var->current.string);
     }
@@ -1292,7 +1292,7 @@ Bool Dvar_GetBool(const char *dvarName)
         return var->current.enabled;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (var->type == DVAR_TYPE_STRING) {
         return atoi(var->current.string) != 0;
     }
@@ -1366,7 +1366,7 @@ static const char *__attribute_regparm__(3) Dvar_DomainToString_Internal_impl(
     int i;
     int len;
 
-#ifdef COD2_X64
+#if COD2_RECONCILED
     if (outBufferLen <= 0) {
         if (outLineCount)
             *outLineCount = 0;
@@ -1405,7 +1405,7 @@ static const char *__attribute_regparm__(3) Dvar_DomainToString_Internal_impl(
         if (len < 0) {
             break;
         }
-#ifdef COD2_X64
+#if COD2_RECONCILED
         if (len >= outBufferLen) {
             cursor = outBufferEnd - 1;
             break;
@@ -1417,7 +1417,7 @@ static const char *__attribute_regparm__(3) Dvar_DomainToString_Internal_impl(
             if (len < 0) {
                 break;
             }
-#ifdef COD2_X64
+#if COD2_RECONCILED
             if (len >= (int)(outBufferEnd - cursor)) {
                 if (outLineCount && outBufferEnd - cursor > 1)
                     ++*outLineCount;
@@ -1593,7 +1593,7 @@ static void __attribute_regparm__(3) Dvar_MakeExplicitType(
         dvar->current.string = NULL;
     }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     /* Mac 1.3 compares the live slots after each clear (0x52c48, 0x52c67).
        Keeping the old aliases here leaked startup +set strings on promotion. */
     Dvar_FreeOwnedString(oldLatchedString, dvar->current.string, oldResetString);
@@ -1602,7 +1602,7 @@ static void __attribute_regparm__(3) Dvar_MakeExplicitType(
 #endif
     dvar->latched.string = NULL;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Dvar_FreeOwnedString(oldResetString, dvar->current.string, NULL);
 #else
     Dvar_FreeOwnedString(oldResetString, oldCurrentString, oldLatchedString);
@@ -1790,12 +1790,12 @@ void Dvar_SetString(const dvar_t *dvar, const char *value)
 void Dvar_SetColorFromSource(const dvar_t *dvar, float r, float g, float b, float a, DvarSetSource source)
 {
     DvarValue newValue;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     DvarLimits domain;
 #endif
     char string[128];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (dvar->type == DVAR_TYPE_COLOR) {
         newValue.color[0] = Dvar_FloatToColorComponent(r);
         newValue.color[1] = Dvar_FloatToColorComponent(g);
@@ -2228,7 +2228,7 @@ qboolean Com_LoadDvarsFromBuffer(const char **dvarnames, int numDvars, const cha
             wasRead[i] = 1;
             ++numRead;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_SkipRestOfLine(&buffer);
 #endif
     }
@@ -2239,7 +2239,7 @@ qboolean Com_LoadDvarsFromBuffer(const char **dvarnames, int numDvars, const cha
         return 1;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("^1ERROR: the following dvars were not specified in file '%s'\n", filename);
 #else
     Com_Printf("^1ERROR: the following dvars were not specified in file '%s'", filename);
@@ -2299,7 +2299,7 @@ void Dvar_SetInt(const dvar_t *dvar, int value)
 void Dvar_SetVec2(const dvar_t *dvar, float x, float y)
 {
     DvarValue newValue;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The retail type-4 path reads four words from two supplied components.
        Keep its dispatch and supplied values, with defined zero padding. */
     vec4_t vector = { 0, 0, 0, 0 };
@@ -2416,7 +2416,7 @@ static inline __attribute__((always_inline)) void Dvar_SetFloat_inl(const dvar_t
 static inline __attribute__((always_inline)) void Dvar_SetVec2_inl(const dvar_t *dvar, float x, float y)
 {
     DvarValue newValue;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The retail type-4 path reads four words from two supplied components.
        Keep its dispatch and supplied values, with defined zero padding. */
     vec4_t vector = { 0, 0, 0, 0 };

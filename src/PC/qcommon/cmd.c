@@ -385,7 +385,7 @@ static int Cmd_TokenizeStringInternal(const char *text_in, int max_tokens, char 
                     break;
                 }
                 if (*text_in == '\\' && text_in[1] == '"') {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
                     *textOut++ = '"';
 #endif
                     text_in += 2;
@@ -408,7 +408,7 @@ static int Cmd_TokenizeStringInternal(const char *text_in, int max_tokens, char 
             }
             tokens++;
             if (argc == 512) {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
                 return 0;
 #else
                 argc = 0;
@@ -439,7 +439,7 @@ static int Cmd_TokenizeStringInternal(const char *text_in, int max_tokens, char 
         if (*text_in > ' ') {
             tokens++;
             if (argc == 512) {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
                 return 0;
 #else
                 argc = 0;
@@ -451,7 +451,7 @@ static int Cmd_TokenizeStringInternal(const char *text_in, int max_tokens, char 
 
         tokens++;
         if (argc == 512) {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             return 0;
 #else
             argc = 0;

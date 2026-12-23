@@ -351,7 +351,7 @@ char *va(const char *format, ...)
     buf[1023] = '\0';
 
     if ((unsigned)len > 1023) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Attempted to overrun string in call to va()");
 #else
         Com_Error(1, "va string too long");
@@ -448,7 +448,7 @@ void Info_RemoveKey(char *s, const char *key)
         *o = '\0';
 
         if (!strcmp(key, pkey)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* The tail overlaps start; fortified strcpy traps on overlap. */
             memmove(start, s, strlen(s) + 1);
 #else
@@ -497,7 +497,7 @@ void Info_RemoveKey_Big(char *s, const char *key)
         *o = '\0';
 
         if (!strcmp(key, pkey)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* The tail overlaps start; fortified strcpy traps on overlap. */
             memmove(start, s, strlen(s) + 1);
 #else
@@ -528,7 +528,7 @@ void Info_SetValueForKey(char *s, const char *key, const char *value)
     int len;
 
     if (strlen(s) >= 1024) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Info_SetValueForKey: oversize infostring");
 #else
         Com_Printf("Info string length exceeded\n");
@@ -544,7 +544,7 @@ void Info_SetValueForKey(char *s, const char *key, const char *value)
     cleanValue[j] = '\0';
 
     if (strchr(key, '\\')) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Can't use keys with a \\\nkey: '%s'\nvalue: '%s'", key, value);
 #else
         Com_Printf("Can't use keys with a \\\nkey: '%s'\nvalue: '%s'\n", key, value);
@@ -552,7 +552,7 @@ void Info_SetValueForKey(char *s, const char *key, const char *value)
         return;
     }
     if (strchr(key, ';')) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Can't use keys with a semicolon\nkey: '%s'\nvalue: '%s'", key, value);
 #else
         Com_Printf("Can't use keys with a semicolon\nkey: '%s'\nvalue: '%s'\n", key, value);
@@ -560,7 +560,7 @@ void Info_SetValueForKey(char *s, const char *key, const char *value)
         return;
     }
     if (strchr(key, '\"')) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Can't use keys with a \"\nkey: '%s'\nvalue: '%s'", key, value);
 #else
         Com_Printf("Can't use keys with a \"\nkey: '%s'\nvalue: '%s'\n", key, value);
@@ -575,7 +575,7 @@ void Info_SetValueForKey(char *s, const char *key, const char *value)
 
     len = Com_sprintf(newi, 1024, "\\%s\\%s", key, cleanValue);
     if (len <= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Info buffer length exceeded, not including key/value pair in response\n");
 #else
         Com_Printf("Info_SetValueForKey: Com_sprintf failed\n");
@@ -592,7 +592,7 @@ void Info_SetValueForKey(char *s, const char *key, const char *value)
 #else
     if (strlen(newi) + strlen(s) > 1024) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Info string length exceeded\nkey: '%s'\nvalue: '%s'\nInfo string:\n%s\n", key, value, s);
 #else
         Com_Printf("Info string length exceeded\nkey: '%s'\nvalue: '%s'\nInfo string: '%s'\n", key, value, s);
@@ -603,7 +603,7 @@ void Info_SetValueForKey(char *s, const char *key, const char *value)
     strcat(s, newi);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 void Info_SetValueForKey_BigSized(char *s, size_t capacity, const char *key, const char *value)
 #else
 void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
@@ -614,13 +614,13 @@ void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
     int i, j;
     int len;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* Keep the upstream input-length check and require a terminated destination. */
     if (strnlen(s, capacity) >= capacity || strlen(s) >= 8192) {
 #else
     if (strlen(s) >= 8192) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Info_SetValueForKey: oversize infostring");
 #else
         Com_Printf("Info string length exceeded\n");
@@ -636,7 +636,7 @@ void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
     cleanValue[j] = '\0';
 
     if (strchr(key, '\\')) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Can't use keys with a \\\nkey: '%s'\nvalue: '%s'", key, value);
 #else
         Com_Printf("Can't use keys with a \\\nkey: '%s'\nvalue: '%s'\n", key, value);
@@ -644,7 +644,7 @@ void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
         return;
     }
     if (strchr(key, ';')) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Can't use keys with a semicolon\nkey: '%s'\nvalue: '%s'", key, value);
 #else
         Com_Printf("Can't use keys with a semicolon\nkey: '%s'\nvalue: '%s'\n", key, value);
@@ -652,7 +652,7 @@ void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
         return;
     }
     if (strchr(key, '\"')) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Can't use keys with a \"\nkey: '%s'\nvalue: '%s'", key, value);
 #else
         Com_Printf("Can't use keys with a \"\nkey: '%s'\nvalue: '%s'\n", key, value);
@@ -667,7 +667,7 @@ void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
 
     len = Com_sprintf(newi, 8192, "\\%s\\%s", key, cleanValue);
     if (len <= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Info buffer length exceeded, not including key/value pair in response\n");
 #else
         Com_Printf("Info_SetValueForKey: Com_sprintf failed\n");
@@ -675,13 +675,13 @@ void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
         return;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* Upstream allows 8192 characters; the caller must also own the NUL. */
     if (strlen(newi) + strlen(s) > 8192 || strlen(newi) + strlen(s) >= capacity) {
 #else
     if (strlen(newi) + strlen(s) > 1024) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("\025Info string length exceeded\nkey: '%s'\nvalue: '%s'\nInfo string:\n%s\n", key, value, s);
 #else
         Com_Printf("Info string length exceeded\nkey: '%s'\nvalue: '%s'\nInfo string: '%s'\n", key, value, s);
@@ -692,7 +692,7 @@ void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
     strcat(s, newi);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* Legacy callers own an 8192-byte buffer. Expanded engine callers pass an
    explicit capacity for the upstream 8192-character limit and its NUL. */
 void Info_SetValueForKey_Big(char *s, const char *key, const char *value)
@@ -901,7 +901,7 @@ char *Info_ValueForKey(const char *s, const char *key)
         return "";
 
     if (strlen(s) >= 8192) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Info_ValueForKey: oversize infostring");
 #else
         Com_Error(1, "Info_ValueForKey: oversize infostring");
@@ -975,7 +975,7 @@ void I_strncat(char *dest, int size, const char *src)
 
     destLen = strlen(dest);
     if (destLen >= size) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\025I_strncat: already overflowed");
 #else
         Com_Error(0, "I_strncat: already overflowed");
@@ -1013,7 +1013,7 @@ qboolean ParseConfigStringToStruct(byte *pStruct, const cspField_t *pFieldList, 
                 if (!parseSpecialFieldType(pStruct, val, fieldType))
                     return qfalse;
             } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(1, "\025Bad field type %i\n", fieldType);
 #else
                 Com_Error(1, "Bad field type %i\n", fieldType);

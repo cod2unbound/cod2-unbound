@@ -116,7 +116,7 @@ extern void longjmp(jmp_buf env, int val);
 extern dvar_t *com_dedicated;
 extern int dvar_modifiedFlags;
 extern Bool updateScreenCalled;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int com_fileAccessed;
 #else
 extern int *com_fileAccessed;
@@ -314,7 +314,7 @@ void Com_PrintMessage(print_msg_type_t type, const char *msg)
     if (rd_buffer) {
         if (type == 4)
             return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (strlen(msg) + strlen(rd_buffer) > (unsigned)(rd_buffersize - 1)) {
 #else
         if (strlen(msg) + strlen(rd_buffer) - 1 > (unsigned)(rd_buffersize - 1)) {
@@ -326,7 +326,7 @@ void Com_PrintMessage(print_msg_type_t type, const char *msg)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (type != 4 && com_dedicated && !com_dedicated->current.integer) {
 #else
     if (type != 4 && (!com_dedicated || !com_dedicated->current.integer)) {
@@ -366,11 +366,11 @@ void Com_PrintMessage(print_msg_type_t type, const char *msg)
         opening_qconsole = 1;
         {
             time_t aclock;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             struct tm *newtime;
 #endif
             time(&aclock);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             newtime = localtime(&aclock);
 #if COD2_APPLE_SDK && defined(DEDICATED)
             /* The Linux 1.3 server's name for it. */
@@ -529,7 +529,7 @@ void Com_Error(errorParm_t code, const char *fmt, ...)
     ;
 #endif
         code = (errorParm_t)(1);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     } else if (code != 1) {
 #else
     } else {
@@ -680,7 +680,7 @@ void Com_ShutdownEvents(void)
 
 static void Com_Error_f(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (Cmd_Argc() > 1)
         Com_Error((errorParm_t)1, "\x15" "Testing drop error");
     else
@@ -1031,7 +1031,7 @@ int Com_AddToString(const char *add, char *msg, int len, int maxlen, qboolean ma
 
     if (mayAddQuotes) {
         if (*add) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((signed char)*add > ' ') {
 #else
             if ((unsigned char)*add > ' ') {
@@ -1045,7 +1045,7 @@ int Com_AddToString(const char *add, char *msg, int len, int maxlen, qboolean ma
                         if (!*p) {
                             break;
                         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         if ((signed char)*p <= ' ') {
 #else
                         if ((unsigned char)*p <= ' ') {
@@ -1921,7 +1921,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     updateScreenCalled = 0;
 
     if (errorcode == 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_ShutdownInternal("EXE_DISCONNECTEDFROMOWNLISTENSERVER");
 #else
         Com_ShutdownInternal("Server fatal crashed: %s\n");
@@ -1957,7 +1957,7 @@ void Com_ExecStartupConfigs(const char *configFile)
     extern void Cbuf_AddText(const char *text);
     extern void Dvar_SetInAutoExec(int enabled);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     extern const char *fs_defaultConfigName;
     Cbuf_AddText(va("exec %s\n", fs_defaultConfigName));
 #else
@@ -2030,7 +2030,7 @@ int Com_EventLoop(void)
             evPtr = ev.evPtr;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((unsigned int)evType > 5) {
             Com_Error((errorParm_t)0, "\x15" "Com_EventLoop: bad event type %i", evType);
 #else
@@ -2060,7 +2060,7 @@ int Com_EventLoop(void)
 #endif
                 if (com_sv_running->current.enabled) {
                     SV_PacketEvent(evFrom, &buf);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                 } else {
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
                     CL_PacketEvent(evFrom, &buf, evTime);
@@ -2209,7 +2209,7 @@ qboolean Debug_EventLoop(void)
             Z_FreeInternal(evPtr);
             break;
         default:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error((errorParm_t)0, "\x15" "Com_EventLoop: bad event type %i", evType);
 #else
             Com_Error( (errorParm_t)(0), "Com_EventLoop: bad event type %i", evType);
@@ -2220,7 +2220,7 @@ qboolean Debug_EventLoop(void)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void Com_DedicatedModified(void)
 {
     if (!(com_dedicated->flags & 0x40)) {
@@ -2394,7 +2394,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #endif
     SV_Frame(maxMsec);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_DedicatedModified();
 #else
     if (!(com_dedicated->flags & 0x40)) {
@@ -2496,7 +2496,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #endif
 
     if (com_statmon->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (com_fileAccessed) {
             StatMon_Warning(1, 3000, "gfx/2d/warning@file.jpg");
             com_fileAccessed = 0;
@@ -2512,7 +2512,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
             int now = Sys_Milliseconds();
             timeClientFrame = now;
             if (com_statmon->current.enabled && (now - prevTime) > 33 && prevTime != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 StatMon_Warning(0, 3000, "gfx/2d/warning@fps.jpg");
 #else
                 StatMon_Warning(0, 3000, "33 msec frame hit");
@@ -2542,7 +2542,7 @@ static BM_NOINLINE void Com_StartHunkUsers(void)
     jmp_buf *abortframe = (jmp_buf *)Sys_GetValue(2);
 
     if (setjmp(*abortframe)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Sys_Error("Error during initialization");
 #else
         Sys_Error("Error during initialization of hunk users");
@@ -2706,7 +2706,7 @@ static void Com_Freeze_f(void)
     int startTime;
 
     if (Cmd_Argc() != 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("freeze <seconds>\n");
 #else
         Com_Printf("Usage: freeze <seconds>\n");
@@ -2742,7 +2742,7 @@ static void Com_Freeze_f(void)
     for (;;) {
         ev = Sys_GetEvent();
         if (!ev.evType) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((ev.evTime - startTime) * 0.001 > (double)s)
 #else
             if ((ev.evTime - startTime) * 0.001 >= (double)s)

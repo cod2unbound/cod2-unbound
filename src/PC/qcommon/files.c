@@ -1,7 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "PC/qcommon/com_fileaccess.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x.h"
 #include "cod2x_policy.h"
 #endif
@@ -330,7 +330,7 @@ int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp)
             if (file != NULL) {
                 goto done;
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Retail's failed base-path retry selects the reserved slot. */
             f = 0;
             entry = &((fileHandleData_t *)imp_fsh)[f];
@@ -553,7 +553,7 @@ void FS_TouchFile_f(void)
 
 qboolean FS_iwIwd(char *iwd, char *base)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x passes 1 here, so iw_CoD2x_NN counts as a mod IWD for referencing,
        downloads and the status "mod" flag (src/shared/iwd.cpp:448-454). */
     return Cod2x_IwdStock(iwd, base, 1);
@@ -624,14 +624,14 @@ void FS_SetRestrictions(void)
         Dvar_SetBool(restrict_dvar, 1);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("\nRunning in restricted demo mode.\n\n");
 #else
     Com_Printf("Restricting pure client, full media required.\n");
 #endif
 
     FS_Shutdown(0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     FS_Startup("demomain");
 #else
     FS_Startup("main");
@@ -867,7 +867,7 @@ void FS_PureServerSetLoadedIwds(const char *iwdSums, const char *iwdNames)
     }
 
     if (c != d) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "iwd sum/name mismatch");
 #else
         Com_Error(1, "FS_PureServerSetLoadedIwds: count mismatch");
@@ -941,7 +941,7 @@ do_reload:
             return;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_DPrintf("Connected to a pure server.\n");
 #else
         Com_DPrintf("Setting pure server iwds\n");
@@ -987,7 +987,7 @@ void FS_PureServerSetReferencedIwds(const char *iwdSums, const char *iwdNames)
     if (iwdNames == NULL || iwdNames[0] == '\0') {
 
         if (c != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "iwd sum/name mismatch");
 #else
             Com_Error(1, "FS_PureServerSetReferencedIwds: count mismatch");
@@ -1005,7 +1005,7 @@ void FS_PureServerSetReferencedIwds(const char *iwdSums, const char *iwdNames)
     }
 
     if (c != d) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "iwd sum/name mismatch");
 #else
         Com_Error(1, "FS_PureServerSetReferencedIwds: count mismatch");

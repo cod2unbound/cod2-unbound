@@ -131,7 +131,7 @@ void Com_BeginParseSession(const char *filename)
                 Com_Printf("%i. %s\n", i, g_parse[0].parseInfo[i].parseFile);
             }
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\025Com_BeginParseSession: session overflow trying to parse %s\n", filename);
 #else
         Com_Error(0, "Com_BeginParseSession: session overflow trying to parse %s\n", filename);
@@ -246,7 +246,7 @@ void Com_UngetToken(void)
         Com_ScriptError("UngetToken called twice");
     }
     pi->ungetToken = 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     g_parse[0].tokenPos = g_parse[0].prevTokenPos;
 #else
     g_parse[0].prevTokenPos = g_parse[0].tokenPos;
@@ -281,7 +281,7 @@ void Com_ParseReturnToMark(const char **text, com_parse_mark_t *mark)
 
 const char *Com_GetLastTokenPos(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return g_parse[0].tokenPos;
 #else
     return g_parse[0].prevTokenPos;
@@ -382,7 +382,7 @@ static char *Com_ParseExt(const char **data_p, int allowLineBreaks)
 skip_whitespace:
     hasNewLines = 0;
     while (1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         c = (signed char)*text;
 #else
         c = (unsigned char)*text;
@@ -452,7 +452,7 @@ skip_whitespace:
 
         text++;
         while (1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int escaped = 0;
 #endif
             c = *text;
@@ -463,7 +463,7 @@ skip_whitespace:
                 if (next == '"' || next == '\\') {
                     c = next;
                     text++;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     escaped = 1;
 #endif
                 }
@@ -479,7 +479,7 @@ skip_whitespace:
                 return pi->token;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!escaped && *text == '\n')
 #else
             if (*text == '\n')
@@ -496,7 +496,7 @@ skip_whitespace:
         while (*text > ' ') {
             if (len <= 1022)
                 pi->token[len] = *text;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (len <= 1022)
                 len++;
 #else
@@ -519,7 +519,7 @@ skip_whitespace:
         while (1) {
             if (len <= 1022)
                 pi->token[len] = *text;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (len <= 1022)
                 len++;
 #else
@@ -534,7 +534,7 @@ skip_whitespace:
         if (c == 'e' || c == 'E') {
             if (len <= 1022)
                 pi->token[len] = c;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (len <= 1022)
                 len++;
 #else
@@ -545,7 +545,7 @@ skip_whitespace:
             if (c == '-' || c == '+') {
                 if (len <= 1022)
                     pi->token[len] = c;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (len <= 1022)
                     len++;
 #else
@@ -554,7 +554,7 @@ skip_whitespace:
                 text++;
                 c = *text;
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             do {
                 if (!c)
                     break;
@@ -563,7 +563,7 @@ skip_whitespace:
 #endif
                 if (len <= 1022)
                     pi->token[len] = c;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (len <= 1022)
                     len++;
 #else
@@ -571,7 +571,7 @@ skip_whitespace:
 #endif
                 text++;
                 c = *text;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             } while (c >= '0' && c <= '9');
 #else
             }
@@ -590,7 +590,7 @@ skip_whitespace:
         while (1) {
             if (len <= 1022)
                 pi->token[len] = *text;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (len <= 1022)
                 len++;
 #else
