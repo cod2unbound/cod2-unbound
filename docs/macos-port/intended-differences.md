@@ -1890,7 +1890,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls",
       "base": "e4c3b07d705f11571313dc1a3f9172fb943c1491",
-      "reviewed": "092996c84d45912d55872637c59d43d3f9f07166",
+      "reviewed": "f0aae33ed3256aafaea0aac1e4caeadbb38844d1",
       "dependencies": [],
       "sources": [
         "src/PC/bgame/bg_animation_mp.c",
