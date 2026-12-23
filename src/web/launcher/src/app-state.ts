@@ -99,6 +99,8 @@ export function createLauncher() {
       asked: () => [...(crashes.service ? ["crash" as const] : []), ...(usage.service && settings.page.usageData === "" ? ["usage" as const] : [])],
       answer: (question, yes) => answer(question, yes, "setup"),
     },
+    configs: async () => (await loadPart(() => import("@/components/setup-import")))
+      .openSetupImport((paired ? settings.preferences.preferExtended : extended) ? "cod2x" : "stock"),
   })
   /** The one question this player still owes an answer, asked over Home once the page is still. */
   const owed = (): Question | null =>
@@ -192,7 +194,7 @@ export function createLauncher() {
   setup.subscribe(() => {
     if (setup.state.open || setup.state.result === undefined) return
     servers.setupClosed(setup.state.result === "finish")
-    if (setup.state.result === "finish") page.set({ emptied: false })
+    if (setup.state.result === "finish") page.set({ emptied: false, recordsChanged: page.state.recordsChanged + 1 })
     playerKey.load()
     look()
   })
@@ -275,8 +277,11 @@ export function createLauncher() {
         setup.open()
       } else if (firstVisit()) setup.open()
       else setTimeout(() => {
+        // One thing at a time: Home says first that the game crashed.
+        let crashed = false
+        try { crashed = sessionStorage.getItem(`${GameLaunch.scope}stopped`) !== null } catch { /* No storage, no notice. */ }
         const question = owed()
-        if (question && !setup.state.open && !page.state.settingsOpen && page.state.sheet === null && !crashes.state.status) page.set({ sheet: question })
+        if (question && !crashed && !setup.state.open && !page.state.settingsOpen && page.state.sheet === null && !crashes.state.status) page.set({ sheet: question })
       }, 1500)
       follow()
       trim()

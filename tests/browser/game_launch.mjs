@@ -906,3 +906,35 @@ test('a recording starts in the chosen version from the chosen time, and Quit an
   for (const recording of refused) assert.throws(() => page().launch(null, {}, '', null, undefined, recording), /Invalid launch request/);
   assert.throws(() => page().launch('192.0.2.1:28960', {}, '', null, undefined, {name:'a.dm_1', time:0}), /Invalid launch request/);
 });
+
+test('the game page keeps the words from before the record was there, and plays on without a record', async () => {
+  const code = shell.slice(shell.indexOf('    function keepRecord('), shell.indexOf('    // export-end', shell.indexOf('    function keepRecord(')))
+    .replace('import(new URL(', 'load(new URL(');
+  const run = async load => {
+    const calls = [], Module = {};
+    class CoD2GameRecord {
+      constructor(scope) { calls.push(scope); }
+      line(text) { calls.push(text); }
+      open() { calls.push('open'); }
+      stopped(reason, extended) { calls.push([reason, extended]); }
+      async closed() { calls.push('closed'); }
+    }
+    runInNewContext(code + '\nkeepRecord()', {Module, URL, CoD2GameRecord, load, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}});
+    Module.gameWrote('early');
+    await new Promise(done => setTimeout(done));
+    return {calls, Module};
+  };
+  const asked = [];
+  const {calls, Module} = await run(async url => asked.push(url));
+  assert.deepEqual(asked, ['http://127.0.0.1/home-game-record.js']);
+  Module.gameWrote?.('running');
+  Module.homeMounted();
+  await new Promise(done => setTimeout(done));
+  Module.gameStopped('gone');
+  await Module.gameClosed();
+  assert.deepEqual(calls, ['cod2:/:', 'early', 'running', 'open', ['gone', false], 'closed']);
+  const without = await run(async () => { throw Error('offline'); });
+  without.Module.gameWrote?.('running');
+  without.Module.homeMounted?.();
+  assert.deepEqual([without.calls, without.Module.gameStopped, without.Module.gameClosed], [[], undefined, undefined]);
+});

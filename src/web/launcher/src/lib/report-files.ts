@@ -75,8 +75,10 @@ async function hosted(env: GatherEnvironment): Promise<{ readonly records: reado
   return { records, servers }
 }
 
-/** The lines the blanking learns the player's name from, as a config has them. */
-const ownWords = ({ preferences: { name, extraOptions } }: Settings): string => `${extraOptions}\nset name "${name}"`
+/** The extra options ("dvar value" or "dvar=value" on each line) and the player's name as a config has them, which is how
+ *  the blanking learns what is private. */
+const ownWords = ({ preferences: { name, extraOptions } }: Settings): string =>
+  [...extraOptions.split("\n").map(line => line.trim().replace(/^\+?seta?\s/i, "").trim()).filter(Boolean).map(line => `set ${line.replace(/\s*=\s*/, " ")}`), `set name "${name}"`].join("\n")
 
 export async function reportInput(
   { facts, graphics, settings, keyStored }: {

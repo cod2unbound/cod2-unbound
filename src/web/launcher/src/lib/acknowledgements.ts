@@ -40,7 +40,7 @@ export const acknowledgements: readonly Acknowledgement[] = [
     name: "libjpeg", author: "Independent JPEG Group", licence: "IJG",
     role: "The game’s pictures. This software is based in part on the work of the Independent JPEG Group.", text: jpeg,
   },
-  { name: "minimp3", author: "Lion (github.com/lieff)", licence: "CC0-1.0", role: "Plays the game’s music.", text: minimp3 },
+  { name: "minimp3", author: "The minimp3 authors", licence: "CC0-1.0", role: "Plays the game’s music.", text: minimp3 },
   { name: "React", author: "Meta Platforms and contributors", licence: "MIT", role: "Draws these pages.", text: react },
   { name: "Base UI", author: "MUI and contributors", licence: "MIT", role: "Dialogs, menus and switches.", text: baseUi },
   { name: "Floating UI", author: "Floating UI contributors", licence: "MIT", role: "Places menus and tips.", text: floating },

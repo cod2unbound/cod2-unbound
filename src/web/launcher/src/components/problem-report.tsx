@@ -84,7 +84,7 @@ export function ProblemReportSheet({ launcher, onClose, overDialog }: { launcher
           </>
         }
       >
-        <div className="rounded-well border border-input bg-muted px-3.5 py-3 font-mono text-xs leading-relaxed break-words text-address select-text">{stage.name}</div>
+        <div className="shrink-0 rounded-well border border-input bg-muted px-3.5 py-3 font-mono text-xs leading-relaxed break-words text-address select-text">{stage.name}</div>
       </Sheet>
     )
   }

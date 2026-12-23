@@ -2,7 +2,6 @@
  * about reports and usage data in a build that can send them, ready.
  * The file checks and copying are moved from the hand-written setup.js with their rules unchanged; the key step
  * stores the key with the game page's own encrypted key store (player_key.js). The engine loads only on Launch. */
-import type {PlayerConfig} from './profile-config.ts';
 import {room} from './attention.ts';
 import type {LauncherSettings} from './settings.ts';
 import {pageEnv} from './env.ts';
@@ -23,6 +22,37 @@ export interface Questions {
   /** Keeps the answer. False when this browser couldn't. */
   readonly answer: (question: Question, yes: boolean) => boolean;
 }
+
+/** The game folder the player chose, from either way a browser has to choose one. */
+export type GameFolder = {handle: FileSystemDirectoryHandle} | {files: readonly File[]};
+/** A player profile found in it. */
+export interface ProfileOffer {
+  readonly id: string; readonly name: string; readonly inUse: boolean; readonly settings: number; readonly binds: number;
+}
+/** The player's own config on its way to becoming a loadout. */
+export interface OwnConfig {
+  readonly phase: 'reading' | 'ready' | 'failed';
+  readonly problem: string;
+  /** The file's name, or the profile's. */
+  readonly source: string;
+  /** The name the loadout gets. */
+  readonly into: string;
+  readonly settings: number; readonly binds: number;
+  /** The lines that aren't taken over. */
+  readonly left: number;
+  /** The player's name in it, or nothing. */
+  readonly playerName: string;
+}
+/** Reads, reviews and writes that config. Its rules are large, so it is loaded when it is needed. */
+export interface SetupConfigs {
+  readonly own: OwnConfig | null;
+  subscribe(listener: () => void): () => void;
+  file(file: File): Promise<void>;
+  look(folder: GameFolder): Promise<readonly ProfileOffer[]>;
+  profile(id: string): Promise<void>;
+  clear(): void;
+  apply(): Promise<string | null>;
+}
 type FolderFiles = {files: {size: number}[]};
 export type ImportFile = {file: File; path: string};
 type Selection = {handle: FileSystemDirectoryHandle | FileSystemFileHandle | null} |
@@ -40,7 +70,6 @@ export interface CopyOptions {
 
 interface SetupEnvironment {
   GameLaunch: Pick<typeof GameLaunch, 'scope'>;
-  GameConfig: Pick<typeof GameConfig, 'read'>;
   HostedAssets: Pick<typeof HostedAssets, 'manifest'>;
   Cod2Fs: Pick<typeof Cod2Fs, 'getSavedHandle' | 'hasOpfs' | 'getCacheMeta' | 'enumerateInstall' |
     'ingestHandle' | 'folderFiles' | 'cacheFolderFiles'>;
@@ -65,7 +94,8 @@ interface SetupState {
   room: number | null;
   short: {need: number; room: number} | null;
   key: string; keyStored: string; keyProblem: string; replacing: boolean;
-  config: PlayerConfig | null; configName: string; changed: boolean; name: string; fromConfig: boolean;
+  own: OwnConfig | null; profiles: readonly ProfileOffer[];
+  name: string;
   display: 'fullscreen' | 'window';
   summary: {
     files: string; filesDone: boolean; key: boolean; name: string; config: string;
@@ -149,12 +179,21 @@ export class Setup {
   skipped: ((step: Step) => void) | null = null;
   private copying: AbortController | null = null;
   private copyStart = 0;
+  private configs: SetupConfigs | null = null;
+  private readonly loadConfigs: () => Promise<SetupConfigs>;
+  private folder: GameFolder | null = null;
+  /** The name before a config brought its own, and the one it brought. */
+  private typedName = '';
+  private broughtName = '';
 
   constructor(
-    {paired, settings, questions = {asked: () => [], answer: () => true}}: {paired: boolean; settings: LauncherSettings; questions?: Questions},
+    {paired, settings, questions = {asked: () => [], answer: () => true}, configs}: {
+      paired: boolean; settings: LauncherSettings; questions?: Questions; configs: () => Promise<SetupConfigs>;
+    },
     env: SetupEnvironment = pageEnv,
   ) {
     this.questions = questions;
+    this.loadConfigs = configs;
     this.env = env;
     this.paired = paired;
     this.settings = settings;
@@ -170,7 +209,7 @@ export class Setup {
       open: false, steps: steps.filter(step => (step !== 'crash' && step !== 'usage') || asked.includes(step)), step: 0, busy: false, view: 'welcome', ready: '', hosted: false, inspected: false,
       problem: '', status: '', progress: null, missing: null, short: null, room: null,
       key: '', keyStored: '', keyProblem: '', replacing: false,
-      config: null, configName: '', changed: false, name: '', fromConfig: false, display: 'fullscreen',
+      own: null, profiles: [], name: '', display: 'fullscreen',
       summary: null, result: '',
     };
   }
@@ -184,18 +223,13 @@ export class Setup {
   }
 
   private savedYours() {
-    const name = this.settings.preferences.name;
-    const display = this.settings.preferences.display || 'fullscreen';
-    try {
-      const config = this.settings.pending();
-      const configName = config ? this.settings.page.configName || 'config_mp.cfg' : '';
-      return {name, display, config, configName, changed: false, fromConfig: false};
-    } catch {
-      return {name, display, config: null, configName: '', changed: true, fromConfig: false};
-    }
+    const {name, display} = this.settings.preferences;
+    return {name, display: display || 'fullscreen'} as const;
   }
 
   open() {
+    this.folder = null;
+    this.dropConfig();
     this.set({...this.initial(), ...this.savedYours(), open: true});
     this.loadKey();
     room(this.env).then(found => { if (found) this.set({room: found.left}); });
@@ -215,16 +249,39 @@ export class Setup {
     try { this.env.localStorage.setItem(this.env.GameLaunch.scope + 'setup', '1'); }
     catch { /* Continue without a saved preference. */ }
   }
+  /* Leave the last step. The player's own config becomes a loadout first; what went wrong with it is said here, and the
+     next click goes on without it. */
+  private async conclude(leave: () => void) {
+    if (this.state.busy) return;
+    if (this.configs && this.takesOwn()) {
+      this.set({busy: true, problem: ''});
+      const problem = await this.configs.apply().catch(() => 'Check your browser storage.');
+      this.set({busy: false});
+      if (problem !== null) {
+        this.dropConfig();
+        const summary = this.state.summary && {...this.state.summary, config: defaultsWords};
+        return this.set({own: null, summary, problem: `Your config wasn’t brought in. ${problem} You continue with the game’s defaults, or go back and choose it again.`});
+      }
+    }
+    leave();
+  }
+  private takesOwn() {
+    const {own} = this.state;
+    return own?.phase === 'ready' && own.settings + own.binds > 0;
+  }
   /* Close setup. `servers` goes to the Servers page (Find a Server on the last step). */
   finish(result: SetupState['result'] = 'finish', servers = false) {
+    this.dropConfig();
     this.rememberDismissal();
     this.set({open: false, result});
     if (servers) this.env.location.hash = 'servers';
   }
   /* Not Now on the last step after a join link: setup is done, the link is dropped, and Home shows. */
   notNow() {
-    this.finish('');
-    this.env.location.hash = 'home';
+    return this.conclude(() => {
+      this.finish('');
+      this.env.location.hash = 'home';
+    });
   }
   cancel() {
     if (this.check) this.check = null;
@@ -238,6 +295,7 @@ export class Setup {
     const next = this.state.step + 1;
     if (this.state.steps[next] === 'ready') return this.summary();
     this.show(next);
+    if (this.at === 'yours') this.lookForProfiles();
   }
   async next() {
     if (this.state.busy) return;
@@ -247,7 +305,7 @@ export class Setup {
       case 'key': return this.saveKey();
       case 'yours': return this.saveYours();
       case 'crash': case 'usage': return this.answer(this.at, true);
-      case 'ready': return this.finish('finish');
+      case 'ready': return this.conclude(() => this.finish('finish'));
     }
   }
   back() {
@@ -265,7 +323,7 @@ export class Setup {
         this.resetYours();
         return this.forward();
       case 'crash': case 'usage': return this.answer(this.at, false);
-      case 'ready': return this.finish('finish', true);
+      case 'ready': return this.conclude(() => this.finish('finish', true));
     }
   }
   private answer(question: Question, yes: boolean) {
@@ -335,6 +393,7 @@ export class Setup {
     this.set({busy: true, problem: '', missing: null, short: null});
     this.copyStart = 0;
     let folder = '';
+    let chosen: GameFolder | null = null;
     try {
       const selection = await getSelection();
       const fs = env.Cod2Fs;
@@ -344,9 +403,11 @@ export class Setup {
         const {handle} = selection;
         if (handle?.kind !== 'directory') throw Error('Choose a folder containing the game.');
         folder = handle.name;
+        chosen = {handle};
         if (this.direct) {
           const install = await fs.enumerateInstall(handle, {whole: true});
           this.dataReady(describe(install.files) + ' in the selected folder.');
+          this.folderChosen(chosen);
           return;
         }
         if (!fs.hasOpfs()) throw Error('Browser storage is unavailable. Choose the folder at launch.');
@@ -357,6 +418,8 @@ export class Setup {
         if (!fs.hasOpfs()) throw Error('Browser storage is unavailable. Choose the folder at launch.');
         const wanted = fs.folderFiles(selection.files);
         folder = selection.files[0]?.webkitRelativePath?.split('/')[0] ?? '';
+        // The field empties its own list as soon as it is cleared.
+        chosen = {files: Array.from(selection.files)};
         if (!wanted.length) {
           this.set({status: this.state.ready, missing: {folder: folder || 'That folder', names: []}});
           return;
@@ -365,6 +428,7 @@ export class Setup {
         meta = await fs.cacheFolderFiles(wanted, progress, {whole: true, signal: this.copying.signal});
       }
       this.dataReady(describe(meta.files) + ' in this browser’s storage.');
+      this.folderChosen(chosen);
     } catch (cause) {
       const error = cause instanceof Error || cause instanceof DOMException ? cause : Error(String(cause));
       if (error.name === 'AbortError') this.set({status: this.state.ready || ''});
@@ -409,34 +473,67 @@ export class Setup {
   }
   replaceKey() { this.set({replacing: true, key: ''}); }
 
-  useDefaults() {
-    this.set({config: null, configName: '', changed: true, problem: '',
-      name: this.state.fromConfig ? '' : this.state.name, fromConfig: false});
+  /* The player's own config */
+
+  private folderChosen(folder: GameFolder | null) {
+    this.folder = folder;
+    this.set({profiles: []});
   }
-  async readConfig(file: File | undefined) {
-    if (!file || this.state.busy) return;
-    this.set({busy: true});
+  async openConfigs() {
+    if (this.configs) return this.configs;
+    const configs = this.configs = await this.loadConfigs();
+    configs.subscribe(() => this.showOwn());
+    return configs;
+  }
+  private showOwn() {
+    const own = this.configs?.own ?? null;
+    let {name} = this.state;
+    // A config can replace its own suggestion, but a player’s edit takes precedence.
+    if (own?.phase !== 'reading' && (this.nameFromConfig || !name.trim())) {
+      if (!this.nameFromConfig) this.typedName = name;
+      this.broughtName = own?.playerName ?? '';
+      name = this.broughtName || this.typedName;
+    }
+    this.set({own, name});
+  }
+  private dropConfig() {
+    this.configs?.clear();
+    this.typedName = this.broughtName = '';
+  }
+  private async lookForProfiles() {
+    const {folder} = this;
+    if (!folder || this.state.profiles.length) return;
     try {
-      const config = await this.env.GameConfig.read(file);
-      const name = configuredName(await file.text());
-      const patch = {config, configName: file.name, changed: true, problem: ''};
-      // A file can replace its own suggestion, but a player’s edit takes precedence.
-      if (this.state.fromConfig || !this.state.name) this.set({...patch, name, fromConfig: !!name});
-      else this.set(patch);
-    } catch (error) { this.set({problem: error instanceof Error ? error.message : String(error)}); }
+      const profiles = await (await this.openConfigs()).look(folder);
+      if (folder === this.folder) this.set({profiles});
+    } catch { /* Only the offer is missing. The player can still choose a file. */ }
+  }
+  useDefaults() {
+    const name = this.nameFromConfig ? this.typedName : this.state.name;
+    this.dropConfig();
+    this.set({own: null, name, problem: ''});
+  }
+  readConfig(file: File | undefined) { return file && this.read(configs => configs.file(file)); }
+  useProfile(id: string) { return this.read(configs => configs.profile(id)); }
+  private async read(begin: (configs: SetupConfigs) => Promise<void>) {
+    if (this.state.busy) return;
+    this.set({busy: true, problem: ''});
+    try { await begin(await this.openConfigs()); }
+    catch { this.set({problem: 'The config couldn’t be read. Check your connection, then try again.'}); }
     finally { this.set({busy: false}); }
   }
-  setName(name: string) { this.set({name, fromConfig: false}); }
+  setName(name: string) { this.set({name}); }
+  /** Whether the name in the field is the one the config brought. */
+  get nameFromConfig() { return !!this.broughtName && this.state.name === this.broughtName; }
   setDisplay(display: SetupState['display']) { this.set({display}); }
   resetYours() {
-    this.set(this.savedYours());
+    this.dropConfig();
+    this.set({own: null, ...this.savedYours()});
   }
   saveYours() {
-    const {name, display, changed, config, configName} = this.state;
+    const {name, display} = this.state;
     try {
-      this.settings.save({...this.settings.preferences, name: name.trim(), display}, changed ? config : undefined,
-        changed ? {...this.settings.page, configName: config ? configName : ''} : this.settings.page);
-      this.set({changed: false, config: this.settings.pending()});
+      this.settings.save({...this.settings.preferences, name: name.trim(), display}, this.takesOwn() ? null : undefined);
       this.forward();
     } catch (error) { this.set({problem: error instanceof Error ? error.message : String(error)}); }
   }
@@ -449,13 +546,14 @@ export class Setup {
       filesDone: !!this.state.ready,
       key: !!this.state.keyStored,
       name: this.settings.preferences.name || 'Game profile',
-      config: this.state.config ? 'Your name, with your own ' + (this.state.configName || 'config') : 'Your name, with the game’s defaults',
+      config: this.takesOwn() ? 'Your name, with your own ' + this.state.own?.source : defaultsWords,
       kept,
       reports: this.state.steps.includes('crash') ? this.settings.page.crashReports === 'yes' : null,
     }});
   }
 }
 
+const defaultsWords = 'Your name, with the game’s defaults';
 const describe = (files: FolderFiles['files']) => bytes(files.reduce((sum, file) => sum + file.size, 0));
 
 /* The name a config would give the player: its last seta name line, without colour codes counted. */

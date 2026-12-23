@@ -135,7 +135,7 @@ software".
 We specifically permit and encourage the use of this software as the basis of
 commercial products, provided that all warranty or liability claims are
 assumed by the product vendor.
-`},{name:`minimp3`,author:`Lion (github.com/lieff)`,licence:`CC0-1.0`,role:`Plays the game’s music.`,text:`CC0 1.0 Universal
+`},{name:`minimp3`,author:`The minimp3 authors`,licence:`CC0-1.0`,role:`Plays the game’s music.`,text:`CC0 1.0 Universal
 
 Statement of Purpose
 

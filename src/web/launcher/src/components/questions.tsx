@@ -18,7 +18,7 @@ export const questionWords = { crash: crashQuestion, usage: usageQuestion } sati
 
 export function QuestionRows({ question }: { question: Question }) {
   return (
-    <Group inGlass>
+    <Group inGlass className="shrink-0">
       {questionWords[question].rows.map(({ symbol, title, detail }) => {
         const Icon = icons[symbol]
         return (
@@ -46,10 +46,10 @@ export function SeeWhatsSent({ launcher, question, className }: { launcher: Laun
   )
 }
 
-/** Titled rows as the preview and the problem report list them. */
-export function TitledRows({ rows, narrow = false }: { rows: readonly PreviewRow[]; narrow?: boolean }) {
+/** Titled rows as the preview and the problem report list them. A `long` list scrolls by itself. */
+export function TitledRows({ rows, narrow = false, long = false }: { rows: readonly PreviewRow[]; narrow?: boolean; long?: boolean }) {
   return (
-    <Group inGlass>
+    <Group inGlass className={cn("shrink-0", long && "max-h-52 overflow-y-auto")} {...(long && { tabIndex: 0, role: "group", "aria-label": "What is sent" })}>
       {rows.map(({ title, detail }) => (
         <div key={title} className="flex items-start gap-3.5 px-4 py-2.5">
           <span className={cn("shrink-0 text-control font-semibold", narrow ? "w-30" : "w-37.5")}>{title}</span>
@@ -84,12 +84,12 @@ function SentSheet({ launcher, question, onClose }: { launcher: Launcher; questi
         </>
       }
     >
-      <TitledRows rows={rows} />
+      <TitledRows rows={rows} long={question === "usage"} />
       {question === "usage" && (
         <>
           <div className="flex flex-col gap-1.5">
             <span className="t-label">Example: you joined a server from the list</span>
-            <pre tabIndex={0} aria-label="The exact text of one event" className="m-0 overflow-x-auto rounded-well border border-input bg-muted px-3.5 py-3 font-mono text-xs leading-relaxed text-muted-foreground">{example}</pre>
+            <pre tabIndex={0} aria-label="The exact text of one event" className="m-0 max-h-56 overflow-auto rounded-well border border-input bg-muted px-3.5 py-3 font-mono text-xs leading-relaxed text-muted-foreground">{example}</pre>
           </div>
           <span className="t-help ps-1.5">
             The visitor number is made at random in this browser. It links your sessions together, not to you, and is forgotten when you turn usage data off.

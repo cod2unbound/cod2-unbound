@@ -1,3 +1,4 @@
+import { cn } from "cn"
 import { useEffect, useLayoutEffect, useState } from "react"
 
 import type { Launcher } from "@/app-state"
@@ -170,7 +171,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
         />
       )}
       {notice && !cardState && (
-        <output role="alert" className="glass fixed inset-be-6 inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control">
+        <output role="alert" className={cn("glass fixed inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control", stopped && page.page === "home" ? "inset-be-24" : "inset-be-6")}>
           {notice}
         </output>
       )}

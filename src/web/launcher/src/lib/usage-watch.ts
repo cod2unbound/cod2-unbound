@@ -66,7 +66,7 @@ const lists = { servers: "all", favorites: "favorites", recent: "recent" } as co
 export function watchUsage({ usage, settings, page, setup, servers, hosting }: {
   readonly usage: UsageData
   readonly settings: LauncherSettings
-  readonly page: Store<{ readonly page: PageName; readonly settingsOpen: boolean; readonly settingsPane: PaneName; readonly revision: string }>
+  readonly page: Store<{ readonly page: PageName; readonly settingsOpen: boolean; readonly settingsPane: PaneName; readonly revision: string; readonly revisionOnOpen: boolean }>
   readonly setup: Setup
   readonly servers: Store<{ readonly refreshing: boolean; readonly status: string; readonly page: keyof typeof lists | null; readonly invite: unknown; readonly linkProblem: string }>
   readonly hosting: Store<{ readonly open: boolean }>
@@ -101,7 +101,7 @@ export function watchUsage({ usage, settings, page, setup, servers, hosting }: {
   })
   let { revision } = page.state
   page.subscribe(() => {
-    if (page.state.revision === "failed" && revision !== "failed") usage.record("error shown", { kind: "update check failed" })
+    if (page.state.revision === "failed" && revision !== "failed" && !page.state.revisionOnOpen) usage.record("error shown", { kind: "update check failed" })
     revision = page.state.revision
     look()
   })

@@ -13,12 +13,14 @@ import {
   Trash2Icon,
   TriangleAlertIcon,
   UserIcon,
+  UsersIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import type * as React from "react"
 
 import { Banner, GameName, Group, HeroScene, Mark, Row, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { capsuleInput } from "@/components/controls"
 import { Progress } from "@/components/ui/progress"
@@ -28,10 +30,9 @@ import { colourRuns } from "@/lib/names"
 import type { Launcher } from "@/app-state"
 import { QuestionRows, questionWords, SeeWhatsSent } from "@/components/questions"
 import { Badge } from "@/components/ui/badge"
-import type { PlayerConfig } from "@/lib/profile-config"
-import { measureRoom, roomWords, stepNames } from "@/lib/setup.ts"
+import { loadPart } from "@/lib/load-part.ts"
+import { measureRoom, roomWords, stepNames, type OwnConfig, type ProfileOffer, type Setup } from "@/lib/setup.ts"
 import { useStore } from "@/lib/use-store"
-
 
 const heads: Record<string, [string, string]> = {
   data: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
@@ -101,16 +102,17 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
     if (Cod2Fs.hasFsAccess()) setup.selectFolder(async () => ({ handle: await Cod2Fs.pickDirectory() }))
     else folderInput.current?.click()
   }
+  const chooseConfig = () => configInput.current?.click()
   const key = normalizeKey(state.key)
   const keyOk = key.length === 20 && validKey(key)
   const blocked =
-    (group === "data" && !state.ready) || state.busy || (group === "key" && !keyOk && !(state.keyStored && !state.replacing))
+    (group === "data" && !state.ready) || state.busy || state.own?.phase === "reading" || (group === "key" && !keyOk && !(state.keyStored && !state.replacing))
   const keepFiles = group === "data" && state.ready && (state.missing || state.short || state.problem)
   const primary = group === "welcome" ? "Get Started"
     : group === "ready" ? (link ? "Join Server" : "Open CoD2 Unbound")
     : group === "crash" || group === "usage" ? questionWords[group].yes
     : keepFiles ? "Keep Current Files" : "Continue"
-  const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.config && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "Cancel" : group === "crash" || group === "usage" ? questionWords[group].no : group === "ready" ? (link ? "Not Now" : "Find a Server") : ""
+  const alt = (group === "key" && !keyOk && !(state.keyStored && !state.replacing)) || (group === "yours" && !state.own && !state.name.trim()) ? "Skip for Now" : view === "copying" ? "Cancel" : group === "crash" || group === "usage" ? questionWords[group].no : group === "ready" ? (link ? "Not Now" : "Find a Server") : ""
   const index = state.step
   return (
     <div
@@ -118,7 +120,10 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
       aria-modal="true"
       aria-labelledby="setup-title"
       className="fixed inset-0 z-30 flex flex-col"
-      onKeyDown={event => { if (event.key === "Escape" && !state.busy) setup.cancel() }}
+      onKeyDown={event => {
+        // A sheet over Setup is not inside it on the page, but its keys still come by.
+        if (event.key === "Escape" && !state.busy && event.target instanceof Node && event.currentTarget.contains(event.target)) setup.cancel()
+      }}
     >
       <SetupBackdrop light={light} />
       <div
@@ -346,14 +351,14 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               <span className="t-sec ps-1.5">Your config</span>
               <div className="flex items-stretch gap-2.5">
                 {[
-                  { on: !state.config, t: "The game’s defaults", d: "Start as the game ships. Change anything later in its own options.", act: () => setup.useDefaults() },
-                  { on: !!state.config, t: "My own config file", d: "A .cfg from your disk, such as config_mp.cfg from a PC install.", act: () => configInput.current?.click() },
+                  { on: !state.own, t: "The game’s defaults", d: "Start as the game ships. Change anything later in Configs.", act: () => setup.useDefaults() },
+                  { on: !!state.own, t: "My own config", d: "A .cfg file, or a player profile from a Windows install. You review it before anything is used.", act: () => { if (!state.own) chooseConfig() } },
                 ].map(item => <Crate key={item.t} on={item.on} title={item.t} detail={item.d} disabled={state.busy} onChoose={item.act} />)}
               </div>
               <input
                 ref={configInput}
                 type="file"
-                accept=".cfg"
+                accept=".cfg,.txt"
                 hidden
                 aria-hidden
                 tabIndex={-1}
@@ -363,25 +368,15 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
                 }}
               />
             </div>
-            {state.config && (
-              <Group inGlass>
-                <Row tight icon={<FileTextIcon aria-hidden />}>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.75">
-                    <span className="font-mono text-sm font-bold">{state.configName || "config_mp.cfg"}</span>
-                    <span className="t-help">{configSummary(state.config, state.fromConfig)}</span>
-                  </div>
-                  <Status circle>Ready</Status>
-                  <Button onClick={() => configInput.current?.click()}>Choose Another…</Button>
-                </Row>
-              </Group>
-            )}
+            {state.own ? <Own own={state.own} setup={setup} onChoose={chooseConfig} />
+              : state.profiles.length > 0 && <Profiles profiles={state.profiles} disabled={state.busy} onUse={id => setup.useProfile(id)} />}
             <label className="flex flex-col gap-2">
               <span className="t-sec ps-1.5">Name other players see</span>
               <span className="flex items-center gap-3">
                 <Input className={cn(capsuleInput, "flex-1")} value={state.name} maxLength={31} autoComplete="off" placeholder="Use game profile" aria-label="In-game name" onChange={event => setup.setName(event.target.value)} />
                 {state.name.trim() && (
                   <span className="t-help whitespace-nowrap">
-                    {state.fromConfig ? "From your config. Shows as" : "Shows as"} <GameName runs={colourRuns(state.name.trim())} className="font-semibold text-foreground" />
+                    {setup.nameFromConfig ? "From your config. Shows as" : "Shows as"} <GameName runs={colourRuns(state.name.trim())} className="font-semibold text-foreground" />
                   </span>
                 )}
               </span>
@@ -502,6 +497,98 @@ function Crate({ on, title, detail, recommended = false, disabled = false, onCho
   )
 }
 
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
+
+/** The player's own config: what of it becomes a loadout, or why nothing can. */
+function Own({ own, setup, onChoose }: { own: OwnConfig; setup: Setup; onChoose: () => void }) {
+  const [review, setReview] = useState<React.ReactNode>(null)
+  if (own.phase === "reading") return <span role="status" className="t-help ps-1.5">Reading {own.source}…</span>
+  if (own.phase === "failed") {
+    return (
+      <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
+        <span className="flex items-center gap-3">
+          <span className="flex flex-1 flex-col gap-1">
+            <span className="font-semibold">Couldn’t read it</span>
+            <span className="wrap-anywhere text-muted-foreground">{own.problem} You continue with the game’s defaults unless you choose another file.</span>
+          </span>
+          <Button onClick={onChoose}>Choose Another…</Button>
+        </span>
+      </Banner>
+    )
+  }
+  const parts = [own.settings > 0 && count(own.settings, "setting"), own.binds > 0 && count(own.binds, "key binding")].filter(Boolean)
+  const open = async () => {
+    const [{ SetupReview, SetupImport }, configs] = await Promise.all([loadPart(() => import("@/components/setup-import")), setup.openConfigs()])
+    if (configs instanceof SetupImport) setReview(<SetupReview own={configs} onClose={() => setReview(null)} />)
+  }
+  return (
+    <>
+      <Group inGlass>
+        <Row tight icon={<FileTextIcon aria-hidden />}>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.75">
+            <span className="truncate font-mono text-sm font-bold" title={own.source}>{own.source}</span>
+            <span className="t-help">
+              {parts.length === 0 ? `Review this config to choose what goes into your ${own.into} loadout.`
+                : `${parts.join(" and ")} ${own.settings + own.binds === 1 ? "becomes" : "become"} your ${own.into} loadout.`}
+            </span>
+          </div>
+          {parts.length > 0 && <Status circle>Ready</Status>}
+        </Row>
+      </Group>
+      <div className="-mbs-1.5 flex items-center gap-2">
+        <span className="t-help me-auto ps-1.5">
+          {own.left > 0 && `${count(own.left, "line")} left out. `}Passwords and file paths are never imported.
+        </span>
+        <Button aria-haspopup="dialog" onClick={() => void open()}>Review…</Button>
+        <Button onClick={onChoose}>Choose Another…</Button>
+      </div>
+      {review}
+    </>
+  )
+}
+
+/** The player profiles of the folder the game files came from. */
+function Profiles({ profiles, disabled, onUse }: { profiles: readonly ProfileOffer[]; disabled: boolean; onUse: (id: string) => void }) {
+  const [first] = profiles
+  if (!first) return null
+  const name = <span className="font-mono font-bold text-foreground">{first.name}</span>
+  if (profiles.length === 1) {
+    return (
+      <Group inGlass>
+        <Row tight icon={<UserIcon aria-hidden />} strong title="A player profile is in your game folder" detail={<>{name}, from the install you chose. Nothing in it changes.</>}>
+          <Button disabled={disabled} onClick={() => onUse(first.id)}>Use This Profile</Button>
+        </Row>
+      </Group>
+    )
+  }
+  return (
+    <Group inGlass>
+      <Row
+        tight
+        icon={<UsersIcon aria-hidden />}
+        strong
+        title={`${profiles.length} player profiles are in your game folder`}
+        detail={<>{first.inUse && <>{name} was used last. </>}Choose one now. The others can come in later as more loadouts, from Configs.</>}
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button disabled={disabled} />}>Choose Profile…</DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {profiles.map(({ id, name: title, settings, binds }) => (
+              <DropdownMenuItem key={id} onClick={() => onUse(id)}>
+                <span className="flex flex-col">
+                  <span className="font-mono font-bold">{title}</span>
+                  <span className="t-help">{count(settings, "setting")} and {count(binds, "key binding")}</span>
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {first.inUse && <Button disabled={disabled} onClick={() => onUse(first.id)}>Use {first.name}</Button>}
+      </Row>
+    </Group>
+  )
+}
+
 const newest = "main/iw_15.iwd"
 /** Why a folder can't be used and what to do, as the desktop launchers say it. */
 function MissingFiles({ names }: { names: readonly string[] }) {
@@ -524,14 +611,6 @@ function MissingFiles({ names }: { names: readonly string[] }) {
 function timeLeft(seconds: number): string {
   const minutes = Math.round(seconds / 60)
   return minutes < 1 ? "less than a minute left" : `about ${minutes} ${minutes === 1 ? "minute" : "minutes"} left`
-}
-
-function configSummary(config: PlayerConfig, fromConfig: boolean) {
-  const count = (n: number, noun: string) => n + " " + noun + (n === 1 ? "" : "s")
-  return (
-    count(config.settings, "setting") + " and " + count(config.bindings, "key binding") + " read" + (fromConfig ? ", and the name in it." : ".") +
-    (config.omitted ? " " + count(config.omitted, "line") + " left out: they could carry a key or a password, or the game would not accept them." : "")
-  )
 }
 
 /* This browser can't run the game: what is missing, and the app as the other way to play. */

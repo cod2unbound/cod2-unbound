@@ -2,12 +2,17 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
+import {ConfigsMemory, PrivateFolder} from './configs_files.mjs';
+import {core, resource, text as bytesOf} from './core_cases.mjs';
 
 // The launcher's setup steps, without a page: the controller the screens draw from (src/web/launcher/src/lib).
 const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
 const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.ts', root));
 const {browserCheck, measureRoom} = await import(new URL('launcher/src/lib/setup.ts', root));
+const {SetupImport} = await import(new URL('launcher/src/lib/setup-import.ts', root));
+const {Configs} = await import(new URL('launcher/src/lib/configs.ts', root));
+const catalog = new (await core('config-catalog')).ConfigCatalog(resource('ConfigCatalog'));
 const {LauncherSettings} = await import(new URL('launcher/src/lib/settings.ts', root));
 const {keyChecksum, normalizeKey, validKey, maskKey} = await import(new URL('launcher/src/lib/key.ts', root));
 
@@ -17,7 +22,7 @@ function tabStorage() {
 }
 
 function page({paired = false, storage = 'cache', hash = '', old = {}, sessionStorage = tabStorage(), fs = {},
-  manifest = async () => null, keys = null, persisted = true} = {}) {
+  manifest = async () => null, keys = null, persisted = true, asked = [], answers = () => true} = {}) {
   const state = new Map(Object.entries(old));
   const localStorage = {getItem: k => state.get(k) ?? null, setItem: (k, v) => state.set(k, String(v)),
     removeItem: k => state.delete(k)};
@@ -37,8 +42,12 @@ function page({paired = false, storage = 'cache', hash = '', old = {}, sessionSt
     },
   };
   const settings = new LauncherSettings(env);
-  const setup = new Setup({paired, settings}, env);
-  return {setup, settings, env, state, location, stored, key: shared.GameLaunch.scope + 'preferences',
+  const files = new ConfigsMemory();
+  const given = [];
+  const setup = new Setup({paired, settings, configs: async () => new SetupImport(new Configs(files, 'cod2x'), catalog, true), questions: {
+    asked: () => asked, answer: (question, yes) => { given.push([question, yes]); return answers(question, yes); },
+  }}, env);
+  return {setup, files, given, settings, env, state, location, stored, key: shared.GameLaunch.scope + 'preferences',
     first: () => firstVisit(env), s: () => setup.state};
 }
 
@@ -136,32 +145,45 @@ test('a stored key is kept on Continue, and Skip for Now leaves the key step alo
   assert.equal(s().step, 3);
 });
 
-test('make it yours: a config fills an empty name, a bad name is refused, and the saved choice reaches settings', async () => {
-  const {setup, s, state, key, settings} = page();
+const configFile = (text, name = 'config_mp.cfg') => new File([text], name);
+const loadouts = files => [...files.entries.keys()].filter(path => /^main\/players\/[^/]+\/config_mp\.cfg$/.test(path));
+const wordsOf = (files, path) => new TextDecoder('windows-1252').decode(files.entries.get(path));
+const later = () => new Promise(done => setTimeout(done));
+
+test('make it yours: a config fills an empty name, and becomes the loadout Main in use only when setup ends', async () => {
+  const {setup, s, files, state, key} = page();
   setup.open();
   setup.show(3);
-  const file = (text, name = 'config_mp.cfg') => ({name, size: text.length, text: async () => text});
-  await setup.readConfig(file('exec other.cfg'));
-  assert.match(s().problem, /No supported/);
-  await setup.readConfig(file('seta ui_joinGametype 1\nbind w "+forward"\nseta name "^3Sample"'));
+  await setup.readConfig(configFile('// only a remark', 'notes.cfg'));
+  assert.equal(s().own.phase, 'failed');
+  assert.match(s().own.problem, /notes\.cfg has no settings or key bindings|no config commands/i);
+  await setup.readConfig(configFile('seta sensitivity "1.4"\nbind w "+forward"\nseta rcon_password "secret"\nseta name "^3Sample"\n'));
   assert.equal(s().name, '^3Sample');
-  assert(s().fromConfig && s().config.settings === 1 && s().config.bindings === 1);
-  assert(!state.has(key));
+  assert(setup.nameFromConfig);
+  assert.deepEqual([s().own.phase, s().own.source, s().own.into, s().own.settings, s().own.binds], ['ready', 'config_mp.cfg', 'Main', 1, 1]);
+  assert.equal(s().own.left, 2, 'the name and the password');
   setup.setName('bad;name');
   setup.saveYours();
   assert.match(s().problem, /31 characters/);
   assert(!state.has(key));
   setup.setName('^2Pilot');
-  setup.saveYours();
+  setup.setDisplay('window');
+  await setup.next();
+  await later();
   const saved = JSON.parse(state.get(key));
   assert.equal(saved.name, '^2Pilot');
-  assert.equal(saved.pending, 'seta ui_joinGametype "1"\nbind w "+forward"\n');
-  assert.equal(saved.page.configName, 'config_mp.cfg');
-  assert.equal(settings.page.configName, 'config_mp.cfg');
-  await new Promise(done => setTimeout(done));
-  assert.equal(s().step, 4);
+  assert.equal(saved.display, 'window');
+  assert.equal(s().view, 'ready');
   assert.equal(s().summary.config, 'Your name, with your own config_mp.cfg');
   assert.equal(s().summary.name, '^2Pilot');
+  assert.deepEqual(loadouts(files), [], 'nothing is written before the end');
+  await setup.next();
+  assert(!s().open && s().result === 'finish');
+  assert.deepEqual(loadouts(files), ['main/players/Main/config_mp.cfg']);
+  assert.equal(wordsOf(files, 'main/players/active.txt').trim(), 'Main');
+  const written = wordsOf(files, 'main/players/Main/config_mp.cfg');
+  assert.match(written, /sensitivity "1\.4"/);
+  assert.doesNotMatch(written, /secret|Sample/);
   assert.equal(configuredName('seta name "a;b"'), '');
 });
 
@@ -169,47 +191,129 @@ test('changing configs follows the imported name until the player types a name',
   const {setup, s} = page();
   setup.open();
   setup.show(3);
-  const read = name => {
-    const text = 'seta ui_joinGametype 1\n' + (name ? 'seta name "' + name + '"' : '');
-    return setup.readConfig({name: 'config_mp.cfg', size: text.length, text: async () => text});
-  };
+  const read = name => setup.readConfig(configFile('seta sensitivity 2\n' + (name ? 'seta name "' + name + '"' : '')));
   await read('Scout');
   await read('Medic');
   assert.equal(s().name, 'Medic');
-  assert(s().fromConfig);
+  assert(setup.nameFromConfig);
   await read('');
   assert.equal(s().name, '');
-  assert(!s().fromConfig);
+  assert(!setup.nameFromConfig);
   await read('Scout');
   setup.useDefaults();
   assert.equal(s().name, '');
-  assert(!s().fromConfig);
+  assert(!s().own && !setup.nameFromConfig);
   setup.setName('Pilot');
   await read('Medic');
   assert.equal(s().name, 'Pilot');
-  assert(!s().fromConfig);
+  assert(!setup.nameFromConfig);
   setup.useDefaults();
   assert.equal(s().name, 'Pilot');
 });
 
-test('skipping edits restores the saved config filename with its contents and player name', async () => {
-  const {setup, s} = page();
+test('leaving setup early writes no loadout, and a loadout that can’t be written is said before setup closes', async () => {
+  const {setup, s, files} = page();
   setup.open();
   setup.show(3);
-  const text = 'seta ui_joinGametype 2';
-  await setup.readConfig({name: 'Blue.cfg', size: text.length, text: async () => text});
-  setup.setName('Pilot');
+  await setup.readConfig(configFile('seta sensitivity 2'));
+  setup.cancel();
+  assert(!s().open);
+  assert.deepEqual(loadouts(files), []);
+  setup.open();
+  assert.equal(s().own, null);
+  setup.show(3);
+  await setup.readConfig(configFile('seta sensitivity 2', 'Blue.cfg'));
   await setup.next();
-  await new Promise(done => setTimeout(done));
-  setup.back();
-  setup.useDefaults();
-  setup.setName('');
-  await setup.skip();
-  assert.equal(s().summary.config, 'Your name, with your own Blue.cfg');
-  assert.equal(s().summary.name, 'Pilot');
-  setup.back();
-  assert.equal(s().configName, 'Blue.cfg');
-  assert.equal(s().config.script, 'seta ui_joinGametype "2"\n');
+  await later();
+  files.gameIsRunning = true;
+  await setup.next();
+  assert(s().open);
+  assert.match(s().problem, /wasn’t brought in\. Configs are read-only while/);
+  assert.equal(s().summary.config, 'Your name, with the game’s defaults');
+  await setup.next();
+  assert(!s().open);
+  assert.deepEqual(loadouts(files), []);
+});
+
+test('the profiles in the chosen game folder are offered, by either way to choose it', async () => {
+  const profiles = {'main/iw_00.iwd': 'x', 'main/players/active.txt': 'vargr', 'main/players/vargr/config_mp.cfg': 'seta snaps "30"\nseta name "Vargr"\n',
+    'main/players/league/config_mp.cfg': 'bind W "+forward"\n', 'main/players/empty/config_mp.cfg': '', 'main/players/vargr/backup/config_mp.cfg': 'seta snaps "20"\n'};
+  const folder = new PrivateFolder('Call of Duty 2');
+  for (const [path, content] of Object.entries(profiles)) {
+    const parts = path.split('/');
+    let place = folder;
+    for (const part of parts.slice(0, -1)) place = await place.getDirectoryHandle(part, {create: true});
+    (await place.getFileHandle(parts.at(-1), {create: true})).data = bytesOf(content);
+  }
+  const listed = Object.entries(profiles).map(([path, content]) =>
+    Object.defineProperty(new File([content], path.split('/').at(-1)), 'webkitRelativePath', {value: 'Call of Duty 2/' + path}));
+  const meta = async () => ({files: [{size: 5}]});
+  for (const choice of [{handle: folder}, {files: listed}]) {
+    const {setup, s, files} = page({fs: {ingestHandle: meta, cacheFolderFiles: meta, folderFiles: all => all}});
+    setup.open();
+    await setup.next();
+    await setup.selectFolder(async () => choice);
+    await setup.next();
+    setup.skip();
+    for (let tries = 0; s().profiles.length === 0 && tries < 50; tries++) await later();
+    assert.deepEqual(s().profiles.map(({name, inUse}) => [name, inUse]), [['vargr', true], ['league', false]]);
+    await setup.useProfile(s().profiles[0].id);
+    assert.deepEqual([s().own.source, s().own.phase, s().name], ['vargr', 'ready', 'Vargr']);
+    await setup.next();
+    await later();
+    await setup.next();
+    assert.deepEqual(loadouts(files), ['main/players/Main/config_mp.cfg']);
+  }
+});
+
+test('the two questions are asked only where there is something to send to, and each answer is kept at once', async () => {
+  const none = page();
+  none.setup.open();
+  assert.deepEqual(none.s().steps, ['welcome', 'data', 'key', 'yours', 'ready']);
+  const {setup, s, given} = page({asked: ['crash', 'usage']});
+  setup.open();
+  assert.deepEqual(s().steps, ['welcome', 'data', 'key', 'yours', 'crash', 'usage', 'ready']);
+  setup.show(4);
+  setup.skip();
+  assert.deepEqual([given, s().view], [[['crash', false]], 'usage']);
+  await setup.next();
+  await later();
+  assert.deepEqual([given, s().view, s().summary.reports], [[['crash', false], ['usage', true]], 'ready', false]);
+
+  const full = page({asked: ['usage'], answers: () => false});
+  full.setup.open();
+  full.setup.show(4);
+  await full.setup.next();
+  assert.match(full.s().problem, /couldn’t save your answer, so nothing is sent/);
+  assert.equal(full.s().view, 'usage');
+  full.setup.skip();
+  await later();
+  assert.equal(full.s().view, 'ready');
+});
+
+test('Cancel stops a copy, and a folder with archives missing names them', async () => {
+  let signal;
+  const {setup, s} = page({fs: {
+    folderFiles: files => files,
+    cacheFolderFiles: (files, report, options) => new Promise((done, fail) => {
+      assert(options.whole);
+      ({signal} = options);
+      signal.addEventListener('abort', () => fail(signal.reason));
+      report({phase: 'progress', bytesTotal: 100, bytesDone: 10, fileName: 'main/iw_00.iwd', fileIndex: 1, fileCount: 16});
+    }),
+  }});
+  setup.open();
+  await setup.next();
+  const copy = setup.selectFolder(async () => ({files: [{size: 100}]}));
+  await later();
+  assert.equal(s().view, 'copying');
+  setup.skip();
+  await copy;
+  assert(signal.aborted);
+  assert.deepEqual([s().view, s().busy, s().ready, s().problem, s().missing], ['data', false, '', '', null]);
+  setup.env.Cod2Fs.cacheFolderFiles = async () => { throw Object.assign(Error('missing'), {name: 'InstallPartError', missing: ['main/iw_15.iwd']}); };
+  await setup.selectFolder(async () => ({files: [{size: 100, webkitRelativePath: 'Old copy/main/iw_00.iwd'}]}));
+  assert.deepEqual(s().missing, {folder: 'Old copy', names: ['main/iw_15.iwd']});
 });
 
 test('Find a Server on the last step closes setup on Servers; Skip for Now on the name step keeps the old name', async () => {

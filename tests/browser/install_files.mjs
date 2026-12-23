@@ -370,3 +370,29 @@ test('blocked install storage explains how to retry and preserves other database
   const full = new DOMException('Storage is full', 'QuotaExceededError');
   await assert.rejects(read(rejectOpen(full)), error => error === full);
 });
+
+test('a folder with archives missing is refused before anything is written, and all sixteen are enough', async () => {
+  const storage = objectStore();
+  const api = fixture(null, storage);
+  const all = Array.from({length: 16}, (_, i) => ({path: 'MAIN/iw_' + String(i).padStart(2, '0') + '.iwd', file: new Blob([String(i)])}));
+  await assert.rejects(api.cacheFolderFiles(all.slice(0, 15), null, {whole: true}),
+    error => error.name === 'InstallPartError' && [...error.missing].join() === 'main/iw_15.iwd');
+  assert.equal(storage.files.size, 0);
+  assert.equal(await api.getCacheMeta(), null);
+  assert.equal((await api.cacheFolderFiles(all, null, {whole: true})).files.length, 16);
+  assert.equal(storage.files.size, 16);
+});
+
+test('a cancelled copy takes back what it wrote and keeps the install from before', async () => {
+  const storage = objectStore();
+  const api = fixture(null, storage, {request: (_, task) => task()});
+  const input = ['A', 'B', 'C'].map((data, i) => ({path: 'main/part' + i + '.iwd', file: new Blob([data])}));
+  const first = await api.cacheFolderFiles(input.slice(0, 1));
+  const saved = new Map(storage.files);
+  const stop = new AbortController();
+  await assert.rejects(api.cacheFolderFiles(input, ({phase, fileIndex}) => {
+    if (phase === 'copy' && fileIndex === 3) stop.abort(new DOMException('Cancelled', 'AbortError'));
+  }, {signal: stop.signal}), {name: 'AbortError'});
+  assert.deepEqual(storage.files, saved);
+  assert.deepEqual((await api.getCacheMeta()).files, first.files);
+});
