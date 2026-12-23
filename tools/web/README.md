@@ -276,13 +276,14 @@ to the relay. The game page offers to let others join only when
 `/match` answers.
 
 `--announce` names the masters that hear about a match when its host chose to
-list it. Without it no match is ever reported. Leave the CoD2x masters out
-while the browser build lacks CoD2x's server side. The page doesn't offer to
-list a CoD2x match either. The relay sends the server's
+list it. Without it no match is ever reported. The browser build lacks
+CoD2x's server side, which checks the version and the identity of who joins.
+Until it has one, the relay refuses CoD2x matches and the page greys out the
+choice (`MATCH_EDITIONS` and `CoD2GameHost.editions`). The relay sends the server's
 own heartbeat every three minutes from the match's port, asks the host's game
 for its status every ten, and reports the end. `HEAD /match` returns the
 editions that can be listed in `X-CoD2-Listing`. A host opens
-`/match?edition=stock|cod2x&listed=0|1` and receives the public address and
+`/match?edition=stock&listed=0|1` and receives the public address and
 whether the match is listed as one JSON message. When a match ends, the relay
 closes the route of its browser players with 4000 (the host stopped sharing),
 4001 (the match ended) or 4002 (the host is gone).

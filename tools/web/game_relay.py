@@ -307,6 +307,9 @@ HOST_AUTH_ADDRESS = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
 # match ends. Anything else means that it went away.
 MATCH_ENDINGS = {1000: 4000, 4001: 4001}
 HOST_GONE = 4002
+# The browser build of CoD2x checks neither the version nor the identity of
+# who joins. Until it does, no match of it opens, whatever a page asks for.
+MATCH_EDITIONS = ('stock',)
 # Two matches cover one that is ending while the next opens, or two tabs.
 MATCHES_PER_HOST = 2
 MATCH_PEERS = 256
@@ -611,7 +614,7 @@ class BrowserMatches:
         self.ip = str(ip)
         self.ports = deque(ports)
         self.masters = {edition: [master for name, master in masters if name == edition]
-                        for edition in ('stock', 'cod2x')}
+                        for edition in MATCH_EDITIONS}
         self.forward_authorization = forward_authorization
         self.visitors = MatchVisitors(self.ip)
         self.open = {}
@@ -651,7 +654,7 @@ class BrowserMatches:
         if request.headers.getall('Origin', []) != [self.origin]:
             raise web.HTTPForbidden()
         edition = request.query.get('edition', 'stock')
-        if edition not in self.masters or request.query.get('listed', '0') not in ('0', '1'):
+        if edition not in MATCH_EDITIONS or request.query.get('listed', '0') not in ('0', '1'):
             raise web.HTTPBadRequest(text='Unknown match options')
         ws = web.WebSocketResponse(protocols=['cod2.host.v1'], compress=False, heartbeat=20, max_msg_size=65513)
         if not ws.can_prepare(request).protocol:

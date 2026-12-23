@@ -351,33 +351,44 @@ class ProxyRelay(LoopbackRelay):
             await self.match_socket('join')
         self.assertEqual(refused.exception.status, 404)
 
+    async def test_a_cod2x_match_is_refused_whatever_the_page_asks(self):
+        with udp_socket() as master:
+            await self.start_matches(announce=[('cod2x', master.getsockname())])
+            for options in ('?edition=cod2x', '?edition=cod2x&listed=1', '?edition=other'):
+                with self.assertRaises(WSServerHandshakeError) as refused:
+                    await self.match_socket('match' + options)
+                self.assertEqual(refused.exception.status, 400)
+            async with self.http.head('http://localhost/match', headers={'X-Real-IP': '192.0.2.1'}) as reply:
+                self.assertEqual(reply.status, 204)
+                self.assertEqual(reply.headers['X-CoD2-Listing'], '')
+            await asyncio.sleep(.05)
+            with self.assertRaises(BlockingIOError):
+                master.recvfrom(100)
+
     async def test_a_public_match_reports_like_the_game(self):
         with udp_socket() as original, udp_socket() as own:
-            masters = [('stock', original.getsockname()), ('cod2x', original.getsockname()), ('cod2x', own.getsockname())]
+            masters = [('stock', original.getsockname()), ('stock', own.getsockname())]
             heartbeat, flatline = engine_heartbeats()
             with patch.object(relay, 'HEARTBEAT_INTERVAL', .2), patch.object(relay, 'FAREWELLS', ()):
                 await self.start_matches(announce=masters)
-                for edition, told in (('stock', [original]), ('cod2x', [original, own])):
-                    async with AsyncExitStack() as stack:
-                        host, match = await self.open_match(stack, f'?edition={edition}&listed=1')
-                        for master in told:
-                            self.assertEqual(await self.receive(master), (heartbeat, match))
-                            frame = await host.receive_bytes(timeout=2)
-                            self.assertEqual(frame, relay.BrowserMatch.header(master.getsockname()) + relay.OOB + b'getstatus')
-                            status = relay.OOB + b'statusResponse\n\\sv_hostname\\x\n'
-                            await host.send_bytes(frame[:6] + status)
-                            self.assertEqual(await self.receive(master), (status, match))
-                        for master in told:
-                            self.assertEqual(await self.receive(master), (heartbeat, match))
-                        await host.close()
-                        for master in told:
-                            last = heartbeat
-                            while last == heartbeat:
-                                last, sender = await self.receive(master)
-                            self.assertEqual((last, sender), (flatline, match))
-                    if edition == 'stock':
-                        with self.assertRaises(BlockingIOError):
-                            own.recvfrom(100)
+                told = [original, own]
+                async with AsyncExitStack() as stack:
+                    host, match = await self.open_match(stack, '?listed=1')
+                    for master in told:
+                        self.assertEqual(await self.receive(master), (heartbeat, match))
+                        frame = await host.receive_bytes(timeout=2)
+                        self.assertEqual(frame, relay.BrowserMatch.header(master.getsockname()) + relay.OOB + b'getstatus')
+                        status = relay.OOB + b'statusResponse\n\\sv_hostname\\x\n'
+                        await host.send_bytes(frame[:6] + status)
+                        self.assertEqual(await self.receive(master), (status, match))
+                    for master in told:
+                        self.assertEqual(await self.receive(master), (heartbeat, match))
+                    await host.close()
+                    for master in told:
+                        last = heartbeat
+                        while last == heartbeat:
+                            last, sender = await self.receive(master)
+                        self.assertEqual((last, sender), (flatline, match))
 
     async def test_an_unlisted_match_is_never_reported(self):
         with udp_socket() as master:
@@ -385,7 +396,7 @@ class ProxyRelay(LoopbackRelay):
             async with self.http.head('http://localhost/match', headers={'X-Real-IP': '192.0.2.1'}) as reply:
                 self.assertEqual(reply.headers['X-CoD2-Listing'], 'stock')
             async with AsyncExitStack() as stack:
-                for options, listed in (('', False), ('?listed=0', False), ('?edition=cod2x&listed=1', False)):
+                for options, listed in (('', False), ('?listed=0', False)):
                     host = await stack.enter_async_context(self.match_socket('match' + options, person='192.0.2.%d' % (len(options) + 1)))
                     self.assertEqual((await host.receive_json(timeout=2))['listed'], listed)
                     await host.close()

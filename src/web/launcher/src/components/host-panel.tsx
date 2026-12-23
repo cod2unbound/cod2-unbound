@@ -16,6 +16,8 @@ type Player = { id: number; name: string; score: number; ping: number; host: boo
 export type HostState = {
   phase: "none" | "closed" | "opening" | "open"
   edition?: string
+  /** False while the browser build can't check who joins this edition. */
+  available: boolean
   listing: boolean
   listed: boolean
   address: string
@@ -70,7 +72,8 @@ export function HostPanel({ state, actions }: { state: HostState; actions: HostA
     ? ["Others can join", state.status && `${state.status.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
     : state.notice === "stopped" ? "Sharing stopped. Nobody else can join now."
       : state.notice === "lost" ? "Connection lost, so the others left. Your match goes on."
-        : "Only you can play in this match."
+        : state.available ? "Only you can play in this match."
+          : "Only you can play in this match. Others can’t join a CoD2x match in a browser yet."
   return (
     <>
       <div ref={bar} className={cn("mx-auto w-max p-4", wide && "invisible")}>
@@ -83,7 +86,7 @@ export function HostPanel({ state, actions }: { state: HostState; actions: HostA
               <Button size="md" aria-haspopup="dialog" onClick={() => setSheet(true)}>Manage…</Button>
             </div>
           ) : (
-            <Button size="md" aria-haspopup="dialog" onClick={() => setSheet(true)}>Let Others Join…</Button>
+            <Button size="md" aria-haspopup="dialog" disabled={!state.available} onClick={() => setSheet(true)}>Let Others Join…</Button>
           )}
         </div>
       </div>
@@ -143,9 +146,7 @@ function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean) 
   const listed = state.listing && choice === "internet"
   const opening = state.phase === "opening"
   const who = listed ? "Anyone. The match is in the public server list."
-    : "Only people you give the link or the address to." + (state.listing ? ""
-      : state.edition === "cod2x" ? " CoD2x matches from a browser can’t be in the public server list yet."
-        : " The public server list isn’t available here.")
+    : "Only people you give the link or the address to." + (state.listing ? "" : " The public server list isn’t available here.")
   const problem = state.problem ? problems[state.problem]
     : state.notice === "lost" ? "Connection lost, so the others left. Your match goes on." : ""
   return (

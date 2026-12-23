@@ -68,17 +68,23 @@ test('hosting is offered only where the site can do it', async t => {
     assert.equal(control.state.phase, 'none');
     t.mock.timers.reset();
   }
-  // A site without a public list never promises one, and a CoD2x server in
-  // the browser stays off it even where the site has one.
-  for (const [edition, listing] of [['stock', ''], ['stock', 'cod2x'], ['cod2x', 'stock,cod2x']]) {
-    const {control, rooms} = host(t, {edition, listing});
+  // A site without a public list never promises one.
+  for (const listing of ['', 'cod2x']) {
+    const {control, rooms} = host(t, {listing});
     await control.serverRunning(true);
     assert.equal(control.state.listing, false);
     await control.open(true);
-    assert.deepEqual(rooms, [{edition, listed:false}]);
+    assert.deepEqual(rooms, [{edition:'stock', listed:false}]);
     assert.equal(control.state.listed, false);
     t.mock.timers.reset();
   }
+  // Nobody can join a CoD2x server in the browser yet. The panel says so.
+  const {control, rooms} = host(t, {edition:'cod2x'});
+  await control.serverRunning(true);
+  const {phase, available, listing} = control.state;
+  assert.deepEqual({phase, available, listing}, {phase:'closed', available:false, listing:false});
+  await control.open(false);
+  assert.deepEqual([rooms.length, control.state.phase], [0, 'closed']);
 });
 
 test('the player list follows the game and marks who can be kicked', async t => {
