@@ -175,15 +175,16 @@ function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
     if (key === "z" && !typing(event.target) && configs.canUndo) {
       event.preventDefault()
       void configs.undo()
-    } else if (key === "k" && current) {
+    } else if (key === "k" && current && route.place === "loadout") {
       event.preventDefault()
       setJumping(true)
     }
   })
   useEffect(() => {
     const press = (event: KeyboardEvent) => shortcut(event)
-    addEventListener("keydown", press)
-    return () => removeEventListener("keydown", press)
+    // Ahead of the launcher's own Jump to…: over a loadout the same key looks through its settings.
+    addEventListener("keydown", press, true)
+    return () => removeEventListener("keydown", press, true)
   }, [])
 
   const create = async (name: string, from: string | null) => {

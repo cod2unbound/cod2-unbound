@@ -4,7 +4,7 @@ import {
   ShieldCheckIcon,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type * as React from "react"
 
 import { AddButton } from "@/components/configs-import"
@@ -23,7 +23,6 @@ import { checkerHash, setupHash, setupsHash } from "@/lib/configs-route"
 import { cardNote, catalogueAddress, filterWords, initials, orderIn, orderWords, removalAddress, setupMap, setupsList, setupsStatus, staleWords } from "@/lib/configs-setups"
 import type { Setups, SetupsState } from "@/lib/configs-setups"
 import type { Sharing } from "@/lib/configs-share"
-import { keyIsTaken } from "@/lib/shortcuts"
 import { useStore } from "@/lib/use-store"
 
 /* Player Setups: a front page with a few of them, a page for each group, the results of a search and what the player
@@ -35,22 +34,10 @@ const plainCard = "min-w-0 text-inherit no-underline outline-none focus-visible:
 
 function SetupSearch({ setups, onSearch }: { setups: Setups; onSearch: () => void }) {
   const query = useStore(setups, () => setups.state.query)
-  const field = useRef<HTMLInputElement>(null)
-  const press = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.repeat || keyIsTaken(event.target, document)) return
-    event.preventDefault()
-    field.current?.focus()
-  })
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => press(event)
-    addEventListener("keydown", listen)
-    return () => removeEventListener("keydown", listen)
-  }, [])
   return (
     <label className="glass flex h-11 max-w-70 min-w-40 basis-70 items-center gap-2 rounded-capsule px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-ring/75 focus-within:outline-solid">
       <SearchIcon aria-hidden className="size-3.75 shrink-0" />
       <input
-        ref={field}
         type="search"
         value={query}
         onChange={event => {
