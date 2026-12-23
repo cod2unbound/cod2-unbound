@@ -1,5 +1,5 @@
 // Every word of Save Problem Report…, and the text about the report inside it. The desktop launchers say the same,
-// except where a page has something else: one log instead of ten, no render scale, and no account name to blank.
+// except where a page has something else: one log of the game instead of ten, no render scale, and no account name to blank.
 
 export const reportWords = {
   action: "Save Problem Report…",
@@ -33,7 +33,7 @@ export interface ReportRows {
 /** `release` is “CoD2 Unbound 0.6.0”, `system` the browser and what it runs on, “Safari 27 on macOS”. */
 export const reportRows = (release: string, system: string): ReportRows => ({
   goesIn: [
-    { title: "Logs", detail: "The last game’s log, also when it hosted a server, and any crash reports." },
+    { title: "Logs", detail: "The last game’s log, your hosted servers’ last sessions, and any crash reports." },
     { title: "Settings", detail: "The settings of this page, each loadout’s game config, and the settings of servers you host." },
     { title: "Graphics", detail: "Direct3D 9 or DirectX 7, the size of your display, how the game is opened, and what the browser says about your graphics." },
     { title: "Game files", detail: "Checked as you save: which of the 16 game archives are in this browser, and their sizes." },

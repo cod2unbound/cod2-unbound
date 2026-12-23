@@ -69,7 +69,7 @@ export function watchUsage({ usage, settings, page, setup, servers, hosting }: {
   readonly page: Store<{ readonly page: PageName; readonly settingsOpen: boolean; readonly settingsPane: PaneName; readonly revision: string; readonly revisionOnOpen: boolean }>
   readonly setup: Setup
   readonly servers: Store<{ readonly refreshing: boolean; readonly status: string; readonly page: keyof typeof lists | null; readonly invite: unknown; readonly linkProblem: string }>
-  readonly hosting: Store<{ readonly open: boolean }>
+  readonly hosting: Store<{ readonly open: boolean; readonly phases: Readonly<Record<string, { readonly at: string }>> }>
 }): void {
   settings.saved = (before, after) => { for (const change of settingChanges(before, after)) usage.record("setting changed", change) }
 
@@ -105,6 +105,14 @@ export function watchUsage({ usage, settings, page, setup, servers, hosting }: {
     revision = page.state.revision
     look()
   })
+  const broken = (): number => Object.values(hosting.state.phases).filter(({ at }) => at === "failed").length
+  let failed = broken()
+  hosting.subscribe(() => {
+    if (broken() > failed) usage.record("error shown", { kind: "a hosted server could not run" })
+    failed = broken()
+    look()
+  })
+
   let { refreshing, linkProblem } = servers.state
   servers.subscribe(() => {
     const { state } = servers

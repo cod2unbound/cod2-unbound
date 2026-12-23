@@ -343,9 +343,28 @@ class ProxyRelay(LoopbackRelay):
             # Only who has the address finds the match. The list never names it.
             self.assertNotIn(list(match), await ask())
             await host.close()
-            self.assertNotEqual(await ask(check=address), {'result': 'listed'})
+            # Still a match's own port, of this relay or of the version before. Nothing answers there.
+            self.assertEqual(await ask(check=address), {'result': 'listed'})
             # Somebody who only looked keeps the connection.
             self.assertFalse(visitor.closed)
+
+    async def test_a_match_of_the_version_before_is_still_reached(self):
+        await self.start_matches()
+        # The other relay holds this port, and this one has never heard of the match.
+        with udp_socket() as other:
+            address = other.getsockname()
+            self.args.match_ports.append(address[1])
+            await self.stop()
+            self.task = asyncio.create_task(relay.run(self.args))
+            for _ in range(100):
+                if self.path.exists():
+                    break
+                await asyncio.sleep(.02)
+            self.assertEqual(await self.find('192.0.2.1', '%s:%d' % address), 'listed')
+            self.assertNotEqual(await self.find('192.0.2.1', '%s:%d' % (LOCAL, free_port())), 'listed')
+            async with self.connect('192.0.2.1') as player:
+                await player.send_bytes(relay.BrowserMatch.header(address) + relay.OOB + b'getinfo a1')
+                self.assertEqual((await self.receive(other))[0], relay.OOB + b'getinfo a1')
 
     async def test_no_code_opens_a_match(self):
         await self.start_matches()
@@ -537,6 +556,59 @@ class ProxyRelay(LoopbackRelay):
             with self.assertRaises(WSServerHandshakeError) as refused:
                 await self.connect('192.0.2.17')
             self.assertEqual(refused.exception.status, 429)
+
+    async def find(self, person, address='198.51.100.7:28960'):
+        async with self.http.post('http://localhost/servers', data=address.encode(),
+                                  headers={'Origin': self.origin, 'X-Real-IP': person}) as reply:
+            return (await reply.json())['result']
+
+    async def test_a_full_site_says_so_and_keeps_who_is_there(self):
+        self.args.connections = 2
+        self.args.list_server = [('198.51.100.7', 28960)]
+        await self.start_matches()
+        self.assertEqual(await self.find('192.0.2.1'), 'listed')
+        async with self.connect('192.0.2.1'), self.connect('192.0.2.2'):
+            self.assertEqual(await self.find('192.0.2.3'), 'full')
+            self.assertEqual(await self.find('192.0.2.1'), 'listed')
+            with self.assertRaises(WSServerHandshakeError) as refused:
+                await self.connect('192.0.2.3')
+            self.assertEqual(refused.exception.status, 429)
+            # The key check of a game that is running still passes, a new one does not.
+            async with self.match_socket('authorize', protocol='cod2.auth.v1', person='192.0.2.1') as key:
+                self.assertEqual(key.protocol, 'cod2.auth.v1')
+            with self.assertRaises(WSServerHandshakeError):
+                await self.match_socket('authorize', protocol='cod2.auth.v1', person='192.0.2.3')
+            # A page that wants to host learns it as it learns that no port is left.
+            async with self.match_socket('match', person='192.0.2.3') as host:
+                self.assertEqual((await host.receive(timeout=2)).data, 1013)
+        self.assertEqual(await self.find('192.0.2.3'), 'listed')
+
+    async def test_a_busy_relay_lets_nobody_else_in(self):
+        self.args.busy_at = 70
+        self.args.list_server = [('198.51.100.7', 28960)]
+        spent = [0]
+        with patch.object(relay, 'LOAD_INTERVAL', .05), \
+                patch.object(relay, 'time', SimpleNamespace(monotonic=asyncio.get_running_loop().time,
+                                                            process_time=lambda: spent[0])):
+            await self.start_proxy()
+            async with self.connect('192.0.2.1'):
+                self.assertEqual(await self.find('192.0.2.2'), 'listed')
+                spent[0] += 1
+                for _ in range(40):
+                    if await self.find('192.0.2.2') == 'full':
+                        break
+                    await asyncio.sleep(.005)
+                else:
+                    self.fail('A relay at its limit let somebody in')
+                self.assertEqual(await self.find('192.0.2.1'), 'listed')
+                await asyncio.sleep(.2)
+                self.assertEqual(await self.find('192.0.2.2'), 'listed')
+
+    def test_a_busy_relay_opens_again_only_with_room(self):
+        work = relay.Workload(70)
+        for share, busy in ((.69, False), (.7, True), (.65, True), (.59, False), (.65, False)):
+            work.measured(share)
+            self.assertEqual(work.busy, busy, share)
 
     async def test_proxy_requires_one_address(self):
         await self.start_proxy()

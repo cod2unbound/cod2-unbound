@@ -3,17 +3,25 @@ import { cn } from "cn"
 import { AppWindowIcon, CircleCheckIcon, CircleMinusIcon, FileTextIcon, PlusIcon, RadioIcon, TriangleAlertIcon } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
+import { useState } from "react"
+
 import { useConfirm } from "@/components/confirm"
 import { menuPanel } from "@/components/controls"
+import { ExportSheet } from "@/components/hosting-export"
+import { FilesSheet } from "@/components/hosting-files"
 import { HostingForm } from "@/components/hosting-form"
+import { HostingRunning } from "@/components/hosting-running"
 import { Empty } from "@/components/parts"
 import { ServerScopes } from "@/components/server-scopes"
 import { glassButton } from "@/components/servers"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import type { HostState } from "@/components/host-panel"
+import { hostedMapName, type HostedContent } from "@/core/hosted-content"
 import type { HostedServer } from "@/core/hosted-server"
 import { hostEngines, type HostPhase, type Hosting } from "@/lib/hosting"
 import { editionName } from "@/lib/names"
+import { saveFile } from "@/lib/save-file"
 import { useStore } from "@/lib/use-store"
 
 /* Servers > Hosting: the servers a player keeps in this browser, and the form or the state of the one in front. */
@@ -22,6 +30,17 @@ export function HostingPage({ hosting }: { hosting: Hosting }) {
   const confirm = useConfirm()
   const none = !state.servers.length && !state.draft
   const current = hosting.current()
+  const phase = current && hosting.phase(current.id)
+  const [sheet, setSheet] = useState<"files" | "export" | null>(null)
+
+  async function download(server: HostedServer) {
+    const found = await hosting.downloadFiles(server.id)
+    if (found) saveFile(found)
+  }
+  function exportIt(server: HostedServer) {
+    hosting.select(server.id)
+    setSheet("export")
+  }
 
   async function remove(server: HostedServer) {
     const sure = await confirm({
@@ -40,8 +59,7 @@ export function HostingPage({ hosting }: { hosting: Hosting }) {
         <div className="flex-1" />
         {!none && (
           <>
-            {/* The export comes with a later step. */}
-            <button type="button" className={cn(glassButton, "ps-3 disabled:pointer-events-none disabled:opacity-40")} aria-haspopup="dialog" disabled>
+            <button type="button" className={cn(glassButton, "ps-3 disabled:pointer-events-none disabled:opacity-40")} aria-haspopup="dialog" disabled={!current || state.reading} onClick={() => setSheet("export")}>
               <FileTextIcon aria-hidden />
               <span>Export<span className="max-lg:sr-only"> for Another Machine</span>…</span>
             </button>
@@ -53,27 +71,35 @@ export function HostingPage({ hosting }: { hosting: Hosting }) {
         )}
       </div>
       {none ? (
-        <NoServers onNew={() => hosting.create()} />
+        <NoServers onNew={() => hosting.create()} onExport={() => { hosting.create(); setSheet("export") }} />
       ) : (
         <div className="flex min-h-0 flex-1 gap-5 ps-8 pe-6 pbe-6 max-lg:gap-4 max-lg:px-4">
-          <ServerList hosting={hosting} onDelete={remove} />
-          {current && (hosting.phase(current.id).at === "elsewhere" ? (
+          <ServerList hosting={hosting} onDelete={remove} onExport={exportIt} onDownload={download} />
+          {current && (phase?.at === "elsewhere" ? (
             <Empty title="Running in another tab" className="flex-1 pbs-37.5">
               <AppWindowIcon aria-hidden className="order-first size-10 text-tertiary" strokeWidth={1.3} />
               <p className="m-0 max-w-115 text-control text-muted-foreground">
                 “{current.name}” runs in another tab of this browser. Go to that tab to see its players, change the map or stop it.
               </p>
             </Empty>
+          ) : state.live && (phase?.at === "starting" || phase?.at === "running") && state.editing !== current.id ? (
+            <HostingRunning key={current.id} hosting={hosting} server={current} live={state.live} />
           ) : (
-            <HostingForm hosting={hosting} server={current} onDelete={() => void remove(current)} />
+            <HostingForm hosting={hosting} server={current} onDelete={() => void remove(current)} onFiles={() => { hosting.clearFilesProblem(); setSheet("files") }} />
           ))}
         </div>
+      )}
+      {current && (
+        <>
+          <FilesSheet hosting={hosting} server={current} open={sheet === "files"} onClose={() => setSheet(null)} />
+          <ExportSheet hosting={hosting} server={current} open={sheet === "export"} onClose={() => setSheet(null)} />
+        </>
       )}
     </div>
   )
 }
 
-function NoServers({ onNew }: { onNew: () => void }) {
+function NoServers({ onNew, onExport }: { onNew: () => void; onExport: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto px-8 pbs-21 text-center">
       <RadioIcon aria-hidden className="size-12 shrink-0 text-muted-foreground" strokeWidth={1.2} />
@@ -86,7 +112,7 @@ function NoServers({ onNew }: { onNew: () => void }) {
           <PlusIcon aria-hidden />
           New Server
         </Button>
-        <Button size="lg" disabled>Download a server.cfg…</Button>
+        <Button size="lg" aria-haspopup="dialog" onClick={onExport}>Download a server.cfg…</Button>
       </div>
       <p className="t-help m-0">The server uses your own game files. Nothing is contacted until you start it.</p>
     </div>
@@ -94,17 +120,20 @@ function NoServers({ onNew }: { onNew: () => void }) {
 }
 
 /* What the list says of a server, and the sign before its name. */
-function told(server: HostedServer, phase: HostPhase): { text: string; icon: LucideIcon; tone: string } {
+function told(server: HostedServer, phase: HostPhase, live: HostState | undefined, content: HostedContent): { text: string; icon: LucideIcon; tone: string } {
   switch (phase.at) {
     case "starting": return { text: "Starting…", icon: CircleCheckIcon, tone: "text-positive" }
-    case "running": return { text: "Running", icon: CircleCheckIcon, tone: "text-positive" }
+    case "running": return {
+      text: ["Running", live?.status && `${live.players.length} of ${live.status.limit}`, live?.status?.map && hostedMapName(content, live.status.map)].filter(Boolean).join(" · "), icon: CircleCheckIcon, tone: "text-positive" }
     case "elsewhere": return { text: "Running in another tab", icon: CircleCheckIcon, tone: "text-positive" }
     case "failed": return { text: phase.why === "error" ? "Stopped with an error" : "Couldn’t start", icon: TriangleAlertIcon, tone: "text-negative" }
     default: return { text: `Stopped · ${editionName(server.engine === "cod2x")}`, icon: CircleMinusIcon, tone: "text-tertiary" }
   }
 }
 
-function ServerList({ hosting, onDelete }: { hosting: Hosting; onDelete: (server: HostedServer) => void }) {
+type Act = (server: HostedServer) => void
+
+function ServerList({ hosting, onDelete, onExport, onDownload }: { hosting: Hosting; onDelete: Act; onExport: Act; onDownload: Act }) {
   const state = useStore(hosting)
   return (
     <section aria-label="Your servers" className="flex w-75 shrink-0 flex-col gap-1.5 rounded-panel border border-border bg-card px-3 py-3.5 max-lg:w-55">
@@ -114,7 +143,7 @@ function ServerList({ hosting, onDelete }: { hosting: Hosting; onDelete: (server
           <ListRow name="New server" detail="Not saved yet" icon={PlusIcon} tone="text-tertiary" chosen={state.selection === null} onChoose={() => hosting.select(null)} />
         )}
         {state.servers.map(server => {
-          const { text, icon, tone } = told(server, hosting.phase(server.id))
+          const { text, icon, tone } = told(server, hosting.phase(server.id), state.live?.host, hosting.content(server.id))
           const busy = ["starting", "running", "elsewhere"].includes(hosting.phase(server.id).at)
           return (
             <ContextMenu.Root key={server.id}>
@@ -124,11 +153,11 @@ function ServerList({ hosting, onDelete }: { hosting: Hosting; onDelete: (server
               <ContextMenu.Portal>
                 <ContextMenu.Positioner className="isolate z-50 outline-none">
                   <ContextMenu.Popup className={menuPanel} aria-label={server.name}>
-                    <DropdownMenuItem disabled>Export for Another Machine…</DropdownMenuItem>
-                    <DropdownMenuItem disabled>Download Its Files</DropdownMenuItem>
+                    <DropdownMenuItem disabled={state.reading} onClick={() => onExport(server)}>Export for Another Machine…</DropdownMenuItem>
+                    <DropdownMenuItem disabled={!hosting.content(server.id).length} onClick={() => onDownload(server)}>Download Its Files</DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem disabled={state.reading} onClick={() => hosting.duplicate(server.id)}>Duplicate</DropdownMenuItem>
-                    <DropdownMenuItem disabled={busy} onClick={() => onDelete(server)}>Delete Server…</DropdownMenuItem>
+                    <DropdownMenuItem disabled={state.reading || state.copying} onClick={() => hosting.duplicate(server.id)}>Duplicate</DropdownMenuItem>
+                    <DropdownMenuItem disabled={busy || state.copying} onClick={() => onDelete(server)}>Delete Server…</DropdownMenuItem>
                   </ContextMenu.Popup>
                 </ContextMenu.Positioner>
               </ContextMenu.Portal>

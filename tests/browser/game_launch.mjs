@@ -113,6 +113,32 @@ test('Join carries one address into the right game with bounded player settings'
   assert.equal(page().consume(), null);
 });
 
+test('a server to host is named in the start, once, and its player comes back to its page', () => {
+  const {page, location, sessionStorage} = tab(), hosted = '0a1b2c3d-0000-4000-8000-0123456789ab';
+  page().launch(null, {name:'Blue'}, '', undefined, undefined, undefined, hosted);
+  const start = page().prepare();
+  assert.deepEqual([start.hosted, start.address, [...start.args]], [hosted, null, ['+set','name','"Blue"']]);
+  assert.equal(new URL(start.home).hash, '#hosting');
+  const key = page().scope + 'pending', request = JSON.parse(sessionStorage.getItem(key));
+  for (const change of [{hosted:'mapletree7'}, {address:'192.0.2.2:28960'}]) {
+    sessionStorage.setItem(key, JSON.stringify({...request, ...change}));
+    assert.equal(page().prepare(), null);
+  }
+  assert(!location.href.includes(hosted));
+});
+
+test('extra options keep their folders out of a saved server, and a start that is given up goes back to its page', () => {
+  const {page, location} = tab(), hosted = '0a1b2c3d-0000-4000-8000-0123456789ab';
+  const options = {name:'Blue', extraOptions:'fs_game other\nFS_cdpath /x\ncg_fov 80'};
+  page().launch(null, options, '', undefined, undefined, undefined, hosted);
+  assert.equal(new URL(page().cancelStart(location.href)).hash, '#hosting');
+  page().launch(null, options, '', undefined, undefined, undefined, hosted);
+  assert.deepEqual([...page().prepare().args], ['+set','name','"Blue"','+set','cg_fov','"80"']);
+  page().launch(null, options, '');
+  assert([...page().prepare().args].includes('fs_game'));
+  assert.throws(() => page().launch(null, options, '', undefined, undefined, {name:'one.dm_1'}, hosted), /Invalid launch request/);
+});
+
 function checkMenuReload(edition) {
   const {page, location, history, sessionStorage} = tab();
   history.replaceState = (state, _, url) => { history.state = state; location.replace(url); };

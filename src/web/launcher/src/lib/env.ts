@@ -1,4 +1,5 @@
 import type {FileEntry} from './game-files.ts';
+import type {HostedRecord} from './hosting-files.ts';
 import type {PlayerConfig} from './profile-config.ts';
 import type {LaunchPreferences, ServerState} from './server-state.ts';
 import type {Directory} from './servers.ts';
@@ -17,7 +18,7 @@ declare global {
     settings(options?: unknown): LaunchPreferences;
     /** The extra options as the game gets them. Throws with the reason when it can't take one. */
     launchOptions(text: string): readonly (readonly string[])[];
-    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording): void;
+    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording, hosted?: string): void;
     cancelStart(gameURL: string): string;
     readList(name: 'favorites' | 'recent'): string[];
     invitation(hash: string): ServerState['invite'];
@@ -49,6 +50,21 @@ declare global {
     ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>;
     folderFiles(files: FileList): ImportFile[];
     cacheFolderFiles(entries: ImportFile[], progress: OnCopy, options?: CopyOptions): Promise<Install>;
+    /** The files of servers hosted in this browser, and their logs. */
+    hosted: {
+      space(): Promise<number>;
+      records(): Promise<[id: string, record: HostedRecord][]>;
+      /** Runs one change alone, whatever tab it comes from. */
+      change<Result>(task: (change: {
+        records(): Promise<[id: string, record: HostedRecord][]>;
+        /** Copies a file. Gives its name for a record. */
+        add(file: Blob): Promise<string>;
+        set(id: string, record: HostedRecord): Promise<void>;
+        delete(id: string): Promise<void>;
+      }) => Promise<Result>): Promise<Result>;
+      read(name: string): Promise<File>;
+      log(id: string): Promise<string | undefined>;
+    };
   };
   class PlayerKeyStore {
     load(): Promise<string>;
@@ -59,8 +75,9 @@ declare global {
     load(address: string): Promise<string>;
     save(address: string, password: string): Promise<void>;
     forget(address: string): Promise<void>;
-    /** Keep a password for one start of the game. The launch request carries only the name this returns. */
-    hand(password: string): Promise<string>;
+    /** Keep a password, or a server to host, for one start of the game. The launch request carries only the name
+     *  this returns. */
+    hand(text: string): Promise<string>;
   }
   class HostedPasswords {
     load(id: string): Promise<{join: string; admin: string} | null>;

@@ -9,7 +9,8 @@ needs neither Node nor these packages: CMake copies `dist/` beside the game.
 Configs loads when it is opened: its own script, then `ConfigCatalog.json` and
 `ConfigRulesets.json` from `launcher/Resources`, the lists every launcher uses.
 The Library loads the same way. A worker, `home-recording-worker.js`, runs the
-reader of recordings (`tools/demofacts`).
+reader of recordings (`tools/demofacts`). The build makes `demofacts.js` and
+`demofacts.wasm` from it (`cmake/demofacts.cmake`).
 The build and `tools/web/pair_site.py` take every `home*` file that `dist/`
 holds. A new list also belongs in `assets.cmake` and in `HOME` in that script.
 

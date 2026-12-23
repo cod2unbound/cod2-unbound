@@ -126,7 +126,18 @@ export function createLauncher() {
   const news = new NewsFeed()
   const gameTab = new GameTab()
   const playerKey = new PlayerKey()
-  const hosting = new Hosting({ notify: notice => page.set({ notice }) })
+  const hosting = new Hosting({
+    notify: notice => page.set({ notice }),
+    // A server without the original game's page would start another edition than it says.
+    ...((paired || !extended) && {
+      play: (handed: string) => {
+        GameLaunch.launch(null, settings.preferences, paired ? "stock" : "", null, undefined, undefined, handed)
+        const reach = hosting.running()?.reach === "listed" ? "the internet" : "people with the address"
+        usage.record("hosting started", { reach, game: "Original 1.3" })
+        recordStart(usage, { extended: false, preferences: settings.preferences, join: null })
+      },
+    }),
+  })
   if (settings.problem) page.set({ notice: settings.problem })
   watchUsage({ usage, settings, page, setup, servers, hosting })
 
@@ -236,7 +247,7 @@ export function createLauncher() {
       page.set({ emptied: true, recordsChanged: page.state.recordsChanged + 1 })
       settings.reload()
       servers.reloadSaved(null)
-      hosting.reload(null)
+      hosting.startOver()
       playerKey.load()
       look()
     },
@@ -259,7 +270,12 @@ export function createLauncher() {
         hosting.reload(event.key)
       })
       addEventListener("hashchange", follow)
-      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") look() })
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible") return
+        look()
+        // A server that ended with its tab has told nobody.
+        if (hosting.state.open) void hosting.followRuns()
+      })
       addEventListener("pagehide", () => servers.pagehide())
       addEventListener("pageshow", event => {
         if (event.persisted) {

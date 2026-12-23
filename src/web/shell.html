@@ -329,6 +329,7 @@
         }
         finishConfigImport();
         await Module.gameClosed?.();
+        globalThis.cod2HostedServer?.running(false);
         location.replace(leavingFor || gameLaunch.home);
       } catch {
         setMsg('Could not save your profile. Keep this tab open and try again.', true);
@@ -534,6 +535,7 @@
       if (failed) return;
       failed = true;
       globalThis.cod2HostPanel?.remove();
+      globalThis.cod2HostedServer?.failed();
       // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
       if (started && gameLaunch) {
         try { sessionStorage.setItem(gameLaunch.scope + 'stopped', '1'); } catch { /* Only the notice on Home is lost. */ }
@@ -694,6 +696,7 @@
         }
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
         if (gameLaunch) GAME_ARGS.push(...gameLaunch.args);
+        if (gameLaunch?.hosted) await prepareSavedServer();
         Module.prepareHosting?.();
         FS.chdir(FS_BASEPATH);
         try {
@@ -723,6 +726,17 @@
           startupError(error);
         }
       }
+    }
+
+    // A server the player saved in the launcher and started. It can be read once.
+    async function prepareSavedServer() {
+      const text = await new ServerPasswords().take(gameLaunch.hosted).catch(() => '');
+      const hosted = isWasmfsBuild() ? CoD2HostedServer.read(text, {scope:gameLaunch.scope, storage:Cod2Fs.hosted}) : null;
+      if (!hosted) throw Error('The server could not be read. Start it again in Servers › Hosting.');
+      if (!await hosted.claim()) throw Error('“' + hosted.server.name + '” already runs in another tab of this browser.');
+      hosted.mount(FS);
+      GAME_ARGS.push(...hosted.args);
+      globalThis.cod2HostedServer = hosted;
     }
 
     // ---- Buttons --------------------------------------------------------
@@ -968,12 +982,15 @@
       let shared = false;
       try { shared = !!sessionStorage.getItem(note); sessionStorage.removeItem(note); }
       catch { /* Only the notice after a reload is lost. */ }
+      const reloaded = shared && gameLaunch.reloaded;
+      if (reloaded) CoD2HostedServer.told(gameLaunch.scope);
+      const savedServer = globalThis.cod2HostedServer;
       gameHost = new CoD2GameHost({
         transport, command:gameCommand, kickPlayer:(id, session) => Module._cod2_web_kick?.(id, session),
         // export-begin: codx
         edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
         // export-end
-        link:serverLink, notice:shared && gameLaunch.reloaded ? 'reloaded' : '',
+        link:serverLink, notice:reloaded ? 'reloaded' : '', start:savedServer ? {listed:!!savedServer.server.listed} : null,
         changed({phase}) {
           if (!leavingPage) {
             try { phase === 'open' ? sessionStorage.setItem(note, '1') : sessionStorage.removeItem(note); }
@@ -1013,6 +1030,8 @@
     async function localServerState(running, startWorker) {
       localServerRunning = running;
       if (!hostedHostRelay) {
+        // A page that is being left ends its server too, and the launcher tells about that.
+        if (!leavingPage) globalThis.cod2HostedServer?.running(running);
         gameHost?.serverRunning(running);
         return;
       }
@@ -1119,6 +1138,7 @@
       // cache. Give the local relay its own deadline for this match only.
       if (event?.persisted) transport.workerHost?.leave();
       voiceInput.reset();
+      globalThis.cod2HostedServer?.save();
       stopBackgroundClock();
       transport.suspended = true;
       if (disconnectPending) return;
@@ -1640,8 +1660,8 @@
       onAbort: startupError,
       canvas: canvas,
       arguments: GAME_ARGS,
-      print: function (t) { console.log(t); Module.gameWrote?.(t); },
-      printErr: function (t) { console.error(t); Module.gameWrote?.(t); },
+      print: function (t) { console.log(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
+      printErr: function (t) { console.error(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
       onRuntimeInitialized: function () {
         const updateVisibility = () => {
           Module._Sys_WebSetPageHidden(document.hidden ? 1 : 0);

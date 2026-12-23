@@ -1,5 +1,5 @@
-#if defined(COD2_X64) && !defined(DEDICATED)
 #include "cod2_platform.h"
+#if COD2_RECONCILED && !defined(DEDICATED)
 #include "match_summary.h"
 #include "frame_activity.h"
 #include "common_types.h"
@@ -21,6 +21,7 @@
 #if COD2_WINDOWS_NATIVE
 #include "win32/win_files.h"
 #endif
+#include "cod2_host.h"
 #if defined(__APPLE__)
 #include <mach/mach.h>
 #endif
@@ -109,7 +110,9 @@ void MatchSummary_Init(void)
     Dvar_AddFlags(privacy, 0x40);
     memset(&match, 0, sizeof(match));
     memset(&frameActivity, 0, sizeof(frameActivity));
+#if !COD2_HOSTED
     cod2_frame_activity = matchEnabled ? &frameActivity : NULL;
+#endif
 }
 
 static void MatchSummary_Begin(void)
@@ -163,8 +166,9 @@ void MatchSummary_Frame(int rawMsec, int frameBudgetMsec, int capFPS)
         uint64_t at = MatchSummary_Milliseconds() - match.started;
         int window = MatchSummary_Window();
         unsigned memoryMB = MatchSummary_MemoryMB();
-        /* Every hitch goes to the existing engine log. Keep the first eight
-         * in the bounded match record too, with an explicit omitted count. */
+        /* Every hitch goes to the existing engine log, except in a browser, which slows a hidden page down on
+         * purpose. Keep the first eight in the bounded match record too, with an explicit omitted count. */
+#if !COD2_HOSTED
         fprintf(stderr, "CoD2 slow frame: matchMS=%llu frame=%llu msec=%d",
                 (unsigned long long)at, (unsigned long long)match.frames, rawMsec);
         for (int i = 0; i < FRAME_ACTIVITY_COUNT; ++i) {
@@ -176,6 +180,7 @@ void MatchSummary_Frame(int rawMsec, int frameBudgetMsec, int capFPS)
         if (memoryMB)
             fprintf(stderr, " memoryMB=%u", memoryMB);
         fputc('\n', stderr);
+#endif
         if (memoryMB > match.memoryPeakMB)
             match.memoryPeakMB = memoryMB;
         if (match.hitchCount < MATCH_HITCH_LIMIT)
@@ -383,12 +388,16 @@ static int MatchSummary_CopyHistory(FILE *input, FILE *output, const char *reaso
     return !ferror(output);
 }
 
-#if COD2_WINDOWS_NATIVE
+#if COD2_WINDOWS_NATIVE || COD2_HOSTED
 void MatchSummary_Finish(const char *reason)
 {
     if (!matchEnabled || !match.active) return;
     match.active = 0;
+#if COD2_HOSTED
+    Host_RewriteMatchHistory(fs_homepath->current.string, MatchSummary_CopyHistory, reason);
+#else
     Win_RewriteMatchHistory(MatchSummary_CopyHistory, reason);
+#endif
 }
 #else
 void MatchSummary_Finish(const char *reason)

@@ -180,7 +180,7 @@ test('folder worker publishes complete objects and removes a failed staging file
     constructor(url, {name}) {
       assert.equal(url, 'cod2_fs.js');
       ++workers;
-      this.scope = {importScripts() {}, name, navigator:{storage}, postMessage:data => this.onmessage({data})};
+      this.scope = {importScripts() {}, name, navigator:{storage}, DOMException, postMessage:data => this.onmessage({data})};
       runInNewContext(source, this.scope);
     }
     postMessage(data) { this.scope.onmessage({data}); }

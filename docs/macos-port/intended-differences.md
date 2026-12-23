@@ -847,6 +847,12 @@ At `ab4efe05` (#986) the only change among the ten voice dependencies is a brows
 
 At `29c79e53` (#491), the only change among the ten voice dependencies since `ab4efe05` is the input field selection in `MSG_WriteDeltaUsercmdKey`. Its caller is `CL_WritePacket`. Voice uses `CL_WriteVoicePacket` and sends its own message. Both reviewed voice sources and the voice packet path are unchanged. The voice routing and host checks passed in both release builds.
 
+## Browser match summaries
+
+The browser's game writes a line about each match into `main/stats/matches.jsonl` in the player's folder, in the desktop's format and under the same setting, `cl_matchSummaries`. Three things differ. The host layer writes the file (`src/web/match_history.c`), because a browser cannot replace a file that is still open and the page's lock already keeps a second game away. The renderer's counters are left out. A frame longer than a tenth of a second is counted in the line but not printed, because a browser slows a hidden page down on purpose. A tab closed during a match leaves no line.
+
+`tests/matches/run.py --browser` drives this writer with the desktop's cases, natively. The changed files compile for wasm32 in both editions. The game has not written a line in a running browser yet.
+
 ## Mac multiplayer menu parity
 
 Original multiplayer identifies itself as 1.3 and CoD2x as 1.4.6.8. The
@@ -1935,6 +1941,24 @@ and their reviewed commit.
         "src/web/seams/cod2x_runtime/01.inc",
         "src/web/seams/linux_input/01.inc",
         "src/web/seams/linux_input/02.inc"
+      ]
+    },
+    {
+      "label": "Browser match summaries",
+      "base": "ddccecd53897a8b4dbc5cd685fe30cd41c0581ef",
+      "reviewed": "ff54cad5e2f731e3cf04857769084d376a71c10e",
+      "dependencies": [
+        "src/web/match_history.c",
+        "src/web/seams/common/10.inc"
+      ],
+      "sources": [
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/client_mp/cl_parse_mp.c",
+        "src/PC/qcommon/frame_activity.h",
+        "src/PC/qcommon/match_summary.c",
+        "src/PC/qcommon/match_summary.h",
+        "src/headers/cod2_host.h",
+        "src/PC/qcommon/common.c"
       ]
     }
   ],

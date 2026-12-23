@@ -10,7 +10,7 @@ const latin1 = text => Uint8Array.from(text, c => c.charCodeAt(0));
 const settle = async () => { for (let i=0; i<20; ++i) await Promise.resolve(); };
 
 function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, origin = 'https://game.example/cod2.html',
-                  rotation = true, opening, notice} = {}) {
+                  rotation = true, opening, notice, start} = {}) {
   t.mock.timers.enable({apis:['setTimeout']});
   const lines = [], kicks = [], closed = [], states = [], rooms = [];
   let asked = 0;
@@ -32,7 +32,7 @@ function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, 
       return {status:available ? 204 : 404, headers:new Headers(available ? {'X-CoD2-Matches':'1', 'X-CoD2-Listing':listing} : {})};
     },
   });
-  const control = new Host({transport, edition, notice, link:address => 'https://game.example/index.html#join=' + address,
+  const control = new Host({transport, edition, notice, start, link:address => 'https://game.example/index.html#join=' + address,
     command:line => { lines.push(line); Promise.resolve().then(() => { if (roster) control.reported(rotation, latin1(roster.map(row => row + '\n').join(''))); }); },
     kickPlayer:(...player) => kicks.push(player),
     changed:state => states.push(state)});
@@ -381,6 +381,17 @@ test('the card about an ended server is ready before the connection is lost, and
   assert.equal(frames.length, 1);
 });
 
+test('a failed start from the launcher shows in the middle of a match too, until it is read', () => {
+  const {view, control, frames, setFree} = panel('closed');
+  setFree(false);
+  control.state = {phase:'closed', problem:'offline', startFailed:true};
+  view.show();
+  assert.equal(frames[0]?.hidden, false);
+  control.state = {phase:'closed', problem:'offline', startFailed:false};
+  view.show();
+  assert.equal(frames[0].hidden, true);
+});
+
 test('the notice after a reload shows over the main menu only', () => {
   const {view, control, frames, setMenu} = panel('none');
   control.state = {phase:'none', notice:'reloaded'};
@@ -397,12 +408,14 @@ test('the notice after a reload shows over the main menu only', () => {
 
 const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
 function gamePage({origin = 'https://game.example/', home = 'https://game.example/index.html?old=1#home', relay = null, cod2x = false,
-                   reloaded, shared = false} = {}) {
+                   reloaded, shared = false, saved} = {}) {
   const block = shell.slice(shell.indexOf('let gameHost;'), shell.indexOf('function hostRelayState'));
   const made = [], running = [], lines = [], left = [], notes = new Map(shared ? [['app:shared', '1']] : []);
   const place = new URL(origin);
   place.replace = url => left.push(url);
+  const told = [];
   const context = {URL, gameLaunch:home && {home, scope:'app:', reloaded}, hostedHostRelay:relay, location:place,
+    cod2HostedServer:saved, CoD2HostedServer:{told:scope => told.push(scope)},
     Module:{_cod2_web_command() {}, _cod2_web_kick:(...player) => lines.push(['kick', ...player]), ccall:(name, _type, _types, args) => lines.push([name, ...args]),
       ...(cod2x ? {_cod2_set_local_identity() {}} : {})}, transport:{}, canvas:{focus() {}},
     sessionStorage:{getItem:key => notes.get(key) ?? null, setItem:(key, value) => notes.set(key, value), removeItem:key => notes.delete(key)},
@@ -413,7 +426,7 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
   const start = runInNewContext('let localServerRunning = false, hostGeneration = 0;' + block + state +
     '\n({prepareHosting, localServerState})', context);
   start.prepareHosting();
-  return {made, running, lines, left, notes, context, start};
+  return {made, running, lines, left, notes, told, context, start};
 }
 
 test('the game page hands its server lines to the game and links to the address', async () => {
@@ -458,6 +471,121 @@ test('only a reload of a shared match brings the notice, once', () => {
     made[0].changed({phase:'closed'});
     assert.equal(notes.size, 0);
   }
+});
+
+test('a server started in the launcher opens by itself, and hears of its end from the page', async () => {
+  const running = [], saved = {server:{listed:true}, running:value => running.push(value)};
+  const {made, start, context, told} = gamePage({saved});
+  assert.deepEqual({...made[0].start}, {listed:true});
+  assert.equal(gamePage().made[0].start, null);
+  await start.localServerState(true);
+  await start.localServerState(false);
+  context.leavingPage = true;
+  await start.localServerState(false);
+  assert.deepEqual(running, [true, false]);
+  assert.deepEqual(told, []);
+  assert.deepEqual(gamePage({shared:true, reloaded:true}).told, ['app:']);
+});
+
+test('a start from the launcher opens the match once, with the reach the player chose', async t => {
+  const {control, rooms, lines, states} = host(t, {start:{listed:true}});
+  await control.serverRunning(true);
+  assert.deepEqual(rooms, [{edition:'stock', listed:true}]);
+  assert.equal(control.state.phase, 'open');
+  assert(!states.some(state => state.startFailed));
+  assert(!lines.some(line => line.includes('g_password')), 'its password is in the settings the game has read');
+  // The next match in this tab is the player's own business.
+  await control.serverRunning(false);
+  await control.serverRunning(true);
+  assert.deepEqual([rooms.length, control.state.phase], [1, 'closed']);
+});
+
+test('a start that nobody else can reach says so until it is read, and can be tried again', async t => {
+  for (const [options, problem] of [[{available:false}, 'offline'], [{opening:transport => { transport.roomProblem = 'limit'; throw Error('full'); }}, 'limit']]) {
+    const {control, rooms} = host(t, {...options, start:{listed:true}});
+    await control.serverRunning(true);
+    const {phase, problem:why, startFailed, wanted, available} = control.state;
+    assert.deepEqual({phase, why, startFailed, wanted, available}, {phase:'closed', why:problem, startFailed:true, wanted:true, available:true});
+    control.dismiss();
+    assert.equal(control.state.startFailed, false);
+    const before = rooms.length;
+    await control.open(true);
+    assert.equal(rooms.length, before + 1);
+    // Asked for in the game: its own sheet is open already.
+    assert.equal(control.state.startFailed, false);
+    t.mock.timers.reset();
+  }
+});
+
+const Hosted = (over = {}) => {
+  const notes = new Map(), shared = new Map(), logs = [], locks = [];
+  const store = map => ({getItem:key => map.get(key) ?? null, setItem:(key, value) => map.set(key, value), removeItem:key => map.delete(key)});
+  const kind = runInNewContext(source + '\nCoD2HostedServer', {Uint8Array, setTimeout:() => 1, clearTimeout() {}, sessionStorage:store(notes), localStorage:store(shared),
+    navigator:{locks:{request:async (name, options, task) => { locks.push([name, options.ifAvailable]); return task(over.taken ? null : {}); }}}});
+  const saved = {id:'a1', name:'LAN night', config:'set sv_hostname "J\u00f6rg \u2019"\n', mod:'league', listed:false, secrets:['mapletree7'],
+    files:{'main/old_mill.iwd':'0'.repeat(36), 'league/sub/z.iwd':'1'.repeat(36)}, ...over.saved};
+  const server = kind.read(over.text ?? JSON.stringify(saved), {scope:'app:', storage:{directory:'hosting', saveLog:async (...log) => logs.push(log)}});
+  return {kind, server, notes, shared, logs, locks};
+};
+
+test('a saved server gets its own folder in the game, its settings only in memory', () => {
+  const {server} = Hosted(), made = [], links = [], written = [];
+  server.mount({mkdirTree:path => made.push(path), symlink:(...link) => links.push(link), writeFile:(...file) => written.push(file)});
+  assert.deepEqual(links, [['/opfs/hosting/' + '0'.repeat(36), '/hosted/main/old_mill.iwd'], ['/opfs/hosting/' + '1'.repeat(36), '/hosted/league/sub/z.iwd']]);
+  assert(made.includes('/hosted/main') && made.includes('/hosted/league/sub'));
+  assert.equal(written.length, 1);
+  assert.equal(written[0][0], '/hosted/main/unbound_server.cfg');
+  assert.equal(Buffer.from(written[0][1]).toString('latin1'), 'set sv_hostname "J\u00f6rg ?"\n');
+  assert.deepEqual([...server.args], ['+set', 'fs_cdpath', '/hosted', '+set', 'fs_game', 'league', '+exec', 'unbound_server.cfg']);
+  assert(!Hosted({saved:{mod:''}}).server.args.includes('fs_game'));
+});
+
+test('nothing that could leave its folder or start a command is read as a saved server', () => {
+  const stored = '0'.repeat(36);
+  for (const saved of [{mod:'a b'}, {mod:'a" +quit'}, {mod:'..'}, {id:'a/b'}, {files:{'../x.iwd':stored}}, {files:{'main/../../x':stored}},
+    {files:{'main//x':stored}}, {files:{main:stored}}, {files:{'main/x.iwd':'../../home/x'}}, {secrets:'x'}, {config:1}])
+    assert.equal(Hosted({saved}).server, null, JSON.stringify(saved));
+  for (const text of ['', 'null', '{}', '[]']) assert.equal(Hosted({text}).server, null);
+});
+
+test('the launcher learns how a server ended, and its log has no password', async () => {
+  const first = Hosted();
+  assert.equal(await first.server.claim(), true);
+  assert.deepEqual(first.locks, [['cod2-hosting:a1', true]]);
+  assert(first.shared.has('app:hosting-run'));
+  assert.equal(first.notes.size, 0, 'a server that never ran has no end to tell about');
+  first.server.running(true);
+  assert.deepEqual(JSON.parse(first.notes.get('app:hosting-ended')), {id:'a1'});
+  first.server.add('^1Server: ^7mp_toujane with mapletree7');
+  first.server.running(false);
+  assert.equal(first.notes.size, 0);
+  assert.deepEqual(first.logs, [['a1', 'Server: mp_toujane with •••\n']]);
+  // The player starts another match from the menu.
+  first.server.running(true);
+  first.server.add('later');
+  first.server.failed();
+  assert.deepEqual([first.notes.size, first.server.log.length], [0, 1]);
+
+  const broken = Hosted();
+  await broken.server.claim();
+  broken.server.running(true);
+  broken.server.failed();
+  assert.deepEqual(JSON.parse(broken.notes.get('app:hosting-ended')), {id:'a1', error:true});
+  broken.kind.told('app:');
+  assert.equal(broken.notes.size, 1, 'an error is still to be told');
+  const reloaded = Hosted();
+  await reloaded.server.claim();
+  reloaded.server.running(true);
+  reloaded.kind.told('app:');
+  assert.equal(reloaded.notes.size, 0);
+
+  const taken = Hosted({taken:true});
+  assert.equal(await taken.server.claim(), false);
+  taken.server.failed();
+  assert.equal(taken.notes.size, 0);
+  const long = Hosted();
+  for (let line = 0; line < 2100; line++) long.server.add('line ' + line);
+  assert.deepEqual([long.server.log.length, long.server.log[0]], [2000, 'line 100']);
 });
 
 test('leaving from a card closes the game first, so that the profile is saved', () => {

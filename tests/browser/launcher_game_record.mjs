@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join} from 'node:path';
 import {beforeEach, test} from 'node:test';
 import {PrivateFolder} from './configs_files.mjs';
 
@@ -132,4 +135,51 @@ test('every licence that the list names is a file, and the built page carries th
   const built = readFileSync(new URL('../dist/home-acknowledgements.js', source), 'utf8');
   for (const words of ['Permission is hereby granted, free of charge', 'Base UI', 'SDL', 'Speex', 'minimp3', 'lucide', 'SIL OPEN FONT LICENSE'])
     assert(built.toLowerCase().includes(words.toLowerCase()), words);
+});
+
+test('a problem report holds the logs, configs and hosted servers of this browser, without names and passwords', async () => {
+  const {reportInput} = await import(new URL('lib/report-files.ts', source));
+  const {problemReport} = await import(new URL('core/problem-report.ts', source));
+  const home = await storage.getDirectoryHandle('home', {create: true});
+  const put = async (path, text) => {
+    const parts = path.split('/');
+    let folder = home;
+    for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part, {create: true});
+    (await folder.getFileHandle(parts.at(-1), {create: true})).data = new TextEncoder().encode(text);
+  };
+  await put('main/players/active.txt', 'Main');
+  await put('main/players/Main/config_mp.cfg', 'seta name "Vargr"\nseta sensitivity "2"\n');
+  await put('logs/game.log', 'Morrow joined\nVargr2 joined\nplain line\n');
+  await put('logs/crash-2026-12-23T18-30-40.250Z.txt', 'Reason: unreachable\n');
+  const values = new Map([['cod2:/:hosting', JSON.stringify([{id: 'a1', name: 'Sunday Rifles', slots: 12}])]]);
+  const settings = {
+    page: {appearance: 'dark', crashReports: 'no', configName: 'old.cfg'},
+    preferences: {name: '^3Morrow', extraOptions: 'com_maxfps 125\nname = Vargr2', renderer: 'dx9', display: 'window', preferExtended: true, matchSummaries: true},
+  };
+  const input = await reportInput({
+    facts: {version: '0.6.0', editions: ['CoD2x 1.4.6.8'], browser: 'Chrome 156', system: 'macOS', graphics: 'Direct3D 9', window: '1440 × 900', display: '2880 × 1800'},
+    graphics: 'a card', settings, keyStored: true,
+  }, {
+    GameLaunch: {scope: 'cod2:/:'}, localStorage: memory(values), navigator: {storage: {}}, document: {baseURI: 'https://site.test/', body: {dataset: {storage: 'cache'}}},
+    HostedAssets: {manifest: async () => null}, HostedPasswords: class { async load() { return {join: 'let me in', admin: 'adminword'}; } },
+    Cod2Fs: {
+      opfsHomeDir: async () => home, hasOpfs: () => true, getCacheMeta: async () => ({files: [{path: 'main/iw_00.iwd'}]}), readCached: async () => new Blob(['12345']),
+      hosted: {log: async () => 'said adminword aloud\nserver line\n'},
+    },
+  });
+  assert.deepEqual(input.archives.slice(0, 2), [{name: 'main/iw_00.iwd', bytes: 5}, {name: 'main/iw_01.iwd', bytes: null}]);
+  assert.equal(input.archives.length, 16);
+  const {data} = await problemReport(input);
+  const file = join(mkdtempSync(join(tmpdir(), 'cod2-report-')), 'report.zip');
+  writeFileSync(file, data);
+  try {
+    const all = execFileSync('unzip', ['-p', file]).toString();
+    assert.match(all, /plain line/);
+    assert.match(all, /server line/);
+    assert.match(all, /sensitivity "2"/);
+    assert.match(all, /Reason: unreachable/);
+    assert.match(all, /com_maxfps 125/);
+    assert.match(all, /CD key stored: yes/);
+    assert.doesNotMatch(all, /Vargr|Morrow|adminword|let me in|old\.cfg/);
+  } finally { rmSync(dirname(file), {recursive: true}); }
 });

@@ -50,6 +50,12 @@ foreach(asset ${launcher_files} ConfigCatalog.json ConfigRulesets.json
   file(SHA256 "${CMAKE_BINARY_DIR}/${asset}" asset_hash)
   string(APPEND launcher_hashes "${asset_hash}")
 endforeach()
+# The reader of recordings is made by the build itself, so what it is made from stands for it.
+foreach(source cmake/demofacts.cmake tools/demofacts/demofacts.c tools/demofacts/engine_parts.c
+               src/PC/qcommon/demo_facts.c src/PC/qcommon/demo_facts.h src/PC/qcommon/msg_mp.c src/PC/qcommon/huffman.c)
+  file(SHA256 "${CMAKE_SOURCE_DIR}/${source}" source_hash)
+  string(APPEND launcher_hashes "${source_hash}")
+endforeach()
 string(SHA256 WEB_LAUNCHER_REVISION "${launcher_hashes}${WEB_STORAGE}${WEB_VERSION}${WEB_CRASH_REPORTS}${WEB_USAGE_KEY}${WEB_USAGE_ADDRESS}")
 file(WRITE "${CMAKE_BINARY_DIR}/launcher-revision.txt" "${WEB_LAUNCHER_REVISION}\n")
 configure_file(src/web/launcher/dist/index.html "${CMAKE_BINARY_DIR}/index.html" @ONLY)

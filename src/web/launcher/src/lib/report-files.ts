@@ -57,20 +57,20 @@ async function archives(env: GatherEnvironment): Promise<ReportInput["archives"]
   return Array.from({ length: 16 }, (_, number) => `main/iw_${String(number).padStart(2, "0")}.iwd`).map(name => ({ name, bytes: sizes.get(name) ?? null }))
 }
 
-interface HostedRecord {
+interface SavedServer {
   readonly id: string
   readonly name: string
 }
 
-/** The servers the player set up here. Their passwords are read only to find them in the logs. */
-async function hosted(env: GatherEnvironment): Promise<{ readonly records: readonly HostedRecord[]; readonly servers: ReportInput["servers"] }> {
+/** The servers the player set up here, each with the log of its last session. Their passwords are read only to find them in the logs. */
+async function hosted(env: GatherEnvironment): Promise<{ readonly records: readonly SavedServer[]; readonly servers: ReportInput["servers"] }> {
   const list: unknown = JSON.parse(env.localStorage.getItem(`${env.GameLaunch.scope}hosting`) ?? "[]")
-  const records = (Array.isArray(list) ? list : []).filter((server): server is HostedRecord =>
+  const records = (Array.isArray(list) ? list : []).filter((server): server is SavedServer =>
     typeof server === "object" && server !== null && typeof server.id === "string" && typeof server.name === "string")
   const store = new env.HostedPasswords()
   const servers = await Promise.all(records.map(async ({ id, name }) => {
-    const passwords = await store.load(id).catch(() => null)
-    return { name, joinPassword: passwords?.join ?? "", adminPassword: passwords?.admin ?? "", config: null, logs: [] }
+    const [passwords, log] = await Promise.all([store.load(id).catch(() => null), env.Cod2Fs.hosted.log(id).catch(() => undefined)])
+    return { name, joinPassword: passwords?.join ?? "", adminPassword: passwords?.admin ?? "", config: null, logs: log ? [{ name: "server.log", modified: new Date(), data: new TextEncoder().encode(log) }] : [] }
   }))
   return { records, servers }
 }
