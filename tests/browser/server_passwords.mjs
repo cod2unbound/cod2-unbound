@@ -51,7 +51,7 @@ function database(databases = new Map()) {
 }
 
 function stores(db = database()) {
-  return {db, ...runInNewContext(load('player_key.js') + '\n;({PlayerKeyStore, ServerPasswords})', {
+  return {db, ...runInNewContext(load('player_key.js') + '\n;({PlayerKeyStore, ServerPasswords, HostedPasswords})', {
     crypto, TextEncoder, TextDecoder, setTimeout, clearTimeout, ...db,
   })};
 }
@@ -97,6 +97,18 @@ test('one start takes its password once, and an abandoned start leaves none behi
   assert.equal(await new ServerPasswords().take(id), secret);
   assert.equal(await new ServerPasswords().take(id), '');
   assert.equal(await passwords.load(address), 'kept');
+});
+
+test('the two passwords of a hosted server are stored encrypted, apart from those of servers joined', async () => {
+  const {HostedPasswords, ServerPasswords, db} = stores();
+  const hosted = new HostedPasswords();
+  assert.equal(await hosted.load('one'), null);
+  await hosted.save('one', {join: secret, admin: 'adminkey99'});
+  assert.deepEqual({...await new HostedPasswords().load('one')}, {join: secret, admin: 'adminkey99'});
+  assert.equal(await new ServerPasswords().load('one'), '');
+  assert(!holds(db, secret) && !holds(db, 'adminkey99'));
+  await hosted.forget('one');
+  assert.equal(await hosted.load('one'), null);
 });
 
 function launcher() {

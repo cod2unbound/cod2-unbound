@@ -92,3 +92,15 @@ class ServerPasswords extends SecretStore {
     return password;
   }
 }
+
+/* The two passwords of each server saved in Servers > Hosting, by the server's
+ * id. The saved list itself, in plain storage, only says that there are some. */
+class HostedPasswords extends SecretStore {
+  constructor() { super('cod2-hosted-passwords'); }
+  save(id, {join, admin}) { return this.put(id, JSON.stringify({join, admin})); }
+  async load(id) {
+    const text = await this.get(id);
+    return text ? JSON.parse(text) : null;
+  }
+  forget(id) { return this.remove(id); }
+}
