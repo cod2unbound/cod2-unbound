@@ -35,12 +35,14 @@ import subprocess
 import sys
 import time
 
-RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py', 'release_files.py')
+RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py', 'release_files.py', 'relay_counts.py')
 # Files whose content never changes under the same name. Everything else is
 # asked for again at each visit and costs nothing when it is unchanged.
 KEPT = '*.ttf *.webp'
 NAME = 'cod2-web'
 LOG = 'cod2_web'
+# The kinds of messages that the site's log settings take out of Caddy's own log.
+QUIET = ('http.handlers.reverse_proxy', f'http.log.error.{LOG}', f'http.log.access.{LOG}')
 DEFAULTS = {
     # The folders and names of a usual Caddy on Ubuntu.
     'folder': '/srv/cod2-web', 'state': '/var/lib/cod2-web', 'caddyfile': '/etc/caddy/Caddyfile',
@@ -49,16 +51,23 @@ DEFAULTS = {
     'masters': ['cod2master.activision.com:20710', 'master.cod2x.me:20710'],
     # Which hosted matches the game's own list hears about, such as stock=HOST:PORT. None at first.
     'announce': [],
-    'match_ports': '28960-28971', 'connections': 200, 'busy_at': 70, 'memory_mib': 512, 'zpam': True,
+    'match_ports': '28960-28971', 'connections': 200, 'busy_at': 70, 'memory_mib': 512,
+    # zPAM for players who join, and zPAM and CoD2x's menus and icons for the site's own pages.
+    'zpam': True, 'release_files': True,
 }
+# These depend on the server and on its owner, so nobody else chooses them.
+REQUIRED = ('host', 'address', 'quiet_proxy_errors')
 
 
 def values_from(path):
     given = json.loads(Path(path).read_text('utf-8'))
-    unknown = set(given) - set(DEFAULTS) - {'host', 'address'}
+    unknown = set(given) - set(DEFAULTS) - set(REQUIRED)
     if unknown:
         raise ValueError(f'Unknown values: {", ".join(sorted(unknown))}')
     values = {**DEFAULTS, **given}
+    if 'quiet_proxy_errors' not in values:
+        raise ValueError('quiet_proxy_errors: the owner of the server decides whether the web server\'s messages about '
+                         'interrupted requests leave out the visitor, for every site on it (true), or stay as they are (false)')
     if not re.fullmatch(r'[a-z0-9-]+(\.[a-z0-9-]+)+', values.get('host', '')):
         raise ValueError('host: the name of the site, such as play.example.org')
     ip = ipaddress.IPv4Address(values.get('address', ''))
@@ -82,6 +91,9 @@ def values_from(path):
     for key, low, high in (('connections', 8, 5000), ('busy_at', 20, 100), ('memory_mib', 128, 65536)):
         if type(values[key]) is not int or not low <= values[key] <= high:
             raise ValueError(f'{key}: a number from {low} to {high}')
+    for key in ('zpam', 'release_files', 'quiet_proxy_errors'):
+        if type(values[key]) is not bool:
+            raise ValueError(f'{key}: true or false')
     ipaddress.ip_address(values['resolver'])
     return values
 
@@ -118,6 +130,8 @@ def relay_command(values, revision):
                 '--browser-matches', values['address'], '--match-ports', values['match_ports']]
     for master in values['announce']:
         command += ['--announce', master]
+    if values['release_files']:
+        command += ['--release-files']
     return command + ['--connections', str(values['connections']), '--busy-at', str(values['busy_at'])]
 
 
@@ -145,9 +159,11 @@ Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
 
-# Nothing it says is kept, and no memory of it reaches the disk.
-StandardOutput=null
+# It says one line about an unexpected error: the kind and the place in its code, never a message or a value.
+# What a library or Python would say can hold both, so that is thrown away. No memory of it reaches the disk.
+StandardOutput=journal
 StandardError=null
+SyslogIdentifier={NAME}
 LimitCORE=0
 MemorySwapMax=0
 
@@ -219,7 +235,7 @@ def caddy_site(values, revision, policies):
     pages = '\n'.join('\t\t' + line for line in policies.split('\n'))
     return f'''# Made by site_server.py. Change the values and prepare a new version instead.
 {values['host']} {{
-	# No visit is recorded. The name also lets the settings in {NAME}-log.caddy leave the player out of errors.
+	# No visit is recorded.{f' The name also lets the settings in {NAME}-log.caddy leave the player out of errors.' if values['quiet_proxy_errors'] else ''}
 	log {LOG} {{
 		output discard
 	}}
@@ -232,8 +248,9 @@ def caddy_site(values, revision, policies):
 		-Server
 	}}
 {ZPAM if values['zpam'] else ''}
-	# Joining, hosting, the server list, the key check and files of a joined server.
-	@relay path /ping /servers /route /authorize /match /archive
+	# Joining, hosting, the server list, the key check, files of a joined server, and zPAM's and CoD2x's releases.
+	# All of it passes through at once: nothing is held back or kept.
+	@relay path /ping /servers /route /authorize /match /archive{' /release/*' if values['release_files'] else ''}
 	handle @relay {{
 		reverse_proxy unix/{socket_path(revision)} {{
 			# A new version leaves running games on the one before.
@@ -269,7 +286,7 @@ def caddy_log():
     """
     return f'''# Made by site_server.py. Read inside the first block of the main settings.
 log default {{
-	exclude http.handlers.reverse_proxy http.log.error.{LOG} http.log.access.{LOG}
+	exclude {' '.join(QUIET)}
 }}
 log {NAME}-proxy {{
 	output stderr
@@ -317,12 +334,51 @@ def without_log(text, line):
     return text.replace('{\n' + line + '\n}\n\n', '', 1).replace(line + '\n', '', 1)
 
 
+def reads_folder(text, values):
+    """Whether the main settings read every file of the folder with the sites."""
+    at = Path(values['caddyfile']).parent
+    return any(os.path.normpath(at / name) == values['caddy_sites']
+               for name in re.findall(r'^\s*import\s+(\S+)/\*\s*(?:#.*)?$', text, re.M))
+
+
+def without_end(text, added):
+    """Take out what this script put at the end, also when the owner has written more below it."""
+    if added and text.endswith(added):
+        return text[:-len(added)]
+    return text.replace(added.lstrip('\n'), '', 1) if added else text
+
+
 # --- Prepare a version ------------------------------------------------------------------------------------------------
+
+
+# How long the relay remembers what. A test compares these times with the relay's own.
+MEMORY = """Kept in memory while it runs, by network address, never written down, and gone at a restart
+  the ID worked out from a player's CD key   for up to 12 hours after they last play. The key itself is never kept
+  the servers' files a player asked for      up to 31 minutes after they first asked
+  how much they downloaded                   up to 70 minutes after the last download began
+  the servers they looked up                 up to 2 minutes
+  the last packets of the server they play on, that they play, and how much they send   while they are connected
+  who writes to a match hosted here          up to 2 minutes after the last packet, players up to 6, or until it ends
+  the address itself                         as long as the longest of these, otherwise up to 2 minutes
+"""
 
 
 def runs(values, revision):
     """What the server runs, in words, for whoever gives the go-ahead."""
     first, last = match_ports(values)
+    settings = f"  {values['caddy_sites']}/{values['host']}"
+    if values['quiet_proxy_errors']:
+        settings += f""", {Path(values['caddyfile']).parent}/{NAME}-log.caddy   the site's settings
+  one line in {values['caddyfile']}   reads the second of these"""
+        recorded = """Recorded about players: nothing. No visits, addresses, keys, names or servers.
+For that, the web server's messages about interrupted requests leave out the visitor and the address they asked
+for. It cannot do so for one site alone: messages of this kind about the other sites on this server lose them too."""
+    else:
+        settings += f"""   the site's settings
+  {values['caddyfile']} stays as it is, but for the line below"""
+        recorded = """Recorded about players: no visits, keys or names. But an interrupted download on this site, or any request that
+fails half way, leaves the visitor's address and the file's path in the web server's log. That path names the server
+they joined. The Privacy page may then not say that no record of it is kept."""
     return f'''What runs for https://{values['host']}, version {revision[:12]}
 
 One program besides the web server that is there already:
@@ -332,8 +388,8 @@ One program besides the web server that is there already:
 Folders
   {release_folder(values, revision)}   pages, relay and its Python packages, never written to while running
   {values['state']}   which version is on, and the web server's settings as they were before
-  {values['caddy_sites']}/{values['host']}, {Path(values['caddyfile']).parent}/{NAME}-log.caddy   the site's settings
-  one line in {values['caddyfile']}   reads the second of these
+{settings}
+  if {values['caddyfile']} does not read that folder yet, one line at its end does, and goes with the site
 
 Open to the internet
   TCP 80 and 443   the web server, open already
@@ -343,8 +399,16 @@ Limits
   {values['connections']} connections, and nobody new while the relay uses {values['busy_at']} percent of one processor
   {values['memory_mib']} MB of memory, then the system ends and restarts the relay
 
-Written to disk while it runs: nothing by the relay. The web server keeps its certificate.
-Recorded about players: nothing. No visits, addresses, keys, names or servers.
+Reached from here, besides game servers and the servers' own file hosts
+  the game's server lists and its key server
+  {'cod2x.me for zPAM' if values['zpam'] else 'no zPAM for players who join'}, {'GitHub for the releases of zPAM and CoD2x' if values['release_files'] else 'no releases for hosts'}
+
+Written to disk while it runs: one line in the system's journal when the relay meets an unexpected error, with the
+kind and the place in its code and nothing of a person. The web server keeps its certificate.
+{recorded}
+
+{MEMORY}
+"check" also shows what the relay counted since its start: joins, key checks, downloads and matches, as numbers only.
 '''
 
 
@@ -377,7 +441,7 @@ def prepare(args):
         'REVISION': revision + '\n', 'values.json': json.dumps(values, indent=2) + '\n',
         'RUNS.txt': runs(values, revision), 'server/relay.service': unit(values, revision),
         'server/site.caddy': caddy_site(values, revision, site_policy.caddy(site_policy.site(args.out / 'site'))),
-        'server/log.caddy': caddy_log(),
+        **({'server/log.caddy': caddy_log()} if values['quiet_proxy_errors'] else {}),
     }.items():
         (args.out / name).write_text(text, 'utf-8')
     (args.out / 'SHA256SUMS').write_text(checksums(args.out), 'utf-8')
@@ -481,16 +545,26 @@ class Server:
         raise Stop(f'{service} did not answer within 30 seconds. "systemctl status {service}" says how it ended')
 
     def answers(self, revision):
+        reply = self.ask_relay(revision, '/ping', {'X-Real-IP': '192.0.2.1'})
+        return reply is not None and reply[0] == 204
+
+    def counts(self, revision):
+        """The relay's numbers. It gives them to nobody who comes through the web server."""
+        reply = self.ask_relay(revision, '/counts', {})
+        return json.loads(reply[1]) if reply and reply[0] == 200 else None
+
+    def ask_relay(self, revision, page, headers):
         """Ask the relay itself, past the web server. This contacts nobody else."""
         link = http.client.HTTPConnection('localhost', timeout=3)
         try:
             link.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             link.sock.settimeout(3)
             link.sock.connect(str(self.path(socket_path(revision))))
-            link.request('GET', '/ping', headers={'X-Real-IP': '192.0.2.1'})
-            return link.getresponse().status == 204
+            link.request('GET', page, headers=headers)
+            reply = link.getresponse()
+            return reply.status, reply.read()
         except OSError:
-            return False
+            return None
         finally:
             link.close()
 
@@ -510,6 +584,21 @@ class Server:
     def log_line(self):
         return f'\timport {self.log_file()}'
 
+    def site_folder(self):
+        return self.path(self.values['caddy_sites'])
+
+    def added(self):
+        """What the main settings still need at their end to read the folder with the sites."""
+        main = self.read(self.values['caddyfile'])
+        if reads_folder(main, self.values):
+            return ''
+        return ('' if main.endswith('\n') else '\n') + f'\nimport {self.values["caddy_sites"]}/*\n'
+
+    def neighbours(self):
+        """Files of other sites in the folder."""
+        folder = self.site_folder()
+        return sorted(path.name for path in folder.iterdir() if path.name != self.values['host']) if folder.is_dir() else []
+
     def adapted(self):
         text = self.run('caddy', 'adapt', '--config', str(self.path(self.values['caddyfile'])), '--adapter', 'caddyfile')
         return json.loads(text)
@@ -517,10 +606,14 @@ class Server:
     def other_sites(self):
         """Caddy's own reading of everything that is not this site."""
         host = self.values['host']
+        # Caddy numbers the groups of routes through all sites, so this site shifts the numbers of the others.
+        # Counted again from the first one seen, they still say which routes share a group.
+        groups = {}
 
         def strip(value):
             if isinstance(value, dict):
-                kept = {key: strip(each) for key, each in value.items() if key not in (host, 'skip_hosts')}
+                kept = {key: groups.setdefault(each, len(groups)) if key == 'group' and 'handle' in value else strip(each)
+                        for key, each in value.items() if key not in (host, 'skip_hosts')}
                 if 'listen' in kept and not kept.get('routes'):
                     return {}  # A server that has nothing but this site.
                 return {key: each for key, each in kept.items() if each not in ({}, [])}
@@ -530,7 +623,12 @@ class Server:
                 return [each for each in kept if each != {}]
             return value
 
-        return strip(self.adapted().get('apps') or {})
+        settings = self.adapted()
+        logs = {name: dict(log) for name, log in (settings.get('logging', {}).get('logs') or {}).items()
+                if name not in (LOG, f'{NAME}-proxy')}
+        if 'exclude' in logs.get('default', {}):
+            logs['default']['exclude'] = sorted(set(logs['default']['exclude']) - set(QUIET))
+        return strip({'apps': settings.get('apps') or {}, 'logs': logs})
 
     def saved(self):
         """The three files this site has in the web server's settings, as they are now."""
@@ -558,14 +656,17 @@ class Server:
         """What the three files become. With no version the site is off."""
         main = self.read(self.values['caddyfile'])
         if revision is None:
-            return {self.values['caddyfile']: without_log(main, self.log_line()), self.site_file(): None,
+            # Sites that came into the folder since are read through that line too, so then it stays.
+            mine = '' if self.neighbours() else self.state().get('added', '')
+            return {self.values['caddyfile']: without_log(without_end(main, mine), self.log_line()), self.site_file(): None,
                     self.log_file(): None}
-        changed = with_log(main, self.log_line())
+        quiet = self.read(self.release(revision) + '/server/log.caddy')
+        changed = without_log(main, self.log_line()) if quiet is None else with_log(main, self.log_line())
         if changed is None:
             raise Stop(f'{self.values["caddyfile"]} has log settings of its own. Join them with '
                        f'{self.release(revision)}/server/log.caddy by hand first')
-        return {self.log_file(): self.read(self.release(revision) + '/server/log.caddy'),
-                self.values['caddyfile']: changed,
+        return {self.log_file(): quiet,
+                self.values['caddyfile']: changed + self.added(),
                 self.site_file(): self.read(self.release(revision) + '/server/site.caddy')}
 
     # The firewall
@@ -599,8 +700,11 @@ def ready(server, revision):
         if not shutil.which(name):
             raise Stop(f'{name} is not on this server')
     main = server.read(values['caddyfile'])
-    if main is None or not re.search(r'^\s*import\s+\S*' + re.escape(Path(values['caddy_sites']).name) + r'/\*', main, re.M):
-        raise Stop(f'{values["caddyfile"]} does not read {values["caddy_sites"]}/*')
+    if main is None:
+        raise Stop(f'{values["caddyfile"]} is not on this server')
+    if server.added() and server.neighbours():
+        raise Stop(f'{values["caddyfile"]} does not read {values["caddy_sites"]}, and files are in there: '
+                   f'{", ".join(server.neighbours())}. Reading the folder would put them on the web too')
     state = server.state()
     if server.read(server.site_file()) is not None and not state['current']:
         raise Stop(f'{server.site_file()} is there already and not from this script')
@@ -618,7 +722,7 @@ def ready(server, revision):
             raise Stop(f'UDP ports in use by something else: {", ".join(map(str, sorted(taken)))}')
     if shutil.disk_usage(server.path('/')).free < 500 * 1024 * 1024:
         raise Stop('Less than 500 MB of disk are free')
-    if with_log(main, server.log_line()) is None:
+    if values['quiet_proxy_errors'] and with_log(main, server.log_line()) is None:
         raise Stop(f'{values["caddyfile"]} has log settings of its own. Join them with server/log.caddy by hand first')
 
 
@@ -656,10 +760,18 @@ def install(server, folder, revision):
     stamp = time.strftime('%Y%m%d-%H%M%S')
     server.step(f'save the web server\'s settings to {server.values["state"]}/saved-{stamp}.json',
                 lambda: server.write(f'{server.values["state"]}/saved-{stamp}.json', json.dumps(before, indent=2) + '\n'))
+    folder_made, added = state.get('folder_made', False), server.added()
+    if not server.site_folder().is_dir():
+        server.step(f'make the folder {server.values["caddy_sites"]}', lambda: server.site_folder().mkdir(mode=0o755),
+                    lambda: server.site_folder().rmdir())
+        folder_made = True
+    if added:
+        print(f'  {server.values["caddyfile"]} does not read that folder. The next step puts this at its end: {added.strip()}')
     server.step('add the site to the web server: compare all other sites, test, then load',
                 lambda: server.show(server.settings(revision)), lambda: server.put_back(before))
     server.step('note which version is on',
-                lambda: server.keep({'current': revision, 'before': state['current'], 'ports': ports}),
+                lambda: server.keep({'current': revision, 'before': state['current'], 'ports': ports,
+                                     'added': added or state.get('added', ''), 'folder_made': folder_made}),
                 lambda: server.keep(state))
     server.step('look at the result', lambda: must_be_right(server))
     server.undo = []
@@ -687,6 +799,12 @@ def off(server):
     server.step('take the site out of the web server: compare all other sites, test, then load',
                 lambda: server.show(server.settings(None)), lambda: server.put_back(before))
     server.undo = []
+    if server.neighbours():
+        if state.get('added'):
+            print(f'- {server.values["caddyfile"]} goes on reading {server.values["caddy_sites"]}, for: '
+                  f'{", ".join(server.neighbours())}')
+    elif state.get('folder_made'):
+        server.step(f'delete the empty folder {server.values["caddy_sites"]}', lambda: server.site_folder().rmdir())
     for service in server.services():
         server.step(f'end {service}, with every game on it', lambda service=service: server.end(service))
     for ports in state['ports']:
@@ -719,6 +837,10 @@ def findings(server):
     logs = server.adapted().get('logging', {}).get('logs', {})
     named = f'http.log.error.{LOG}'
     yield 'no visit is recorded', logs.get(LOG, {}).get('writer', {}).get('output') == 'discard'
+    if server.read(server.release(revision) + '/server/log.caddy') is None:
+        yield 'by choice, an interrupted download leaves the visitor and the file in the web server\'s log', None
+        yield from served(server, revision)
+        return
     yield 'errors leave out who was visiting', all(
         name in (logs.get('default', {}).get('exclude') or []) for name in ('http.handlers.reverse_proxy', named)) and \
         logs.get(f'{NAME}-proxy', {}).get('encoder', {}).get('format') == 'filter'
@@ -761,6 +883,23 @@ def must_be_right(server):
         raise Stop('Not right: ' + '; '.join(wrong))
 
 
+def numbers(server, revision):
+    """How it went since the relay started. Whoever reads this sees that joins fail, and nobody's name."""
+    found = server.counts(revision)
+    if not found:
+        return
+    restarts = server.run('systemctl', 'show', '-p', 'NRestarts', '--value', service_name(revision), check=False).strip()
+    minutes = found['seconds'] // 60
+    yield f'since the relay started {minutes // 1440} d {minutes // 60 % 24} h {minutes % 60} min ago, ' \
+          f'restarted by the system {restarts or "?"} times'
+    for name, now in found['now'].items():
+        yield f'  {name.replace("_", " ")}: {now} now, {found["most"][name]} at most'
+    for kind, ends in found.items():
+        if kind not in ('seconds', 'now', 'most'):
+            some = ', '.join(f'{number} {name.replace("_", " ")}' for name, number in ends.items() if number)
+            yield f'  {kind.replace("_", " ")}: {some or "none"}'
+
+
 def check(server):
     wrong = 0
     for text, right in findings(server):
@@ -768,6 +907,9 @@ def check(server):
         wrong += right is False
     for service in server.services():
         print(f'       {service}: {server.players(service)} connections')
+    if revision := server.state()['current']:
+        for line in numbers(server, revision):
+            print('       ' + line)
     if wrong:
         raise Stop(f'{wrong} of these are wrong')
 

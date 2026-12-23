@@ -1,4 +1,4 @@
-import { dayOf, editionName, mapPlace, modeName } from "./names.ts"
+import { dayOf, editionName, mapName, modeName, shortMode } from "./names.ts"
 import { recentInfo } from "./servers.ts"
 import type { ServerBrowser } from "./servers.ts"
 
@@ -11,6 +11,8 @@ export interface SavedServer {
   readonly map: string
   /** "Toujane · Team Deathmatch · CoD2x", or why there is nothing to say. */
   readonly meta: string
+  /** The same for a narrow window: "Toujane · TDM · CoD2x". */
+  readonly brief: string
   /** The day it was joined, or how full a favorite is. */
   readonly when: string
   readonly favorite: boolean
@@ -25,11 +27,12 @@ export function savedServers({ recent, favorites, list, env }: Saved, which: "re
     const live = list.servers.get(address)
     const known = live && !live.pending ? live : info[address]
     const silent = list.unanswered.has(address)
-    const facts = known ? [mapPlace(known.map), modeName(known.mode), known.extended === null ? "" : editionName(known.extended)] : []
+    const describe = (mode: (key: string) => string) => silent ? "Didn’t answer"
+      : known ? [mapName(known.map), mode(known.mode), known.extended === null ? "" : editionName(known.extended)].filter(Boolean).join(" · ") || address : "Not checked yet"
     const seats = live && !live.pending && live.players !== null && live.capacity ? `${live.players} / ${live.capacity}` : ""
     return {
       address, name: known?.name ?? "", map: known?.map ?? "", silent, favorite: favorites.has(address),
-      meta: silent ? "Didn’t answer" : facts.filter(Boolean).join(" · ") || (known ? address : "Not checked yet"),
+      meta: describe(modeName), brief: describe(shortMode),
       when: which === "favorites" ? seats : dayOf(info[address]?.when) ?? "",
     }
   })

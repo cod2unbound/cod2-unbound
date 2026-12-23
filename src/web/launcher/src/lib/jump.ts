@@ -1,5 +1,5 @@
 import { features } from "./features.ts"
-import { mapPlace } from "./names.ts"
+import { mapName, mapPlace } from "./names.ts"
 import { pageLabels, pages } from "./pages.ts"
 import type { PageName } from "./pages.ts"
 import { pageKey } from "./shortcuts.ts"
@@ -19,7 +19,7 @@ export const settingsRows: readonly (readonly [string, PaneName])[] = [
   ["Name other players see", "general"], ["Game version", "general"], ["Appearance", "general"], ["Refresh the server list when Servers opens", "general"],
   ["Open the game", "display"], ["Graphics", "display"],
   ["Game files", "data"], ["Kept when space runs low", "data"], ["Room in this browser", "data"], ["Remove the game files", "data"],
-  ["Server downloads", "data"], ["Download storage limit", "data"], ["Set up again", "data"],
+  ["Server downloads", "data"], ["Download storage limit", "data"], ["CoD2x menus and icons", "data"], ["Set up again", "data"],
   ["CD key", "privacy"], ["Send crash reports to CoD2 Unbound", "privacy"], ["Send usage data to CoD2 Unbound", "privacy"],
   ...(features.matchSummaries ? [["Match summaries", "privacy"]] as const : []), ["What CoD2 Unbound contacts", "privacy"],
   ["Tell me when a newer version is ready", "updates"],
@@ -62,11 +62,11 @@ export function jumpItems(source: JumpSource, typed: string): JumpItem[] {
   const serverItem = (address: string, name: string, detail: string): JumpItem =>
     ({ id: `server-${address}`, section: "Servers", title: plain(name) || address, detail, key: "Join ↩", target: { kind: "server", address } })
   const servers = query === ""
-    ? source.recent.slice(0, 3).map(({ address, name, map }) => serverItem(address, name, map ? mapPlace(map) : ""))
-    : source.servers.filter(server => !server.pending && matches(plain(server.name), mapPlace(server.map), server.map, server.address))
+    ? source.recent.slice(0, 3).map(({ address, name, map }) => serverItem(address, name, map ? mapName(map) : ""))
+    : source.servers.filter(server => !server.pending && matches(plain(server.name), mapName(server.map), mapPlace(server.map), server.map, server.address))
       .toSorted((left, right) => left.ping - right.ping).slice(0, 5)
       .map(server => serverItem(server.address, server.name,
-        [mapPlace(server.map), server.players !== null && server.capacity ? `${server.players}/${server.capacity}` : "", `${server.ping} ms`].filter(Boolean).join(" · ")))
+        [mapName(server.map), server.players !== null && server.capacity ? `${server.players}/${server.capacity}` : "", `${server.ping} ms`].filter(Boolean).join(" · ")))
   const loadouts = query === "" ? [] : source.loadouts.filter(({ name }) => matches(name, "loadout")).map(({ id, name, inUse }): JumpItem =>
     ({ id: `loadout-${id}`, section: "Loadouts", title: name, detail: inUse ? "Loadout · used for your next game" : "Loadout", key: "", target: { kind: "loadout", id } }))
   const settings = query === "" ? [] : [

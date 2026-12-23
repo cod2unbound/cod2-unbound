@@ -466,6 +466,40 @@ class NamedByServer(ServerDownloads):
                 self.assertEqual((await self.fetch(str(self.files.make_url('/%d/a.iwd' % n))))[0], 403)
         self.assertLessEqual(len(looked), 12)
 
+    async def test_how_each_download_ended(self):
+        counts = relay.Counts()
+        with patch.object(relay, 'Counts', return_value=counts):
+            await self.start()
+        url = self.named()
+        await self.join()
+        self.assertEqual((await self.fetch(url))[0], 200)
+        self.assertEqual((await self.fetch(url + 'x.iwd'))[0], 403)
+        self.assertEqual((await self.fetch('ftp://x'))[0], 404)
+        found = counts.report()['downloads']
+        self.assertEqual({name: number for name, number in found.items() if number},
+                         {'whole': 1, 'refused': 1, 'not_found': 1})
+
+    async def test_a_file_that_breaks_off_is_no_whole_one(self):
+        counts = relay.Counts()
+
+        async def handler(request):
+            request[relay.BROKEN_OFF] = True
+            return web.Response()
+
+        async def left(request):
+            raise asyncio.CancelledError
+
+        app = web.Application(middlewares=[counts.requests])
+        app.router.add_get('/archive', handler)
+        app.router.add_get('/release/cod2x-files', left)
+        async with TestServer(app) as server:
+            await self.client.get(server.make_url('/archive'))
+            with suppress(Exception):
+                await self.client.get(server.make_url('/release/cod2x-files'))
+        self.assertEqual(counts.report()['downloads']['broken_off'], 1)
+        # The client asks again after a lost connection.
+        self.assertGreaterEqual(counts.report()['releases']['left'], 1)
+
     async def test_other_download_options_are_refused(self):
         self.args.public_downloads = True
         with self.assertRaisesRegex(ValueError, 'Use one of'):

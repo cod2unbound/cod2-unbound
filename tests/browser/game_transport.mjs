@@ -77,6 +77,72 @@ test('authorization gives back its relay slot between requests without dropping 
   assert.equal(drops(), 0);
 });
 
+for (const owner of ['worker', 'page']) test(`a key shown before the relay's connection follows once it opens, owned by the ${owner}`, async () => {
+  const {transport, sent} = fixture(new URL('https://game.example/'));
+  const request = query('getKeyAuthorize TEST-ONLY');
+  const shown = request.slice();
+  assert.equal(transport.send(shown, true), true);
+  shown.fill(0);
+  assert.equal(transport.authSocket ?? null, null);
+  if (owner === 'worker') transport.routeState(transport.delegateRoute(() => {}), 1);
+  else {
+    transport.sendAddressed(query('getchallenge'), Uint8Array.from(server));
+    transport.socket.open();
+    await transport.ensureRoute();
+  }
+  transport.authSocket.open('cod2.auth.v1');
+  assert.deepEqual(sent.at(-1), [...request]);
+  // It goes once.
+  const all = sent.length;
+  if (owner === 'worker') transport.routeState(transport.workerRoute.id, 1);
+  assert.equal(sent.length, all);
+  assert.equal(transport.earlyAuthorization, null);
+});
+
+test('no copy of the key stays behind', () => {
+  const {transport} = fixture(new URL('https://game.example/'));
+  const request = query('getKeyAuthorize TEST-ONLY');
+  transport.send(request, true);
+  const replaced = transport.earlyAuthorization;
+  transport.send(request, true);
+  assert(replaced.every(value => value === 0));
+  assert.deepEqual([...transport.earlyAuthorization], [...request]);
+
+  // Every copy that waits for the key's own connection.
+  const copies = [];
+  const watched = bytes => { bytes.slice = () => { const copy = Uint8Array.from(bytes); copies.push(copy); return copy; }; return bytes; };
+  transport.routeState(transport.delegateRoute(() => {}), 1);
+  transport.closeAuthorization();
+  transport.sendAuthorization(watched(query('getKeyAuthorize TEST-ONLY')));
+  transport.authSocket.open('cod2.auth.v1');
+  transport.closeAuthorization();
+  transport.sendAuthorization(watched(query('getKeyAuthorize TEST-ONLY')));
+  transport.authSocket.drop(1006);
+  assert.equal(copies.length, 2);
+  assert(copies.every(copy => copy.every(value => value === 0)));
+});
+
+test('a key shown for a join that never connected is not kept', async () => {
+  const {transport} = fixture(new URL('https://game.example/'));
+  transport.send(query('getKeyAuthorize TEST-ONLY'), true);
+  const refused = transport.ensureRoute();
+  transport.socket.drop(1006);
+  await assert.rejects(refused);
+  assert.equal(transport.earlyAuthorization, null);
+  for (const end of [() => transport.close(), () => transport.routeState(transport.delegateRoute(() => {}), 0)]) {
+    transport.send(query('getKeyAuthorize TEST-ONLY'), true);
+    const kept = transport.earlyAuthorization;
+    end();
+    assert.equal(transport.earlyAuthorization, null);
+    assert(kept.every(value => value === 0));
+    assert.equal(transport.authSocket ?? null, null);
+    transport.close();
+  }
+  transport.suspended = true;
+  transport.send(query('getKeyAuthorize TEST-ONLY'), true);
+  assert.equal(transport.earlyAuthorization, null);
+});
+
 test('the first datagram owns its address and payload until the route opens', async () => {
   const {transport, sent} = fixture();
   const address = Uint8Array.from(server);

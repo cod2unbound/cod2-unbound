@@ -3,21 +3,19 @@ import { useEffect, useState } from "react"
 import type * as React from "react"
 
 import { GameName, Scene } from "@/components/parts"
-import { mapScenery } from "@/core/maps"
 import { nameRuns } from "@/core/recording-text"
+import { scene } from "@/lib/names"
 
 /* The pieces the Library's lists and a recording's page share. */
 
-export const listRow = "relative flex items-center gap-4 rounded-panel border border-transparent py-2.5 ps-2.5 pe-5 hover:bg-hover"
+export const listRow = "relative flex items-center gap-4 rounded-panel border border-transparent py-2.5 ps-2.5 pe-5 hover:row-tones hover:bg-hover"
 export const listHead = "t-label flex shrink-0 items-center gap-4 pbe-2 ps-2.5 pe-5"
-
-const scenes = { desert: "desert", europe: "village", winter: "winter" } as const
 
 /** The drawn stand-in for a map's picture. A file whose map isn't known gets one by its name. */
 export function MapScene({ map, className }: { map: string; className?: string }) {
   return (
     <span aria-hidden className={cn("block shrink-0 overflow-hidden", className)}>
-      <Scene kind={scenes[mapScenery(map)]} />
+      <Scene kind={scene(map)} />
     </span>
   )
 }

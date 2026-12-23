@@ -295,7 +295,7 @@ function Pages({ tools, dialect, summariesOn, onSummaries }: { tools: Tools; dia
         onNew={() => setSheet("new")}
         onFront={() => setups.search("")}
       />
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="@container/page flex min-w-0 flex-1 flex-col">
         {route.place !== "loadout" && failure && <div className="px-8 pbs-1 pbe-0 max-xl:px-5"><Failure title={failure.title} message={failure.message} onClose={() => configs.dismiss()} /></div>}
         {route.place === "checker" && <CheckerPage checker={checker} configs={configs} data={data} importer={importer} />}
         {route.place !== "loadout" && route.place !== "checker" && (
@@ -333,8 +333,8 @@ function Pages({ tools, dialect, summariesOn, onSummaries }: { tools: Tools; dia
                 {tab === "settings" && (
                   <button type="button" aria-keyshortcuts="Meta+K Control+K" className={cn(barItem, "px-3 text-foreground")} onClick={() => setJumping(true)}>
                     <SearchIcon aria-hidden className="size-3.75 text-muted-foreground" />
-                    Jump to Any Setting
-                    <kbd className="font-sans text-xs font-normal text-hint">{onMac ? "⌘K" : "Ctrl K"}</kbd>
+                    <span className="@max-2xl/page:sr-only">Jump to Any Setting</span>
+                    <kbd className="font-sans text-xs font-normal text-hint @max-2xl/page:hidden">{onMac ? "⌘K" : "Ctrl K"}</kbd>
                   </button>
                 )}
                 {tab === "history" && (
@@ -351,12 +351,12 @@ function Pages({ tools, dialect, summariesOn, onSummaries }: { tools: Tools; dia
               </div>
             </div>
             <div className={pageBody}>
-              <header className="flex shrink-0 items-end justify-between gap-5 ps-1 pbe-5">
-                <div className="flex min-w-0 flex-col gap-1">
+              <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-5 gap-y-3 ps-1 pbe-5">
+                <div className="flex max-w-full min-w-0 flex-auto flex-col gap-1">
                   <h1 className="t-page m-0 truncate">{profile.displayName}</h1>
                   <p className="t-sub m-0 truncate tabular-nums">{about(current.metadata, history[0])}</p>
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-3">
                   {profile.isActive ? (
                     <Status circle={false}>In use for your next game</Status>
                   ) : (
@@ -395,6 +395,7 @@ function Pages({ tools, dialect, summariesOn, onSummaries }: { tools: Tools; dia
         )}
         {route.place === "loadout" && !current && state.status !== "loading" && (
           <div className={pageBody}>
+            <h1 className="sr-only">My loadouts</h1>
             {failure ? <Failure title={failure.title} message={failure.message} onClose={() => configs.dismiss()} /> : (
               <Empty title="No loadouts yet" className="flex-1 justify-center">
                 <p className="t-sub m-0 max-w-90">

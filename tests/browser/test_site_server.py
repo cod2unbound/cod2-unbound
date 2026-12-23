@@ -15,7 +15,7 @@ import site_server as site
 
 HOST = 'play.example.org'
 # The script takes public addresses only, so no documentation address passes. Nothing here is contacted.
-VALUES = {'host': HOST, 'address': '1.1.1.1', 'python': sys.executable}
+VALUES = {'host': HOST, 'address': '1.1.1.1', 'python': sys.executable, 'quiet_proxy_errors': True}
 FIRST, SECOND = 'a' * 40, 'b' * 40
 MAIN = '# The owner\'s notes\n{\n\temail someone@example.org\n}\n\nimport sites-enabled/*\n'
 OTHER = 'other.example.org {\n\trespond "still here"\n}\n'
@@ -32,16 +32,33 @@ class FakeServer(site.Server):
         """What matters of Caddy's reading: one route for each site, and the logs."""
         main = self.read('/etc/caddy/Caddyfile')
         hosts, logs = {}, {}
-        for path in sorted(self.path('/etc/caddy/sites-enabled').glob('*')):
-            text = path.read_text()
-            hosts[text[:text.index(' {')].split('\n')[-1]] = text
+        for found in re.finditer(r'^([a-z.]+\.org) \{\n.*?^\}$', main, re.M | re.S):
+            hosts[found[1]] = found[0]
+        if re.search(r'^import (/etc/caddy/)?sites-enabled/\*$', main, re.M):
+            for path in sorted(self.path('/etc/caddy/sites-enabled').glob('*')):
+                text = path.read_text()
+                hosts[text[:text.index(' {')].split('\n')[-1]] = text
         if self.log_line() in main.split('\n'):
             assert 'log default' in self.read(self.log_file())
             logs = {'default': {'exclude': ['http.handlers.reverse_proxy', 'http.log.error.cod2_web']},
-                    'cod2-web-proxy': {'encoder': {'format': 'filter'}}, 'cod2_web': {'writer': {'output': 'discard'}}}
-        routes = [{'match': [{'host': [host]}], 'handle': [{'text': text}]} for host, text in hosts.items()]
+                    'cod2-web-proxy': {'encoder': {'format': 'filter'}}}
+        if re.search(r'log cod2_web \{\s+output discard', hosts.get(HOST, '')):
+            logs['cod2_web'] = {'writer': {'output': 'discard'}}
+        # A site with a log of its own has a second one, which the main log leaves out.
+        if any('\tlog {' in text for host, text in hosts.items() if host != HOST) and not self.world.get('loses log'):
+            logs['log0'] = {'writer': {'output': 'file'}, 'include': ['http.log.access.log0']}
+            logs.setdefault('default', {}).setdefault('exclude', []).append('http.log.access.log0')
+        routes, groups = [], 0
+        for host, text in sorted(hosts.items()):
+            # The handle blocks of one site exclude each other, so they share a group. Its number counts through all sites.
+            blocks = re.findall(r'^\thandle.*$', text, re.M)
+            inner = [{'group': f'group{groups}', 'handle': [{'text': block}]} for block in blocks]
+            groups += bool(blocks)
+            if self.world.get('splits') and HOST in hosts and host != HOST and inner:
+                inner[-1]['group'] = f'group{groups}'
+            routes.append({'match': [{'host': [host]}], 'handle': [{'text': text}, {'routes': inner}]})
         if self.world.get('interferes') and HOST in hosts:
-            routes[0]['handle'] = []
+            next(route for route in routes if route['match'] != [{'host': [HOST]}])['handle'] = []
         return {'logging': {'logs': logs}, 'apps': {'http': {'servers': {'srv0': {
             'listen': [':443'], 'routes': routes, 'logs': {'logger_names': {HOST: ['cod2_web']}, 'skip_hosts': ['x']}}}}}}
 
@@ -61,6 +78,8 @@ class FakeServer(site.Server):
         if name == 'systemctl' and action in ('is-active', 'is-enabled'):
             on = command[2] in self.world['running']
             return {'is-active': 'active', 'is-enabled': 'enabled'}[action] if on else 'inactive'
+        if name == 'systemctl' and action == 'show':
+            return '2\n'
         if name == 'ss' and command[1] == '-xH':
             return ''.join(f'u_str ESTAB 0 0 /run/{service}/proxy/browser.sock 1 * 2\n' * count
                            for service, count in self.world.get('players', {}).items())
@@ -73,6 +92,9 @@ class FakeServer(site.Server):
         if name == 'journalctl':
             return self.world.get('journal', '')
         return ''
+
+    def counts(self, revision):
+        return self.world.get('counts')
 
     def answers(self, revision):
         return site.service_name(revision) in self.world['running'] and not self.world.get('silent')
@@ -217,7 +239,8 @@ class SiteServer(unittest.TestCase):
     def test_it_stops_before_the_first_change(self):
         first = self.prepare(FIRST)
         main = self.root / 'etc/caddy/Caddyfile'
-        for text, reason in ((MAIN.replace('import sites-enabled/*', ''), 'does not read'),
+        for text, reason in ((MAIN.replace('import sites-enabled/*', ''), 'does not read .* in there: other'),
+                             (MAIN.replace('import ', '# import '), 'does not read'),
                              (MAIN.replace('email', 'log default {\n\t\tlevel WARN\n\t}\n\temail'), 'log settings')):
             main.write_text(text)
             with self.assertRaisesRegex(site.Stop, reason):
@@ -239,6 +262,134 @@ class SiteServer(unittest.TestCase):
             self.do('check', first)
         self.assertNotIn('192.0.2.77', str(found.exception))
 
+    def test_the_owner_may_leave_the_main_settings_alone(self):
+        first = self.prepare(FIRST, quiet_proxy_errors=False)
+        main = self.root / 'etc/caddy/Caddyfile'
+        # Then not even log settings of the owner's own are in the way.
+        own = MAIN.replace('email', 'log default {\n\t\tlevel WARN\n\t}\n\temail')
+        main.write_text(own)
+        self.do('install', first)
+        self.assertEqual(main.read_text(), own)
+        self.assertFalse((self.root / 'etc/caddy/cod2-web-log.caddy').exists())
+        said = re.sub(r'\s+', ' ', (first / 'RUNS.txt').read_text())
+        self.assertIn("leaves the visitor's address and the file's path in the web server's log", said)
+        self.assertNotIn('nothing. No visits', said)
+        self.assertIn('by choice', self.do('check', first))
+        # The choice belongs to a version, so it comes and goes with it.
+        main.write_text(MAIN)
+        self.do('install', self.prepare(SECOND))
+        self.assertIn('import /etc/caddy/cod2-web-log.caddy', main.read_text())
+        self.do('back', first)
+        self.assertEqual(main.read_text(), MAIN)
+
+    def test_the_check_shows_the_numbers(self):
+        first = self.prepare(FIRST)
+        self.do('install', first)
+        self.world['counts'] = {'seconds': 90061, 'now': {'connections': 3}, 'most': {'connections': 40},
+                                'joins': {'worked': 7, 'password': 2, 'other': 0}, 'errors': {'unexpected': 0}}
+        said = self.do('check', first)
+        for line in ('1 d 1 h 1 min ago, restarted by the system 2 times', 'connections: 3 now, 40 at most',
+                     'joins: 7 worked, 2 password', 'errors: none'):
+            self.assertIn(line, said)
+
+    # The shape of a server that has only its main file: a site first, a log inside it, no global block, no import.
+    ONE_SITE = '# notes\nshop.example.org {\n\tlog {\n\t\toutput file /var/log/shop.log\n\t}\n\trespond "shop"\n}\n'
+
+    def one_site(self, text=ONE_SITE):
+        (self.root / 'etc/caddy/sites-enabled/other').unlink(missing_ok=True)
+        folder = self.root / 'etc/caddy/sites-enabled'
+        if folder.is_dir():
+            folder.rmdir()
+        (self.root / 'etc/caddy/Caddyfile').write_text(text)
+        return folder, self.root / 'etc/caddy/Caddyfile'
+
+    def test_a_main_file_that_reads_no_folder(self):
+        first, second = self.prepare(FIRST), self.prepare(SECOND, quiet_proxy_errors=False)
+        # The last line may lack its end, and all of it comes back to the byte.
+        for text in (self.ONE_SITE, self.ONE_SITE[:-1]):
+            folder, main = self.one_site(text)
+            before = self.files()
+            self.assertIn('would: make the folder', self.do('install', first, dry=True))
+            self.assertEqual((self.files(), folder.exists()), (before, False))
+            said = self.do('install', first)
+            self.assertIn('at its end: import /etc/caddy/sites-enabled/*', said)
+            changed = main.read_text()
+            self.assertTrue(changed.endswith('\n}\n\nimport /etc/caddy/sites-enabled/*\n'))
+            self.assertIn(text, changed)
+            self.assertNotIn('WRONG', self.do('check', first))
+            # An update adds no second line, and coming back takes none away.
+            self.do('install', second)
+            self.assertEqual(main.read_text(), text + '\n' * (text[-1] != '\n') + '\nimport /etc/caddy/sites-enabled/*\n')
+            self.do('back', second)
+            self.assertEqual(main.read_text(), changed)
+            self.do('remove', first)
+            self.assertEqual((self.files(), folder.exists()), (before, False))
+
+    def test_a_failure_takes_the_line_and_the_folder_back(self):
+        first = self.prepare(FIRST)
+        folder, main = self.one_site()
+        before = self.files()
+        for fault, reason in (('invalid', 'line 7'), ('interferes', 'Another site')):
+            self.world[fault] = True
+            with self.subTest(fault=fault), self.assertRaisesRegex(site.Stop, reason):
+                self.do('install', first)
+            self.world[fault] = False
+            self.assertEqual((self.files(), folder.exists()), (before, False))
+
+    def test_shifted_group_numbers_are_no_change_and_a_split_group_is_one(self):
+        first = self.prepare(FIRST)
+        folder, main = self.one_site(self.ONE_SITE.replace('\trespond "shop"\n', '\thandle /a {\n\t}\n\thandle /b {\n\t}\n\thandle {\n\t}\n'))
+        before, server = self.files(), FakeServer(site.package_values(first)[0], False, self.root, self.world)
+        self.assertIn('"group": "group0"', json.dumps(server.adapt()))
+        self.world['splits'] = True
+        with self.assertRaisesRegex(site.Stop, 'Another site'):
+            self.do('install', first)
+        self.assertEqual((self.files(), folder.exists()), (before, False))
+        self.world['splits'] = False
+        self.do('install', first)
+        shop = next(route for route in server.adapt()['apps']['http']['servers']['srv0']['routes']
+                    if route['match'] == [{'host': ['shop.example.org']}])
+        self.assertIn('"group": "group1"', json.dumps(shop))
+        self.do('remove', first)
+        self.assertEqual((self.files(), folder.exists()), (before, False))
+
+    def test_another_sites_log_is_compared_too(self):
+        first = self.prepare(FIRST)
+        folder, main = self.one_site()
+        before, real = self.files(), FakeServer.adapt
+
+        def adapt(server):
+            self.world['loses log'] = bool(server.read(server.site_file()))
+            return real(server)
+
+        with patch.object(FakeServer, 'adapt', adapt), self.assertRaisesRegex(site.Stop, 'Another site'):
+            self.do('install', first)
+        self.assertEqual(self.files(), before)
+
+    def test_what_the_owner_did_since_stays(self):
+        first = self.prepare(FIRST)
+        folder, main = self.one_site()
+        self.do('install', first)
+        # Another site below the line.
+        more = 'more.example.org {\n\trespond "more"\n}\n'
+        main.write_text(main.read_text() + more)
+        self.do('off', first)
+        self.assertEqual(main.read_text(), self.ONE_SITE + '\n' + more)
+        # Another site in the folder is read through that line.
+        folder, main = self.one_site()
+        self.do('install', self.prepare(SECOND))
+        (folder / 'other').write_text(OTHER)
+        self.assertIn('goes on reading /etc/caddy/sites-enabled, for: other', self.do('off', first))
+        self.assertEqual(main.read_text(), self.ONE_SITE + '\nimport /etc/caddy/sites-enabled/*\n')
+        self.assertEqual((folder / 'other').read_text(), OTHER)
+
+    def test_only_the_whole_folder_counts_as_read(self):
+        values = {**site.DEFAULTS}
+        for text, reads in (('import sites-enabled/*', True), ('  import /etc/caddy/sites-enabled/*  # all', True),
+                            ('import ./sites-enabled/*', True), ('import /srv/sites-enabled/*', False),
+                            ('import sites-enabled/*.caddy', False), ('#import sites-enabled/*', False)):
+            self.assertEqual(site.reads_folder('a {\n}\n' + text + '\n', values), reads, text)
+
     def test_the_line_in_the_main_settings_comes_and_goes(self):
         line = '\timport /etc/caddy/cod2-web-log.caddy'
         for text in (MAIN, 'import sites-enabled/*\n', '{\n}\nimport sites-enabled/*\n', 'a.example.org {\n\tlog {\n\t}\n}\n'):
@@ -258,9 +409,15 @@ class SiteServer(unittest.TestCase):
         for option in ('--any-server', '--server-downloads', '--forward-authorization', '--browser-matches', '--busy-at'):
             self.assertIn(option, options)
         self.assertIn('StandardError=null', unit)
+        # Only what the relay says itself reaches the journal, and it says nothing but places in its code.
+        self.assertIn('StandardOutput=journal', unit)
+        for name in site.RELAY_FILES:
+            said = re.findall(r'^.*\bprint\(.*$', (folder / 'relay' / name).read_text(), re.M)
+            self.assertLessEqual({line.strip() for line in said}, {'print(line, flush=True)', 'print(lan.links, flush=True)'})
         caddy = (folder / 'server/site.caddy').read_text()
-        for route in ('/ping', '/servers', '/route', '/authorize', '/match', '/archive'):
-            self.assertRegex(caddy, rf'@relay path .*{route}\b')
+        relay = re.search('@relay path (.*)', caddy)[1].split()
+        self.assertEqual(relay, ['/ping', '/servers', '/route', '/authorize', '/match', '/archive', '/release/*'])
+        self.assertIn('--release-files', options)
         self.assertIn('@notpages not path', caddy)
         self.assertEqual(caddy.count('{'), caddy.count('}'))
         # Every module the relay needs is there.
@@ -269,9 +426,17 @@ class SiteServer(unittest.TestCase):
                 if (Path(site.__file__).parent / f'{module}.py').is_file():
                     self.assertIn(f'{module}.py', site.RELAY_FILES)
 
+    def test_the_owners_choice_has_to_be_made(self):
+        given = self.tmp / 'values.json'
+        given.write_text(json.dumps({key: value for key, value in VALUES.items() if key != 'quiet_proxy_errors'}))
+        out = self.tmp / 'out'
+        with self.assertRaisesRegex(ValueError, '^quiet_proxy_errors: the owner of the server decides'):
+            site.prepare(SimpleNamespace(values=given, site=self.tmp, runtime=self.tmp, out=out, revision=FIRST))
+        self.assertFalse(out.exists())
+
     def test_wrong_values_are_refused(self):
         for values in ({'address': '192.168.1.4'}, {'host': 'play'}, {'match_ports': '80-90'}, {'busy_at': 0},
-                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'unknown': 1}):
+                       {'folder': '/srv/a b'}, {'masters': ['x; reboot:1']}, {'zpam': 'yes'}, {'quiet_proxy_errors': None}, {'unknown': 1}):
             given = self.tmp / 'wrong.json'
             given.write_text(json.dumps({**VALUES, **values}))
             with self.subTest(values=values), self.assertRaises(ValueError):

@@ -130,6 +130,7 @@ test('the dials say what the match recorded', async () => {
   const [slow] = await read(match({framesUnderCap: 800}));
   assert.equal(dials(slow).movement.text, 'Your computer often fell below your frame rate cap, about 20 in every 100 frames, so jumps and aim felt less even.');
   assert.equal(dials(slow).movement.share, 80);
+  assert.equal(dials(slow).aim.text, 'Enter your mouse’s DPI in Binds, under Visual, to see how far you move it for a full turn.');
   await configs.edit('DPI', ({metadata}) => ({metadata: {...metadata, dpi: 800}}));
   assert.deepEqual([dials().aim.value, dials().aim.status], ['17.3 cm', 'From your settings']);
 });

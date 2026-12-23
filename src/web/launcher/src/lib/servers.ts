@@ -356,7 +356,7 @@ export class ServerBrowser {
       if (state.open && !hasRoom(s)) return false;
       if (state.active && !s.players) return false;
       if (state.public && s.locked) return false;
-      return [s.name, s.address, s.mode, modeName(s.mode), s.map, mapName(s.map), s.mod]
+      return [s.name, s.address, s.mode, modeName(s.mode), s.map, mapName(s.map), mapPlace(s.map), s.mod]
         .some(value => value.toLowerCase().includes(search));
     });
     if (page !== 'recent') {
@@ -374,13 +374,14 @@ export class ServerBrowser {
     if (!needsDetails) {
       // Recent and Favorites retain saved addresses even when the directory drops them.
       // Cached names are labels only. Discovery, live filters and Join require a reply.
-      const lastName = (address: string) => page === 'recent' && info[address] ? plainName(info[address].name) : undefined;
+      const lastName = (address: string) => (page === 'favorites' || page === 'recent') && info[address] ? plainName(info[address].name) : undefined;
       const matches = (address: string) => inList(address) &&
         (address.includes(search) || lastName(address)?.toLowerCase().includes(search));
       for (const [address, row] of list.unresolved) {
         if (!matches(address)) continue;
         if (++waiting <= this.visibleLimit || address === this.selected || address === this.restoreSelection) {
-          rows.push(page === 'recent' ? {...row, lastName: lastName(address)} : row);
+          const known = lastName(address);
+          rows.push(known === undefined ? row : {...row, lastName: known});
         } else hidden++;
       }
       for (const address of saved) {
@@ -749,7 +750,7 @@ export class ServerBrowser {
     if (check === 'checking') return {tone: 'none', text: `Asking ${asked}…`};
     if (check === 'ready' && server) {
       const players = `${server.players ?? '–'} of ${server.capacity || '–'} players`;
-      const parts = [`${server.name.replace(/\^\d/g, '')} answered`, mapPlace(server.map), players, `${server.ping} ms`];
+      const parts = [`${server.name.replace(/\^\d/g, '')} answered`, mapName(server.map), players, `${server.ping} ms`];
       if (server.locked) parts.push('needs a password');
       const input = parseServer(target);
       const named = canonicalAddress(asked) !== server.address;

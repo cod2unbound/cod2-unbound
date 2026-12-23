@@ -3,7 +3,7 @@ import {
   ActivityIcon, CheckIcon, DownloadIcon, EllipsisIcon, Gamepad2Icon, PackageIcon, Undo2Icon, UserIcon,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { PopUp, choiceRow, when } from "@/components/configs-parts"
 import { Empty, Status } from "@/components/parts"
@@ -85,11 +85,17 @@ export function History({ configs, current, catalog, gameKeys, filter }: {
     setChosen(id)
     setRestored(null)
   }
+  // On a narrow page the comparison is under the list, perhaps below the window's edge. With the keyboard the list
+  // stays where it is, so that the row that has the focus never leaves the window.
+  const beside = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (chosen !== null && !document.activeElement?.matches(":focus-visible")) beside.current?.scrollIntoView({ block: "nearest" })
+  }, [chosen])
 
   return (
-    <div className="flex min-h-0 flex-1 items-stretch gap-4">
-      <section aria-label="Snapshots" className="flex min-w-0 flex-1 flex-col gap-3">
-        <ol className="relative m-0 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto p-0">
+    <div className="flex min-h-0 flex-1 items-stretch gap-4 @max-xl/page:flex-col @max-xl/page:overflow-y-auto">
+      <section aria-label="Snapshots" className="flex min-w-0 flex-1 flex-col gap-3 @max-xl/page:flex-none">
+        <ol className="relative m-0 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto p-0 @max-xl/page:max-h-60 @max-xl/page:flex-none">
           <Snapshot
             icon={CheckIcon}
             now
@@ -123,7 +129,7 @@ export function History({ configs, current, catalog, gameKeys, filter }: {
         </p>
       </section>
 
-      <aside aria-label="Compare with now" aria-live="polite" className="flex w-93 shrink-0 flex-col gap-4 overflow-y-auto rounded-panel border border-border bg-card p-5 max-xl:w-75">
+      <aside ref={beside} aria-label="Compare with now" aria-live="polite" className="flex w-93 shrink-0 flex-col gap-4 overflow-y-auto rounded-panel border border-border bg-card p-5 max-xl:w-75 @max-xl/page:w-auto">
         {entry && since ? (
           <>
             <div className="flex flex-col gap-1">

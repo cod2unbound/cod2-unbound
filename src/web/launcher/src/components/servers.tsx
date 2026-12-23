@@ -28,7 +28,7 @@ import { Switch } from "@/components/ui/switch"
 import { capsuleInput, checkLook, dialogFooter, dialogPanel, dialogText, dialogTitle, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, sheetTop, switchLook } from "@/components/controls"
 import { defaultPort, joinLink, passwordLength, passwordProblem } from "@/core/server-address"
 import type { JoinChoices } from "@/lib/join-choice"
-import { colourRuns, dayOf, isFull, mapName, mapPlace, modeName, plainName, scene, serverLabel, shortMode, version } from "@/lib/names"
+import { colourRuns, dayOf, isFull, mapName, modeName, plainName, scene, serverLabel, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
 import { serverProblem, type ServerBrowser } from "@/lib/servers"
 import type { LauncherSettings } from "@/lib/settings"
@@ -122,11 +122,16 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
       : state.status === idleStatus
         ? state.count ? count : "Not refreshed yet"
         : state.status
+  // The button goes with the list it empties: the focus moves to the page's own tab.
+  const clearRecent = () => {
+    browser.clearRecent()
+    if (!browser.recent.length) scopeRef.current?.focus()
+  }
   return (
     <div className="relative flex h-full flex-col">
       <div className="z-5 flex h-14.5 shrink-0 items-start gap-3 ps-8 pe-6 max-lg:gap-2 max-lg:px-4">
         <ServerScopes current={tab} currentRef={scopeRef} />
-        <label className="glass flex h-11 max-w-70 min-w-40 basis-70 max-lg:min-w-32 items-center gap-2 rounded-capsule px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-ring/75">
+        <label className="glass flex h-11 max-w-70 min-w-40 basis-70 max-lg:min-w-32 max-md:min-w-22 items-center gap-2 rounded-capsule px-3.5 text-tertiary focus-within:outline-3 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-ring/75">
           <SearchIcon aria-hidden className="size-3.75" />
           <input
             type="search"
@@ -190,23 +195,23 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
             </Button>
           )}
         </div>
-        <button type="button" className={cn(glassButton, "ps-3")} aria-haspopup="dialog" onClick={() => browser.openConnect()}>
+        <button type="button" className={cn(glassButton, "ps-3 max-md:px-3")} aria-haspopup="dialog" onClick={() => browser.openConnect()}>
           <PlusIcon aria-hidden />
-          <span>Connect<span className="max-lg:sr-only"> to Address</span>…</span>
+          <span className="max-md:sr-only">Connect<span className="max-lg:sr-only"> to Address</span>…</span>
         </button>
       </div>
 
       <div className="flex min-h-0 flex-1 gap-6.5 ps-8.5 pe-6 max-lg:gap-4 max-lg:px-4">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex items-end gap-4 pbs-3 pe-0 pbe-4.5 ps-4">
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex items-end gap-4 pbs-3 pe-0 pbe-4.5 ps-4 max-lg:flex-wrap">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5 max-lg:basis-70">
               <h1 className="t-page m-0">Servers</h1>
               <p className="t-sub m-0">
                 Original 1.3 and CoD2x servers from the public master lists, reached through the CoD2 Unbound relay. Nothing is contacted until you refresh.
               </p>
             </div>
             {tab === "recent" && browser.recent.length > 0 && (
-              <Button className="shrink-0" onClick={() => browser.clearRecent()}>Clear Recent Servers</Button>
+              <Button className="shrink-0" onClick={clearRecent}>Clear Recent Servers</Button>
             )}
           </div>
           {state.progress && (
@@ -391,8 +396,8 @@ function ServerRow({
       role="listitem"
       data-server={server.address}
       className={cn(
-        "flex items-center gap-4 rounded-panel border border-transparent py-2.5 ps-2.5 pe-5 hover:bg-hover max-lg:gap-2 max-lg:pe-3",
-        selected && "border-selection-stroke bg-selection hover:bg-selection"
+        "flex items-center gap-4 rounded-panel border border-transparent py-2.5 ps-2.5 pe-5 hover:row-tones hover:bg-hover max-lg:gap-2 max-lg:pe-3",
+        selected && "border-selection-stroke bg-selection row-tones hover:bg-selection"
       )}
     >
       <button
@@ -426,7 +431,7 @@ function ServerRow({
               </>
             ) : (
               <>
-                <span className="truncate">{mapPlace(server.map)} · {shortMode(server.mode)}</span>
+                <span className="truncate">{mapName(server.map)} · {shortMode(server.mode)}</span>
                 {server.extended === null && !server.pending ? (
                   <Badge>Version unknown</Badge>
                 ) : (
@@ -520,7 +525,7 @@ function Details({
             <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-black/50" />
           </div>
           <div className="flex flex-col gap-1.5 px-1.5 short-window:gap-0.5">
-            {details.map && <span className="eyebrow text-xs tracking-notice short-window:truncate" title={details.map}>{details.map.replace(/, [^·]+·/, " ·")}</span>}
+            {details.map && <span className="eyebrow text-xs tracking-notice short-window:truncate" title={details.map}>{details.map}</span>}
             <span className="line-clamp-2 text-section leading-panel font-bold wrap-anywhere text-heading" title={colourRuns(details.hostname).map(run => run.text).join("")}>
               <GameName runs={colourRuns(details.hostname)} />
             </span>

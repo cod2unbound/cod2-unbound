@@ -72,10 +72,11 @@ and [request placeholders](https://caddyserver.com/docs/caddyfile/concepts#place
 ## Put the whole site on a server
 
 `site_server.py` makes every setting from one file of values and installs a
-version next to other sites. Two values have no default.
+version next to other sites. Three values have no default. The owner of the server
+decides the third, `quiet_proxy_errors`, because it also changes other sites' messages (see below).
 
 ```json
-{"host": "play.example.org", "address": "192.0.2.10", "match_ports": "28960-28971", "connections": 200}
+{"host": "play.example.org", "address": "192.0.2.10", "quiet_proxy_errors": true, "match_ports": "28960-28971", "connections": 200}
 ```
 
 ```sh
@@ -88,10 +89,13 @@ There, as root and inside that folder, `python3 site_server.py install` puts it
 on, `check` looks at it, `back` returns to the version before and `off` takes
 the site off. With `--dry-run` each says its steps and does nothing.
 
+* A main file that does not read `caddy_sites` yet gets one `import` line at its end, and the folder if it is missing. `off` takes both away again, unless other sites have moved in there since.
 * A step that fails undoes the ones before. Caddy's settings are saved, tested and compared: when any other site would change, they are not loaded.
 * A game stays on the version it began with. A version that nobody uses ends at the next install.
 * The relay has to be one process. The key check, the hosted matches and the limits of each player are in its memory only.
-* It runs under an account of its own, writes nothing to disk and reaches no private network.
+* It runs under an account of its own, writes no file and reaches no private network.
+* `check` also prints what the relay counted since its start: how joins, key checks, downloads and matches ended, connections, load and restarts. They are numbers with fixed names. `/counts` answers only on the relay's own socket, never to a request that came through the web server.
+* An unexpected error leaves one line in the journal with its kind, the file and the line of the relay's code. Its message is left out, because it can hold what a player sent.
 * Build both editions with `-DCOD2_WEB_RELAY_PORTS=443 -DCOD2_WEB_ZPAM_PROXY=ON`. `COD2_WEB_HTTP_MIRRORS` stays off, because the relay passes on what a joined server names.
 
 Nothing about a visitor is recorded. Caddy keeps no access log for a site unless
@@ -99,7 +103,8 @@ told to, but it writes the visitor's address and the requested address next to a
 error, and a download that a player interrupts is one. That address names the
 server somebody joined. The settings leave both out. Caddy sorts such messages by
 kind and not by site, so messages of the reverse proxy for other sites on the
-same server lose the visitor too.
+same server lose the visitor too. With `"quiet_proxy_errors": false` Caddy's main
+settings stay as they are, and those two stay in its log. `RUNS.txt` then says so.
 
 All files have the same names in every version, so a browser asks for them again
 at each visit and gets a short "unchanged". Only fonts and the picture are kept

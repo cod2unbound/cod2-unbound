@@ -244,6 +244,9 @@ test('settings are named, and only a choice from a set list goes with them', () 
   assert.deepEqual(change({extraOptions: '+set rcon_password hunter2'}), [{setting: 'Extra launch options'}]);
   assert.deepEqual(change({renderer: 'dx7'}, {appearance: 'dark', crashReports: 'yes'}),
     [{setting: 'Graphics', value: 'DirectX 7'}, {setting: 'Appearance', value: 'dark'}, {setting: 'Send crash reports to CoD2 Unbound', value: true}]);
+  assert.deepEqual(change({renderScale: 67}), [{setting: 'Render scale', value: 67}]);
+  assert(isUsageEvent('setting changed', {setting: 'Render scale', value: 67}));
+  for (const value of [60, '67', true, null]) assert(!isUsageEvent('setting changed', {setting: 'Render scale', value}), String(value));
   for (const event of [...change({display: 'window', preferExtended: false, matchSummaries: false}, {autoRefresh: false, newerNotice: false})]) assert(isUsageEvent('setting changed', event), JSON.stringify(event));
   assert.equal(configsScreen('#configs/loadout/Sgt_Morrow/binds'), 'Configs › Binds');
   assert.equal(configsScreen('#configs/loadout/Sgt_Morrow'), 'Configs › Loadout settings');
@@ -345,11 +348,12 @@ test('the contact list says what this build does, and what the relay really keep
   assert.deepEqual(who({crash: true, usage: true}).filter(name => !who({crash: false, usage: false}).includes(name)), ['Crash reports', 'PostHog, in the EU']);
   // What Configs asks for has its lines too.
   const all = contacts({crash: true, usage: true}).map(({who: name, when}) => name + ' ' + when).join('\n');
-  for (const name of ['player setups', 'share a loadout', 'Report a Problem', 'An address you type']) assert(all.includes(name), name);
+  for (const name of ['player setups', 'share a loadout', 'Report a Problem', 'An address you type', 'Servers you host']) assert(all.includes(name), name);
   const relay = source('tools/web/game_relay.py');
   const seconds = name => Number(new RegExp(`^${name} = (\\d+)$`, 'm').exec(relay)[1]);
   assert.match(relay, /^KEY_MEMORY = KEYS \* KEY_RENEWAL$/m);
   const hours = seconds('KEYS') * seconds('KEY_RENEWAL') / 3600;
+  assert.match(all, /cod2unbound\.com, for reports .*keeps a checksum of the text, so that the same report isn’t posted twice\. Both go a day after the last report\./);
   assert(contacts({crash: false, usage: false}).some(({when}) => when.includes(`works out an ID from your CD key to check it, and keeps that ID in memory for up to ${hours} hours after you last play.`)));
 });
 

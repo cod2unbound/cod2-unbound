@@ -327,7 +327,8 @@ authorization packet, and holds back a connection request to a CoD2x server
 with another ID, two IDs or none. The player gets a sentence in the game. Requests
 of Original 1.3 players are not looked at. The key is read in memory and never
 kept or logged. Its ID is good for 15 minutes after the game last showed the
-key, and the relay remembers it for twelve hours. One address can show six
+key, and the relay forgets it at most twelve hours after that, whether or not
+anybody else comes. It looks once a minute (`FORGET_INTERVAL`). One address can show six
 keys, then one more every two hours; a key shown before does not count again.
 The key server answers the game server and not the relay, so the relay cannot
 see a made-up key. Without this limit somebody could type new ones all day and
@@ -771,6 +772,28 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_filter_targets.c src/web/webgl2_c
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
 ```
 
+Check the render scale: a 3D scene smaller than the canvas, how it is stretched,
+that what follows keeps the canvas's own pixels, the copies glow and the saved
+screen take, and CoD2x's film pass. Open the generated page over HTTP; it draws
+at four scales with and without anti-aliasing and ends with `PASS`. The other
+two run in Node: the sizes, viewports and mouse positions, and where the scene
+begins and ends in a frame's commands.
+
+```sh
+mkdir -p build/web/render-scale-check
+emcc -O2 -flto -Isrc -Isrc/headers -Isrc/web tests/browser/browser_render_scale.c \
+  src/web/webgl2_compat.c src/web/cod2x_film.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/render-scale-check/scale.html
+for test in render_scale_size render_scale_commands; do
+  emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
+    tests/browser/$test.c -sENVIRONMENT=node -o build/web/render-scale-check/$test.js
+  node build/web/render-scale-check/$test.js
+done
+emcc -O2 -flto -fno-strict-aliasing -DCOD2_CODX=1 -Isrc -Isrc/headers -Isrc/web/seams \
+  tests/browser/render_scale_commands.c -sENVIRONMENT=node -o build/web/render-scale-check/codx.js
+node build/web/render-scale-check/codx.js
+```
+
 Run the world sprite command with a pending HUD batch and with the camera
 already in 3D. The check verifies when the renderer flushes the batch and
 restores the view, what reaches the sprite draw, and where the next command
@@ -995,6 +1018,22 @@ done
 ```
 
 The CoD2x pose settings use `tests/cod2x/test_pose.c` with the same options.
+
+Check the recording player's jumps and its keys, mouse and first click with
+
+```sh
+mkdir -p build/web/recording
+for t in state player; do
+  emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
+    -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/recording_$t.c \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sINITIAL_MEMORY=128MB -sALLOW_MEMORY_GROWTH=1 \
+    -sSTACK_SIZE=4MB -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
+    -o build/web/recording/$t.js && node build/web/recording/$t.js || break
+done
+```
+
+The first compares each jump with playing straight through on a made-up
+recording. The page's part is in `tests/browser/fullscreen.mjs`.
 
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15

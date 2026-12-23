@@ -50,6 +50,8 @@ export function LevelSwitch({ view }: { view: ConfigsView }) {
   )
 }
 
+const filters = [["changed", "Changed", PencilIcon], ["locked", "Locked", LockIcon]] as const
+
 export function Settings(props: Props) {
   const { configs, view, data, list, current } = props
   const { level, group, filter, text, rules: chosen } = useStore(view)
@@ -62,8 +64,23 @@ export function Settings(props: Props) {
   const counts = { changed: changed.length, locked: list.specs.filter(spec => settingState(spec, current).locked).length }
 
   return (
-    <div className="flex min-h-0 flex-1 items-stretch gap-6 max-xl:gap-4">
-      <nav aria-label={expert ? "Setting groups and filters" : "Setting groups"} className="flex w-46 shrink-0 flex-col gap-1 overflow-y-auto p-1 -m-1 max-xl:w-40">
+    <div className="flex min-h-0 flex-1 items-stretch gap-6 max-xl:gap-4 @max-xl/page:flex-col @max-xl/page:gap-3">
+      <div className="hidden px-1 @max-xl/page:block">
+        <PopUp
+          label={expert ? "Setting group or filter" : "Setting group"}
+          placeholder="All settings as text"
+          value={expert && text ? null : expert && filter !== null ? `only ${filter}` : group}
+          options={[
+            ...data.catalog.data.groups.map(({ id, title }) => ({ value: id, label: title })),
+            ...expert ? filters.map(([id, title]) => ({ value: `only ${id}`, label: `${title} (${counts[id]})` })) : [],
+          ]}
+          onPick={picked => {
+            const only = filters.find(([id]) => picked === `only ${id}`)?.[0] ?? null
+            view.set({ ...only === null && { group: picked }, filter: only, text: false, found: null })
+          }}
+        />
+      </div>
+      <nav aria-label={expert ? "Setting groups and filters" : "Setting groups"} className="flex w-46 shrink-0 flex-col gap-1 overflow-y-auto p-1 -m-1 max-xl:w-40 @max-xl/page:hidden">
         {data.catalog.data.groups.map(({ id, title }) => {
           const Icon = groupIcon(id)
           return (
@@ -83,7 +100,7 @@ export function Settings(props: Props) {
           <>
             <hr className="mx-3 mbs-2.5 mbe-3 h-px w-auto border-0 bg-separator" />
             <span className="t-label px-3 pbe-1.5">Filters</span>
-            {([["changed", "Changed", PencilIcon], ["locked", "Locked", LockIcon]] as const).map(([id, title, Icon]) => (
+            {filters.map(([id, title, Icon]) => (
               <button
                 key={id}
                 type="button"
@@ -125,7 +142,7 @@ function Guided({ view, data, list, current, running, rules, onChange }: Props &
           const fix = rule?.issue ? rules?.fix(spec, state.value) ?? null : null
           return (
             <div key={spec.setting.name}>
-              <Row title={words.title} detail={words.detail}>
+              <Row title={words.title} detail={words.detail} wraps>
                 <div className="flex shrink-0 items-center gap-3">
                   <GuidedControl spec={spec} state={state} document={document} dpi={metadata.dpi} disabled={running} onSet={value => onChange(setSetting(spec, value))} />
                 </div>
@@ -191,7 +208,7 @@ function Expert({ configs, view, data, list, current, running, rules, changed, o
   }
 
   return (
-    <section aria-label="Settings" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+    <section aria-label="Settings" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 @max-xl/page:overflow-y-auto">
       <div role="toolbar" aria-label="Expert tools" className="flex shrink-0 flex-wrap items-center gap-2 px-1.5">
         <span aria-hidden className="t-sec">Rules</span>
         <PopUp
@@ -275,5 +292,5 @@ function Expert({ configs, view, data, list, current, running, rules, changed, o
 }
 
 function Rows({ grouped, children }: { grouped: boolean; children: React.ReactNode }) {
-  return <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto pbe-2", grouped ? "gap-5" : "gap-3")}>{children}</div>
+  return <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto pbe-2 @max-xl/page:flex-none @max-xl/page:overflow-visible", grouped ? "gap-5" : "gap-3")}>{children}</div>
 }

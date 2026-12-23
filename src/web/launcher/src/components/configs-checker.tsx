@@ -45,6 +45,7 @@ export function CheckerPage({ checker, configs, data, importer }: { checker: Che
   const rulesets = data.rules.data.rulesets.filter(({ mode }) => mode === dialect).map(({ id, title }) => ({ value: id, label: title }))
   return (
     <>
+      <h1 className="sr-only">Check a Config</h1>
       <div className={pageBar}>
         <div className={cn(barPill, "gap-2.5 ps-4 pe-1.5")}>
           <span aria-hidden className="text-control text-muted-foreground">Check for</span>
@@ -60,7 +61,7 @@ export function CheckerPage({ checker, configs, data, importer }: { checker: Che
         {state && (
           <Button variant="icon" className="glass h-11 px-4 text-control text-foreground" onClick={() => checker.close()}>
             <XIcon aria-hidden />
-            Check Another
+            <span className="@max-xl/page:sr-only">Check Another</span>
           </Button>
         )}
       </div>
@@ -112,7 +113,7 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
   }
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-checker-start gap-5 ps-8 pe-6 pbs-1 pbe-6 max-xl:ps-5">
+    <div className="grid min-h-0 flex-1 grid-cols-checker-start gap-5 ps-8 pe-6 pbs-1 pbe-6 max-xl:ps-5 @max-xl/page:auto-rows-max @max-xl/page:grid-cols-1 @max-xl/page:overflow-y-auto">
       <section
         aria-label="Config to check"
         onDragOver={event => {
@@ -196,7 +197,7 @@ function Result({ checker, state, rules, problem, importer, running }: {
   const fixable = fixableFindings(report).filter(({ id }) => !fixed.has(id))
   const shown = marked ? lines.filter(({ mark }) => mark !== null) : lines
   const result = () => applyFixes(report, fixed)
-  useEffect(() => line.current?.scrollIntoView({ block: "nearest" }), [chosen, marked])
+  useEffect(() => { void line.current?.scrollIntoView({ block: "nearest" }) }, [chosen, marked])
   useEffect(() => setCopied(false), [fixed])
 
   const copy = async () => {
@@ -229,8 +230,8 @@ function Result({ checker, state, rules, problem, importer, running }: {
       : fixed.size > 0 && left.every(({ kind }) => kind === "note") ? "What is left are notes, not faults. The original wasn’t changed." : summaryOf(left)
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-checker gap-5 ps-8 pe-6 pbs-1 pbe-6 max-xl:grid-cols-checker-small max-xl:ps-5">
-      <section aria-label="The config, line by line" className={cn(panel, "gap-3 overflow-hidden pbs-4.5")}>
+    <div className="grid min-h-0 flex-1 grid-cols-checker gap-5 ps-8 pe-6 pbs-1 pbe-6 max-xl:grid-cols-checker-small max-xl:ps-5 @max-xl/page:auto-rows-max @max-xl/page:grid-cols-1 @max-xl/page:overflow-y-auto">
+      <section aria-label="The config, line by line" className={cn(panel, "gap-3 overflow-hidden pbs-4.5 @max-xl/page:h-90")}>
         <div className="flex items-center justify-between gap-4 px-5">
           <div className="flex min-w-0 flex-col gap-0.75">
             <h2 className="t-panel m-0 truncate">{state.name}</h2>
@@ -312,7 +313,7 @@ function Findings({ kind, findings, chosen, onChoose, onFix }: {
         <span className="t-help font-normal">{plural(findings.length, "line", "lines")}</span>
       </h3>
       {findings.map(({ id, line, title, detail, fix }) => (
-        <div key={id} className={cn("flex shrink-0 items-start gap-2.5 rounded-well border border-transparent px-2 py-1.75 hover:bg-hover", line === chosen && "border-selection-stroke bg-selection")}>
+        <div key={id} className={cn("flex shrink-0 items-start gap-2.5 rounded-well border border-transparent px-2 py-1.75 hover:row-tones hover:bg-hover", line === chosen && "border-selection-stroke bg-selection row-tones")}>
           <button
             type="button"
             aria-pressed={line === chosen}

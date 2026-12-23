@@ -14,7 +14,7 @@ const page = words.reportRows(reference.release, 'Safari 27 on macOS');
 const own = {
   Logs: 'The last game’s log, your hosted servers’ last sessions, and any crash reports.',
   Settings: 'The settings of this page, each loadout’s game config, and the settings of servers you host.',
-  Graphics: 'Direct3D 9 or DirectX 7, the size of your display, how the game is opened, and what the browser says about your graphics.',
+  Graphics: 'Direct3D 9 or DirectX 7, render scale, the size of your display, how the game is opened, and what the browser says about your graphics.',
   'Game files': 'Checked as you save: which of the 16 game archives are in this browser, and their sizes.',
   'Your name': 'Your name in the game is blanked. A web page never learns the name you sign in to your computer with.',
 };

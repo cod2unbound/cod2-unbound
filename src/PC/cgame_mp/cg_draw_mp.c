@@ -2230,18 +2230,15 @@ unsigned int CG_Draw2D(void)
     if (!drawHudMenus)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!CG_DemoCameraDetached()) {
         CG_DrawDamageWarnings();
         CG_DrawGrenadeWarnings();
     }
-#elif COD2_HOSTED
-    CG_DrawDamageWarnings();
-    CG_DrawGrenadeWarnings();
 #endif
 
     if (!drewScoreboard) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!CG_DemoBarShown())
             CG_DrawSpectatorMessage();
 #else

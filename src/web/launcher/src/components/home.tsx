@@ -257,7 +257,7 @@ function JumpBackIn({ launcher, blocked }: { launcher: Launcher; blocked: boolea
 function SavedRow({ launcher, row, blocked }: { launcher: Launcher; row: SavedServer; blocked: boolean }) {
   const name = plainName(row.name) || row.address
   return (
-    <div className="-mx-2 flex items-center gap-3 rounded-crate py-1.75 pe-2 ps-1.75 hover:bg-hover has-data-popup-open:bg-selection">
+    <div className="-mx-2 flex items-center gap-3 rounded-crate py-1.75 pe-2 ps-1.75 hover:row-tones hover:bg-hover has-data-popup-open:bg-selection has-data-popup-open:row-tones">
       {row.silent ? (
         <span aria-hidden className="flex h-12 w-16 shrink-0 items-center justify-center rounded-action border border-input bg-muted text-tertiary">
           <RadioIcon className="size-4.5" />
@@ -267,7 +267,8 @@ function SavedRow({ launcher, row, blocked }: { launcher: Launcher; row: SavedSe
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.75">
         <span className={cn("truncate text-sm font-semibold", !row.name && "font-mono")}>{name}</span>
-        <span className="truncate text-xs text-muted-foreground">{row.meta}</span>
+        <span className="truncate text-xs text-muted-foreground max-lg:hidden">{row.meta}</span>
+        <span className="truncate text-xs text-muted-foreground lg:hidden">{row.brief}</span>
       </span>
       {row.when && <span className="t-help font-mono whitespace-nowrap uppercase max-lg:hidden">{row.when}</span>}
       <Button aria-label={`Join ${name}`} disabled={blocked} onClick={() => launcher.join(row.address)}>

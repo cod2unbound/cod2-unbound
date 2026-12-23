@@ -75,12 +75,12 @@ export function JumpPalette({ launcher, onClose, onGo }: { launcher: Launcher; o
                         key={item.id}
                         value={item}
                         onClick={() => go(item)}
-                        className="group/jump flex h-10 cursor-pointer items-center gap-3 rounded-well border border-transparent px-3 text-sm outline-none data-highlighted:border-selection-stroke data-highlighted:bg-selection"
+                        className="group/jump flex h-10 cursor-pointer items-center gap-3 rounded-well border border-transparent px-3 text-sm outline-none data-highlighted:border-selection-stroke data-highlighted:bg-selection data-highlighted:row-tones"
                       >
                         <Icon aria-hidden className="size-4.25 shrink-0 text-chip-icon" />
                         <span className="truncate font-semibold">{item.title}</span>
                         <span className="truncate text-control text-muted-foreground">{item.detail}</span>
-                        <span className={cn("ms-auto shrink-0 text-xs text-tertiary", item.target.kind === "server" && "invisible group-data-highlighted/jump:visible")}>{item.key}</span>
+                        <span className={cn("ms-auto shrink-0 text-xs text-muted-foreground", item.target.kind === "server" && "invisible group-data-highlighted/jump:visible")}>{item.key}</span>
                       </Autocomplete.Item>
                     )
                   }}
@@ -89,7 +89,7 @@ export function JumpPalette({ launcher, onClose, onGo }: { launcher: Launcher; o
             )}
           </Autocomplete.List>
         </Autocomplete.Root>
-        <div className="t-help mbs-1.5 flex flex-wrap items-center gap-3.5 border-bs border-separator px-3 pbs-2.5 pbe-1.5">
+        <div className="mbs-1.5 flex flex-wrap text-xs text-chip-text items-center gap-3.5 border-bs border-separator px-3 pbs-2.5 pbe-1.5">
           <span className="flex items-center gap-1.25"><KeyCap>↑</KeyCap><KeyCap>↓</KeyCap>to move</span>
           <span className="flex items-center gap-1.25"><KeyCap>↩</KeyCap>to open</span>
           <span className="flex items-center gap-1.25"><KeyCap>{mac ? "⌘↩" : `${commandKey(mac)} ↩`}</KeyCap>to join a server</span>

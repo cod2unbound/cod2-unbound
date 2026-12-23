@@ -30,7 +30,7 @@ export function FilesSheet({ hosting, server, open, onClose }: { hosting: Hostin
     void hosting.addFiles(sources, ({ title, message }) => confirm({ title, body: message, action: "Replace", keep: "Keep Current" }))
   return (
     <Dialog open={open} onOpenChange={next => { if (!next && !state.copying) onClose() }}>
-      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "max-h-dialog w-150 overflow-y-auto")}>
+      <DialogContent showCloseButton={false} className={cn(dialogPanel, sheetPanel, sheetTop, "w-150")}>
         <div className={sheetHead}>
           <span className={sheetSymbol}><LayersIcon aria-hidden /></span>
           <div className="flex min-w-0 flex-col gap-1">
@@ -150,7 +150,7 @@ export function PlayerDownloads({ hosting, server, update }: SettingsProps) {
     if (found) saveFile(found)
   }
   return (
-    <Section title="Player downloads">
+    <Section heading="h2" title="Player downloads">
       <Group>
         <WideRow title="Let players download these files" detail={downloadsLine(server, content)}>
           <Switch className={switchLook} aria-label="Let players download these files" checked={server.allowDownload} onCheckedChange={allowDownload => update({ allowDownload })} />

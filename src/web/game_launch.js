@@ -89,7 +89,11 @@ const GameLaunch = (() => {
     return list;
   }
 
-  function settings({name = '', display = '', renderer = '', preferExtended = true, extraOptions = '', matchSummaries = true} = {}) {
+  // The steps of Settings > Display > Render scale: how much of the display's size the game draws its 3D picture
+  // with, in percent. Anything else is full size, as on the desktop.
+  const renderScales = Object.freeze([100, 85, 75, 67, 50]);
+
+  function settings({name = '', display = '', renderer = '', renderScale = 100, preferExtended = true, extraOptions = '', matchSummaries = true} = {}) {
     // linux_common joins argv with spaces before the engine splits commands on "+".
     if (typeof name !== 'string' || name !== name.trim() || !/^[a-zA-Z0-9 ._()^|[\]{}!@#=-]{0,31}$/.test(name))
       throw Error('Use up to 31 characters. Letters, numbers, spaces and color codes are supported.');
@@ -98,7 +102,7 @@ const GameLaunch = (() => {
     if (typeof preferExtended !== 'boolean') throw Error('Invalid game version.');
     if (typeof matchSummaries !== 'boolean') throw Error('Invalid match summaries choice.');
     launchOptions(extraOptions);
-    return {name, display, renderer, preferExtended, extraOptions, matchSummaries};
+    return {name, display, renderer, renderScale:renderScales.includes(renderScale) ? renderScale : 100, preferExtended, extraOptions, matchSummaries};
   }
 
   // Invitations are explicit launcher fragments: a server's address or host
@@ -243,11 +247,12 @@ const GameLaunch = (() => {
     if (data.edition && (!editions.has(data.edition) || !root.pathname.endsWith('/' + data.edition + '/'))) return null;
     const home = page(data.edition ? '../index.html' : 'index.html');
     const homeScope = scopeFor(home);
-    const {name, display, renderer, extraOptions, matchSummaries} = settings(data);
+    const {name, display, renderer, renderScale, extraOptions, matchSummaries} = settings(data);
     const args = [];
     if (name) args.push('+set', 'name', '"' + name + '"');
     if (display) args.push('+set', 'r_fullscreen', display === 'fullscreen' ? '1' : '0');
     if (renderer) args.push('+set', 'r_rendererPreference', renderer);
+    if (renderScale !== 100) args.push('+set', 'r_renderScale', String(renderScale));
     if (!matchSummaries) args.push('+set', 'cl_matchSummaries', '0');
     for (const [option, value] of launchOptions(extraOptions)) {
       // A saved server names its own mod and folders.

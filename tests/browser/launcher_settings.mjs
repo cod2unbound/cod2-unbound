@@ -18,6 +18,9 @@ test('server download sizes distinguish small mods from maps and use decimal uni
   ]) assert.equal(downloadSize(bytes), expected);
 });
 
+// A lock request that ends at once when another tab's game has the lock, as a real one does after its moment of patience.
+const refused = () => Promise.reject(new DOMException('Still taken.', 'TimeoutError'));
+
 function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, fetch, locks} = {}) {
   const calls = [], priorities = [];
   let reply, setupOpen = false;
@@ -290,6 +293,22 @@ test('All Recent keeps the saved order and names when a server misses a refresh'
   assert.equal(servers.state.details.hostname, 'Birch Club');
   assert.equal(servers.state.details.canJoin, true);
   assert.deepEqual(calls, []);
+});
+
+test('a favorite that does not answer keeps the name Recent knows', () => {
+  const saved = '192.0.2.1:28960', other = '192.0.2.2:28960';
+  const {servers, go, data} = page({hash: 'favorites', favorites: [saved, other]});
+  data.set('cod2:/site/:recentInfo', JSON.stringify({[saved]: {name: '^3Maple ^7Club', map: 'mp_toujane', mode: 'sd', extended: false}}));
+  servers.list.unanswered.add(saved);
+  servers.list.unresolved.set(other, {address: other, pending: true, unresolved: true});
+  servers.render(true);
+  const names = () => Object.fromEntries(servers.state.rows.map(row => [row.address, row.lastName]));
+  assert.deepEqual(names(), {[saved]: 'Maple Club', [other]: undefined});
+  servers.setFilter('search', 'maple');
+  assert.deepEqual(names(), {[saved]: 'Maple Club'});
+  servers.setFilter('search', '');
+  go('servers');
+  assert(servers.state.rows.every(row => row.lastName === undefined), 'the whole list shows an address until it answers');
 });
 
 test('a saved favorite remains removable without a reply, but only a live reply enables Join', async () => {
@@ -669,7 +688,7 @@ test('Game Data reviews only installed game-home archives under the player lock'
     return home;
   }}, locks: {async request(key, options, fn) {
     assert.equal(key, 'cod2-player-home');
-    assert.equal(options.ifAvailable, true);
+    assert.deepEqual([options.mode, options.signal.aborted], ['exclusive', false]);
     held = true;
     try { return await fn({}); } finally { held = false; }
   }}});
@@ -730,8 +749,9 @@ test('removing a download needs exclusive access and the same unchanged file', a
   };
   const {env} = page({fs: {hasOpfs: () => true, opfsHomeDir: async () => home},
     locks: {async request(key, options, fn) {
-      held = !busy;
-      try { return await fn(held ? {} : null); } finally { held = false; }
+      if (busy) return refused();
+      held = true;
+      try { return await fn({}); } finally { held = false; }
     }}});
   let review = await reviewDownloads(undefined, () => true, env);
   busy = true;
@@ -778,9 +798,10 @@ function downloads({limit, busy = false} = {}) {
     fs: {hasOpfs: () => true, opfsHomeDir: async () => home},
     locks: {request(key, options, fn) {
       assert.equal(key, 'cod2-player-home');
-      assert.equal(options.ifAvailable, true);
-      held = !busy;
-      return Promise.resolve(fn(held ? {} : null)).finally(() => { held = false; });
+      assert.deepEqual([options.mode, options.signal.aborted], ['exclusive', false]);
+      if (busy) return refused();
+      held = true;
+      return Promise.resolve(fn({})).finally(() => { held = false; });
     }},
   });
   return {...p, removed, trim: () => trimDownloads(() => p.settings.storedLimit(), p.env)};
@@ -884,4 +905,19 @@ test('cancelling successive imports restores the applied file name even after re
   next.save(next.preferences, env.GameConfig.parse('seta sensitivity 4'), {...next.page, configName: 'another.cfg'});
   next.cancelImport();
   assert.equal(next.page.configName, 'new.cfg');
+});
+
+test('a part of the page that holds the player’s files for a moment is not a running game', async () => {
+  const {GameTab, withoutGame} = await import(new URL('launcher/src/lib/game-tab.ts', root));
+  const {locks} = globalThis.navigator;
+  const tab = new GameTab({navigator: {locks}});
+  const answers = await Promise.all([tab.look(), withoutGame(locks, async () => 'first'), withoutGame(locks, async () => 'second'), withoutGame(locks, async () => 'third', 'shared')]);
+  assert.deepEqual(answers, [undefined, 'first', 'second', 'third']);
+  assert.equal(tab.state.running, false);
+  await assert.rejects(withoutGame(locks, async () => { throw Error('full'); }), {message: 'full'});
+  let end;
+  const game = locks.request('cod2-player-home', () => new Promise(done => { end = done; }));
+  assert.equal(await withoutGame(locks, async () => 'never'), null);
+  end();
+  await game;
 });

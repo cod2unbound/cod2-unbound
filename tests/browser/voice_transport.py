@@ -1,8 +1,11 @@
 """Loopback only. Exercise real relay WebSockets, UDP and binary voice payloads."""
 import asyncio
+import gc
 import hashlib
+import io
+import json
 import logging
-from contextlib import AsyncExitStack, suppress
+from contextlib import AsyncExitStack, redirect_stdout, suppress
 from pathlib import Path
 import signal
 import re
@@ -18,6 +21,8 @@ from aiohttp import ClientSession, UnixConnector, WSServerHandshakeError, web
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 import game_relay as relay
+import relay_counts
+import site_server
 
 LOCAL = '127.0.0.1'
 ORIGIN = 'http://127.0.0.1:18743'
@@ -607,7 +612,7 @@ class ProxyRelay(LoopbackRelay):
                 self.assertEqual(await self.find('192.0.2.2'), 'listed')
 
     def test_a_busy_relay_opens_again_only_with_room(self):
-        work = relay.Workload(70)
+        work = relay.Workload(70, relay.Counts())
         for share, busy in ((.69, False), (.7, True), (.65, True), (.59, False), (.65, False)):
             work.measured(share)
             self.assertEqual(work.busy, busy, share)
@@ -646,7 +651,7 @@ class PlayerIds(ProxyRelay):
     """A public relay lets a player into a CoD2x server only with the ID of their own CD key. The key is made up."""
     # The game's own test has the same pair (cod2x_player_identity.json).
     KEY = b'BROWSERTESTKEY01'
-    ID = b'c0d2eb0fd98fd50f737754508f0e6a21'
+    ID = b'c0d2eb1a8e673add27345704a1fc6033'
 
     async def start(self):
         self.loop = asyncio.get_running_loop()
@@ -674,12 +679,12 @@ class PlayerIds(ProxyRelay):
                 b'\\challenge\\-77\\qport\\1"')
 
     async def passes(self, ws, packet):
-        """Whether this packet reaches the game server. A later question shows that nothing else did."""
+        """Whether this packet reaches the game server. A later question, not one that begins a join, shows that nothing else did."""
         await ws.send_bytes(self.server + packet)
-        await ws.send_bytes(self.server + relay.OOB + b'getchallenge')
+        await ws.send_bytes(self.server + relay.OOB + b'getinfo later')
         first = (await self.receive(self.game))[0]
         if first != packet:
-            self.assertEqual(first, relay.OOB + b'getchallenge')
+            self.assertEqual(first, relay.OOB + b'getinfo later')
             return False
         await self.receive(self.game)
         return True
@@ -720,14 +725,14 @@ class PlayerIds(ProxyRelay):
         await self.show(self.KEY.lower())
         async with self.connect('192.0.2.9') as ws:
             self.assertTrue(await self.passes(ws, self.request(self.ID)))
-            lower = b'c0d2eb' + hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + self.KEY.lower()).hexdigest()[:26].encode()
+            lower = b'c0d2eb' + hashlib.sha256(b'browser player identity 1\n' + self.KEY.lower()).hexdigest()[:26].encode()
             self.assertFalse(await self.passes(ws, self.request(lower)))
 
     async def test_only_a_whole_key_gives_an_id(self):
         await self.start()
         for key, rest in ((b'demo', b''), (self.KEY + b'0', b' PB '), (self.KEY, b' PB x'), (self.KEY, b'')):
             await self.show(key, rest=rest)
-            digest = hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + key.upper()).hexdigest()[:26].encode()
+            digest = hashlib.sha256(b'browser player identity 1\n' + key.upper()).hexdigest()[:26].encode()
             async with self.connect('192.0.2.9') as ws:
                 self.assertFalse(await self.passes(ws, self.request(b'c0d2eb' + digest)))
 
@@ -738,7 +743,7 @@ class PlayerIds(ProxyRelay):
                 await self.show(key)
             async with self.connect('192.0.2.9') as ws:
                 for key, expected in ((b'A' * 16, True), (b'B' * 16, True), (b'C' * 16, False)):
-                    digest = hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + key).hexdigest()[:26].encode()
+                    digest = hashlib.sha256(b'browser player identity 1\n' + key).hexdigest()[:26].encode()
                     self.assertEqual(await self.passes(ws, self.request(b'c0d2eb' + digest)), expected)
 
     async def test_a_player_who_comes_back_shows_no_new_key(self):
@@ -778,6 +783,19 @@ class PlayerIds(ProxyRelay):
                 await self.show()
                 self.assertTrue(await self.passes(ws, self.request(self.ID)))
 
+    async def test_a_second_attempt_has_the_whole_time_again(self):
+        await self.start()
+        with patch.object(relay, 'KEY_WAIT', .3):
+            async with self.connect('192.0.2.9') as ws:
+                self.assertFalse(await self.passes(ws, self.request(self.ID)))
+                await asyncio.sleep(.35)
+                # The player gives up and joins again: a question first, then the request.
+                await ws.send_bytes(self.server + relay.OOB + b'getchallenge')
+                await self.receive(self.game)
+                self.assertFalse(await self.passes(ws, self.request(self.ID)))
+                with self.assertRaises(asyncio.TimeoutError):
+                    await asyncio.wait_for(ws.receive(), .1)
+
     async def test_the_route_to_one_fixed_server_checks_too(self):
         await self.start()
         async with self.match_socket('game', protocol='cod2.game.v1', person='192.0.2.9') as ws:
@@ -807,6 +825,259 @@ for _name in dir(ProxyRelay):
     # The tests of the class above run there. This one only borrows its fixture.
     if _name.startswith('test_') and _name not in vars(PlayerIds):
         setattr(PlayerIds, _name, None)
+
+
+@unittest.skipUnless(sys.platform != 'win32' and hasattr(socket, 'AF_UNIX'), 'Unix proxy socket')
+class Forgetting(PlayerIds):
+    """What the relay remembers of a person ends by itself, on a made-up clock and with nobody else arriving."""
+    HOUR = 3600
+
+    async def start(self):
+        clock, self.later = asyncio.get_running_loop().time, 0
+        kept = {}
+        for name in ('People', 'BrowserMatches', 'OpenServers'):
+            def keep(*args, name=name, made=getattr(relay, name)):
+                kept[name] = made(*args)
+                return kept[name]
+
+            patcher = patch.object(relay, name, keep)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        # The loop's own clock, so the relay's timers run as they would.
+        asyncio.get_running_loop().time = lambda: clock() + self.later
+        await super().start()
+        self.people, self.matches = kept['People'], kept.get('BrowserMatches')
+
+    async def pass_time(self, seconds):
+        for _ in range(int(seconds) // relay.FORGET_INTERVAL):
+            self.later += relay.FORGET_INTERVAL
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+
+    def ids(self):
+        return [player for person in self.people.known.values() for player in person.keys]
+
+    async def test_an_id_is_gone_twelve_hours_after_the_key_was_last_shown(self):
+        await self.start()
+        self.assertEqual(relay.KEY_MEMORY, 12 * self.HOUR)
+        await self.show()
+        await self.pass_time(11 * self.HOUR)
+        # Whoever plays shows the key again, and the time starts again.
+        await self.show()
+        await self.pass_time(11 * self.HOUR + 3000)
+        self.assertEqual(self.ids(), [relay.game_messages.player_id(relay.OOB + b'getKeyAuthorize 0 ' + self.KEY + b' PB ')])
+        # Ten minutes are left. No ID may be there when they are over, nor the address.
+        await self.pass_time(600)
+        self.assertEqual(self.ids(), [])
+        self.assertEqual(self.people.known, {})
+
+    async def test_an_id_goes_while_its_player_stays_connected(self):
+        await self.start()
+        await self.show()
+        person = self.people['192.0.2.9']
+        person.routes = 1
+        await self.pass_time(12 * self.HOUR)
+        self.assertEqual(self.ids(), [])
+        self.assertIs(self.people['192.0.2.9'], person)
+
+    async def test_everything_else_ends_too(self):
+        await self.start()
+        now = self.loop.time()
+        person = self.people['192.0.2.9']
+        person.asks(('play.example', 28960), now)
+        person.files['http://example.org/a.iwd'] = 5, now
+        person.fetched.take(5, now)
+        await self.pass_time(120)
+        self.assertEqual(person.asked, {})
+        self.assertEqual(len(person.files), 1)
+        await self.pass_time(relay.FILE_LIFETIME - 60)
+        self.assertEqual(person.files, {})
+        self.assertIn('192.0.2.9', map(str, self.people.known))
+        await self.pass_time(70 * 60 - relay.FILE_LIFETIME - 60)
+        self.assertEqual(self.people.known, {})
+
+    async def test_the_words_for_the_owner_name_the_same_times(self):
+        def longest(seconds):
+            return -(-seconds // 60) + relay.FORGET_INTERVAL // 60
+
+        text = site_server.MEMORY
+        self.assertIn(f'up to {relay.KEY_MEMORY // self.HOUR} hours after they last play', text)
+        self.assertIn(f'up to {longest(relay.FILE_LIFETIME)} minutes after they first asked', text)
+        self.assertIn(f'up to {longest(relay.FILE_BURST / relay.FILE_RATE):.0f} minutes after the last download began', text)
+        self.assertIn(f'looked up                 up to {longest(relay.NEW_SERVERS_WINDOW)} minutes', text)
+        self.assertIn(f'up to {longest(relay.VISITOR_LIFETIME)} minutes after the last packet, '
+                      f'players up to {longest(relay.PLAYER_LIFETIME)}', text)
+
+    async def test_one_table_that_fails_does_not_keep_the_others(self):
+        said, cleaned = [], []
+
+        class Broken:
+            def forget(self, now):
+                raise ValueError('192.0.2.9')
+
+        class Works:
+            def forget(self, now):
+                cleaned.append(now)
+
+        with patch.object(relay, 'FORGET_INTERVAL', .01):
+            worker = asyncio.create_task(relay.forget_regularly([Broken(), Works()], relay.Counts(said.append)))
+            await asyncio.sleep(.05)
+            worker.cancel()
+        self.assertGreater(len(cleaned), 1)
+        self.assertRegex(' '.join(said), r'^relay error: ValueError at game_relay\.py:[0-9]+ in forget_regularly$')
+
+
+for _name in dir(PlayerIds):
+    if _name.startswith('test_') and _name not in vars(Forgetting):
+        setattr(Forgetting, _name, None)
+
+
+@unittest.skipUnless(sys.platform != 'win32' and hasattr(socket, 'AF_UNIX'), 'Unix proxy socket')
+class RelayCounts(PlayerIds):
+    """The numbers of a site's relay and its lines about errors. Neither has anything of a person in it."""
+    ADDRESS, NAME = '203.0.113.77', 'SecretName'
+
+    async def counts(self, **headers):
+        async with self.http.get('http://localhost/counts', headers=headers) as reply:
+            return reply.status, await reply.text()
+
+    async def ends(self, ws, answer):
+        """One player asks to be let in, and the server says `answer`."""
+        for packet in (relay.OOB + b'getchallenge', relay.OOB + b'connect "\\name\\a\\challenge\\-77"'):
+            await ws.send_bytes(self.server + packet)
+            packet, sender = await self.receive(self.game)
+        if answer:
+            await self.loop.sock_sendto(self.game, relay.OOB + answer, sender)
+            await ws.receive_bytes(timeout=2)
+
+    async def test_the_web_server_cannot_pass_them_on(self):
+        await self.start()
+        self.assertEqual((await self.counts())[0], 200)
+        for headers in ({'X-Real-IP': '192.0.2.1'}, {'Origin': self.origin}):
+            self.assertEqual((await self.counts(**headers))[0], 404)
+
+    async def test_every_join_ends_once_and_by_its_reason(self):
+        await self.start()
+        answers = {b'connectResponse': 'worked', b'error\nEXE_SERVERISFULL': 'server_full',
+                   b'error\nGAME_INVALIDPASSWORD': 'password', b'error\nEXE_SERVER_IS_DIFFERENT_VER\x151.3': 'version',
+                   b'error\nEXE_ERR_CDKEY_IN_USE': 'key', b'error\n\x15You are temporarily banned from this server': 'banned',
+                   b'error\nEXE_ERR_HIGH_PING_ONLY': 'ping', b'error\nof our own': 'other', b'': 'unanswered'}
+        async with self.connect('192.0.2.9') as ws:
+            for answer in answers:
+                await self.ends(ws, answer)
+        await asyncio.sleep(.05)
+        found = json.loads((await self.counts())[1])
+        self.assertEqual({name: number for name, number in found['joins'].items() if number},
+                         dict.fromkeys(answers.values(), 1))
+        self.assertEqual(found['now']['connections'], 0)
+        self.assertEqual(found['most']['connections'], 1)
+
+    async def test_a_player_without_an_id_counts_once_and_may_still_get_in(self):
+        with patch.object(relay, 'KEY_WAIT', .05):
+            await self.start()
+            async with self.connect('192.0.2.9') as ws:
+                for _ in range(4):
+                    await ws.send_bytes(self.server + self.request(self.ID))
+                    await asyncio.sleep(.06)
+                self.assertEqual(json.loads((await self.counts())[1])['joins']['no_key_seen'], 1)
+                await self.show()
+                await self.show()
+                await self.show(rest=b' nothing')
+                await ws.send_bytes(self.server + self.request(self.ID))
+                _, sender = await self.receive(self.game)
+                await self.loop.sock_sendto(self.game, relay.OOB + b'connectResponse', sender)
+                for _ in range(4):
+                    if (await ws.receive_bytes(timeout=2)).endswith(b'connectResponse'):
+                        break
+                found = json.loads((await self.counts())[1])
+        self.assertEqual((found['joins']['no_key_seen'], found['joins']['worked'], found['joins']['unanswered']), (1, 1, 0))
+        self.assertEqual((found['keys']['new'], found['keys']['known'], found['keys']['unreadable']), (1, 1, 1))
+
+    async def test_matches_and_server_checks(self):
+        self.args.list_server = [('198.51.100.7', 28960)]
+        await self.start_matches(ports=1)
+        async with AsyncExitStack() as stack:
+            host, match = await self.open_match(stack)
+            other = await stack.enter_async_context(self.match_socket('match', person='192.0.2.8'))
+            self.assertEqual((await other.receive(timeout=2)).data, 1013)
+            self.assertEqual(await self.find('192.0.2.3'), 'listed')
+            self.assertEqual(await self.find('192.0.2.3', 'no address'), 'invalid')
+            found = json.loads((await self.counts())[1])
+        self.assertEqual((found['now']['matches'], found['most']['matches']), (1, 1))
+        self.assertEqual((found['matches']['opened'], found['matches']['no_port']), (1, 1))
+        self.assertEqual((found['server_checks']['listed'], found['server_checks']['invalid']), (1, 1))
+
+    async def test_an_error_says_where_and_nothing_else(self):
+        said = io.StringIO()
+        secret = ' '.join([self.ADDRESS, self.NAME, self.KEY.decode()])
+
+        def fails(self, authorization, now):
+            raise KeyError(secret, authorization)
+
+        with self.assertLogs(level=logging.DEBUG) as logs, redirect_stdout(said), \
+                patch.object(relay.Person, 'shows_key', fails):
+            logging.getLogger().debug('begin')
+            await self.start()
+            packet = relay.OOB + b'getKeyAuthorize 0 ' + self.KEY + b' PB ' + self.NAME.encode()
+            for _ in range(3):
+                async with self.match_socket('authorize', protocol='cod2.auth.v1', person=self.ADDRESS) as ws:
+                    await ws.send_bytes(packet)
+                    await ws.receive(timeout=2)
+            async with self.connect(self.ADDRESS) as ws:
+                await ws.send_bytes(self.server + relay.OOB + b'connect "\\name\\' + self.NAME.encode() + b'\\challenge\\1"')
+                await self.receive(self.game)
+
+                async def background():
+                    raise ValueError(secret)
+
+                task = asyncio.create_task(background())
+                await asyncio.sleep(0)
+                await asyncio.sleep(0)
+                del task
+                gc.collect()
+            status, numbers = await self.counts()
+        lines = said.getvalue().splitlines()
+        self.assertRegex(lines[0], r'^relay error: KeyError at game_relay\.py:[0-9]+ in to_server$')
+        self.assertEqual(lines[1:], ['relay error: ValueError at elsewhere:0 in a library'])
+        self.assertEqual(json.loads(numbers)['errors']['unexpected'], 4)
+        for text in (self.ADDRESS, self.NAME, self.KEY.decode(), '127.0.0.1', self.ID.decode()):
+            self.assertNotIn(text, said.getvalue())
+            self.assertNotIn(text, numbers)
+        # Nor does a library say it somewhere else.
+        for text in (self.ADDRESS, self.NAME, self.KEY.decode()):
+            self.assertNotIn(text, '\n'.join(logs.output))
+
+    def test_the_numbers_have_fixed_names(self):
+        counts = relay.Counts()
+        with self.assertRaises(KeyError):
+            counts.add('joins', self.NAME)
+
+        def names(value):
+            for name, inner in value.items():
+                yield name
+                if isinstance(inner, dict):
+                    yield from names(inner)
+                else:
+                    self.assertIsInstance(inner, int)
+
+        self.assertTrue(all(re.fullmatch('[a-z_]+', name) for name in names(counts.report(connections=1))))
+
+    def test_one_place_speaks_once_a_minute(self):
+        said, clock = [], [0]
+        with patch.object(relay_counts, 'time', SimpleNamespace(monotonic=lambda: clock[0])):
+            counts = relay.Counts(said.append)
+            for second in (0, 1, 2, 61):
+                clock[0] = second
+                counts.error(ExceptionGroup('several', [ValueError(self.ADDRESS)]))
+        self.assertEqual(said, ['relay error: ValueError at elsewhere:0 in a library',
+                                'relay error: ValueError at elsewhere:0 in a library, 2 more before'])
+        counts.loop_error(None, {'message': 'x', 'exception': ConnectionResetError()})
+        self.assertEqual(len(said), 2)
+
+
+for _name in dir(PlayerIds):
+    if _name.startswith('test_') and _name not in vars(RelayCounts):
+        setattr(RelayCounts, _name, None)
 
 
 class OpenServerRelay(LoopbackRelay):
@@ -1110,11 +1381,11 @@ class OpenServerLimits(unittest.IsolatedAsyncioTestCase):
         # Idle ones are forgotten, but never one with a game open.
         person.routes = 1
         self.now += relay.NEW_SERVERS_WINDOW + 1
-        people['192.0.2.9']
+        people.forget(self.now)
         self.assertIs(people['2001:db8:1:2::1'], person)
         person.routes = 0
-        people['192.0.2.10']
-        self.assertIsNot(people['2001:db8:1:2::1'], person)
+        people.forget(self.now)
+        self.assertEqual(people.known, {})
 
 
 class VoiceRelay(LoopbackRelay):
@@ -1315,6 +1586,16 @@ class MatchLimits(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(total, 64 * 1024 * 6)
         self.assertLessEqual(len(self.match.peers), relay.MATCH_PEERS)
         self.assertLessEqual(len(self.match.visitors.known), relay.MATCH_VISITORS)
+
+    def test_silent_addresses_are_forgotten(self):
+        matches = relay.BrowserMatches(ORIGIN, self.match.ip, [28960])
+        self.match.visitors = matches.visitors
+        matches.open[self.match.address] = self.match
+        self.assertTrue(self.match.accepts(relay.OOB + b'getstatus x', ('8.8.8.8', 28960), 0))
+        matches.forget(relay.VISITOR_LIFETIME)
+        self.assertEqual((len(self.match.peers), len(matches.visitors.known)), (1, 1))
+        matches.forget(relay.VISITOR_LIFETIME + 1)
+        self.assertEqual((self.match.peers, matches.visitors.known, self.match.pending_status), ({}, {}, {}))
 
     def test_only_who_receives_the_relays_own_word_becomes_a_player(self):
         address, elsewhere = ('8.8.8.8', 1000), ('8.8.8.8', 1001)
