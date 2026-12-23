@@ -101,10 +101,19 @@
         <Setter Property="TabNavigation" Value="Once" />
         <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
+    <!-- WinUI keeps 154 pixels for a switch; a row needs only the switch and its word, so that it ends where the row does. -->
+    <x:Double x:Key="ToggleSwitchThemeMinWidth">0</x:Double>
     <Style TargetType="ToggleSwitch">
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="OnContent" Value="" />
         <Setter Property="OffContent" Value="" />
+    </Style>
+    <!-- A switch without a word: WinUI keeps 12 pixels between the switch and the word, also when there is none. -->
+    <Style x:Key="InlineSwitch" TargetType="ToggleSwitch">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="OnContent" Value="" />
+        <Setter Property="OffContent" Value="" />
+        <Setter Property="Margin" Value="0,0,-12,0" />
     </Style>
     <Style x:Key="LauncherListViewItem" TargetType="ListViewItem">
         <Setter Property="Margin" Value="4,1" />
