@@ -570,8 +570,9 @@ class ProxyRelay(LoopbackRelay):
 @unittest.skipUnless(sys.platform != 'win32' and hasattr(socket, 'AF_UNIX'), 'Unix proxy socket')
 class PlayerIds(ProxyRelay):
     """A public relay lets a player into a CoD2x server only with the ID of their own CD key. The key is made up."""
-    KEY = b'TESTTESTTESTTEST'
-    ID = b'c0d2eb' + hashlib.sha256(b'CoD2 Unbound browser identity 1\n' + KEY).hexdigest()[:26].encode()
+    # The game's own test has the same pair (cod2x_player_identity.json).
+    KEY = b'BROWSERTESTKEY01'
+    ID = b'c0d2eb0fd98fd50f737754508f0e6a21'
 
     async def start(self):
         self.loop = asyncio.get_running_loop()
