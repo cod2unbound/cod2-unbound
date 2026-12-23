@@ -708,6 +708,8 @@ begin
   try
     Form.Caption := 'Uninstall {#Product}';
     Form.Color := clWindow;
+    { The form scales the size it is made with once more. At 200 percent it was wider than the screen. }
+    Form.ClientWidth := ScaleX(480);
     Left := ScaleX(24);
     Inner := Left + ScaleX(20);
     Wide := Form.ClientWidth - 2 * Left;
