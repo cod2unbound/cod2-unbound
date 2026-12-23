@@ -805,6 +805,22 @@ The game works the value out at each connection, so a new key counts from the ne
 
 `tests/browser/cod2x_player_identity.c` checks the value, the refused keys and each connection against `tests/browser/cod2x_player_identity.json`, which was computed separately and which the relay's check shares. No server has accepted a browser player with this value yet.
 
+## Browser recording player
+
+A page plays recordings with the desktop's player: the bar with marks for rounds and kills, jumps, speed, pause, single pictures, the three cameras, the scoreboard, the keys, starting at a time and the box at the end. The files are the desktop's own. `src/web/recording_player.c` gives them the browser's keys, mouse and first click. These parts differ on purpose:
+
+| In the browser | On the desktop |
+| --- | --- |
+| The first jump, and a start at a time, wait while the list of what is in the recording is read 100 ms at a time. The picture stays, and Escape stops the wait | The first jump reads the list in one piece of up to five seconds |
+| Escape in the free camera shows the bar, as a right click does, because the browser frees the mouse with that key. The next Escape opens the menu | Escape opens the menu at once |
+| Outside the free camera the mouse is not captured, and its place in the window is the bar's pointer | The game holds the mouse and moves a pointer of its own |
+| A recording started from the page counts as controlled from the first picture. A stray key does not leave it, and its end always offers to watch again or to leave | This begins with the first use of a control |
+| A recording waits at its first picture, or at the time it was started from, until the page has had a click. A browser allows sound and mouse capture only after one | It plays at once |
+
+Leaving quits the game, and the page goes back to where the recording was started from. The reader's limits on lengths, counts and numbers in a recording are the desktop's.
+
+`tests/browser/recording_state.c` runs the real message reader, decoder, list and jumps as wasm32 on a made-up recording of two maps. After more than 70 jumps in both directions, the client's state and everything the game module was given were the same as after playing straight through. `tests/browser/recording_player.c` sends keys, the mouse and the first click through the browser's key code, and `tests/browser/fullscreen.mjs` covers the page. The player has not been seen in a running browser yet, so the time a long recording's list takes and the look of the bar there are still to be checked.
+
 ## Browser menu field declarations
 
 The browser follows the Mac parser's edit-field initialization order. A menu can name the variable before specifying a numeric field or declare the slider range before its type. In Chrome 156 on macOS, both editions kept the first four digits of five entered in all eight score and time fields across Deathmatch, Team Deathmatch, Capture the Flag and Headquarters. The live game variables returned 4321 and 1342 after typing 43219 and 13426. A separate test menu declared a 20–220 range before the slider type. Mouse clicks yielded 20, 220 and 119.606 near the midpoint in both editions. The retail Record Level slider declares its type first.
@@ -1907,6 +1923,30 @@ and their reviewed commit.
         "src/PC/qcommon/cod2x_pose.c",
         "src/PC/qcommon/cod2x_runtime.c",
         "src/web/seams/cod2x_runtime/01.inc",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc"
+      ]
+    },
+    {
+      "label": "Browser recording player",
+      "base": "0e6055be62d827e1ab6dda209bc5199e586ebc3f",
+      "reviewed": "cc0c0566a8fcb55b9d0d4818c68cba058eeddb3d",
+      "dependencies": [],
+      "sources": [
+        "src/PC/cgame_mp/cg_demo_bar.c",
+        "src/PC/cgame_mp/cg_demo_bar.h",
+        "src/PC/cgame_mp/cg_draw_mp.c",
+        "src/PC/cgame_mp/cg_players_mp.c",
+        "src/PC/client_mp/cl_cgame_mp.c",
+        "src/PC/client_mp/cl_demo_seek.c",
+        "src/PC/client_mp/cl_demo_seek.h",
+        "src/PC/client_mp/cl_keys_mp.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/gfx_d3d/r_scene.c",
+        "src/PC/qcommon/common.c",
+        "src/PC/qcommon/demo_facts.c",
+        "src/headers/cod2_host.h",
+        "src/web/seams/cl_main_mp/01.inc",
         "src/web/seams/linux_input/01.inc",
         "src/web/seams/linux_input/02.inc"
       ]
