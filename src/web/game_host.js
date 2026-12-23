@@ -254,10 +254,12 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     try { localStorage.setItem(this.scope + 'hosting-run', String(Date.now())); } catch { /* It looks again when it is shown. */ }
   }
 
-  // The files stay where the browser keeps them. The settings hold a password, so they are only in memory.
-  mount(FS) {
+  // The files stay where the browser keeps them. The settings hold a password, so they are only in memory. The archives
+  // in the player's own folder stay out of a server (src/web/hosted_server.c), all but the ones named here.
+  mount(FS, own = []) {
     const {folder, config} = CoD2HostedServer;
     FS.mkdirTree(folder + '/main');
+    for (const path of own) FS.symlink('/opfs/home/' + path, folder + '/' + path);
     for (const [path, stored] of Object.entries(this.server.files)) {
       const place = folder + '/' + path;
       FS.mkdirTree(place.slice(0, place.lastIndexOf('/')));
