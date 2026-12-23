@@ -132,7 +132,7 @@ export class ServerBrowser {
 
   /* Launch opens the game's menu; Join a server that answered. Either way the game page takes the tab.
      A locked server's password is asked first, as on the desktop, then the version when it needs another one. */
-  start(address: Address, options = this.preferences(), confirmed = false, password = '') {
+  start(address: Address, options = this.preferences(), confirmed = false, password = '', keep = false) {
     const server = address ? this.list.servers.get(address) : undefined;
     if (address && !server) return this.notify('Refresh the server list before joining.');
     if (server?.pending) return this.notify('Waiting for a fresh reply from this server.');
@@ -144,12 +144,12 @@ export class ServerBrowser {
     // CoD2x also speaks Original. Only an Original player can need a different client for this join.
     const needsSwitch = this.paired && !options.preferExtended && server?.extended === true;
     if (address && needsSwitch && !confirmed) {
-      this.state.switchJoin = {address, options, password};
+      this.state.switchJoin = {address, options, password, keep};
       return this.emit();
     }
     const folder = this.paired ? this.folder(options.preferExtended || needsSwitch) : '';
     if (server) this.rememberJoin(server);
-    if (password) this.launchLocked(address, options, folder, password, this.joinId);
+    if (password) this.launchLocked(address, options, folder, password, keep, this.joinId);
     else this.launch(address, options, folder);
   }
   /* Starts the player's own version of the game with a recording. */
@@ -162,9 +162,9 @@ export class ServerBrowser {
     catch (error) { this.notify(error instanceof Error ? error.message : 'Could not launch the game.'); }
   }
   /* The password goes to the game page through the encrypted store. The launch request only names it. */
-  private async launchLocked(address: Address, options: LaunchPreferences, folder: string, password: string, id: number) {
+  private async launchLocked(address: Address, options: LaunchPreferences, folder: string, password: string, keep: boolean, id: number) {
     let handed: string;
-    try { handed = await new this.env.ServerPasswords().hand(password); }
+    try { handed = await new this.env.ServerPasswords().hand(password, keep); }
     catch { return this.notify('Allow site storage in this browser to join with a password.'); }
     if (id === this.joinId) this.launch(address, options, folder, handed);
   }
@@ -175,19 +175,15 @@ export class ServerBrowser {
     this.state.password = {address, name, options, saved, fromLink};
     this.emit();
   }
-  /* The password sheet's Join. It keeps, or forgets, the password for this server first. */
+  /* The password sheet's Join. The game page keeps the password once the server has let the player in: a wrong one is never filled in again. */
   async answerPassword(password: string, remember: boolean) {
     const request = this.state.password;
     if (!request || !password || passwordProblem(password)) return;
     this.state.password = null;
     this.emit();
     const id = this.joinId;
-    const passwords = new this.env.ServerPasswords();
-    try {
-      if (remember) await passwords.save(request.address, password);
-      else if (request.saved) await passwords.forget(request.address);
-    } catch { this.notify('The password couldn’t be saved in this browser, so it is used for this game only.'); }
-    if (id === this.joinId) this.start(request.address, request.options, false, password);
+    if (!remember && request.saved) await new this.env.ServerPasswords().forget(request.address).catch(() => {});
+    if (id === this.joinId) this.start(request.address, request.options, false, password, remember);
   }
   cancelPassword() {
     const request = this.state.password;
@@ -207,7 +203,7 @@ export class ServerBrowser {
     if (!request) return;
     this.state.switchJoin = null;
     this.emit();
-    if (accepted) this.start(request.address, request.options, true, request.password);
+    if (accepted) this.start(request.address, request.options, true, request.password, request.keep);
   }
   join() {
     this.typed = null;

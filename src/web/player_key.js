@@ -28,14 +28,14 @@ class SecretStore {
     return operation;
   }
 
-  put(name, text) {
+  put(name, text, more) {
     return this.change(async () => {
       const key = await crypto.subtle.generateKey({name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const bytes = new TextEncoder().encode(text);
       try {
         const ciphertext = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, bytes);
-        await this.transact('readwrite', store => store.put({key, iv, ciphertext, saved:Date.now()}, name));
+        await this.transact('readwrite', store => store.put({key, iv, ciphertext, saved:Date.now(), ...more}, name));
       } finally { bytes.fill(0); }
     });
   }
@@ -70,7 +70,8 @@ class ServerPasswords extends SecretStore {
   load(address) { return this.get(address); }
   forget(address) { return this.remove(address); }
 
-  async hand(password) {
+  /* `keep` says that the player wants it kept, once the server has let them in. */
+  async hand(password, keep = false) {
     const id = crypto.randomUUID();
     // A start that was cancelled leaves its own behind.
     await this.change(() => this.transact('readwrite', store => {
@@ -83,13 +84,22 @@ class ServerPasswords extends SecretStore {
       };
       return cursor;
     }));
-    await this.put('start:' + id, password);
+    await this.put('start:' + id, password, {keep});
     return id;
   }
   async take(id) {
     const password = await this.get('start:' + id);
     await this.remove('start:' + id);
     return password;
+  }
+  async takeJoin(id) {
+    const row = await this.transact('readonly', store => store.get('start:' + id));
+    return {password:await this.take(id), keep:row?.keep === true};
+  }
+  /* The server's answer to a password: kept once it was right, and one kept before is forgotten when it was not. */
+  async answered(address, {password, keep}, right) {
+    if (right) { if (keep) await this.save(address, password); }
+    else if (await this.load(address) === password) await this.forget(address);
   }
 }
 
