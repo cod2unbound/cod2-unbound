@@ -290,7 +290,7 @@ static void BG_Cod2xControllerGoals(const entityState_t *es, clientInfo_t *ci,
         movement |= up ? 4096U : 8192U;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x animation.cpp:479-491: release the authoritative legs timer when
        the grenade throw animation no longer matches the player's stance. */
     if (bgs->anim_user == 1 && ci->legs.animation) {

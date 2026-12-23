@@ -9,9 +9,8 @@ const installFolder = "cod2"
 const hostedFolder = "hosted-iwd-v1"
 const hostedCache = "cod2-hosted-iwd-v1"
 const keyDatabase = "cod2-player-key"
-const passwordDatabase = "cod2-server-passwords"
-/** The passwords of the servers saved under Hosting. */
-const hostedPasswordDatabase = "cod2-hosted-passwords"
+/** The passwords of servers a player joins, and of the matches hosted here. */
+const passwordDatabases = ["cod2-server-passwords", "cod2-hosted-passwords"]
 /** The folder handle and file list of the install, and the game's own folder in builds that keep it in a database. */
 const plainDatabases = ["cod2-web-fs-v1", "/cod2home"]
 
@@ -84,9 +83,14 @@ async function cachedSize(env: RemovalEnvironment): Promise<number> {
 /** How many passwords are kept. A database that isn't there is not made by asking. */
 async function passwordCount(env: RemovalEnvironment): Promise<number> {
   const known = await env.indexedDB.databases()
-  if (!known.some(({ name }) => name === passwordDatabase)) return 0
+  let total = 0
+  for (const name of passwordDatabases) if (known.some(database => database.name === name)) total += await passwordsIn(env, name)
+  return total
+}
+
+async function passwordsIn(env: RemovalEnvironment, name: string): Promise<number> {
   const database = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = env.indexedDB.open(passwordDatabase)
+    const request = env.indexedDB.open(name)
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
@@ -163,8 +167,7 @@ export async function removeEverything(
       { name: "your game files", run: async () => env.caches?.delete(hostedCache) },
       { name: "loadouts, recordings, screenshots and server downloads", run: () => folder(homeFolder) },
       ...plainDatabases.map(name => ({ name: "the list of your game files", run: () => dropDatabase(env, name) })),
-      { name: "saved server passwords", run: () => dropDatabase(env, passwordDatabase) },
-      { name: "the passwords of your own servers", run: () => dropDatabase(env, hostedPasswordDatabase) },
+      ...passwordDatabases.map(name => ({ name: "saved server passwords", run: () => dropDatabase(env, name) })),
       ...(withKey ? [{ name: "your CD key", run: () => dropDatabase(env, keyDatabase) }] : []),
       { name: "the settings of this page", run: async () => records(env.localStorage) },
       { name: "the settings of this page", run: async () => records(env.sessionStorage) },

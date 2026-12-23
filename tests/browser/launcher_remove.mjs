@@ -48,7 +48,8 @@ async function full(open) {
   const kept = new Set(['cod2-hosted-iwd-v1', 'other-cache']);
   const env = {
     navigator: {locks: page.locks, storage: {getDirectory: async () => page.root}},
-    indexedDB: databases({'cod2-player-key': ['player'], 'cod2-server-passwords': ['192.0.2.1:28960', 'start:1'], 'cod2-hosted-passwords': ['one'], 'cod2-web-fs-v1': ['x'], 'other-database': ['x']}, open),
+    indexedDB: databases({'cod2-player-key': ['player'], 'cod2-server-passwords': ['192.0.2.1:28960', 'start:1'],
+      'cod2-hosted-passwords': ['match'], 'cod2-web-fs-v1': ['x'], 'other-database': ['x']}, open),
     caches: {has: async name => kept.has(name), delete: async name => kept.delete(name),
       open: async () => ({keys: async () => [...cached.keys()], match: async name => cached.get(name)})},
     localStorage: storage(['cod2:/site/:preferences', 'cod2:/site/:hosting', 'cod2:/site/cod2x/:recent', 'cod2:/other/:preferences', 'someone']),
@@ -61,7 +62,7 @@ async function full(open) {
 test('the list says what is stored, and only that goes', async () => {
   const {page, env, kept} = await full();
   const items = await storedItems(env);
-  assert.deepEqual(items, {game: 1280, loadouts: 30, media: 450, rest: 607, passwords: 1});
+  assert.deepEqual(items, {game: 1280, loadouts: 30, media: 450, rest: 607, passwords: 2});
   const shares = [];
   assert.deepEqual(await removeEverything(false, share => shares.push(share), env), {freed: itemsSize(items), failed: []});
   assert.deepEqual([...page.root.children.keys()], ['somebody-else']);
