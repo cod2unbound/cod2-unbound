@@ -68,6 +68,9 @@ void CL_Gamepad_NoteKbmActive(void) {}
 const void *CL_DemoFacts(void) { return NULL; }
 int CL_DemoLength(void) { return 0; }
 int CL_DemoPosition(void) { return 0; }
+static int skipped, list_ready;
+int CL_DemoSkipLater(int msec) { skipped += msec; return !list_ready; }
+const char *CL_DemoWaitingLine(void) { return jump_running ? "Reading the recording ..." : NULL; }
 void CL_DemoSeekState(demoSeekState_t *state) { *state = (demoSeekState_t){ .running = jump_running }; }
 int CL_DemoSeekCancel(void) { const int was = jump_running; jump_running = 0; cancelled += was; return was; }
 
@@ -187,6 +190,37 @@ static void test_controlled(void)
     assert(menu_keys);
 }
 
+static void test_before_the_list(void)
+{
+    const char *lines[3];
+    char text[160];
+
+    /* The first controls used, while nothing is known of the recording: none is lost. */
+    begin(1);
+    bar.shown = 1, bar.shownUntil = now_ms + 5000;
+    skipped = 0;
+    keys[K_SHIFT].down = 1;
+    expect(press(0x9d), "demo_round next\n");
+    expect(press(0x9c), "demo_round previous\n");
+    keys[K_SHIFT].down = 0;
+    expect(press(0x9d), "");
+    assert(skipped == BAR_STEP_MSEC);
+    press(0x9c);
+    press(0x9c);
+    assert(skipped == -BAR_STEP_MSEC);
+    /* Watch Again at the end of a recording whose list was never wanted. */
+    cl_demoControl.ended = 1;
+    expect(press(' '), "demo_seek 0\n");
+    cl_demoControl.ended = 0;
+
+    /* The line says so after a moment. */
+    jump_running = 1;
+    bar.beforeJump = now_ms - BAR_JUMP_LINE_MSEC + 1;
+    assert(!Bar_Notice(lines, text, sizeof(text)));
+    bar.beforeJump = now_ms - BAR_JUMP_LINE_MSEC;
+    assert(Bar_Notice(lines, text, sizeof(text)) == 1 && !strcmp(lines[0], "Reading the recording ..."));
+}
+
 static void test_free_camera(void)
 {
     begin(1);
@@ -289,6 +323,7 @@ int main(void)
     test_match();
     test_untouched();
     test_controlled();
+    test_before_the_list();
     test_free_camera();
     test_capture();
     test_pointer();

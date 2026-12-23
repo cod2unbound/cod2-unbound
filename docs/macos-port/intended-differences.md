@@ -811,7 +811,7 @@ A page plays recordings with the desktop's player: the bar with marks for rounds
 
 | In the browser | On the desktop |
 | --- | --- |
-| The first jump, and a start at a time, wait while the list of what is in the recording is read 100 ms at a time. The picture stays, and Escape stops the wait | The first jump reads the list in one piece of up to five seconds |
+| The first jump, and a start at a time, wait while the list of what is in the recording is read 100 ms at a time. The picture stays, and Escape stops the wait. Rounds and skips pressed meanwhile are kept, up to 32, and done in order once the list is there. Until then the page says that it is reading the recording | The first jump reads the list in one piece of up to five seconds. The bar's round, skip and Watch Again controls do nothing before the list is there |
 | Escape in the free camera shows the bar, as a right click does, because the browser frees the mouse with that key. The next Escape opens the menu | Escape opens the menu at once |
 | Outside the free camera the mouse is not captured, and its place in the window is the bar's pointer | The game holds the mouse and moves a pointer of its own |
 | A recording started from the page counts as controlled from the first picture. A stray key does not leave it, and its end always offers to watch again or to leave | This begins with the first use of a control |

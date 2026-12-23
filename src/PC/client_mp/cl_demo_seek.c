@@ -685,7 +685,7 @@ int CL_DemoSeek(int time)
     if (!clientConnections[0].demoplaying || clientConnections[0].isTimeDemo)
         return 0;
 #if COD2_HOSTED
-    if (CL_DemoJumpLater(time, 0))
+    if (CL_DemoJumpLater(ASKED_PLACE, time))
         return 1;
 #endif
     facts = CL_DemoFactsToJump();
@@ -760,6 +760,10 @@ int CL_DemoSeekRound(int next)
 
     if (!clientConnections[0].demoplaying || clientConnections[0].isTimeDemo)
         return 0;
+#if COD2_HOSTED
+    if (CL_DemoJumpLater(ASKED_ROUND, next))
+        return 1;
+#endif
     facts = CL_DemoFactsToJump();
     if (!facts)
         return 0;

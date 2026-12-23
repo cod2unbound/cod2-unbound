@@ -59,6 +59,7 @@ void Com_Memset(void *to, const int value, int count) { memset(to, value, count)
 int I_CleanChar(char ch) { return ch; }
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 void I_strncpyz(char *to, const char *from, int size) { strncpy(to, from, size - 1), to[size - 1] = 0; }
+const char *CL_BoxEllipsis(void) { return "..."; }
 int Cmd_Argc(void) { return 1; }
 char *Cmd_Argv(int arg) { (void)arg; return ""; }
 static _Alignas(16) byte large[4][0x40000];
@@ -194,7 +195,24 @@ NOTHING(SND_DeactivateEnvironmentEffects, (int a, int b)) NOTHING(CG_StopAllRumb
 
 enum { FIRST = 800, SECOND = 400, TOTAL = FIRST + SECOND, SNAPSHOT = 50, LENGTH = (TOTAL - 2) * SNAPSHOT };
 
-static void moving(int count)
+/* A restart with the scores, or a round won; `starts` holds where rounds begin. */
+static void round_commands(int i, const int *starts, int rounds)
+{
+    char text[32];
+
+    for (int k = 0; k < rounds; ++k) {
+        if (i != starts[k] && i != starts[k] + 90)
+            continue;
+        if (i == starts[k])
+            command("n");
+        snprintf(text, sizeof(text), "H %d", k + (i != starts[k]));
+        command(text);
+        if (i == starts[k])
+            command("G 0");
+    }
+}
+
+static void moving(int count, const int *starts, int rounds)
 {
     char text[64];
 
@@ -211,9 +229,10 @@ static void moving(int count)
         snprintf(crew[i % 3].name, sizeof(crew[0].name), "Made up %d", i / 7);
         begin_message();
         if (i % 9 == 0) {
-            snprintf(text, sizeof(text), i % 2 ? "H %d" : "d 9 made up text %d", i);
+            snprintf(text, sizeof(text), "d 9 made up text %d", i);
             command(text);
         }
+        round_commands(i, starts, rounds);
         snapshot(SNAPSHOT);
     }
 }
@@ -223,17 +242,18 @@ static int second_message, second_command;
 static void make(void)
 {
     static const int end[2] = { -1, -1 };
+    static const int first[] = { 100, 300, 500 }, second[] = { 101 };
 
     server_time = 500000;
     for (int i = 0; i < 3; ++i)
         crew[i].clientIndex = i, crew[i].team = i ? TEAM_AXIS : TEAM_ALLIES;
     game_state("mp_first", "118");
-    moving(FIRST);
+    moving(FIRST, first, 3);
     server_time = 90;
     second_command = command_number;
     game_state("mp_second", "118");
     second_message = message_number;
-    moving(SECOND);
+    moving(SECOND, second, 1);
     append(&made, end, sizeof(end));
 }
 
@@ -284,7 +304,7 @@ static void play(int messages)
     while (messages--) {
         CL_ReadDemoMessage();
         clientConnections[0].state = CA_ACTIVE;
-        clients[0].serverTime = clients[0].snap.serverTime;
+        clients[0].serverTime = cg->time = clients[0].snap.serverTime;
         clients[0].newSnapshots = 0;
         take();
     }
@@ -395,6 +415,134 @@ static void test_waiting(void)
     assert(!CL_DemoSeek(30000) && !cl_demoControl.seeking && printed == 1);
 }
 
+/* Asks before the list is there, reads on for some frames, and returns where the picture had stayed. */
+static moment_t ask_first(int played)
+{
+    moment_t before;
+
+    begin();
+    play(played);
+    before = moment();
+    clock_step = 15;
+    return before;
+}
+
+static void waits_from(moment_t before)
+{
+    for (int i = 0; i < 2; ++i) {
+        assert(cl_demoControl.seeking && cl_demoControl.active && !CL_DemoFacts() && same(before, moment()));
+        CL_DemoSeekFrame();
+    }
+    assert(cl_demoControl.seeking && !CL_DemoFacts() && same(before, moment()));
+}
+
+/* The recording has rounds at 5, 15, 25 and 45 seconds, the last in the second map. */
+static int round_time(int number)
+{
+    static const int times[] = { 5000, 15000, 25000, 45000 };
+    return times[number - 1];
+}
+
+static void test_rounds(void)
+{
+    moment_t before;
+
+    /* The first thing pressed. */
+    before = ask_first(220); /* the picture of 10950, in the round of 5000 */
+    assert(CL_DemoSeekRound(1) && !strcmp(CL_DemoWaitingLine(), "Reading the recording ..."));
+    waits_from(before);
+    frames();
+    check_place(round_time(2));
+    assert(!CL_DemoWaitingLine() && !printed);
+    before = ask_first(220);
+    assert(CL_DemoSeekRound(0));
+    waits_from(before);
+    frames();
+    check_place(round_time(1));
+
+    /* Pressed twice while the list is read: two rounds on, or back. */
+    before = ask_first(220);
+    assert(CL_DemoSeekRound(1));
+    CL_DemoSeekFrame();
+    assert(CL_DemoSeekRound(1));
+    waits_from(before);
+    frames();
+    check_place(round_time(3));
+    before = ask_first(620); /* the picture of 30950 */
+    assert(CL_DemoSeekRound(0) && CL_DemoSeekRound(0));
+    waits_from(before);
+    frames();
+    check_place(round_time(2));
+    /* The second press may come in the frame the list is finished. */
+    ask_first(220);
+    assert(CL_DemoSeekRound(1));
+    clock_step = 0;
+    CL_DemoFactsFrame();
+    assert(CL_DemoFacts() && CL_DemoSeekRound(1));
+    clock_step = 15;
+    frames();
+    check_place(round_time(3));
+
+    /* Escape: the picture stays, and what was asked is forgotten. */
+    before = ask_first(220);
+    assert(CL_DemoSeekRound(1) && CL_DemoSeekRound(1));
+    CL_DemoSeekFrame();
+    assert(CL_DemoSeekCancel() && !cl_demoControl.seeking && !CL_DemoWaitingLine() && same(before, moment()));
+    assert(CL_DemoSeekRound(1));
+    waits_from(before);
+    frames();
+    check_place(round_time(2));
+
+    /* Skips add up, also after a round; a place drops what came before it. */
+    before = ask_first(220);
+    assert(CL_DemoSkipLater(5000) && CL_DemoSkipLater(5000) && CL_DemoWaitingLine());
+    waits_from(before);
+    frames();
+    check_place(20950);
+    ask_first(220);
+    assert(CL_DemoSeekRound(1) && CL_DemoSkipLater(-5000));
+    frames();
+    check_place(round_time(2) - 5000);
+    ask_first(220);
+    assert(CL_DemoSeekRound(1) && CL_DemoSeek(20000) && !CL_DemoWaitingLine());
+    frames();
+    check_place(20000);
+    ask_first(20);
+    assert(CL_DemoSkipLater(-5000));
+    frames();
+    check_place(0);
+
+    /* No round follows: nothing moves, and playback goes on. */
+    ask_first(20);
+    assert(CL_DemoSkipLater(1000));
+    for (int i = 0; i < 100; ++i) /* more than are kept */
+        assert(CL_DemoSeekRound(1));
+    clock_step = 1; /* each look at this clock costs a step, and so many presses look often */
+    frames();
+    check_place(round_time(4));
+    before = moment();
+    assert(!CL_DemoSeekRound(1) && !cl_demoControl.seeking && same(before, moment()));
+
+    /* Only so many presses are kept, and a place still counts after them. */
+    for (int place = 0; place < 2; ++place) {
+        ask_first(20);
+        for (int i = 0; i < MOST_ASKED + 8; ++i)
+            assert(CL_DemoSkipLater(100));
+        assert(!place || CL_DemoSeek(20000));
+        clock_step = 1;
+        frames();
+        check_place(place ? 20000 : 950 + MOST_ASKED * 100);
+    }
+
+    /* The list is there: the bar does it itself, at once. */
+    assert(!CL_DemoSkipLater(5000) && !cl_demoControl.seeking);
+
+    /* No list to be had. */
+    ask_first(20);
+    no_list = 1;
+    assert(!CL_DemoSeekRound(1) && !cl_demoControl.seeking && printed == 1);
+}
+
 static void test_start(void)
 {
     static const char *const others[] = { "", "-5", "+5", " 5", "12x", "1.5", "abc" };
@@ -442,6 +590,7 @@ int main(void)
     play_straight();
     test_state();
     test_waiting();
+    test_rounds();
     test_start();
     CL_DemoSeekReset();
     assert(!lists_open);

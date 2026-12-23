@@ -238,6 +238,10 @@ static void Bar_Go(int64_t time)
 {
     const int length = CL_DemoLength();
 
+#if COD2_HOSTED
+    if (!Bar_Facts() && !time)
+        Bar_Command("demo_seek 0\n"); /* waits for the list, as every jump there */
+#endif
     if (!Bar_Facts() || !length)
         return;
     Bar_Command("demo_seek %d\n", time < 0 ? 0 : time > length ? length
@@ -255,6 +259,10 @@ static void Bar_Skip(int msec)
 {
     demoSeekState_t jump;
 
+#if COD2_HOSTED
+    if (CL_DemoSkipLater(msec))
+        return;
+#endif
     /* Two presses are ten seconds, also when the first jump is not there yet. */
     CL_DemoSeekState(&jump);
     Bar_Go((int64_t)(jump.running ? jump.to : Bar_Position()) + msec);
@@ -317,7 +325,7 @@ static void Bar_Press(barControl_t control, int byKey)
         break;
     case BAR_ROUND_PREVIOUS:
     case BAR_ROUND_NEXT:
-        if (Bar_Facts() && Bar_HasRounds())
+        if ((COD2_HOSTED || Bar_Facts()) && Bar_HasRounds())
             Bar_Command("demo_round %s\n", control == BAR_ROUND_NEXT ? "next" : "previous");
         break;
     case BAR_BACK:
@@ -1150,6 +1158,10 @@ static int Bar_Notice(const char **lines, char *buffer, int size)
     demoSeekState_t jump;
 
     CL_DemoSeekState(&jump);
+#if COD2_HOSTED
+    if (jump.running && now - bar.beforeJump >= BAR_JUMP_LINE_MSEC && (lines[0] = CL_DemoWaitingLine()))
+        return 1;
+#endif
     if (jump.running && now - bar.beforeJump >= BAR_JUMP_LINE_MSEC) {
         const demoFacts_t *facts = Bar_Facts();
         const int round = facts ? DemoBar_RoundAt(facts, jump.to) : -1;
