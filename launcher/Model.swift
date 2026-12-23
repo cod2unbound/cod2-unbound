@@ -856,7 +856,8 @@ struct MediaEntry: Identifiable {
         }
         attachedGames = Dictionary(uniqueKeysWithValues: apps.map { ($0.processIdentifier, $0) })
         var pids = Set(attachedGames.keys)
-        if let engine, engine.isRunning { pids.insert(engine.processIdentifier) }
+        // Asked once, above: a game that ends in between is the next look's, with its exit code.
+        if let engine { pids.insert(engine.processIdentifier) }
         let wasRunning = gameRunning, isRunning = !pids.isEmpty
         if isRunning != wasRunning {
             if isRunning { gameStartedAt = Date() }
