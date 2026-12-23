@@ -1,9 +1,9 @@
 import { cn } from "cn"
-import { CopyIcon, HouseIcon, RadioIcon, RefreshCwIcon, SettingsIcon } from "lucide-react"
+import { CopyIcon, FilmIcon, HouseIcon, RadioIcon, RefreshCwIcon, SettingsIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
-/* The bar on every page: the logo at the left, one centred switch with Home, Servers, Configs and Settings, and at the right
+/* The bar on every page: the logo at the left, one centred switch with Home, Servers, Library, Configs and Settings, and at the right
    only the line about a newer version. Settings opens over the page and is marked while it is open. */
 export function TopBar({
   current,
@@ -11,7 +11,7 @@ export function TopBar({
   onSettings,
   onReload,
 }: {
-  current: "home" | "servers" | "configs" | "settings"
+  current: "home" | "servers" | "library" | "configs" | "settings"
   newer: boolean
   onSettings: () => void
   onReload: () => void
@@ -36,6 +36,10 @@ export function TopBar({
         <a href="#servers" className={item} aria-current={current === "servers" ? "page" : undefined}>
           <RadioIcon aria-hidden />
           Servers
+        </a>
+        <a href="#library" className={item} aria-current={current === "library" ? "page" : undefined}>
+          <FilmIcon aria-hidden />
+          Library
         </a>
         <a href="#configs" className={item} aria-current={current === "configs" ? "page" : undefined}>
           <CopyIcon aria-hidden />

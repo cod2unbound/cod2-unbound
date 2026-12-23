@@ -4,6 +4,7 @@ import type { Launcher } from "@/app-state"
 import { ConfigsDoor } from "@/components/configs-door"
 import { ConfirmProvider } from "@/components/confirm"
 import { Home, type RecentRow } from "@/components/home"
+import { LibraryDoor } from "@/components/library-door"
 import { PhoneNotice } from "@/components/phone"
 import { Servers } from "@/components/servers"
 import { SettingsDialog } from "@/components/settings"
@@ -56,7 +57,7 @@ function Contours() {
   )
 }
 
-/* The page as a whole: Home, Servers or Configs under the top bar, Settings over them, setup over everything on a first
+/* The page as a whole: Home, Servers, Library or Configs under the top bar, Settings over them, setup over everything on a first
    visit, and the starting card after Launch. */
 export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: boolean) => void } }) {
   const light = useLight()
@@ -102,7 +103,8 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   }
   const onServers = !!servers.page && !start
   const onConfigs = page.page === "configs" && !start
-  const current = page.settingsOpen ? "settings" : onServers ? "servers" : onConfigs ? "configs" : "home"
+  const onLibrary = page.page === "library" && !start
+  const current = page.settingsOpen ? "settings" : onServers ? "servers" : onLibrary ? "library" : onConfigs ? "configs" : "home"
   const top = (
     <TopBar
       current={current}
@@ -125,6 +127,11 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
           <div className="min-h-0 flex-1">
             <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} />
           </div>
+        </div>
+      ) : onLibrary ? (
+        <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
+          {top}
+          <LibraryDoor launcher={launcher} />
         </div>
       ) : onConfigs ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>

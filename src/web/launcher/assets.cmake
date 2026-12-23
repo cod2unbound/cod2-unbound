@@ -8,7 +8,7 @@ set(WEB_STORAGE "cache")
 if(COD2_WEB_WORKERFS)
   set(WEB_STORAGE "direct")
 endif()
-foreach(asset home.js home-configs.js home.css)
+foreach(asset home.js home-configs.js home-configs-files.js home-library.js home-recording-worker.js home.css)
   configure_file("src/web/launcher/dist/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
 configure_file(src/web/launcher_servers.js "${CMAKE_BINARY_DIR}/launcher_servers.js" COPYONLY)
@@ -26,7 +26,8 @@ endforeach()
 
 # Identify the common launcher independently of the two game binaries.
 file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/dist/index.html" launcher_hashes)
-foreach(asset home.js home-configs.js home.css ConfigCatalog.json ConfigRulesets.json
+foreach(asset home.js home-configs.js home-configs-files.js home-library.js home-recording-worker.js home.css
+              ConfigCatalog.json ConfigRulesets.json
               launcher_servers.js game_launch.js game_config.js game_transport.js
               hosted_assets.js cod2_fs.js player_key.js)
   file(SHA256 "${CMAKE_BINARY_DIR}/${asset}" asset_hash)
