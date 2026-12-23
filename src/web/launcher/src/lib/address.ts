@@ -66,6 +66,15 @@ export function parseServer(input: string): ServerInput | null {
   return address === null ? null : {address, password: '', link: !!scheme};
 }
 
+/** The longest password the game page passes on. */
+export const passwordLength = 127;
+
+/** The game refuses these characters in a password. */
+export function passwordProblem(password: string) {
+  return /[^ -~]|[";\\]/.test(password)
+    ? 'Passwords can’t contain quotation marks, semicolons, backslashes or letters outside plain English.' : null;
+}
+
 /** The link CoD2x on Windows and the desktop launchers open. It never holds a password. */
 export function joinLink(address: string) {
   const canonical = canonicalAddress(address);

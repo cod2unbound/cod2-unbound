@@ -284,7 +284,8 @@ test('Connect to Address shares an in-progress relay choice and asks only its ow
   };
   const settle = () => new Promise(resolve => setImmediate(resolve));
   const started = [];
-  view.launchGame = address => started.push(address);
+  view.launchGame = (address, _options, _folder, _relay, password) => started.push([address, password]);
+  view.env.ServerPasswords = class { async hand(password) { return 'entry for ' + password; } };
   try {
     const refresh = view.refresh();
     view.openConnect();
@@ -312,9 +313,11 @@ test('Connect to Address shares an in-progress relay choice and asks only its ow
     assert.deepEqual({...view.connectLine()}, {tone: 'ok', help: 'play.example.com is 198.51.100.7:28961.',
       text: 'Farmhouse answered · Beltot · 3 of 12 players · 0 ms · needs a password'});
     assert.equal(servers.servers.has('198.51.100.7:28961'), false);
+    view.setPassword('barn');
     view.joinTarget();
+    await settle();
     assert.equal(servers.servers.get('198.51.100.7:28961').name, 'Farmhouse');
-    assert.deepEqual(started, ['198.51.100.7:28961']);
+    assert.deepEqual(started, [['198.51.100.7:28961', 'entry for barn']]);
   } finally { view.stop(); }
 });
 

@@ -689,6 +689,11 @@
           finally { transport.close(); }
         }
         // export-end
+        if (gameLaunch?.password) {
+          const password = await new ServerPasswords().take(gameLaunch.password).catch(() => '');
+          if (!password || !Module.ccall('cod2_set_server_password', 'number', ['string'], [password]))
+            throw Error('The server password could not be read. Join again from the launcher.');
+        }
         watchDisplayRate();
         gameLaunch?.commit();
         Module.callMain(GAME_ARGS);

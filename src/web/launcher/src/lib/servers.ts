@@ -1,7 +1,7 @@
 /* The server list behind the Servers page and the join links: which list is shown, refresh and its relay, filters,
  * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
-import {canonicalAddress, defaultPort, parseServer} from './address.ts';
+import {canonicalAddress, defaultPort, parseServer, passwordProblem} from './address.ts';
 import {pageEnv} from './env.ts';
 import {editionName, hasRoom, mapName, mapPlace, modeName, requirements, version} from './names.ts';
 import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
@@ -19,7 +19,7 @@ interface BrowserOptions {
   preferences(): LaunchPreferences;
   autoRefresh(): boolean;
   setupOpen(): boolean;
-  launch(address: Address, options: LaunchPreferences, folder: string, relay: string | null): void;
+  launch(address: Address, options: LaunchPreferences, folder: string, relay: string | null, password?: string): void;
 }
 
 // The classic directory script owns discovery and the lifetime of each reply.
@@ -70,6 +70,7 @@ export class ServerBrowser {
   choosing: Promise<string | null> | null = null;
   typing: ReturnType<typeof setTimeout> | null = null;
   connectId = 0;
+  joinId = 0;
   listedRelay: string | null = null;
   selectedByPlayer = false;
   activeInvite: Invite | null = null;
@@ -112,28 +113,78 @@ export class ServerBrowser {
   }
   folder(extended: boolean) { return extended ? 'cod2x' : 'stock'; }
 
-  /* Launch opens the game's menu; Join a listed server. Either way the game page takes the tab. */
-  start(address: Address, options = this.preferences(), confirmed = false) {
+  /* Launch opens the game's menu; Join a server that answered. Either way the game page takes the tab.
+     A locked server's password is asked first, as on the desktop, then the version when it needs another one. */
+  start(address: Address, options = this.preferences(), confirmed = false, password = '') {
     const server = address ? this.list.servers.get(address) : undefined;
     if (address && !server) return this.notify('Refresh the server list before joining.');
     if (server?.pending) return this.notify('Waiting for a fresh reply from this server.');
+    ++this.joinId;
+    if (address && server?.locked && !password) {
+      this.askPassword(address, server.name.replace(/\^\d/g, ''), options, this.joinId);
+      return;
+    }
     // CoD2x also speaks Original. Only an Original player can need a different client for this join.
     const needsSwitch = this.paired && !options.preferExtended && server?.extended === true;
     if (address && needsSwitch && !confirmed) {
-      this.state.switchJoin = {address, options};
+      this.state.switchJoin = {address, options, password};
       return this.emit();
     }
     const folder = this.paired ? this.folder(options.preferExtended || needsSwitch) : '';
     if (server) this.rememberJoin(server);
-    try { this.launchGame(address, options, folder, this.listedRelay); }
+    if (password) this.launchLocked(address, options, folder, password, this.joinId);
+    else this.launch(address, options, folder);
+  }
+  private launch(address: Address, options: LaunchPreferences, folder: string, password?: string) {
+    try { this.launchGame(address, options, folder, this.listedRelay, password); }
     catch (error) { this.notify(error instanceof Error ? error.message : 'Could not launch the game.'); }
+  }
+  /* The password goes to the game page through the encrypted store. The launch request only names it. */
+  private async launchLocked(address: Address, options: LaunchPreferences, folder: string, password: string, id: number) {
+    let handed: string;
+    try { handed = await new this.env.ServerPasswords().hand(password); }
+    catch { return this.notify('Allow site storage in this browser to join with a password.'); }
+    if (id === this.joinId) this.launch(address, options, folder, handed);
+  }
+  private async askPassword(address: string, name: string, options: LaunchPreferences, id: number) {
+    const fromLink = !!this.activeInvite;
+    const saved = await new this.env.ServerPasswords().load(address).catch(() => '');
+    if (id !== this.joinId) return;
+    this.state.password = {address, name, options, saved, fromLink};
+    this.emit();
+  }
+  /* The password sheet's Join. It keeps, or forgets, the password for this server first. */
+  async answerPassword(password: string, remember: boolean) {
+    const request = this.state.password;
+    if (!request || !password || passwordProblem(password)) return;
+    this.state.password = null;
+    this.emit();
+    const id = this.joinId;
+    const passwords = new this.env.ServerPasswords();
+    try {
+      if (remember) await passwords.save(request.address, password);
+      else if (request.saved) await passwords.forget(request.address);
+    } catch { this.notify('The password couldn’t be saved in this browser, so it is used for this game only.'); }
+    if (id === this.joinId) this.start(request.address, request.options, false, password);
+  }
+  cancelPassword() {
+    const request = this.state.password;
+    if (!request) return;
+    this.dropJoin();
+    if (request.fromLink && this.activeInvite) this.cancelLink();
+    else this.emit();
+  }
+  /* No question and no store that answers late may start a game after the player went elsewhere. */
+  private dropJoin() {
+    ++this.joinId;
+    this.state.switchJoin = this.state.password = null;
   }
   answerSwitch(accepted: boolean) {
     const request = this.state.switchJoin;
     if (!request) return;
     this.state.switchJoin = null;
     this.emit();
-    if (accepted) this.start(request.address, request.options, true);
+    if (accepted) this.start(request.address, request.options, true, request.password);
   }
   join() { if (this.selected) this.start(this.selected); }
   notify(message: string) {
@@ -387,7 +438,7 @@ export class ServerBrowser {
   }
 
   stop(keepRows = false) {
-    this.state.switchJoin = null;
+    this.dropJoin();
     ++this.refreshId;
     this.activeInvite = null;
     this.waitingForSetup = null;
@@ -412,7 +463,7 @@ export class ServerBrowser {
 
   /* Follow the address bar: #home, #servers, #favorites, #recent and #join links. */
   navigate(find = false) {
-    this.state.switchJoin = null;
+    this.dropJoin();
     const {env} = this;
     // A link checks only its own server. Changing lists cancels that join
     // and follows the normal refresh preference for the new list.
@@ -554,12 +605,18 @@ export class ServerBrowser {
   closeConnect() {
     if (!this.state.connect.open) return;
     this.stopTyping();
-    this.state.connect = {...this.state.connect, open: false};
+    this.state.connect = {...this.state.connect, open: false, password: ''};
     this.emit();
   }
   setTarget(value: string) {
-    this.state.connect = {...this.state.connect, target: value};
+    const {connect} = this.state;
+    // A desktop link can carry the password. It fills an empty field and stays out of the address.
+    this.state.connect = {...connect, target: value, password: connect.password || parseServer(value)?.password || ''};
     this.checkTarget();
+  }
+  setPassword(value: string) {
+    this.state.connect = {...this.state.connect, password: value};
+    this.emit();
   }
   private stopTyping() {
     ++this.connectId;
@@ -611,11 +668,11 @@ export class ServerBrowser {
   }
   /* Join in the sheet: the game opens and joins the server that answered. */
   joinTarget() {
-    const {check, server} = this.state.connect;
-    if (check !== 'ready' || !server) return;
+    const {check, server, password} = this.state.connect;
+    if (check !== 'ready' || !server || passwordProblem(password)) return;
     this.closeConnect();
     this.list.keep(server);
-    this.start(server.address);
+    this.start(server.address, this.preferences(), false, password);
   }
 
   pagehide() {

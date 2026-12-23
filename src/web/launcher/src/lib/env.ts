@@ -13,7 +13,7 @@ declare global {
   const GameLaunch: {
     scope: string;
     settings(options?: unknown): LaunchPreferences;
-    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null): void;
+    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string): void;
     cancelStart(gameURL: string): string;
     readList(name: 'favorites' | 'recent'): string[];
     invitation(hash: string): ServerState['invite'];
@@ -49,6 +49,13 @@ declare global {
     save(value: string): Promise<void>;
     forget(): Promise<void>;
   }
+  class ServerPasswords {
+    load(address: string): Promise<string>;
+    save(address: string, password: string): Promise<void>;
+    forget(address: string): Promise<void>;
+    /** Keep a password for one start of the game. The launch request carries only the name this returns. */
+    hand(password: string): Promise<string>;
+  }
   const CoD2GameTransport: new () => object;
   const LauncherServers: new (
     transport: InstanceType<typeof CoD2GameTransport>, extended: boolean, changed: (message?: string) => void,
@@ -65,6 +72,7 @@ export const pageEnv = {
   get LauncherServers() { return LauncherServers; },
   get CoD2GameTransport() { return CoD2GameTransport; },
   get PlayerKeyStore() { return typeof PlayerKeyStore === 'undefined' ? undefined : PlayerKeyStore; },
+  get ServerPasswords() { return ServerPasswords; },
   get location() { return globalThis.location; },
   get history() { return globalThis.history; },
   get document() { return globalThis.document; },

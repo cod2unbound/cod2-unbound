@@ -19,6 +19,7 @@
 #include <emscripten/proxying.h>
 #endif
 #include "web/frame_clock.h"
+#include "web/server_password.h"
 
 extern const char *CL_GetConfigString(int index);
 extern char *Info_ValueForKey(const char *s, const char *key);
@@ -27,10 +28,16 @@ extern void Com_Quit_f(void);
 extern int Web_TakeHandledConnectionEvent(void);
 extern const char *NET_AdrToString(netadr_t a);
 extern void Sys_Error(const char *error, ...);
+extern void Dvar_SetStringByName(const char *name, const char *value);
 
 void Web_PlayerKeyMenu(int open)
 {
     MAIN_THREAD_EM_ASM({ Module['playerKeyMenu'](!!$0); }, open);
+}
+
+EMSCRIPTEN_KEEPALIVE int cod2_set_server_password(const char *password)
+{
+    return Web_KeepServerPassword(password);
 }
 
 static atomic_int webFramesRunning;
@@ -602,6 +609,8 @@ EMSCRIPTEN_KEEPALIVE void Sys_WebGraphicsLost(void)
 
 void Host_RunMainLoop(void)
 {
+    /* Startup has queued the connection. Its request goes out from a frame. */
+    Web_ApplyServerPassword(Dvar_SetStringByName);
     /* The threaded build transfers the canvas. Listen on the actual WebGL
      * surface and leave the separate GPU detection probe alone. */
     EM_ASM({

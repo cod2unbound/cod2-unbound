@@ -78,7 +78,16 @@ export interface ServerState {
   sort: { key: "ping" | "players" | "name"; reverse: boolean }
   invite: { address: string; name: string } | null
   waiting: string | null
-  switchJoin: { address: string; options: LaunchPreferences } | null
+  switchJoin: { address: string; options: LaunchPreferences; password: string } | null
+  /** The locked server whose password is being asked for. */
+  password: {
+    address: string
+    name: string
+    options: LaunchPreferences
+    /** The one kept in this browser, or empty. */
+    saved: string
+    fromLink: boolean
+  } | null
   connect: {
     open: boolean
     target: string
@@ -87,6 +96,7 @@ export interface ServerState {
     /** The address or name being asked, with its port. */
     asked: string
     server: ServerReply | null
+    password: string
   }
 }
 
@@ -124,6 +134,7 @@ export function initialServerState(): ServerState {
     invite: null,
     waiting: null,
     switchJoin: null,
-    connect: { open: false, target: "", check: "", asked: "", server: null },
+    password: null,
+    connect: { open: false, target: "", check: "", asked: "", server: null, password: "" },
   }
 }
