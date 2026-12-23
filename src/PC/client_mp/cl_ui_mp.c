@@ -224,7 +224,7 @@ int LAN_GetServerPing(int source, int n)
     return server->ping;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int LAN_GetServerPunkBuster(int source, int n)
 {
     serverInfo_t *server;
