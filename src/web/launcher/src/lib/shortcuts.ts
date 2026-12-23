@@ -37,7 +37,7 @@ export function actionFor(event: PressedKey, mac: boolean): Action | null {
 }
 
 const typed = "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox]"
-const covering = "[role=dialog], [role=alertdialog], [role=menu]"
+const covering = ":is([role=dialog], [role=alertdialog], [role=menu]):not([data-closed])"
 
 /** Whether the key belongs to something else: a field, or a sheet or menu that is open. */
 export const keyIsTaken = (target: EventTarget | null, page: Document): boolean =>

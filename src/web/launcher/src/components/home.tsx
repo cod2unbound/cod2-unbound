@@ -1,75 +1,69 @@
+import { Menu } from "@base-ui/react/menu"
 import { cn } from "cn"
-import { ChevronDownIcon, FileTextIcon, MonitorIcon, PlayIcon, RadioIcon, TriangleAlertIcon, XIcon } from "lucide-react"
+import {
+  ChevronDownIcon, ChevronRightIcon, EllipsisIcon, MonitorIcon, NewspaperIcon, PlayIcon, RadioIcon, TriangleAlertIcon, XIcon,
+} from "lucide-react"
+import { useState } from "react"
 import type * as React from "react"
 
-import { GameName, HeroScene, Scene } from "@/components/parts"
+import type { Launcher } from "@/app-state"
+import { Choice } from "@/components/choice"
+import { useConfirm } from "@/components/confirm"
+import { newsAction } from "@/components/help"
+import { HeroScene, Scene, Status } from "@/components/parts"
+import { PlayerCard } from "@/components/player-card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { colourRuns, scene } from "@/lib/names"
-import { news } from "@/news"
-
-export type RecentRow = { address: string; name?: string; meta?: string; map?: string; when?: string }
+import { joinLink } from "@/core/server-address"
+import { loadoutHash } from "@/lib/configs-route"
+import { copyText } from "@/lib/copy.ts"
+import { savedServers, type SavedServer } from "@/lib/home-servers.ts"
+import { canDraw, sizeWords } from "@/lib/loadouts.ts"
+import { plainName, scene } from "@/lib/names"
+import { features } from "@/lib/features.ts"
+import { hasPage } from "@/lib/pages.ts"
+import { isMac, launchKeys } from "@/lib/shortcuts.ts"
+import { useStore } from "@/lib/use-store"
 
 const chip =
   "glass flex h-10 shrink-0 items-center gap-2.5 rounded-capsule px-4 text-control font-medium whitespace-nowrap text-chip-text no-underline outline-none hover:bg-button-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring/75 cursor-pointer"
+const card = "flex min-w-0 flex-col rounded-panel border bg-card p-5"
+const cardHead = "flex items-baseline justify-between gap-3"
 
 /* Where the tab rests whenever no game runs: the hero with Launch and Find a Server, the chips that say what Launch
-   will use, Jump back in and What's New. */
+   will use, Jump back in, the last match and What's New. In a narrow window the news are a chip instead of a card. */
 export function Home({
+  launcher,
   light,
-  name,
-  paired,
-  edition,
-  preferExtended,
-  display,
-  configName,
-  recent,
   onLaunch,
-  onJoin,
-  onEdition,
-  onSettings,
-  onConfig,
   stopped,
   onDismissStopped,
-  versionMenu,
-  onVersionMenu,
   inert,
   children,
 }: {
+  launcher: Launcher
   light: boolean
-  name: string
-  paired: boolean
-  edition: string
-  preferExtended: boolean
-  display: string
-  configName: string
-  recent: RecentRow[]
   onLaunch: () => void
-  onJoin: (address: string) => void
-  onEdition: (extended: boolean) => void
-  onSettings: () => void
-  onConfig: () => void
-  stopped?: boolean
-  onDismissStopped?: () => void
-  versionMenu?: boolean
-  onVersionMenu?: (open: boolean) => void
-  inert?: boolean
-  children?: React.ReactNode
+  stopped: boolean
+  onDismissStopped: () => void
+  inert: boolean
+  children: React.ReactNode
 }) {
-  const first = recent.length === 0
-  const hero = first
-    ? { eyebrow: "Ready to play", sub: "You’re set up. Launch opens the game’s own menu, exactly as on a PC. Or pick a server here first." }
-    : { eyebrow: "Welcome back", sub: "Launch opens the game’s own menu, exactly as on a PC: join, host or change your options." }
-  const versionName = paired ? (preferExtended ? "CoD2x 1.4.6.8" : "Original 1.3") : edition === "CoD2x" ? "CoD2x 1.4.6.8" : "Original 1.3"
-  const displayName = display === "fullscreen" ? "Full Screen" : display === "window" ? "In This Tab" : "Game’s Display"
+  const { running } = useStore(launcher.gameTab)
+  // The list, the favorites and the recent servers are all the server browser's.
+  useStore(launcher.servers)
+  const { match, emptied } = useStore(launcher.page)
+  const { status } = useStore(launcher.crashes)
+  const showMatch = features.matchSummaries || match !== null
+  const first = launcher.servers.recent.length === 0
+  const sub = running
+    ? "The game is running in another tab of this browser. Go back to that tab, or quit the game there to launch it here."
+    : first
+      ? `${emptied ? "Setup asks for your game folder first. " : "You’re set up. "}Launch opens the game’s own menu, exactly as on a PC. Or pick a server here first.`
+      : "Launch opens the game’s own menu, exactly as on a PC: join, host or change your options."
   return (
     <div className="relative flex min-h-home flex-col" inert={inert}>
       <div className="pointer-events-none absolute inset-x-0 inset-bs-0 h-160 overflow-hidden bg-background" aria-hidden>
@@ -78,18 +72,13 @@ export function Home({
         <div className="absolute inset-0 bg-linear-to-b from-transparent from-60% to-background" />
       </div>
       {children}
-      <main className="relative flex flex-1 flex-col px-18 pbe-8">
-        <section aria-labelledby="hero-title" className="flex min-h-113 w-205 max-w-full flex-col gap-4.5 pbs-16.5 pbe-8">
-          <span className="eyebrow text-intro tracking-kicker">{hero.eyebrow}</span>
-          <h1
-            id="hero-title"
-            className="stencil m-0 text-7xl leading-hero text-on-art md:text-8xl lg:text-hero dark:title-glow"
-          >
-            CoD2 Unbound
-          </h1>
-          <p className="m-0 max-w-135 text-base leading-copy text-on-art">{hero.sub}</p>
+      <main className="relative flex flex-1 flex-col px-8 pbe-5 xl:px-18 xl:pbe-6">
+        <section aria-labelledby="hero-title" className="flex min-h-67 w-205 max-w-full flex-col gap-3 pbs-1 pbe-4 xl:min-h-108.5 xl:gap-4.5 xl:pbs-12.5">
+          <span className="eyebrow text-intro tracking-kicker">{emptied ? "Not set up" : first ? "Ready to play" : "Welcome back"}</span>
+          <h1 id="hero-title" className="stencil m-0 text-hero-small leading-hero text-on-art xl:text-hero dark:title-glow">CoD2 Unbound</h1>
+          <p className="m-0 max-w-135 text-base leading-copy text-on-art">{sub}</p>
           <div className="flex flex-wrap items-center gap-3.5 pbs-3.5">
-            <Button variant="prominent" size="lg" onClick={onLaunch}>
+            <Button variant="prominent" size="lg" disabled={running} onClick={onLaunch}>
               <PlayIcon aria-hidden fill="currentColor" />
               Launch
             </Button>
@@ -97,103 +86,22 @@ export function Home({
               <RadioIcon aria-hidden className="size-4.5" />
               Find a Server
             </a>
+            <span className="ps-1.5 text-xs text-hint">{running ? "The game is running in another tab." : launchKeys(isMac(navigator.platform))}</span>
           </div>
         </section>
-
-        <div className="relative flex min-h-10 flex-wrap items-center gap-2.5">
-          <button type="button" className={cn(chip, "ps-2.5")} onClick={onSettings} aria-label={`You play as ${name ? stripColours(name) : "your game profile’s name"}. Change your name in Settings`}>
-            <ProfileMark />
-            <GameName runs={colourRuns(name || "Game profile")} className="font-semibold" />
-          </button>
-          {paired ? (
-            <DropdownMenu open={versionMenu} onOpenChange={open => onVersionMenu?.(open)}>
-              <DropdownMenuTrigger
-                className={chip}
-                aria-label={`Game version, ${versionName}. Choose the version the game’s menu opens in`}
-              >
-                {versionName}
-                <ChevronDownIcon aria-hidden className="size-3.25 text-muted-foreground" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="min-w-75" sideOffset={6}>
-                <DropdownMenuRadioGroup value={preferExtended ? "cod2x" : "stock"} onValueChange={value => onEdition(value === "cod2x")}>
-                  <DropdownMenuLabel>The game’s menu opens in</DropdownMenuLabel>
-                  <DropdownMenuRadioItem closeOnClick value="cod2x" className="group/item">
-                    CoD2x 1.4.6.8<DropdownMenuShortcut>Community patch</DropdownMenuShortcut>
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem closeOnClick value="stock" className="group/item">
-                    Original 1.3<DropdownMenuShortcut>Final official patch</DropdownMenuShortcut>
-                  </DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <span className={cn(chip, "cursor-default hover:bg-glass")}>{versionName}</span>
-          )}
-          <button type="button" className={chip} onClick={onSettings} aria-label={`The game opens ${displayName.toLowerCase()}. Change it in Settings`}>
-            <MonitorIcon aria-hidden className="size-4 text-chip-icon" />
-            {displayName}
-          </button>
-          <button type="button" className={chip} onClick={onConfig} aria-label={configName ? `Your config, ${configName}. Load another in Settings` : "Load a config in Settings"}>
-            <FileTextIcon aria-hidden className="size-4 text-chip-icon" />
-            {configName || "Load Config"}
-          </button>
-        </div>
-
-        <div className="mbs-9 grid min-h-64 flex-1 grid-cols-home gap-4.5">
-          <section aria-labelledby="recent-title" className="flex flex-col gap-2 rounded-panel border bg-card p-5">
-            <div className="flex items-baseline justify-between">
-              <h2 id="recent-title" className="t-panel m-0">Jump back in</h2>
-              <a href="#recent" className="text-control">All Recent</a>
-            </div>
-            {first ? (
-              <div className="flex flex-col items-center gap-2 px-2.5 py-8.5 text-center">
-                <span className="font-stencil text-xl font-extrabold tracking-empty text-chip-icon uppercase">Nothing played yet</span>
-                <p className="m-0 text-control text-muted-foreground">Servers you join appear here, ready to rejoin.</p>
-                <a href="#servers" className={buttonVariants()}>Find a Server</a>
-              </div>
-            ) : (
-              recent.slice(0, 3).map(row => (
-                <div key={row.address} className="-mx-2 flex items-center gap-3 rounded-crate py-1.75 pe-2 ps-1.75 hover:bg-hover">
-                  <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-action">
-                    <Scene kind={scene(row.map || "")} />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.75">
-                    <span className="truncate text-sm font-semibold">
-                      {row.name ? stripColours(row.name) : <span className="font-mono">{row.address}</span>}
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground">{row.meta || row.address}</span>
-                  </span>
-                  {row.when && <span className="t-help font-mono whitespace-nowrap uppercase">{row.when}</span>}
-                  <Button aria-label={`Join ${row.name ? stripColours(row.name) : row.address}`} onClick={() => onJoin(row.address)}>
-                    <PlayIcon aria-hidden fill="currentColor" className="size-2.75" />
-                    Join
-                  </Button>
-                </div>
-              ))
-            )}
-          </section>
-
-          <section aria-labelledby="news-title" className="flex flex-col gap-3.5 rounded-panel border bg-card p-5">
-            <div className="flex items-baseline justify-between">
-              <h2 id="news-title" className="t-panel m-0">What’s New</h2>
-              <a href="https://cod2unbound.com/whats-new" target="_blank" rel="noopener noreferrer" className="text-control">See All</a>
-            </div>
-            {news.map(item => (
-              <div key={item.title} className="flex flex-col gap-1">
-                <span className="font-mono text-xs text-address uppercase">{item.stamp}</span>
-                <span className="text-sm font-semibold">{item.title}</span>
-                <span className="text-control leading-help text-body">{item.body}</span>
-              </div>
-            ))}
-          </section>
+        <Chips launcher={launcher} />
+        <div className={cn("mbs-4 grid min-h-64 flex-1 gap-4.5 xl:mbs-6", showMatch ? "grid-cols-home xl:grid-cols-home-wide" : "grid-cols-1 xl:grid-cols-home")}>
+          <JumpBackIn launcher={launcher} blocked={running} />
+          {showMatch && <LastMatchCard launcher={launcher} />}
+          <NewsCard launcher={launcher} />
         </div>
       </main>
-
-      {stopped && (
+      {stopped && !emptied && (
         <div role="status" className="glass fixed inset-be-6 inset-s-1/2 z-30 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pe-3 ps-4.5 text-control">
           <TriangleAlertIcon aria-hidden className="size-4 text-brand" />
-          <span>The game stopped unexpectedly. Your config and key are safe.</span>
-          <Button onClick={onLaunch}>Launch Again</Button>
+          <span>The game closed unexpectedly. Your settings and loadouts are safe.{status && ` ${status}`}</span>
+          <Button aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "log" })}>Show Game Log</Button>
+          <Button disabled={running} onClick={onLaunch}>Launch Again</Button>
           <Button variant="icon" size="icon-sm" aria-label="Dismiss" onClick={onDismissStopped}>
             <XIcon aria-hidden />
           </Button>
@@ -203,17 +111,274 @@ export function Home({
   )
 }
 
-export const stripColours = (name: string) => name.replace(/\^\d/g, "")
-
-/* The small profile card the boards draw in the name chip. */
-function ProfileMark() {
+function Chips({ launcher }: { launcher: Launcher }) {
+  const { paired, edition, settings, page: pageState } = launcher
+  const page = useStore(pageState)
+  const preferences = useStore(settings, () => settings.preferences)
+  const extended = paired ? preferences.preferExtended : edition === "CoD2x"
+  const version = extended ? "CoD2x 1.4.6.8" : "Original 1.3"
+  const inTab = preferences.display === "window"
+  const inUse = page.loadouts.find(loadout => loadout.inUse)
+  const size = inUse?.size ?? null
+  const setVersion = (value: string) => {
+    try { settings.save({ ...settings.preferences, preferExtended: value === "cod2x" }) }
+    catch { pageState.set({ notice: "Could not save your game version." }) }
+  }
   return (
-    <svg width="17" height="22" viewBox="0 0 30 38" aria-hidden className="shrink-0">
-      <rect x="2" y="4" width="26" height="32" rx="7" fill="#b9b4a6" />
-      <circle cx="15" cy="10" r="2.6" fill="#22251b" />
-      <rect x="7" y="18" width="16" height="2.4" rx="1.2" fill="#6f6b5e" />
-      <rect x="7" y="23" width="11" height="2.4" rx="1.2" fill="#6f6b5e" />
-      <rect x="7" y="28" width="14" height="2.4" rx="1.2" fill="#6f6b5e" />
-    </svg>
+    <div className="relative flex min-h-10 flex-wrap items-center gap-2.5">
+      <PlayerCard launcher={launcher} name={preferences.name} className={chip} />
+      {page.loadouts.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className={cn(chip, "max-w-80")}
+            aria-label={inUse ? `${inUse.name} loadout${size ? `, ${sizeWords(size, " by ")}` : ""}. Choose the loadout for your next game` : "Choose the loadout for your next game"}
+          >
+            <span className="flex min-w-0 gap-1">
+              <span className="truncate">{inUse ? `${inUse.name} loadout` : "Choose a loadout"}</span>
+              {size && <span className="max-xl:hidden">· {sizeWords(size)}</span>}
+            </span>
+            <ChevronDownIcon aria-hidden className="size-3.25 text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="min-w-58" aria-label="Loadout for your next game">
+            <DropdownMenuRadioGroup value={inUse?.id ?? ""} onValueChange={id => launcher.useLoadout(String(id))}>
+              <DropdownMenuLabel>Use for your next game</DropdownMenuLabel>
+              {page.loadouts.map(loadout => (
+                <DropdownMenuRadioItem key={loadout.id} value={loadout.id} closeOnClick className="group/item">
+                  {loadout.name}
+                  {loadout.size && <DropdownMenuShortcut>{sizeWords(loadout.size)}</DropdownMenuShortcut>}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            {inUse && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="ps-7" onClick={() => { location.hash = loadoutHash(inUse.id) }}>Edit {inUse.name} in Configs…</DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {paired ? (
+        <DropdownMenu open={page.versionMenu} onOpenChange={open => pageState.set({ versionMenu: open })}>
+          <DropdownMenuTrigger className={chip} aria-label={`Game version, ${version}. Choose the version the game’s menu opens in`}>
+            {version}
+            <ChevronDownIcon aria-hidden className="size-3.25 text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="min-w-75">
+            <DropdownMenuRadioGroup value={extended ? "cod2x" : "stock"} onValueChange={setVersion}>
+              <DropdownMenuLabel>The game’s menu opens in</DropdownMenuLabel>
+              <DropdownMenuRadioItem closeOnClick value="cod2x" className="group/item">
+                CoD2x 1.4.6.8<DropdownMenuShortcut>Community patch</DropdownMenuShortcut>
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem closeOnClick value="stock" className="group/item">
+                Original 1.3<DropdownMenuShortcut>Final official patch</DropdownMenuShortcut>
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <span className={cn(chip, "cursor-default hover:bg-glass")}>{version}</span>
+      )}
+      <button
+        type="button"
+        className={chip}
+        onClick={() => launcher.openSettings("display")}
+        aria-label={`The game opens ${inTab ? "in this tab" : "full screen"}. Open Display settings`}
+      >
+        <MonitorIcon aria-hidden className="size-4 text-chip-icon" />
+        {inTab ? "In This Tab" : "Full Screen"}
+      </button>
+      <button type="button" className={cn(chip, "xl:hidden")} aria-haspopup="dialog" aria-label="What’s New. Shows the news and releases" onClick={() => pageState.set({ sheet: "news" })}>
+        <NewspaperIcon aria-hidden className="size-4 text-chip-icon" />
+        What’s New
+      </button>
+      {page.attention ? (
+        <WarningChip title={page.attention.title} action="Show…" label={page.attention.spoken} onClick={() => launcher.openSettings("data")} />
+      ) : inUse && size && !canDraw(size) ? (
+        <WarningChip
+          title={`The game can’t show ${sizeWords(size)} here`}
+          action="Choose…"
+          label={`The game cannot show ${sizeWords(size, " by ")} in a browser and uses the size of the page instead. Choose a resolution for the ${inUse.name} loadout`}
+          onClick={() => { location.hash = loadoutHash(inUse.id) }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function WarningChip({ title, action, label, onClick }: { title: string; action: string; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className={cn(chip, "border-selection-stroke")} aria-label={label} onClick={onClick}>
+      <TriangleAlertIcon aria-hidden className="size-4 text-brand" />
+      <span>{title} · <span className="font-semibold text-brand">{action}</span></span>
+    </button>
+  )
+}
+
+/** An empty card: what is not there yet, and how it gets there. */
+function CardEmpty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-2.5 py-4 text-center">
+      <span className="font-stencil text-xl font-extrabold tracking-empty text-chip-icon uppercase">{title}</span>
+      <p className="m-0 text-control text-pretty text-muted-foreground">{text}</p>
+      {children}
+    </div>
+  )
+}
+
+function JumpBackIn({ launcher, blocked }: { launcher: Launcher; blocked: boolean }) {
+  const [shown, setShown] = useState<"recent" | "favorites">("recent")
+  const rows = savedServers(launcher.servers, shown).slice(0, 3)
+  const favorites = shown === "favorites"
+  return (
+    <section aria-labelledby="recent-title" className={cn(card, "gap-2")}>
+      <div className={cardHead}>
+        <h2 id="recent-title" className="t-panel m-0">Jump back in</h2>
+        <div className="flex items-baseline gap-3.5">
+          <Choice aria-label="Show" value={shown} onValueChange={setShown} options={[{ value: "recent", label: "Recent" }, { value: "favorites", label: "Favorites" }]} />
+          <a href={favorites ? "#favorites" : "#recent"} className="text-control">{favorites ? "All Favorites" : "All Recent"}</a>
+        </div>
+      </div>
+      {rows.length > 0
+        ? rows.map(row => <SavedRow key={row.address} launcher={launcher} row={row} blocked={blocked} />)
+        : (
+          <CardEmpty
+            title={favorites ? "No favorites yet" : "Nothing played yet"}
+            text={favorites ? "Star a server and it stays here, one click from a match." : "Servers you join appear here, ready to rejoin."}
+          >
+            <a href="#servers" className={buttonVariants()}>Find a Server</a>
+          </CardEmpty>
+        )}
+    </section>
+  )
+}
+
+function SavedRow({ launcher, row, blocked }: { launcher: Launcher; row: SavedServer; blocked: boolean }) {
+  const name = plainName(row.name) || row.address
+  return (
+    <div className="-mx-2 flex items-center gap-3 rounded-crate py-1.75 pe-2 ps-1.75 hover:bg-hover has-data-popup-open:bg-selection">
+      {row.silent ? (
+        <span aria-hidden className="flex h-12 w-16 shrink-0 items-center justify-center rounded-action border border-input bg-muted text-tertiary">
+          <RadioIcon className="size-4.5" />
+        </span>
+      ) : (
+        <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-action"><Scene kind={scene(row.map)} /></span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.75">
+        <span className={cn("truncate text-sm font-semibold", !row.name && "font-mono")}>{name}</span>
+        <span className="truncate text-xs text-muted-foreground">{row.meta}</span>
+      </span>
+      {row.when && <span className="t-help font-mono whitespace-nowrap uppercase max-lg:hidden">{row.when}</span>}
+      <Button aria-label={`Join ${name}`} disabled={blocked} onClick={() => launcher.join(row.address)}>
+        <PlayIcon aria-hidden fill="currentColor" className="size-2.75" />
+        Join
+      </Button>
+      <SavedMenu launcher={launcher} row={row} name={name} blocked={blocked} />
+    </div>
+  )
+}
+
+const submenu =
+  "relative flex h-6 cursor-default items-center gap-2 rounded-field px-2.5 whitespace-nowrap outline-none select-none data-highlighted:bg-linear-to-b data-highlighted:from-prominent-top data-highlighted:to-prominent-bottom data-highlighted:text-prominent-text data-popup-open:bg-button-hover data-disabled:pointer-events-none data-disabled:opacity-40"
+
+function SavedMenu({ launcher, row: { address, favorite }, name, blocked }: { launcher: Launcher; row: SavedServer; name: string; blocked: boolean }) {
+  const confirm = useConfirm()
+  const { servers } = launcher
+  const { loadouts } = useStore(launcher.page)
+  const copy = async (text: string, done: string) => servers.notify(await copyText(text) ? done : "This browser didn’t let the page copy.")
+  const setFavorite = async () => {
+    const asked = !favorite || await confirm({
+      title: `Remove “${name}” from Favorites?`, body: "It stays in the server list and in Recent.", action: "Remove", danger: true,
+    })
+    if (asked) await servers.toggleFavorite(address)
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="icon" size="icon-sm" aria-label={`More actions for ${name}`} />}>
+        <EllipsisIcon aria-hidden className="size-4.25" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" aria-label={name}>
+        <DropdownMenuItem disabled={blocked} onClick={() => launcher.join(address)}>Join</DropdownMenuItem>
+        <Menu.SubmenuRoot>
+          <Menu.SubmenuTrigger className={submenu} disabled={blocked || loadouts.length === 0}>
+            Join with Loadout
+            <ChevronRightIcon aria-hidden className="ms-auto size-3.5" />
+          </Menu.SubmenuTrigger>
+          <DropdownMenuContent side="inline-end" sideOffset={2}>
+            {loadouts.map(loadout => (
+              <DropdownMenuItem key={loadout.id} onClick={() => launcher.join(address, loadout.id)}>
+                {loadout.inUse ? `${loadout.name} (in use)` : loadout.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </Menu.SubmenuRoot>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => servers.find(address)}>Show in Servers</DropdownMenuItem>
+        <DropdownMenuItem onClick={setFavorite}>{favorite ? "Remove from Favorites" : "Add to Favorites"}</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => copy(address, "Address copied.")}>Copy Address</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => copy(joinLink(address) ?? address, "Join link copied.")}>Copy Join Link</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+const matchRow = "flex h-8.5 items-center justify-between gap-3 border-bs border-separator"
+
+function LastMatchCard({ launcher }: { launcher: Launcher }) {
+  const { match } = useStore(launcher.page)
+  return (
+    <section aria-labelledby="match-title" className={cn(card, "gap-3")}>
+      <div className={cardHead}>
+        <h2 id="match-title" className="t-panel m-0">Last match</h2>
+        {hasPage("library") && <a href="#library/matches" className="text-control">All Matches</a>}
+      </div>
+      {match ? (
+        <>
+          <div className="flex items-center gap-3">
+            <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-action"><Scene kind={scene(match.map)} /></span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.75">
+              <span className="truncate text-sm font-semibold" title={match.title}>{match.title}</span>
+              <span className="t-help truncate font-mono uppercase">{match.when}</span>
+            </span>
+          </div>
+          <div className="flex flex-col">
+            <div className={matchRow}><span className="t-sub">Ping</span><span className="text-sm font-semibold tabular-nums">{match.ping}</span></div>
+            <div className={matchRow}>
+              <span className="t-sub">Connection</span>
+              {match.connection === "Steady" ? <Status circle={false}>Steady</Status>
+                : <Status tone={match.connection === "Not measured" ? "none" : "warn"}>{match.connection}</Status>}
+            </div>
+          </div>
+        </>
+      ) : <CardEmpty title="Not measured yet" text="After your first match, its ping and connection show up here." />}
+    </section>
+  )
+}
+
+function NewsCard({ launcher }: { launcher: Launcher }) {
+  const news = useStore(launcher.news)
+  return (
+    <section aria-labelledby="news-title" className={cn(card, "gap-3.5 max-xl:hidden")}>
+      <div className={cardHead}>
+        <h2 id="news-title" className="t-panel m-0">What’s New</h2>
+        <Button variant="quiet" className="h-auto p-0 font-normal" aria-haspopup="dialog" onClick={() => launcher.page.set({ sheet: "news" })}>See All</Button>
+      </div>
+      {news.items.slice(0, 2).map(item => (
+        <button
+          key={item.title}
+          type="button"
+          className="flex cursor-pointer flex-col gap-1 rounded-field text-start outline-none hover:underline focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-ring/75"
+          onClick={newsAction(launcher, item)?.run ?? (() => launcher.page.set({ sheet: "news" }))}
+        >
+          <span className="font-mono text-xs text-address">{item.stamp}</span>
+          <span className="text-sm font-semibold">{item.title}</span>
+          <span className="line-clamp-3 text-control leading-help text-body">{item.summary}</span>
+        </button>
+      ))}
+      <div className="flex-1" />
+      {news.state === "ready" && <span className="t-help">Checked when this page opened.</span>}
+      {news.state === "failed" && <span className="t-help">The news couldn’t be loaded.</span>}
+    </section>
   )
 }

@@ -180,7 +180,7 @@ test('folder worker publishes complete objects and removes a failed staging file
     constructor(url, {name}) {
       assert.equal(url, 'cod2_fs.js');
       ++workers;
-      this.scope = {importScripts() {}, name, navigator:{storage}, postMessage:data => this.onmessage({data})};
+      this.scope = {importScripts() {}, name, navigator:{storage}, DOMException, postMessage:data => this.onmessage({data})};
       runInNewContext(source, this.scope);
     }
     postMessage(data) { this.scope.onmessage({data}); }
@@ -369,4 +369,32 @@ test('blocked install storage explains how to retry and preserves other database
   await assert.rejects(read(rejectOpen(denied)), guidance);
   const full = new DOMException('Storage is full', 'QuotaExceededError');
   await assert.rejects(read(rejectOpen(full)), error => error === full);
+});
+
+test('a folder that its check refuses is neither copied nor remembered', async () => {
+  const storage = objectStore();
+  const api = fixture(null, storage);
+  const input = [{path: 'MAIN/iw_00.iwd', file: new Blob(['0'])}, {path: 'main/players/a/config_mp.cfg', file: new Blob(['never'])}];
+  const refuse = async files => { throw Error(Array.from(files, ({path}) => path).join()); };
+  await assert.rejects(api.cacheFolderFiles(input, null, {check: refuse}), {message: 'MAIN/iw_00.iwd'});
+  await assert.rejects(api.enumerateInstall(directory(['main/iw_00.iwd']), {check: refuse}), {message: 'main/iw_00.iwd'});
+  await assert.rejects(api.ingestHandle(directory(['main/iw_00.iwd']), null, {check: refuse}), {message: 'main/iw_00.iwd'});
+  assert.equal(storage.files.size, 0);
+  assert.equal(await api.getCacheMeta(), null);
+  assert(!await api.getSavedHandle());
+  assert.equal((await api.cacheFolderFiles(input, null, {check: async () => {}})).files.length, 1);
+});
+
+test('a cancelled copy takes back what it wrote and keeps the install from before', async () => {
+  const storage = objectStore();
+  const api = fixture(null, storage, {request: (_, task) => task()});
+  const input = ['A', 'B', 'C'].map((data, i) => ({path: 'main/part' + i + '.iwd', file: new Blob([data])}));
+  const first = await api.cacheFolderFiles(input.slice(0, 1));
+  const saved = new Map(storage.files);
+  const stop = new AbortController();
+  await assert.rejects(api.cacheFolderFiles(input, ({phase, fileIndex}) => {
+    if (phase === 'copy' && fileIndex === 3) stop.abort(new DOMException('Cancelled', 'AbortError'));
+  }, {signal: stop.signal}), {name: 'AbortError'});
+  assert.deepEqual(storage.files, saved);
+  assert.deepEqual((await api.getCacheMeta()).files, first.files);
 });

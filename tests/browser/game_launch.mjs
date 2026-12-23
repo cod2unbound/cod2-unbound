@@ -20,6 +20,7 @@ function tab() {
   return {page, ...ctx};
 }
 
+// export-begin: app
 test('Mac Safari changes the address once, cancels the matching ticket and never repeats Join', () => {
   const timers = [];
   const {location, history, sessionStorage} = tab();
@@ -58,6 +59,7 @@ test('Mac Safari changes the address once, cancels the matching ticket and never
   assert.equal(menu.home, home);
   assert.deepEqual([...menu.args], []);
 });
+// export-end
 
 function checkStartCancellation(edition) {
   const {page, location, sessionStorage} = tab();
@@ -111,6 +113,32 @@ test('Join carries one address into the right game with bounded player settings'
     ['+set','name','"^3North Star"','+set','r_fullscreen','1','+connect','192.0.2.2:65535']);
   location.href = target;
   assert.equal(page().consume(), null);
+});
+
+test('a server to host is named in the start, once, and its player comes back to its page', () => {
+  const {page, location, sessionStorage} = tab(), hosted = '0a1b2c3d-0000-4000-8000-0123456789ab';
+  page().launch(null, {name:'Blue'}, '', undefined, undefined, undefined, hosted);
+  const start = page().prepare();
+  assert.deepEqual([start.hosted, start.address, [...start.args]], [hosted, null, ['+set','name','"Blue"']]);
+  assert.equal(new URL(start.home).hash, '#hosting');
+  const key = page().scope + 'pending', request = JSON.parse(sessionStorage.getItem(key));
+  for (const change of [{hosted:'mapletree7'}, {address:'192.0.2.2:28960'}]) {
+    sessionStorage.setItem(key, JSON.stringify({...request, ...change}));
+    assert.equal(page().prepare(), null);
+  }
+  assert(!location.href.includes(hosted));
+});
+
+test('extra options keep their folders out of a saved server, and a start that is given up goes back to its page', () => {
+  const {page, location} = tab(), hosted = '0a1b2c3d-0000-4000-8000-0123456789ab';
+  const options = {name:'Blue', extraOptions:'fs_game other\nFS_cdpath /x\ncg_fov 80'};
+  page().launch(null, options, '', undefined, undefined, undefined, hosted);
+  assert.equal(new URL(page().cancelStart(location.href)).hash, '#hosting');
+  page().launch(null, options, '', undefined, undefined, undefined, hosted);
+  assert.deepEqual([...page().prepare().args], ['+set','name','"Blue"','+set','cg_fov','"80"']);
+  page().launch(null, options, '');
+  assert([...page().prepare().args].includes('fs_game'));
+  assert.throws(() => page().launch(null, options, '', undefined, undefined, {name:'one.dm_1'}, hosted), /Invalid launch request/);
 });
 
 function checkMenuReload(edition) {
@@ -229,7 +257,7 @@ test('the actual shell passes Join to callMain once, after startup settings', as
     const start = runInNewContext(block + '\nstartGame', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(),
-      hasActiveProfile:async () => true, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
+      hasActiveProfile:async () => true, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => { assert.equal(page().prepare(),null); calls.push([...args]); }},
     });
     await start();
@@ -333,6 +361,7 @@ test('operator relay ports work without an archive manifest and stay on the page
   assert.equal(await api.siteRelay('https://test.invalid:9443/route'),'https://test.invalid:8443/route');
 });
 
+// export-begin: app
 test('measure stable delay and reuse the listed route for a single Join in either edition', async () => {
   for (const edition of ['stock','cod2x']) {
     const attempts = new Map();
@@ -377,6 +406,7 @@ test('measure stable delay and reuse the listed route for a single Join in eithe
     assert.equal(game.consume(),null);
   }
 });
+// export-end
 
 test('an offline relay or cancelled refresh cannot keep polling', async () => {
   let calls = 0;
@@ -721,7 +751,7 @@ test('startup checks thread isolation and WebGL before fetching the engine or co
   let context, released = 0, threaded = true;
   const code = shell.slice(shell.indexOf('    function checkGraphics('),shell.indexOf('      const source = URL.createObjectURL('));
   const globals = {
-    crypto, GameLaunch:launch, currentBuild:async()=>true, engineRecord:'js.wasm',
+    crypto, GameLaunch:launch, keepRecord() {}, currentBuild:async()=>true, engineRecord:'js.wasm',
     verifiedFile:async name=>requests.push(name),
     crossOriginIsolated:false,
     document:{
@@ -817,7 +847,7 @@ test('a game that stops after it started leaves the flag Home reads, once, and a
     runInNewContext(code + '\nstartupError(new Error("Checksum mismatch"))', {
       inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
       document:{getElementById:() => ({hidden:true})}, showBar() {}, setMsg() {}, location:{},
-      started, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}, GameLaunch:{scope:'cod2:/stock/:'},
+      Module:{}, started, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}, GameLaunch:{scope:'cod2:/stock/:'},
       sessionStorage:{setItem:(k, v) => stored.set(k, v)},
     });
     // Home lives at the site root, the game page in an edition folder: the flag goes under Home's scope.
@@ -882,3 +912,61 @@ test('a late launch cannot clear a newer selection in the same tab', () => {
   next.commit();
   assert.equal(page().prepare(),null);
 });
+
+// export-begin: app
+test('a recording starts in the chosen version from the chosen time, and Quit and Cancel come back to it', () => {
+  const {page, location} = tab();
+  const back = home + '#library/demos/toujane_sd.dm_1';
+  page().launch(null, {name:'Pat'}, 'cod2x', null, undefined, {name:'toujane_sd.dm_1', time:92000});
+  assert.equal(location.pathname, '/original/cod2x/cod2.html');
+  assert.ok(!location.href.includes('toujane'), 'the address carries only the request’s name');
+  const game = page().consume();
+  assert.deepEqual([...game.args], ['+set', 'name', '"Pat"', '+demo', 'toujane_sd.dm_1', '92000']);
+  assert.equal(game.home, back);
+
+  location.href = home;
+  page().launch(null, {}, '', null, undefined, {name:'toujane_sd.dm_1', time:0});
+  assert.deepEqual([...page().prepare().args], ['+demo', 'toujane_sd.dm_1']);
+  const current = location.href;
+  location.href = home;
+  assert.equal(page().cancelStart(current), back);
+  assert.equal(page().cancelStart(current), home, 'the request is gone');
+
+  const refused = [{name:'a+quit.dm_1'}, {name:'a b.dm_1'}, {name:'../a.dm_1'}, {name:'.a.dm_1'}, {name:'a.cfg'}, {}, null, 'a.dm_1',
+    {name:'a.dm_1', time:-1}, {name:'a.dm_1', time:1.5}, {name:'a.dm_1', time:'5'}, {name:'a.dm_1', time:1e12}];
+  for (const recording of refused) assert.throws(() => page().launch(null, {}, '', null, undefined, recording), /Invalid launch request/);
+  assert.throws(() => page().launch('192.0.2.1:28960', {}, '', null, undefined, {name:'a.dm_1', time:0}), /Invalid launch request/);
+});
+
+test('the game page keeps the words from before the record was there, and plays on without a record', async () => {
+  const code = shell.slice(shell.indexOf('    function keepRecord('), shell.indexOf('    // export-end', shell.indexOf('    function keepRecord(')))
+    .replace('import(new URL(', 'load(new URL(');
+  const run = async load => {
+    const calls = [], Module = {};
+    class CoD2GameRecord {
+      constructor(scope) { calls.push(scope); }
+      line(text) { calls.push(text); }
+      open() { calls.push('open'); }
+      stopped(reason, extended) { calls.push([reason, extended]); }
+      async closed() { calls.push('closed'); }
+    }
+    runInNewContext(code + '\nkeepRecord()', {Module, URL, CoD2GameRecord, load, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'}});
+    Module.gameWrote('early');
+    await new Promise(done => setTimeout(done));
+    return {calls, Module};
+  };
+  const asked = [];
+  const {calls, Module} = await run(async url => asked.push(url));
+  assert.deepEqual(asked, ['http://127.0.0.1/home-game-record.js']);
+  Module.gameWrote?.('running');
+  Module.homeMounted();
+  await new Promise(done => setTimeout(done));
+  Module.gameStopped('gone');
+  await Module.gameClosed();
+  assert.deepEqual(calls, ['cod2:/:', 'early', 'running', 'open', ['gone', false], 'closed']);
+  const without = await run(async () => { throw Error('offline'); });
+  without.Module.gameWrote?.('running');
+  without.Module.homeMounted?.();
+  assert.deepEqual([without.calls, without.Module.gameStopped, without.Module.gameClosed], [[], undefined, undefined]);
+});
+// export-end

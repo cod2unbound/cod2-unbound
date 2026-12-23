@@ -293,6 +293,10 @@ test('one server is asked for in the body, by address or name, and only a clear 
     await join();
     await join(reason => denied.push(reason));
   }
+  // A full site is said before the game loads. A game that already runs goes on.
+  reply = {result:'full'};
+  await assert.rejects(join(), /places for players/);
+  await join(reason => denied.push(reason));
   assert.deepEqual(denied, []);
   for (const [result, reason] of [['network', 'address'], ['address', 'address'], ['port', 'port']]) {
     reply = {result};
@@ -582,6 +586,7 @@ test('the game worker imports the directory with its address table and cached de
   transport.close();
 });
 
+// export-begin: codx
 test('a configured HTTPS site serves only the two direct mod archive families', () => {
   const launch = readFileSync(new URL('../../src/web/game_launch.js', import.meta.url), 'utf8');
   const root = 'https://cod2x.me/zpam/main/';
@@ -614,6 +619,7 @@ test('a configured HTTPS site serves only the two direct mod archive families', 
   assert.equal(local.pathname, '/archive');
   assert.equal(local.searchParams.get('url'), root+'zpam334.iwd');
 });
+// export-end
 
 test('hosted HTTP mirrors handle plain IWD files in both editions', () => {
   const launch = readFileSync(new URL('../../src/web/game_launch.js', import.meta.url), 'utf8');
@@ -642,6 +648,7 @@ test('hosted HTTP mirrors handle plain IWD files in both editions', () => {
   }
 });
 
+// export-begin: codx
 test('archive relay distinguishes CoD2x HTTPS from ordinary game downloads', () => {
   for (const extended of [false,true]) {
     const {transport} = fixture();
@@ -657,6 +664,7 @@ test('archive relay distinguishes CoD2x HTTPS from ordinary game downloads', () 
     transport.close();
   }
 });
+// export-end
 
 test('one worker route owns the match through page exit and ignores stale notifications', async () => {
   const {transport, events, Module, requests} = lifecycle();
@@ -696,6 +704,7 @@ test('one worker route owns the match through page exit and ignores stale notifi
   Module.connectionEventComplete();
 });
 
+// export-begin: codx
 test('the local CoD2x identity is ready before startup and the worker can take the route', async () => {
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
   const start = shell.indexOf('if (transport.acceptIdentity');
@@ -726,6 +735,7 @@ test('the local CoD2x identity is ready before startup and the worker can take t
     assert(transport.delegateRoute(() => {}));
   }
 });
+// export-end
 
 test('a host receives its public address only after the same-origin handshake', async () => {
   const {transport:t} = fixture(new URL('https://game.example/'));

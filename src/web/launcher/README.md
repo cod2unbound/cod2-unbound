@@ -9,9 +9,16 @@ needs neither Node nor these packages: CMake copies `dist/` beside the game.
 Configs loads when it is opened: its own script, then `ConfigCatalog.json` and
 `ConfigRulesets.json` from `launcher/Resources`, the lists every launcher uses.
 The Library loads the same way. A worker, `home-recording-worker.js`, runs the
-reader of recordings (`tools/demofacts`).
-A new file in `dist/` or a new list also belongs in `assets.cmake` and in
-`HOME` in `tools/web/pair_site.py`.
+reader of recordings (`tools/demofacts`). The build makes `demofacts.js` and
+`demofacts.wasm` from it (`cmake/demofacts.cmake`).
+The build and `tools/web/pair_site.py` take every `home*` file that `dist/`
+holds. A new list also belongs in `assets.cmake` and in `HOME` in that script.
+
+Settings opens over any page. What the page keeps in the browser (files,
+databases and records) is listed by name in `src/lib/remove-all.ts`, which
+Remove Everything works through: a new store has to be added there. Screens
+that wait for something the game or the page doesn't do yet are switched off in
+`src/lib/features.ts`, and the pages in the bar are listed in `src/lib/pages.ts`.
 
 After changing anything under `src/`, `index.html` or `design-tokens.json`:
 
@@ -162,32 +169,35 @@ game's command line or a message that is shown or logged. Joining a link
 that carries one is possible only in **Connect to Address**, where the field
 takes it out of the pasted text.
 
-## Import a multiplayer config
+## Configs
 
-Choose the config chip on Home or **Settings › Config › Choose File…**, and
-select a text `.cfg` file up to 1 MiB. The counts are shown once it is read. Only recognized player settings and standard game
-bindings are queued in this browser. The launcher skips player names, keys
-for multiplayer access, server settings, scripts and custom commands. If a
-binding is unsupported, the import skips `unbindall` to preserve other controls.
-To remove a queued file, choose **Cancel Import**.
+A loadout is one of the game's own player profiles. The page reads and writes
+the same files, keeps a history beside each one, and only looks while the game
+is running, because the game writes them when it closes.
 
-After a server replies, Server Details shows **Your config is ready for this
-server** when the launcher can validate a queued import or read supported
-controls from the active game profile. You can also join with the defaults.
-The check leaves the import queued. The game checks any required mods and
-maps when you connect.
+**Add a Config** takes a text file, a link, a folder with profiles, the
+clipboard or a file dropped on the page. All of them end in the review, and
+nothing is written before its button is pressed. The rules are in `src/core`;
+a file with a CD key in its name is refused before it is read.
 
-Launch or Join applies the selection to the active profile. Explicit display
-and graphics choices in the launcher take precedence. Quit through the game
-menu so the browser can finish saving. The next launch should keep any changes
-made in the game. A direct visit to `cod2.html` skips the launcher import.
+**Player Setups** come from one signed list. Its address, the mirror's and the
+key are in `src/core/directory.ts`. The list, the saved setups and what the
+player shared are kept in the folder `launcher` of the browser's private
+storage, away from the profiles, so they can change while the game runs.
 
-Under **Settings › Config**, **Download a Copy** saves supported settings and
-bindings from the last saved game. To start over, cancel any pending import,
-choose **Reset…** and confirm the profile name. This permanently deletes only
-that profile’s `config_mp.cfg`, shared by both editions. The next launch loads
-game defaults with your launcher choices. Other profiles and downloads stay
-in place.
+These are all the addresses Configs asks, and only when the page needs them:
+
+| Address | When |
+| --- | --- |
+| `https://raw.githubusercontent.com/cod2unbound/cod2-configs/main/` | Player Setups, Saved or a setup is opened |
+| `https://cod2unbound.com/setups/catalogue/` | the first one does not answer |
+| `https://cod2unbound.com/api/configs/share` and `/withdraw` | the player shares a loadout or takes it back |
+| the link the player typed | **From a Link** |
+
+They are asked without cookies, a referrer or redirects. A server that does not
+allow other pages to read its files can't be used by link; the page then offers
+to open it in a new tab and to choose the saved file. `cod2unbound.com` has to
+allow the page's address, too, for the mirror and for sharing.
 
 ## Review downloaded maps and mods
 
@@ -213,10 +223,37 @@ files, close the game and reopen the launcher to retry cleanup. Choosing
 **Keep all downloads** stops future cleanup. It cannot restore
 deleted files. Resumable partial transfers have a separate 512 MiB limit.
 
+## Logs, crash reports and usage data
+
+The game page loads `home-game-record.js` when the launcher started the game. A
+worker writes what the game says to `home/logs/game.log`, one file of at most
+4 MB that begins anew with each game, with keys, passwords and addresses
+blanked. A game that crashes leaves a short report beside it; five are kept.
+**Save Problem Report…** packs these with the settings into one file for the
+player to hand on. Nothing sends it.
+
+Sending needs a build made with these variables in its environment, as for the
+desktop launchers. They are checked by their form and never shown.
+
+| Variable | What it is |
+| --- | --- |
+| `COD2_SENTRY_DSN` | the project address for crash reports |
+| `COD2_POSTHOG_KEY` | the public key for usage data |
+| `COD2_USAGE_URL` | a stand-in on 127.0.0.1 in place of the usage service, for tests |
+
+Without them setup asks nothing, the switches in Settings › Privacy are off and
+say why, and nothing is sent. With them, nothing is sent before a yes. A no
+stops what is on its way and deletes what waits, in every tab. What can be
+recorded is a closed list in `src/lib/usage-events.ts`: a new event or a new
+value has to be added there, and in what See What's Sent… says
+(`src/lib/questions.ts`). `tests/browser/launcher_sending.mjs` checks both
+bodies field by field against a stand-in.
+
 ## First visit
 
 Open the root URL without a fragment to start setup: welcome, game files,
-CD key, name and config, ready. Escape closes it and opens Home. To revisit
+CD key, name and config, the two questions about crash reports and usage
+data in a build that can send them, ready. Escape closes it and opens Home. To revisit
 these steps, go to **Settings › Game Data › Set Up Again…**. Direct links to
 Home, Servers, Favorites and Recent open the requested page.
 
@@ -231,8 +268,11 @@ The CD key step checks a typed key against the game's own checksum, then
 stores it with the game page's encrypted key store (`player_key.js`) in this
 browser. The page shows only its last four characters afterwards; Settings ›
 Privacy can replace or forget it. Skip for Now leaves the key for the game to
-ask for. The next step takes an optional config and player name. Continue
-saves those choices. Skip for Now keeps the previously saved name and config.
+ask for. The next step takes the player's name, how the game opens, and an
+optional config: a text file, or a player profile found in the chosen game
+folder. It goes through the same review as an import in Configs, and becomes
+the loadout Main, in use, when setup ends. A folder without all sixteen game
+archives is refused before anything is copied.
 
 ## Starting the game
 

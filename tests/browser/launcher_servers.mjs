@@ -211,13 +211,13 @@ test('a join link contacts only its own address and requires a matching reply', 
   let joined = 0;
   const join = () => ++joined;
   const find = transport.findServer, words = [];
-  for (const result of ['port','address','network','silent','busy']) {
+  for (const result of ['port','address','network','silent','busy','full']) {
     transport.findServer = async server => { assert.equal(server, '192.0.2.101:28960'); return {result}; };
     await servers.refresh('/route',{address:'192.0.2.101:28960',join,failed:word => words.push(word)});
     assert.match(messages.at(-1),/could not be reached/);
     assert.equal(sent.length,0);
   }
-  assert.deepEqual(words, ['port','address','network','silent','busy']);
+  assert.deepEqual(words, ['port','address','network','silent','busy','full']);
   transport.findServer = find;
   transport.refreshServers = () => assert.fail('A link never reads the whole list.');
   await servers.refresh('/route',{address,join});
@@ -333,7 +333,7 @@ test('Connect to Address says why it cannot join and never offers to', async t =
   view.openConnect();
   for (const [word, expected, tone] of [
     ['silent', /Nothing answered at 198\.51\.100\.7:28960/, 'warn'], ['network', /own network/, 'bad'], ['name', /198\.51\.100\.7\./, 'warn'],
-    ['port', /port 28960/, 'warn'], ['address', /public lists/, 'warn'], ['busy', /Too many/, 'warn'],
+    ['port', /port 28960/, 'warn'], ['address', /public lists/, 'warn'], ['busy', /Too many/, 'warn'], ['full', /places for players/, 'warn'],
     ['invalid', /host name or IP address/, 'bad'], [undefined, /relay didn’t answer/, 'warn'], ['something new', /Nothing answered/, 'warn'],
   ]) {
     result = word;

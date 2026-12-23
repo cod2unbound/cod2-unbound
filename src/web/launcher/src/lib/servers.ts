@@ -2,8 +2,8 @@
  * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
 import {canonicalAddress, defaultPort, parseServer, passwordProblem} from '../core/server-address.ts';
-import {pageEnv} from './env.ts';
-import {customFiles, editionName, rosterCount, hasRoom, isFull, mapName, mapPlace, modeName, requirements, version} from './names.ts';
+import {pageEnv, type WatchedRecording} from './env.ts';
+import {customFiles, editionName, rosterCount, hasRoom, isFull, mapName, mapPlace, modeName, plainName, requirements, version} from './names.ts';
 import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
 
 const pageSize = 512;
@@ -19,7 +19,7 @@ interface BrowserOptions {
   preferences(): LaunchPreferences;
   autoRefresh(): boolean;
   setupOpen(): boolean;
-  launch(address: Address, options: LaunchPreferences, folder: string, relay: string | null, password?: string): void;
+  launch(address: Address, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording): void;
 }
 
 // The classic directory script owns discovery and the lifetime of each reply.
@@ -72,6 +72,8 @@ export class ServerBrowser {
   typing: ReturnType<typeof setTimeout> | null = null;
   connectId = 0;
   joinId = 0;
+  /* The server that was typed or pasted into Connect to Address and is being joined. */
+  typed: Address = null;
   askId = 0;
   listedRelay: string | null = null;
   selectedByPlayer = false;
@@ -120,6 +122,12 @@ export class ServerBrowser {
   }
   folder(extended: boolean) { return extended ? 'cod2x' : 'stock'; }
 
+  /* How the player came to the server that is being joined now. */
+  joinSource(address: string) {
+    return this.activeInvite ? 'from a link' : this.typed === address ? 'from a typed address' :
+      this.page === 'favorites' ? 'from a favourite' : 'from the list';
+  }
+
   /* Launch opens the game's menu; Join a server that answered. Either way the game page takes the tab.
      A locked server's password is asked first, as on the desktop, then the version when it needs another one. */
   start(address: Address, options = this.preferences(), confirmed = false, password = '') {
@@ -142,8 +150,13 @@ export class ServerBrowser {
     if (password) this.launchLocked(address, options, folder, password, this.joinId);
     else this.launch(address, options, folder);
   }
-  private launch(address: Address, options: LaunchPreferences, folder: string, password?: string) {
-    try { this.launchGame(address, options, folder, this.listedRelay, password); }
+  /* Starts the player's own version of the game with a recording. */
+  watch(recording: WatchedRecording, options = this.preferences()) {
+    ++this.joinId;
+    this.launch(null, options, this.paired ? this.folder(options.preferExtended) : '', undefined, recording);
+  }
+  private launch(address: Address, options: LaunchPreferences, folder: string, password?: string, recording?: WatchedRecording) {
+    try { this.launchGame(address, options, folder, this.listedRelay, password, recording); }
     catch (error) { this.notify(error instanceof Error ? error.message : 'Could not launch the game.'); }
   }
   /* The password goes to the game page through the encrypted store. The launch request only names it. */
@@ -184,6 +197,7 @@ export class ServerBrowser {
   /* No question and no store that answers late may start a game after the player went elsewhere. */
   private dropJoin() {
     ++this.joinId;
+    this.typed = null;
     this.state.switchJoin = this.state.password = null;
   }
   answerSwitch(accepted: boolean) {
@@ -193,7 +207,10 @@ export class ServerBrowser {
     this.emit();
     if (accepted) this.start(request.address, request.options, true, request.password);
   }
-  join() { if (this.selected) this.start(this.selected); }
+  join() {
+    this.typed = null;
+    if (this.selected) this.start(this.selected);
+  }
   notify(message: string) {
     this.state.notice = message;
     this.emit();
@@ -403,18 +420,19 @@ export class ServerBrowser {
     catch { /* Only the date on Home is lost. */ }
   }
 
-  /* Jump back in on Home shows a recent server's name and map: keep the last reply for each recent address. */
+  /* Jump back in on Home shows a saved server's name and map: keep the last reply of each recent and favorite one. */
   rememberRecent(servers: ServerReply[], info: Record<string, RecentServer>) {
     let changed = false;
+    const kept = (address: string) => this.recent.includes(address) || this.favorites.has(address);
     for (const server of servers) {
-      if (!this.recent.includes(server.address) || server.unresolved || server.pending) continue;
+      if (!kept(server.address) || server.unresolved || server.pending) continue;
       const next = {name: server.name, map: server.map, mode: server.mode, extended: server.extended, when: info[server.address]?.when};
       if (JSON.stringify(info[server.address]) === JSON.stringify(next)) continue;
       info[server.address] = next;
       changed = true;
     }
     if (!changed) return;
-    for (const address of Object.keys(info)) if (!this.recent.includes(address)) delete info[address];
+    for (const address of Object.keys(info)) if (!kept(address)) delete info[address];
     try { this.env.localStorage.setItem(this.env.GameLaunch.scope + 'recentInfo', JSON.stringify(info)); }
     catch { /* Only a nicer Home row is lost. */ }
   }
@@ -639,7 +657,9 @@ export class ServerBrowser {
     const {GameLaunch, localStorage} = this.env;
     try {
       localStorage.setItem(GameLaunch.scope + 'recent', '[]');
-      localStorage.setItem(GameLaunch.scope + 'recentInfo', '{}');
+      const starred = Object.entries(recentInfo(this.env)).filter(([address]) => this.favorites.has(address))
+        .map(([address, server]) => [address, {...server, when: undefined}]);
+      localStorage.setItem(GameLaunch.scope + 'recentInfo', JSON.stringify(Object.fromEntries(starred)));
     } catch { return this.notify('Could not clear your recent servers.'); }
     this.recent = [];
     this.render();
@@ -656,10 +676,12 @@ export class ServerBrowser {
   }
 
   /* Jump back in on Home: find a recent server in Recent. */
-  findRecent(address: string) {
+  findRecent(address: string) { this.find(address, 'recent'); }
+  /* Show one server in the list that has it, and ask it again. */
+  find(address: string, tab = this.recent.includes(address) ? 'recent' : this.favorites.has(address) ? 'favorites' : 'servers') {
     this.resetFilters();
     this.state.search = address;
-    this.env.location.hash = 'recent';
+    this.env.location.hash = tab;
     this.navigate(true);
   }
 
@@ -747,6 +769,7 @@ export class ServerBrowser {
       await this.toggleFavorite(server.address);
       if (id !== this.joinId) return;
     }
+    this.typed = server.address;
     this.start(server.address, this.preferences(), false, password);
   }
 
@@ -758,8 +781,7 @@ export class ServerBrowser {
 
 const stopped = 'Refresh stopped';
 const listLifetime = 120000;
-const plainName = (name: string) => name.replace(/\^\d/g, '');
-const connectChecks = new Set(['ready', 'silent', 'network', 'name', 'port', 'address', 'invalid', 'busy', 'offline']);
+const connectChecks = new Set(['ready', 'silent', 'network', 'name', 'port', 'address', 'invalid', 'busy', 'full', 'offline']);
 
 /** Why there is no server at an address, from the relay's word for it. A link and the sheet say the same. */
 export function serverProblem(result: string, address: string) {
@@ -775,6 +797,8 @@ export function serverProblem(result: string, address: string) {
     case 'address': return {text: 'No server on the public lists has this address.',
       help: 'This site reaches only servers on the public lists. CoD2 Unbound for Mac and Windows can join any address.'};
     case 'busy': return {text: 'Too many servers were asked in a short time.', help: 'Wait a minute, then try again.'};
+    case 'full': return {text: 'All places for players on this site are taken right now.',
+      help: 'Try again in a few minutes. CoD2 Unbound for Mac and Windows can join any time.'};
     case 'offline': return {text: 'The relay didn’t answer.', help: 'Check your connection, then try again.'};
     default: return null;
   }

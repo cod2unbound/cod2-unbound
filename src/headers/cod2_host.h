@@ -6,6 +6,7 @@
  * Engine files call them only inside COD2_HOSTED seams. */
 #if COD2_HOSTED
 #include <stddef.h>
+#include <stdio.h>
 
 /* MessageBoxA's Yes/No question: 6 for Yes, 7 for No. */
 int Host_AskYesNo(const char *text);
@@ -35,6 +36,10 @@ void Host_StopFrames(void);
 void Host_VoiceFrame(void);
 void Host_StopVoice(void);
 void Host_Quit(int exitCode);
+
+/* Writes main/stats/matches.jsonl in the player's folder anew. The writer gets the old history (NULL when there is
+ * none) and the new file, and answers whether the new one is complete. */
+void Host_RewriteMatchHistory(const char *home, int (*writeHistory)(FILE *, FILE *, const char *), const char *reason);
 
 /* The player for recordings (src/web/recording_player.c). */
 int Host_RecordingPlays(void);

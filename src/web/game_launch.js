@@ -118,18 +118,31 @@ const GameLaunch = (() => {
 
   const gamePath = edition => edition ? edition + '/cod2.html' : 'cod2.html';
 
-  // `password` names what the encrypted store keeps for this one start. The
-  // password itself is in no request, address or command line.
+  // `password` and `hosted` name what the encrypted store keeps for this one
+  // start: a password to join with, or a server to host with its own. What
+  // they stand for is in no request, address or command line.
   const handed = id => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id);
 
-  function launch(address, options, edition = '', relay, password) {
+  // A recording in the player's own folder, and where on its time line to begin. The name becomes an engine
+  // argument, so it holds nothing that the game could read as another command.
+  function recordingOf(value) {
+    if (value === undefined) return null;
+    const {name, time = 0} = value ?? {};
+    if (typeof name !== 'string' || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,240}\.dm_1$/i.test(name) ||
+        !Number.isInteger(time) || time < 0 || time > 1209600000) throw Error('Invalid launch request.');
+    return {name, time};
+  }
+
+  function launch(address, options, edition = '', relay, password, recording, hosted) {
     if (address !== null && !endpoint(address)) throw Error('This server address isn’t valid.');
     if (password !== undefined && (address === null || !handed(password))) throw Error('Invalid launch request.');
+    if (recordingOf(recording) && address !== null) throw Error('Invalid launch request.');
+    if (hosted !== undefined && (address !== null || recording !== undefined || !handed(hosted))) throw Error('Invalid launch request.');
     if (edition !== '' && !editions.has(edition)) throw Error('Invalid game version.');
     const target = page(gamePath(edition));
     const id = crypto.randomUUID();
     const request = JSON.stringify({
-      id, address, edition, password, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
+      id, address, edition, password, recording, hosted, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
     });
     try { sessionStorage.setItem(scopeFor(target) + 'pending', request); }
     catch (error) {
@@ -157,6 +170,14 @@ const GameLaunch = (() => {
     location.replace(target.href);
   }
 
+  // The launcher as the player left it: Home, the recording that was watched, or the server that was started.
+  function homeOf(home, recording, hosted) {
+    const target = new URL(home);
+    if (recording) target.hash = 'library/demos/' + encodeURIComponent(recording.name);
+    else if (hosted) target.hash = 'hosting';
+    return target;
+  }
+
   // The starting card runs in the launcher folder. The parent game page
   // carries the relay choices and owns the pending request for its edition.
   function cancelStart(gameURL) {
@@ -170,7 +191,11 @@ const GameLaunch = (() => {
     if (id) {
       const ticket = scopeFor(game) + 'pending';
       try {
-        if (JSON.parse(sessionStorage.getItem(ticket))?.id === id) sessionStorage.removeItem(ticket);
+        const request = JSON.parse(sessionStorage.getItem(ticket));
+        if (request?.id === id) {
+          sessionStorage.removeItem(ticket);
+          return homeOf(page('index.html', game.search), recordingOf(request.recording), request.hosted).href;
+        }
       } catch { /* A storage failure must still let the player go home. */ }
     }
     return page('index.html', game.search).href;
@@ -208,6 +233,10 @@ const GameLaunch = (() => {
     }
     if (data.address !== null && !endpoint(data.address)) return null;
     if (data.password !== undefined && (data.address === null || !handed(data.password))) return null;
+    let recording;
+    try { recording = recordingOf(data.recording); } catch { return null; }
+    if (recording && data.address !== null) return null;
+    if (data.hosted !== undefined && (data.address !== null || recording || !handed(data.hosted))) return null;
     if (data.edition && (!editions.has(data.edition) || !root.pathname.endsWith('/' + data.edition + '/'))) return null;
     const home = page(data.edition ? '../index.html' : 'index.html');
     const homeScope = scopeFor(home);
@@ -217,8 +246,13 @@ const GameLaunch = (() => {
     if (display) args.push('+set', 'r_fullscreen', display === 'fullscreen' ? '1' : '0');
     if (renderer) args.push('+set', 'r_rendererPreference', renderer);
     if (!matchSummaries) args.push('+set', 'cl_matchSummaries', '0');
-    for (const [option, value] of launchOptions(extraOptions)) args.push('+set', option, '"' + value + '"');
+    for (const [option, value] of launchOptions(extraOptions)) {
+      // A saved server names its own mod and folders.
+      if (data.hosted && /^fs_/i.test(option)) continue;
+      args.push('+set', option, '"' + value + '"');
+    }
     if (data.address) args.push('+connect', data.address);
+    if (recording) args.push('+demo', recording.name, ...(recording.time ? [String(recording.time)] : []));
     const relay = data.address && relays.includes(data.relay) ? data.relay : null;
     // Archive and profile preparation can fail before the engine runs. Leave
     // the request in this tab until a reload would actually repeat the Join.
@@ -231,7 +265,7 @@ const GameLaunch = (() => {
       // A server link can start a game before the first visit to Home.
       try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }
     }
-    return {args, home:home.href, scope:homeScope, relay, address:data.address, password:data.password, commit};
+    return {args, home:homeOf(home, recording, data.hosted).href, scope:homeScope, relay, address:data.address, password:data.password, hosted:data.hosted, commit};
   }
 
   // Older game pages consume the launch in one step.

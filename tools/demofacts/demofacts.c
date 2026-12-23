@@ -382,6 +382,15 @@ static FILE *OpenRecording(const char *path)
     return fdopen(descriptor, "rb");
 }
 
+#if defined(__EMSCRIPTEN__)
+/* A page's worker holds the recording and nothing else of the player's: there are no other files, and the browser
+ * gives it no processes. The memory's limit is set when the program is linked, and the page ends a worker that takes
+ * too long. */
+static int GiveUpRights(void)
+{
+    return 1;
+}
+#else
 static int Limit(int what, rlim_t most)
 {
     struct rlimit limit;
@@ -424,6 +433,7 @@ static int GiveUpRights(void)
 #endif
     return done;
 }
+#endif
 #endif
 
 int main(int argc, char **argv)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {browser} from './configs_files.mjs';
+import {browser, fillDisk} from './configs_files.mjs';
 import {core, repository, resource, text} from './core_cases.mjs';
 
 const lib = name => import(new URL('../../src/web/launcher/src/lib/' + name + '.ts', import.meta.url));
@@ -17,7 +17,7 @@ const weapons = weaponNames(resource('WeaponNames'));
 const settled = () => new Promise(resolve => setTimeout(resolve, 20));
 
 // A home with what the game left in it. A recording's content is the answer the reader gives about it.
-async function home(saved) {
+async function home(saved, storage) {
   const page = browser();
   const files = new ProfileFiles(page.env);
   await files.exclusive(async () => { for (const [path, content] of Object.entries(saved)) await files.write(path, content); });
@@ -38,7 +38,7 @@ async function home(saved) {
     },
     close() {},
   });
-  return {page, files, folder, asked, library: new Library({files, newReader, weapons}), newReader};
+  return {page, files, folder, asked, library: new Library({files, newReader, weapons, storage}), newReader};
 }
 
 const header = text('{"format":1,"readable":true,"stopped":"header","map":"mp_carentan","mode":"tdm","server":"^2Sunday^7 Rifles"}');
@@ -127,19 +127,19 @@ test('a recording’s page is read once, and one that was left is not shown', as
   assert.equal(library.state.recording, null);
 });
 
-test('a reader that did not load is not taken for a damaged recording', async () => {
+test('a reader that is not there is not taken for a damaged recording', async () => {
   const {files} = await home({'main/demos/a.dm_1': sample('original-sd.json')});
   let works = false;
   const library = new Library({files, weapons, newReader: () => ({
     async read(file) {
-      if (!works) throw new ReaderUnavailable();
+      if (!works) throw new ReaderUnavailable('notLoaded');
       return {output: new Uint8Array(await file.arrayBuffer()), status: 0};
     },
     close() {},
   })});
   await library.load();
   await library.openRecording('a.dm_1');
-  assert.deepEqual(library.state.recording.reading, {state: 'unavailable', version: ''});
+  assert.deepEqual(library.state.recording.reading, {state: 'notLoaded', version: ''});
   works = true;
   await library.openRecording('a.dm_1');
   assert.equal(library.state.recording.reading.state, 'facts');
@@ -185,10 +185,74 @@ test('the reader answers one file after the other, and is ended when it hangs or
   stopped.close();
   assert.equal(await reading, null);
 
-  const missing = workers(() => null);
-  await assert.rejects(missing.read(file), ReaderUnavailable);
+  const missing = workers(() => 'missing');
+  await assert.rejects(missing.read(file), {reason: 'missing'});
   await assert.rejects(missing.read(file), ReaderUnavailable);
   assert.equal(FakeWorker.started.length, 1, 'a list of a hundred recordings asks for it once');
+});
+
+const names = library => library.state.demos.map(demo => demo.name).sort();
+const notes = library => library.state.notes.map(({tone, text}) => tone + ': ' + text);
+
+test('a recording of the player’s own is copied in under a name the game can play', async () => {
+  const {library} = await home({'main/demos/cup.dm_1': text('one')});
+  await library.load();
+  const own = (name, content) => new File([content], name);
+  await library.add([own('round (1).dm_1', 'x'), own('Cup.dm_1', 'other'), own('cup.DM_1', 'one'), own('training.mp4', 'film')]);
+  assert.deepEqual(names(library), ['Cup-2.dm_1', 'cup.dm_1', 'round__1_.dm_1']);
+  assert.deepEqual(notes(library), [
+    'bad: training.mp4 isn’t a Call of Duty 2 recording. A recording’s name ends in .dm_1.',
+    'ok: Added round__1_.dm_1, Cup-2.dm_1 and cup.dm_1. Your own files stay where they are.',
+  ]);
+  assert.equal(await library.state.demos.find(demo => demo.name === 'Cup-2.dm_1').file.text(), 'other');
+  library.dismiss();
+  assert.deepEqual(library.state.notes, []);
+});
+
+test('a recording that has no room is not added, and leaves nothing behind', async () => {
+  const space = {quota: 1000, usage: 997};
+  const {library, folder} = await home({'main/demos/a.dm_1': header}, {estimate: async () => space});
+  await library.load();
+  assert.equal(library.state.room, 3);
+  await library.add([new File(['four'], 'b.dm_1')]);
+  assert.deepEqual(notes(library), ['bad: b.dm_1 wasn’t added. It needs 4 B, and this browser has 3 B left for this site.']);
+  // The browser counted wrong, or something else took the room.
+  space.usage = 0;
+  fillDisk(true);
+  await library.add([new File(['four'], 'b.dm_1')]);
+  fillDisk(false);
+  assert.match(notes(library)[0], /has no room left for this site/);
+  assert.deepEqual([...(await folder('main/demos')).children.keys()], ['a.dm_1']);
+});
+
+test('renaming keeps the game’s rules, takes no other recording’s name, and works without a browser that can move files', async () => {
+  const {library, page, folder} = await home({'main/demos/one.dm_1': text('1'), 'main/demos/two.dm_1': text('2')});
+  await library.load();
+  const one = () => library.state.demos.find(demo => demo.name.toLowerCase() === 'one.dm_1');
+  assert.match((await library.rename(one(), 'my match')).problem, /^Use only letters/);
+  assert.equal((await library.rename(one(), 'TWO')).problem, 'You already have a recording with this name. Choose another.');
+  assert.deepEqual(await library.rename(one(), 'One'), {name: 'One.dm_1', problem: null}, 'only the letters’ case');
+  const moved = [];
+  (await (await folder('main/demos')).getFileHandle('two.dm_1')).move = async name => { moved.push(name); };
+  await library.rename(library.state.demos.find(demo => demo.name === 'two.dm_1'), 'final');
+  assert.deepEqual(moved, ['final.dm_1'], 'a browser that can move a file does');
+  library.moved('final.dm_1');
+  assert.deepEqual(notes(library), ['ok: Renamed to “final.dm_1”.'], 'its page opens with the message');
+  library.moved(null);
+  assert.deepEqual(notes(library), [], 'and it stays behind there');
+  assert.equal(await one().file.text(), '1');
+
+  assert.equal(await library.gameRuns(), false);
+  const quit = await page.play();
+  assert.equal(await library.gameRuns(), true, 'asked anew, not taken from the last reading');
+  assert.equal((await library.rename(one(), 'three')).problem, 'This recording couldn’t be renamed. Close the game in the other tab, then try again.');
+  assert.equal(await library.remove([one()]), false);
+  assert.deepEqual(notes(library), ['bad: It wasn’t deleted. Close the game in the other tab, then try again.']);
+  await library.add([new File(['x'], 'new.dm_1')]);
+  assert.deepEqual(notes(library), ['bad: new.dm_1 wasn’t added. Close the game in the other tab, then try again.']);
+  await quit();
+  assert.equal(await library.remove([one(), ...library.state.screenshots]), true);
+  assert.deepEqual(names(library), ['two.dm_1']);
 });
 
 test('every place in the Library has an address', () => {
@@ -199,4 +263,22 @@ test('every place in the Library has an address', () => {
   for (const hash of ['#library/demos/%E0%A4%A.dm_1', '#library/demos/..%2Fconfig.dm_1', '#library/demos/a.txt', '#library/matches/a.dm_1'])
     assert.equal(libraryRoute(hash).recording, null, hash);
   assert.ok(isLibraryHash('#library/demos') && !isLibraryHash('#libraryx'));
+});
+
+test('recordings dropped on another page are handed over once, and nothing else is', async () => {
+  const {sendToLibrary, takeSent} = await import(new URL('../../src/web/launcher/src/lib/library-door.ts', import.meta.url));
+  const file = name => new File(['x'], name);
+  globalThis.location = {hash: '#configs'};
+  try {
+    assert.equal(sendToLibrary([file('scrim.cfg')]), false);
+    assert.equal(sendToLibrary([file('one.dm_1'), file('scrim.cfg')]), false);
+    assert.equal(sendToLibrary([]), false);
+    assert.equal(location.hash, '#configs');
+    assert.equal(sendToLibrary([file('one.dm_1'), file('TWO.DM_1')]), true);
+    assert.equal(location.hash, '#library/demos');
+    assert.deepEqual(takeSent().map(({name}) => name), ['one.dm_1', 'TWO.DM_1']);
+    assert.deepEqual(takeSent(), []);
+  } finally {
+    delete globalThis.location;
+  }
 });

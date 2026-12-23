@@ -1,3 +1,4 @@
+import { features } from "./features.ts"
 import { mapPlace } from "./names.ts"
 import { pageLabels, pages } from "./pages.ts"
 import type { PageName } from "./pages.ts"
@@ -20,9 +21,9 @@ export const settingsRows: readonly (readonly [string, PaneName])[] = [
   ["Game files", "data"], ["Kept when space runs low", "data"], ["Room in this browser", "data"], ["Remove the game files", "data"],
   ["Server downloads", "data"], ["Download storage limit", "data"], ["Set up again", "data"],
   ["CD key", "privacy"], ["Send crash reports to CoD2 Unbound", "privacy"], ["Send usage data to CoD2 Unbound", "privacy"],
-  ["Match summaries", "privacy"], ["What CoD2 Unbound contacts", "privacy"],
+  ...(features.matchSummaries ? [["Match summaries", "privacy"]] as const : []), ["What CoD2 Unbound contacts", "privacy"],
   ["Tell me when a newer version is ready", "updates"],
-  ["Extra launch options", "advanced"], ["Settings of this page", "advanced"], ["Remove everything from this browser", "advanced"],
+  ["Extra launch options", "advanced"], ["Logs", "advanced"], ["Settings of this page", "advanced"], ["Remove everything from this browser", "advanced"],
 ]
 
 export type JumpTarget =

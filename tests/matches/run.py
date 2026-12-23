@@ -18,7 +18,12 @@ parser.add_argument('--verify-production', action='store_true')
 parser.add_argument('--case', action='append', choices=['metrics', 'lifecycle', 'unmeasured', 'overflow',
                     'retention', 'privacy', 'startup-privacy', 'concurrency', 'symlink-file',
                     'symlink-directory', 'symlink-temporary', 'symlink-lock', 'directory-lock', 'fifo-lock'])
+parser.add_argument('--browser', action='store_true', help="the browser's way of writing the history")
 args = parser.parse_args()
+if args.browser:
+    # What is left out is about links and other processes. A page's folder has no links, and one game at a time.
+    shared = ['metrics', 'lifecycle', 'unmeasured', 'overflow', 'retention', 'privacy']
+    args.case = [case for case in args.case or shared if case in shared]
 output = args.output.resolve()
 if ROOT == output or ROOT in output.parents:
     parser.error('--output must be outside the checkout')
@@ -65,8 +70,8 @@ if args.verify_production:
             subprocess.run(['cmp', str(before), str(after)], check=True)
             print('PASS: production TU + native-off cmp', path, flush=True)
         else:
-            legacy = subprocess.run(['unifdef', '-UCOD2_X64'], input=(ROOT / path).read_bytes(), capture_output=True).stdout
-            assert legacy == b''
+            legacy = subprocess.run(['unifdef', '-UCOD2_RECONCILED'], input=(ROOT / path).read_bytes(), capture_output=True).stdout
+            assert legacy == b'#include "cod2_platform.h"\n'
             dedicated = output / 'summary-dedicated.o'
             subprocess.run(['taskpolicy', '-b', 'nice', '-n', '19', *production_flags, '-DDEDICATED',
                             '-c', str(ROOT / path), '-o', str(dedicated)], cwd=ROOT, check=True)
@@ -76,7 +81,7 @@ source_path = 'src/PC/client_mp/cl_main_mp.c'
 source = (subprocess.check_output(['git', 'show', args.lifecycle_baseline + ':' + source_path], cwd=ROOT).decode()
           if args.lifecycle_baseline else (ROOT / source_path).read_text())
 # The native and browser disconnect conditions open the same block in separate branches.
-native = subprocess.run(['unifdef', '-U__EMSCRIPTEN__'], input=source, text=True, capture_output=True)
+native = subprocess.run(['unifdef', '-U__EMSCRIPTEN__', '-UCOD2_HOSTED'], input=source, text=True, capture_output=True)
 if native.returncode not in (0, 1):
     raise RuntimeError(native.stderr)
 source = native.stdout
@@ -143,6 +148,7 @@ if args.case == ['startup-privacy']:
     raise SystemExit(0)
 subprocess.run(['taskpolicy', '-b', 'nice', '-n', '19', *flags,
                 '-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+                *(['-DMATCH_BROWSER'] if args.browser else []),
                 '-I' + str(output), str(ROOT / 'tests/matches/summary.c'), '-o', str(exe)], cwd=ROOT, check=True)
 for case in ['metrics', 'lifecycle', 'unmeasured', 'overflow', 'retention', 'privacy', 'symlink-file',
              'symlink-directory', 'symlink-temporary', 'symlink-lock', 'directory-lock', 'fifo-lock']:
@@ -174,6 +180,10 @@ for case in ['metrics', 'lifecycle', 'unmeasured', 'overflow', 'retention', 'pri
                 import os
                 os.mkfifo(lock, 0o600)
             else: (path.parent / 'matches.jsonl.tmp').symlink_to(target)
+    if args.browser and case != 'privacy':
+        # A tab closed while it wrote.
+        path.parent.mkdir(parents=True, exist_ok=True)
+        (path.parent / 'matches.jsonl.tmp').write_text('{"cut')
     subprocess.run(['taskpolicy', '-b', 'nice', '-n', '19', str(exe), case, str(home)], check=True)
     if case == 'privacy':
         assert not path.exists() and not (home / 'main/stats').exists(), 'Privacy off created summary storage'
@@ -213,6 +223,9 @@ for case in ['metrics', 'lifecycle', 'unmeasured', 'overflow', 'retention', 'pri
     else:
         assert len(records) == 200 and all(row['durationSeconds'] == .003 for row in records)
     assert not list((home / 'main/stats').glob('*.tmp')), 'Temporary retention file left behind'
+    if args.browser:
+        print('PASS: browser', case)
+        continue
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
     assert lock.is_file() and stat.S_IMODE(lock.stat().st_mode) == 0o600

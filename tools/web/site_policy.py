@@ -71,8 +71,8 @@ def site(root, local=False):
 
 
 def caddy(policies):
-    """One header for every file, then the pages' own."""
-    lines = [f'header {HEADER} "{policy()}"']
+    """The pages' own headers, and one for every other file. No address matches two of them."""
+    lines = ['@notpages not path ' + ' '.join(policies), f'header @notpages {HEADER} "{policy()}"']
     grouped = {}
     for url, value in policies.items():
         grouped.setdefault(value, []).append(url)

@@ -805,6 +805,16 @@ The game works the value out at each connection, so a new key counts from the ne
 
 `tests/browser/cod2x_player_identity.c` checks the value, the refused keys and each connection against `tests/browser/cod2x_player_identity.json`, which was computed separately and which the relay's check shares. No server has accepted a browser player with this value yet.
 
+## Browser CoD2x match host
+
+A CoD2x match hosted in a page makes the desktop host's join checks in the same order: game version, CoD2x version, a 32-character `cl_hwid2`, the challenge, then bans. A player older than the host is refused and a newer one is let in. Bans follow a number made from `cl_hwid2`, not the key server's number. The host's own player may join without a key, which the desktop never needs because it always has an identity. When the key server is silent, a player gets in after five seconds. `sv_cracked`, `unbanAll` and `showPacketStrings` work, and `getstatus` reports protocol 120.
+
+Scripts can use `getHWID`, `getIp`, `getCDKeyHash`, `getAuthorizationStatus`, `getStance`, `getViewOrigin`, `isUsingTurret` and `stripColorCodes`. Player names in script, say and leave messages lose their colour codes, and `obituary` sends the kill feed icons a script gives it. `sv_playerBroadcastLimit`, 40 updates a second, the leg timer after a grenade throw and `sv_wallbang` follow the desktop. The Original edition is unchanged.
+
+Not shared: the rule that sends only zPAM's own files to the web when a host's downloads are off. It belongs to the desktop's built-in zPAM, which the page does not have.
+
+`tests/browser/cod2x_host.c`, `cod2x_host_script.c`, `cod2x_host_names.c`, `cod2x_host_players.c`, `cod2x_leg_timer.c` and `cod2x_wallbang.c` run this code as wasm32. No match between two browsers has been played with it, so the relay and the page still offer only Original 1.3 matches.
+
 ## Browser recording player
 
 A page plays recordings with the desktop's player: the bar with marks for rounds and kills, jumps, speed, pause, single pictures, the three cameras, the scoreboard, the keys, starting at a time and the box at the end. The files are the desktop's own. `src/web/recording_player.c` gives them the browser's keys, mouse and first click. These parts differ on purpose:
@@ -852,6 +862,12 @@ At `7cf61fae` (#995) the next-file timeout check in `cl_main_mp.c` also receives
 At `ab4efe05` (#986) the only change among the ten voice dependencies is a browser-only call in `cl_main_mp.c` after the client accepts a server message. While a download is pending, the new helper reads recently accepted server commands and remembers whether a round restarted. It does not modify the commands or the voice path. Both voice sources are unchanged.
 
 At `29c79e53` (#491), the only change among the ten voice dependencies since `ab4efe05` is the input field selection in `MSG_WriteDeltaUsercmdKey`. Its caller is `CL_WritePacket`. Voice uses `CL_WriteVoicePacket` and sends its own message. Both reviewed voice sources and the voice packet path are unchanged. The voice routing and host checks passed in both release builds.
+
+## Browser match summaries
+
+The browser's game writes a line about each match into `main/stats/matches.jsonl` in the player's folder, in the desktop's format and under the same setting, `cl_matchSummaries`. Three things differ. The host layer writes the file (`src/web/match_history.c`), because a browser cannot replace a file that is still open and the page's lock already keeps a second game away. The renderer's counters are left out. A frame longer than a tenth of a second is counted in the line but not printed, because a browser slows a hidden page down on purpose. A tab closed during a match leaves no line.
+
+`tests/matches/run.py --browser` drives this writer with the desktop's cases, natively. The changed files compile for wasm32 in both editions. The game has not written a line in a running browser yet.
 
 ## Mac multiplayer menu parity
 
@@ -1905,9 +1921,9 @@ and their reviewed commit.
       ]
     },
     {
-      "label": "Browser CoD2x client controls",
+      "label": "Browser CoD2x client controls, identity and match host",
       "base": "e4c3b07d705f11571313dc1a3f9172fb943c1491",
-      "reviewed": "f0aae33ed3256aafaea0aac1e4caeadbb38844d1",
+      "reviewed": "f6d403dbe5d3ee0d9e92fc1f2a21dc176b5f2336",
       "dependencies": [],
       "sources": [
         "src/PC/bgame/bg_animation_mp.c",
@@ -1916,15 +1932,49 @@ and their reviewed commit.
         "src/PC/cgame_mp/cg_weapons.c",
         "src/PC/client_mp/cl_input.c",
         "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/game_mp/g_client_script_cmd_mp.c",
+        "src/PC/game_mp/g_cmds_mp.c",
+        "src/PC/game_mp/g_cod2x_wallbang.c",
+        "src/PC/game_mp/g_cod2x_wallbang.h",
+        "src/PC/game_mp/g_main_mp.c",
+        "src/PC/game_mp/g_scr_main_mp.c",
+        "src/PC/game_mp/g_weapon_mp.c",
         "src/PC/gfx_d3d/r_staticmodelcache.c",
         "src/PC/qcommon/cmd.c",
+        "src/PC/qcommon/cod2x.h",
         "src/PC/qcommon/cod2x_features.c",
         "src/PC/qcommon/cod2x_features.h",
         "src/PC/qcommon/cod2x_pose.c",
         "src/PC/qcommon/cod2x_runtime.c",
+        "src/PC/qcommon/net_chan_mp.c",
+        "src/PC/server_mp/cod2x_client_identity.h",
+        "src/PC/server_mp/cod2x_host_protocol.h",
+        "src/PC/server_mp/cod2x_server.c",
+        "src/PC/server_mp/cod2x_server.h",
+        "src/PC/server_mp/sv_client_mp.c",
+        "src/PC/server_mp/sv_init_mp.c",
+        "src/PC/server_mp/sv_main_mp.c",
         "src/web/seams/cod2x_runtime/01.inc",
         "src/web/seams/linux_input/01.inc",
         "src/web/seams/linux_input/02.inc"
+      ]
+    },
+    {
+      "label": "Browser match summaries",
+      "base": "ddccecd53897a8b4dbc5cd685fe30cd41c0581ef",
+      "reviewed": "ff54cad5e2f731e3cf04857769084d376a71c10e",
+      "dependencies": [
+        "src/web/match_history.c",
+        "src/web/seams/common/10.inc"
+      ],
+      "sources": [
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/client_mp/cl_parse_mp.c",
+        "src/PC/qcommon/frame_activity.h",
+        "src/PC/qcommon/match_summary.c",
+        "src/PC/qcommon/match_summary.h",
+        "src/headers/cod2_host.h",
+        "src/PC/qcommon/common.c"
       ]
     },
     {

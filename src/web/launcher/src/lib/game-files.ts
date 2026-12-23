@@ -24,7 +24,7 @@ export const bytes = (size: number) =>
 
 // Read metadata only. Count each content hash once, even when both editions
 // use it. Empty destinations and the writer's temporary files aren't archives.
-async function hostedSizes(env: FileEnvironment, current: () => boolean) {
+export async function hostedSizes(env: FileEnvironment, current: () => boolean) {
   const sizes = new Map<string, number>()
   if (!env.HostedAssets.diskDirectory || !env.navigator.storage?.getDirectory) return sizes
   const root = await env.navigator.storage.getDirectory()

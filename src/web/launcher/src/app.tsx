@@ -1,47 +1,28 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react"
+import { cn } from "cn"
+import { useEffect, useLayoutEffect, useState } from "react"
 
 import type { Launcher } from "@/app-state"
 import { ConfigsDoor } from "@/components/configs-door"
 import { ConfirmProvider } from "@/components/confirm"
-import { Home, type RecentRow } from "@/components/home"
+import { useCommands } from "@/components/commands"
+import { NewsSheet, ReportSheet, ShortcutsSheet } from "@/components/help"
+import { Home } from "@/components/home"
 import { HostingPage } from "@/components/hosting"
+import { JumpPalette } from "@/components/jump"
+import { KeySheet } from "@/components/key-sheet"
 import { LibraryDoor } from "@/components/library-door"
 import { PhoneNotice } from "@/components/phone"
 import { Servers } from "@/components/servers"
 import { SettingsDialog } from "@/components/settings"
+import { AcknowledgementsSheet } from "@/components/acknowledgements"
+import { LogSheet, ProblemReportSheet } from "@/components/problem-report"
+import { QuestionSheet } from "@/components/questions"
 import { CantRun, SetupPage } from "@/components/setup"
 import { StartCard, type StartState } from "@/components/start-card"
 import { TopBar } from "@/components/top-bar"
-import { dayOf, editionName, mapPlace, modeName } from "@/lib/names"
-import { recentInfo } from "@/lib/servers"
+import type { WatchedRecording } from "@/lib/env"
+import { useLight } from "@/lib/use-light"
 import { useStore } from "@/lib/use-store"
-
-
-function useLight() {
-  return useSyncExternalStore(
-    listener => {
-      const observer = new MutationObserver(listener)
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] })
-      return () => observer.disconnect()
-    },
-    () => document.documentElement.dataset.theme === "light"
-  )
-}
-
-function recentRows(): RecentRow[] {
-  const info = recentInfo()
-  return GameLaunch.readList("recent").map(address => {
-    const server = info[address]
-    if (!server) return { address }
-    return {
-      address,
-      name: server.name,
-      map: server.map,
-      meta: [mapPlace(server.map), modeName(server.mode), server.extended === null ? "" : editionName(server.extended)].filter(Boolean).join(" · "),
-      when: dayOf(server.when),
-    }
-  })
-}
 
 /* The faint contour lines behind the server list, as drawn. */
 function Contours() {
@@ -58,6 +39,17 @@ function Contours() {
   )
 }
 
+/* A reload ends a server that runs beside the page, and its players with it. */
+function reloadAsk(hosting: Launcher["hosting"]) {
+  const server = hosting.running(), players = hosting.state.live?.host.players.filter(player => !player.host).length ?? 0
+  return server && hosting.state.live && {
+    title: `Stop “${server.name}” and reload?`,
+    body: `${players ? `${players === 1 ? "1 player is" : `${players} players are`} on it and will be disconnected. ` : ""}The server stays stopped after the reload. Start it again in Servers › Hosting.`,
+    action: "Stop and Reload",
+    danger: true,
+  }
+}
+
 /* The page as a whole: Home, Servers, Library or Configs under the top bar, Settings over them, setup over everything on a first
    visit, and the starting card after Launch. */
 export function App({ launcher, start }: { launcher: Launcher; start?: { state: StartState; leave: (setup?: boolean) => void } }) {
@@ -66,7 +58,6 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const servers = useStore(launcher.servers)
   const hosting = useStore(launcher.hosting)
   const setup = useStore(launcher.setup)
-  const preferences = useStore(launcher.settings, () => launcher.settings.preferences)
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const [starting, setStarting] = useState<StartState | null>(null)
   const [stopped, setStopped] = useState(() => {
@@ -84,25 +75,34 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
     if (!starting) return
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        launcher.servers.start(null)
+        const { watching } = launcher.page.state
+        launcher.page.set({ watching: null })
+        if (watching) launcher.servers.watch(watching)
+        else launcher.servers.start(null)
         if (launcher.servers.state.notice) setStarting(null)
       })
     })
     return () => cancelAnimationFrame(frame)
   }, [launcher, starting])
 
-  if (launcher.phone && !start) return <PhoneNotice light={light} />
-  if (launcher.unsupported && !start) return <CantRun checks={launcher.unsupported} light={light} />
-
-  const openSettings = (pane = "general") => launcher.page.set({ settingsOpen: true, settingsPane: pane })
-  const launch = () => {
-    dismissStopped()
-    setStarting({ progress: 0 })
-  }
   const dismissStopped = () => {
     setStopped(false)
     try { sessionStorage.removeItem(GameLaunch.scope + "stopped") } catch { /* Nothing to forget. */ }
   }
+  const launch = () => {
+    dismissStopped()
+    setStarting({ progress: 0 })
+  }
+  const watch = (recording: WatchedRecording) => {
+    launcher.page.set({ watching: recording })
+    launch()
+  }
+  const busy = !!start || !!starting || setup.open || launcher.phone || !!launcher.unsupported
+  const go = useCommands(launcher, { enabled: !busy, launch })
+
+  if (launcher.phone && !start) return <PhoneNotice light={light} />
+  if (launcher.unsupported && !start) return <CantRun checks={launcher.unsupported} light={light} />
+
   const onHosting = hosting.open && !start
   const onServers = (!!servers.page || onHosting) && !start
   const onConfigs = page.page === "configs" && !start
@@ -112,11 +112,14 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
     <TopBar
       current={current}
       newer={page.newer && pageSettings.newerNotice && !start}
-      onSettings={() => openSettings()}
+      onSettings={() => launcher.openSettings()}
+      onSheet={sheet => launcher.page.set({ sheet })}
       onReload={() => location.reload()}
+      reloadAsk={reloadAsk(launcher.hosting)}
     />
   )
   const cardState = start?.state ?? starting
+  const closeSheet = () => launcher.page.set({ sheet: null })
   return (
     <ConfirmProvider>
       {onServers ? (
@@ -136,7 +139,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       ) : onLibrary ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
           {top}
-          <LibraryDoor launcher={launcher} />
+          <LibraryDoor launcher={launcher} onWatch={watch} />
         </div>
       ) : onConfigs ? (
         <div className="relative flex h-screen min-h-150 flex-col overflow-hidden" inert={!!cardState || setup.open}>
@@ -146,33 +149,29 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
         </div>
       ) : (
         <Home
+          launcher={launcher}
           light={light}
-          name={preferences.name}
-          paired={launcher.paired}
-          edition={launcher.edition}
-          preferExtended={preferences.preferExtended}
-          display={preferences.display}
-          configName={pageSettings.configName || ""}
-          recent={recentRows()}
           onLaunch={launch}
-          onJoin={address => { location.hash = "join=" + address }}
-          onEdition={extended => {
-            try { launcher.settings.save({ ...launcher.settings.preferences, preferExtended: extended }) }
-            catch { launcher.page.set({ notice: "Could not save your game version." }) }
-          }}
-          onSettings={() => openSettings()}
-          onConfig={() => openSettings("config")}
           stopped={stopped && !start}
           onDismissStopped={dismissStopped}
-          versionMenu={page.versionMenu}
-          onVersionMenu={open => launcher.page.set({ versionMenu: open })}
           inert={!!cardState || setup.open}
         >
           {top}
         </Home>
       )}
       <SettingsDialog launcher={launcher} />
-      {setup.open && !start && <SetupPage setup={launcher.setup} light={light} link={servers.waiting} />}
+      {page.sheet === "jump" && <JumpPalette launcher={launcher} onClose={closeSheet} onGo={go} />}
+      {page.sheet === "shortcuts" && <ShortcutsSheet onClose={closeSheet} />}
+      {page.sheet === "news" && <NewsSheet launcher={launcher} onClose={closeSheet} />}
+      {page.sheet === "report" && <ReportSheet launcher={launcher} onClose={closeSheet} />}
+      {page.sheet === "key" && <KeySheet launcher={launcher} onClose={closeSheet} />}
+      {page.sheet === "saveReport" && <ProblemReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
+      {page.sheet === "log" && <LogSheet overDialog={page.settingsOpen} onClose={closeSheet} onReport={() => launcher.page.set({ sheet: "saveReport" })} />}
+      {page.sheet === "acknowledgements" && <AcknowledgementsSheet overDialog={page.settingsOpen} onClose={closeSheet} />}
+      {(page.sheet === "crash" || page.sheet === "usage") && (
+        <QuestionSheet key={page.sheet} launcher={launcher} question={page.sheet} onClose={() => launcher.asked()} />
+      )}
+      {setup.open && !start && <SetupPage launcher={launcher} light={light} link={servers.waiting} />}
       {cardState && (
         <StartCard
           state={cardState}
@@ -184,7 +183,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
         />
       )}
       {notice && !cardState && (
-        <output role="alert" className="glass fixed inset-be-6 inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control">
+        <output role="alert" className={cn("glass fixed inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control", stopped && page.page === "home" ? "inset-be-24" : "inset-be-6")}>
           {notice}
         </output>
       )}

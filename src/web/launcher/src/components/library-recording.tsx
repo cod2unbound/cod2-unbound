@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { ChevronLeftIcon, InfoIcon, LoaderCircleIcon, TriangleAlertIcon } from "lucide-react"
+import { ChevronLeftIcon, InfoIcon, LoaderCircleIcon, PlayIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import type * as React from "react"
 
@@ -12,6 +12,7 @@ import type { RecordingHeader } from "@/core/recording-facts"
 import { killsIn, killsTitle, notRecorded, recordingWords } from "@/core/recording-page"
 import type { PageKill, PagePart, PagePlayer, PageRound, RecordingPage, RoundChoice } from "@/core/recording-page"
 import { cleanName, recordingPlace } from "@/core/recording-text"
+import { features } from "@/lib/features.ts"
 import { stamp } from "@/lib/library"
 import type { LibraryItem, OpenRecording } from "@/lib/library"
 import { tabHash } from "@/lib/library-route"
@@ -21,16 +22,40 @@ import { tabHash } from "@/lib/library-route"
 type Side = "kills" | "players"
 
 const backLink = "flex h-7 w-fit items-center gap-1 rounded-capsule px-1.5 text-control font-semibold text-link no-underline hover:underline"
+/* The heads stand in the same columns as the rows: what the row's button holds, then the place of the play symbol. */
+const listLabels = "t-label flex shrink-0 items-center border-x border-transparent px-2.5 pbe-2"
+const chooserColumns = "flex min-w-0 flex-1 items-center"
 const row = cn(choiceRow, "relative h-9 shrink-0 rounded-well px-2.5 text-control")
+/** The small play symbol at the end of a row. Tab reaches the one of the chosen row. */
+function WatchHere({ from, chosen, className, onWatch }: { from: string; chosen: boolean; className?: string; onWatch: () => void }) {
+  return (
+    <Button
+      variant="icon"
+      size="icon-sm"
+      className={cn("z-1", chosen ? "text-brand" : "text-tertiary", className)}
+      tabIndex={chosen ? 0 : -1}
+      aria-label={`Watch from ${from}`}
+      title="Watch From Here"
+      onClick={onWatch}
+    >
+      <PlayIcon aria-hidden className="size-3 fill-current" />
+    </Button>
+  )
+}
+
 /* The button that chooses a row covers the whole of it. */
 const chooser = "flex h-full min-w-0 flex-1 cursor-pointer items-center border-0 bg-transparent p-0 text-start text-inherit outline-none after:absolute after:inset-0 after:rounded-well focus-visible:after:outline-3 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring/75 focus-visible:after:outline-solid"
 
-export function RecordingView({ name, known, header, recording, onRetry }: {
+export function RecordingView({ name, known, header, recording, notes, menu, onWatch, onRetry }: {
   name: string
   /** Its row in the list. Null when the file is not there. */
   known: LibraryItem | null
   header: RecordingHeader | null
   recording: OpenRecording | null
+  notes: React.ReactNode
+  menu: React.ReactNode
+  /** From the beginning, or from a time in the recording. */
+  onWatch: (time?: number) => void
   onRetry: () => void
 }) {
   useEffect(() => {
@@ -79,8 +104,14 @@ export function RecordingView({ name, known, header, recording, onRetry }: {
               {known.size} · file date {stamp(known.file.lastModified)}
             </p>
           </div>
+          {menu}
+          {state === "cannotBeRead" && <Button size="md" onClick={() => onWatch()}><PlayIcon aria-hidden className="fill-current" />Try to Watch</Button>}
+          {state !== "cannotBeRead" && state !== "otherVersion" && (
+            <Button size="md" variant="prominent" onClick={() => onWatch()}><PlayIcon aria-hidden className="fill-current" />Watch</Button>
+          )}
         </header>
       </div>
+      {notes}
       <Notice state={state} version={version} length={page?.length ?? ""} onRetry={onRetry} />
       {state === "loading" && (
         <p role="status" className="t-sub m-0 flex items-center justify-center gap-2.5 pbs-42">
@@ -88,7 +119,7 @@ export function RecordingView({ name, known, header, recording, onRetry }: {
           Reading the recording…
         </p>
       )}
-      {page && <Lists page={page} />}
+      {page && <Lists page={page} onWatch={onWatch} />}
     </main>
   )
 }
@@ -100,7 +131,8 @@ function Notice({ state, version, length, onRetry }: { state: string; version: s
   if (state === "otherVersion") return info(recordingWords.otherVersion(version))
   if (state === "cannotBeRead")
     return <Banner role="status" className="shrink-0" icon={<TriangleAlertIcon aria-hidden />}>{recordingWords.cannotBeRead}</Banner>
-  if (state !== "unavailable") return null
+  if (state === "missing") return info("This version of the page can’t list the rounds and kills of a recording.")
+  if (state !== "notLoaded") return null
   return (
     <Banner role="alert" className="shrink-0 items-center" icon={<TriangleAlertIcon aria-hidden />}>
       <div className="flex items-center gap-3">
@@ -137,14 +169,14 @@ const weaponColumn = "flex-5 max-xl:flex-11"
 
 const heading = (name: string) => <h3 className="t-label m-0 flex h-9 shrink-0 items-end px-2.5 pbe-1">{name}</h3>
 
-function Lists({ page }: { page: RecordingPage }) {
+function Lists({ page, onWatch }: { page: RecordingPage; onWatch: (time: number) => void }) {
   const [round, setRound] = useState<RoundChoice>(null)
   const [side, setSide] = useState<Side>("kills")
   const hasRounds = page.parts.some(part => part.rounds.length > 0)
   const chosen = round && `${round.part} ${round.number}`
   return (
     <div className="flex min-h-0 flex-1 gap-4">
-      {hasRounds && <Rounds page={page} chosen={chosen} onChoose={setRound} />}
+      {hasRounds && <Rounds page={page} chosen={chosen} onChoose={setRound} onWatch={onWatch} />}
       <section aria-label={side === "kills" ? "Kills" : "Players"} className="flex min-w-0 flex-1 flex-col rounded-panel border border-border bg-card px-2.5 pbs-3">
         <div className="flex shrink-0 items-center justify-between gap-3 ps-2.5 pe-1.5 pbe-3">
           <h2 className="t-panel m-0 truncate" aria-live="polite">{side === "players" ? "Players" : killsTitle(page, round)}</h2>
@@ -152,13 +184,13 @@ function Lists({ page }: { page: RecordingPage }) {
         </div>
         {side === "players"
           ? <Players parts={round === null ? page.parts : page.parts.filter(part => part.id === round.part)} severalMaps={page.parts.length > 1} />
-          : <Kills key={chosen} page={page} round={round} />}
+          : <Kills key={chosen} page={page} round={round} onWatch={onWatch} />}
       </section>
     </div>
   )
 }
 
-function Rounds({ page, chosen, onChoose }: { page: RecordingPage; chosen: string | null; onChoose: (round: RoundChoice) => void }) {
+function Rounds({ page, chosen, onChoose, onWatch }: { page: RecordingPage; chosen: string | null; onChoose: (round: RoundChoice) => void; onWatch: (time: number) => void }) {
   const line = (round: PageRound | null) => {
     const id = round && `${round.part} ${round.number}`
     return (
@@ -175,13 +207,20 @@ function Rounds({ page, chosen, onChoose }: { page: RecordingPage; chosen: strin
             </>
           )}
         </button>
+        {features.jumpsInRecordings && (round ? (
+          <WatchHere from={`round ${round.number}`} chosen={id === chosen} onWatch={() => {
+            onChoose(round)
+            onWatch(round.start)
+          }} />
+        ) : <span className="w-7" />)}
       </li>
     )
   }
   return (
     <section aria-label="Rounds" className="flex w-82.5 shrink-0 flex-col overflow-hidden rounded-panel border border-border bg-card px-2.5 pbs-3.5 max-xl:w-67.5">
-      <div aria-hidden className="t-label flex shrink-0 items-center gap-2.5 px-2.5 pbe-2">
-        <span className="flex-1">Round</span><span className="w-21 text-center">Allies – Axis</span><span className="w-10 text-end">Length</span>
+      <div aria-hidden className={listLabels}>
+        <span className={cn(chooserColumns, "gap-2.5")}><span className="flex-1">Round</span><span className="w-21 text-center">Allies – Axis</span><span className="w-10 text-end">Length</span></span>
+        {features.jumpsInRecordings && <span className="w-7" />}
       </div>
       <div data-list="rounds" className="min-h-0 flex-1 overflow-y-auto pbe-2.5" onKeyDown={moveFocus}>
         <ul className="m-0 flex list-none flex-col p-0">
@@ -196,7 +235,7 @@ function Rounds({ page, chosen, onChoose }: { page: RecordingPage; chosen: strin
   )
 }
 
-function Kills({ page, round }: { page: RecordingPage; round: RoundChoice }) {
+function Kills({ page, round, onWatch }: { page: RecordingPage; round: RoundChoice; onWatch: (time: number) => void }) {
   const [chosen, setChosen] = useState<PageKill | null>(null)
   const parts = killsIn(page, round)
   const first = parts.find(part => part.kills.length > 0)?.kills[0]
@@ -205,8 +244,9 @@ function Kills({ page, round }: { page: RecordingPage; round: RoundChoice }) {
   const time = page.length.length > 5 ? "w-13.5" : "w-11"
   return (
     <>
-      <div aria-hidden className="t-label flex shrink-0 items-center gap-3 px-2.5 pbe-2">
-        <span className={time}>Time</span><span className="flex-4">Player</span><span className={weaponColumn}>Weapon</span><span className="flex-4">Killed</span>
+      <div aria-hidden className={listLabels}>
+        <span className={cn(chooserColumns, "gap-3")}><span className={cn(time, "shrink-0")}>Time</span><span className="flex-4">Player</span><span className={weaponColumn}>Weapon</span><span className="flex-4">Killed</span></span>
+        {features.jumpsInRecordings && <span className="w-32.5 max-xl:w-7" />}
       </div>
       <div data-list="kills" className="min-h-0 flex-1 overflow-y-auto pbe-2.5" onKeyDown={moveFocus}>
         <ul className="m-0 flex list-none flex-col p-0">
@@ -228,6 +268,17 @@ function Kills({ page, round }: { page: RecordingPage; round: RoundChoice }) {
                   </span>
                   <Who name={kill.killed} />
                 </button>
+                {features.jumpsInRecordings && (
+                  <span className="flex w-32.5 justify-end max-xl:w-7">
+                    {kill === chosen && (
+                      <Button size="sm" className="z-1 max-xl:hidden" aria-label={`Watch from ${kill.time}`} onClick={() => onWatch(kill.start)}>Watch From Here</Button>
+                    )}
+                    <WatchHere from={kill.time} chosen={kill === chosen} className={kill === chosen ? "xl:hidden" : undefined} onWatch={() => {
+                      setChosen(kill)
+                      onWatch(kill.start)
+                    }} />
+                  </span>
+                )}
               </li>
             )),
           ])}

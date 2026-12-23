@@ -1,7 +1,7 @@
 #ifndef COD2_FRAME_ACTIVITY_H
 #define COD2_FRAME_ACTIVITY_H
 
-#if defined(COD2_X64) && !defined(DEDICATED)
+#if (defined(COD2_X64) || COD2_HOSTED) && !defined(DEDICATED)
 #include <stdint.h>
 #include <time.h>
 
@@ -14,6 +14,10 @@ typedef struct {
     unsigned count[FRAME_ACTIVITY_COUNT];
     uint64_t usec[FRAME_ACTIVITY_COUNT];
 } FrameActivity;
+#endif
+
+/* The browser counts none of this: its match summaries say how a match went, not what drew it. */
+#if defined(COD2_X64) && !defined(DEDICATED)
 
 /* Coalesced, initially null in standalone renderer fixtures. Match summaries
  * attach the collector only when the user's local diagnostics are enabled. */

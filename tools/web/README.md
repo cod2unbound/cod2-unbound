@@ -297,6 +297,23 @@ short list of messages applies as for listed servers: game packets, voice,
 HTTPS proxy needs no further route. Earlier relays answer `POST /servers` with
 405, and the page then falls back to the directory.
 
+#### A full site says so
+
+One relay uses one processor. `--connections` limits the sockets of all players
+together, 128 without the option. A player holds one, and a second for some
+seconds at each key check. Guests of a hosted match who play without a browser
+hold none, so `--busy-at 70` also closes the door while the relay uses 70
+percent of its processor. Then `POST /servers` answers `full`, the launcher
+says so before the game loads, and a page that wants to host hears that no
+place is left. Whoever is connected plays on, key checks included.
+
+`python -B tests/browser/relay_load.py` measures what a machine carries, on
+loopback alone, with players that send 60 packets a second and get 20
+snapshots. Run it on the machine that will serve the site. On an Apple M6 one
+relay carried 500 players with 99 of 100 packets within 12 milliseconds. At 600
+it got slow. A match of twelve hosted by a browser costs about as much as 20 to
+30 players on servers, because its packets pass the relay twice.
+
 #### CoD2x servers know a browser player by an ID of the CD key
 
 A CoD2x server makes its bans from the player's `cl_hwid2`. A page cannot read
@@ -372,9 +389,9 @@ to the relay. The game page offers to let others join only when
 `/match` answers.
 
 `--announce` names the masters that hear about a match when its host chose to
-list it. Without it no match is ever reported. The browser build lacks
-CoD2x's server side, which checks the version and the identity of who joins.
-Until it has one, the relay refuses CoD2x matches and the page greys out the
+list it. Without it no match is ever reported. The browser build has
+CoD2x's join checks, but no CoD2x match between browsers has been played
+yet. Until one has, the relay refuses CoD2x matches and the page greys out the
 choice (`MATCH_EDITIONS` and `CoD2GameHost.editions`). The relay sends the server's
 own heartbeat every three minutes from the match's port, asks the host's game
 for its status every ten, and reports the end. `HEAD /match` returns the
@@ -395,6 +412,8 @@ closes the route of its browser players with 4000 (the host stopped sharing),
 | The host reaches only addresses that wrote to its port, never private or reserved ones | A page must not reach into other networks |
 | Two matches for each person, and one port for each match | One person cannot take every port |
 
+| All places for players are taken, or the relay is busy | The page hears that the site is full |
+
 The word travels in the game's own `echo` message, which the original client
 and CoD2x both answer. A single status reply is larger than its question. That is how every server
 list works, so the limits bound the total and not that one reply. When a host
@@ -403,6 +422,41 @@ timeout. A port that was just used is the last to be used again. Run
 `python tests/browser/voice_transport.py` for the loopback checks. They use
 stand-ins for the key server and the masters. The checks run in the
 `web-relay-venv` environment: Python 3.12 with `aiohttp` 3.14.5.
+
+### Servers saved in the launcher
+
+Servers › Hosting keeps its list in the page's plain storage and each server's
+passwords in the encrypted store. Maps and mods are copied into the browser's
+own files under `hosting/`, apart from the installation and the player's
+folder. A record in IndexedDB says which copy stands for which path, so a
+change is complete or has not happened, a duplicated server shares its files,
+and a copy that no record names is deleted.
+
+Start and Play hands the server's settings, its files and its reach to the game
+page through the encrypted store. The launch request carries only the name of
+that entry, which can be read once. The game page puts links to the files and
+the settings into `/server` in memory, names it `fs_cdpath`, and opens the match
+as soon as the server runs. It holds the lock `cod2-hosting:<id>` until the
+server ends, so a launcher in another tab knows where it runs. The last 2,000
+lines of the console are kept as the server's log, without its password.
+
+zPAM's releases are listed by its project on GitHub, which does not let another
+site's page read the downloads. CoD2x's own menus and icons come from a release
+there too. A relay with `--release-files` passes both on to the site's own pages:
+
+| Address | Answer |
+| --- | --- |
+| `/release/zpam3`, `/release/zpam4` | The newest release for the original game or CoD2x: name, version, size, SHA-256 |
+| `/release/zpam3/3.36` | That release, while it is the newest. 410 once there is another |
+| `/release/cod2x-files` | The CoD2x release pinned in `tools/web/release_files.py`, as in `launcher/Core.swift` |
+
+The relay asks for zPAM's list at most once an hour for all players, or again
+five minutes after a failure, and keeps the last good answer in memory. It follows redirects to GitHub's file hosts
+only, stores no file, and holds the last piece back until the SHA-256 is right.
+A person downloads one file at a time, and all together four. The page checks
+size and SHA-256 again. Without the option the page says that this site can't
+pass the download on. Run `python tests/browser/release_files.py` for the
+checks, which use a stand-in for GitHub on loopback.
 
 ### Host a LAN match with a paired site
 
@@ -926,12 +980,14 @@ node build/web/timing/check.js
 ```
 
 Check the CoD2x client controls, bullet lines, third-person view, mounted gun
-sensitivity, command splitting, model cache and player identity with
+sensitivity, command splitting, model cache, player identity and match host with
 
 ```sh
 mkdir -p build/web/cod2x-client
-for t in controls debug_bullets third_person mounted_gun commands model_cache player_identity; do
-  emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -Isrc -Isrc/headers \
+for t in controls debug_bullets third_person mounted_gun commands model_cache player_identity \
+    host host_script host_names host_players leg_timer wallbang; do
+  emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -DCOD2_FEATURE_SCRIPT_NET=1 \
+    -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
     -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_$t.c \
     -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
     -o build/web/cod2x-client/$t.js && node build/web/cod2x-client/$t.js || break

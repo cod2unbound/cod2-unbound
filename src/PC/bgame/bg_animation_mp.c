@@ -404,7 +404,7 @@ static inline __attribute__((always_inline)) unsigned int BG_ControllerTagName(i
 }
 
 #if defined(COD2_CODX) && COD2_CODX
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 extern playerState_t *SV_GameClientNum(int clientNum);
 #endif
 #if COD2_RECONCILED

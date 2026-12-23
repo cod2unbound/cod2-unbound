@@ -7,6 +7,8 @@ export interface ReportFacts {
   readonly system: string
   readonly graphics: string
   readonly window: string
+  /** Only a saved report and usage data say it. */
+  readonly display: string
 }
 
 interface BrowserFacts {
@@ -32,7 +34,7 @@ export const systemName = ({ userAgent }: BrowserFacts): string =>
       : /CrOS/.test(userAgent) ? "ChromeOS"
         : /Linux/.test(userAgent) ? "Linux" : "Unknown system"
 
-export const graphicsName = (renderer: string): string => renderer === "dx7" ? "DirectX 7" : "Direct3D 9"
+export const graphicsName = (renderer: string): "DirectX 7" | "Direct3D 9" => renderer === "dx7" ? "DirectX 7" : "Direct3D 9"
 
 export const reportLines = (facts: ReportFacts): string[] => [
   `CoD2 Unbound ${facts.version}, in the browser`,
@@ -54,3 +56,7 @@ export function issueAddress(facts: ReportFacts): string {
   }).toString()
   return address.href
 }
+
+/** The display in its own pixels. */
+export const displaySize = ({ screen, devicePixelRatio }: Pick<Window, "devicePixelRatio"> & { readonly screen: Pick<Screen, "width" | "height"> }) =>
+  ({ width: Math.round(screen.width * devicePixelRatio), height: Math.round(screen.height * devicePixelRatio) })

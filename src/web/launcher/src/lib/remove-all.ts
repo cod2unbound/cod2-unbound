@@ -1,4 +1,5 @@
 import { mediaFolders } from "../core/media.ts"
+import { recordsFolder } from "./configs-door.ts"
 import { pageEnv } from "./env.ts"
 
 // Settings › Advanced › Remove Everything. A list by name of all that this site keeps in the browser: what is not on the
@@ -7,9 +8,13 @@ import { pageEnv } from "./env.ts"
 const homeFolder = "home"
 const installFolder = "cod2"
 const hostedFolder = "hosted-iwd-v1"
+/** Maps, mods and zPAM of the servers under Hosting. Which file is whose stands in the first of `plainDatabases`. */
+const serverFolder = "hosting"
+const serverLock = "cod2-hosting:"
 const hostedCache = "cod2-hosted-iwd-v1"
 const keyDatabase = "cod2-player-key"
-const passwordDatabase = "cod2-server-passwords"
+/** The passwords of servers a player joins, and of the matches hosted here. */
+const passwordDatabases = ["cod2-server-passwords", "cod2-hosted-passwords"]
 /** The folder handle and file list of the install, and the game's own folder in builds that keep it in a database. */
 const plainDatabases = ["cod2-web-fs-v1", "/cod2home"]
 
@@ -29,6 +34,8 @@ export interface StoredItems {
   readonly game: number
   readonly loadouts: number
   readonly media: number
+  /** The files of the servers under Hosting. */
+  readonly hosting: number
   /** Maps, mods and logs: all the rest of the game's own folder. */
   readonly rest: number
   readonly passwords: number
@@ -82,9 +89,14 @@ async function cachedSize(env: RemovalEnvironment): Promise<number> {
 /** How many passwords are kept. A database that isn't there is not made by asking. */
 async function passwordCount(env: RemovalEnvironment): Promise<number> {
   const known = await env.indexedDB.databases()
-  if (!known.some(({ name }) => name === passwordDatabase)) return 0
+  let total = 0
+  for (const name of passwordDatabases) if (known.some(database => database.name === name)) total += await passwordsIn(env, name)
+  return total
+}
+
+async function passwordsIn(env: RemovalEnvironment, name: string): Promise<number> {
   const database = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = env.indexedDB.open(passwordDatabase)
+    const request = env.indexedDB.open(name)
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
@@ -103,21 +115,26 @@ async function passwordCount(env: RemovalEnvironment): Promise<number> {
 
 export async function storedItems(env: RemovalEnvironment = pageEnv): Promise<StoredItems> {
   const root = await env.navigator.storage.getDirectory()
-  const sums = new Map<"game" | "loadouts" | "media" | "rest", number>()
+  const sums = new Map<"game" | "loadouts" | "media" | "rest" | "hosting", number>()
   for (const name of [installFolder, hostedFolder]) {
     const folder = await orNull(root.getDirectoryHandle(name))
     if (folder) await measure(folder, () => "game", sums)
   }
+  const servers = await orNull(root.getDirectoryHandle(serverFolder))
+  if (servers) await measure(servers, () => "hosting", sums)
+  const records = await orNull(root.getDirectoryHandle(recordsFolder))
+  if (records) await measure(records, () => "loadouts", sums)
   const home = await orNull(root.getDirectoryHandle(homeFolder))
   if (home) await measure(home, homeGroup, sums)
-  const size = (group: "game" | "loadouts" | "media" | "rest"): number => sums.get(group) ?? 0
+  const size = (group: "game" | "loadouts" | "media" | "rest" | "hosting"): number => sums.get(group) ?? 0
   return {
-    game: size("game") + await cachedSize(env), loadouts: size("loadouts"), media: size("media"), rest: size("rest"),
+    game: size("game") + await cachedSize(env), loadouts: size("loadouts"), media: size("media"),
+    hosting: size("hosting"), rest: size("rest"),
     passwords: await passwordCount(env),
   }
 }
 
-export const itemsSize = ({ game, loadouts, media, rest }: StoredItems): number => game + loadouts + media + rest
+export const itemsSize = ({ game, loadouts, media, hosting, rest }: StoredItems): number => game + loadouts + media + hosting + rest
 
 /** The launcher's own records: this site's, with the ones of its two game folders. */
 const recordNames = (storage: Storage, scope: string): string[] =>
@@ -133,17 +150,22 @@ function dropDatabase(env: RemovalEnvironment, name: string): Promise<void> {
   })
 }
 
-/** Runs `action` while no game and no copy of game files can start. Null when one of them runs. */
+/** Runs `action` while no game, no copy of game files and no change to a server's files can start. Null when one of them runs, or a hosted server. */
 async function alone<Result>(env: RemovalEnvironment, action: () => Promise<Result>): Promise<Result | null> {
   const { locks } = env.navigator
   if (!locks) throw Error("This browser can’t tell whether the game is running. Update it, then try again.")
   return locks.request("cod2-player-home", { ifAvailable: true }, async game =>
-    game && locks.request("cod2-folder-install", { ifAvailable: true }, async install => install && action()))
+    game && locks.request("cod2-folder-install", { ifAvailable: true }, async install =>
+      install && locks.request("cod2-hosting-files", { ifAvailable: true }, async files => {
+        if (!files) return null
+        const { held = [] } = await locks.query()
+        return held.some(({ name }) => name?.startsWith(serverLock)) ? null : action()
+      })))
 }
 
 /**
  * Removes everything on the list and goes on after a failure, so that one locked file doesn't keep the rest.
- * Answers null, with nothing removed, while the game runs or game files are being copied.
+ * Answers null, with nothing removed, while the game or a hosted server runs, or files are being copied.
  */
 export async function removeEverything(
   withKey: boolean, progress: (share: number) => void = () => undefined, env: RemovalEnvironment = pageEnv,
@@ -160,8 +182,10 @@ export async function removeEverything(
       { name: "your game files", run: () => folder(hostedFolder) },
       { name: "your game files", run: async () => env.caches?.delete(hostedCache) },
       { name: "loadouts, recordings, screenshots and server downloads", run: () => folder(homeFolder) },
+      { name: "the maps and mods of your servers", run: () => folder(serverFolder) },
+      { name: "Player Setups and what you shared", run: () => folder(recordsFolder) },
       ...plainDatabases.map(name => ({ name: "the list of your game files", run: () => dropDatabase(env, name) })),
-      { name: "saved server passwords", run: () => dropDatabase(env, passwordDatabase) },
+      ...passwordDatabases.map(name => ({ name: "saved server passwords", run: () => dropDatabase(env, name) })),
       ...(withKey ? [{ name: "your CD key", run: () => dropDatabase(env, keyDatabase) }] : []),
       { name: "the settings of this page", run: async () => records(env.localStorage) },
       { name: "the settings of this page", run: async () => records(env.sessionStorage) },

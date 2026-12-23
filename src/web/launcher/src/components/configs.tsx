@@ -8,31 +8,45 @@ import { CheckerPage } from "@/components/configs-checker"
 import { Column } from "@/components/configs-column"
 import { History, HistoryFilter } from "@/components/configs-history"
 import type { HistoryFilterValue } from "@/components/configs-history"
+import { DropArea, ImportSheets, useAdd } from "@/components/configs-import"
 import { Jump } from "@/components/configs-jump"
 import { barItem, barPill, pageBar, pageBody, when } from "@/components/configs-parts"
 import { NewLoadoutSheet, RenameLoadoutSheet } from "@/components/configs-sheets"
 import { LevelSwitch, Settings } from "@/components/configs-settings"
+import { SetupPage } from "@/components/configs-setup"
+import { SavedPage, SetupsBar, SetupsPage } from "@/components/configs-setups"
+import { ShareSheets } from "@/components/configs-share"
 import { useConfirm } from "@/components/confirm"
 import { Banner, Empty, Status } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { windowsExport } from "@/core/chains"
 import type { ConfigDialect } from "@/core/config-document"
 import { historyDate } from "@/core/profile"
-import type { ConfigHistoryEntry, ConfigMetadata } from "@/core/profile"
+import type { ConfigHistoryEntry, ConfigMetadata, ConfigOrigin } from "@/core/profile"
 import { ConfigSettingsList } from "@/core/settings-list"
 import { Configs } from "@/lib/configs"
 import { Checker } from "@/lib/configs-check"
 import { loadConfigsData } from "@/lib/configs-data"
 import type { ConfigsData } from "@/lib/configs-data"
-import { configsHash } from "@/lib/configs-door"
-import { ProfileFiles } from "@/lib/configs-files"
-import { configsRoute, loadoutHash } from "@/lib/configs-route"
+import { textFetcher, sharePost } from "@/lib/configs-fetch"
+import { ProfileFiles, RecordFiles } from "@/lib/configs-files"
+import { Importer } from "@/lib/configs-import"
+import { configsRoute, loadoutHash, loadoutsHash, setupHash, setupsHash } from "@/lib/configs-route"
 import type { ConfigsTab } from "@/lib/configs-route"
 import { KeyboardStore } from "@/lib/configs-keyboard-store"
+import { fileName, saveToComputer } from "@/lib/configs-save"
+import { Setups } from "@/lib/configs-setups"
+import { Sharing } from "@/lib/configs-share"
 import { ConfigsView } from "@/lib/configs-view"
+import { useLight } from "@/lib/use-light"
 import { useStore } from "@/lib/use-store"
+
+// Home and Remove Everything go through this part too, so the rules load only once and only when they are needed.
+export { chooseLoadout } from "@/lib/loadout-choice"
+export { sharedSetups, takeBackSetups } from "@/lib/shared-setups"
 
 /* Configs: the loadouts beside the page, and for the one shown its settings, binds and history. */
 
@@ -42,20 +56,46 @@ const tabs: readonly { readonly tab: ConfigsTab; readonly label: string }[] = [
   { tab: "history", label: "History" },
 ]
 
-export async function openConfigs() {
-  const data = await loadConfigsData()
+/** What the page works with, made once and kept while the page is open. */
+interface Tools {
+  readonly data: ConfigsData
+  readonly files: ProfileFiles
+  readonly configs: Configs
+  readonly checker: Checker
+  readonly importer: Importer
+  readonly setups: Setups
+  readonly sharing: Sharing
+  readonly view: ConfigsView
+  readonly keyboard: KeyboardStore
+}
+
+function makeTools(data: ConfigsData, dialect: ConfigDialect): Tools {
+  const { catalog } = data
   const files = new ProfileFiles()
-  const view = new ConfigsView()
-  const keyboard = new KeyboardStore()
-  let configs: Configs | null = null
-  let checker: Checker | null = null
-  return function ConfigsPage({ launcher }: { launcher: Launcher }) {
-    const dialect = useStore(launcher.settings, () => dialectOf(launcher))
-    configs ??= new Configs(files, dialect)
-    checker ??= new Checker(data, dialect)
-    return <Loadouts configs={configs} checker={checker} view={view} keyboard={keyboard} files={files} data={data} dialect={dialect} />
+  const records = new RecordFiles()
+  const fetcher = textFetcher()
+  const configs = new Configs(files, dialect, GameConfig.firstRun)
+  return {
+    data, files, configs, view: new ConfigsView(), keyboard: new KeyboardStore(), checker: new Checker(data, dialect),
+    importer: new Importer(configs, catalog, fetcher, onMac), setups: new Setups(configs, catalog, records, fetcher, onMac),
+    sharing: new Sharing(configs, catalog, records, sharePost(), pageVersion()),
   }
 }
+
+export async function openConfigs() {
+  const data = await loadConfigsData()
+  let tools: Tools | null = null
+  let made = 0
+  return function ConfigsPage({ launcher }: { launcher: Launcher }) {
+    const dialect = useStore(launcher.settings, () => dialectOf(launcher))
+    const changed = useStore(launcher.page, () => launcher.page.state.recordsChanged)
+    if (!tools || made !== changed) tools = makeTools(data, dialect)
+    made = changed
+    return <Pages key={changed} tools={tools} dialect={dialect} />
+  }
+}
+
+const pageVersion = (): string => document.body.dataset.version ?? ""
 
 function dialectOf({ paired, extended, settings }: Launcher): ConfigDialect {
   return (paired ? settings.preferences.preferExtended : extended) ? "cod2x" : "stock"
@@ -71,25 +111,29 @@ function useHash(): string {
   )
 }
 
-/** "From a friend’s setup · Edited 6 Oct at 18:42" */
+/** "From pasted text · Edited 6 Oct at 18:42" */
 function about({ origin }: ConfigMetadata, last: ConfigHistoryEntry | undefined): string {
-  return [origin.source ? `From ${origin.source}` : null, last ? `Edited ${when(historyDate(last))}` : null].filter(Boolean).join(" · ")
+  return [originWords(origin), last ? `Edited ${when(historyDate(last))}` : null].filter(Boolean).join(" · ")
+}
+
+function originWords({ source, credit }: ConfigOrigin): string | null {
+  if (!source) return null
+  if (credit) return `From ${credit}’s setup`
+  if (source === "paste" || source === "drop") return source === "paste" ? "From pasted text" : "From dropped text"
+  return `From ${URL.canParse(source) && source.startsWith("https:") ? new URL(source).hostname : source}`
 }
 
 const onMac = /Mac/.test(navigator.userAgent)
 const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || target.matches("input:not([type=range]), textarea, select"))
 
-function Loadouts({ configs, checker, view, keyboard, files, data, dialect }: {
-  configs: Configs
-  checker: Checker
-  view: ConfigsView
-  keyboard: KeyboardStore
-  files: ProfileFiles
-  data: ConfigsData
-  dialect: ConfigDialect
-}) {
+function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
+  const { data, files, configs, checker, importer, setups, sharing, view, keyboard } = tools
   const state = useStore(configs)
+  const light = useLight()
+  const { saved, snapshot } = useStore(setups)
+  useStore(sharing)
+  const { actions, field } = useAdd(configs, importer)
   const route = configsRoute(useHash())
   const wanted = route.place === "loadout" ? route.id : null
   const [sheet, setSheet] = useState<"new" | "rename" | null>(null)
@@ -103,10 +147,13 @@ function Loadouts({ configs, checker, view, keyboard, files, data, dialect }: {
   const open = useEffectEvent(() => void configs.open(wanted ?? configs.state.current?.profile.id ?? null, data.catalog))
   useEffect(() => {
     open()
+    void setups.remember()
+    // Without its records the page offers no Stop Sharing. Opening the Share sheet says why.
+    sharing.remember().catch(() => undefined)
     const look = () => { if (document.visibilityState === "visible") void configs.refresh() }
     document.addEventListener("visibilitychange", look)
     return () => document.removeEventListener("visibilitychange", look)
-  }, [configs])
+  }, [configs, setups, sharing])
   useEffect(() => void configs.setDialect(dialect), [configs, dialect])
   useEffect(() => {
     if (configs.state.status === "ready" && wanted !== null) void configs.show(wanted)
@@ -132,15 +179,16 @@ function Loadouts({ configs, checker, view, keyboard, files, data, dialect }: {
     if (key === "z" && !typing(event.target) && configs.canUndo) {
       event.preventDefault()
       void configs.undo()
-    } else if (key === "k" && current) {
+    } else if (key === "k" && current && route.place === "loadout") {
       event.preventDefault()
       setJumping(true)
     }
   })
   useEffect(() => {
     const press = (event: KeyboardEvent) => shortcut(event)
-    addEventListener("keydown", press)
-    return () => removeEventListener("keydown", press)
+    // Ahead of the launcher's own Jump to…: over a loadout the same key looks through its settings.
+    addEventListener("keydown", press, true)
+    return () => removeEventListener("keydown", press, true)
   }, [])
 
   const create = async (name: string, from: string | null) => {
@@ -161,10 +209,35 @@ function Loadouts({ configs, checker, view, keyboard, files, data, dialect }: {
     })
     if (!sure) return
     await configs.remove(id)
-    if (!configs.state.failure) location.replace(configsHash)
+    if (!configs.state.failure) location.replace(loadoutsHash)
+  }
+
+  const save = async (id: string) => {
+    try {
+      const read = await configs.peek(id)
+      saveToComputer(fileName(read.metadata.displayName, ".cfg"), windowsExport(read))
+    } catch (error) {
+      configs.fail("Couldn’t save this loadout to your computer", error)
+    }
+  }
+  const stopSharing = async ({ id, displayName }: { id: string; displayName: string }) => {
+    const sure = await confirm({
+      title: `Stop sharing “${displayName}”?`,
+      body: "It is taken off Player Setups for everyone. Copies other players already imported stay with them.",
+      action: "Stop Sharing",
+    })
+    if (sure) await sharing.stop(id, displayName)
+  }
+  const compareWith = (id: string) => {
+    const compare = setups.comparison(id)
+    const inUse = loadouts.find(({ isActive, problem }) => isActive && problem === null)
+    if (!compare || !inUse) return
+    view.set({ level: "expert", filter: null, text: false, found: null, compare })
+    location.hash = loadoutHash(inUse.id, "settings")
   }
 
   const profile = current?.profile ?? null
+  const standing = profile ? sharing.status(profile.id, snapshot) : null
   const menu = profile && (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="icon" size="icon" aria-label="More actions for this loadout" />}>
@@ -176,6 +249,14 @@ function Loadouts({ configs, checker, view, keyboard, files, data, dialect }: {
         <DropdownMenuItem disabled={running} onClick={() => setSheet("new")}>New Loadout…</DropdownMenuItem>
         <DropdownMenuItem disabled={running} onClick={() => void duplicate(profile.id)}>Duplicate “{profile.displayName}”</DropdownMenuItem>
         <DropdownMenuItem disabled={running} onClick={() => setSheet("rename")}>Rename “{profile.displayName}”…</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void save(profile.id)}>Save to Computer…</DropdownMenuItem>
+        {standing?.phase === "notShared" ? (
+          <DropdownMenuItem disabled={running} onClick={() => void sharing.open(profile.id)}>Share with Other Players…</DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem disabled={standing?.phase === "stopping"} onClick={() => void stopSharing(profile)}>Stop Sharing…</DropdownMenuItem>
+        )}
+        {standing?.phase === "listed" && <DropdownMenuItem render={<a href={setupHash(standing.entry.id)} className="text-inherit" />}>Open in Player Setups</DropdownMenuItem>}
+        {standing?.phase === "waiting" && <DropdownMenuItem render={<a href={standing.requestUrl} target="_blank" rel="noopener noreferrer" className="text-inherit" />}>View Request</DropdownMenuItem>}
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={running || profile.isActive} onClick={() => void remove(profile)}>
           Delete “{profile.displayName}”…
@@ -193,10 +274,33 @@ function Loadouts({ configs, checker, view, keyboard, files, data, dialect }: {
         place={route.place}
         tab={tab}
         running={running}
+        saved={saved.length}
+        shareOf={id => sharing.status(id, snapshot)}
+        importer={importer}
+        actions={actions}
         onNew={() => setSheet("new")}
+        onFront={() => setups.search("")}
       />
       <main className="flex min-w-0 flex-1 flex-col">
-        {route.place === "checker" && <CheckerPage checker={checker} configs={configs} data={data} />}
+        {route.place !== "loadout" && failure && <div className="px-8 pbs-1 pbe-0 max-xl:px-5"><Failure title={failure.title} message={failure.message} onClose={() => configs.dismiss()} /></div>}
+        {route.place === "checker" && <CheckerPage checker={checker} configs={configs} data={data} importer={importer} />}
+        {route.place !== "loadout" && route.place !== "checker" && (
+          <SetupsBar setups={setups} status={route.place !== "setup"} onSearch={() => { if (route.place !== "setups") location.hash = setupsHash() }} />
+        )}
+        {route.place === "setups" && <SetupsPage setups={setups} configs={configs} importer={importer} sharing={sharing} actions={actions} light={light} filter={route.filter} />}
+        {route.place === "saved" && <SavedPage setups={setups} />}
+        {route.place === "setup" && (
+          <SetupPage
+            id={route.id}
+            setups={setups}
+            configs={configs}
+            importer={importer}
+            sharing={sharing}
+            actions={actions}
+            light={light}
+            onCompare={loadouts.some(({ isActive, problem }) => isActive && problem === null) ? () => compareWith(route.id) : null}
+          />
+        )}
         {route.place === "loadout" && current && profile && (
           <>
             <div className={pageBar}>
@@ -294,6 +398,10 @@ function Loadouts({ configs, checker, view, keyboard, files, data, dialect }: {
           onClose={() => setSheet(null)}
         />
       )}
+      {field}
+      <DropArea importer={importer} disabled={running || sheet !== null || route.place === "checker"} />
+      <ImportSheets importer={importer} configs={configs} catalog={data.catalog} actions={actions} onDone={id => { location.hash = loadoutHash(id) }} />
+      <ShareSheets sharing={sharing} version={pageVersion()} />
       {notice && (
         <output className="glass fixed inset-be-6 inset-s-1/2 z-30 flex min-h-11 max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-1 ps-4.5 pe-1.5 text-control">
           <span className="min-w-0 truncate">{notice.text}</span>

@@ -2338,6 +2338,8 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #endif
 #if defined(COD2_X64) && !defined(DEDICATED)
     MatchSummary_Frame(rawMsec, minMsec, matchFrameCap);
+#elif COD2_HOSTED
+#include "common/10.inc"
 #endif
     Cbuf_Execute();
     com_lastFrameTime = com_frameTime;

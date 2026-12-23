@@ -53,12 +53,15 @@ function mount() {
     const listeners = new Set<() => void>()
     window.cod2Start = {
       update(patch: Partial<StartState>) {
+        if (patch.failed && !state.failed) launcher.usage.record("error shown", { kind: "the game couldn’t start" })
         state = { ...state, ...patch, progress: Math.max(state.progress, Math.min(1, patch.progress ?? state.progress)) }
         for (const listener of listeners) listener()
       },
     }
     function leave(setup = false) {
-      const home = GameLaunch.cancelStart(window.parent.location.href)
+      const back = GameLaunch.cancelStart(window.parent.location.href)
+      // A start that failed offers Home by name. One that was canceled goes back to where it began.
+      const home = setup || state.failed ? back.split("#", 1)[0] : back
       window.parent.location.replace(setup ? home + "#setup" : home)
     }
 
@@ -73,6 +76,7 @@ function mount() {
       return <App launcher={launcher} start={{ state: current, leave }} />
     }
     root.render(<StrictMode><Start /></StrictMode>)
+    launcher.showBehindStart()
   } else {
     root.render(<StrictMode><App launcher={launcher} /></StrictMode>)
     launcher.start()

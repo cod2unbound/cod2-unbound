@@ -39,7 +39,7 @@ class PrivateFile {
   async createWritable() {
     const parts = [];
     return {
-      write: async part => { if (PrivateFile.full) throw new DOMException('Full.', 'QuotaExceededError'); parts.push(...part); },
+      write: async part => { if (PrivateFile.full) throw new DOMException('Full.', 'QuotaExceededError'); parts.push(...part instanceof Blob ? await part.bytes() : part); },
       close: async () => { this.data = Uint8Array.from(parts); this.lastModified = Date.now(); },
       abort: async () => {},
     };
@@ -50,6 +50,7 @@ export const fillDisk = full => { PrivateFile.full = full; };
 // Exclusive locks with the options the launcher uses.
 export class Locks {
   #held = new Map();
+  async query() { return {held: [...this.#held.keys()].map(name => ({name}))}; }
   async request(name, options, run) {
     if (!run) [options, run] = [{}, options];
     for (;;) {
@@ -75,7 +76,7 @@ export function browser() {
   const locks = new Locks();
   return {
     root, locks,
-    env: {navigator: {locks}, Cod2Fs: {opfsHomeDir: create => root.getDirectoryHandle('home', {create})}},
+    env: {navigator: {locks, storage: {getDirectory: async () => root}}, Cod2Fs: {opfsHomeDir: create => root.getDirectoryHandle('home', {create})}},
     // A game that runs until the function this returns is called.
     async play() {
       const {promise, resolve} = Promise.withResolvers();

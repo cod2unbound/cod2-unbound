@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {bytes, cases, check, core, fixture, leaveOut, record, rows, text} from './core_cases.mjs';
 
 const {mapKey, mapName} = await core('maps');
@@ -40,6 +41,10 @@ cases('hosting', 'releases', row => {
   const {line, ...release} = row;
   assert.deepEqual(newestZpam(line === 'three' ? 3 : 4, bytes(hosting.listing)), release);
 }, row => row.asset);
+// The site looks the release up for the page: tests/browser/release_files.py runs these too.
+rows('zPAM releases', JSON.parse(readFileSync(new URL('release_listings.json', import.meta.url), 'utf8')), row => {
+  assert.deepEqual([newestZpam(3, text(row.listing)), newestZpam(4, text(row.listing))], [row.three, row.four]);
+}, row => row.name);
 cases('hosting', 'status', row => assert.deepEqual(parseHostedStatus(row.input), row.status));
 
 // Custom maps and mods, every part of the record for itself.

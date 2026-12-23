@@ -10,3 +10,11 @@ interface Window {
 }
 
 declare module "*.css"
+
+declare module "*?raw" {
+  const text: string
+  export default text
+}
+
+/** The game page makes one of these for a game that the launcher started. */
+declare var CoD2GameRecord: typeof import("./game-record.ts").GameRecord
