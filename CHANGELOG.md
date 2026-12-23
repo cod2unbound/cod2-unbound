@@ -24,6 +24,8 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 - The launcher always returns to the recording's page after you watch it.
   Before, it sometimes stayed on Home.
 - A recording with a space in its name now plays without being renamed first.
+- In Settings › Advanced, the Tab key moves on from the extra launch options to
+  the buttons below. Before, it stayed in the text.
 
 **On Windows**
 
