@@ -892,6 +892,12 @@ private struct LaunchOptionsEditor: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(model.advancedError == nil ? palette.wellStroke : palette.negative, lineWidth: 1))
                 .shapeAudit(.inset, .rounded(12), "dvar editor")
                 .accessibilityLabel("Extra launch options, one per line")
+                // A box of several lines types Tab, and it takes the focus first: the rest of the page was out of the keyboard's reach.
+                .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")]) { press in
+                    guard let window = NSApp.currentEvent?.window ?? NSApp.keyWindow else { return .ignored }
+                    if press.modifiers.contains(.shift) { window.selectPreviousKeyView(nil) } else { window.selectNextKeyView(nil) }
+                    return .handled
+                }
             if let error = model.advancedError {
                 Label(error, systemImage: "exclamationmark.triangle").font(.system(size: 12)).foregroundStyle(palette.negative)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isStaticText)
