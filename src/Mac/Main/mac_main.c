@@ -263,7 +263,7 @@ void Sys_Error(const char *error, ...)
     /* The console window closes with the game, so without this box a fatal
      * error left no word. The renderer and the mouse are given back above. */
     if (!getenv("COD2_CRASH_NOPOPUP"))
-        MessageBoxA(NULL, text, Win_LocalizeRef("WIN_ERROR"), MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
+        MessageBoxA(NULL, text, Win_LocalizeRef("WIN_ERROR"), 0x50010); /* error, topmost, foreground */
 #endif
 
     for (;;) {

@@ -450,8 +450,8 @@ static void Com_SetErrorMessage(const char *errMsg)
 const void *com_errorCaller;
 #endif
 
-#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
-/* Sys_Error puts this text into a box, so a message known only by its name in
+#if !defined(DEDICATED)
+/* Sys_Error shows this text to the player, so a message known only by its name in
    the string tables is looked up first. Before they are loaded it stays as it is. */
 static const char *Com_FatalErrorText(void)
 {
@@ -3173,11 +3173,7 @@ void Com_Init(char *commandLine)
 #if defined(COD2_X64)
     )
 #endif
-#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
     Sys_Error("Error during initialization:\n%s\n", Com_FatalErrorText());
-#else
-    Sys_Error(va("Error during initialization:\n%s\n", com_errorMessage));
-#endif
 }
 
 char cl_cdkey[52] = { 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 };

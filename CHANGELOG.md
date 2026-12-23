@@ -20,6 +20,8 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   was missing.
 - A menu file with mistakes, from a mod or a server, no longer crashes the
   game.
+- Joining a server with no CD key stored now shows the game's own message about
+  the key. Before, the Mac showed only a name from the game's files.
 - Kick on a server you host now works for every player. The list of players also
   says when they can join again: after 5 minutes on a server anyone can find, at
   once on your own network.
@@ -42,7 +44,7 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 - Something too big for the Recycle Bin stays where it is, and the launcher says
   so. Before, Windows offered to delete it for good.
 - When the game can't start or join, a box says why. Before, it closed without a
-  word, for example when you joined a server with no CD key stored.
+  word.
 
 ## [0.5.2] - 2026-12-23
 
