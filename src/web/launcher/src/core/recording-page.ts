@@ -72,6 +72,7 @@ export type RoundChoice = Pick<PageRound, "part" | "number"> | null
 const notRecorded = "Weapon not recorded"
 
 export const recordingWords = {
+  weaponNotRecorded: notRecorded,
   killCams: "Kills during this player’s kill cams may be missing.",
   nobodyKilled: "Nobody was killed in this recording.",
   scoreboard: "The last scoreboard the server sent during the recording.",
