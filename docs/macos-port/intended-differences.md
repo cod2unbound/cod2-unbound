@@ -224,6 +224,7 @@ The shared `va()` limit and its error behavior remain in place.
 | Sound global expression | [`snd_driver.c`](../../src/PC/win32/snd_driver.c), `SND_StartAlias2DSample`, `SND_StartAlias3DSample`, `SND_StartAliasStreamOnChannel`, `SND_Update3DChannel`, `SND_InitDriver`, `SND_SetStreamChannelFromSaveInfo` | Dereferences the imported sound-global pointer directly. | Parenthesizes the same dereference in the macro that selects the native or legacy pointer. No legacy player effect. | The stripped Linux i386 object matches upstream. |
 | Ban-list symbol spelling | [`bss.c`](../../src/blobs/bss.c), file-scope `g_banIPs_dvar` alias | Emits the ELF symbol spelling in the assembly alias even on Apple i386. | Emits leading underscores for Mach-O and 32-bit native PE, matching those ABIs. This affects symbol resolution at link time. | Both Apple i386 source projections show the prefix change. The Linux i386 object matches upstream. Mach-O i386 linking was outside the comparison. |
 | Bloom at a cutoff of 1 | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_ApplyLatePostEffectsCmd` | Divides by one minus the cutoff, so a cutoff of exactly 1 hands the shader an infinite scale. Pure white is not a number there and gets no bloom. | Passes a scale of 1 at that cutoff; pure white blooms, as it does just below it. Every other cutoff keeps its value. | `post_effects` test, case `bloom-cutoff`: fails before and passes after in both editions. With white fog on Burgundy the white areas glow after the change on Metal and OpenGL. At the default cutoff the frames are byte-identical. |
+| Icons in the world at odd display sizes | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_SetViewportCmd` | A viewport command marks the state as 3D and leaves the matrices as they are. The client sends one before its icons whenever the display's width or height is odd. After glow or the sun's glare, head icons and objective markers are then drawn with the flat matrices and don't appear. | Loads the view's matrices with the mark in every build of the port, the browser's included. | `tests/browser/flat_to_world.c`: fails before and passes after in both editions. Seen in a browser on a recording at 1280 x 657 (no icons) and 1280 x 656 (icons). The legacy builds are unchanged. |
 | Far distance at the fog's start | [`rb_fog.c`](../../src/PC/gfx_d3d/rb_fog.c), `RB_SetIteratorFog` | `r_zfar`, a cheat-protected setting, replaces the far end of the map's fog. Set to exactly the fog's near distance it makes the range zero and the fog constants infinite. | The fog then keeps the map's own far end; the setting still limits the view distance. Every other value works as before. | `fog_mapping` test: fails before and passes after. On Burgundy with fog from 500 to 3,000 and `r_zfar 500` the whole world was drawn in the fog's colour on Metal and OpenGL; it is drawn normally after the change. |
 
 ## Recording playback controls
@@ -829,6 +830,8 @@ A page plays recordings with the desktop's player: the bar with marks for rounds
 
 Leaving quits the game, and the page goes back to where the recording was started from. The reader's limits on lengths, counts and numbers in a recording are the desktop's.
 
+Elsewhere the browser closes the game's main menu in every frame of a running map, because a match is entered and left through the page. Over a recording the menu stays, since Escape opens it there. `tests/browser/recording_menu.c` runs frames of all three cases.
+
 `tests/browser/recording_state.c` runs the real message reader, decoder, list and jumps as wasm32 on a made-up recording of two maps. After more than 70 jumps in both directions, the client's state and everything the game module was given were the same as after playing straight through. `tests/browser/recording_player.c` sends keys, the mouse and the first click through the browser's key code, and `tests/browser/fullscreen.mjs` covers the page. The player has not been seen in a running browser yet, so the time a long recording's list takes and the look of the bar there are still to be checked.
 
 ## Browser render scale
@@ -933,6 +936,22 @@ and their reviewed commit.
   "reviewed": "b3c039d8fa860a415846fa987cb1c41ff986892e",
   "wasm_reviewed": "a2001ec14b8a63a1923a87f1038e90a84dbec617",
   "wasm_source_reviews": [
+    {
+      "label": "Browser icons at odd display sizes and the menu over a recording",
+      "base": "382687f182dca1f76cfb8a211fec20d9f5c3b337",
+      "reviewed": "8676f90e9d4140c9963ec6d44c54b28bdf07850e",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/gfx_d3d/rb_state.c",
+        "src/PC/client_mp/cl_keys_mp.c",
+        "src/PC/cgame_mp/cg_drawtools_mp.c",
+        "src/web/recording_player.c"
+      ],
+      "sources": [
+        "src/PC/client_mp/cl_scrn_mp.c",
+        "src/PC/gfx_d3d/rb_backend.c"
+      ]
+    },
     {
       "label": "Browser stream playback and Web Audio",
       "base": "8d6ce3d4bac7b9e9ccbc2c30e095d87aa3917044",
