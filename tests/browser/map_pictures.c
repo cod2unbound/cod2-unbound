@@ -33,11 +33,13 @@ static void Waited(int child, int *status)
 #include "../lp64/renderer/image_files.c"
 #undef main
 
-/* The page hands whole DXT levels to WebGL. */
+/* The page hands whole DXT levels to WebGL. As there, a level the texture does
+ * not have is left out: sides that are no powers of two bring one too many. */
 void Host_UploadDxtLevel(void *texture, unsigned int level, const void *data, unsigned int bytes)
 {
     struct Level *to = &levels[0][level];
-    if (level >= (unsigned)levelCount || bytes != (unsigned)(to->row * to->rows)) {
+    if (level >= (unsigned)levelCount) return;
+    if (bytes != (unsigned)(to->row * to->rows)) {
         fprintf(stderr, "OUTSIDE: level %u of %u bytes\n", level, bytes);
         _exit(3);
     }

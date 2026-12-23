@@ -21,11 +21,14 @@ programs = {
 lights = ['missing-default', 'missing-other', 'empty', 'images', 'empty-images', 'truncated']
 with tempfile.TemporaryDirectory() as folder:
     Path(folder, 'light_loader_source.h').write_text(f'#include "{root / renderer}/r_light_load_obj.c"\n')
+    # The programs end without giving their blocks back; only the bounds matter here.
+    options = Path(folder, 'options.c')
+    options.write_text('const char *__asan_default_options(void) { return "detect_leaks=0"; }\n')
     for name, sources in programs.items():
         program = Path(folder, name + '.js')
         subprocess.run(['emcc', '-O1', '-UNDEBUG', '-w', '-DWEB_BUILD=1', '-DCOD2_FEATURE_NET_HARDENING=1',
                         '-fno-strict-aliasing', '-fwrapv', '-fsanitize=address', '-I' + folder,
-                        '-Isrc', '-Isrc/headers', '-Isrc/web/seams', '-I.', *sources,
+                        '-Isrc', '-Isrc/headers', '-Isrc/web/seams', '-I.', *sources, str(options),
                         '-sENVIRONMENT=node', '-sALLOW_MEMORY_GROWTH=1', '-sINITIAL_MEMORY=512MB', '-sSTACK_SIZE=5MB',
                         '-sSUPPORT_LONGJMP=emscripten', '-sERROR_ON_UNDEFINED_SYMBOLS=0', '-sEXIT_RUNTIME=1',
                         '-o', str(program)], cwd=root, check=True)
