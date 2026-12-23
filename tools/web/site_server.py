@@ -606,10 +606,14 @@ class Server:
     def other_sites(self):
         """Caddy's own reading of everything that is not this site."""
         host = self.values['host']
+        # Caddy numbers the groups of routes through all sites, so this site shifts the numbers of the others.
+        # Counted again from the first one seen, they still say which routes share a group.
+        groups = {}
 
         def strip(value):
             if isinstance(value, dict):
-                kept = {key: strip(each) for key, each in value.items() if key not in (host, 'skip_hosts')}
+                kept = {key: groups.setdefault(each, len(groups)) if key == 'group' and 'handle' in value else strip(each)
+                        for key, each in value.items() if key not in (host, 'skip_hosts')}
                 if 'listen' in kept and not kept.get('routes'):
                     return {}  # A server that has nothing but this site.
                 return {key: each for key, each in kept.items() if each not in ({}, [])}
