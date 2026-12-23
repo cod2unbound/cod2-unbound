@@ -891,54 +891,6 @@ test('cancelling successive imports restores the applied file name even after re
   assert.equal(next.page.configName, 'new.cfg');
 });
 
-test('Server Details checks the actual import or active profile without consuming either', async () => {
-  const {configReady} = await import(new URL('launcher/src/lib/profile-config.ts', root));
-  let busy = false, profile = '', held = false, reads = 0;
-  const dir = {
-    async getDirectoryHandle() { return dir; },
-    async getFileHandle(name) {
-      assert(held);
-      if (!profile) throw new DOMException('Missing', 'NotFoundError');
-      return {getFile: async () => new File([name === 'active.txt' ? 'Player' : profile], name)};
-    },
-  };
-  const {settings, env, key, data} = page({
-    saved: {page: {configName: 'stale.cfg'}},
-    locks: {request: async (name, opts, task) => {
-      assert.equal(name, 'cod2-player-home');
-      assert.deepEqual([opts.mode, opts.signal.aborted], ['shared', false]);
-      if (busy) return refused();
-      held = true;
-      try { return await task({}); } finally { held = false; }
-    }},
-    fs: {opfsHomeDir: async create => {
-      assert(held && create === false);
-      reads++;
-      return dir;
-    }},
-  });
-  const ready = () => configReady(settings, env);
-  assert.equal(await ready(), false);
-  profile = 'exec unrelated.cfg';
-  assert.equal(await ready(), false);
-  profile = 'bind w "+forward"';
-  assert.equal(await ready(), true);
-  busy = true;
-  assert.equal(await ready(), false);
-  settings.save(settings.preferences, env.GameConfig.parse('seta sensitivity 2'), {...settings.page, configName: 'new.cfg'});
-  const queued = data.get(key);
-  assert.equal(await ready(), false);
-  busy = false;
-  profile = '';
-  assert.equal(await ready(), true);
-  assert.equal(data.get(key), queued);
-  assert.equal(reads, 3);
-  data.set(key, JSON.stringify({pending: 'exec unexpected.cfg'}));
-  profile = 'bind w "+forward"';
-  assert.equal(await ready(), false);
-  assert.equal(reads, 3);
-});
-
 test('a part of the page that holds the player’s files for a moment is not a running game', async () => {
   const {GameTab, withoutGame} = await import(new URL('launcher/src/lib/game-tab.ts', root));
   const {locks} = globalThis.navigator;

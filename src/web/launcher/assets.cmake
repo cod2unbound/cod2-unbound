@@ -34,7 +34,7 @@ foreach(asset mark.svg wordmark.svg wordmark-ink.svg)
   configure_file("docs/brand/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
 # The lists behind Configs, read when that page opens.
-foreach(asset ConfigCatalog.json ConfigRulesets.json)
+foreach(asset ConfigCatalog.json ConfigRulesets.json ConfigOptimizer.json)
   configure_file("launcher/Resources/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
 endforeach()
 foreach(asset BigShouldersStencilDisplay.ttf OFL-BigShouldersStencilDisplay.txt
@@ -44,7 +44,7 @@ endforeach()
 
 # Identify the common launcher independently of the two game binaries.
 file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/dist/index.html" launcher_hashes)
-foreach(asset ${launcher_files} ConfigCatalog.json ConfigRulesets.json
+foreach(asset ${launcher_files} ConfigCatalog.json ConfigRulesets.json ConfigOptimizer.json
               launcher_servers.js game_launch.js game_config.js game_transport.js
               hosted_assets.js cod2_fs.js player_key.js)
   file(SHA256 "${CMAKE_BINARY_DIR}/${asset}" asset_hash)

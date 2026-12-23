@@ -16,7 +16,7 @@ static char result[128];
 static vec3_t vector;
 static int flag, errors, undefined;
 
-const char *SV_Cod2xClientHwid(int n) { return n == 1 ? "c0d2eb0fd98fd50f737754508f0e6a21" : ""; }
+const char *SV_Cod2xClientHwid(int n) { return n == 1 ? "c0d2eb1a8e673add27345704a1fc6033" : ""; }
 const char *SV_Cod2xClientDigest(int n) { return "digest"; }
 const char *SV_Cod2xClientAuthorization(int n) { return "KEY_IS_GOOD"; }
 void SV_Cod2xClientIp(int n, unsigned char ip[4]) { ip[0] = 8; ip[1] = 7; ip[2] = 6; ip[3] = 255; }
@@ -59,7 +59,7 @@ int main(void)
 {
     entities[1].client = &client;
     call("getHWID", 1);
-    assert(!strcmp(result, "c0d2eb0fd98fd50f737754508f0e6a21"));
+    assert(!strcmp(result, "c0d2eb1a8e673add27345704a1fc6033"));
     call("gethwid", 1);
     assert(result[0]);
     call("getIp", 1);

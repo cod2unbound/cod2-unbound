@@ -19,7 +19,7 @@ typedef struct {
     int from, to, now;
 } demoSeekState_t;
 
-#if defined(COD2_X64) && !defined(DEDICATED)
+#if COD2_RECONCILED && !defined(DEDICATED)
 extern demoSeekStage_t cl_demoSeekStage;
 extern int cl_demoSeekStepping; /* the game module runs a frame that is not drawn */
 
@@ -35,6 +35,11 @@ void CL_DemoSeekState(demoSeekState_t *state);
 int CL_DemoPosition(void);
 int CL_DemoLength(void);                     /* 0 until the recording has been read */
 const void *CL_DemoFacts(void);              /* a demoFacts_t; NULL until the recording has been read */
+
+#if COD2_HOSTED
+int CL_DemoSkipLater(int msec);              /* 1: so far on or back once the recording has been read */
+const char *CL_DemoWaitingLine(void);        /* while a jump waits whose place is not known yet; else NULL */
+#endif
 
 /* Called by the client and the game module */
 void CL_DemoOpened(const char *name);

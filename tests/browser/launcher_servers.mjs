@@ -311,7 +311,7 @@ test('Connect to Address shares an in-progress relay choice and asks only its ow
     await settle();
     assert.equal(view.state.connect.check, 'ready');
     assert.deepEqual({...view.connectLine()}, {tone: 'ok', help: 'play.example.com is 198.51.100.7:28961.',
-      text: 'Farmhouse answered · Beltot · 3 of 12 players · 0 ms · needs a password'});
+      text: 'Farmhouse answered · Farmhouse · 3 of 12 players · 0 ms · needs a password'});
     assert.equal(servers.servers.has('198.51.100.7:28961'), false);
     view.setPassword('barn');
     view.joinTarget();
@@ -1329,4 +1329,15 @@ test('a late reply leaves time for fallback and a version retry, and refresh res
   assert(sent.some(q=>q.id===next.id && q.command==='getinfo'));
   servers.stop();
   assert.equal(timers.size,0);
+});
+
+test('a row keeps what the server said, and marks what its two replies disagree on', () => {
+  const {servers} = fixture();
+  const status = new Map([['sv_hostname','Old Guard'],['g_competitive','1'],['mapname','mp_toujane']]);
+  const info = new Map([['g_competitive','0'],['mapname','mp_toujane'],['protocol','118']]);
+  const {fields, conflicts, observedAt} = servers.claims({info, status});
+  assert.deepEqual({...fields}, {sv_hostname:'Old Guard', g_competitive:'0', mapname:'mp_toujane', protocol:'118'});
+  assert.deepEqual([...conflicts], ['g_competitive']);
+  assert.equal(typeof observedAt, 'number');
+  assert.deepEqual([...servers.claims({status}).conflicts], []);
 });

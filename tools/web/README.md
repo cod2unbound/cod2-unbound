@@ -996,6 +996,22 @@ done
 
 The CoD2x pose settings use `tests/cod2x/test_pose.c` with the same options.
 
+Check the recording player's jumps and its keys, mouse and first click with
+
+```sh
+mkdir -p build/web/recording
+for t in state player; do
+  emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
+    -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/recording_$t.c \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sINITIAL_MEMORY=128MB -sALLOW_MEMORY_GROWTH=1 \
+    -sSTACK_SIZE=4MB -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
+    -o build/web/recording/$t.js && node build/web/recording/$t.js || break
+done
+```
+
+The first compares each jump with playing straight through on a made-up
+recording. The page's part is in `tests/browser/fullscreen.mjs`.
+
 For a full install on a memory-constrained machine, build with
 `-DCOD2_WEB_WASMFS=ON` in a separate build directory. Use Emscripten 4.0.15
 or later for the [OPFS worker startup fix](https://github.com/emscripten-core/emscripten/pull/25114).

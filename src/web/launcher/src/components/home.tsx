@@ -18,6 +18,7 @@ import {
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { joinLink } from "@/core/server-address"
+import { checkupHash } from "@/lib/configs-door"
 import { loadoutHash } from "@/lib/configs-route"
 import { copyText } from "@/lib/copy.ts"
 import { savedServers, type SavedServer } from "@/lib/home-servers.ts"
@@ -351,6 +352,7 @@ function LastMatchCard({ launcher }: { launcher: Launcher }) {
                 : <Status tone={match.connection === "Not measured" ? "none" : "warn"}>{match.connection}</Status>}
             </div>
           </div>
+          <div className="mbs-auto flex justify-end"><a className={buttonVariants()} href={checkupHash(match.endedAt)}>Open Check-up</a></div>
         </>
       ) : <CardEmpty title="Not measured yet" text="After your first match, its ping and connection show up here." />}
     </section>

@@ -425,7 +425,20 @@ class LauncherServers {
       capacity:this.hasPrivateSlots(query) && !info?.has('sv_maxclients') ? null : count('sv_maxclients'),
       punkbuster:value('pb') === '1' || value('sv_punkbuster') === '1',
       locked:value('pswrd') === '1' || value('g_password') === '1',
+      claims:this.claims(query),
     };
+  }
+
+  // What the server said about itself, for the check of a loadout against its
+  // rules. Both replies name some fields; where they disagree neither is right.
+  claims({info, status}) {
+    const fields = new Map(status);
+    const conflicts = [];
+    for (const [key, value] of info ?? []) {
+      if (fields.has(key) && fields.get(key) !== value) conflicts.push(key);
+      fields.set(key, value);
+    }
+    return {fields:Object.fromEntries(fields), conflicts, observedAt:Date.now()};
   }
 
   // Keep the plain name for search, recent servers and edition matching.
