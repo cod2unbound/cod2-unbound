@@ -9,6 +9,7 @@ import type { ConfigImportReceipt, ConfigImportSession } from "../core/import-se
 import { ConfigProfileError, encodeMetadata, sameVersion } from "../core/profile.ts"
 import type { ConfigHistoryEntry, ConfigHistorySource, ConfigMetadata, ConfigProfileRead, ConfigProfileVersion } from "../core/profile.ts"
 import type { SavedFolders } from "../core/saved-files.ts"
+import type { CountConfigs } from "./usage-events.ts"
 
 // The loadouts as the Configs page shows them. Every change goes through one queue: the page shows it at once, and it
 // is applied again to the saved files when its turn comes.
@@ -156,6 +157,7 @@ export class Configs {
       const id = profileIdentifier(displayName, await this.#files.exclusive(() => this.#files.folders(players)))
       if (from === null) await this.#store.create(id, displayName, this.#firstDocument())
       else await this.#store.duplicate(from, id, displayName, (await this.#store.read(from)).version)
+      this.count("loadout made", {})
       await this.#store.adopt().catch(expect("chooseLoadout"))
       await this.#list()
       await this.#show(id)
@@ -287,6 +289,9 @@ export class Configs {
     this.#set({ failure: null, notice: null })
   }
 
+  /** Tells usage data what was done here. Without a yes it does nothing. */
+  count: CountConfigs = () => undefined
+
   fail(title: string, error: unknown): void {
     this.#set({ failure: { title, message: messageOf(error) } })
   }
@@ -377,6 +382,7 @@ export class Configs {
       try {
         return await action()
       } catch (error) {
+        this.count("error shown", { kind: "a loadout could not be saved" })
         this.#set({ failure: { title, message: messageOf(error) }, running: this.#files.gameIsRunning })
         failed()
         return null

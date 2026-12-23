@@ -70,6 +70,7 @@ export class Setups {
   /** The setup on the page, downloaded and compared with its digest. */
   #bundle: { readonly id: string; readonly dialect: string; readonly bundle: ConfigImportBundle } | null = null
   #turn = 0
+  #viewed: string | null = null
   state: SetupsState = {
     phase: "idle", snapshot: null, stale: false, fetched: null, problem: null, saved: [], popularity: null, query: "", order: "featuredFirst", detail: null,
   }
@@ -147,6 +148,8 @@ export class Setups {
       if (turn === this.#turn) this.#set({ detail: { id, problem: null, summary: null, ...detail } })
     }
     if (!this.entry(id)) return this.#set({ detail: null })
+    if (this.#viewed !== id) this.#configs.count("player setup viewed", { setup_id: id })
+    this.#viewed = id
     show({ phase: "loading" })
     try {
       const session = await this.#session(id)
@@ -164,7 +167,7 @@ export class Setups {
     if (!entry) return
     const { credit, provenance, player, sourceUrl, platform } = entry
     void importer.begin({
-      name: player, platform,
+      name: player, platform, setup: id,
       from: { kind: "setup", source: "Player Setups", signed: true, credit, publishedBy: provenance.publishedBy, windows: platform === "windows" },
       origin: { kind: "imported", source: sourceUrl, credit },
       load: () => this.#download(id),
@@ -209,6 +212,7 @@ export class Setups {
     const popularity = this.#directory.popularity().catch(() => null)
     try {
       const { snapshot, refreshError } = await this.#directory.load()
+      if (refreshError !== null) this.#unread()
       if (!snapshot) return this.#set({ phase: "failed", snapshot: null, saved: [], problem: unreachable })
       const stale = refreshError !== null
       this.#set({
@@ -216,9 +220,14 @@ export class Setups {
       })
       this.#set({ popularity: await popularity })
     } catch (error) {
+      this.#unread()
       const text = error instanceof ConfigDirectoryError && !isSilence(error) ? error.message : importProblem(error)
       this.#set({ phase: "failed", snapshot: null, saved: [], problem: { title: "Player Setups couldn’t be checked", text } })
     }
+  }
+
+  #unread(): void {
+    this.#configs.count("error shown", { kind: "the player catalogue could not be loaded" })
   }
 
   #set(patch: Partial<SetupsState>): void {

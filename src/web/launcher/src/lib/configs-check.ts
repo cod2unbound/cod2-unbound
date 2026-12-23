@@ -4,6 +4,7 @@ import { encodeConfigText } from "../core/config-document.ts"
 import type { ConfigDialect } from "../core/config-document.ts"
 import { ConfigImportError } from "../core/import-review.ts"
 import { checkImportText, importLimits } from "../core/import-source.ts"
+import type { CountConfigs } from "./usage-events.ts"
 import type { ConfigsData } from "./configs-data.ts"
 
 // The config being checked. It stays in this page: it is never sent, and never saved unless the player asks.
@@ -45,6 +46,8 @@ export class Checker {
   ruleset: string | null
   state: CheckState | null = null
   problem: string | null = null
+  /** Tells usage data that a check was run. Without a yes it does nothing. */
+  count: CountConfigs = () => undefined
 
   constructor(data: ConfigsData, dialect: ConfigDialect) {
     this.#data = data
@@ -61,6 +64,7 @@ export class Checker {
     this.#try(() => {
       checkImportText(bytes)
       this.state = this.#report(name, from, bytes)
+      this.count("check run", {})
     })
   }
 
@@ -108,6 +112,7 @@ export class Checker {
   }
 
   fail(message: string): void {
+    this.count("error shown", { kind: "a config could not be checked" })
     this.problem = message
     this.#tell()
   }

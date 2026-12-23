@@ -110,7 +110,11 @@ export class Sharing {
     const result = await this.#session.share(sheet.id, sheet.prepared, sheet.name, this.#configs.dialect, this.#app)
     const now = this.state.sheet ?? sheet
     if (!result) return this.#set({ sheet: { ...now, phase: "form" } })
-    if (result.outcome === "sent") return this.#set({ sheet: { ...now, phase: "sent", url: result.url, recorded: result.saved } })
+    if (result.outcome === "sent") {
+      this.#configs.count("setup shared", {})
+      return this.#set({ sheet: { ...now, phase: "sent", url: result.url, recorded: result.saved } })
+    }
+    this.#configs.count("error shown", { kind: "a setup could not be shared" })
     const notice = shareNotice(sheet.loadout, result.outcome)
     this.#set({ sheet: { ...now, phase: "form", notice: notice && result.outcome === "unreachable" && this.#shut ? { ...notice, message: silence } : notice } })
   }
@@ -123,8 +127,12 @@ export class Sharing {
     const notice = await asked
     this.#set({})
     if (!notice) return
-    if (notice.level === "success") this.#configs.tell(notice.title)
-    else this.#configs.fail(notice.title, Error(this.#shut ? stopSilence : notice.message))
+    if (notice.level === "success") {
+      this.#configs.count("setup withdrawn", {})
+      return this.#configs.tell(notice.title)
+    }
+    this.#configs.count("error shown", { kind: "sharing could not be stopped" })
+    this.#configs.fail(notice.title, Error(this.#shut ? stopSilence : notice.message))
   }
 
   close(): void {

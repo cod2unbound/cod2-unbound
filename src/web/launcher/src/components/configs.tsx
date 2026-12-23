@@ -44,6 +44,7 @@ import { Setups } from "@/lib/configs-setups"
 import { Sharing } from "@/lib/configs-share"
 import { ConfigsView } from "@/lib/configs-view"
 import { useLight } from "@/lib/use-light"
+import type { CountConfigs } from "@/lib/usage-events"
 import { useStore } from "@/lib/use-store"
 
 // Home and Remove Everything go through this part too, so the rules load only once and only when they are needed.
@@ -72,14 +73,16 @@ interface Tools {
   readonly gameKeys: GameKeys
 }
 
-function makeTools(data: ConfigsData, dialect: ConfigDialect): Tools {
+function makeTools(data: ConfigsData, dialect: ConfigDialect, count: CountConfigs): Tools {
   const { catalog } = data
   const files = new ProfileFiles()
   const records = new RecordFiles()
   const fetcher = textFetcher()
   const configs = new Configs(files, dialect, GameConfig.firstRun)
+  const checker = new Checker(data, dialect)
+  configs.count = checker.count = count
   return {
-    data, files, configs, view: new ConfigsView(), keyboard: new KeyboardStore(), gameKeys: new GameKeys(), checker: new Checker(data, dialect),
+    data, files, configs, view: new ConfigsView(), keyboard: new KeyboardStore(), gameKeys: new GameKeys(), checker,
     importer: new Importer(configs, catalog, fetcher, onMac), setups: new Setups(configs, catalog, records, fetcher, onMac),
     sharing: new Sharing(configs, catalog, records, sharePost(), pageVersion()),
   }
@@ -92,7 +95,7 @@ export async function openConfigs() {
   return function ConfigsPage({ launcher }: { launcher: Launcher }) {
     const dialect = useStore(launcher.settings, () => dialectOf(launcher))
     const changed = useStore(launcher.page, () => launcher.page.state.recordsChanged)
-    if (!tools || made !== changed) tools = makeTools(data, dialect)
+    if (!tools || made !== changed) tools = makeTools(data, dialect, (name, fields) => launcher.usage.record(name, fields))
     made = changed
     return <Pages key={changed} tools={tools} dialect={dialect} />
   }
