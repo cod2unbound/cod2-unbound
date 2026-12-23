@@ -131,6 +131,7 @@
   --text-host: 2.125rem;
   --text-display: 2.5rem;
   --text-splash: 3.125rem;
+  --text-setup: 3.5rem;
   --font-weight-panel: 650;
   --leading-stencil: 0.9;
   --leading-page: 1.1;
@@ -170,6 +171,15 @@
   --color-art-tag: rgb(13 15 12 / 0.72);
   --color-art-tag-edge: rgb(255 255 255 / 0.16);
   --color-art-tag-text: #f3ecdc;
+  /* A setup's picture keeps the dark theme's inks in both themes, because its shade does. */
+  --color-art-heading: #f3ecdc;
+  --color-art-text: #e2dbc9;
+  --color-art-gold: #e2bd72;
+  --color-art-eyebrow: #f2d394;
+  --color-art-badge: #1b1f17;
+  --color-art-badge-edge: #0d0f0c;
+  --color-art-edge: rgb(255 255 255 / 0.08);
+  --color-art-dot: rgb(255 255 255 / 0.38);
   --grid-template-columns-home: minmax(0, 1.3fr) minmax(0, 0.9fr);
   --grid-template-columns-home-wide: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.95fr);
   /* Quarters of a letter key: 58 for the main block, 71 with the arrows' block, 88 with the number pad. */
@@ -277,6 +287,24 @@
     color-mix(in srgb, var(--ground) 86%, transparent),
     color-mix(in srgb, var(--ground) 66%, transparent) 60%,
     color-mix(in srgb, var(--ground) 40%, transparent));
+}
+/* The shade under a setup's name, on whatever picture is behind it. */
+@utility art-shade {
+  background: linear-gradient(180deg, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0.5) 42%, rgb(0 0 0 / 0.88) 100%);
+}
+/* Glass on a picture: the dark theme's in both themes. */
+@utility art-glass {
+  @apply backdrop-blur-glass backdrop-saturate-170;
+  /* A button's own colours come later in the sheet and follow the theme. */
+  &[data-slot="button"] {
+    color: var(--color-art-heading);
+    background: rgb(26 28 22 / 0.46);
+    border-color: rgb(255 255 255 / 0.11);
+    box-shadow: inset 0 0.0625rem 0 rgb(255 255 255 / 0.17), 0 1.125rem 3rem rgb(0 0 0 / 0.36);
+    &:hover {
+      background: rgb(46 49 39 / 0.62);
+    }
+  }
 }
 @utility row-divider {
   @apply border-bs border-separator;

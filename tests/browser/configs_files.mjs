@@ -76,7 +76,7 @@ export function browser() {
   const locks = new Locks();
   return {
     root, locks,
-    env: {navigator: {locks}, Cod2Fs: {opfsHomeDir: create => root.getDirectoryHandle('home', {create})}},
+    env: {navigator: {locks, storage: {getDirectory: async () => root}}, Cod2Fs: {opfsHomeDir: create => root.getDirectoryHandle('home', {create})}},
     // A game that runs until the function this returns is called.
     async play() {
       const {promise, resolve} = Promise.withResolvers();

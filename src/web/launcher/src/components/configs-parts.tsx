@@ -26,6 +26,8 @@ export function when(date: Date): string {
 }
 
 export const pageBar = "z-5 flex h-14.5 shrink-0 items-start gap-3 ps-8 pe-6 max-xl:ps-5"
+/* A page of Discover scrolls as a whole under its bar. */
+export const discoverBody = "flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto ps-8 pe-6 pbs-2 pbe-6 max-xl:ps-5"
 export const pageBody = "flex min-h-0 flex-1 flex-col ps-8 pe-6 pbs-2 pbe-6 max-xl:ps-5"
 export const barPill = "glass flex h-11 shrink-0 items-center gap-0.5 rounded-capsule px-1"
 export const barItem =

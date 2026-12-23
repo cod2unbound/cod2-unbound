@@ -203,17 +203,19 @@ export function plainReason(reason: string, { setting: { name, title } }: Config
   return text.startsWith(inner) ? title + text.slice(inner.length) : text
 }
 
-// Comparing with another loadout
+// Comparing with another loadout, or with a player's setup
 
 export interface Comparison {
   readonly id: string
   readonly name: string
   readonly document: ConfigDocument
+  /** A setup is not a whole loadout: what it leaves out is no value of theirs. */
+  readonly partial?: boolean
 }
 
 /** The other loadout's value, or null when both would play the same. */
-export function theirs(spec: ConfigSettingSpec, mine: SettingState, { document }: Comparison): string | null {
-  const value = document.effectiveSetting(spec.setting.name) ?? spec.defaultText
+export function theirs(spec: ConfigSettingSpec, mine: SettingState, { document, partial = false }: Comparison): string | null {
+  const value = document.effectiveSetting(spec.setting.name) ?? (partial ? null : spec.defaultText)
   return value === null || spec.launcherOwned || isSecret(spec) || sameSetting(spec, mine.value, value) ? null : value
 }
 
