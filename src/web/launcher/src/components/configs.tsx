@@ -36,6 +36,7 @@ import { ProfileFiles, RecordFiles } from "@/lib/configs-files"
 import { Importer } from "@/lib/configs-import"
 import { configsRoute, loadoutHash, loadoutsHash, setupHash, setupsHash } from "@/lib/configs-route"
 import type { ConfigsTab } from "@/lib/configs-route"
+import { GameKeys } from "@/lib/configs-game-keys"
 import { KeyboardStore } from "@/lib/configs-keyboard-store"
 import { fileName, saveToComputer } from "@/lib/configs-save"
 import { Setups } from "@/lib/configs-setups"
@@ -67,6 +68,7 @@ interface Tools {
   readonly sharing: Sharing
   readonly view: ConfigsView
   readonly keyboard: KeyboardStore
+  readonly gameKeys: GameKeys
 }
 
 function makeTools(data: ConfigsData, dialect: ConfigDialect): Tools {
@@ -76,7 +78,7 @@ function makeTools(data: ConfigsData, dialect: ConfigDialect): Tools {
   const fetcher = textFetcher()
   const configs = new Configs(files, dialect, GameConfig.firstRun)
   return {
-    data, files, configs, view: new ConfigsView(), keyboard: new KeyboardStore(), checker: new Checker(data, dialect),
+    data, files, configs, view: new ConfigsView(), keyboard: new KeyboardStore(), gameKeys: new GameKeys(), checker: new Checker(data, dialect),
     importer: new Importer(configs, catalog, fetcher, onMac), setups: new Setups(configs, catalog, records, fetcher, onMac),
     sharing: new Sharing(configs, catalog, records, sharePost(), pageVersion()),
   }
@@ -128,7 +130,7 @@ const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || target.matches("input:not([type=range]), textarea, select"))
 
 function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
-  const { data, files, configs, checker, importer, setups, sharing, view, keyboard } = tools
+  const { data, files, configs, checker, importer, setups, sharing, view, keyboard, gameKeys } = tools
   const state = useStore(configs)
   const light = useLight()
   const { saved, snapshot } = useStore(setups)
@@ -355,7 +357,7 @@ function Pages({ tools, dialect }: { tools: Tools; dialect: ConfigDialect }) {
               )}
               {failure && <Failure title={failure.title} message={failure.message} onClose={() => configs.dismiss()} />}
               {tab === "settings" && <Settings configs={configs} view={view} data={data} list={list} current={current} running={running} />}
-              {tab === "binds" && <Binds key={profile.id} configs={configs} view={view} data={data} keyboard={keyboard} current={current} running={running} />}
+              {tab === "binds" && <Binds key={profile.id} configs={configs} view={view} data={data} gameKeys={gameKeys} keyboard={keyboard} current={current} running={running} />}
               {tab === "history" && <History key={profile.id} configs={configs} current={current} catalog={data.catalog} filter={filter} />}
             </div>
           </>

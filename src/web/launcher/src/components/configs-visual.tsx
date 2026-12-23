@@ -16,8 +16,7 @@ import { keySpelling } from "@/core/config-document"
 import type { ConfigProfileRead } from "@/core/profile"
 import type { Configs } from "@/lib/configs"
 import { actionGroups, giveAction, isSystemKey, keyName, keyRole, roleNames } from "@/lib/configs-binds"
-import type { KeyRole } from "@/lib/configs-binds"
-import type { ConfigsData } from "@/lib/configs-data"
+import type { BindRules, KeyRole } from "@/lib/configs-binds"
 import { keyboardRows, layouts, shapes, sizes } from "@/lib/configs-keyboard"
 import type { Cap, KeyboardSize } from "@/lib/configs-keyboard"
 import type { KeyboardStore } from "@/lib/configs-keyboard-store"
@@ -48,10 +47,10 @@ const popover = "glass flex flex-col gap-2.5 rounded-panel bg-glass-solid p-3.5 
 interface Props {
   configs: Configs
   view: ConfigsView
-  data: ConfigsData
   keyboard: KeyboardStore
   current: ConfigProfileRead
   bindings: ConfigBindings
+  rules: BindRules
   changer: KeyChanger
   running: boolean
   mac: boolean
@@ -331,7 +330,7 @@ function Pointer({ configs, view, current, bindings, running, does, onTry }: Pro
   )
 }
 
-function Chosen({ configs, view, data, bindings, changer, running, mac, keyboard, does }: Props & { does: (key: number | null) => string }) {
+function Chosen({ configs, view, rules, bindings, changer, running, mac, keyboard, does }: Props & { does: (key: number | null) => string }) {
   const { chosen: { key, code } } = useStore(view)
   const board = useStore(keyboard)
   const cap = code === null ? null : keyboardRows(board).flatMap(({ caps }) => caps.flat()).find(known => known.code === code) ?? null
@@ -352,6 +351,7 @@ function Chosen({ configs, view, data, bindings, changer, running, mac, keyboard
       : reserved ? "Reserved. This key opens the console, so it isn’t bound to anything else."
         : !entry ? "Not bound. Choose an action for it, or leave it free."
           : entry.action === null && bindings.actionsOf(entry).length !== 1 ? `Pressing ${name} runs several commands.` : `Pressing ${name} does this in game.`
+  const own = entry?.fromGame === true && !reserved
   const label = key === null ? cap?.label ?? "" : key >= 200 && key <= 204 ? `M${key - 199}` : key === 205 || key === 206 ? "W" : cap?.label || keyName(key, mac)
 
   return (
@@ -363,14 +363,14 @@ function Chosen({ configs, view, data, bindings, changer, running, mac, keyboard
           <span className="flex items-center gap-2 text-control text-muted-foreground"><Swatch role={role} />{cap?.unsure ? "Not checked" : roleNames[role]}</span>
         </div>
       </div>
-      <p className="t-sub m-0">{detail}</p>
+      <p className="t-sub m-0">{detail}{own && " It is the game’s own key: your loadout doesn’t name it yet."}</p>
       {same.length > 0 && !reserved && (
         <div className="flex items-center gap-3">
           <span className="t-label w-33 shrink-0">Keys that do this</span>
           <span className="flex flex-wrap gap-2">{same.map(other => <KeyCap key={other}>{keyName(other, mac)}</KeyCap>)}</span>
         </div>
       )}
-      {entry && (
+      {entry && !own && (
         <div className="flex items-center gap-3">
           <span className="t-label w-33 shrink-0">In the config file</span>
           <code className="min-w-0 flex-1 rounded-well border border-input bg-sunken px-3 py-2 font-mono text-xs wrap-anywhere text-address select-text">bind {keySpelling(entry.key).toUpperCase()} "{entry.text}"</code>
@@ -395,7 +395,7 @@ function Chosen({ configs, view, data, bindings, changer, running, mac, keyboard
           disabled={running}
           className="self-start"
           onPick={action => {
-            const { summary, editor } = giveAction(data.catalog, key, action)
+            const { summary, editor } = giveAction(rules, key, action)
             void configs.edit(summary, editor)
           }}
         />

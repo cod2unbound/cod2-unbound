@@ -41,7 +41,7 @@ declare global {
     opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle>;
     getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>;
     queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>;
-    inspectInstall(handle: FileSystemDirectoryHandle): Promise<Install>;
+    inspectInstall(handle: FileSystemDirectoryHandle): Promise<{files: (FileEntry & {file: File})[]}>;
     getCacheMeta(): Promise<Install | null>;
     readCached(file: FileEntry): Promise<File>;
     clearCache(): Promise<void>;
