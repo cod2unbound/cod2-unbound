@@ -71,6 +71,9 @@ extern const dvar_t *ui_errorMessage;
 extern const dvar_t *ui_errorTitle;
 extern int com_numConsoleLines;
 extern char *com_consoleLines[32];
+#if defined(COD2_X64)
+int com_runningStartCommands; /* the commands of the program's own command line run now */
+#endif
 static qboolean opening_qconsole;
 static int printedWarning;
 static int timeClientFrame;
@@ -1805,6 +1808,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     extern void SEH_UpdateLanguageInfo(void);
     extern void Scr_Abort(void);
     extern void SND_ErrorCleanup(void);
+    extern void FX_ErrorCleanup(void);
     extern void Com_CleanupBsp(void);
     extern void CM_Cleanup(void);
     extern void Com_ResetParseSessions(void);
@@ -1821,6 +1825,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     int now, rendererStarted;
 
     LargeLocalReset();
+    FX_ErrorCleanup();
 
 #if !COD2_APPLE_SDK || !defined(DEDICATED)
     {
@@ -3178,7 +3183,13 @@ void Com_Init_Try_Block_Function(char *commandLine)
 
     com_fullyInitialized = 1;
     Com_Printf("--- Common Initialization Complete ---\n");
+#if defined(COD2_X64)
+    com_runningStartCommands = 1;
+#endif
     Cbuf_Execute();
+#if defined(COD2_X64)
+    com_runningStartCommands = 0;
+#endif
 
     if (!com_sv_running->current.enabled) {
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
@@ -3202,6 +3213,12 @@ void Com_Init_Try_Block_Function(char *commandLine)
     Com_Printf("CoD2x %s loaded\n", COD2X_RELEASE);
     Com_Printf("-----------------------------------\n");
 #endif
+#if COD2_APPLE_SDK
+    {
+        extern void Dvar_FinishStartup(void);
+        Dvar_FinishStartup();
+    }
+#endif
 }
 
 void Com_Init(char *commandLine)
@@ -3217,6 +3234,7 @@ void Com_Init(char *commandLine)
     }
 
 #if defined(COD2_X64)
+    com_runningStartCommands = 0; /* one of them ended in an error */
     COD2_NATIVE_TRACE_ONLY(
 #endif
     Com_Printf("[REALERROR] %s\n", com_errorMessage);

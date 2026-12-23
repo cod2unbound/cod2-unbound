@@ -43,7 +43,7 @@ static struct {
 static int scriptCount, scriptAt;
 
 static unsigned char file[16384];
-static int fileSize, fileOpen, writeFails, renamed, removed, recorded, errors, nextdls, stopdls;
+static int fileSize, fileOpen, writeFails, placeFails, renamed, removed, recorded, errors, nextdls, stopdls;
 static char lastError[512];
 
 short MSG_ReadShort(msg_t *msg)
@@ -132,7 +132,7 @@ int FS_Write(const void *buffer, int len, fileHandle_t h)
     return len;
 }
 void FS_FCloseFile(fileHandle_t h) { CHECK(h == 5); fileOpen = 0; }
-void FS_SV_Rename(const char *from, const char *to) { (void)from; (void)to; ++renamed; }
+int FS_SV_Rename(const char *from, const char *to) { (void)from; (void)to; renamed += !placeFails; return !placeFails; }
 void FS_SV_RemoveDownload(const char *name) { (void)name; ++removed; }
 void FS_RecordDownload(const char *name) { (void)name; ++recorded; }
 void FS_IwdArrived(void) {}
@@ -159,7 +159,7 @@ static void start(int announced)
     memset(&connection, 0, sizeof(connection));
     snprintf(connection.downloadName, sizeof(connection.downloadName), "main/zz_custom.iwd");
     snprintf(connection.downloadTempName, sizeof(connection.downloadTempName), "main/zz_custom.iwd.tmp");
-    fileSize = fileOpen = writeFails = renamed = removed = recorded = errors = nextdls = stopdls = 0;
+    fileSize = fileOpen = writeFails = placeFails = renamed = removed = recorded = errors = nextdls = stopdls = 0;
     lastError[0] = '\0';
     (void)announced;
 }
@@ -236,6 +236,13 @@ int main(void)
     block(1, 0, 2048, 'h');
     block(2, 0, 0, 0);
     expect_refused("not an archive", 3);
+
+    /* Whole and right, but it cannot be put at its name. */
+    start(2048);
+    placeFails = 1;
+    block(0, 2048, 2048, 'P');
+    block(1, 0, 0, 0);
+    expect_refused("not saved", 2);
 
     if (failures) {
         fprintf(stderr, "%d checks failed\n", failures);

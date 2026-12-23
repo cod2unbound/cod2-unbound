@@ -114,6 +114,8 @@ struct WindowOriginReader: View {
 /// Trailing content keeps the corner radius from the edge; a button there sits as far in as from the top.
 enum RowMetrics {
     static let inset: CGFloat = 10, radius: CGFloat = 20, trailing: CGFloat = 20, height: CGFloat = 60 + 2 * 10
+    /// The server list's figures in the small window, under their headings.
+    static let compactPlayers: CGFloat = 64, compactPing: CGFloat = 76, figureSpacing: CGFloat = 16
     static var artRadius: CGFloat { Concentric.radius(in: radius, inset: inset) }
     static func buttonTrailing(_ size: ControlSize) -> CGFloat { (height - ControlMetrics.height(size)) / 2 }
 }
@@ -189,12 +191,14 @@ struct FormRow<Trailing: View>: View {
     var monospacedTitle = false
     /// Taller than the standard 44/52 when a control must keep the group's corner radius from the edges.
     var minHeight: CGFloat?
+    /// A bar under the detail while the row's work runs, 0 to 1.
+    var progress: Double?
     @ViewBuilder var trailing: Trailing
     @Environment(\.palette) private var palette
     @Environment(\.formContext) private var context
-    init(_ title: String, detail: String? = nil, symbol: String? = nil, monospacedTitle: Bool = false, minHeight: CGFloat? = nil,
+    init(_ title: String, detail: String? = nil, symbol: String? = nil, monospacedTitle: Bool = false, minHeight: CGFloat? = nil, progress: Double? = nil,
          @ViewBuilder trailing: () -> Trailing) {
-        self.title = title; self.detail = detail; self.symbol = symbol; self.monospacedTitle = monospacedTitle; self.minHeight = minHeight
+        self.title = title; self.detail = detail; self.symbol = symbol; self.monospacedTitle = monospacedTitle; self.minHeight = minHeight; self.progress = progress
         self.trailing = trailing()
     }
     var body: some View {
@@ -210,6 +214,10 @@ struct FormRow<Trailing: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
                     Text(detail).font(.system(size: 12)).foregroundStyle(palette.tertiary).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
+                }
+                if let progress {
+                    ProgressView(value: min(1, max(0, progress))).progressViewStyle(.linear).tint(palette.accent).padding(.top, 3)
+                        .accessibilityLabel(title)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -626,14 +634,16 @@ struct Toast<Actions: View>: View {
 /// Status is a symbol and words, never colour alone (Foundations: ready, needs a change, won't work, not measured).
 enum StatusKind {
     case ready, needsChange, wontWork, notMeasured
+    /// Red like `wontWork`, with the warning symbol.
+    case damaged
     var symbol: String {
-        switch self { case .ready: "checkmark.circle"; case .needsChange: "exclamationmark.triangle"; case .wontWork: "xmark.circle"; case .notMeasured: "minus.circle" }
+        switch self { case .ready: "checkmark.circle"; case .needsChange: "exclamationmark.triangle"; case .wontWork: "xmark.circle"; case .damaged: "exclamationmark.triangle"; case .notMeasured: "minus.circle" }
     }
     var words: String {
-        switch self { case .ready: "Ready"; case .needsChange: "Needs a change"; case .wontWork: "Won’t work"; case .notMeasured: "Not measured" }
+        switch self { case .ready: "Ready"; case .needsChange: "Needs a change"; case .wontWork: "Won’t work"; case .damaged: "Damaged"; case .notMeasured: "Not measured" }
     }
     func color(_ palette: Palette) -> Color {
-        switch self { case .ready: palette.positive; case .needsChange: palette.caution; case .wontWork: palette.negative; case .notMeasured: palette.secondary }
+        switch self { case .ready: palette.positive; case .needsChange: palette.caution; case .wontWork, .damaged: palette.negative; case .notMeasured: palette.secondary }
     }
 }
 
@@ -662,11 +672,13 @@ enum BadgeTone { case neutral, accent, negative }
 struct Badge: View {
     var text: String
     var tone: BadgeTone
+    /// Cut the text at its end where the room is short, instead of keeping the badge whole.
+    var shortens: Bool
     @Environment(\.palette) private var palette
-    init(_ text: String, tone: BadgeTone = .neutral) { self.text = text; self.tone = tone }
+    init(_ text: String, tone: BadgeTone = .neutral, shortens: Bool = false) { self.text = text; self.tone = tone; self.shortens = shortens }
     var body: some View {
         let color = tone == .accent ? palette.accent : tone == .negative ? palette.negative : palette.secondary
-        Text(text).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize()
+        Text(text).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize(horizontal: !shortens, vertical: true)
             .foregroundStyle(color)
             .padding(.horizontal, 7).frame(height: 18)
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(tone == .accent ? palette.selectionStroke : tone == .negative ? palette.negative : palette.track, lineWidth: 1))
@@ -986,6 +998,25 @@ struct MapArtFrame: View {
             art.clipped()
         }
     }
+}
+
+/// Where a saved server without a reply has no map to show: a plain plate with the Servers symbol, in the frame
+/// the map picture would have (the row, the details panel and Home).
+struct ServerPlate: View {
+    var size: MapArtFrame.Size
+    var radius: CGFloat?
+    @Environment(\.palette) private var palette
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius ?? size.radius, style: .continuous)
+        Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: symbol)).foregroundStyle(palette.tertiary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: size.size?.width, height: size.size?.height)
+            .background(palette.well, in: shape)
+            .overlay(shape.strokeBorder(palette.wellStroke, lineWidth: 1))
+            .shapeAudit(.inset, .rounded(radius ?? size.radius), "server plate")
+            .accessibilityHidden(true)
+    }
+    private var symbol: CGFloat { switch size { case .row: 20; case .card: 16; case .fill: 32 } }
 }
 
 // MARK: - r037-servers

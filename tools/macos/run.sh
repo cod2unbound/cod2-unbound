@@ -13,6 +13,7 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 . "$repo/tools/cod2x/standin_env.sh"
 binary=${COD2_BINARY:-"$repo/output/build-macos/cod2_macos"}
 [[ -x $binary ]] || { echo "Missing executable: $binary" >&2; exit 2; }
+# shellcheck source=/dev/null
 . "$repo/tools/game-data.sh"
 require_game_archives "$1/main"
 data=$(cd "$1" && pwd)

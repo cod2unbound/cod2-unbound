@@ -1268,7 +1268,7 @@ void RB_UpdateViewportConstants(void)
 #endif
     viewportCenterX = viewport.x * invRenderTargetWidth + halfViewportWidth;
     viewportCenterY = viewport.y * invRenderTargetHeight + halfViewportHeight;
-#if COD2_SYSTEM_SDK
+#if COD2_SYSTEM_SDK && !COD2_WIN32_D3D9
     viewportCenterY = 1.0f - viewportCenterY;
 #endif
 
@@ -1301,7 +1301,14 @@ void RB_UpdateViewportConstants(void)
     verticalScale = (float)viewport.height / potHeight;
 #endif
 
+#if COD2_WIN32_D3D9 /* a render target starts at its top row */
+    /* renderTargetSize holds the target's size in pixels, then its inverse. */
+    (void)potWidth;
+    (void)potHeight;
+    RB_SetCodeConstant(0xab, (float)dxState.renderTargetWidth, (float)dxState.renderTargetHeight, invRenderTargetWidth, invRenderTargetHeight);
+#else
     RB_SetCodeConstant(0xab, ((float)viewport.width - 0.5f) / potWidth, ((float)viewport.height - 0.5f) / potHeight, invRenderTargetWidth, invRenderTargetHeight);
+#endif
     RB_SetCodeConstant(0xae, halfViewportWidth * horizontalScale, halfViewportHeight * verticalScale, 0.0f, 1.0f);
     RB_SetCodeConstant(0xaf, viewportCenterX * horizontalScale, viewportCenterY * verticalScale, 0.0f, 0.0f);
 }

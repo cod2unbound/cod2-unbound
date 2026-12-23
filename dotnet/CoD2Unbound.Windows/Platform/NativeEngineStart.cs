@@ -18,22 +18,25 @@ internal static class NativeEngineStart
     private const ushort ShowHidden = 0;
     private const string HideServerConsole = "COD2_UNBOUND_HIDE_SERVER_CONSOLE";
     private static readonly nint HandleListAttribute = 0x00020002;
+    private static readonly nint JobListAttribute = 0x0002000D;
 
+    /// <param name="job">The program belongs to it from its first moment.</param>
     internal static SafeProcessHandle Start(EngineProcessStart start, AnonymousPipeServerStream output, bool hostedServer,
-        out int id)
+        out int id, SafeHandle? job = null)
     {
         // A closed input pipe gives the child EOF. Only these handles are inherited.
         using var input = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         nint stdin = input.ClientSafePipeHandle.DangerousGetHandle();
         nint stdout = output.ClientSafePipeHandle.DangerousGetHandle();
         nuint size = 0;
-        InitializeProcThreadAttributeList(0, 1, 0, ref size);
+        uint count = job is null ? 1u : 2u;
+        InitializeProcThreadAttributeList(0, count, 0, ref size);
         nint attributes = Marshal.AllocHGlobal(checked((nint)size));
-        nint handles = 0, env = 0;
+        nint handles = 0, jobs = 0, env = 0;
         bool initialized = false;
         try
         {
-            if (!InitializeProcThreadAttributeList(attributes, 1, 0, ref size))
+            if (!InitializeProcThreadAttributeList(attributes, count, 0, ref size))
                 throw LastError("Windows could not prepare the engine's process handles.");
             initialized = true;
             handles = Marshal.AllocHGlobal(2 * IntPtr.Size);
@@ -41,6 +44,13 @@ internal static class NativeEngineStart
             Marshal.WriteIntPtr(handles, IntPtr.Size, stdout);
             if (!UpdateProcThreadAttribute(attributes, 0, HandleListAttribute, handles, (nuint)(2 * IntPtr.Size), 0, 0))
                 throw LastError("Windows could not prepare the engine's standard streams.");
+            if (job is not null)
+            {
+                jobs = Marshal.AllocHGlobal(IntPtr.Size);
+                Marshal.WriteIntPtr(jobs, job.DangerousGetHandle());
+                if (!UpdateProcThreadAttribute(attributes, 0, JobListAttribute, jobs, (nuint)IntPtr.Size, 0, 0))
+                    throw LastError("Windows could not prepare the program's job.");
+            }
             env = Marshal.StringToHGlobalUni(EnvironmentBlock(start, hostedServer));
             var info = new StartupInfoEx
             {
@@ -67,6 +77,7 @@ internal static class NativeEngineStart
             if (initialized)
                 DeleteProcThreadAttributeList(attributes);
             Marshal.FreeHGlobal(handles);
+            Marshal.FreeHGlobal(jobs);
             Marshal.FreeHGlobal(attributes);
             Marshal.FreeHGlobal(env);
         }

@@ -1,6 +1,8 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "imports.h"
+#include "cl_demo_control.h"
+#include "cl_demo_seek.h"
 
 #if !COD2_SYSTEM_SDK
 #    include <mmintrin.h>
@@ -113,6 +115,14 @@ extern char *strcat(char *dest, const char *src);
 static int warnCount;
 static int warnCount_00f13084;
 static char bigConfigString[8192];
+
+#if defined(COD2_X64)
+/* A long configstring comes in parts; a jump can leave between two of them. */
+void CL_ClearConfigStringParts(void)
+{
+    bigConfigString[0] = '\0';
+}
+#endif
 extern const vec4_t g_color_table[];
 extern clientActive_t clients[1];
 
@@ -569,6 +579,12 @@ restart:
     case 'd':
 #endif
     case 'w':
+#if defined(COD2_X64)
+        if (clui->demoplaying && cl_demoControl.active) {
+            CL_DemoServerLeft();
+            return 0;
+        }
+#endif
 #if COD2_RECONCILED
         if (argc > 2 && I_stricmp(Cmd_Argv(2), "PB") == 0) {
             const char *reason = Cmd_Argv(1);
@@ -1262,6 +1278,7 @@ void CL_InitCGame(void)
 #endif
         cl->cgameInitialized = 1;
         clui->state = (connstate_t)(7);
+        CL_DemoNewGame();
     }
 
     {
@@ -1550,6 +1567,12 @@ void CL_SetCGameTime(void)
     clui = CLUI_STATE;
     state = clui->state;
 
+    CL_DemoFactsFrame();
+    if (cl_demoControl.seeking && (state == 8 || state == 7)) {
+        CL_DemoSeekFrame();
+        return;
+    }
+
     if (state != 8) {
         if (state != 7)
             return;
@@ -1568,6 +1591,8 @@ void CL_SetCGameTime(void)
             cl->newSnapshots = 0;
             if (!(cl->snap.snapFlags & 2)) {
                 CL_FirstSnapshot();
+                /* A new game state: the server's time went on, or began again, while it loaded. */
+                cl_demoControl.clockStarted = 0;
             }
         }
 
@@ -1621,7 +1646,14 @@ void CL_SetCGameTime(void)
         int demoPlaying = clui->demoplaying;
         clientStatic_t *cls = CLS;
 
-        if (!demoPlaying || !CL_DvarCurrentBool(imp_cl_freezeDemo)) {
+        if (demoPlaying && cl_demoControl.active && !clui->isTimeDemo) {
+            int frozen = CL_DvarCurrentBool(imp_cl_freezeDemo);
+            int target = CL_DemoControlAdvance(cls->realtime, cl->snap.serverTime, frozen);
+            if (!frozen) {
+                cl->serverTime = target;
+                cl->oldServerTime = target;
+            }
+        } else if (!demoPlaying || !CL_DvarCurrentBool(imp_cl_freezeDemo)) {
 
             int timeDelta = cl->serverTimeDelta;
             int realtime = cls->realtime;
@@ -1723,6 +1755,8 @@ void CL_SetCGameTime(void)
 #endif
 
     while (cl->serverTime >= cl->snap.serverTime) {
+        if (CL_DemoHoldAtEnd())
+            return;
         CL_ReadDemoMessage();
         clui = CLUI_STATE;
         if (clui->state != 8)

@@ -6,20 +6,24 @@ import SwiftUI
 // Stored state lives in Model.swift (in this unit's MARK region); methods and derived values live here.
 
 /// Something that keeps the next game from running as it should, with the place that fixes it.
-enum HomeAttention: String, CaseIterable, Identifiable {
-    case data, key, shaders
-    var id: String { rawValue }
+enum HomeAttention: Hashable, Identifiable {
+    case data, files(damaged: Int), key, shaders
+    var id: Self { self }
     var title: String {
-        switch self { case .data: "Game data not found"; case .key: "No CD key"; case .shaders: "Approximate shaders" }
+        switch self { case .data: "Game data not found"; case .files(let damaged): GameFilesWords.attention(damaged); case .key: "No CD key"; case .shaders: "Approximate shaders" }
     }
     /// What VoiceOver says the chip does.
     var fix: String {
         switch self {
         case .data: "Choose your game folder again"
+        case .files: GameFilesWords.attentionFix
         case .key: "Enter your CD key"
         case .shaders: "Build the original shaders"
         }
     }
+    /// Damaged files are only shown, also while the game runs: the launcher never changes them.
+    var onlyShows: Bool { if case .files = self { true } else { false } }
+    var action: String { onlyShows ? "Show…" : "Fix…" }
 }
 
 extension GameServer {
@@ -153,13 +157,14 @@ enum PlayedDate {
     /// The server behind a recent address: what the launcher last saw of it, or for one it never listed
     /// (joined by address), a bare entry with the map and mode of its newest match summary, if any.
     func recentServer(_ address: String) -> GameServer {
-        if let known = knownServer((try? LaunchLink.canonicalAddress(address)) ?? address) { return known }
-        var fields: [String: String] = [:]
         let wanted = (try? LaunchLink.canonicalAddress(address)) ?? address
+        if let known = knownServer(wanted) { return known }
+        var saved = savedServer(address)
+        guard !library.silentAddresses.contains(wanted) else { return saved }
         if let match = storedMatches.last(where: { $0.serverAddress == address || (try? LaunchLink.canonicalAddress($0.serverAddress)) == wanted }) {
-            fields["mapname"] = match.map; fields["g_gametype"] = match.mode
+            saved.fields["mapname"] = match.map; saved.fields["g_gametype"] = match.mode
         }
-        return GameServer(address: address, fields: fields, ping: 0, players: [])
+        return saved
     }
     /// Home's hero and Jump back in: the most recent joins, newest first, including servers joined by address.
     var homeRecent: [GameServer] { library.recent.prefix(3).map(recentServer) }
@@ -192,7 +197,7 @@ enum PlayedDate {
         return (raw, DisplayResolutions.fitting(raw, in: sizes))
     }
     /// Home's loadout menu: every loadout with its resolution, the one in use ticked. Empty before loadouts exist.
-    var loadoutChoices: [LoadoutChoice] { usesLoadouts ? loadoutCards : [] }
+    var loadoutChoices: [LoadoutChoice] { usesLoadouts || needsLoadoutChoice ? loadoutCards : [] }
     /// Every loadout with its resolution, for Configs · Home.
     var loadoutCards: [LoadoutChoice] { loadoutPresentation.choices }
     var loadoutPresentation: LoadoutPresentation { (studio.session ?? configStudio)?.loadoutPresentation ?? .init() }
@@ -217,6 +222,7 @@ enum PlayedDate {
     var homeAttention: [HomeAttention] {
         var items: [HomeAttention] = []
         if dataPath.isEmpty || dataMissing { items.append(.data) }
+        else if damagedGameFiles > 0 { items.append(.files(damaged: damagedGameFiles)) }
         if !keyVerified { items.append(.key) }
         if approximate { items.append(.shaders) }
         return items
@@ -225,6 +231,7 @@ enum PlayedDate {
     func fix(_ item: HomeAttention) {
         switch item {
         case .data: restartSetup(at: 0)
+        case .files: openSettings(.gameData)
         case .key: presentReplaceKey()
         case .shaders: restartSetup(at: 2)
         }
@@ -234,6 +241,7 @@ enum PlayedDate {
         guard !snapshot, !onboard, !gameRunning else { return }
         dataMissing = !dataPath.isEmpty && currentGameData() == nil
         keyVerified = KeyStore.hasValidKey(at: preferences)
+        gameFiles.refresh(confirmedDataPath)
     }
     // MARK: Library: matches
 
@@ -279,6 +287,7 @@ enum PlayedDate {
             // A reload clears a failure; what an action reported (copied, moved to the Trash) stays.
             if mediaError { mediaMessage = nil; mediaError = false }
             if !media.contains(where: { $0.url == selectedMedia }) { selectedMedia = nil }
+            if libraryTab == .demos { recordings.update(media.map { RecordingFile(url: $0.url) }) }
             loadLibraryArtwork()
         } catch { mediaError = true; mediaMessage = "Your library couldn’t be read. Check the folder in Finder, then try again." }
     }
@@ -288,6 +297,8 @@ enum PlayedDate {
         guard !snapshot, !dataPath.isEmpty else { return }
         var maps = pictureMaps + homeRecent.map(\.map) + recentServers.map(\.map) + visibleServers.prefix(32).map(\.map)
         if let selected { maps.append(selected.map) }
+        // A recording names its map itself; only the game's own maps have a picture to look for.
+        maps += recordings.headers.values.compactMap { MapCatalog.key($0.map) }.filter(MapCatalog.stockKeys.contains)
         maps += media.compactMap(\.facts.map) + storedMatches.suffix(24).map(\.map)
         let path = dataPath
         Task { await artwork.load(dataPath: path, maps: maps) }
@@ -406,9 +417,13 @@ enum PlayedDate {
                             link: "https://github.com/cod2unbound/cod2-unbound/releases", date: Date(timeIntervalSince1970: 1_791_849_600), version: "0.2.1")]
             library.news = library.news.map { var line = $0; line.summary = "New in Configs: fourteen setups from the 2008 and 2009 seasons, each credited to the page it was published on and reviewed line by line before anything is imported."; return line }
             if screen == "home-news-all" { present(.news) }
-        case "home", "home-attention", "home-update", "home-crash", "home-crash-log", "home-crash-sent", "home-crash-not-sent", "home-running", "home-matches-off":
+        case "home", "home-attention", "home-game-files", "home-game-files-one", "home-update", "home-crash", "home-crash-log", "home-crash-sent", "home-crash-not-sent", "home-running", "home-matches-off":
             page = .home; previewMatches()
             if screen == "home-attention" { approximate = true }
+            if screen.hasPrefix("home-game-files") {
+                gameFiles.onDamaged = { [weak self] in self?.damagedGameFiles = $0 }
+                gameFiles.preview(Self.previewGameFiles(damaged: screen.hasSuffix("one") ? ["main/iw_09.iwd"] : ["main/iw_09.iwd", "main/iw_12.iwd"]))
+            }
             if screen == "home-update" { previewUpdateOffer() }
             if screen == "home-running" { gameRunning = true; gameStartedAt = Date().addingTimeInterval(-12 * 60); library.played[library.recent[0]] = gameStartedAt.addingTimeInterval(20) }
             if screen == "home-matches-off" { settings.matchSummariesEnabled = false; studio.checkup.matchSummariesEnabled = false }
@@ -424,6 +439,11 @@ enum PlayedDate {
             page = .home; previewMatches()
             let address = "203.0.113.77:28960"
             library.played[address] = Date().addingTimeInterval(-50 * 60); library.recent.insert(address, at: 0)
+        case "home-silent":
+            // The second recent server didn't answer (ServersSilent board, Home).
+            page = .home; previewMatches()
+            let silent = servers.remove(at: 1)
+            library.recentServerNames[silent.address] = silent.name; library.silentAddresses = [silent.address]
         case "home-loadout", "home-loadout-unreadable": page = .home
         case "home-update-installing": page = .home; previewUpdateOffer(); installingUpdate = true; updateMessage = AppUpdate.Message.downloading("0.4.0")
         // After the launcher's own update (HomeUpdated, HomeUpdatedServer boards), and an install that failed because a
@@ -441,6 +461,7 @@ enum PlayedDate {
         case "library-matches-off-kept": page = .library; libraryTab = .matches; previewMatches(); settings.matchSummariesEnabled = false; studio.checkup.matchSummariesEnabled = false
         case "library-matches-error": page = .library; libraryTab = .matches
             studio.checkup.readMatches = { _ in throw CocoaError(.fileReadNoPermission) }; studio.checkup.refreshMatches(home: home)
+        case _ where RecordingPreview.show(screen, self): break
         case "library-demos": page = .library; libraryTab = .demos
         case "library-demos-selected": page = .library; libraryTab = .demos; selectedMedia = media.first?.url
         case "library-empty": page = .library; libraryTab = .demos; media = []
@@ -458,7 +479,7 @@ enum PlayedDate {
             let gone = media.removeFirst()
             trashedMedia = (original: gone.url, trashed: URL(fileURLWithPath: "/Preview/.Trash").appendingPathComponent(gone.url.lastPathComponent))
             mediaMessage = "Moved “\(gone.url.lastPathComponent)” to the Trash."
-        case "library-running": page = .library; libraryTab = .demos; gameRunning = true; mediaError = true; mediaMessage = "Close the game before playing a recording."
+        case "library-running": page = .library; libraryTab = .demos; gameRunning = true; mediaError = true; mediaMessage = "Close the game before watching a recording."
         case "library-missing": page = .library; libraryTab = .demos; mediaError = true; mediaMessage = "This recording is no longer in the folder. Refresh your library to see what’s available."
         case "library-screenshots", "library-screenshots-selected":
             page = .library; libraryTab = .screenshots
@@ -492,12 +513,7 @@ enum PlayedDate {
                      calendar.date(from: DateComponents(year: 2026, month: 11, day: 8, hour: 21, minute: 30)) ?? yesterday,
                      calendar.date(from: DateComponents(year: 2026, month: 11, day: 6, hour: 19, minute: 2)) ?? yesterday]
         for (address, date) in zip(library.recent, dates) { library.played[address] = date }
-        // The demos the core seeds, dated like the board's.
-        media = [("toujane_tdm_1110_2114.dm_1", 10, 21, 14, 3_100_000), ("carentan_tdm_1108_2240.dm_1", 8, 22, 40, 4_800_000),
-                 ("leningrad_tdm_1104_1918.dm_1", 4, 19, 18, 2_000_000)].map { name, day, hour, minute, bytes in
-            MediaEntry(url: home.appendingPathComponent("main/demos/" + name),
-                       facts: MediaFacts(name: name, date: calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute)), bytes: bytes))
-        }
+        RecordingPreview.seedList(self)
     }
     /// Stored match summaries for the harness (invented, documentation-range server addresses), oldest first.
     private func previewMatches(_ rows: [MatchSummary]? = nil) {

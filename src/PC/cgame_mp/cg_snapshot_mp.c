@@ -19,6 +19,7 @@ extern void CL_ResetSkeletonCache(int val);
 extern void CG_SetFrameInterpolation(void);
 extern void CG_ExecuteNewServerCommands(int serverCommandSequence);
 extern void CG_CheckOpenWaitingScriptMenu(void);
+extern void CG_CheckSnapshotNumbers(snapshot_t *snap, qboolean first);
 extern void CG_Respawn(void);
 extern void CG_BuildSolidList(void);
 extern void CG_ClearSolidList(void);
@@ -421,6 +422,8 @@ void CG_SetNextSnap(snapshot_t *snap_param)
 
     CG_ExecuteNewServerCommands(((snapshot_t *)snap)->serverCommandSequence);
 
+    CG_CheckSnapshotNumbers((snapshot_t *)snap, 0);
+
     CG_CheckOpenWaitingScriptMenu();
 
     {
@@ -752,6 +755,8 @@ void CG_SetInitialSnapshot(snapshot_t *snap_param)
     float clientViewAxis[9];
 
     CG_SetNextSnap(NULL);
+
+    CG_CheckSnapshotNumbers((snapshot_t *)snap, 1);
 
     cg->snap = (snapshot_t *)snap;
     cg->nextSnap = (snapshot_t *)snap;

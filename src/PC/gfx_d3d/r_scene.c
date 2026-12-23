@@ -225,6 +225,13 @@ static int R_CompareDrawSurfs(const void *drawSurf0, const void *drawSurf1)
     return 0;
 }
 
+#if defined(COD2_X64)
+/* The game module runs a frame that nobody sees (a jump in a recording). */
+Bool r_skipScene;
+#else
+#define r_skipScene 0
+#endif
+
 void R_ClearScene(void)
 {
     GfxBackEndData *buf;
@@ -247,6 +254,8 @@ void R_AddLightToScene(const vec_t *org, float radius, float r, float g, float b
     int dlightCount;
     r_global_permanent_t *rgpp;
 
+    if (r_skipScene)
+        return;
     if (!rg.registered)
         return;
     rgpp = &rgp;
@@ -506,6 +515,8 @@ void R_AddPolyToScene(MaterialHandle materialHandle, int lmapIndex, int vertCoun
     int surfType;
     int vc;
 
+    if (r_skipScene)
+        return;
     if (!rg.registered)
         return;
 
@@ -693,9 +704,16 @@ static void __attribute_regparm__(1)
     r_globals_t *rgg;
 
     whichToClear = 7;
+#if defined(COD2_X64)
+    /* The original clears colour alone when the driver's multisample quality is above
+     * zero and an earlier pass drew depth. That pass uses the single-sample depth
+     * buffer, never this multisampled one, which would keep the last frame's depth. */
+    (void)dynamicShadowType;
+#else
     if (dx.multiSampleQuality != 0 && dynamicShadowType == 1) {
         whichToClear = 1;
     }
+#endif
 
     rgg = &rg;
     if (rgg->fogSettings[2].registered != 0) {
@@ -1291,6 +1309,8 @@ int R_AddStaticModelToScene(int smodelIndex)
 
 GfxEntity *R_AddRefEntityToScene(const GfxEntity *refEnt, GfxModel sceneModel, const struct centity_s *cent)
 {
+    if (r_skipScene)
+        return NULL;
 
     {
         extern int g_gfxV60DllActive;

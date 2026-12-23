@@ -200,7 +200,7 @@ struct SetupView: View {
         if !model.dataError.isEmpty {
             panel {
                 group {
-                    row("folder", PathDisplay.short(model.attemptedDataPath), model.dataIsUnfinishedSteam ? "An unfinished Steam download" : "\(model.dataArchivesFound) of 16 game archives found",
+                    row("folder", PathDisplay.short(model.attemptedDataPath), model.dataProblemSummary,
                         mono: true, negative: true, control: true) {
                         Button("Choose Folder…", action: model.pickData).glassAction().controlSize(.large).focused($focus, equals: .folder)
                     }
@@ -208,6 +208,8 @@ struct SetupView: View {
                 cornered { Banner(.error, symbol: "exclamationmark.triangle", message: model.dataError) }
                 if model.dataIsUnfinishedSteam {
                     cornered { Button("Finish the Download…", action: model.finishSteamDownload).glassAction().controlSize(.large) }
+                } else if model.dataLook != nil {
+                    cornered { Button("Check Again", action: model.checkDataAgain).glassAction().controlSize(.large) }
                 }
             }
             .dropZone(model: model, targeted: $dropTarget)
@@ -216,7 +218,7 @@ struct SetupView: View {
                 group {
                     row("folder", model.dataPathDisplay, model.dataFoundSummary, mono: true) { StatusLabel(.ready, "Game data found") }
                     divider()
-                    note("Used where it is. Nothing is copied or changed. Configs, demos and screenshots get their own folder.")
+                    note("Used where it is. Nothing is copied or changed. Configs, demos and screenshots get their own folder. The files are checked in the background; you can go on.")
                         .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 cornered { Button("Choose a Different Folder…", action: model.pickData).glassAction().controlSize(.large).focused($focus, equals: .folder) }
@@ -390,13 +392,16 @@ struct SetupView: View {
                 Text("How the game fills your screen").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary).padding(.leading, 6)
                     .accessibilityAddTraits(.isHeader)
                 HStack(alignment: .top, spacing: 10) {
-                    ForEach(SetupDisplayMode.allCases) { mode in
+                    ForEach(ScreenChoice.setup) { mode in
                         SetupChoiceCrate(title: mode.title, detail: mode.detail, selected: model.setupDisplayMode == mode.rawValue,
-                                         group: "How the game fills your screen", recommended: mode == .borderless) {
+                                         group: "How the game fills your screen", recommended: mode == .spaces) {
                             model.setupDisplayMode = mode.rawValue
                         }
+                        // The badge needs more room than a third of the row beside the longest name.
+                        .frame(width: mode == .spaces ? 272 : nil)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true) // One height for the row's cards.
             }
             note("All three can be changed any time: the config in Configs, the name on your player card, the display in Settings.").padding(.leading, 6)
         }
@@ -415,6 +420,7 @@ struct SetupView: View {
                     if !config.custom { model.pickSetupConfig() }
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             if config.reading {
                 ProgressView("Reading \(config.filename)…").controlSize(.small)
             } else if let error = config.error {
@@ -510,7 +516,7 @@ private struct SetupChoiceCrate: View {
                 Text(detail).font(.system(size: 11)).foregroundStyle(palette.secondary).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 14).padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity, alignment: .topLeading)
             .background(selected ? palette.selection : palette.crate, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(selected ? palette.selectionStroke : palette.wellStroke, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

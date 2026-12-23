@@ -19,7 +19,7 @@ import Foundation
     static let key = "0000-0000-0000-0000-86D3"
     static let forbidden = [
         "86d3", "8^16d3", "codkey",                                             // the key, whole, grouped and with a colour code inside
-        "joinword", "adminword", "oldrcon", "clientword", "launchword", "bindword", "privateword", "let me in", "letmein",
+        "joinword", "adminword", "oldrcon", "clientword", "consoleword", "word two", "shownword", "hatchword", "launchword", "bindword", "privateword", "let me in", "letmein",
         "alice", "bob smith",                                                    // account names in folder paths
         "vargr", "jörg", "j\u{fffd}rg", "kestrel",                               // names in the game
         "203.0.113.7", "198.51.100.20", "192.0.2.44",          // addresses in logs
@@ -47,6 +47,11 @@ import Foundation
     ----- R_Init: Mako's server Team Northwind -----
     [address omitted] resolved to [address omitted]
     CoD2x 1.4.6.8 started
+    joined with consoleword and ^1console^7word
+    tried word two
+    tried shownword
+    tried hatchword
+    xy marks the spot
     last whole line
 
     """
@@ -80,7 +85,7 @@ import Foundation
 
         """, "hosting/servers/one/main/unbound_server.cfg", in: home)
         try write("set g_password \"\"\nset sv_hostname \"Iron Larks\"\n", "hosting/servers/two/main/unbound_server.cfg", in: home)
-        try write("Reason: SIGSEGV\nCommand line: cod2 +connect 192.0.2.44\nPath: /Users/alice/Library/x\nconsole: vargr dropped by 192.0.2.44:28960\nframe 0 main\n",
+        try write("Reason: SIGSEGV\nCommand line: cod2 +connect 192.0.2.44\nPath: /Users/alice/Library/x\nconsole: vargr dropped by 192.0.2.44:28960\n]/password consoleword\n]set g_password word two; map mp_dawnville\n\"password\" is: \"shownword^7\" default: \"^7\"\n]\\rcon login \"hatchword\"\n]password xy\nframe 0 main\n",
                   "cod2x_crash.20261219.4242.log", in: home)
         try write("console from an older build\n", "main/console_mp.log", in: home)
         let config = """
@@ -114,7 +119,7 @@ import Foundation
         return ProblemReportInput(home: home, userHome: root.appendingPathComponent("alice").path, dataPath: root.appendingPathComponent("alice/CoD2").path,
                                   archives: ["iw_00.iwd", "iw_01.iwd"],
                                   details: ReportDetails(version: "0.5.2", build: "512", engines: ["CoD2x 1.4.6.8", "Original 1.3"], macOS: "27.0",
-                                                         model: "MacBook Pro, Apple M4 Pro", shaders: "original", display: "2560 × 1440 borderless"),
+                                                         model: "MacBook Pro, Apple M4 Pro", shaders: "original", display: "2560 × 1440, macOS Full Screen"),
                                   renderer: "Metal", renderScale: 100, menusInstalled: true, keyStored: true)
     }
 
@@ -145,7 +150,7 @@ import Foundation
         // MARK: What must still be in it
         let log = files["logs/game/game-2026-12-19T12-00-00.000Z-AAAAAAAA.log"] ?? ""
         for line in ["CoD2 MP 1.3 build", "couldn't exec autoexec.cfg", "Loading ~/Games/CoD2/main/iw_00.iwd", "vargrson joined the game", "Mako: nice shot, ^2rook",
-                     "----- R_Init: Mako's server Team Northwind -----", "[address omitted] resolved to [address omitted]", "CoD2x 1.4.6.8 started", "last whole line"] {
+                     "----- R_Init: Mako's server Team Northwind -----", "[address omitted] resolved to [address omitted]", "CoD2x 1.4.6.8 started", "xy marks the spot", "last whole line"] {
             check(log.components(separatedBy: "\n").contains(line), "the game log keeps: \(line)")
         }
         check(log.contains("[name omitted]: hello from me") && log.contains("[name omitted] killed Mako with a Kar98k"), "the player's name is blanked with and without colours, and the line stays")
@@ -190,7 +195,7 @@ import Foundation
             ["a \(word) b", word.uppercased(), "x^1" + word.prefix(2) + "^7" + word.dropFirst(2)]
         } + ["xy9", "say Xy9.", "Let Me In", "l^1et me in", "[tnw] pike left", "V^1A^2R^3G^4R", "10.0.0.1", "at 10.0.0.1:28960", "udp://a.example/x", "[fe80::1]:28960",
              "/USERS/alice/x", "/Users/alice", "argv = a", "  Args: b", "CmdLine=c", "arguments: d", "command: e", "x +SETA name", "+exec a.cfg", "+demo b", "+connect c",
-             "0000 0000-000000000000 0000", "0000000000000000 86d3", "\(key)x", "x\(key)", "(\(key))", "a.b.c.example resolved to nothing", "version 1.4.6.8", "1.2.3", "", "^", "^^1", "J\u{f6}rg"]
+             "0000 0000-000000000000 0000", "0000000000000000 86d3", "\(key)x", "x\(key)", "(\(key))", "a.b.c.example resolved to nothing", "version 1.4.6.8", "HWID2: 1234", "Ser^1ial number: AB12", "machine-guid 12", "IP: fe80::1c2b%en0 (en0)", "IP: 2001:db8:0:0:0:0:0:8", "1.2.3", "", "^", "^^1", "J\u{f6}rg"]
         let skipped = tricky.filter { !pass.scans($0) && pass.line($0) != $0 }
         check(skipped.isEmpty, "every line a rule changes is sent to the rules (\(tricky.count) lines)\(skipped.isEmpty ? "" : ": \(skipped)")")
         check(!pass.scans("Sound file not found: weapons/kar98k_fire_01.wav in main/iw_07.iwd at 12 of 340") && !pass.scans("^2Mako^7: nice shot 1.25"), "an ordinary line is not")

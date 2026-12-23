@@ -34,18 +34,35 @@ enum ImportParity {
              wait
              """.utf8)),
             ("legacy", Data("seta sensitivity ".utf8) + Data([0xe9, 0xff]) + Data("\r\nseta r_vsync 1\r\n".utf8)),
+            ("main actions", Data("""
+             unbindall
+             bind W "+forward; g_TeamColor_Axis 1 0 0 1"
+             bind mouse1 "say cover me; +ATTACK; -attack"
+             bind SPACE "wait 5;-gostand"
+             bind "c" "togglecrouch;wait;+melee"
+             bind r "vstr reloading; +reload"
+             bind g +frag wait
+             bind NOTAKEY "+back; wait"
+             bind s "+back; wait
+             bind q "bind mouse1 +attack; wait"
+             bind TAB "+scores"
+             bind F6 "+smoke; password audit-nested"
+             bind v "mp_QuickMessage"
+             bind b "say on my way; mp_QuickMessage"
+             """.utf8)),
             ("empty", Data())
         ]
         var cleaned: [[String: Any]] = []
         for (id, input) in cleanInputs {
             let result = try await ConfigClean.clean(input, catalog: catalog)
+            func rows(_ lines: [ConfigClean.LeftOut]) -> [[String: Any]] {
+                lines.map { ["start": $0.range.lowerBound, "end": $0.range.upperBound, "text": $0.text.base64EncodedString(),
+                             "reasons": $0.reasons, "tokens": $0.tokens] }
+            }
             cleaned.append(["id": id, "input": input.base64EncodedString(), "bytes": result.bytes.base64EncodedString(),
                             "settingLines": result.settingLines, "binds": result.binds, "kept": result.kept, "comments": result.comments,
                             "settings": result.settings, "reasons": result.reasons,
-                            "leftOut": result.leftOut.map {
-                                ["start": $0.range.lowerBound, "end": $0.range.upperBound, "text": $0.text.base64EncodedString(),
-                                 "reasons": $0.reasons, "tokens": $0.tokens]
-                            }])
+                            "leftOut": rows(result.leftOut), "shortened": rows(result.shortened)])
         }
         return ["review": cases, "clean": cleaned]
     }

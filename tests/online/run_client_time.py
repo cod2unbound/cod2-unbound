@@ -33,19 +33,40 @@ for arg in args:
 source = subprocess.check_output(['git', 'show', f'{a.baseline}:{path}'], cwd=ROOT, text=True) if a.baseline else (ROOT / path).read_text()
 (a.output / 'client_time_source.h').write_text(source)
 exe = a.output / 'client_time'
-subprocess.run([*flags, '-UNDEBUG', '-I' + str(a.output),
+sources = [ROOT / 'tests/online/client_time.c']
+controlled = 'CL_DemoControlAdvance(' in source
+if controlled:
+    sources.append(ROOT / 'src/PC/client_mp/cl_demo_control.c')
+subprocess.run([*flags, '-UNDEBUG', '-I' + str(a.output), '-iquote', str((ROOT / path).parent),
                 '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer',
-                '-ffunction-sections', '-Wl,-dead_strip', str(ROOT / 'tests/online/client_time.c'),
+                '-ffunction-sections', '-Wl,-dead_strip', *(str(path) for path in sources),
                 '-o', str(exe)], check=True, cwd=ROOT)
 failed = []
-for case in ['live-clock', 'demo-clock', 'demo-freeze', 'timedemo', 'timedemo-frozen',
-             'timedemo-log-retry', 'extrapolation', 'extrapolation-smoothing',
-             'extrapolation-debug', 'demo-read', 'primed', 'gates', 'errors-restart']:
+cases = ['live-clock', 'demo-clock', 'demo-freeze', 'timedemo', 'timedemo-frozen',
+         'timedemo-log-retry', 'extrapolation', 'extrapolation-smoothing',
+         'extrapolation-debug', 'demo-read', 'primed', 'gates', 'errors-restart']
+if controlled:
+    cases += ['controlled-clock', 'controlled-mapchange']
+for case in cases:
     result = subprocess.run([str(exe), case], capture_output=True, text=True,
                             env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0', 'UBSAN_OPTIONS': 'halt_on_error=1'})
     (a.output / (case + '.log')).write_text(result.stdout + result.stderr)
     print(f'{case}: {result.returncode}')
     if result.returncode:
         failed.append(case)
+if controlled and (ROOT / 'src/PC/client_mp/cl_demo_seek.c').exists() and not a.baseline:
+    for name, sources in [('demo_seek', []), ('demo_unpack', ['src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c'])]:
+        exe = a.output / name
+        # The wire format is unaligned by design, and `-1 << bits` is the engine's sign extension.
+        subprocess.run([*flags, '-UNDEBUG', '-I' + str(ROOT), '-I' + str(ROOT / 'src'), '-iquote', str((ROOT / path).parent),
+                        '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-sanitize=alignment,shift-base',
+                        '-fno-omit-frame-pointer', '-ffunction-sections', '-Wl,-dead_strip',
+                        *(str(ROOT / s) for s in [f'tests/online/{name}.c', *sources]), '-o', str(exe)], check=True, cwd=ROOT)
+        result = subprocess.run([str(exe)], capture_output=True, text=True,
+                                env={**os.environ, 'ASAN_OPTIONS': 'symbolize=0', 'UBSAN_OPTIONS': 'halt_on_error=1'})
+        (a.output / (name + '.log')).write_text(result.stdout + result.stderr)
+        print(f'{name}: {result.returncode}')
+        if result.returncode:
+            failed.append(name)
 if failed:
     raise SystemExit('Failed: ' + ', '.join(failed))

@@ -35,6 +35,9 @@ internal static partial class Program
             var plan = WindowsLaunchPlan.Client(request, new(GameEdition.Cod2x, EngineRole.Client, "C:/game.exe"), "C:/home", display: external);
             Equal(true, WindowsCommandLine.Format(plan.Start).Contains("+set r_monitor \"2\" +set r_mode \"1920x1080\""));
         });
+        Check("Each saved screen choice has one name", () =>
+            Sequence(["Borderless", "Full screen", "Window", "Borderless"],
+                new[] { "borderless", "exclusive", "windowed", "spaces" }.Select(WindowsDisplays.ModeName)));
         Check("Windows launch protects only explicit loadout graphics choices from autoconfigure", () =>
         {
             const string variable = "COD2_UNBOUND_CONFIGURE_KEEP";
@@ -110,29 +113,6 @@ internal static partial class Program
             Equal(false, report.Details.Contains(@"D:\Profiles", StringComparison.OrdinalIgnoreCase));
             Equal(true, report.IssueUrl.Contains("template=windows_bug_report.yml&version=0.5.0%20%28412%29"));
             Equal(true, report.IssueUrl.Contains("Intel%20%26%20AMD"));
-        });
-        Check("Report rejects a key-shaped string and copies only the safe selected log", () =>
-        {
-            var privacy = new ProblemReportPrivacy(@"C:\Users\Alice", @"C:\Users\Alice\AppData\Local",
-                ["Alice", "WIN-RIG", "^2Morrow"]);
-            var date = DateTimeOffset.UnixEpoch;
-            ProblemLog game = new(@"log contains ABCD-EFGH-IJKL-MNOP-FFFF", date);
-            ProblemLog host = new("Opened \"C:\\Users\\Alice\\AppData\\Local\\CoD2\\main\" by ^2mOrrOw on WIN-RIG", date);
-            var result = ProblemReportLogs.Build(game, host, privacy);
-            Equal(true, result.GameRefused);
-            Equal(false, result.ServerRefused);
-            Equal("Opened \"%LOCALAPPDATA%\\…\" by [name omitted] on [name omitted]", result.Text);
-            Equal<DateTimeOffset?>(date, result.ServerCopied);
-        });
-        Check("Report rejects known and checksum-valid keys and labels two clean logs", () =>
-        {
-            var privacy = new ProblemReportPrivacy("", "", ["000000000000000086D3"]);
-            var date = DateTimeOffset.UnixEpoch;
-            var game = new ProblemLog("game output", date);
-            var host = new ProblemLog("server output", date);
-            Equal("Game log\n\ngame output\n\nServer log\n\nserver output", ProblemReportLogs.Build(game, host, privacy).Text);
-            Equal(true, ProblemReportLogs.Build(new("000000000000000086D3", date), null, privacy).GameRefused);
-            Equal(true, ProblemReportLogs.Build(null, new("0000-0000-0000-0000-86D3", date), privacy).ServerRefused);
         });
     }
 }

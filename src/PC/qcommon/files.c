@@ -24,7 +24,7 @@ extern const dvar_t *fs_homepath;
 
 fileHandle_t FS_SV_FOpenFileWrite(const char *filename);
 int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp);
-void FS_SV_Rename(const char *from, const char *to);
+int FS_SV_Rename(const char *from, const char *to);
 char *FS_ShiftStr(const char *string, int shift);
 void FS_Dir_f(void);
 void FS_NewDir_f(void);
@@ -372,8 +372,30 @@ done:
     return FS_filelength(f);
 }
 
-void FS_SV_Rename(const char *from, const char *to)
+/* Whether both files can be read and hold the same bytes. */
+int FS_SameFiles(const char *first, const char *second)
 {
+    char a[4096], b[4096];
+    FILE *one = FS_FileOpen(first, "rb");
+    FILE *two = FS_FileOpen(second, "rb");
+    int same = one && two;
+    size_t n = sizeof(a);
+
+    while (same && n == sizeof(a)) {
+        n = fread(a, 1, sizeof(a), one);
+        same = fread(b, 1, sizeof(b), two) == n && !memcmp(a, b, n) && !ferror(one) && !ferror(two);
+    }
+    if (one)
+        fclose(one);
+    if (two)
+        fclose(two);
+    return same;
+}
+
+/* Returns 0 when the file is not at its new name afterwards. */
+int FS_SV_Rename(const char *from, const char *to)
+{
+    int arrived = 1;
     char from_ospath[260];
     char to_ospath[260];
 
@@ -406,10 +428,11 @@ void FS_SV_Rename(const char *from, const char *to)
 #endif
 
         FS_CopyFile(from_ospath, to_ospath);
+        arrived = FS_SameFiles(from_ospath, to_ospath);
         FS_Remove(from_ospath);
     }
 
-    return;
+    return arrived;
 }
 
 char *FS_ShiftStr(const char *string, int shift)

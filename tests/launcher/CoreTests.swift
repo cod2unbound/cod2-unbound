@@ -11,8 +11,8 @@ import Foundation
         }
         try displayResolutions()
         let fixtures = URL(fileURLWithPath: CommandLine.arguments[1])
-        let release = HomeDispatches.builtIn(version: "0.5.1")
-        precondition(Dispatch.bundled.first?.title == "CoD2 Unbound 0.5.1", "bundled news must describe the shipping release")
+        let release = HomeDispatches.builtIn(version: "0.5.2")
+        precondition(Dispatch.bundled.first?.title == "CoD2 Unbound 0.5.2", "bundled news must describe the shipping release")
         precondition(!release.summary.isEmpty && release.summary == Dispatch.bundled.first?.summary, "Home and bundled news must describe the same release")
         precondition(!Dispatch.bundled.contains { $0.summary.contains("Planned for 0.3") }, "future work has no promised version")
         // Metal shipped in 0.4.0: nothing bundled may still call it the next thing.
@@ -300,7 +300,9 @@ import Foundation
         let credentialLines = "Reason: test\npassword audit-one; seta rconpassword \"audit-two\"\nbind F9 \"rcon login audit-three\""
         let credentialReport = try CrashReporting.redact(credentialLines)
         precondition(credentialReport == "Reason: test", "problem reports drop credential lines")
-        for key in ["0000-0000-0000-0000-86D3", "0000 0000 0000 0000 86d3", "key 000000000000000086D3.", "codkey=whatever"] {
+        let connected = try CrashReporting.redact("Reason: test\nconnected to 192.0.2.8:28960\nHWID2 1234\nserial number: AB12\nmachine guid 12\nserialised at 12:34:56\nCoD2x 1.4.6.8", home: "/Users/a")
+        precondition(connected == "Reason: test\nconnected to [address omitted]\nserialised at 12:34:56\nCoD2x 1.4.6.8", "a crash report loses addresses and the computer's own numbers: \(connected)")
+        for key in ["0000-0000-0000-0000-86D3", "0000 0000 0000 0000 86d3", "key 000000000000000086D3.", "codkey=whatever", "0000-0000-0000-0000-8^16D3"] {
             do { _ = try CrashReporting.redact("crash : x\n" + key, home: "/Users/a"); preconditionFailure(key) } catch { precondition(error == .key, key) }
         }
         precondition(!CrashReporting.containsKey("0000-0000-0000-0000-86D4 000000000000000086D3A 0x000000000000000086D3 ") && !CrashReporting.containsKey(original))
@@ -892,6 +894,11 @@ import Foundation
             precondition(DemoName.playable(copy), "copy name \(copy) can't be played")
             let plan = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: copy)
             precondition(plan.arguments.suffix(2) == ["+demo", copy])
+            // Watch From Here gives the time after the name; from the beginning the command stays as it was.
+            let later = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: copy, demoTime: 73_000)
+            precondition(later.arguments.suffix(3) == ["+demo", copy, "73000"])
+            let beginning = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: copy, demoTime: 0)
+            precondition(beginning.arguments == plan.arguments)
         }
         precondition((try? GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: "round (1)")) == nil, "a demo name the game can't take was passed")
 
@@ -1059,9 +1066,9 @@ extension CoreTests {
         precondition(long.first.map { $0.detail.count <= 41 && $0.detail.hasSuffix("…") } == true)
 
         let report = ReportDetails(version: "0.3.0", build: "412", engines: ["CoD2x 1.4.6.8", "Original 1.3"], macOS: "27.0",
-                                   model: "MacBook Pro, Apple M4 Pro", shaders: "original", display: "2560 × 1440 borderless")
+                                   model: "MacBook Pro, Apple M4 Pro", shaders: "original", display: "2560 × 1440, macOS Full Screen")
         precondition(report.lines == ["CoD2 Unbound 0.3.0 (412)", "CoD2x 1.4.6.8 · Original 1.3", "macOS 27.0 · MacBook Pro, Apple M4 Pro",
-                                      "Shaders: original · Display: 2560 × 1440 borderless"])
+                                      "Shaders: original · Display: 2560 × 1440, macOS Full Screen"])
         let issue = try requireValue(report.issueURL().flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
         precondition(issue.host == "github.com" && issue.path == "/cod2unbound/cod2-unbound/issues/new")
         let fields = Dictionary(uniqueKeysWithValues: (issue.queryItems ?? []).map { ($0.name, $0.value ?? "") })
@@ -1146,11 +1153,18 @@ extension CoreTests {
         precondition(GameSessionLog.filtered("OOB Print: getchallenge 0 key-digest").contains("omitted"))
         precondition(!GameSessionLog.filtered("+set password secret").contains("secret"))
         precondition(GameSessionLog.filtered("example.test resolved to 192.0.2.8:28960") == "[address omitted] resolved to [address omitted]")
+        precondition(GameSessionLog.filtered("dropped by 192.0.2.8.") == "dropped by [address omitted]." && GameSessionLog.filtered("CoD2x 1.4.6.8.") == "CoD2x 1.4.6.8.")
         precondition(GameSessionLog.filtered("Peer address 192.0.2.8") == "Peer address [address omitted]")
         precondition(GameSessionLog.filtered("Game state received from 192.^20.2.8:28960") == "Game state received from [address omitted]")
         precondition(GameSessionLog.filtered("unlabelled fixture-^1secret", secrets: ["fixture-secret"]).contains("omitted"))
         precondition(GameSessionLog.filtered("IP: 192.168.20.5 (en1)") == "IP: [address omitted] (en1)")
         precondition(GameSessionLog.filtered("[fe80::1%en0]:28960 refused") == "[address omitted] refused")
+        precondition(GameSessionLog.filtered("IP: fe80::1c2b%en0 (en0)") == "IP: [address omitted] (en0)")
+        precondition(GameSessionLog.filtered("IP: 2001:db8:0:0:0:0:0:8 (en0)") == "IP: [address omitted] (en0)")
+        precondition(GameSessionLog.filtered("os::File at 12:34:56") == "os::File at 12:34:56")
+        for line in ["HWID2: 1234", "Serial number: AB12", "machine-guid 12"] {
+            precondition(GameSessionLog.filtered(line) == "[Private connection or key details omitted]", "session log: \(line)")
+        }
         // A password word counts wherever it stands in a long line, for the session log and the crash report alike.
         for start in [0, 1_000, 1_020, 1_024, 5_000, 16_000] {
             let filler = String(repeating: "x", count: start)
@@ -1203,6 +1217,25 @@ extension CoreTests {
         for index in 1...12 { try GameSessionLog(folder: serverFolder, prefix: "server", secrets: [], now: Date().addingTimeInterval(Double(index))).finish() }
         precondition(GameSessionLog.files(folder: serverFolder, prefix: "server").count == 10
                      && FileManager.default.fileExists(atPath: serverFolder.appendingPathComponent("console.log").path), "ten starts are kept; 0.3.0's single log is left alone")
+        // A password only the console saw: its line goes, and so does every later line with the word in it.
+        let typed = try GameSessionLog(home: scratch.appendingPathComponent("typed-log"))
+        try typed.pipe.fileHandleForWriting.write(contentsOf: Data("""
+        consoleword before it was typed
+        ]/password consoleword
+        joined with ^1console^7word
+        ]password let me in
+        said let me in, let him in
+        ]rcon login \"abc\"
+        abc alone
+        abcdef stays
+        ]password xy
+        xy stays
+
+        """.utf8))
+        typed.finish()
+        let typedText = try String(contentsOf: typed.url, encoding: .utf8), mark = "[Private connection or key details omitted]"
+        precondition(typedText.components(separatedBy: "\n") == ["consoleword before it was typed", mark, mark, mark, mark, mark, mark, "abcdef stays", mark, "xy stays", ""],
+                     "a password typed in the console stays out of later lines: \(typedText)")
         let unsafeHome = scratch.appendingPathComponent("unsafe-logs")
         try FileManager.default.createDirectory(at: unsafeHome, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: unsafeHome.appendingPathComponent("logs"), withDestinationURL: home)

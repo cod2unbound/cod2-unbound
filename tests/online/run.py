@@ -35,6 +35,7 @@ suites = [
      ['FxScheduler_GetDvar', 'FxScheduler_PlayEffect', 'FxScheduler_Clean']),
     ('server_commands', 'src/PC/client_mp/cl_cgame_mp.c', ['CL_GetServerCommand']),
     ('master_response', 'src/PC/client_mp/cl_main_pc_mp.c', ['CL_ServersResponsePacket']),
+    ('lan_query', 'src/PC/win32/win_net.c', []),
     ('time_delta', 'src/PC/client_mp/cl_cgame_mp.c', ['CL_AdjustTimeDelta']),
     ('cgame_init', 'src/PC/client_mp/cl_cgame_mp.c', ['CL_InitCGame']),
     ('download_names', 'src/PC/qcommon/files.c', ['FS_CompareIwds']),
@@ -65,6 +66,11 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
         if name == 'mantle':
             source = source[:source.index('extern const dvar_t *Dvar_RegisterBool')]
         functions = [] if names else [source]
+        if name == 'lan_query':
+            # The whole network file, then the client's refresh that uses it.
+            client_source = (root / 'src/PC/client_mp/cl_main_mp.c').read_text()
+            start = client_source.index('void CL_LocalServers_f(void)\n{')
+            functions.append(client_source[start:client_source.index('\n}\n', start) + 3])
         if name == 'timeout':
             for state in ('cl_mapChange', 'cl_fileRequest'):
                 functions.append(re.search(r'^static struct \{\n[^}]+\} ' + state + ';', source, re.M)[0])

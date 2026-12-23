@@ -1,5 +1,9 @@
+#include "PC/cgame_mp/cg_demo_bar.h"
+#include "PC/cgame_mp/cg_demo_camera.h"
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "imports.h"
+#include "PC/client_mp/cl_box.h"
 #include <ctype.h>
 #include <string.h>
 #if defined(COD2_X64)
@@ -125,6 +129,8 @@ enum {
     K_PGUP = 0xa4,
     K_HOME = 0xa5,
     K_END = 0xa6,
+    K_F1 = 0xa7,
+    K_F15 = 0xb5,
 #if defined(COD2_X64)
     K_KP_UPARROW = 0xb7,
     K_KP_DOWNARROW = 0xbd,
@@ -761,6 +767,8 @@ void CL_CharEvent(int key)
         Field_CharEvent(&g_consoleField, key);
         return;
     }
+    if (CL_BoxActive())
+        return;
     if (keyCatchers & 8) {
         UI_KeyEvent(key | 0x400, 1);
         return;
@@ -1495,6 +1503,10 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     if (down && !repeated && (key < 0xcf || key > 0xde))
         CL_Gamepad_NoteKbmActive();
 #endif
+    if (CL_DemoBarKeyEvent(key, down, repeated))
+        return;
+    if (CL_BoxKeyEvent(key, down, repeated, time))
+        return;
 
     if (key != '`' && key != '~' && !(cl->keyCatchers & 1)) {
         binding = keyState->binding;
@@ -1516,10 +1528,22 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
         CL_HandleConsoleToggleKey(down);
         return;
     }
+    if (key == K_ESCAPE && down && CL_DemoSeekCancel())
+        return;
+
+    if (key != K_ESCAPE && (key < K_F1 || key > K_F15) &&
+        CL_DemoCameraKey(key, down, keyState->binding))
+        return;
 
     if (down && (key <= 0x7f || key == 0xc8) &&
         (clc->demoplaying || clc->state == CA_CINEMATIC || clc->state == CA_LOGO) &&
         !cl->keyCatchers) {
+        /* A recording that is being controlled does not end with a stray key. */
+        if (key != K_ESCAPE && CL_DemoBarUsed()) {
+            if (CL_DemoBarPasses(keyState->binding))
+                CL_ExecuteKeyBinding(key, 1, time);
+            return;
+        }
         Dvar_SetString(*(const dvar_t **)imp_nextdemo, "");
         CL_HandleEscapeKey(down);
         return;
@@ -1604,6 +1628,8 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     if (down && !repeated && (key < 0xcf || key > 0xde))
         CL_Gamepad_NoteKbmActive();
 #endif
+    if (CL_BoxKeyEvent(key, down, repeated, time))
+        return;
 
     if (key == '`' || key == '~') {
         CL_HandleConsoleToggleKey(down);
@@ -1616,6 +1642,9 @@ void CL_KeyEvent(int key, const qboolean down, const unsigned int time)
     }
 
     if (repeated && !(cl->keyCatchers & (1 | 8 | 0x10)))
+        return;
+
+    if ((key < K_F1 || key > K_F15) && CL_DemoCameraKey(key, down, keyState->binding))
         return;
 
     if (!down) {

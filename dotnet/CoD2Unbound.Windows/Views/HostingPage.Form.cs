@@ -92,7 +92,7 @@ public sealed partial class HostingPage
             modChoice = new ComboBox();
             AutomationProperties.SetName(modChoice, "Mod");
             AutomationProperties.SetAutomationId(modChoice, "HostingMod");
-            allowDownload = new ToggleSwitch { MinWidth = 0, IsOn = server.AllowDownload, OnContent = "", OffContent = "" };
+            allowDownload = new ToggleSwitch { Style = StyleFor("InlineSwitch"), IsOn = server.AllowDownload };
             AutomationProperties.SetName(allowDownload, "Let players download these files");
             AutomationProperties.SetAutomationId(allowDownload, "HostingAllowDownload");
             downloadAddress = new TextBox { Text = server.DownloadAddress, PlaceholderText = "https://", MaxLength = 200,
@@ -105,7 +105,7 @@ public sealed partial class HostingPage
             filesButton.Click += async (_, _) => await page.shell.RunAsync(() => ShowFilesAsync());
             match = Choice("Match mode", HostingCatalog.MatchModes.Select(item => item.Title).ToArray(),
                 HostingCatalog.MatchModes.IndexOf((server.MatchMode, HostingCatalog.MatchModeTitle(server.MatchMode))));
-            friendly = new() { MinWidth = 0, IsOn = server.FriendlyFire };
+            friendly = new() { Style = StyleFor("InlineSwitch"), IsOn = server.FriendlyFire };
             AutomationProperties.SetName(friendly, "Friendly fire");
             maps = [.. HostingConfig.Maps(server)];
 
@@ -136,6 +136,9 @@ public sealed partial class HostingPage
                 var alternate = isNew ? page.Action("Cancel", page.CancelDraftAsync, "U")
                     : page.Action("Delete Server…", () => page.DeleteServerAsync(server), "D");
                 Content.Children.Add(RunningHeader(isNew ? "New server" : server.Name, formHint, Buttons(alternate, start)));
+                var firewall = Caption(HostingCatalog.FirewallNote);
+                AutomationProperties.SetAutomationId(firewall, "HostingFirewallNote");
+                Content.Children.Add(firewall);
             }
 
             var state = page.State(server);

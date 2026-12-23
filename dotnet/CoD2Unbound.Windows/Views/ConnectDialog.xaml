@@ -26,7 +26,7 @@
             <Border Style="{StaticResource GroupCard}">
                 <Grid Style="{StaticResource FormRow}" ColumnDefinitions="*,Auto">
                     <TextBlock Text="Add to Favorites" VerticalAlignment="Center" FontWeight="SemiBold" />
-                    <ToggleSwitch x:Name="Favorite" Grid.Column="1" MinWidth="0" AutomationProperties.Name="Add to favorites" />
+                    <ToggleSwitch x:Name="Favorite" Grid.Column="1" Style="{StaticResource InlineSwitch}" AutomationProperties.Name="Add to favorites" />
                 </Grid>
             </Border>
             <StackPanel x:Name="RecentAddresses" Spacing="2" />

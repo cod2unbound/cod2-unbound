@@ -18,9 +18,8 @@ tools/web/pair_site.py
 tests/browser/pair_site.py
 tests/browser/launcher_setup.mjs
 tests/browser/launcher_settings.mjs
-src/Mac/Metal/
 src/platform/mac_d3d9*
-src/platform/macos_metal_present.*
+tests/lp64/renderer/*metal_stencil_clear*
 src/platform/macos_home_adopt.h
 src/platform/cod2x_native_setup.h
 src/platform/cod2x_native_shaders.*
@@ -32,14 +31,12 @@ src/win32/win_launcher_join.*
 src/win32/unbound.rc
 src/win32/unbound.manifest
 tests/launcher/
-tests/metal/
 tests/packaging/
 tests/matches/
 tools/export/
 tools/config-directory/
 tools/usage/
 tools/macos/
-tools/metal/
 tools/dmg/
 tools/catalog/
 tools/brand/
@@ -57,6 +54,7 @@ tools/release-content.py
 tools/release-content-rules.json
 tools/release_components.py
 tools/build-version.py
+tools/tests/test_recording_reader_in_app.py
 tools/tests/test_release_content.py
 tools/windows/release.sh
 tools/windows/vm-build.sh
@@ -69,6 +67,7 @@ tools/windows/README.md
 tests/browser/profile_limits.c
 src/win32/win_rawmouse.c
 src/win32/win_film.*
+src/win32/win_freeze_watch.h
 *cod2x*
 *Cod2x*
 tests/cod2x/

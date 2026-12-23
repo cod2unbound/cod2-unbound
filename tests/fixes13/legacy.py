@@ -119,8 +119,8 @@ def main():
         if not path.endswith(('.c', '.h', '.inc')):
             continue
         # export-begin: app
-        # The Metal providers and the Direct3D 9 on Metal glue are native-only.
-        if path.startswith(('src/Mac/Metal/', 'src/platform/mac_d3d9')):
+        # The Direct3D 9 on Metal glue is native-only.
+        if path.startswith('src/platform/mac_d3d9'):
             continue
         # export-end
         old = git('show', f'{args.base}:{path}')

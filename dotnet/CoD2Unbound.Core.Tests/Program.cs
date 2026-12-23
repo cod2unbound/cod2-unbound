@@ -10,6 +10,10 @@ internal static partial class Program
 
     private static int Main(string[] args)
     {
+        if (args is [.., var last] && last.StartsWith(StandIn, StringComparison.Ordinal))
+            return RecordingStandIn(last[StandIn.Length..]);
+        if (args is ["--recordings", var tool, var recordings])
+            return CompareRecordings(tool, recordings);
         if (args is ["--graphics-probe", var record, var exitCode, var elapsedMs, var expected])
             return ReadGraphicsProbeEvidence(record, exitCode, elapsedMs, expected);
         if (args is ["--hosting-live", var install, var data, var fixture, var output])
@@ -18,6 +22,8 @@ internal static partial class Program
                 () => HostingLiveAsync(install, data, fixture, output).GetAwaiter().GetResult());
             return failed == 0 ? 0 : 1;
         }
+        if (args is ["--game-files", var game])
+            return MeasureGameFiles(game);
         if (args is ["--hosting-only"])
         {
             HostingCases();
@@ -50,6 +56,7 @@ internal static partial class Program
         HostingPackageCases();
         SetupCases();
         SetupWorkflowCases();
+        GameFilesCases();
         WindowsConfigCases();
         SteamCases();
         LifecycleCases();
@@ -58,6 +65,7 @@ internal static partial class Program
         CheckerCases();
         ReadyCases();
         LibraryCases();
+        RecordingCases();
         ChainCases();
         WindowsBindsCases();
         CheckupCases();
@@ -66,6 +74,7 @@ internal static partial class Program
         WorkflowCases();
         WindowsUpdateCases();
         ProblemReportCases();
+        ProblemReportFileCases();
         UsageCases();
         ShellCases();
         NewsCases();

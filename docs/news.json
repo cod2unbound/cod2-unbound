@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-23",
+      "title": "A player for your recordings",
+      "summary": "Open a recording to see its rounds and kills, and watch from any of them, with a bar to pause, go back and move the camera. Host servers with your own maps and mods. Downloads resume.",
+      "open": "updates"
+    },
+    {
       "date": "2026-12-14",
       "title": "Fixes for Windows and Mac",
       "summary": "Join Server, Create Server and damaged recordings no longer crash the game. On Windows, the resolution list comes from your display, keypad paging scrolls the scoreboard and r_gpuSync works as in the original.",

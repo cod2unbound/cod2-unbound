@@ -101,10 +101,19 @@
         <Setter Property="TabNavigation" Value="Once" />
         <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
+    <!-- WinUI keeps 154 pixels for a switch; a row needs only the switch and its word, so that it ends where the row does. -->
+    <x:Double x:Key="ToggleSwitchThemeMinWidth">0</x:Double>
     <Style TargetType="ToggleSwitch">
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="OnContent" Value="" />
         <Setter Property="OffContent" Value="" />
+    </Style>
+    <!-- A switch without a word: WinUI keeps 12 pixels between the switch and the word, also when there is none. -->
+    <Style x:Key="InlineSwitch" TargetType="ToggleSwitch">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="OnContent" Value="" />
+        <Setter Property="OffContent" Value="" />
+        <Setter Property="Margin" Value="0,0,-12,0" />
     </Style>
     <Style x:Key="LauncherListViewItem" TargetType="ListViewItem">
         <Setter Property="Margin" Value="4,1" />
@@ -184,6 +193,7 @@
         <Setter Property="Foreground" Value="{ThemeResource HeroAccentBrush}" />
     </Style>
     <x:Double x:Key="ShareSheetWidth">520</x:Double>
+    <x:Double x:Key="ProblemReportSheetWidth">548</x:Double>
     <x:Double x:Key="ServerPasswordSheetWidth">460</x:Double>
     <x:Double x:Key="ServerEditionSheetWidth">480</x:Double>
     <x:Double x:Key="HostingFilesSheetWidth">576</x:Double>
@@ -314,6 +324,21 @@
     <Style x:Key="MediaTile" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource ControlFillBrush}" />
         <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+    </Style>
+    <!-- Where a saved server without a reply has no map to show: a plain plate with the Servers symbol. -->
+    <Style x:Key="ServerPlate" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource well}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource wellStroke}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Stroke}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+    </Style>
+    <Style x:Key="ServerPlateIcon" TargetType="FontIcon">
+        <Setter Property="FontFamily" Value="{StaticResource FluentRegular}" />
+        <Setter Property="Glyph" Value="{StaticResource FluentLive}" />
+        <Setter Property="Foreground" Value="{ThemeResource tertiary}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
     </Style>
     <Style x:Key="SmallAction" TargetType="Button" BasedOn="{StaticResource LauncherButton}" />
     <Style x:Key="SmallSubtleAction" TargetType="Button" BasedOn="{StaticResource QuietButton}" />

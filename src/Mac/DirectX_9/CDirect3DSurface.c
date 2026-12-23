@@ -1,7 +1,6 @@
 #if defined(COD2_X64) && !defined(DEDICATED)
 #include "PC/qcommon/frame_activity.h"
 #endif
-#include "Mac/Metal/shim_dispatch.h"
 #include "common_types.h"
 #include "imports.h"
 #include <stdlib.h>
@@ -74,13 +73,6 @@ typedef struct {
 #if COD2_APPLE_SDK
 HRESULT CDirect3DSurface_BindFloatTarget(void *object)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &object };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_BindFloatTarget", object, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     CDirect3DSurfaceImpl *surface = object;
     if (!surface || surface->format != D3DFMT_R32F || !surface->owner)
         return (HRESULT)0x8876086c;
@@ -97,13 +89,6 @@ HRESULT CDirect3DSurface_BindFloatTarget(void *object)
 
 HRESULT CDirect3DSurface_CreateDepthStorage(void *object, UINT32 width, UINT32 height, UINT32 samples)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &object, &width, &height, &samples };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_CreateDepthStorage", object, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     CDirect3DSurfaceImpl *surface = object;
     GLenum format;
     switch (surface->format) {
@@ -129,12 +114,6 @@ HRESULT CDirect3DSurface_CreateDepthStorage(void *object, UINT32 width, UINT32 h
 
 void CDirect3DSurface_BindDepthStorage(const void *object)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &object };
-    if (MacShim_Dispatch("CDirect3DSurface_BindDepthStorage", object, macArguments, NULL, 0))
-        return;
-#endif
-
     const CDirect3DSurfaceImpl *surface = object;
     if (!surface || !surface->depthRenderbuffer)
         return;
@@ -146,12 +125,6 @@ void CDirect3DSurface_BindDepthStorage(const void *object)
 
 void CDirect3DSurface_SetNativeDimensions(void *surface, UINT32 width, UINT32 height)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &surface, &width, &height };
-    if (MacShim_Dispatch("CDirect3DSurface_SetNativeDimensions", surface, macArguments, NULL, 0))
-        return;
-#endif
-
     if (surface) {
         ((CDirect3DSurfaceImpl *)surface)->width = width;
         ((CDirect3DSurfaceImpl *)surface)->height = height;
@@ -167,13 +140,6 @@ static GLuint CDirect3DSurface_GetOwnerGLName(const CDirect3DSurfaceImpl *surfac
 
 int CDirect3DSurface_GetNativeInfo(const void *object, CDirect3DSurfaceNativeInfo *info)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &object, &info };
-    int macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_GetNativeInfo", object, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     const CDirect3DSurfaceImpl *surface = object;
     if (!surface || surface->vtable != (void **)vtbl_CDirect3DSurface || !surface->owner)
         return 0;
@@ -189,12 +155,6 @@ int CDirect3DSurface_GetNativeInfo(const void *object, CDirect3DSurfaceNativeInf
 
 void CDirect3DSurface_MarkGPUWritten(void *object)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &object };
-    if (MacShim_Dispatch("CDirect3DSurface_MarkGPUWritten", object, macArguments, NULL, 0))
-        return;
-#endif
-
     CDirect3DSurfaceImpl *surface = object;
     surface->isDirty = 0;
     surface->pixelsBottomUp = 1;
@@ -206,12 +166,6 @@ void CDirect3DSurface_MarkGPUWritten(void *object)
  * the pixel pointer. (x64 port Stage 4.) */
 void CDirect3DSurface_SetOwner(void *surf, void *owner)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &surf, &owner };
-    if (MacShim_Dispatch("CDirect3DSurface_SetOwner", surf, macArguments, NULL, 0))
-        return;
-#endif
-
 #if defined(COD2_X64)
     ((CDirect3DSurfaceImpl *)surf)->owner = owner ? (void **)owner + 1 : NULL;
 #else
@@ -225,13 +179,6 @@ void CDirect3DSurface_SetOwner(void *surf, void *owner)
    (3 ptrs + 16 int fields + 2 ptrs), expressed portably rather than hardcoded to x86. */
 int CDirect3DSurface_GetGLBlitInfo(const void *surf, unsigned int *texId, unsigned int *width, unsigned int *height)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &surf, &texId, &width, &height };
-    int macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_GetGLBlitInfo", surf, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     const CDirect3DSurfaceImpl *s = (const CDirect3DSurfaceImpl *)surf;
     unsigned int id;
 
@@ -273,7 +220,6 @@ static IUnknownLikeVTable *CDirect3DSurface_GetIUnknownVTable(void *object)
 
 static void CDirect3DSurface_Destroy(CDirect3DSurfaceImpl *surface)
 {
-
 #if COD2_APPLE_SDK
     if (surface->colorFramebuffer)
         glDeleteFramebuffersEXT(1, &surface->colorFramebuffer);
@@ -294,36 +240,17 @@ static void CDirect3DSurface_Destroy(CDirect3DSurfaceImpl *surface)
 
 ULONG CDirect3DSurface_AddRef(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    ULONG macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_AddRef", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     CDirect3DSurfaceImpl *surface = (CDirect3DSurfaceImpl *)_this;
     return ++surface->refCount;
 }
 
 void ZN16CDirect3DSurfaceD1Ev(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN16CDirect3DSurfaceD1Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
     CDirect3DSurface_Destroy((CDirect3DSurfaceImpl *)_this);
 }
 
 void ZN16CDirect3DSurfaceD0Ev(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("ZN16CDirect3DSurfaceD0Ev", _this, macArguments, NULL, 0))
-        return;
-#endif
-
     CDirect3DSurface_Destroy((CDirect3DSurfaceImpl *)_this);
 #if defined(COD2_X64)
     free((void *)_this);
@@ -334,13 +261,6 @@ void ZN16CDirect3DSurfaceD0Ev(const CDirect3DSurface *_this)
 
 HRESULT CDirect3DSurface_QueryInterface(const CDirect3DSurface *_this, const IID *iid, void **ppvObj)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &iid, &ppvObj };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_QueryInterface", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)iid;
     *ppvObj = (void *)_this;
     CDirect3DSurface_AddRef(_this);
@@ -349,13 +269,6 @@ HRESULT CDirect3DSurface_QueryInterface(const CDirect3DSurface *_this, const IID
 
 ULONG CDirect3DSurface_Release(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    ULONG macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_Release", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     CDirect3DSurfaceImpl *surface = (CDirect3DSurfaceImpl *)_this;
     ULONG rc = --surface->refCount;
     if (!rc) {
@@ -366,13 +279,6 @@ ULONG CDirect3DSurface_Release(const CDirect3DSurface *_this)
 
 HRESULT CDirect3DSurface_GetDesc(const CDirect3DSurface *_this, D3DSURFACE_DESC *pDesc)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &pDesc };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_GetDesc", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     const CDirect3DSurfaceImpl *surface = (const CDirect3DSurfaceImpl *)_this;
     pDesc->Format = surface->format;
     pDesc->Width = surface->width;
@@ -382,13 +288,6 @@ HRESULT CDirect3DSurface_GetDesc(const CDirect3DSurface *_this, D3DSURFACE_DESC 
 
 HRESULT CDirect3DSurface_LockRect(const CDirect3DSurface *_this, D3DLOCKED_RECT *pLockedRect, const RECT *pRect, DWORD Flags)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &pLockedRect, &pRect, &Flags };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_LockRect", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     CDirect3DSurfaceImpl *surface = (CDirect3DSurfaceImpl *)_this;
     UINT32 formatBits;
 
@@ -428,13 +327,6 @@ HRESULT CDirect3DSurface_LockRect(const CDirect3DSurface *_this, D3DLOCKED_RECT 
 
 HRESULT CDirect3DSurface_UnlockRect(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_UnlockRect", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     CDirect3DSurfaceImpl *surface = (void *)_this;
     if (surface->isDirty && surface->surfaceMemory && surface->owner) {
@@ -478,12 +370,6 @@ HRESULT CDirect3DSurface_UnlockRect(const CDirect3DSurface *_this)
 
 void CDirect3DSurface_CreateOpenGLSurfaceObject(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("CDirect3DSurface_CreateOpenGLSurfaceObject", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 #if defined(COD2_X64)
     CDirect3DSurfaceImpl *surface = (void *)_this;
     GLenum target = surface->surfaceType == 1 ? surface->cubemapTarget : 0x0de1;
@@ -571,12 +457,6 @@ void CDirect3DSurface_CreateOpenGLSurfaceObject(const CDirect3DSurface *_this)
 
 void CDirect3DSurface_UpdateOpenGLSurfaceObject(const CDirect3DSurface *_this, int bRecreateSurface)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &bRecreateSurface };
-    if (MacShim_Dispatch("CDirect3DSurface_UpdateOpenGLSurfaceObject", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 #if defined(COD2_X64)
     CDirect3DSurfaceImpl *surface = (void *)_this;
     if (bRecreateSurface) {
@@ -640,13 +520,6 @@ void CDirect3DSurface_UpdateOpenGLSurfaceObject(const CDirect3DSurface *_this, i
 
 bool CDirect3DSurface_IsDirty(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    bool macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_IsDirty", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
 #if defined(COD2_X64)
     CDirect3DSurfaceImpl *surface = (void *)_this;
     return surface->isDirty || (surface->owner && !COpenGLTexture_GetGLNameNative(surface->owner));
@@ -659,12 +532,6 @@ bool CDirect3DSurface_IsDirty(const CDirect3DSurface *_this)
 
 void CDirect3DSurface_RecreateSurface(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("CDirect3DSurface_RecreateSurface", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 #if defined(COD2_X64)
     CDirect3DSurfaceImpl *surface = (void *)_this;
     if (surface->releaseOwnerOnDestroy) {
@@ -692,12 +559,6 @@ void CDirect3DSurface_RecreateSurface(const CDirect3DSurface *_this)
 
 void CDirect3DSurface_CDirect3DSurface(const CDirect3DSurface *_this, SurfaceType s, GLenum CubemapID, UINT32 Level, UINT32 Width, UINT32 Height, D3DFORMAT Format, const void *pSurfaceMemory, COpenGLTexture *pOpenGLTextureInfo)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &s, &CubemapID, &Level, &Width, &Height, &Format, &pSurfaceMemory, &pOpenGLTextureInfo };
-    if (MacShim_Dispatch("CDirect3DSurface_CDirect3DSurface", _this, macArguments, NULL, 0))
-        return;
-#endif
-
 #if defined(COD2_X64)
     CDirect3DSurfaceImpl *surface = (void *)_this;
     memset(surface, 0, sizeof(*surface));
@@ -766,23 +627,11 @@ void CDirect3DSurface_CDirect3DSurface(const CDirect3DSurface *_this, SurfaceTyp
 
 void CDirect3DSurface_IgnorePixelStorei(GLenum pname, GLint param)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &pname, &param };
-    if (MacShim_Dispatch("CDirect3DSurface_IgnorePixelStorei", NULL, macArguments, NULL, 0))
-        return;
-#endif
-
     (void)pname;
     (void)param;
 }
 void CDirect3DSurface_IgnoreTexParameteri(GLenum target, GLenum pname, GLint param)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &target, &pname, &param };
-    if (MacShim_Dispatch("CDirect3DSurface_IgnoreTexParameteri", NULL, macArguments, NULL, 0))
-        return;
-#endif
-
     (void)target;
     (void)pname;
     (void)param;
@@ -790,26 +639,12 @@ void CDirect3DSurface_IgnoreTexParameteri(GLenum target, GLenum pname, GLint par
 
 HRESULT CDirect3DSurface_GetDevice(const CDirect3DSurface *_this, IDirect3DDevice9 **ppDevice)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &ppDevice };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_GetDevice", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     (void)ppDevice;
     return 0;
 }
 HRESULT CDirect3DSurface_SetPrivateData(const CDirect3DSurface *_this, const GUID *refguid, const void *pData, DWORD SizeOfData, DWORD Flags)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &refguid, &pData, &SizeOfData, &Flags };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_SetPrivateData", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     (void)refguid;
     (void)pData;
@@ -819,13 +654,6 @@ HRESULT CDirect3DSurface_SetPrivateData(const CDirect3DSurface *_this, const GUI
 }
 HRESULT CDirect3DSurface_GetPrivateData(const CDirect3DSurface *_this, const GUID *refguid, void *pData, DWORD *pSizeOfData)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &refguid, &pData, &pSizeOfData };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_GetPrivateData", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     (void)refguid;
     (void)pData;
@@ -834,73 +662,32 @@ HRESULT CDirect3DSurface_GetPrivateData(const CDirect3DSurface *_this, const GUI
 }
 HRESULT CDirect3DSurface_FreePrivateData(const CDirect3DSurface *_this, const GUID *refguid)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &refguid };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_FreePrivateData", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     (void)refguid;
     return 0;
 }
 DWORD CDirect3DSurface_SetPriority(const CDirect3DSurface *_this, DWORD PriorityNew)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &PriorityNew };
-    DWORD macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_SetPriority", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     (void)PriorityNew;
     return 0;
 }
 DWORD CDirect3DSurface_GetPriority(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    DWORD macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_GetPriority", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     return 0;
 }
 void CDirect3DSurface_PreLoad(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    if (MacShim_Dispatch("CDirect3DSurface_PreLoad", _this, macArguments, NULL, 0))
-        return;
-#endif
-
     (void)_this;
 }
 D3DRESOURCETYPE CDirect3DSurface_GetType(const CDirect3DSurface *_this)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this };
-    D3DRESOURCETYPE macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_GetType", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     return D3DRTYPE_SURFACE;
 }
 HRESULT CDirect3DSurface_GetContainer(const CDirect3DSurface *_this, const IID *riid, void **ppContainer)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &riid, &ppContainer };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_GetContainer", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     (void)riid;
     (void)ppContainer;
@@ -908,26 +695,12 @@ HRESULT CDirect3DSurface_GetContainer(const CDirect3DSurface *_this, const IID *
 }
 HRESULT CDirect3DSurface_GetDC(const CDirect3DSurface *_this, HDC *phdc)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &phdc };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_GetDC", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     (void)phdc;
     return 0;
 }
 HRESULT CDirect3DSurface_ReleaseDC(const CDirect3DSurface *_this, HDC hdc)
 {
-#if MAC_METAL_NATIVE
-    const void *macArguments[] = { &_this, &hdc };
-    HRESULT macResult = { 0 };
-    if (MacShim_Dispatch("CDirect3DSurface_ReleaseDC", _this, macArguments, &macResult, sizeof(macResult)))
-        return macResult;
-#endif
-
     (void)_this;
     (void)hdc;
     return 0;

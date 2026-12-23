@@ -61,6 +61,12 @@ public sealed partial class SetupPage
                         : Path.Join(root, @"SteamLibrary\steamapps\common\Call of Duty 2"), picked: true);
                     await RefreshAsync();
                     return;
+                // The folders are made by the capture script: one without files, one with archives cut short, one without iw_15.
+                case "data-missing-files" or "data-incomplete" or "data-older":
+                    session.PreviewSetupCopies([]);
+                    Setup.ChooseData(Path.Join(root, state, "Call of Duty 2"), picked: true);
+                    await RefreshAsync();
+                    return;
                 case "data-copies":
                     session.PreviewSetupCopies([steamCopy, discCopy]);
                     Setup.ChooseData(steam);

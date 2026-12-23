@@ -35,7 +35,7 @@ struct GeneralPane: View {
             FormSection("Game") {
                 FormGroup {
                     FormRow("Game version", detail: model.originalAvailable
-                            ? "Used when you open the game’s own menu. Joining a server always uses the version that server runs."
+                            ? versionDetail
                             : "This copy of the app includes CoD2x only. The full release also includes Original 1.3.") { versionControl }
                     FormRow("Hide CoD2 Unbound while the game is running", detail: "It comes back when you quit the game.", isOn: $model.settings.hideWhilePlaying)
                 }
@@ -66,6 +66,12 @@ struct GeneralPane: View {
                 }
             }
         }
+    }
+    /// The second sentence follows the player's answer to “Don’t ask again” on the switch question.
+    private var versionDetail: String {
+        model.alwaysUseServerVersion
+            ? "Used for the game’s own menu and for Original 1.3 servers. CoD2x servers always start CoD2x; to be asked first again, use Reset Warnings in Advanced."
+            : "Used for the game’s own menu and for Original 1.3 servers. CoD2x servers need CoD2x: if you play Original 1.3, the launcher asks before it switches for that match."
     }
     @ViewBuilder private var versionControl: some View {
         if model.originalAvailable {
@@ -100,8 +106,8 @@ struct DisplayPane: View {
                     FormRow("Display", detail: model.gameMonitor > 0 ? "Chosen by the loadout for the next game" : "The main display") {
                         Text(model.mainDisplay?.name ?? "Main display").font(.system(size: 13)).foregroundStyle(palette.secondary).lineLimit(1)
                     }
-                    FormRow("Mode", detail: LauncherModel.displayModeDetail(model.settings.fullscreen)) {
-                        PopUpButton("Mode", selection: $model.settings.fullscreen, options: LauncherModel.displayModes)
+                    FormRow("Mode", detail: ScreenChoice.saved(model.settings.fullscreen).detail) {
+                        PopUpButton("Mode", selection: $model.settings.fullscreen, options: ScreenChoice.allCases.map { ($0.rawValue, $0.title) })
                     }
                     if model.offersRenderers {
                         FormRow("Graphics", detail: "Metal is how macOS draws today. OpenGL is the older way, kept in case something looks wrong.") {
@@ -119,6 +125,8 @@ struct DisplayPane: View {
                         }
                     }
                 }
+                Text("macOS can turn on Game Mode in macOS Full Screen and Full Screen.")
+                    .font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true).padding(.leading, 6)
                 if !legacy {
                     Text("The game has no control for these \(model.offersRenderers ? "four" : "two"), so they are set here and apply to every loadout.")
                         .font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true).padding(.leading, 6)
@@ -262,19 +270,17 @@ struct DisplayPreview: View {
     }
     /// The render scale when the next game draws its 3D picture below full size (Metal only).
     private var reducedScale: Int? { model.drawsWithMetal && model.settings.renderScale != 100 ? model.settings.renderScale : nil }
-    private var modeTitle: String { LauncherModel.displayModes.first { $0.value == model.settings.fullscreen }?.title ?? "Full Screen" }
+    private var modeTitle: String { ScreenChoice.saved(model.settings.fullscreen).title }
     private func caption(windowed: Bool, size: (width: Int, height: Int)) -> String {
         if model.usesLoadouts { return windowed ? "beside your other apps" : "fills the display" }
         let aspect = SettingsText.aspect(width: size.width, height: size.height)
-        let mode = LauncherModel.displayModes.first { $0.value == model.settings.fullscreen }?.title.lowercased() ?? "full screen"
-        return aspect + " · " + (windowed ? "in a window" : mode)
+        return aspect + " · " + (windowed ? "in a window" : modeTitle)
     }
     private func spoken(windowed: Bool, size: (width: Int, height: Int)) -> String {
-        let mode = LauncherModel.displayModes.first { $0.value == model.settings.fullscreen }?.title.lowercased() ?? "full screen"
         let how = windowed ? "the game in a window" : "the game fills the display"
         let scaled = reducedScale.map { ", with the 3D picture drawn at \($0)%" } ?? ""
-        if model.usesLoadouts { return "Preview: \(how), \(mode), on \(model.mainDisplay?.name ?? "the main display")" + scaled }
-        return "Preview: \(how), \(size.width) by \(size.height), \(mode), on \(model.mainDisplay?.name ?? "the main display")" + scaled
+        if model.usesLoadouts { return "Preview: \(how), \(modeTitle), on \(model.mainDisplay?.name ?? "the main display")" + scaled }
+        return "Preview: \(how), \(size.width) by \(size.height), \(modeTitle), on \(model.mainDisplay?.name ?? "the main display")" + scaled
     }
 }
 
@@ -325,6 +331,7 @@ struct GameDataPane: View {
             VStack(alignment: .leading, spacing: 10) {
                 FormGroup {
                     GameFolderRow(model: model)
+                    GameFilesRow(model: model, files: model.gameFiles)
                     KeyRow(model: model)
                     ShaderRow(model: model)
                 }
@@ -333,6 +340,7 @@ struct GameDataPane: View {
                     Label(message, systemImage: model.approximate ? "exclamationmark.triangle" : "checkmark").font(.system(size: 12))
                         .padding(.horizontal, 6).accessibilityAddTraits(.isStaticText)
                 }
+                GameFilesBanner(files: model.gameFiles)
                 SettingsFeedbackLine(model: model, pane: .gameData)
             }
             FormSection("Your files") {
@@ -359,6 +367,9 @@ struct GameDataPane: View {
             }
         }
         .onAppear { model.refreshGameData(); model.refreshCoD2xFiles(); model.refreshServerDownloads() }
+        // The game downloads while this pane stands open behind it.
+        .onChange(of: model.gameRunning) { _, running in if !running { model.refreshServerDownloads() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshServerDownloads() }
         .onDisappear { model.dataChangeError = nil; model.shaderRebuildMessage = nil }
         .sheet(isPresented: $model.showingServerDownloads) { ServerDownloadsSheet(model: model).sheetShapeAudit() }
     }
@@ -431,7 +442,7 @@ struct ServerDownloadsSheet: View {
             Text(HostingCustom.size(item.bytes)).frame(width: 64, alignment: .trailing).monospacedDigit().foregroundStyle(palette.secondary)
             Text(Self.day.string(from: item.date)).frame(width: 76, alignment: .leading).foregroundStyle(palette.secondary)
             Button("Remove") { model.removeServerDownloads([item]) }.glassAction().controlSize(.regular).frame(width: 70).disabled(running)
-                .accessibilityLabel("Move \(item.name) to the Trash")
+                .accessibilityLabel(item.removeLabel)
         }
         .font(.system(size: 13))
         .padding(.horizontal, FormMetrics.rowInset(.inset)).frame(minHeight: 40)
@@ -450,6 +461,36 @@ private struct GameFolderRow: View {
             StatusLabel(found ? .ready : .wontWork, found ? "Found" : "Not found")
             Button("Show in Finder", action: model.showGameDataInFinder).glassAction().controlSize(.large).disabled(!found)
             Button("Change…", action: model.changeGameData).glassAction().controlSize(.large).disabled(model.gameRunning || model.shaderBusy)
+        }
+    }
+}
+
+/// Whether every game file is whole: the last check's answer, or the check while it runs.
+private struct GameFilesRow: View {
+    @ObservedObject var model: LauncherModel
+    @ObservedObject var files: GameFilesChecker
+    var body: some View {
+        FormRow("Game files", detail: files.detail, symbol: "checkmark.shield", progress: files.progress.map { $0.total > 0 ? Double($0.done) / Double($0.total) : 0 }) {
+            if files.isChecking {
+                Button("Cancel", action: files.cancel).glassAction().controlSize(.large).accessibilityLabel("Cancel the check of the game files")
+            } else {
+                if let result = files.result {
+                    let damaged = result.damaged.count
+                    StatusLabel(damaged == 0 ? .ready : .damaged, GameFilesWords.status(damaged: damaged))
+                }
+                Button("Verify Game Files", action: files.verify).glassAction().controlSize(.large)
+                    .disabled(model.dataPath.isEmpty || !model.gameData.found)
+            }
+        }
+    }
+}
+
+/// The damaged files by name, and where to get them again.
+private struct GameFilesBanner: View {
+    @ObservedObject var files: GameFilesChecker
+    var body: some View {
+        if let damaged = files.result?.damaged, !damaged.isEmpty, !files.isChecking {
+            Banner(.error, title: GameFilesWords.bannerTitle(damaged), message: GameFilesWords.bannerText(damaged))
         }
     }
 }

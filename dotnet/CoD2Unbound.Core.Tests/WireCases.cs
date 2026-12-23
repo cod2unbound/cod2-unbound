@@ -106,7 +106,7 @@ internal static partial class Program
         await serverTask;
         ServerEqual(expected, server!);
         var sent = standIn.Transport.Exchanges.ToArray();
-        Sequence(new[] { 650d, 350d }, sent.Select(exchange => exchange.ResponseTimeout.TotalMilliseconds));
+        Sequence(new[] { 650d, 650d }, sent.Select(exchange => exchange.ResponseTimeout.TotalMilliseconds));
         Equal(true, sent.All(exchange => exchange is { ResponseLimit: 1, MaxPacketBytes: 65535 } &&
             exchange.SetupTimeout == TimeSpan.FromSeconds(2)));
     }

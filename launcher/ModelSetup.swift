@@ -33,42 +33,31 @@ enum CrashReportsQuestion {
     }
 }
 
-/// How the game fills the screen, as Setup › Make it yours offers it (settings.fullscreen values).
-enum SetupDisplayMode: String, CaseIterable, Identifiable {
-    case borderless, spaces, windowed
+/// How the game fills the screen (`settings.fullscreen` values), in the order Settings › Display lists them.
+/// Every surface takes a choice's name and description from here, and shows the name as it is written.
+enum ScreenChoice: String, CaseIterable, Identifiable {
+    case spaces, exclusive, borderless, windowed
+    /// Make it yours offers these; Full Screen is in Settings only.
+    static let setup: [ScreenChoice] = [.spaces, .borderless, .windowed]
     var id: String { rawValue }
-    var title: String { switch self { case .borderless: "Borderless"; case .spaces: "Native Space"; case .windowed: "Window" } }
+    var title: String {
+        switch self {
+        case .spaces: "macOS Full Screen"
+        case .exclusive: "Full Screen"
+        case .borderless: "Borderless"
+        case .windowed: "Window"
+        }
+    }
     var detail: String {
         switch self {
-        case .borderless: "Fills the screen. Switching apps is instant."
-        case .spaces: "A macOS full-screen Space of its own."
-        case .windowed: "A resizable window on your desktop."
+        case .spaces: "The game gets its own Space, and switching apps slides between Spaces. Minimize isn’t available there."
+        case .exclusive: "Shows the chosen size pixel for pixel. Switching apps takes a moment."
+        case .borderless: "Stretches the picture to fill the screen. Switching apps is instant."
+        case .windowed: "A window at the chosen size, beside your other apps."
         }
     }
-    /// The words for any saved mode, including the exclusive full screen older launchers wrote.
-    static func title(_ value: String) -> String {
-        SetupDisplayMode(rawValue: value)?.title ?? (value == "exclusive" ? "Full screen" : value.capitalized)
-    }
-}
-
-/// The game's sixteen archives, main/iw_00.iwd through main/iw_15.iwd.
-enum GameArchives {
-    static let names = (0..<16).map { String(format: "iw_%02d.iwd", $0) }
-    /// For a folder that isn't valid game data: how many archives its likeliest `main` holds and which
-    /// are missing. The folder itself, its `main`, or an app's Resources are looked at, as setup accepts them.
-    static func survey(_ folder: String) -> (found: Int, missing: [String]) {
-        let root = URL(fileURLWithPath: folder)
-        var candidates = ["main", "Contents/Resources/main", "Contents/main", "Call of Duty 2.app/Contents/Resources/main"].map { root.appendingPathComponent($0) }
-        // Someone who picks “main” itself gets the count of what's in it.
-        if root.lastPathComponent.lowercased() == "main" { candidates.insert(root, at: 0) }
-        var best: (found: Int, missing: [String]) = (0, names.map { "main/" + $0 })
-        for main in candidates {
-            let present = Set(((try? FileManager.default.contentsOfDirectory(atPath: main.path)) ?? []).map { $0.lowercased() })
-            let missing = names.filter { !present.contains($0) }
-            if names.count - missing.count > best.found { best = (names.count - missing.count, missing.map { "main/" + $0 }) }
-        }
-        return best
-    }
+    /// The choice a saved value stands for; one this version doesn't know reads as Full Screen.
+    static func saved(_ value: String) -> ScreenChoice { ScreenChoice(rawValue: value) ?? .exclusive }
 }
 
 // Owner: ship-shell. Setup: the first-run and Set Up Again flow, shader preparation, and returning to a running game.
@@ -144,7 +133,32 @@ enum GameArchives {
     // MARK: Game data
     /// What the data step says about a folder that is in use: every archive is there, so it's 1.3.
     var dataFoundSummary: String { "All 16 game archives present · Version 1.3" }
+    /// The row under a folder that isn't in use.
+    var dataProblemSummary: String {
+        dataIsUnfinishedSteam ? "An unfinished Steam download" : dataLook.map(GameFilesWords.row) ?? "\(dataArchivesFound) of 16 game archives found"
+    }
+    /// Setup › Game data › Check Again: the same folder, after the player put a file back.
+    func checkDataAgain() {
+        guard dataLook != nil, !attemptedDataPath.isEmpty else { return }
+        chooseData(URL(fileURLWithPath: attemptedDataPath))
+    }
+    /// The quick look at a folder with every archive in it: true when one of them isn't whole. A file that
+    /// can't be read says nothing about it, so the folder is taken as before.
+    private func refuseIncompleteData(_ folder: String) -> Bool {
+        guard !snapshot, let look = try? GameFilesCheck.look(folder), let problem = GameFilesWords.problem(look) else { return false }
+        dataArchivesFound = GameArchives.names.count - look.missing.count
+        dataLook = look; dataError = problem
+        recordUsage(.errorShown(.badGameData))
+        return true
+    }
+    /// The folder setup found by itself, looked at when its step opens.
+    private func lookAtFoundData() {
+        guard !dataPath.isEmpty, dataError.isEmpty, !steamActive, GameDataFolder.pathProblem(dataPath) == nil, currentGameData() != nil else { return }
+        attemptedDataPath = dataPath
+        _ = refuseIncompleteData(dataPath)
+    }
     func showLongGameDataPath(_ path: String) {
+        dataLook = nil
         attemptedDataPath = path
         dataArchivesFound = GameArchives.names.count
         dataError = GameDataFolder.pathTooLongMessage
@@ -162,7 +176,7 @@ enum GameArchives {
     }
     @discardableResult func chooseData(_ url: URL) -> Bool {
         guard url.isFileURL, !shaderBusy else { return false }
-        attemptedDataPath = url.path
+        attemptedDataPath = url.path; dataLook = nil
         if Self.steamDownloadUnfinished(url.path) {
             dataArchivesFound = 0
             dataError = Self.steamUnfinishedMessage
@@ -175,6 +189,7 @@ enum GameArchives {
                 recordUsage(.errorShown(.badGameData))
                 return false
             }
+            if refuseIncompleteData(valid) { return false }
             if setupChosenGameFolder != url || dataPath != valid { setupSuggestedProfile = nil }
             setupChosenGameFolder = url
             dataPath = valid; dataError = ""; setupError = ""
@@ -182,6 +197,13 @@ enum GameArchives {
         }
         let survey = GameArchives.survey(url.path)
         dataArchivesFound = survey.found
+        // A gap in the right folder: each missing file by name, and Check Again.
+        let look = GameFilesLook(missing: survey.missing)
+        if !survey.missing.isEmpty, survey.missing.count <= GameFilesWords.named, let problem = GameFilesWords.problem(look) {
+            dataLook = look; dataError = problem
+            recordUsage(.errorShown(.badGameData))
+            return false
+        }
         let first = survey.missing.first ?? "main/iw_00.iwd"
         let more = survey.missing.count - 1
         dataError = more > 0
@@ -242,16 +264,19 @@ enum GameArchives {
         setupError = ""
         do {
             switch setupStep {
-            case .welcome: setupStep = .data
+            case .welcome: lookAtFoundData(); setupStep = .data
             case .data where steam.phase == .offer: startSteam()
             case .data:
                 if GameDataFolder.pathProblem(dataPath) != nil { showLongGameDataPath(dataPath); return }
                 guard snapshot || currentGameData() != nil else {
                     _ = chooseData(URL(fileURLWithPath: dataPath)); return
                 }
+                attemptedDataPath = dataPath
+                if !steamActive, refuseIncompleteData(dataPath) { return }
                 if !snapshot { try rememberData() }
                 dataChanged = dataChanged || dataPath != confirmedDataPath
                 confirmedDataPath = dataPath
+                gameFolderAccepted()
                 if !steamActive { recordUsage(.setupStepReached(.gameData, source: .ownFiles)) }
                 if steamActive {
                     setupChosenGameFolder = nil; setupSuggestedProfile = nil
@@ -340,7 +365,7 @@ enum GameArchives {
     private func enterYours() {
         useSetupDefaults()
         setupName = playerName == PlayerProfile.unnamed ? "" : playerName
-        setupDisplayMode = SetupDisplayMode(rawValue: settings.fullscreen) != nil ? settings.fullscreen : ""
+        setupDisplayMode = ScreenChoice.setup.contains { $0.rawValue == settings.fullscreen } ? settings.fullscreen : ""
         setupNameError = nil
         setupStep = .yours
     }
@@ -363,7 +388,7 @@ enum GameArchives {
         let value = staged ? setupName.trimmingCharacters(in: .whitespaces) : playerName
         let name = value.isEmpty || value == PlayerProfile.unnamed ? "No name yet" : QuakeColors.plain(value)
         let size = settings.resolution.replacingOccurrences(of: "x", with: " × ")
-        return "\(name) · \(SetupDisplayMode.title(settings.fullscreen)) at \(size)"
+        return "\(name) · \(ScreenChoice.saved(settings.fullscreen).title) at \(size)"
     }
 
     // MARK: Shaders
@@ -460,7 +485,7 @@ enum GameArchives {
         if !onboard, !dataPath.isEmpty, snapshot || currentGameData() != nil {
             setupReturnPage = page; confirmedDataPath = dataPath
         }
-        keyInput = ""; replacingKey = false; setupError = ""; dataError = ""; attemptedDataPath = ""
+        keyInput = ""; replacingKey = false; setupError = ""; dataError = ""; dataLook = nil; attemptedDataPath = ""
         useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
         if steamActive { leaveSteam() }
         setupNameError = nil; shaderFailed = approximate && !shaderBusy
@@ -472,6 +497,7 @@ enum GameArchives {
             next = .data
         } else {
             next = requested
+            if next == .data { lookAtFoundData() }
         }
         if setupStep == next { recordUsageSetupStep(next) }
         setupStep = next; onboard = true
@@ -482,7 +508,7 @@ enum GameArchives {
         if steamActive { leaveSteam() }
         dataPath = confirmedDataPath; keyInput = ""; replacingKey = false
         useSetupDefaults(); setupSuggestedProfile = nil; setupChosenGameFolder = nil
-        setupError = ""; dataError = ""; attemptedDataPath = ""; setupNameError = nil
+        setupError = ""; dataError = ""; dataLook = nil; attemptedDataPath = ""; setupNameError = nil
         setupReturnPage = nil; onboard = false
         pendingLink = nil; fastPlay = false
         navigate(to: destination)
@@ -524,6 +550,9 @@ enum GameArchives {
         case "setup-data-error":
             setupStep = .data; dataPath = ""; attemptedDataPath = "/Users/Player/Downloads/cod2-backup"; dataArchivesFound = 4
             dataError = "This folder is missing main/iw_04.iwd and 11 more game archives. Choose the Call of Duty 2 folder itself, the one that contains “main” with iw_00.iwd through iw_15.iwd."
+        case "setup-data-missing": previewData(GameFilesLook(missing: ["main/iw_04.iwd", "main/iw_11.iwd", "main/iw_13.iwd"]))
+        case "setup-data-damaged": previewData(GameFilesLook(damaged: ["main/iw_09.iwd"]))
+        case "setup-data-older": previewData(GameFilesLook(missing: ["main/iw_15.iwd"]))
         case "setup-data-path-too-long":
             setupStep = .data; dataPath = ""
             showLongGameDataPath(NSHomeDirectory() + "/Library/Application Support/CrossOver/Bottles/Juniper/drive_c/Program Files (x86)/Activision/Call of Duty 2")
@@ -540,7 +569,7 @@ enum GameArchives {
         case "setup-shaders-done": setupStep = .shaders; shaderCount = Self.shaderTotal; approximate = false; shaderSeconds = 48
         case "setup-shaders-failed": setupStep = .shaders; approximate = true; shaderFailed = true; shaderCount = 0
         case "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused":
-            setupStep = .yours; setupName = playerName; setupDisplayMode = "borderless"; settings.resolution = "2560x1440"
+            setupStep = .yours; setupName = playerName; setupDisplayMode = "spaces"; settings.resolution = "2560x1440"
             if screen == "setup-yours-found" {
                 let players = URL(fileURLWithPath: dataPath).appendingPathComponent("main/players")
                 setupSuggestedProfile = .init(profileName: "vargr", configURL: players.appendingPathComponent("vargr/config_mp.cfg"),
@@ -568,8 +597,8 @@ enum GameArchives {
             }
         case "setup-crash": setupStep = .crash
         case "setup-usage": previewUsage = (.notAsked, nil); setupStep = .usage
-        case "setup-ready-reports": setupStep = .ready; settings.resolution = "2560x1440"; settings.fullscreen = "borderless"; approximate = false; settings.sendCrashReports = true
-        case "setup-ready": setupStep = .ready; settings.resolution = "2560x1440"; settings.fullscreen = "borderless"; approximate = false
+        case "setup-ready-reports": setupStep = .ready; settings.resolution = "2560x1440"; settings.fullscreen = "spaces"; approximate = false; settings.sendCrashReports = true
+        case "setup-ready": setupStep = .ready; settings.resolution = "2560x1440"; settings.fullscreen = "spaces"; approximate = false
         case "setup-ready-approximate": setupStep = .ready; approximate = true; keyVerified = false
         case "setup-ready-link": setupStep = .ready; pendingLink = try? LaunchLink.direct("192.0.2.10:28960")
         case "setup-again": onboard = false; navigate(to: .library); restartSetup(at: .key)
@@ -577,6 +606,11 @@ enum GameArchives {
         default: onboard = false; return false
         }
         return true
+    }
+    private func previewData(_ look: GameFilesLook) {
+        setupStep = .data; dataPath = ""; attemptedDataPath = NSHomeDirectory() + "/Games/CoD2"
+        dataArchivesFound = 16 - look.missing.count
+        dataLook = look; dataError = GameFilesWords.problem(look) ?? ""
     }
     /// A key that passes the game's checksum, for the harness's verified state (never stored).
     static let previewKey = "000000000000000086D3"

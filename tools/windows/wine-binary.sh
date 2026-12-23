@@ -2,6 +2,9 @@
 # Stands in for the game binary when tools/parity/record.py runs a Windows build under Wine:
 #   COD2_EXE=/path/to/cod2_win32_ded.exe tools/parity/record.py --binary tools/windows/wine-binary.sh ...
 # record.py passes literal quotes around paths, which Wine would escape. Drop them.
+# A CoD2x build asks CoD2x's services at every start.
+# shellcheck source=/dev/null
+. "$(dirname "$0")/../cod2x/standin_env.sh"
 export WINEDEBUG="${WINEDEBUG:--all}" WINEDLLOVERRIDES="mscoree,mshtml="
 args=()
 previous=

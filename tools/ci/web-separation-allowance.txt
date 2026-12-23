@@ -18,7 +18,6 @@
 2 src/PC/game_mp/g_mover_mp.c
 1 src/PC/game_mp/g_weapon_mp.c
 1 src/PC/gfx_d3d/r_bsp.c
-1 src/PC/gfx_d3d/r_cod2x_film.c
 1 src/PC/gfx_d3d/r_cod2x_film.h
 1 src/PC/gfx_d3d/r_dvars.c
 1 src/PC/gfx_d3d/r_init.c
@@ -30,7 +29,7 @@
 1 src/PC/gfx_d3d/rb_state.c
 1 src/PC/qcommon/cdkey_hash.h
 1 src/PC/qcommon/cod2x.h
-2 src/PC/qcommon/cod2x_features.c
+1 src/PC/qcommon/cod2x_features.c
 2 src/PC/qcommon/cod2x_features.h
 3 src/PC/qcommon/cod2x_identity.c
 2 src/PC/qcommon/cod2x_policy.c

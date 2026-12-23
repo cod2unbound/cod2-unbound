@@ -879,6 +879,8 @@ static void CG_PlayLoopedFx(centity_t *cent)
 
     if (cg->time >= cent->dl_time) {
         repeat = (int)s1->angles2[1];
+        if (repeat <= 0) /* the loop below would never end */
+            return;
         if (repeat > cg->time - cent->dl_time)
             return;
 
@@ -1003,6 +1005,117 @@ void CG_ProcessEntity(centity_t *cent)
         CG_Turret(cent);
         break;
     }
+}
+
+static int wrongNumberTold;
+
+/* One console line per map: the first number from the server that fits nothing here. */
+void CG_WrongServerNumber(const char *what, int number)
+{
+    if (wrongNumberTold)
+        return;
+    wrongNumberTold = 1;
+    Com_Printf("The server sent a %s number that does not exist here (%i); such numbers are left out.\n", what, number);
+}
+
+static void CG_CheckEntityNumbers(entityState_t *es)
+{
+    int mapParts = cgs->numInlineModels < 1023 ? cgs->numInlineModels : 1023;
+    const char *what = NULL;
+    int number = 0;
+
+    if ((es->eType == 1 || es->eType == 2 || es->number < 64) && (unsigned int)es->clientNum > 63) {
+        what = "player";
+        number = es->clientNum;
+    } else if (es->eType == 2 && (unsigned int)(es->number - 64) > 7) {
+        what = "body";
+        number = es->number;
+    } else if (es->eType <= 9 && es->solid == 0x00FFFFFF) {
+        if (es->index.brushmodel >= mapParts) {
+            what = "map part";
+            number = es->index.brushmodel;
+        }
+    } else if ((es->eType == 0 || es->eType == 6 || es->eType == 9) && es->index.xmodel > 255) {
+        what = "model";
+        number = es->index.xmodel;
+    }
+
+    if (es->weapon > BG_GetNumWeapons()) {
+        CG_WrongServerNumber("weapon", es->weapon);
+        es->weapon = 0;
+        if (es->eType == 9) {
+            what = "weapon";
+        }
+    }
+
+    if (!what)
+        return;
+
+    /* Not drawn, not heard, not in the way. */
+    CG_WrongServerNumber(what, number);
+    es->eType = 5;
+    es->clientNum = es->number < 64 ? es->number : 0;
+    es->index.brushmodel = 0;
+    es->solid = 0;
+    es->loopSound = 0;
+    es->constantLight = 0;
+    es->eventSequence = 0;
+}
+
+static void CG_CheckPlayerNumbers(playerState_t *ps)
+{
+    int weapons = BG_GetNumWeapons();
+    int i;
+
+    if ((unsigned int)cg->clientNum > 63) {
+        CG_WrongServerNumber("player", cg->clientNum);
+        cg->clientNum = 0;
+    }
+    if ((unsigned int)ps->clientNum > 63) {
+        CG_WrongServerNumber("player", ps->clientNum);
+        ps->clientNum = cg->clientNum;
+    }
+    if (ps->weapon > weapons) {
+        CG_WrongServerNumber("weapon", ps->weapon);
+        ps->weapon = 0;
+    }
+    if (ps->offHandIndex > weapons) {
+        CG_WrongServerNumber("weapon", ps->offHandIndex);
+        ps->offHandIndex = 0;
+    }
+    for (i = 0; i < 8; ++i) {
+        int weapon = (signed char)ps->weaponslots[i];
+
+        if (weapon < 0 || weapon > weapons) {
+            CG_WrongServerNumber("weapon", weapon);
+            ps->weaponslots[i] = 0;
+        }
+    }
+    if ((unsigned int)ps->viewlocked_entNum > 1023) {
+        CG_WrongServerNumber("gun", ps->viewlocked_entNum);
+        ps->viewlocked_entNum = 1023;
+    }
+    if ((unsigned int)ps->cursorHint >= sizeof(cgs->media.hintMaterials) / sizeof(cgs->media.hintMaterials[0])) {
+        CG_WrongServerNumber("hint", ps->cursorHint);
+        ps->cursorHint = 0;
+    }
+    if ((unsigned int)ps->mantleState.transIndex > 7) {
+        CG_WrongServerNumber("climb", ps->mantleState.transIndex);
+        ps->mantleState.transIndex = 0;
+    }
+}
+
+/* The numbers in a snapshot that are followed as indexes, before anything uses them.
+   A player's surfType need not be a surface, so surfaces are checked where they are used. */
+void CG_CheckSnapshotNumbers(snapshot_t *snap, qboolean first)
+{
+    int i;
+
+    if (first)
+        wrongNumberTold = 0;
+    CG_CheckPlayerNumbers(&snap->ps);
+    for (i = 0; i < snap->numEntities; ++i)
+        CG_CheckEntityNumbers(&snap->entities[i]);
 }
 
 void CG_AddPacketEntities(void)

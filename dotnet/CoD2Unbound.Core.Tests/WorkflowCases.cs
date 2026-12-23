@@ -137,7 +137,7 @@ internal static partial class Program
             Equal(true, storage.Published);
         });
 
-        Check("Browser batches cached addresses offline and scopes edition selection", () =>
+        Check("Browser asks cached addresses offline and scopes edition selection", () =>
         {
             var clock = new AdvancingClock();
             var udp = new BrowserUdp();
@@ -150,7 +150,7 @@ internal static partial class Program
             Equal(1, refreshed.Cache.Length);
             Equal(true, observed[^1].MastersDidNotAnswer);
             Equal(1, observed[^1].Asked);
-            Equal(TimeSpan.FromMilliseconds(40), clock.GetElapsedTime(0));
+            Equal(TimeSpan.FromMilliseconds(15), clock.GetElapsedTime(0));
             var link = LaunchLink.Direct("LOCALHOST");
             var admission = new ServerAdmission();
             var installed = ImmutableHashSet.Create(GameEdition.Original, GameEdition.Cod2x);
@@ -212,17 +212,17 @@ internal static partial class Program
                 admission.Evaluate(link, cod2x, GameEdition.Original, installed, false, advertisedEdition: GameEdition.Original));
         });
 
-        Check("Browser retains cached rows until the last refresh batch", () =>
+        Check("Browser retains cached rows until the refresh is complete", () =>
         {
             var clock = new AdvancingClock();
             var query = new ServerQueryClient(new BrowserUdp(listServer: true), clock, () => Guid.Empty);
             var browser = new ServerBrowser(query, clock);
-            var cached = new GameServer("127.0.0.1:28961", ImmutableDictionary<string, string>.Empty, 20, []);
+            var cached = new GameServer("127.0.0.2:28961", ImmutableDictionary<string, string>.Empty, 20, []);
             var library = new LauncherLibrary { Cache = [cached] };
             var observed = new List<ServerRefreshState>();
             var refreshed = browser.RefreshAsync(library, library.Cache, new DirectProgress<ServerRefreshState>(observed.Add))
                 .GetAwaiter().GetResult();
-            Equal(true, observed.Any(state => state.Refreshing && state.Answered == 1 && state.Servers.Contains(cached)));
+            Equal(true, observed.Any(state => state.Refreshing && state.Finished > 0 && state.Servers.Contains(cached)));
             Sequence(["127.0.0.1:28960"], refreshed.Cache.Select(server => server.Address));
             Sequence(refreshed.Cache, observed[^1].Servers);
         });
@@ -259,6 +259,15 @@ internal static partial class Program
             Sequence(["y"], rows.Select(row => row.Key));
         });
 
+        Check("A password typed in the game's console stays out of later session log lines", () =>
+        {
+            const string mark = "[Private connection or key details omitted]";
+            var output = new GameSessionLog([], "/fake");
+            string text = Encoding.UTF8.GetString(output.Append(Encoding.UTF8.GetBytes(string.Join('\n',
+                "consoleword before it was typed", "]/password consoleword", "joined with ^1console^7word", "]password let me in", "said let me in, let him in",
+                "]rcon login \"abc\"", "abc alone", "abcdef stays", "]password xy", "xy stays", "")), complete: true).AsSpan());
+            Equal(string.Join('\n', "consoleword before it was typed", mark, mark, mark, mark, mark, mark, "abcdef stays", mark, "xy stays", ""), text);
+        });
         Check("Session log is bounded across chunk boundaries and retains only the allowed sessions", () =>
         {
             var output = new GameSessionLog(["synthetic-key"], "/fake");
@@ -352,8 +361,11 @@ internal static partial class Program
             Count++;
             string command = Encoding.UTF8.GetString(exchange.Request.AsSpan()[4..]);
             if (listServer && command.StartsWith("getservers", StringComparison.Ordinal))
-                return Task.FromResult(new UdpReplies([[.. WireParser.Marker, .. "getserversResponse"u8,
-                    92, 127, 0, 0, 1, 113, 32, 92, 69, 79, 84, 0, 0, 0]]));
+            {
+                ImmutableArray<byte> list = [.. WireParser.Marker, .. "getserversResponse"u8, 92, 127, 0, 0, 1, 113, 32, 92, 69, 79, 84, 0, 0, 0];
+                Equal(TimeSpan.FromMilliseconds(250), exchange.Quiet!(list));
+                return Task.FromResult(new UdpReplies([list]));
+            }
             if (exchange.Endpoint.Host != "localhost" && (!listServer || exchange.Endpoint.Host != "127.0.0.1"))
                 return Task.FromResult(new UdpReplies([]));
             return Task.FromResult(command.StartsWith("getstatus", StringComparison.Ordinal)

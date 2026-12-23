@@ -144,6 +144,83 @@ qboolean Sys_IsLANAddress(netadr_t adr)
     return 0;
 }
 
+#if COD2_APPLE_SDK
+#if COD2_WINDOWS_NATIVE
+/* Winsock's INTERFACE_INFO. Each address is a union as large as the old IPv6 one. */
+typedef struct {
+    unsigned int flags;
+    struct {
+        struct sockaddr_in in;
+        byte pad[24 - sizeof(struct sockaddr_in)];
+    } address, broadcast, mask;
+} netInterfaceInfo_t;
+_Static_assert(sizeof(netInterfaceInfo_t) == 76, "INTERFACE_INFO layout");
+extern int COD2_WINAPI WSAIoctl(SOCKET s, unsigned long code, void *in, unsigned long inSize, void *out,
+                                unsigned long outSize, unsigned long *returned, void *overlapped, void *completion);
+#endif
+
+/* Adds an interface's broadcast address once. The general one is always sent. */
+static int NET_AddBroadcast(byte (*list)[4], int count, int max, uint32_t address, uint32_t broadcast)
+{
+    int i;
+
+    if (count >= max || !broadcast || broadcast == 0xFFFFFFFF || broadcast == address) {
+        return count;
+    }
+    for (i = 0; i < count; i++) {
+        if (!memcmp(list[i], &broadcast, sizeof(list[i]))) {
+            return count;
+        }
+    }
+    memcpy(list[count], &broadcast, sizeof(list[count]));
+    return count + 1;
+}
+
+/* The system sends 255.255.255.255 out of one interface only. The LAN server
+ * list also asks on each active network, at the addresses found here. Returns
+ * zero when the interfaces cannot be listed. */
+int Sys_GetBroadcastAddresses(byte (*list)[4], int max)
+{
+    int count = 0;
+#if COD2_WINDOWS_NATIVE
+    netInterfaceInfo_t interfaces[64];
+    unsigned long size = 0;
+    unsigned long i;
+
+    /* SIO_GET_INTERFACE_LIST. Its flags: up 1, broadcast 2, loopback 4, point to
+     * point 8. Its broadcast field is the general address, so use the mask. */
+    if (ip_socket < 0 || WSAIoctl(ip_socket, 0x4004747F, NULL, 0, interfaces, sizeof(interfaces), &size, NULL, NULL) != 0) {
+        return 0;
+    }
+    for (i = 0; i < size / sizeof(interfaces[0]); i++) {
+        uint32_t address = interfaces[i].address.in.sin_addr.s_addr;
+
+        if (interfaces[i].address.in.sin_family == AF_INET && (interfaces[i].flags & 15) == 3) {
+            count = NET_AddBroadcast(list, count, max, address, address | ~(uint32_t)interfaces[i].mask.in.sin_addr.s_addr);
+        }
+    }
+#else
+    struct ifaddrs *interfaces, *entry;
+
+    if (getifaddrs(&interfaces) != 0) {
+        return 0;
+    }
+    for (entry = interfaces; entry; entry = entry->ifa_next) {
+        const unsigned int wanted = IFF_UP | IFF_BROADCAST;
+
+        if (!entry->ifa_addr || entry->ifa_addr->sa_family != AF_INET || !entry->ifa_broadaddr ||
+            (entry->ifa_flags & (wanted | IFF_LOOPBACK | IFF_POINTOPOINT)) != wanted) {
+            continue;
+        }
+        count = NET_AddBroadcast(list, count, max, ((const struct sockaddr_in *)entry->ifa_addr)->sin_addr.s_addr,
+                                 ((const struct sockaddr_in *)entry->ifa_broadaddr)->sin_addr.s_addr);
+    }
+    freeifaddrs(interfaces);
+#endif
+    return count;
+}
+#endif
+
 void Sys_ShowIP(void)
 {
     int i;
@@ -437,6 +514,12 @@ void Sys_SendPacket(int length, const void *data, netadr_t to)
         addr.sin_family = AF_INET;
         addr.sin_port = to.port;
         addr.sin_addr.s_addr = 0xFFFFFFFF;
+#if COD2_APPLE_SDK
+        /* The LAN server list names one network's broadcast address here. */
+        if (to.ip[0]) {
+            memcpy(&addr.sin_addr.s_addr, to.ip, sizeof(to.ip));
+        }
+#endif
     } else if (to.type == NA_IP) {
         addr.sin_family = AF_INET;
 #if COD2_APPLE_SDK
@@ -480,6 +563,13 @@ void Sys_SendPacket(int length, const void *data, netadr_t to)
         return;
 #endif
     }
+
+#if COD2_APPLE_SDK
+    /* A network that has just gone away must not fill the console. */
+    if (to.type == NA_BROADCAST && to.ip[0]) {
+        return 1;
+    }
+#endif
 
     if (err == 10049) {
         if (to.type == NA_BROADCAST) {

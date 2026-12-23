@@ -14,7 +14,7 @@ static char staged[512], installed[512];
 static void prepare(int flags)
 {
     memset(&cls, 0, sizeof(cls)); memset(&connection, 0, sizeof(connection)); memset(&hacks, 0, sizeof(hacks));
-    reads = nextDownloads = copies = removals = cancels = errors = beginFails = motd = renameFails = 0;
+    reads = nextDownloads = copies = removals = cancels = errors = beginFails = motd = renameFails = copyFails = 0;
     directActive = directCancelled = directFinished = 0;
     serverFile = 1; records = arrivals = failureLocal = 0; failureReason = "";
     memset(&wwwRetry, 0, sizeof(wwwRetry)); wwwRemoteName[0] = 0;
@@ -72,6 +72,17 @@ int main(void)
     prepare(0); parse(); renameFails = 1; downloadStatus = DL_STATUS_DONE; CL_WWWDownload();
     completed("poll|rename|copy|remove|wwwdl done|next|");
     assert(copies == 1 && removals == 1); /* Inject EXDEV; copy/unlink and bytes are real. */
+
+    /* Neither moved nor copied: it ends with the reason, connected or not, and nothing is asked for again. */
+    for (int disconnected = 0; disconnected < 2; ++disconnected) {
+        prepare(disconnected); strcpy(cls.servername, "127.0.0.1:28960"); parse();
+        renameFails = copyFails = 1; downloadStatus = DL_STATUS_DONE; CL_WWWDownload();
+        assert(!strcmp(events, "poll|rename|copy|remove|cancel|error|") && errors == 1 && !nextDownloads && !queued[0]);
+        assert(!records && !arrivals && !cls.wwwDlInProgress && !cls.wwwDlDisconnected && !wwwRetry.pending);
+        assert(strstr(errorText, "the file could not be saved in the game folder"));
+        assert(access(staged, F_OK) && access(installed, F_OK));
+        printf("not saved: %s\n", events);
+    }
 
     prepare(1); parse(); downloadStatus = DL_STATUS_DONE; CL_WWWDownload();
     completed("poll|rename|reconnect|next|");

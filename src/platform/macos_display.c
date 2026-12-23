@@ -19,12 +19,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-#include "macos_metal_present.h"
-#include "Mac/Metal/shim_dispatch.h"
-#include "Mac/Metal/metal_backend.h"
-#include <dlfcn.h>
-#endif
 #if defined(COD2_X64)
 #include "macos_gamma.h"
 #endif
@@ -65,10 +59,6 @@ typedef struct {
     /* Multisample frame buffer; framebuffer keeps AUX and the resolved scene. */
     GLuint msFramebuffer, msColor, msDepth;
     int samples;
-#endif
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    MacMetalPresenter *metal;
-    int nativeRenderer;
 #endif
 #if COD2_MAC_D3D9
     /* The Direct3D 9 on Metal device draws into this window; there is no OpenGL here. */
@@ -124,6 +114,7 @@ static int exclusiveResumeArmed;
 #if defined(__APPLE__) && defined(COD2_X64)
 extern int MacWindow_IsVisible(SDL_Window *window);
 extern void MacWindow_SetBorderless(int enabled);
+extern void MacWindow_StepBehind(SDL_Window *window);
 extern void MacWindow_HideSplash(void);
 #elif COD2_WINDOWS_NATIVE
 static int MacWindow_IsVisible(SDL_Window *window)
@@ -131,6 +122,7 @@ static int MacWindow_IsVisible(SDL_Window *window)
     return !(SDL_GetWindowFlags(window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED));
 }
 #define MacWindow_SetBorderless(enabled) ((void)0)
+#define MacWindow_StepBehind(window) ((void)0)
 #endif
 static int refreshRate;
 static int initialized;
@@ -140,14 +132,6 @@ static MacContext *screenContext;
 static int presentMode;
 static GLsync presentFence;
 void MacPlatform_SetPresentMode(int mode) { presentMode = mode; }
-#if !defined(COD2_ENGINE_ONLY)
-static int metalPresentation, metalEDR;
-void MacPlatform_ConfigurePresentation(int metal, int edr)
-{
-    metalPresentation = metal;
-    metalEDR = edr;
-}
-#endif
 #endif
 #if !defined(COD2_X64)
 static unsigned short originalGamma[3][256];
@@ -191,9 +175,6 @@ int Sys_Cod2xHwidRetry(unsigned int code, const char *error)
 
 int MacDisplay_Initialize(void)
 {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) MacMetalBackend_PrepareWindow();
-#endif
     if (initialized)
         return 0;
 #if COD2_WINDOWS_NATIVE && COD2_X64
@@ -209,9 +190,6 @@ int MacDisplay_Initialize(void)
     /* Cocoa reads this at video initialization, before mode enumeration.
      * The environment can opt into Spaces for Game Mode experiments. */
     SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES,
-#if defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-                metalPresentation ? "1" :
-#endif
                 "0");
     if (SDL_GetHintBoolean(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, SDL_FALSE))
         SDL_SetHint("SDL_VIDEO_SYNC_WINDOW_OPERATIONS", "1");
@@ -627,8 +605,10 @@ void MacDisplay_FocusChanged(int focused)
         exclusiveResumeArmed = 1;
     focused = focused && MacWindow_IsVisible(sdl_gl_window);
     if (!focused && !exclusiveSuspended) {
-        if (SDL_SetWindowFullscreen(sdl_gl_window, SDL_WINDOW_FULLSCREEN_DESKTOP) == 0)
+        if (SDL_SetWindowFullscreen(sdl_gl_window, SDL_WINDOW_FULLSCREEN_DESKTOP) == 0) {
             exclusiveSuspended = 1;
+            MacWindow_StepBehind(sdl_gl_window);
+        }
     } else if (focused && exclusiveSuspended && exclusiveResumeArmed) {
         if (SDL_SetWindowFullscreen(sdl_gl_window, SDL_WINDOW_FULLSCREEN) == 0) {
             exclusiveSuspended = 0;
@@ -668,44 +648,6 @@ void MacDisplay_PumpVisibility(void)
 }
 #endif
 
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-static void MetalNextRenderTarget(MacContext *ctx)
-{
-    GLuint texture = MacMetal_BeginFrame(ctx->metal);
-    GLint readFramebuffer, drawFramebuffer;
-    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING_EXT, &readFramebuffer);
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_EXT, &drawFramebuffer);
-    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, ctx->framebuffer);
-    if (texture)
-        glFramebufferTexture2DEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_RECTANGLE_ARB, texture, 0);
-    else
-        glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_RENDERBUFFER_EXT, ctx->color[0]);
-    glBindFramebufferEXT(GL_READ_FRAMEBUFFER_EXT, readFramebuffer);
-    glBindFramebufferEXT(GL_DRAW_FRAMEBUFFER_EXT, drawFramebuffer);
-}
-
-static void CreateMetalPresentation(MacContext *ctx)
-{
-    if (!metalPresentation)
-        return;
-    ctx->metal = MacMetal_Create(sdl_gl_window, ctx->width, ctx->height, metalEDR);
-    if (!ctx->metal) {
-        fprintf(stderr, "CoD2 Unbound Metal unavailable; retaining OpenGL presentation\n");
-        return;
-    }
-    MetalNextRenderTarget(ctx);
-    if (glCheckFramebufferStatusEXT(GL_FRAMEBUFFER_EXT) != GL_FRAMEBUFFER_COMPLETE_EXT) {
-        MacMetal_Destroy(ctx->metal);
-        ctx->metal = NULL;
-        glFramebufferRenderbufferEXT(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_RENDERBUFFER_EXT, ctx->color[0]);
-        fprintf(stderr, "CoD2 Unbound IOSurface FBO unavailable; retaining OpenGL presentation\n");
-        return;
-    }
-    /* No default-buffer rendering or swap in Metal mode. Retain the SDL GL
-     * context for the engine's offscreen scene/AUX rendering only. */
-    CGLClearDrawable(CGLGetCurrentContext());
-}
-#endif
 
 #if defined(COD2_X64)
 int MacDisplay_MakeContextCurrent(void *context)
@@ -809,36 +751,6 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
     if (screenContext)
         MacDisplay_ReleaseContext((void **)&screenContext);
 #if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) {
-        if (sdl_gl_window && (SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_OPENGL)) {
-            SDL_DestroyWindow(sdl_gl_window);
-            sdl_gl_window = NULL;
-        }
-        if (!sdl_gl_window)
-            sdl_gl_window = SDL_CreateWindow(MAC_WINDOW_TITLE, SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay),
-                                             SDL_WINDOWPOS_CENTERED_DISPLAY(selectedDisplay), sdl_gl_width, sdl_gl_height,
-                                             SDL_WINDOW_METAL | SDL_WINDOW_SHOWN |
-                                             (windowMode == MAC_WINDOWED ? SDL_WINDOW_ALLOW_HIGHDPI : 0));
-        MacContext *native = calloc(1, sizeof(*native));
-        if (!sdl_gl_window || !native) { free(native); return NULL; }
-#if !COD2_MAC_D3D9
-        MacDisplay_MarkShaders(sdl_gl_window);
-#endif
-        native->drawable = sdl_gl_window;
-        native->width = sdl_gl_width; native->height = sdl_gl_height;
-        native->nativeRenderer = 1;
-        if (SetWindowMode() || !MacMetalBackend_Start(sdl_gl_window, native->width, native->height, metalEDR)) {
-            free(native);
-            SDL_DestroyWindow(sdl_gl_window); sdl_gl_window = NULL;
-            fprintf(stderr, "CoD2 Unbound Metal 4 unavailable; select GL before scene creation\n");
-            MacShim_SelectRenderer(0);
-            return NULL;
-        }
-        screenContext = native;
-        if (hasAux) *hasAux = 1;
-        SDL_RaiseWindow(sdl_gl_window);
-        return native;
-    }
     if (sdl_gl_window && !(SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_OPENGL)) {
         SDL_DestroyWindow(sdl_gl_window); sdl_gl_window = NULL;
     }
@@ -925,9 +837,6 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
     CreateMultisampleBuffer(ctx);
 #endif
     screenContext = ctx;
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    CreateMetalPresentation(ctx);
-#endif
     if (hasAux)
         *hasAux = 1;
     glViewport(0, 0, ctx->width, ctx->height);
@@ -981,9 +890,6 @@ static GLenum RenderBuffer(unsigned int buffer)
     return buffer;
 }
 void MacGL_DrawBuffer(unsigned int buffer) {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) return;
-#endif
 #if defined(COD2_X64)
     /* The frame buffer draws multisampled; AUX targets stay single-sample. */
     if (screenContext && screenContext->msFramebuffer)
@@ -993,9 +899,6 @@ void MacGL_DrawBuffer(unsigned int buffer) {
     glDrawBuffer(RenderBuffer(buffer));
 }
 void MacGL_ReadBuffer(unsigned int buffer) {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) return;
-#endif
 #if defined(COD2_X64)
     /* Every frame-buffer read selects BACK first: copy, screenshot, resolve. */
     if (screenContext && RenderBuffer(buffer) == GL_COLOR_ATTACHMENT0_EXT)
@@ -1009,9 +912,6 @@ void MacGL_ReadBuffer(unsigned int buffer) {
  * MacGL_ReadBuffer; resolving here would copy the previous scene needlessly. */
 void MacGL_SelectReadBuffer(unsigned int buffer)
 {
-#if defined(__APPLE__) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) return;
-#endif
     glReadBuffer(RenderBuffer(buffer));
 }
 #endif
@@ -1056,12 +956,6 @@ void MacPlatform_MapWindowPoint(int x, int y, int *rx, int *ry)
 
 void SDL_GL_SwapWindowDirect(void)
 {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (screenContext && screenContext->nativeRenderer) {
-        MacMetalBackend_Present(presentationGammaRamp, presentationGammaRevision, presentationGammaIdentity);
-        return;
-    }
-#endif
     MacContext *ctx = screenContext;
     if (!ctx)
         return;
@@ -1069,23 +963,6 @@ void SDL_GL_SwapWindowDirect(void)
     ResolveFrameBuffer(ctx);
 #endif
 #if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__)
-#if !defined(COD2_ENGINE_ONLY)
-    if (ctx->metal) {
-        static int observerChecked;
-        static void (*observer)(SDL_Window *);
-        if (!observerChecked) {
-            observerChecked = 1;
-            if (getenv("COD2_FRAME_CSV"))
-                observer = dlsym(RTLD_DEFAULT, "MacFrameProbe_MetalFrame");
-        }
-        if (observer)
-            observer(sdl_gl_window);
-        MacMetal_UpdateGeometry(ctx->metal);
-        MacMetal_EndFrame(ctx->metal, presentationGammaRamp, presentationGammaRevision, presentationGammaIdentity);
-        MetalNextRenderTarget(ctx);
-        return;
-    }
-#endif
     if (presentFence) {
         GLenum ready = glClientWaitSync(presentFence, 0, 0);
         if (presentMode && ready == GL_TIMEOUT_EXPIRED) {
@@ -1171,9 +1048,6 @@ uint16_t MacDisplay_ReleaseContext(void **reference)
         SDL_HideWindow(retiredWindow);
     }
 #endif
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (ctx->nativeRenderer) MacMetalBackend_Stop();
-#endif
 #if defined(__APPLE__) && defined(COD2_X64)
     if (sdl_gl_window)
         SDL_SetWindowFullscreen(sdl_gl_window, 0);
@@ -1187,10 +1061,6 @@ uint16_t MacDisplay_ReleaseContext(void **reference)
         SDL_GL_MakeCurrent(sdl_gl_window, ctx->context);
 #endif
 #if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__)
-#if !defined(COD2_ENGINE_ONLY)
-        MacMetal_Destroy(ctx->metal);
-        ctx->metal = NULL;
-#endif
         if (presentFence) {
             glDeleteSync(presentFence);
             presentFence = NULL;
@@ -1261,14 +1131,6 @@ void MacPlatform_GetDrawableSize(int *width, int *height)
         return;
     }
 #endif
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (screenContext && (screenContext->metal || screenContext->nativeRenderer)) {
-        /* Input maps view pixels through the same aspect-preserving rect.
-         * The Metal layer's backing itself stays at the selected render size. */
-        SDL_GetWindowSizeInPixels(sdl_gl_window, width, height);
-        return;
-    }
-#endif
 #if defined(__APPLE__) && defined(COD2_X64)
     if (screenContext && windowMode != MAC_WINDOWED) {
         GLint size[2];
@@ -1277,9 +1139,6 @@ void MacPlatform_GetDrawableSize(int *width, int *height)
             return;
         }
     }
-#endif
-#if defined(__aarch64__) && defined(__APPLE__) && defined(COD2_X64) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) { SDL_GetWindowSizeInPixels(sdl_gl_window, width, height); return; }
 #endif
     SDL_GL_GetDrawableSize(sdl_gl_window, width, height);
 }
@@ -1360,15 +1219,6 @@ uint16_t MacDisplay_SetMode(int w, int h, int d, int r)
 #endif
     if (sdl_gl_window && SetWindowMode() != 0)
         return 1;
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (screenContext && screenContext->nativeRenderer) {
-        if (screenContext->width != w || screenContext->height != h) {
-            if (!MacMetalBackend_Resize(sdl_gl_window, w, h, metalEDR)) return 1;
-            screenContext->width = w; screenContext->height = h;
-        }
-        return 0;
-    }
-#endif
 #if defined(__APPLE__) && defined(COD2_X64)
     if (screenContext && windowMode != MAC_WINDOWED && SetSurfaceSize(w, h) != 0)
         return 1;
@@ -1390,10 +1240,6 @@ uint16_t MacDisplay_SetMode(int w, int h, int d, int r)
 #endif
             return 1;
         }
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-        MacMetal_Destroy(screenContext->metal);
-        screenContext->metal = NULL;
-#endif
         glDeleteFramebuffersEXT(1, &screenContext->framebuffer);
         glDeleteRenderbuffersEXT(3, screenContext->color);
         glDeleteRenderbuffersEXT(1, &screenContext->depth);
@@ -1405,9 +1251,6 @@ uint16_t MacDisplay_SetMode(int w, int h, int d, int r)
 #if defined(COD2_X64)
         DestroyMultisampleBuffer(screenContext);
         CreateMultisampleBuffer(screenContext);
-#endif
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-        CreateMetalPresentation(screenContext);
 #endif
         glViewport(0, 0, w, h);
     }
@@ -1447,21 +1290,12 @@ void MacDisplay_FadeIn(float duration) { (void)duration; }
 void MacDisplay_FadeOut(float duration) { (void)duration; }
 uint16_t MacDisplay_StopCapture(void) { return 0; }
 const char *MacDisplay_GetGLVendor(void) {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) return "Apple";
-#endif
     return (const char *)glGetString(GL_VENDOR);
 }
 const char *MacDisplay_GetGLRenderer(void) {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) return "Metal 4";
-#endif
     return (const char *)glGetString(GL_RENDERER);
 }
 const char *MacDisplay_GetGLExtensions(void) {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) return "";
-#endif
     return (const char *)glGetString(GL_EXTENSIONS);
 }
 int MacDisplay_IsGLExtensionSupported(const char *name)
@@ -1486,15 +1320,9 @@ void MacDisplay_GetVideoMemoryInfo(int *video, int *texture)
     *texture = (int)budget;
 }
 int MacDisplay_GetMaxTextureUnits(void) {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) return 16;
-#endif
     GLint n = 0; glGetIntegerv(GL_MAX_TEXTURE_UNITS, &n); return n;
 }
 int MacDisplay_GetMaxTextureImageUnits(void) {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) return 16;
-#endif
     GLint n = 0; glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &n);
 #if COD2_WINDOWS_NATIVE
     /* Windows drivers often report more than the sixteen units COpenGL stores. */
@@ -1561,9 +1389,6 @@ void aglDestroyPixelFormat(void *pixelFormat) { free(pixelFormat); }
 void *aglCreateContext(void *pixelFormat, void *share)
 {
     (void)pixelFormat;
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) return NULL;
-#endif
     if (share && SDL_GL_MakeCurrent(sdl_gl_window, share) != 0)
         return NULL;
     SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, share != NULL);
@@ -1573,47 +1398,29 @@ void *aglCreateContext(void *pixelFormat, void *share)
 }
 int aglDestroyContext(void *ctx)
 {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) { return 0; }
-#endif
     if (ctx) SDL_GL_DeleteContext(ctx); return 1;
 }
 int aglSetCurrentContext(void *ctx)
 {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) { return 0; }
-#endif
     return SDL_GL_MakeCurrent(sdl_gl_window, ctx) == 0;
 }
 int aglSetDrawable(void *ctx, void *drawable)
 {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) { return 0; }
-#endif
     return SDL_GL_MakeCurrent(drawable ? drawable : sdl_gl_window, ctx) == 0;
 }
 void *aglGetDrawable(void *ctx) { (void)ctx; return sdl_gl_window; }
 int aglUpdateContext(void *ctx) { return aglSetCurrentContext(ctx); }
 void aglSwapBuffers(void *ctx)
 {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) { SDL_GL_SwapWindowDirect(); return; }
-#endif
     if (screenContext && ctx == screenContext->context) SDL_GL_SwapWindowDirect(); else if (sdl_gl_window) SDL_GL_SwapWindow(sdl_gl_window);
 }
 int aglSetFullScreen(void *ctx, int w, int h, int rate, int device) { (void)ctx; (void)device; MacPlatform_ConfigureWindow(w, h, MAC_FULLSCREEN, rate); return SetWindowMode() == 0; }
 int aglSetInteger(void *ctx, unsigned int name, const int *values)
 {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) { return 0; }
-#endif
     if (!values || name != 222 || !aglSetCurrentContext(ctx)) return 0; return SDL_GL_SetSwapInterval(*values) == 0;
 }
 int aglGetInteger(void *ctx, unsigned int name, int *values)
 {
-#if defined(__APPLE__) && defined(COD2_X64) && defined(__aarch64__) && !defined(COD2_ENGINE_ONLY)
-    if (MacShim_Metal()) { return 0; }
-#endif
     if (!values || name != 222 || !aglSetCurrentContext(ctx)) return 0; *values = SDL_GL_GetSwapInterval(); return 1;
 }
 int aglGetError(void) { return *SDL_GetError() ? 1 : 0; }

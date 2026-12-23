@@ -13,7 +13,7 @@
             </Canvas>
         </Viewbox>
         <Grid x:Name="ServerToolbar" Margin="20,12,20,16" VerticalAlignment="Top"
-              RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" SizeChanged="OnToolbarSizeChanged">
+              RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" SizeChanged="OnToolbarSizeChanged">
             <SelectorBar x:Name="Scopes" AutomationProperties.Name="Server lists" VerticalAlignment="Center"
                          SelectionChanged="OnScopeChanged">
                 <SelectorBarItem Text="All" AccessKey="A" />
@@ -75,19 +75,19 @@
                                         <Border Style="{StaticResource CardDivider}" Height="1" />
                                         <Grid Style="{StaticResource InsetFormRow}" ColumnDefinitions="*,Auto">
                                         <TextBlock Text="Hide empty servers" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                            <ToggleSwitch x:Name="HideEmpty" Grid.Column="1" MinWidth="0" Toggled="OnFilterToggle"
+                                            <ToggleSwitch x:Name="HideEmpty" Grid.Column="1" Style="{StaticResource InlineSwitch}" Toggled="OnFilterToggle"
                                                           AutomationProperties.Name="Hide empty servers" />
                                         </Grid>
                                         <Border Style="{StaticResource CardDivider}" Height="1" />
                                         <Grid Style="{StaticResource InsetFormRow}" ColumnDefinitions="*,Auto">
                                         <TextBlock Text="Hide full servers" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                            <ToggleSwitch x:Name="HideFull" Grid.Column="1" MinWidth="0" Toggled="OnFilterToggle"
+                                            <ToggleSwitch x:Name="HideFull" Grid.Column="1" Style="{StaticResource InlineSwitch}" Toggled="OnFilterToggle"
                                                           AutomationProperties.Name="Hide full servers" />
                                         </Grid>
                                         <Border Style="{StaticResource CardDivider}" Height="1" />
                                         <Grid Style="{StaticResource InsetFormRow}" ColumnDefinitions="*,Auto">
                                             <TextBlock Text="Hide servers that need a password" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                            <ToggleSwitch x:Name="HidePassworded" Grid.Column="1" MinWidth="0" Toggled="OnFilterToggle"
+                                            <ToggleSwitch x:Name="HidePassworded" Grid.Column="1" Style="{StaticResource InlineSwitch}" Toggled="OnFilterToggle"
                                                           AutomationProperties.Name="Hide passworded servers" />
                                         </Grid>
                                     </StackPanel>
@@ -102,26 +102,28 @@
                     </Button.Flyout>
                 </Button>
             </StackPanel>
-            <StackPanel x:Name="BrowserActions" Grid.Column="2" Orientation="Horizontal" Spacing="12">
+            <!-- The status takes the room the buttons leave and is cut there; its tooltip has the whole text. -->
+            <Grid x:Name="BrowserActions" Grid.Column="2" ColumnDefinitions="*,Auto,Auto">
                 <Border x:Name="RefreshPill" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock x:Name="RefreshStatus" Style="{StaticResource CaptionTextBlockStyle}"
-                                   TextWrapping="NoWrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-                        <Button x:Name="RefreshButton" Style="{StaticResource IconAction}" AccessKey="R" Click="OnRefresh"
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <TextBlock x:Name="RefreshStatus" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Right"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="RefreshButton" Grid.Column="1" Style="{StaticResource IconAction}" AccessKey="R" Click="OnRefresh"
                                 AutomationProperties.AcceleratorKey="F5, Ctrl+R" AutomationProperties.Name="Refresh server list">
                             <FontIcon x:Name="RefreshGlyph" FontFamily="{StaticResource FluentRegular}"
                                       Glyph="{StaticResource FluentRefresh}" FontSize="17" />
                         </Button>
-                    </StackPanel>
+                    </Grid>
                 </Border>
-                <Button x:Name="ConnectButton" AccessKey="C" Click="OnConnect"
+                <Button x:Name="ConnectButton" Grid.Column="1" Margin="12,0,0,0" AccessKey="C" Click="OnConnect"
                         AutomationProperties.Name="Connect to address…" AutomationProperties.AcceleratorKey="Ctrl+L">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentAdd}" FontSize="18" />
                         <TextBlock Text="Connect to Address…" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="ToolbarOverflow"
+                <Button x:Name="ToolbarOverflow" Grid.Column="2" Margin="12,0,0,0"
                         Visibility="Collapsed" AutomationProperties.Name="More toolbar items">
                     <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentMore}" FontSize="18" />
                     <Button.Flyout>
@@ -134,8 +136,8 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
-            </StackPanel>
-            <StackPanel x:Name="HostingActions" Grid.Column="2" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
+            </Grid>
+            <StackPanel x:Name="HostingActions" Grid.Column="2" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
                 <Button x:Name="ExportHost" AccessKey="X"
                         AutomationProperties.Name="Export for another machine…" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -224,8 +226,11 @@
                                         <ColumnDefinition Width="80" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource MediaTile}" Height="60">
+                                    <Border x:Name="RowArtTile" Style="{StaticResource MediaTile}" Height="60">
                                         <Image x:Name="RowArt" Stretch="UniformToFill" />
+                                    </Border>
+                                    <Border x:Name="RowPlate" Style="{StaticResource ServerPlate}" Height="60" Visibility="Collapsed">
+                                        <FontIcon Style="{StaticResource ServerPlateIcon}" FontSize="22" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
                                         <Grid views:GlyphAlign.IsEnabled="True" ColumnSpacing="4">
@@ -295,10 +300,23 @@
                                 <Border x:Name="DetailArtwork" Height="150" CornerRadius="{ThemeResource OverlayCornerRadius}">
                                     <Image x:Name="DetailArt" Stretch="UniformToFill" />
                                 </Border>
+                                <Border x:Name="DetailPlate" Height="150" Style="{StaticResource ServerPlate}" Visibility="Collapsed">
+                                    <FontIcon Style="{StaticResource ServerPlateIcon}" FontSize="34" />
+                                </Border>
                                 <StackPanel Spacing="6" Margin="6,0">
                                     <TextBlock x:Name="DetailMap" Style="{StaticResource Eyebrow}" Foreground="{ThemeResource accent}" />
-                                    <TextBlock x:Name="DetailName" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Grid ColumnSpacing="4" HorizontalAlignment="Left">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="DetailName" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        <Button x:Name="DetailNameCopy" Grid.Column="1" Style="{StaticResource IconAction}" Click="OnCopyAddress" Visibility="Collapsed"
+                                                VerticalAlignment="Center" AutomationProperties.Name="Copy server address" ToolTipService.ToolTip="Copy server address">
+                                            <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentCopy}" FontSize="14" />
+                                        </Button>
+                                    </Grid>
+                                    <StackPanel x:Name="DetailAddressRow" Orientation="Horizontal" Spacing="4">
                                         <TextBlock x:Name="DetailAddress" IsTextSelectionEnabled="True" VerticalAlignment="Center"
                                                    MaxWidth="214" Style="{StaticResource AddressText}" />
                                         <Button Style="{StaticResource IconAction}" Click="OnCopyAddress"
@@ -307,7 +325,16 @@
                                         </Button>
                                     </StackPanel>
                                 </StackPanel>
-                                <Grid Margin="6,0" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                                <StackPanel x:Name="DetailNoReply" Spacing="12" Margin="6,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="DetailHelp" Style="{StaticResource SecondaryText}" />
+                                    <Button x:Name="DetailRefresh" Click="OnRefreshSelected" AutomationProperties.Name="Refresh This Server">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentRefresh}" FontSize="14" />
+                                            <TextBlock Text="Refresh This Server" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                                <Grid x:Name="DetailFacts" Margin="6,0" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
                                       ColumnSpacing="8" RowSpacing="8">
                                     <StackPanel Spacing="3">
                                         <TextBlock Text="Version" Style="{StaticResource CaptionTextBlockStyle}" />
@@ -332,8 +359,8 @@
                                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}" x:Name="DetailFull" Text="This server is full." TextWrapping="Wrap"
                                            Foreground="{ThemeResource AddressBrush}" Visibility="Collapsed" />
                                 <ContentControl x:Name="DetailReady" Margin="6,0" HorizontalContentAlignment="Stretch" IsTabStop="False" />
-                                <Border Height="1" Margin="6,0" Background="{ThemeResource SeparatorBrush}" />
-                                <Grid ColumnSpacing="8">
+                                <Border x:Name="DetailRosterSeparator" Height="1" Margin="6,0" Background="{ThemeResource SeparatorBrush}" />
+                                <Grid x:Name="DetailRosterHeader" ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="40" />

@@ -54,6 +54,7 @@ extern EffectTemplate * FX_RegisterEffect(const char *fileName);
 extern snd_alias_list_t *Com_FindSoundAlias(const char *name);
 extern const char *SEH_StringEd_GetString(const char *str);
 extern void Com_ClientDObjCreate(DObjModel_s *dobjModels, int numModels, struct XAnimTree_s *tree, int handle);
+extern int I_stricmp(const char *s1, const char *s2);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern void CL_RegisterHudMsgIconMaterial(const char *name);
@@ -375,6 +376,8 @@ void CG_SetupWeaponDef(void)
     int i;
 
     memset(pszFiles, 0, sizeof(pszFiles));
+    if (strlen(CL_GetConfigString(7)) >= sizeof(szString))
+        Com_Error(ERR_DROP, "\x15" "The server's weapon list is too long");
     strcpy(szString, CL_GetConfigString(7));
 
     pszFiles[0] = szString;
@@ -391,13 +394,20 @@ void CG_SetupWeaponDef(void)
         if (!*scan)
             break;
 
-        if (*scan != ' ')
+        if (*scan != ' ') {
+            if (iNumFiles == (int)(sizeof(pszFiles) / sizeof(pszFiles[0])))
+                Com_Error(ERR_DROP, "\x15" "The server uses more than %i weapons", iNumFiles);
             pszFiles[iNumFiles++] = scan;
+        }
     }
 
     for (i = 0; i < iNumFiles; i++) {
         const char *name = pszFiles[i];
 
+        /* A list changed during a match must begin with the weapons already loaded:
+           another name here would be loaded behind them, past the 127 there is room for. */
+        if (i < BG_GetNumWeapons() && I_stricmp(BG_GetWeaponDef(i + 1)->szInternalName, name) != 0)
+            Com_Error(ERR_DROP, "Weapon index mismatch for '%s'", name);
         if (BG_GetWeaponIndexForName(name, 0) != i + 1)
             Com_Error(ERR_DROP, "Weapon index mismatch for '%s'", name);
     }

@@ -37,6 +37,10 @@ launcher's `ConfigCatalog.json`.
    for both game versions and leaves out every line it blocks and every line
    that says who the player is, what they typed, a secret, a path or a
    setting of another game. The lines that remain keep their order and bytes.
+   A key that does more than that keeps its main action, such as `+forward`,
+   and loses the rest; `shortened` in the summary counts those keys. `clean`
+   refuses a setup that clears every key and is left without one for moving
+   or firing, and names the action.
 
    ```sh
    mkdir "$CATALOGUE/entries/<slug>"
@@ -49,7 +53,7 @@ launcher's `ConfigCatalog.json`.
 2. Write `entries/<slug>/entry.json` to `entry.schema.json`: the credit, the
    `sourceURL` (https), and `provenance` with the page's name, the day the
    copy was taken, how the name got on it, and a sentence on what was left
-   out. `facts` holds the sensitivity, frame cap and resolution as the config
+   out, with the shortened keys: "2 keys keep only their main action." `facts` holds the sensitivity, frame cap and resolution as the config
    writes them.
 
 3. Generate, with the next revision number. The revision only ever goes up:

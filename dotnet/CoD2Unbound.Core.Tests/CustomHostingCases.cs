@@ -413,6 +413,23 @@ internal static partial class Program
             Equal("ironlarks", HostedContentEditor.FormMod("ironlarks", two, new HostedContent([Mod("northwind"), Mod("ironlarks"), Mod("larch")])));
         });
 
+        Check("same-named server downloads have distinct Remove labels and are removed by relative path", () =>
+            WithHostingScratch(root =>
+            {
+                string first = WriteHostingFile(root, "main/map.iwd", [1]);
+                string second = WriteHostingFile(root, "mods/league/map.iwd", [2]);
+                WriteHostingFile(root, "server-downloads.txt",
+                    "cod2-unbound-downloads 1\n1 main/map.iwd\n1 mods/league/map.iwd\n"u8.ToArray());
+                var downloads = new ServerDownloads();
+                var review = downloads.Review(root, "", gameRunning: false);
+                Sequence(["Move main/map.iwd to the Recycle Bin", "Move mods/league/map.iwd to the Recycle Bin"],
+                    review.Items.Select(item => item.RemoveLabel));
+                var remaining = downloads.Remove(review, [review.Items[0]], root, "", () => false, File.Delete);
+                Equal(false, File.Exists(first));
+                Equal(true, File.Exists(second));
+                Equal(second, remaining.Review.Items.Single().Path);
+            }));
+
         Check("server downloads list only eligible IWDs and recycle one or all after checking the running game lock", () =>
             WithHostingScratch(root =>
             {

@@ -5,6 +5,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* No jump in a recording runs here. */
+int cl_demoSeekStage;
+
+/* The server's numbers are right here. */
+int BG_GetNumWeapons(void) { return 128; }
+void CG_WrongServerNumber(const char *what, int number) { (void)what, (void)number, assert(!"a wrong number"); }
+
 cg_t cgArray[1];
 byte cgsArray[sizeof(cgs_t)] __attribute__((aligned(8)));
 centity_t *cg_entities;

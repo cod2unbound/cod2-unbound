@@ -209,8 +209,12 @@ void CL_SetServerInfoByAddress(netadr_t from, const char *info, int ping)
     }
 }
 
+/* What each server on the local list sent as its "run", see NetHardening_RunValue. */
+static char localServerRuns[128][17];
+
 void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
 {
+    const char *run;
     const char *infoString;
     int prot;
     int expectedProt;
@@ -286,6 +290,10 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
 #endif
         return;
 
+    run = Info_ValueForKey(infoString, "run");
+    if (strlen(run) != sizeof(localServerRuns[0]) - 1)
+        run = "";
+
     for (i = 0; i < 128; i++) {
         serverInfo_t *server = &cls->localServers[i];
 
@@ -293,11 +301,16 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
 
             if (NET_CompareAdr(from, server->adr))
                 return;
+            /* The same server on another network; the address that answered first stays. */
+            if (run[0] && !strcmp(localServerRuns[i], run))
+                return;
             continue;
         }
 
         {
             cls->numlocalservers = i + 1;
+
+            I_strncpyz(localServerRuns[i], run, sizeof(localServerRuns[i]));
 
             server->adr = from;
             /* The slot keeps the mark the refresh put on every local slot

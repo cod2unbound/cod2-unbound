@@ -139,12 +139,11 @@ static char dl_localName[1024];
 static int dl_lastActivity;
 static int dl_eventTimeout;
 
-/* A server's own files from its web address (not CoD2x's site, which keeps its
- * own rules below): one more try after a temporary failure, continuing from the
- * bytes already written when the web server allows it, and a check of the
- * finished file before the game uses it. The messages between client and
- * server stay as they are; a download that still fails falls back to the game
- * server, as before. */
+/* A server's own files from its web address: one more try after a temporary
+ * failure, continuing from the bytes already written when the web server allows
+ * it, and a check of the finished file before the game uses it. The messages
+ * between client and server stay as they are; a download that still fails falls
+ * back to the game server, as before. */
 static int dl_web;
 static char dl_url[1024];
 static char dl_reason[128];
@@ -999,6 +998,7 @@ int DL_BeginDownload(const char *localName, const char *remoteName, int debug)
         dl_webTotal = 0;
         dl_bytesRead = 0;
 #if defined(COD2_CODX) && COD2_CODX
+        /* zPAM's files from their own site keep their own rules. */
         dl_web = !dl_needsZip;
 #else
         dl_web = 1;

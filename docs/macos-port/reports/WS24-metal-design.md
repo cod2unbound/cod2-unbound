@@ -26,7 +26,7 @@ compiled derivatives and GPU results remain outside the repository.
 - [Contract audit](../metal-contract-audit.md): every shim file, method/state/
   resource semantics, exact native callsite inventory, GL omissions and trace
   limits; reproducible `tools/metal/audit_contract.py`.
-- [Metal design](../metal-design.md): objects, PSO keys/loading, Metal 4
+- Metal design (`metal-design.md`, removed with the first Metal renderer): objects, PSO keys/loading, Metal 4
   pipeline datasets/archives, arguments/residency, dynamic rings, formats,
   passes, depth/coordinates/gamma, fixed function, GL fallback, goldens and
   staged workstreams. API claims cite official Apple docs and installed SDK

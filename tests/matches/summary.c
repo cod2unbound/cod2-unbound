@@ -16,6 +16,7 @@ const dvar_t *fs_homepath = &home;
 const dvar_t *com_maxfps = &frameCap;
 static clientConnection_t connection;
 static clientActive_t active;
+static qboolean recursive;
 static LegacyHacks legacy;
 static LegacyHacks *legacyPointer = &legacy;
 static int qport, pure, checksum;
@@ -78,6 +79,7 @@ char *Info_ValueForKey(const char *info, const char *key)
 }
 char *NET_AdrToString(netadr_t address) { (void)address; return "192.0.2.1:28960"; }
 void CL_StopRecord_f(void) {}
+void CL_DemoControlReset(void) {}
 void FS_FCloseFile(int file) { (void)file; }
 void SCR_StopCinematic(void) {}
 void MSG_WriteReliableCommandToBuffer(const char *command, char *buffer, int size) { (void)command; (void)buffer; (void)size; }
@@ -89,9 +91,16 @@ int MacDisplay_WindowState(void) { return 3; } /* Visible, focused test window. 
 int CL_ClearStaticDownload(void) { return 0; }
 #endif
 void SND_DisconnectListener(void) {}
+void MacAudio_LogStats(const char *reason, void (*print)(const char *, ...)) { (void)reason; (void)print; }
+int MacDisplay_WindowState(void) { return -1; }
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+static int cl_releaseConnectionIwd;
+int FS_ConnectionIwdMounted(void) { return 0; }
+#endif
 int CL_AllLocalClientsDisconnected(void) { return 1; }
 void Con_Close(void) {}
 #ifndef MATCH_REAL_DVARS
+void Com_Printf(const char *format, ...) { (void)format; }
 void Dvar_SetBool(const dvar_t *var, int value) { (void)var; (void)value; }
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 void Dvar_SetString(const dvar_t *var, const char *value) { (void)var; (void)value; }

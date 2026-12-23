@@ -12,6 +12,7 @@
 #endif
 #endif
 #include "common_types.h"
+#include "cl_demo_control.h"
 #include "imports.h"
 #include "www_download.h"
 #include "cod2_feature_config.h"
@@ -19,6 +20,7 @@
 #include "platform/macos_audio.h"
 #endif
 #include "PC/qcommon/net_hardening.h"
+#include "PC/client_mp/cl_web_question.h"
 #include <stdlib.h>
 
 #if COD2_IS_PATCH_13
@@ -120,7 +122,8 @@ extern int MSG_ReadBitsCompress(byte *from, byte *to, int size);
 extern char *va(const char *format, ...);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern fileHandle_t FS_SV_FOpenFileWrite(const char *filename);
-extern void FS_SV_Rename(const char *from, const char *to);
+extern int FS_SV_Rename(const char *from, const char *to);
+extern int FS_SameFiles(const char *first, const char *second);
 extern void FS_IwdArrived(void);
 extern int FS_DownloadMatchesServer(const char *osPath, const char *remoteName);
 extern LegacyHacks *legacyHacks;
@@ -621,7 +624,10 @@ void CL_ParseDownload(msg_t *msg)
             CL_RefuseDownload(clc, &data_large_local, problem);
             return;
         }
-        FS_SV_Rename(clc->downloadTempName, clc->downloadName);
+        if (!FS_SV_Rename(clc->downloadTempName, clc->downloadName)) {
+            CL_RefuseDownload(clc, &data_large_local, "the file could not be saved in the game folder");
+            return;
+        }
         FS_RecordDownload(clc->downloadName);
         FS_IwdArrived();
     }
@@ -720,22 +726,25 @@ void CL_ParseWWWDownload(msg_t *msg)
 
     /* The server asks the player to fetch the file from a web page outside
        the game. The original opened any address it sent and quit the game.
-       Nothing is opened and the game does not quit: the player gets the
-       address in the error box and can open it themselves. */
+       The connection still ends, but the game keeps running and asks the
+       player first (cl_web_question.c). ";" ends it without an error box. */
     if (cls.downloadFlags & 0x2) {
-        char page[sizeof(cls.downloadName)];
-        int valid = fits && NetHardening_ValidUrl(cls.downloadName);
-        I_strncpyz(page, cls.downloadName, sizeof(page));
-        Com_Printf("The server asks you to get '%s' from a web page%s%s\n", cls.originalDownloadName,
-                   valid ? ": " : " at an address that is not a web address", valid ? page : "");
+        char file[sizeof(cls.originalDownloadName)];
+        webAddress_t page;
+        int valid = fits && CL_CheckWebAddress(cls.downloadName, &page);
+        CL_PlainFileName(file, sizeof(file), cls.originalDownloadName);
+        Com_Printf("The server asks you to get '%s' from a web page%s%s\n", file,
+                   valid ? ": " : " at an address that is not a web address", valid ? page.text : "");
         CL_AddReliableCommand("wwwdl bbl8r");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;
-        if (valid)
-            Com_Error(1, "The server asks you to get '%s' from this web page:\n%s\n", cls.originalDownloadName, page);
-        else
+        if (valid) {
+            CL_WebQuestionAsk(&page, file);
+            Com_Error(1, ";");
+        } else {
             Com_Error(1, "The server asks you to get '%s' from a web page, at an address that is not a web address.\n",
-                      cls.originalDownloadName);
+                      file);
+        }
         return;
     }
 
@@ -863,11 +872,11 @@ void CL_WWWDownload(void)
     /* A web host can hold an older copy of a file than the game server's.
        Installed, it is still not the server's file, and the next join
        downloads it again, without end. It counts as a failed web download,
-       and the game server is asked for the file. Files from CoD2x's own site
-       keep their own checks. */
+       and the game server is asked for the file. */
     const char *versionReason = NULL;
     if (st == DL_STATUS_DONE
 #if defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+        /* zPAM's files from their own site keep their own checks. */
         && !Cod2x_ZpamDirectActive()
 #endif
         && FS_DownloadMatchesServer(cls.downloadTempName, wwwRemoteName) == 0) {
@@ -875,33 +884,55 @@ void CL_WWWDownload(void)
         versionReason = "not the version the server uses";
         st = DL_STATUS_FAILED;
     }
-#endif
 
+    /* A file that is not at its name after the move is still missing: the next
+       join fetches it again, without end. Asking the game server for it would
+       end the same way, so the download stops here with the reason. */
+    int notSaved = 0;
     if (st == DL_STATUS_DONE) {
         char toOSPath[256];
 
-        cls.download = 0;
-#if COD2_RECONCILED
         /* downloadName now holds the URL; Mac 1.3 (0x1625cc) installs the
            file under the local name saved by CL_ParseWWWDownload. */
         FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath);
-#else
-        FS_BuildOSPath(fs_homepath, cls.downloadName, "", toOSPath);
+        if (toOSPath[0])
+            toOSPath[strlen(toOSPath) - 1] = '\0';
+        if (rename(cls.downloadTempName, toOSPath) != 0) {
+            FS_CopyFile(cls.downloadTempName, toOSPath);
+            notSaved = !FS_SameFiles(cls.downloadTempName, toOSPath);
+            remove(cls.downloadTempName);
+        }
+        if (notSaved)
+            st = DL_STATUS_FAILED;
+    }
+#elif COD2_HOSTED
+    const int notSaved = 0;
 #endif
+
+    if (st == DL_STATUS_DONE) {
+        cls.download = 0;
+#if COD2_HOSTED
+        char toOSPath[256];
+        FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath);
         if (toOSPath[0])
             toOSPath[strlen(toOSPath) - 1] = '\0';
 
-#if COD2_HOSTED
         if (!DL_InstallArchive(cls.downloadTempName, toOSPath)) st = DL_STATUS_FAILED;
     }
 
     if (st == DL_STATUS_DONE) {
 #else
+#if !defined(COD2_X64)
+        char toOSPath[256];
+        FS_BuildOSPath(fs_homepath, cls.downloadName, "", toOSPath);
+        if (toOSPath[0])
+            toOSPath[strlen(toOSPath) - 1] = '\0';
+
         if (rename(cls.downloadTempName, toOSPath) != 0) {
             FS_CopyFile(cls.downloadTempName, toOSPath);
             remove(cls.downloadTempName);
         }
-#if defined(COD2_X64)
+#else
         FS_RecordDownload(cls.originalDownloadName);
 #endif
         FS_IwdArrived();
@@ -939,7 +970,7 @@ void CL_WWWDownload(void)
         CL_NextDownload();
     } else {
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
-        if (Cod2x_ZpamDirectActive()) {
+        if (!notSaved && Cod2x_ZpamDirectActive()) {
             /* CoD2x: the download from CoD2x's site failed, so the game server is asked. */
             char localName[64], remoteName[64];
             I_strncpyz(localName, cls.originalDownloadName, sizeof(localName));
@@ -955,12 +986,13 @@ void CL_WWWDownload(void)
 #if defined(COD2_X64)
         /* The same line with the plain cause when it is known: not found, no
            answer, no data for 30 seconds, not a game file, no disk space. */
-        const char *reason = versionReason ? versionReason : DL_FailureReason();
+        const char *reason = notSaved ? "the file could not be saved in the game folder"
+                                      : versionReason ? versionReason : DL_FailureReason();
         char *err = reason[0] ? va("Download failure while getting '%s': %s\n", cls.downloadName, reason)
                               : va("Download failure while getting '%s'\n", cls.downloadName);
-        if (cls.wwwDlDisconnected) {
+        if (cls.wwwDlDisconnected || notSaved) {
             Com_Printf("%s", err);
-            if ((versionReason || !DL_FailureIsLocal()) && CL_RetryWWWFromServer())
+            if (!notSaved && (versionReason || !DL_FailureIsLocal()) && CL_RetryWWWFromServer())
                 return;
             cls.wwwDlDisconnected = 0;
             CL_ClearStaticDownload();
@@ -1388,9 +1420,9 @@ void CL_ParseSnapshot(msg_t *msg)
 #if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
     /* A first intermission snapshot or a fast server restart can end the map
        without sending a new gamestate. The server-count bit is 4. */
-    if ((!cla->snap.valid && newSnap->ps.pm_type == 5) ||
+    if (!cl_demoControl.seeking && ((!cla->snap.valid && newSnap->ps.pm_type == 5) ||
         (cla->snap.valid && cla->snap.ps.pm_type != 5 &&
-         (newSnap->ps.pm_type == 5 || ((newSnap->snapFlags ^ cla->snap.snapFlags) & 4))))
+         (newSnap->ps.pm_type == 5 || ((newSnap->snapFlags ^ cla->snap.snapFlags) & 4)))))
         MacAudio_LogStats("map_end", Com_Printf);
 #endif
     memcpy(&cla->snap, newSnap, sizeof(clSnapshot_t));

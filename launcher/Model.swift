@@ -61,7 +61,6 @@ enum UpdateState: Equatable {
 }
 
 enum ServerFilter: String, CaseIterable, Identifiable { case all = "All", stock = "Original 1.3", codx = "CoD2x 1.4.6.8"; var id: String { rawValue } }
-enum ServerSort: String { case ping, players, name }
 enum LibraryTab: String, CaseIterable, Identifiable { case matches = "Matches", demos = "Demos", screenshots = "Screenshots"; var id: String { rawValue } }
 
 extension GameEngine {
@@ -111,7 +110,7 @@ struct MediaEntry: Identifiable {
     @Published var keyVerified = false
     @Published var dataPath = ""
     @Published var approximate = false
-    @Published var library = LauncherLibrary()
+    @Published var library = LauncherLibrary() { didSet { serverLists = nil } }
     @Published var settings = GameSettings() {
         didSet {
             if settingsReady && settings != oldValue { scheduleSettingsSave() }
@@ -124,6 +123,8 @@ struct MediaEntry: Identifiable {
         }
     }
     let artwork: MapArtworkStore
+    /// Library › Demos: what each recording's file says, and the one whose page is open.
+    let recordings: RecordingsModel
     /// The maps the catalogue's setups show; Discover sets it when the catalogue loads.
     var discoverMaps: [String] = []
     let home: URL
@@ -189,6 +190,8 @@ struct MediaEntry: Identifiable {
     static let shaderTotal = 834
     @Published var step = 0
     @Published var dataError = ""
+    /// What the quick look found when `dataError` is about files that are missing or not whole (Check Again shows).
+    @Published var dataLook: GameFilesLook?
     @Published var attemptedDataPath = ""
     @Published var setupError = ""
     @Published var replacingKey = false
@@ -244,6 +247,7 @@ struct MediaEntry: Identifiable {
     @Published var launchProblem: LaunchProblem?
     /// The recording a failed launch was starting, so the sheet's Try Again plays it again.
     var failedDemo: URL?
+    var failedDemoTime: Int?
     var failedMenuLaunch = false
 
     // MARK: - ship-settings state (settings saving, CoD2x files, updates)
@@ -301,23 +305,26 @@ struct MediaEntry: Identifiable {
     var appliedAppearance: LauncherAppearance?
 
     // MARK: - ship-servers state (list, filters, connection)
-    @Published var servers: [GameServer] = []
+    @Published var servers: [GameServer] = [] { didSet { serverLists = nil } }
+    /// The list in its scope and as shown (ModelServers.swift), worked out once until something it depends on changes.
+    var serverLists: (scoped: [GameServer], visible: [GameServer])?
     @Published var selectedServer: String? {
         didSet { do { try serverConnection.select(address: selectedServer) } catch { serverConnection.clear(); notice = error.localizedDescription } }
     }
     @Published var refreshing = false
-    @Published var search = ""
-    @Published var sort: ServerSort = .ping
-    @Published var sortAscending = true
+    @Published var search = "" { didSet { serverLists = nil } }
+    @Published var sort: ServerSort = .ping { didSet { serverLists = nil } }
+    @Published var sortAscending = true { didSet { serverLists = nil } }
     @Published var serverSearchRequested = false
     /// All · Favorites · Recent, the switch at the left of the Servers toolbar.
     @Published var serverScope: ServerScope = .all {
         didSet {
+            serverLists = nil
             if page == .servers, !onboard, (serverScope == .hosting) != (oldValue == .hosting) { recordUsageNavigation() }
         }
     }
     /// The Filters popover's choices; saved in launcher-servers.json whenever they change.
-    @Published var serverFilters = ServerFilters() { didSet { if serverFilters != oldValue { saveServerPrefs() } } }
+    @Published var serverFilters = ServerFilters() { didSet { serverLists = nil; if serverFilters != oldValue { saveServerPrefs() } } }
     @Published var serverFiltersPresented = false
     /// While refreshing: servers asked, finished (answered or timed out) and answered.
     @Published var refreshAsked = 0
@@ -334,6 +341,9 @@ struct MediaEntry: Identifiable {
     /// The review harness keeps remembered passwords in memory instead of the Keychain.
     var previewPasswords: [String: String] = [:]
     var browserTask: Task<Void, Never>?
+    /// The refresh under way, for the last save when the launcher quits in the middle of it.
+    var refreshRun: ServerRefresh?
+    private var listArtworkWaits = false
     /// Servers asked for their version before Original 1.3 joins them: answered (or not), and in flight.
     var checkedAddresses: Set<String> = []
     var lookingUp: Set<String> = []
@@ -356,6 +366,11 @@ struct MediaEntry: Identifiable {
     var libraryOffsets: [LibraryTab: CGFloat] = [:]
     /// Game data that was found once and has since gone missing (Home's attention chip).
     @Published var dataMissing = false
+    /// Settings › Game Data › Game files: the full check of the player's game files.
+    lazy var gameFiles = GameFilesChecker(home: home)
+    var gameFilesFollow: AnyCancellable?
+    /// Damaged files the last full check found (Home's attention chip).
+    @Published var damagedGameFiles = 0
     /// Quit Game was clicked and the game hasn't closed yet.
     @Published var quittingGame = false
 
@@ -394,6 +409,8 @@ struct MediaEntry: Identifiable {
         self.snapshot = snapshot
         home = URL(fileURLWithPath: snapshot ? "/Preview/CoD2 Unbound" : LauncherHome())
         artwork = MapArtworkStore(home: home)
+        recordings = RecordingsModel(tool: RecordingProgram.tool(in: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app")),
+                                     cacheURL: snapshot ? nil : home.appendingPathComponent("recording-headers.json"))
         preferences = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".cod2/preferences")
         let gameApp = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app")
         installedEngines = snapshot ? Set(GameEngine.allCases) : GameEngine.installed(in: gameApp)
@@ -403,7 +420,7 @@ struct MediaEntry: Identifiable {
         if snapshot { configStudio = nil }
         else {
             do {
-                configStudio = try ConfigStudioSession(home: home, dialect: .cod2x, discoverGames: {
+                configStudio = try ConfigStudioSession(home: home, dialect: .cod2x, hardware: .current(), discoverGames: {
                     Set(NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter {
                         !$0.isTerminated && $0.executableURL.map { expected.contains($0.resolvingSymlinksInPath()) } == true
                     }.map(\.processIdentifier))
@@ -416,6 +433,7 @@ struct MediaEntry: Identifiable {
                                                                                   cacheURL: home.appendingPathComponent("directory/index.json")))
         hosting = HostingModel(folder: home.appendingPathComponent("hosting"),
                                gameBundle: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app"))
+        recordings.headersChanged = { [weak self] in self?.loadLibraryArtwork() }
         discover.landsOnHome = !snapshot
         discover.notify = { [weak self] in self?.notice = $0 }
         discover.recordUsage = { [weak self] in self?.recordUsage($0) }
@@ -445,6 +463,7 @@ struct MediaEntry: Identifiable {
                 // Combine sends before the session's new values have been assigned.
                 Task { @MainActor [weak self] in
                     guard let self, !self.snapshot else { return }
+                    if !self.needsLoadoutChoice, self.notice == ConfigProfileError.chooseLoadout.errorDescription { self.notice = "" }
                     if !self.gameRunning { self.readPlayerName() }
                     self.refreshDisplay()
                 }
@@ -479,7 +498,7 @@ struct MediaEntry: Identifiable {
         settingsReady = true
         if settings != savedSettings { scheduleSettingsSave() }
         settingsTerminationObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.flushSettings(); self?.steamShutdown() }
+            MainActor.assumeIsolated { self?.flushSettings(); self?.saveRefreshOnQuit(); self?.steamShutdown() }
         }
         displaySubscription = studio.objectWillChange.sink { [weak self] _ in
             Task { @MainActor [weak self] in self?.refreshDisplay() }
@@ -524,7 +543,7 @@ struct MediaEntry: Identifiable {
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
     }
-    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.1" }
+    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.2" }
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CoD2BuildVersion") as? String ?? releaseVersion }
     /// This build's crash report receiver (a Sentry DSN written at build time); without one nothing is ever sent
     /// and Settings doesn't offer it. The review harness shows the switch with a placeholder that is never used.
@@ -574,6 +593,7 @@ struct MediaEntry: Identifiable {
                     shaderBusy = false
                     try saveSetupCompletion()
                     confirmedDataPath = data
+                    gameFiles.refresh(data)
                     onboard = false
                     if fastPlay || pendingLink != nil { play() }
                 } catch { notice = error.localizedDescription; if exitAfterGame { fputs("Launcher setup failed.\n", stderr); NSApp.terminate(nil) } }
@@ -585,6 +605,17 @@ struct MediaEntry: Identifiable {
     /// Maps whose pictures are shown whatever the server list holds: the stock maps (Hosting's map
     /// tiles, Discover's cards) and any map a catalogue setup names. Every request asks for them first.
     var pictureMaps: [String] { HostingCatalog.maps + discoverMaps.filter { !HostingCatalog.maps.contains($0) } }
+    /// The list grew or shrank. While a refresh fills it, one request a second covers all that arrived.
+    func loadListArtwork() {
+        guard refreshing else { loadArtwork(); return }
+        guard !listArtworkWaits else { return }
+        listArtworkWaits = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.listArtworkWaits = false
+            self?.loadArtwork()
+        }
+    }
     func loadArtwork() {
         guard !snapshot, !dataPath.isEmpty else { return }
         var maps = pictureMaps + recentServers.prefix(16).map(\.map) + visibleServers.prefix(48).map(\.map)
@@ -706,6 +737,8 @@ struct MediaEntry: Identifiable {
 
     // MARK: Loadouts and engine
     var usesLoadouts: Bool { (studio.session ?? configStudio)?.migrationCompleted == true }
+    /// Loadouts are there and none is chosen, as after copying their folders in by hand: Home's loadout menu asks.
+    var needsLoadoutChoice: Bool { (studio.session ?? configStudio)?.needsLoadoutChoice == true }
     /// Config Studio reads, checks and edits loadouts in the language of the engine the next game starts with.
     func followEngine() {
         let dialect = chosenEngine.dialect
@@ -758,13 +791,21 @@ struct MediaEntry: Identifiable {
                 guard !Task.isCancelled, activeGamePID == pid else { return }
                 if NSRunningApplication(processIdentifier: pid)?.isFinishedLaunching == true {
                     do {
-                        let event = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL), targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid), returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
-                        event.setParam(NSAppleEventDescriptor(string: link.url), forKeyword: AEKeyword(keyDirectObject))
-                        _ = try event.sendEvent(options: .noReply, timeout: 2)
+                        // In front first: the game may be asking something before it can use the link.
+                        async let taken: Void = GameLink.deliver(link.url, to: pid)
+                        NSRunningApplication(processIdentifier: pid)?.activate(options: .activateAllWindows)
+                        try await taken
+                        // A later link took this one's place while the game was still starting.
+                        guard !Task.isCancelled else { return }
                         recordUsage(.serverJoined(link.usageSource, engine: gameEngine(for: pid)))
                         library.joined(link.address); saveLibrary()
-                        NSRunningApplication(processIdentifier: pid)?.activate(options: .activateAllWindows)
-                    } catch { notice = "Could not deliver the server link to the game. Try again after the menu appears."; recordUsage(.errorShown(.serverLink)) }
+                    } catch {
+                        // A game closed at its first question took no link, and needs no message about it.
+                        try? await Task.sleep(for: .seconds(1))
+                        guard !Task.isCancelled, activeGamePID == pid else { return }
+                        notice = "Could not deliver the server link to the game. Try again after the menu appears."
+                        recordUsage(.errorShown(.serverLink))
+                    }
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(200))
@@ -828,7 +869,8 @@ struct MediaEntry: Identifiable {
         }
         if wasRunning && !isRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
     }
-    func play(demo: URL? = nil, atMenu: Bool = false) {
+    /// demo: a recording to watch, from its beginning or from `time`, in milliseconds.
+    func play(demo: URL? = nil, at time: Int? = nil, atMenu: Bool = false) {
         if atMenu {
             guard !gameRunning else { return }
             pendingLink = nil; fastPlay = false
@@ -836,16 +878,18 @@ struct MediaEntry: Identifiable {
             matchEngine = nil; followEngine()
         }
         if let demo {
-            guard !gameRunning else { mediaError = true; mediaMessage = "Close the game before playing a recording."; return }
+            guard !gameRunning else { mediaError = true; mediaMessage = "Close the game before watching a recording."; return }
             guard mediaFileExists(demo) else { return }
             pendingLink = nil
         }
         guard !snapshot, !gameRunning else { return }
         refreshDisplay()
         flushSettings()
-        if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, atMenu: atMenu) }; return }
+        if let refresh = shaderRefresh { Task { await refresh.value; play(demo: demo, at: time, atMenu: atMenu) }; return }
+        if demo == nil { recordings.watched = nil }
         if attachExistingGame() {
-            if demo != nil { mediaError = true; mediaMessage = "Close the game before playing a recording." }
+            recordings.watched = nil
+            if demo != nil { mediaError = true; mediaMessage = "Close the game before watching a recording." }
             if let link = pendingLink { pendingLink = nil; do { try openLink(link) } catch { notice = error.localizedDescription } }
             return
         }
@@ -891,7 +935,7 @@ struct MediaEntry: Identifiable {
                 connectionExpectedVersion: connectionExpectedVersion, connectionChainBytes: connectionChainBytes)
             let loadout = ConfigDocument.launchLoadout(home: home, profileID: configLaunch?.profileID)
             let plan = try GameLaunchPlan(settings: settings, dataPath: dataPath, homePath: home.path, link: pendingLink,
-                demo: demo?.deletingPathExtension().lastPathComponent, forwarded: forwardedArguments, configStudio: configLaunch, connection: connectionLaunch,
+                demo: demo?.deletingPathExtension().lastPathComponent, demoTime: time, forwarded: forwardedArguments, configStudio: configLaunch, connection: connectionLaunch,
                 loadout: { loadout?.effectiveSetting(named: $0) }, metal: renderer == .metal, engine: gameEngine)
             let process = Process(); process.executableURL = executable; process.arguments = plan.arguments
             process.currentDirectoryURL = home
@@ -939,7 +983,7 @@ struct MediaEntry: Identifiable {
             sessionLog?.finish(); sessionLog = nil
             // ship-shell: the Game Couldn't Start sheet says why and offers the fix (ModelShell.swift).
             do { try configStudio?.cancelLaunch() } catch { notice = error.localizedDescription }
-            launchFailed(error, demo: demo, atMenu: atMenu)
+            launchFailed(error, demo: demo, at: time, atMenu: atMenu)
         }
     }
     /// Gives the game keyboard and mouse focus. Since macOS 14 an app can only take focus when
@@ -1006,6 +1050,7 @@ struct MediaEntry: Identifiable {
         loadMedia()
         if pendingLink != nil { play() }
         else if exitAfterGame { NSApp.terminate(nil) }
+        else { returnToRecording(endedNormally: closed && !outcome.unexpected) }
     }
 
     /// New crash and freeze reports, classified now (before another game can start and send CoD2x's own),
@@ -1066,10 +1111,12 @@ struct MediaEntry: Identifiable {
             let day = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: item.3 > 20 ? 11 : 12, day: item.3)) ?? Date()
             return ServerDownloads.Item(folder: item.0, name: item.1, bytes: Int64(item.2) * 1_000_000, date: day, url: URL(fileURLWithPath: "/tmp/\(item.0)/\(item.1)"))
         }
+        gameFiles.preview(Self.previewGameFiles(damaged: []))
         library.favorites = [servers[0].address, servers[2].address]
         library.recent = [servers[0].address, servers[1].address, servers[5].address]
         library.cachedAt = Date()
         settings.advanced = "com_hunkMegs 256"
+        settings.fullscreen = "spaces" // What a new install starts with.
         savedSettings = settings
         let calendar = Calendar(identifier: .gregorian)
         func date(_ day: Int, _ hour: Int, _ minute: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute)) ?? Date() }

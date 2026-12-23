@@ -11,6 +11,7 @@
 #endif
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 #include "win32/win_graphics_probe.h"
+#include "platform/macos_display_modes.h"
 #endif
 
 extern int alwaysfails;
@@ -1098,29 +1099,46 @@ static const dvar_t *R_SaveAdapterEnum(const char *name, char *value, size_t siz
     extern const dvar_t *Dvar_FindVar(const char *name);
     const dvar_t *dvar = Dvar_FindVar(name);
 
+    snprintf(value, size, "%s", ri.Dvar_GetVariantString(name));
     /* A renderer restart restores the latched name as a string. Only an
      * in-place adapter fallback has an enum whose backing table is reused. */
     if (!dvar || dvar->type != 6 /* enum */)
         return NULL;
-    snprintf(value, size, "%s", ri.Dvar_EnumToString((dvar_t *)dvar));
     return dvar;
 }
 
 static const dvar_t *R_RegisterAdapterEnum(const char *name, const dvar_t *previous,
                                           const char **names, int defaultIndex, const char *requested)
 {
-    if (!previous)
-        return ri.Dvar_RegisterEnum(name, names, defaultIndex, 0x2021);
+    int isMode = !strcmp(name, "r_mode");
+    int selected = defaultIndex;
+
+    if (!previous) {
+        const dvar_t *dvar = ri.Dvar_RegisterEnum(name, names, defaultIndex, 0x2021);
+        /* A saved or launch size the adapter lacks has just become the default,
+         * the smallest one. Take the nearest that fits inside it instead. */
+        if (!isMode || dvar->current.integer != defaultIndex)
+            return dvar;
+        selected = MacPlatform_ChooseMode(names, requested);
+        if (selected != defaultIndex) {
+            ri.Printf(0, "Display no longer offers r_mode %s; using %s\n", requested, names[selected]);
+            ri.Dvar_SetInt(dvar, selected);
+        }
+        return dvar;
+    }
 
     DvarValue resetValue = {0};
     resetValue.integer = defaultIndex;
     ri.Dvar_ChangeResetValue(previous, resetValue);
     ri.Dvar_UpdateEnumDomain(previous, names);
-    int selected = defaultIndex;
-    for (int i = 0; names[i]; ++i) {
-        if (!strcmp(names[i], requested)) {
-            selected = i;
-            break;
+    if (isMode) {
+        selected = MacPlatform_ChooseMode(names, requested);
+    } else {
+        for (int i = 0; names[i]; ++i) {
+            if (!strcmp(names[i], requested)) {
+                selected = i;
+                break;
+            }
         }
     }
     ri.Dvar_SetInt(previous, selected);

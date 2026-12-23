@@ -1,11 +1,13 @@
 import Foundation
 import Darwin
+import IOKit
 
 enum ConfigProfileError: Error, LocalizedError, Equatable, Sendable {
     case invalidHome, invalidIdentifier, unsafePath, alreadyExists, missingProfile
-    case conflict, gameRunning, invalidMetadata, invalidHistory, invalidMigration, cannotLock, cannotPublish, inUse, cannotTrash
+    case conflict, gameRunning, invalidMetadata, invalidHistory, invalidMigration, cannotLock, cannotPublish, inUse, cannotTrash, chooseLoadout
     var errorDescription: String? {
         switch self {
+        case .chooseLoadout: return "None of your loadouts is chosen for your next game. Choose one on Home."
         case .inUse: return "This loadout is the one your next game uses. Choose another loadout for your next game first."
         case .cannotTrash: return "The loadout couldn’t be moved to the Trash. Nothing was removed."
         case .invalidHome: return "Choose a writable game home folder."
@@ -84,6 +86,70 @@ struct ConfigTransactionRecovery: Sendable {
     let journal: Data
 }
 
+/// What the game records about this computer in every loadout it saves. The original game compares them
+/// at each start and asks "Set Optimal Settings?" when they differ, so a loadout made here without them
+/// reads as one from another computer.
+struct ConfigHardware: Equatable, Sendable {
+    static let settings = ["sys_cpuGHz", "sys_sysMB", "sys_gpu"]
+    let processorGHz: Float
+    let memoryMB: Int
+    let graphics: String
+
+    /// The three values as the game's config writer spells them (`%g`, `%i` and the card's name).
+    var values: [(name: String, value: Data)] {
+        [("sys_cpuGHz", Data(String(format: "%g", Double(processorGHz)).utf8)),
+         ("sys_sysMB", Data(String(memoryMB).utf8)), ("sys_gpu", Data(graphics.utf8))]
+    }
+
+    /// Adds the values to a loadout that has none of them. One the game has already written, here or on
+    /// another computer, stays as it is, so a real change of hardware still raises the game's question.
+    func recorded(in document: ConfigDocument) -> ConfigDocument {
+        guard Self.settings.allSatisfy({ document.effectiveSetting(named: $0) == nil }) else { return document }
+        var result = document
+        do { for (name, value) in values { try result.setSetting(named: name, value: value) } } catch { return document }
+        // The game reads 65,535 bytes of a config; the player's own lines come first.
+        return result.serialized().count <= 65535 ? result : document
+    }
+
+    /// This Mac's values, read the way the game reads them (macos_system.c, MacFeatures.c and
+    /// mac_configure.c; config_profiles.sh compares the two). Nil when the graphics card has no name to
+    /// record: the game then asks as it always did.
+    static func current() -> ConfigHardware? {
+        var bytes: UInt64 = 0, size = MemoryLayout<UInt64>.size
+        guard sysctlbyname("hw.memsize", &bytes, &size, nil, 0) == 0, let card = graphicsName() else { return nil }
+        let hertz = processorHertz()
+        return ConfigHardware(processorGHz: hertz > 0 ? Float(Double(hertz) / 1e9) : 0.8,
+                              memoryMB: Int(min(bytes >> 20, 0x8000000)), graphics: card)
+    }
+    private static func processorHertz() -> UInt64 {
+        var hertz: UInt64 = 0, size = MemoryLayout<UInt64>.size
+        if sysctlbyname("hw.cpufrequency_max", &hertz, &size, nil, 0) == 0, hertz > 0 { return hertz }
+        hertz = 0
+        // Apple silicon lists each cluster's speeds as pairs of kHz and voltage.
+        for path in ["IODeviceTree:/arm-io/pmgr-child", "IODeviceTree:/arm-io/pmgr"] {
+            let entry = IORegistryEntryFromPath(kIOMainPortDefault, path)
+            guard entry != 0 else { continue }
+            defer { IOObjectRelease(entry) }
+            for key in ["voltage-states1-sram", "voltage-states5-sram"] {
+                guard let states = IORegistryEntryCreateCFProperty(entry, key as CFString, nil, 0)?.takeRetainedValue() as? Data else { continue }
+                for start in stride(from: 0, through: states.count - 8, by: 8) {
+                    let kilohertz = states.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: start, as: UInt32.self) }
+                    hertz = max(hertz, UInt64(kilohertz) * 1000)
+                }
+            }
+            break
+        }
+        return hertz
+    }
+    private static func graphicsName() -> String? {
+        let accelerator = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOAccelerator"))
+        guard accelerator != 0 else { return nil }
+        defer { IOObjectRelease(accelerator) }
+        let model = IORegistryEntryCreateCFProperty(accelerator, "model" as CFString, nil, 0)?.takeRetainedValue() as? String
+        return model.flatMap { $0.isEmpty || $0.utf8.count > 511 ? nil : $0 }
+    }
+}
+
 /// Synchronous disk operations serialize through flock across store instances.
 /// F3 must also serialize launch/attached-process transitions with these calls;
 /// gameIsRunning is rechecked inside the lock and before every config write.
@@ -92,15 +158,18 @@ final class ConfigProfileStore: Sendable {
     let dialect: ConfigDialect
     private let gameIsRunning: @Sendable () -> Bool
     private let writeFile: @Sendable (Data, URL) throws -> Void
+    /// This computer's values for a loadout made here; nil leaves new loadouts without them.
+    private let hardware: ConfigHardware?
     private var playersURL: URL { homeURL.appendingPathComponent("main/players", isDirectory: true) }
 
-    init(homeURL: URL, dialect: ConfigDialect, gameIsRunning: @escaping @Sendable () -> Bool = { false },
+    init(homeURL: URL, dialect: ConfigDialect, hardware: ConfigHardware? = nil, gameIsRunning: @escaping @Sendable () -> Bool = { false },
          writeFile: @escaping @Sendable (Data, URL) throws -> Void = { try PrivateFile.write($0, to: $1) }) throws {
         guard homeURL.isFileURL, homeURL.path.hasPrefix("/"), homeURL.path != "/" else { throw ConfigProfileError.invalidHome }
         let normalizedHome = Self.ownedURL(homeURL)
         guard normalizedHome.path != "/" else { throw ConfigProfileError.invalidHome }
         self.homeURL = normalizedHome
         self.dialect = dialect
+        self.hardware = hardware
         self.gameIsRunning = gameIsRunning
         self.writeFile = writeFile
         try Self.checkPath(self.homeURL, under: self.homeURL)
@@ -158,6 +227,7 @@ final class ConfigProfileStore: Sendable {
         try Self.checkPath(url, under: homeURL)
         return url
     }
+    private func withHardware(_ document: ConfigDocument) -> ConfigDocument { hardware?.recorded(in: document) ?? document }
     private func guardWritable(_ runningGame: Bool) throws {
         if runningGame || gameIsRunning() { throw ConfigProfileError.gameRunning }
     }
@@ -291,7 +361,7 @@ final class ConfigProfileStore: Sendable {
         return try withLock {
             try guardWritable(runningGame)
             var meta = metadata ?? ConfigStudioMetadata(displayName: displayName); meta.displayName = displayName
-            try createLocked(id: id, document: document, metadata: meta, source: source, summary: summary, before: nil)
+            try createLocked(id: id, document: withHardware(document), metadata: meta, source: source, summary: summary, before: nil)
             return try readLocked(id: id)
         }
     }
@@ -367,7 +437,7 @@ final class ConfigProfileStore: Sendable {
             let original = try readLocked(id: id)
             guard original.version == expected else { throw ConfigProfileError.conflict }
             var meta = original.metadata; meta.displayName = displayName; meta.origin = ConfigOrigin(kind: .copied, source: id)
-            try createLocked(id: newID, document: original.document, metadata: meta, source: .you, summary: "Copied loadout", before: nil, chain: original.version.chain)
+            try createLocked(id: newID, document: withHardware(original.document), metadata: meta, source: .you, summary: "Copied loadout", before: nil, chain: original.version.chain)
             return try readLocked(id: newID)
         }
     }
@@ -720,6 +790,7 @@ final class ConfigProfileStore: Sendable {
                 // Snapshot first: even a parser rejection leaves the original.
                 var document = ConfigDocument(data: original, dialect: dialect)
                 for value in input.personalValues.settings { try document.setSetting(named: value.name, value: value.value) }
+                document = withHardware(document)
                 let names = try identifiers()
                 var targetID = "Main", suffix = 2
                 while names.contains(where: { $0.caseInsensitiveCompare(targetID) == .orderedSame }) {
@@ -750,6 +821,40 @@ final class ConfigProfileStore: Sendable {
             record.completed = true
             try write(encode(record), to: recordURL)
             return ConfigMigrationResult(profileID: record.targetID, alreadyCompleted: false)
+        }
+    }
+
+    /// Loadouts that are there while none is chosen for the next game, as after their folders were copied
+    /// in by hand. The only one is taken as it is; of several, `id` is the player's choice. This writes the
+    /// selection and, before the first migration, its receipt; never a loadout. Nil when one is chosen
+    /// already, when there are none, or when an interrupted migration has to be resumed first.
+    @discardableResult
+    func adoptExisting(id: String? = nil, runningGame: Bool = false) throws -> ConfigMigrationResult? {
+        try guardWritable(runningGame)
+        return try withLock {
+            try guardWritable(runningGame)
+            let recordURL = migrationURL.appendingPathComponent("migration.json")
+            let saved = try optionalData(recordURL).map { try JSONDecoder().decode(MigrationRecord.self, from: $0) }
+            guard saved?.completed != false else { return nil }
+            let active = try selection()
+            guard active.profileID == nil else { return nil }
+            let there = try identifiers().filter { try optionalData(profileURL($0).appendingPathComponent("config_mp.cfg")) != nil }
+            guard !there.isEmpty else { return nil }
+            guard let chosen = id ?? (there.count == 1 ? there[0] : nil) else { throw ConfigProfileError.chooseLoadout }
+            let read = try readLocked(id: chosen)
+            var original = read.data
+            if saved == nil {
+                let backup = migrationURL.appendingPathComponent("original.cfg")
+                if let existing = try optionalData(backup) { original = existing } else { try write(original, to: backup) }
+            }
+            try guardWritable(runningGame)
+            try write(Data(chosen.utf8), to: playersURL.appendingPathComponent("active.txt"))
+            if saved == nil {
+                let target = try ConfigProfileVersion(config: read.data, metadata: read.version.metadata ?? encode(read.metadata))
+                try write(encode(MigrationRecord(schemaVersion: 1, source: .profile(chosen), original: original, targetID: chosen,
+                                                 expectedActive: active.originalBytes, target: target, completed: true)), to: recordURL)
+            }
+            return ConfigMigrationResult(profileID: chosen, alreadyCompleted: saved != nil)
         }
     }
 }

@@ -160,8 +160,9 @@ static void Com_CopyFinalStringEdFile(const char *stringEdFileName, const char *
         length = ftell(in);
         FS_FileSeek(in, 0, 0);
 
-        buffer = malloc(length);
-        if (FS_FileRead(buffer, 1, length, in) != length) {
+        /* The position is -1 when it cannot be told, for a pipe say. */
+        buffer = length >= 0 ? malloc(length) : NULL;
+        if (length < 0 || (length && !buffer) || FS_FileRead(buffer, 1, length, in) != length) {
             Com_Error(0, "\x15Short read in COM_WriteFinalStringEdFile()\n");
         }
         FS_FileClose(in);

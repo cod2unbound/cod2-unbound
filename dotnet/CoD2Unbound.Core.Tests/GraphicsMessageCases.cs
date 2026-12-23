@@ -112,14 +112,14 @@ internal static partial class Program
                 mode: WindowsRenderMode.DirectX7)!;
             Equal(GraphicsMessageKind.BothModesFailed, both.Kind);
             Equal("The game couldn’t start its graphics in either mode", both.Title);
-            Equal("Updating the graphics driver from NVIDIA usually fixes this. If it doesn’t, copy the details into a problem report.", both.Text);
+            Equal("Updating the graphics driver from NVIDIA usually fixes this. If it doesn’t, save a problem report for whoever is helping you.", both.Text);
             Equal(2, both.Buttons.Length);
-            Equal(new GraphicsMessageButton("Report a Problem…", GraphicsMessageAction.ReportProblem), both.Buttons[0]);
+            Equal(new GraphicsMessageButton("Save Problem Report…", GraphicsMessageAction.SaveProblemReport), both.Buttons[0]);
             Equal(new GraphicsMessageButton("Get Drivers from NVIDIA", GraphicsMessageAction.OpenAddress, "https://www.nvidia.com/en-us/drivers/"), both.Buttons[1]);
             Equal(false, both.Buttons.Any(button => button.Action == GraphicsMessageAction.TryOtherMode));
             var other = Message(Text("first-present", "none", Basic, requested: "dx7", active: "dx7"), retry: true,
                 mode: WindowsRenderMode.DirectX7)!;
-            Equal("Installing the latest updates from Windows Update usually adds the right driver. If it doesn’t, copy the details into a problem report.", other.Text);
+            Equal("Installing the latest updates from Windows Update usually adds the right driver. If it doesn’t, save a problem report for whoever is helping you.", other.Text);
             Equal("Open Windows Update", other.Buttons[1].Title);
             // The game already fell back to the other mode by itself: that counts as both modes failing.
             Equal(GraphicsMessageKind.BothModesFailed, Message(Text("device-created", "none", Amd, active: "dx7"))!.Kind);

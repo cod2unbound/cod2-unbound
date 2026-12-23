@@ -216,7 +216,7 @@ void Dvar_AddCommands(void);
 
 fileHandle_t FS_SV_FOpenFileWrite(const char *filename);
 int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp);
-void FS_SV_Rename(const char *from, const char *to);
+int FS_SV_Rename(const char *from, const char *to);
 char *FS_ShiftStr(const char *string, int shift);
 void FS_Dir_f(void);
 void FS_NewDir_f(void);

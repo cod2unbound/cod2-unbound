@@ -1,7 +1,9 @@
 #include "common_types.h"
 #include "imports.h"
+#include "PC/client_mp/cl_demo_control.h"
 #include "www_download.h"
 #include "cod2_feature_config.h"
+#include "PC/client_mp/cl_web_question.h"
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -81,7 +83,8 @@ void MSG_ReadData(msg_t *msg, void *out, int count) { (void)msg; memset(out, 0x4
 int FS_SV_FOpenFileWrite(const char *path) { CHECK(strstr(path, ".tmp") != NULL); return openFailure ? 0 : 9; }
 int FS_Write(const void *data, int length, int file) { (void)data; CHECK(file == 9); return length; }
 void FS_FCloseFile(int file) { CHECK(file == 9); }
-void FS_SV_Rename(const char *from, const char *to) { CHECK(strstr(from, ".tmp") != NULL); snprintf(renamed, sizeof(renamed), "%s", to); }
+int FS_SV_Rename(const char *from, const char *to) { CHECK(strstr(from, ".tmp") != NULL); snprintf(renamed, sizeof(renamed), "%s", to); return 1; }
+int FS_SameFiles(const char *first, const char *second) { (void)first; (void)second; abort(); }
 qboolean NetHardening_ValidDownloadName(const char *name, qboolean allow)
 { (void)name; (void)allow; return !invalidName; }
 qboolean NetHardening_ValidUrl(const char *url) { return !strncmp(url, "https://", 8); }
@@ -103,6 +106,9 @@ dlStatus_t DL_GetStatus(void) { return downloadStatus; }
 int DL_DLIsMotd(void) { return 0; }
 #endif
 void Sys_OpenURL(const char *url, int active) { (void)url; (void)active; abort(); }
+int CL_CheckWebAddress(const char *text, webAddress_t *address) { (void)text; (void)address; abort(); }
+void CL_PlainFileName(char *out, int size, const char *name) { (void)out; (void)size; (void)name; abort(); }
+void CL_WebQuestionAsk(const webAddress_t *address, const char *file) { (void)address; (void)file; abort(); }
 void Cbuf_ExecuteText(int when, const char *text) { CHECK(when == 2 && !strcmp(text, "reconnect\n")); ++reconnects; }
 int FS_ReadFile(const char *path, void **buf) { (void)path; (void)buf; return -1; }
 void FS_FreeFile(void *buf) { (void)buf; }
@@ -124,6 +130,9 @@ void CL_InitCGame(void) { CHECK(demoInitExpected); ++cgameInitializations; }
 const char *FS_ReferencedIwdPureChecksums(void) { CHECK(demoInitExpected); return ""; }
 void Cod2x_Disconnect(void) { }
 void Cod2x_DemoClientDisconnect(void) { }
+/* The bar and the jumps have tests of their own. */
+void CL_DemoBarReset(void) { }
+void CL_DemoSeekReset(void) { }
 void MatchSummary_Finish(const char *reason) { (void)reason; }
 void CL_StopRecord_f(void) { clc->demorecording = 0; }
 void SCR_StopCinematic(void) { }
@@ -131,6 +140,34 @@ void CL_ClearState(void) { }
 void CL_ClearMutedList(void) { }
 void SND_DisconnectListener(void) { }
 Bool CL_AllLocalClientsDisconnected(void) { return 1; }
+/* File state of the selected functions. */
+static qboolean recursive;
+static char wwwRemoteName[64];
+static struct {
+    char server[sizeof(cls.servername)];
+    char file[sizeof(cls.originalDownloadName)];
+    int started;
+    int pending;
+} wwwRetry;
+int FS_DownloadMatchesServer(const char *path, const char *name) { (void)path; (void)name; return 1; }
+int FS_ConnectionIwdMounted(void) { return 0; }
+int FS_SV_FOpenDownloadWrite(const char *path) { return FS_SV_FOpenFileWrite(path); }
+const char *FS_SV_DownloadProblem(const char *path, int size) { (void)path; (void)size; return NULL; }
+void FS_SV_RemoveDownload(const char *path) { (void)path; }
+void FS_RecordDownload(const char *path) { (void)path; }
+void FS_IwdArrived(void) { }
+const char *DL_FailureReason(void) { return ""; }
+int DL_FailureIsLocal(void) { return 0; }
+#if COD2_CODX
+const char *Cod2x_ZpamDirectRemote(void) { return ""; }
+int Cod2x_ZpamDirectActive(void) { return 0; }
+void Cod2x_ZpamDirectEnd(int cancelled) { (void)cancelled; }
+int CL_Cod2xDirectDownload(const char *local, const char *remote) { (void)local; (void)remote; return 0; }
+#endif
+void MacAudio_LogStats(const char *reason, void (*print)(const char *, ...)) { (void)reason; (void)print; }
+#if COD2_CODX
+static int cl_releaseConnectionIwd;
+#endif
 #include "scheduling_source.h"
 
 static void reset(connstate_t state)
@@ -298,17 +335,8 @@ static void detached_download_chain(void)
         downloadStatus = DL_STATUS_DONE; CL_WWWDownload();
         CHECK(!strcmp(renamed, "/private/main/map.iwd") && reconnects == 1 && !wwwDone);
         CHECK(clc->state == CA_DISCONNECTED);
-        if (remaining) {
-            CHECK(!strcmp(cls.downloadTempName, "main/second.iwd.tmp") && cls.downloadRestart);
-            CHECK(!strcmp(clc->reliableCommands[clc->reliableSequence & 127], "download main/second.iwd"));
-            CHECK(!restarted && canceled == cancelBefore);
-            if (strcmp(cls.downloadTempName, "main/second.iwd.tmp"))
-                continue;
-            longIndex = 0; CL_ParseWWWDownload(&msg);
-            CHECK(starts == 2 && cls.wwwDlInProgress);
-            downloadStatus = DL_STATUS_DONE; CL_WWWDownload();
-            CHECK(!strcmp(renamed, "/private/main/second.iwd") && reconnects == 2);
-        }
+        /* The reconnect brings a new list, so a second file is not started here. */
+        CHECK(starts == 1 && !cls.downloadList[0]);
         CHECK(restarted == 1 && canceled == cancelBefore + 1);
         CHECK(!cls.downloadRestart && !cls.downloadName[0] && !cls.downloadTempName[0]);
         CHECK(!clc->downloadName[0] && !clc->downloadTempName[0]);

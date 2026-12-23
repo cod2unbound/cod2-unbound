@@ -18,6 +18,7 @@ internal sealed partial class WindowsLauncherSession
     private readonly WindowsGameSessionHost gameHost;
     internal GameLifecycle Game { get; }
     internal string? MigrationProblem => gameHost.MigrationProblem;
+    internal bool NeedsLoadoutChoice => gameHost.NeedsLoadoutChoice;
     internal WindowsReports Reports { get; }
     internal ConfigShareSession Share { get; }
     private sealed record LaunchedGame(DateTimeOffset Started, GameEdition Edition, GameProcessIdentity Process,
@@ -30,7 +31,7 @@ internal sealed partial class WindowsLauncherSession
     internal GraphicsRecoveryResult GraphicsRecovery => graphics.Last;
     /// <summary>What Home says about the last game's graphics start, until it is closed, acted on, or the next game starts.</summary>
     internal GraphicsStartNotice? GraphicsNotice { get; private set; }
-    private (LaunchLink? Link, string? Demo, ServerLaunchLoadout? Loadout) graphicsRetryRequest;
+    private (LaunchLink? Link, string? Demo, long? DemoTime, ServerLaunchLoadout? Loadout) graphicsRetryRequest;
     private const string UsageUpdateReceipt = "usage-update.txt";
     private (UpdatePhase Phase, string? Version, UpdateFailureStage? Failed, UpdateIssue Issue)? observedUpdate;
     internal ServerQueryClient ServerQuery { get; }
@@ -48,7 +49,13 @@ internal sealed partial class WindowsLauncherSession
     internal WindowsHosting Hosting { get; }
     private const string RendererFile = "windows-renderer.txt";
     internal string HomePath => gameFolder.Root;
+    /// <summary>What each recording says about itself, for Library › Demos, and the program that reads them.</summary>
+    internal RecordingHeaders RecordingRows { get; }
+    internal IRecordingReader RecordingReader { get; } = RecordingFixture.Reader ?? new WindowsRecordingReader(WindowsRecordingReader.InstalledTool);
     internal event Action? ClientStarted;
+    /// <summary>Settings › Game Data › Game files. Its news comes back through the main window's queue.</summary>
+    internal GameFilesChecker GameFiles { get; }
+    internal Action<Action> PostToWindow { get; set; } = run => run();
 
     private static string? FixtureHome()
     {
@@ -86,12 +93,15 @@ internal sealed partial class WindowsLauncherSession
         gameFolder = new WindowsSettingsFolder(ResolveHome(), allowNestedWrites: true);
         var settingsFolder = new WindowsSettingsFolder(Path.Join(HomePath, "launcher"));
         folder = settingsFolder;
+        RecordingRows = new(RecordingReader, folder,
+            name => WindowsFiles.Under(HomePath, Path.Join(MediaLibrary.Folder(MediaKind.Demo), name)));
         Reports = new(HomePath, settingsFolder, Version);
         var shares = new ConfigShareRecords(new WindowsConfigShareStorage(settingsFolder));
         Share = new(new(new(new HttpConfigShareTransport(), WindowsConfigShareStorage.ServiceAddress()), shares), shares, Record);
         string installRoot = Path.GetFullPath(Path.Join(AppContext.BaseDirectory, ".."));
         inventory = new WindowsEngineInventory(installRoot, files);
         discovery = new WindowsGameDiscovery(inventory);
+        GameFiles = new(files, folder, TimeProvider.System, run => PostToWindow(run));
         var processes = new WindowsProcessSupervisor(inventory, Path.Join(folder.Root, "logs"));
         gameHost = new(inventory, files, HomePath, () => Settings.Working, SaveIntroAsync);
         Game = new GameLifecycle(processes, gameHost, files, TimeProvider.System, WindowsGameDiscovery.SteamDownloadUnfinished);
@@ -180,9 +190,7 @@ internal sealed partial class WindowsLauncherSession
         }
     }
 
-    internal GameServer ServerForAddress(string address) =>
-        Library.Cache.FirstOrDefault(server => server.Address == address) ??
-        new GameServer(address, ImmutableDictionary<string, string>.Empty, -1, []);
+    internal GameServer ServerForAddress(string address) => ServerBrowser.SavedServer(Library, address);
 
     internal MapPixels? ReadMapArtwork(string map) =>
         MapArtwork.Find(map, MapArtwork.ArchiveOrder.Select<string, Func<Stream>>(name =>
@@ -210,7 +218,12 @@ internal sealed partial class WindowsLauncherSession
 
     internal Task<SetupSession> ChangeGameDataAsync() => CreateSetupAsync(Setup.DataPath, Setup.HasStoredKey, SetupStep.Data);
 
-    internal void SetGameData(string path) => Setup.AdoptSavedData(path);
+    internal void SetGameData(string path)
+    {
+        Setup.AdoptSavedData(path);
+        GameFiles.Accept(Setup.DataPath);
+    }
+
     internal async ValueTask<string?> KeyEndingAsync() =>
         SetupSession.KeyTail(await credentials.ReadAsync(SetupSession.KeySecret, default));
 
@@ -295,7 +308,8 @@ internal sealed partial class WindowsLauncherSession
         await using var profile = await WindowsGameSessionHost.OpenLeaseAsync(HomePath, "main/players/.studio.lock", default);
         if (Game.State.Running || !inventory.FindRunning(EngineRole.Client, default).IsEmpty)
             throw new ConfigProfileException(ConfigProfileFailure.GameRunning);
-        await ConfigProfileStore.SelectForNextLaunchAsync(gameFolder, id);
+        if (!gameHost.ChooseFirstLoadout(id, profile))
+            await ConfigProfileStore.SelectForNextLaunchAsync(gameFolder, id);
     }
 
     internal async Task<(string Name, string? Loadout, string Key)> ReadPlayerAsync()
@@ -312,8 +326,8 @@ internal sealed partial class WindowsLauncherSession
         inventory.Installed.Any(binary => binary is { Role: EngineRole.Client } && binary.Edition == edition);
 
     internal Task<GameStartState> LaunchAsync(LaunchLink? link = null, GameEdition? edition = null, string? demo = null,
-        ServerLaunchLoadout? serverLoadout = null) =>
-        LaunchCoreAsync(link, edition, demo, serverLoadout, retryMode: null);
+        long? demoTime = null, ServerLaunchLoadout? serverLoadout = null) =>
+        LaunchCoreAsync(link, edition, demo, demoTime, serverLoadout, retryMode: null);
 
     internal async Task<GameStartState?> RetryGraphicsAsync(LaunchLink? link = null, string? demo = null,
         ServerLaunchLoadout? serverLoadout = null)
@@ -325,12 +339,13 @@ internal sealed partial class WindowsLauncherSession
             ApplyGraphicsFixture(trial);
             return GameStartState.Started;
         }
+        long? demoTime = null;
         // Home's Try button repeats what the failed start was for: the menu, the same server, or the same demo.
         if (link is null && demo is null && serverLoadout is null)
-            (link, demo, serverLoadout) = graphicsRetryRequest;
+            (link, demo, demoTime, serverLoadout) = graphicsRetryRequest;
         GraphicsNotice = null;
         GraphicsFixture.BeforeTrial();
-        return await LaunchCoreAsync(link, graphicsEdition, demo, serverLoadout, mode);
+        return await LaunchCoreAsync(link, graphicsEdition, demo, demoTime, serverLoadout, mode);
     }
 
     /// <summary>Home's close button, or one of the message's own actions: the message is not shown again.</summary>
@@ -341,7 +356,7 @@ internal sealed partial class WindowsLauncherSession
     }
 
     private async Task<GameStartState> LaunchCoreAsync(LaunchLink? link, GameEdition? edition, string? demo,
-        ServerLaunchLoadout? serverLoadout, WindowsRenderMode? retryMode)
+        long? demoTime, ServerLaunchLoadout? serverLoadout, WindowsRenderMode? retryMode)
     {
         if (SetupUpdating)
             throw new IOException("Wait for the launcher update to finish before opening the game.");
@@ -349,7 +364,7 @@ internal sealed partial class WindowsLauncherSession
         var launchSettings = retryMode is { } retry ? settings with { WindowsRenderer = retry } : settings;
         var mode = launchSettings.WindowsRenderer ?? WindowsRenderMode.Direct3D9;
         var request = new ClientLaunchRequest(edition ?? settings.Engine, launchSettings, Setup.DataPath, HomePath)
-            { Link = link, Demo = demo, ServerLoadout = serverLoadout };
+            { Link = link, Demo = demo, DemoTime = demoTime, ServerLoadout = serverLoadout };
         var usage = Reports.Usage;
         var installAtLaunch = usage.InstallNumber;
         GameStartState start;
@@ -368,7 +383,7 @@ internal sealed partial class WindowsLauncherSession
             {
                 graphics.Clear();
                 GraphicsNotice = null;
-                graphicsRetryRequest = (link, demo, serverLoadout);
+                graphicsRetryRequest = (link, demo, demoTime, serverLoadout);
                 launchedGame = new(state.StartedAt ?? DateTimeOffset.UtcNow, request.Edition, process,
                     SetupComplete && settings.CrashReportsAsked && settings.SendCrashReports,
                     usage.RecordGameStartAsync(installAtLaunch, request.Edition, mode, UsageEvent.ModeFor(settings.Fullscreen)),
@@ -588,14 +603,17 @@ internal sealed partial class WindowsLauncherSession
         try
         {
             var library = Library;
-            var next = await Task.Run(() => Browser.RefreshAsync(library, library.Cache, progress, cancellationToken, TestMaster));
-            await UpdateLibraryAsync(current => current with
-            {
-                Cache = next.Cache,
-                CachedAt = next.CachedAt,
-                SilentAddresses = ReferenceEquals(library.SilentAddresses, next.SilentAddresses)
-                    ? current.SilentAddresses : next.SilentAddresses
-            });
+            var next = await Task.Run(() => Browser.RefreshAsync(library, library.Cache, progress, cancellationToken, TestMaster, SaveAsync));
+            await SaveAsync(next);
+
+            Task SaveAsync(LauncherLibrary next) => UpdateLibraryAsync(current =>
+                current.RememberRecentServerNames(library.Cache.Concat(next.Cache)) with
+                {
+                    Cache = next.Cache,
+                    CachedAt = next.CachedAt,
+                    SilentAddresses = ReferenceEquals(library.SilentAddresses, next.SilentAddresses)
+                        ? current.SilentAddresses : next.SilentAddresses
+                });
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Net.Sockets.SocketException)
         {
@@ -650,12 +668,23 @@ internal sealed partial class WindowsLauncherSession
             SetupCopies = candidates;
         bool reuseRemembered = review && SetupComplete && !string.IsNullOrEmpty(remembered) &&
             SetupDiscovery.InspectRemembered(files, remembered, WindowsGameDiscovery.SteamDownloadUnfinished).State == SetupDataState.Found;
-        string? found = reuseRemembered ? remembered : candidates.FirstOrDefault()?.DataPath ?? overlong?.DataPath;
+        // Of several copies found, one whose archives are whole comes first.
+        var whole = wizard && candidates.Length > 1
+            ? await Task.Run(() => candidates.FirstOrDefault(copy => LookAtFiles(copy.DataPath) is { Damaged.IsEmpty: true })) : null;
+        string? found = reuseRemembered ? remembered : (whole ?? candidates.FirstOrDefault())?.DataPath ?? overlong?.DataPath;
         string initialPath = SetupSession.InitialDataPath(found, remembered, SetupComplete);
         return new SetupSession(files, folder, credentials, initialPath, hasKey, canCancel: review, step: step,
             hasReportService: Reports.CrashAvailable && (review || (!Settings.Working.CrashReportsAsked && !SetupComplete)),
             hasUsageService: review ? Reports.Usage.Available : Reports.Usage.ShouldAsk && !SetupComplete,
-            unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished, deferWrites: wizard, initialDataIsRemembered: reuseRemembered);
+            unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished, deferWrites: wizard, initialDataIsRemembered: reuseRemembered,
+            look: wizard ? LookAtFiles : null);
+    }
+
+    /// <summary>Setup's quick look; null when the folder can't be read.</summary>
+    private GameFilesLook? LookAtFiles(string path)
+    {
+        try { return GameFilesCheck.Look(files, path); }
+        catch (GameFilesUnreadableException) { return null; }
     }
 
 #if UPDATE_FIXTURES

@@ -2,6 +2,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
+#include "PC/cgame_mp/cg_demo_bar.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -6016,9 +6017,11 @@ paint_content:
             ((menuDef_t *)m)->window.background);
     }
 
-    Window_Paint(dc, (float (*)[4][32])m,
-                 (((menuDef_t*)(m))->fadeAmount), (((menuDef_t*)(m))->fadeInAmount),
-                 (((menuDef_t*)(m))->fadeClamp), (float)(((menuDef_t*)(m))->fadeCycle));
+    if (!CG_DemoBarHidesItem(dc, &menu->window.rect[0])) {
+        Window_Paint(dc, (float (*)[4][32])m,
+                     (((menuDef_t*)(m))->fadeAmount), (((menuDef_t*)(m))->fadeInAmount),
+                     (((menuDef_t*)(m))->fadeClamp), (float)(((menuDef_t*)(m))->fadeCycle));
+    }
 
     int itemCount = (((menuDef_t*)(m))->itemCount);
     if (COD2_DEBUG_ENV("COD2_MENUDIAG") && itemCount != 0) {
@@ -6029,7 +6032,8 @@ paint_content:
     if (itemCount > 0) {
         for (i = 0; i < itemCount; i++) {
             itemDef_t *item = *(itemDef_t **)((char *)&((menuDef_t *)m)->items[i]);
-            Item_Paint(dc, item);
+            if (!CG_DemoBarHidesItem(dc, &item->window.rect[0]))
+                Item_Paint(dc, item);
         }
     }
 

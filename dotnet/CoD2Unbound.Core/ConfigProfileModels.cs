@@ -5,7 +5,7 @@ namespace CoD2Unbound.Core;
 public enum ConfigProfileFailure
 {
     InvalidIdentifier, AlreadyExists, MissingProfile, UnsafePath, Conflict, GameRunning,
-    InvalidMetadata, InvalidHistory, InvalidMigration, CannotLock, CannotPublish, InUse, CannotTrash
+    InvalidMetadata, InvalidHistory, InvalidMigration, CannotLock, CannotPublish, InUse, CannotTrash, ChooseLoadout
 }
 
 public sealed class ConfigProfileException(ConfigProfileFailure failure) : IOException(failure switch
@@ -17,8 +17,9 @@ public sealed class ConfigProfileException(ConfigProfileFailure failure) : IOExc
     ConfigProfileFailure.CannotLock => "Cannot lock the loadout folder for this change.",
     ConfigProfileFailure.InvalidHistory => "A history snapshot is invalid. Its original file has been kept.",
     ConfigProfileFailure.InvalidMigration => "The saved migration cannot be resumed safely. The original backup has been kept.",
+    ConfigProfileFailure.ChooseLoadout => "None of your loadouts is chosen for your next game. Choose one on Home.",
     ConfigProfileFailure.InUse => "This loadout is the one your next game uses. Choose another loadout for your next game first.",
-    ConfigProfileFailure.CannotTrash => "The loadout couldn’t be moved to the Trash. Nothing was removed.",
+    ConfigProfileFailure.CannotTrash => "The loadout couldn’t be moved to the Recycle Bin. Nothing was removed.",
     ConfigProfileFailure.Conflict => "The config, metadata or selection changed on disk. Refresh before saving.",
     ConfigProfileFailure.GameRunning => ReadOnlyWhilePlaying,
     ConfigProfileFailure.InvalidMetadata => "This loadout's metadata is invalid or uses an unsupported version.",

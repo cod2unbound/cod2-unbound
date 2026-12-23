@@ -33,8 +33,12 @@ internal sealed partial class WindowsLauncherSession
             return false;
         Setup = previous;
         priorSetup = null;
+        _ = GameFiles.RefreshAsync(Setup.DataPath);
         return true;
     }
+
+    /// <summary>Setup's Continue took the game folder: its files are checked while the player goes on.</summary>
+    internal void AcceptSetupFolder() => GameFiles.Accept(Setup.DataPath);
 
     internal async Task<bool> CommitSetupAsync()
     {
@@ -70,7 +74,7 @@ internal sealed partial class WindowsLauncherSession
     }
 
     internal ConfigProfileStore SetupProfileStore(FileStream? lease = null) =>
-        new(new WindowsConfigProfiles(HomePath, 0, lease), PlayerDialect, () => ClientIsRunning);
+        new(new WindowsConfigProfiles(HomePath, 0, lease), PlayerDialect, () => ClientIsRunning, hardware: WindowsHardware.Read);
 
     internal ValueTask<string?> ReadRawPlayerNameAsync() =>
         ConfigProfileStore.ReadPlayerNameAsync(gameFolder, PlayerDialect, preserveColors: true);
@@ -94,7 +98,8 @@ internal sealed partial class WindowsLauncherSession
             if (id is null)
             {
                 if (store.ActiveSelection().ProfileId is null)
-                    new ConfigStudioSession(profileFiles, dialect, () => ClientIsRunning, TimeProvider.System).MigrateLegacySettings(settings);
+                    new ConfigStudioSession(profileFiles, dialect, () => ClientIsRunning, TimeProvider.System,
+                        hardware: WindowsHardware.Read).MigrateLegacySettings(settings);
                 id = store.ActiveSelection().ProfileId ?? throw new ConfigProfileException(ConfigProfileFailure.MissingProfile);
             }
             store.SavePlayerName(id, name);

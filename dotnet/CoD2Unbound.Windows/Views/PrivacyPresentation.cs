@@ -33,7 +33,10 @@ internal static class PrivacyPresentation
 
     internal static (string Sent, string LeftOut) ShareFacts(ConfigSharePrepared setup) =>
         ($"{Count(setup.Settings, "setting", "settings")} and {Count(setup.Binds, "key bind", "key binds")} from this loadout, the name above, the game and app versions, and how many lines were left out and why.",
-        $"Your name in the game, chat lines, passwords, server addresses and file paths: {Count(setup.LeftOut.Length, "line", "lines")} here. A config never holds your CD key.");
+        $"Your name in the game, chat lines, passwords, server addresses and file paths: {Count(setup.LeftOut.Length - setup.Shortened, "line", "lines")} here.{KeptActions(setup.Shortened)} A config never holds your CD key.");
+
+    private static string KeptActions(int keys) =>
+        keys == 0 ? "" : $" {Count(keys, "key keeps", "keys keep")} only {(keys == 1 ? "its" : "their")} main action.";
 
     private static string Count(int value, string one, string many) => $"{value} {(value == 1 ? one : many)}";
 
@@ -140,12 +143,7 @@ internal static class PrivacyPresentation
             return;
         var groups = new StackPanel();
         foreach (var (title, detail) in UsagePreviewRows)
-        {
-            var row = Columns(12, new(132), new(1, GridUnitType.Star));
-            Put(row, 0, Heading(title));
-            Put(row, 1, Detail(detail, 12, 17));
-            AddRow(groups, row);
-        }
+            AddFact(groups, title, detail);
         var list = new StackPanel { Spacing = 14 };
         list.Children.Add(new Border { Style = StyleFor("SetupGroup"), Child = groups });
 
@@ -201,6 +199,15 @@ internal static class PrivacyPresentation
 
     internal static Border GroupCard(StackPanel rows) =>
         new() { Style = StyleFor("FieldCard"), Padding = new Thickness(0), Child = rows };
+
+    /// A named fact in a sheet's list: the name in bold, then what it says.
+    internal static void AddFact(StackPanel facts, string title, string detail)
+    {
+        var row = Columns(12, new(132), new(1, GridUnitType.Star));
+        Put(row, 0, Heading(title));
+        Put(row, 1, Detail(detail, 12, 17));
+        AddRow(facts, row);
+    }
 
     internal static void AddContact(StackPanel contacts, string title, string detail)
     {

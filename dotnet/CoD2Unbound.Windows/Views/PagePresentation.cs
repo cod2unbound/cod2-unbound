@@ -52,6 +52,13 @@ internal static class PagePresentation
         FontSize = size
     };
 
+    /// The plate a saved server without a reply has where the map picture would be.
+    internal static Border ServerPlate(double width, double height, double symbol) => new()
+    {
+        Width = width, Height = height, Style = StyleFor("ServerPlate"),
+        Child = new FontIcon { Style = StyleFor("ServerPlateIcon"), FontSize = symbol }
+    };
+
     internal static FontIcon SystemIcon(string key, double size) => new()
     {
         Glyph = (string)Application.Current.Resources[key],
@@ -114,16 +121,18 @@ internal static class PagePresentation
         foreach (var color in QuakeColors.Runs(name))
         {
             var run = new Run { Text = color.Text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-            string? key = color.Code switch
-            {
-                0 => "TertiaryBrush", 1 => "GameRedBrush", 2 => "GameGreenBrush", 3 => "GameYellowBrush",
-                4 => "GameBlueBrush", 5 => "GameCyanBrush", 6 => "GameVioletBrush", _ => null
-            };
+            string? key = GameColorKey(color.Code);
             if (key is not null && !contrast)
                 run.Foreground = ThemeBrush(key, theme, contrast);
             text.Inlines.Add(run);
         }
     }
+
+    internal static string? GameColorKey(int code) => code switch
+    {
+        0 => "TertiaryBrush", 1 => "GameRedBrush", 2 => "GameGreenBrush", 3 => "GameYellowBrush",
+        4 => "GameBlueBrush", 5 => "GameCyanBrush", 6 => "GameVioletBrush", _ => null
+    };
 
     internal static StackPanel EmptyState(string glyph, string title, string detail)
     {
@@ -170,12 +179,14 @@ internal static class PagePresentation
     }
 
     internal static Border SettingRow(string label, string? detail, FrameworkElement? action = null,
-        bool grouped = false, FontIcon? symbol = null)
+        bool grouped = false, FontIcon? symbol = null, UIElement? below = null)
     {
         var lines = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         lines.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap });
         if (!string.IsNullOrEmpty(detail))
             lines.Children.Add(Caption(detail));
+        if (below is not null)
+            lines.Children.Add(below);
         var layout = new Grid { MinHeight = grouped ? 28 : 34, ColumnSpacing = 12 };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         if (symbol is null)

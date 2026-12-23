@@ -1,6 +1,7 @@
 #include "common_types.h"
 #include "www_download.h"
 #include "cod2_feature_config.h"
+#include "PC/client_mp/cl_web_question.h"
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -25,7 +26,7 @@ static int reads, nextDownloads;
 static dlStatus_t downloadStatus;
 static char local[512], remote[512], renamed[512], commands[512];
 static char homePath[256] = "/private", events[2048], errorText[1024], queued[256];
-static int realFiles, renameFails, copies, removals, cancels, errors, beginFails, motd, redirectFlags;
+static int realFiles, renameFails, copyFails, copies, removals, cancels, errors, beginFails, motd, redirectFlags;
 static int directActive, directCancelled, directFinished;
 static int serverFile, records, arrivals, failureLocal;
 static const char *failureReason = "";
@@ -82,6 +83,9 @@ int FS_DownloadMatchesServer(const char *osPath, const char *remoteName)
 void FS_RecordDownload(const char *relativePath) { assert(!strcmp(relativePath, "main/map.iwd")); ++records; }
 void FS_IwdArrived(void) { ++arrivals; }
 void Sys_OpenURL(const char *url, int active) { (void)url; (void)active; abort(); }
+int CL_CheckWebAddress(const char *text, webAddress_t *address) { (void)text; (void)address; abort(); }
+void CL_PlainFileName(char *out, int size, const char *name) { (void)out; (void)size; (void)name; abort(); }
+void CL_WebQuestionAsk(const webAddress_t *address, const char *file) { (void)address; (void)file; abort(); }
 void Cbuf_ExecuteText(int when, const char *text) { assert(when == 2); snprintf(queued, sizeof(queued), "%s", text); event("reconnect"); }
 int FS_ReadFile(const char *path, void **buf) { assert(!strcmp(path, "motd.txt")); *buf = "message of the day"; event("motd-read"); return 18; }
 void FS_FreeFile(void *buf) { (void)buf; event("motd-free"); }
@@ -100,7 +104,7 @@ static int Test_Remove(const char *path)
 void FS_CopyFile(char *from, char *to)
 {
     ++copies; event("copy");
-    if (realFiles) {
+    if (realFiles && !copyFails) {
         FILE *input = fopen(from, "rb"), *output = fopen(to, "wb");
         char buffer[256]; size_t size;
         assert(input && output);
@@ -109,6 +113,7 @@ void FS_CopyFile(char *from, char *to)
         assert(!ferror(input)); assert(!fclose(input) && !fclose(output));
     }
 }
+int FS_SameFiles(const char *first, const char *second) { (void)first; (void)second; return !copyFails; }
 #define rename Test_Rename
 #define remove Test_Remove
 #ifdef TEST_WWW_LIFECYCLE

@@ -104,6 +104,7 @@ public sealed partial class SettingsPage : Page
         if (detached)
             return;
         Fields.Children.Clear();
+        fillServerDownloads = null;
         updateCard = null;
         updateReason = null;
         int pane = Panes.Items.IndexOf(Panes.SelectedItem);
@@ -127,7 +128,10 @@ public sealed partial class SettingsPage : Page
     private void General()
     {
         Group("Game");
-        Choice("Game version", "Used when you open the game’s own menu. Joining a server uses the version that server runs.",
+        // The second sentence follows the player's answer to “Don’t ask again” on the switch question.
+        Choice("Game version", session.AlwaysUseServerVersion
+                ? "Used for the game’s own menu and for Original 1.3 servers. CoD2x servers always start CoD2x; to be asked first again, use Reset Warnings in Advanced."
+                : "Used for the game’s own menu and for Original 1.3 servers. CoD2x servers need CoD2x: if you play Original 1.3, the launcher asks before it switches for that match.",
             ["CoD2x 1.4.6.8", "Original 1.3"], (int)Current.Engine,
             async value => await ChangeAsync(Current with { Engine = (GameEdition)value }));
         Switch("Minimize CoD2 Unbound while the game is running", "It comes back when you close the game.",
@@ -146,6 +150,13 @@ public sealed partial class SettingsPage : Page
         };
         hint.Margin = new Thickness(0, 16, 0, 0);
         Fields.Children.Add(hint);
+    }
+
+    /// The switch question's “Don’t ask again” was just ticked in the main window: the line under Game version follows it.
+    internal void RefreshGameVersion()
+    {
+        if (Panes.Items.IndexOf(Panes.SelectedItem) == 0)
+            Render();
     }
 
     private void GameData()
@@ -197,11 +208,13 @@ public sealed partial class SettingsPage : Page
         {
             data.Path, data.Problem ?? (data.State == SetupDataState.Found ? SetupSession.FoundSummary : "")
         }.Where(line => line.Length != 0)), dataActions, Fluent("Folder", 14));
+        GameFilesRow();
         bool hasKey = session.Setup.HasStoredKey;
         var changeKey = Action(hasKey ? "Replace…" : "Add Key…", ReplaceKeyAsync);
         changeKey.IsEnabled = !session.ClientIsRunning;
         Row("CD key", hasKey ? "Stored only on this PC" : "No key stored. The game needs one to join servers.",
             Buttons(SettingStatus(hasKey ? "Verified" : "Missing", hasKey), changeKey), SystemIcon("SystemPermissions", 14));
+        Fields.Children.Add(filesBanner);
         Group("Your files");
         Row("Loadouts, demos and screenshots", session.HomePath,
             Action("Show in File Explorer", () => OpenAsync(session.HomePath)), Fluent("Document", 14));
@@ -270,7 +283,7 @@ public sealed partial class SettingsPage : Page
                 Buttons(PrivacyPresentation.PreviewButton(true, "F", shell, reports), crash));
         }
         Row(PrivacyPresentation.Cod2xSwitch,
-            "Errors, crashes and freezes in CoD2x, sent by CoD2x to the people who make it. A report includes recent console text and CoD2x’s IDs for this PC. A crash or freeze report can add selected game settings including your player name, a list of files and folders in the game’s main folder, and samples of the game’s memory. Changes apply the next time CoD2x starts.",
+            "Errors, crashes and freezes in CoD2x, sent by CoD2x to the people who make it. A report includes recent CoD2x log text and CoD2x’s IDs for this PC. A crash or freeze report can add selected game settings including your player name, a list of files and folders in the game’s main folder, and samples of the game’s memory. Changes apply the next time CoD2x starts.",
             PrivacySwitch(PrivacyPresentation.Cod2xSwitch, Current.SendCoD2xReports, "X", session.SetCoD2xReportsAsync));
         if (reports.Usage.Available)
         {
@@ -340,7 +353,7 @@ public sealed partial class SettingsPage : Page
         if (reports.CrashAvailable)
             PrivacyPresentation.AddContact(contacts, "Crash reports", "Only with the CoD2 Unbound crash reports switch on when you start the game and when it crashes. The launcher keeps track of reports Sentry has accepted to avoid sending them again.");
         PrivacyPresentation.AddContact(contacts, "CoD2x crash reports",
-            "Only if the CoD2x crash reports switch was on when you started CoD2x. Error reports include the CoD2x version, what went wrong, where in CoD2x’s code, CoD2x’s install and hardware IDs for this PC, the system description, and recent log and console text. Crash and freeze reports can also include the time, the game’s threads and samples of its memory, the program’s state, executable and folder paths, loaded modules and their paths, selected game settings including your player name, and a list of files and folders in the game’s main folder with file sizes when available. CoD2x tries sending reports waiting from earlier runs the next time it starts with the switch on.");
+            "Only if the CoD2x crash reports switch was on when you started CoD2x. Error reports include the CoD2x version, what went wrong, where in CoD2x’s code, CoD2x’s install and hardware IDs for this PC, the system description, and recent CoD2x log text. Crash and freeze reports can also include the time, the game’s threads and samples of its memory, the program’s state, executable and folder paths, loaded modules and their paths, selected game settings including your player name, and a list of files and folders in the game’s main folder with file sizes when available. CoD2x tries sending reports waiting from earlier runs the next time it starts with the switch on.");
         if (reports.Usage.Available)
             PrivacyPresentation.AddContact(contacts, "PostHog, in the EU", "While you use the launcher, only if usage data is on. Usage events and a random install number.");
         Fields.Children.Add(PrivacyPresentation.GroupCard(contacts));
@@ -634,12 +647,15 @@ public sealed partial class SettingsPage : Page
 
     private void UpdateProgressTheme()
     {
-        if (updateProgress is null)
-            return;
-        if (shell.IsHighContrast)
-            updateProgress.ClearValue(ProgressBar.ForegroundProperty);
-        else
-            updateProgress.Foreground = ThemeBrush("LauncherSelectionPillBrush", ActualTheme, false);
+        foreach (var bar in new[] { updateProgress, filesProgress })
+        {
+            if (bar is null)
+                continue;
+            if (shell.IsHighContrast)
+                bar.ClearValue(ProgressBar.ForegroundProperty);
+            else
+                bar.Foreground = ThemeBrush("LauncherSelectionPillBrush", ActualTheme, false);
+        }
     }
 
     internal void UpdateContrast() => UpdateProgressTheme();
@@ -750,7 +766,13 @@ public sealed partial class SettingsPage : Page
             Render();
         });
         warnings.IsEnabled = !Current.DismissedWarnings.IsEmpty;
-        Row("Warnings", null, warnings);
+        int dismissed = Current.DismissedWarnings.Count;
+        Row("Warnings you dismissed", "Brings back every “Don’t ask again” prompt." + dismissed switch
+        {
+            0 => " None are turned off now.",
+            1 => " One is turned off now.",
+            _ => $" {dismissed} are turned off now."
+        }, warnings);
         var reset = Action("Reset Settings…", async () =>
         {
             if (!await ConfirmAsync("Reset launcher settings?",
@@ -904,7 +926,7 @@ public sealed partial class SettingsPage : Page
 
     // Rows that follow one another share one rounded group with hairlines between them,
     // as the Mac's grouped Form draws them (SettingsWin board).
-    private void Row(string label, string? description = null, FrameworkElement? action = null, FontIcon? symbol = null)
+    private void Row(string label, string? description = null, FrameworkElement? action = null, FontIcon? symbol = null, UIElement? below = null)
     {
         if (Fields.Children.Count == 0 || Fields.Children[^1] is not Border { Tag: RowGroupTag, Child: StackPanel rows })
         {
@@ -915,7 +937,7 @@ public sealed partial class SettingsPage : Page
         }
         else
             rows.Children.Add(new Border { Style = StyleFor("CardDivider"), Height = 1, Margin = new Thickness(16, 0, 16, 0) });
-        rows.Children.Add(SettingRow(label, description, action, grouped: true, symbol: symbol));
+        rows.Children.Add(SettingRow(label, description, action, grouped: true, symbol: symbol, below: below));
     }
 
     private const string RowGroupTag = "settings-row-group";

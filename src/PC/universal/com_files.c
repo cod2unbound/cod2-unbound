@@ -2126,8 +2126,9 @@ void FS_CopyFile(char *fromOSPath, char *toOSPath)
     len = ftell(in);
     FS_FileSeek(in, 0, 0);
 
-    buffer = malloc(len);
-    if ((int)FS_FileRead(buffer, 1, len, in) != len) {
+    /* The position is -1 when it cannot be told, for a pipe say. */
+    buffer = len >= 0 ? malloc(len) : NULL;
+    if (len < 0 || (len && !buffer) || (int)FS_FileRead(buffer, 1, len, in) != len) {
         Com_Error(0, "\x15Short read in FS_CopyFile()\n");
     }
     FS_FileClose(in);

@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* No jump in a recording runs here. */
+int cl_demoSeekStepping;
+
 cg_t cgArray[1];
 unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));
 static centity_t entities[1024];
@@ -182,6 +185,13 @@ static int snapshots, input_fire, fx_time, effect_count;
 static float input_angle;
 extern void BG_WeaponFireRecoil(const playerState_t *, vec_t *, vec_t *);
 
+/* The camera of a recording stays with the player in these frames. */
+static int camera_updates;
+void CG_DemoCameraUpdate(void) { ++camera_updates; }
+int CG_DemoCameraDetached(void) { assert(camera_updates == 1); return 0; }
+void CG_DemoCameraApply(void) { abort(); }
+void CG_DemoCameraDrawPlayer(void) { abort(); }
+
 void CG_AddLagometerFrameInfo(void) { Call('L'); }
 void CG_ProcessSnapshots(void) { assert(current_bgs == &cg->bgs); ++snapshots; Call('S'); }
 void CL_SetLodOrigin(const refdef_t *fd) { memcpy(lod, fd->vieworg, sizeof(lod)); Call('O'); }
@@ -261,8 +271,9 @@ static void Reset(void)
 
 static void Frame(int milliseconds)
 {
+    camera_updates = 0;
     assert(CG_DrawActiveFrame(cg->time + milliseconds, 0, 0, 0, 1));
-    assert(current_bgs == NULL);
+    assert(current_bgs == NULL && camera_updates == 1);
 }
 
 static void Recoil(void)

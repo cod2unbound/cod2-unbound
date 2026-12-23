@@ -49,11 +49,11 @@ elif [[ ${2:-} == --server-refresh-test ]]; then
     swift_flags+=(-Onone -whole-module-optimization)
     name=LauncherServerRefreshTests
 elif [[ ${2:-} == --launch-setup-test ]]; then
-    sources+=("${views[@]}" "$root/tests/launcher/LaunchSetupTests.swift")
+    sources+=("${views[@]}" "$root/tests/launcher/LaunchSetupTests.swift" "$root/tests/launcher/ArchiveFixture.swift")
     swift_flags+=(-Onone -whole-module-optimization)
     name=LauncherFlowTests
 elif [[ ${2:-} == --steam-download-test ]]; then
-    sources+=("${views[@]}" "$root/tests/launcher/SteamDownloadTests.swift" "$root/tests/launcher/SteamQRFixture.swift")
+    sources+=("${views[@]}" "$root/tests/launcher/SteamDownloadTests.swift" "$root/tests/launcher/ArchiveFixture.swift" "$root/tests/launcher/SteamQRFixture.swift")
     swift_flags+=(-Onone -whole-module-optimization -parse-as-library)
     name=SteamDownloadTests
 else
@@ -75,4 +75,5 @@ fi
 # app bundles use Resources.
 mkdir -p "$out/Fonts"
 cp "$root"/launcher/Resources/Fonts/* "$out/Fonts/"
-cp "$root/launcher/Resources/ConfigCatalog.json" "$root/launcher/Resources/ConfigRulesets.json" "$root/launcher/Resources/ConfigOptimizer.json" "$out/"
+cp "$root/launcher/Resources/ConfigCatalog.json" "$root/launcher/Resources/ConfigRulesets.json" "$root/launcher/Resources/ConfigOptimizer.json" \
+    "$root/launcher/Resources/WeaponNames.json" "$out/"

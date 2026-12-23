@@ -24,9 +24,12 @@ from tools.game_data import require_archives
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block', 'download_parse',
-         'download_names', 'download_record', 'www_redirect', 'client_message',
-         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'file_read',
-         'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console']
+         'download_names', 'download_record', 'web_address', 'www_redirect', 'client_message',
+         'connect', 'commands', 'format_text', 'format_compat', 'menu_source', 'demo', 'demo_camera', 'demo_bar', 'file_read',
+         'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
+         'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'server_numbers',
+         'far_cells', 'csv_text', 'server_twice', 'files',
+         'scheduling', 'display_mode', 'demo_facts']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -34,6 +37,8 @@ parser.add_argument('--build', type=Path, required=True, help='a configured COD2
 parser.add_argument('--test', action='append', choices=TESTS)
 parser.add_argument('--baseline', help='extract production code from this local git commit')
 parser.add_argument('--data', type=Path, help='licensed game folder (the parent of main/) for map and text checks')
+parser.add_argument('--recordings', type=Path, help='folder with .dm_1 files, further seeds of the demo_facts test')
+parser.add_argument('--changed-files', type=int, default=55000, help='files the demo_facts test tries; one in 32 is left unchanged as a control')
 args = parser.parse_args()
 archives = require_archives(args.data / 'main') if args.data else []
 
@@ -116,15 +121,16 @@ def link_with_stubs(name, objects):
     return exe
 
 
-def compile_and_run(name, generated, sources=(), run_args=()):
+def compile_and_run(name, generated, sources=(), run_args=(), options=()):
     (out / f'{name}_source.h').write_text(generated)
     objects = []
     for index, source in enumerate([*sources, f'tests/hardening/{name}.c']):
         obj = out / f'{name}_{index}.o'
         log = out / f'{name}_{index}.log'
-        extra = ['-DHARDENING_CODX=1'] if codx else []
-        if index < len(sources) and args.baseline:
-            # A whole production file is taken from the baseline commit too.
+        extra = [*options, *(['-DHARDENING_CODX=1'] if codx else [])]
+        if index < len(sources) and args.baseline and not subprocess.run(
+                ['git', 'cat-file', '-e', f'{args.baseline}:{source}'], cwd=ROOT, stderr=subprocess.DEVNULL).returncode:
+            # A whole production file is taken from the baseline commit too, if it had it.
             text = source_text(source)
             source_path = out / f'{name}_{index}_baseline.c'
             source_path.write_text(text)
@@ -161,7 +167,7 @@ if selected('net_hardening'):
     else:
         results.append(compile_and_run('net_hardening', '', ['src/PC/qcommon/net_hardening.c']))
 
-if selected('bsp'):
+if selected('bsp') or selected('map_tables'):
     with tempfile.TemporaryDirectory(prefix='cod2-hardening-maps-') as maps:
         count = 0
         if args.data:
@@ -175,8 +181,14 @@ if selected('bsp'):
             if not count:
                 raise SystemExit('No BSP maps found in the supplied game archives')
             print(f'bsp: {count} maps from {args.data}')
-        results.append(compile_and_run('bsp', '', ['src/PC/qcommon/com_bsp_load_obj.c'],
-                                       sorted(str(p) for p in Path(maps).glob('*.d3dbsp'))))
+        paths = sorted(str(p) for p in Path(maps).glob('*.d3dbsp'))
+        if selected('bsp'):
+            results.append(compile_and_run('bsp', '', ['src/PC/qcommon/com_bsp_load_obj.c'], paths))
+        if selected('map_tables'):
+            results.append(compile_and_run('map_tables', '', [
+                'src/PC/qcommon/com_bsp_load_obj.c', 'src/PC/qcommon/cm_load_obj.c', 'src/PC/qcommon/cm_mesh.c',
+                'src/PC/qcommon/cm_test.c', 'src/PC/gfx_d3d/r_loadworld_new.c', 'src/PC/gfx_d3d/r_bsp_load_obj.c',
+                'src/PC/universal/q_parse.c'], paths))
 
 if selected('mover'):
     mover = 'src/PC/game_mp/g_scr_mover_mp.c'
@@ -223,10 +235,14 @@ if selected('download_parse'):
     generated += function(path, 'CL_ParseDownload')
     results.append(compile_and_run('download_parse', generated, ['src/PC/qcommon/net_hardening.c']))
 
+if selected('web_address'):
+    results.append(compile_and_run('web_address', '', ['src/PC/client_mp/cl_web_address.c']))
+
 if selected('www_redirect'):
     path = 'src/PC/client_mp/cl_parse_mp.c'
     generated = ''.join(function(path, n) for n in ['CL_SameWWWRetry', 'CL_ReportWWWRetry', 'CL_ParseWWWDownload'])
-    results.append(compile_and_run('www_redirect', generated, ['src/PC/qcommon/net_hardening.c']))
+    results.append(compile_and_run('www_redirect', generated, [
+        'src/PC/qcommon/net_hardening.c', *(f'src/PC/client_mp/cl_{n}.c' for n in ('web_address', 'web_question', 'box'))]))
 
 if selected('download_record'):
     path = 'src/PC/qcommon/files.c'
@@ -235,6 +251,8 @@ if selected('download_record'):
     else:
         generated = ''.join(function(path, n) for n in
                             ['FS_SV_BuildOSPath', 'FS_SV_DownloadProblem', 'FS_RecordDownload'])
+        if present(path, 'FS_SameFiles'):
+            generated += function(path, 'FS_SameFiles') + '\n#define HAVE_SAME_FILES 1\n'
         with tempfile.TemporaryDirectory(prefix='cod2-hardening-record-') as folder:
             results.append(compile_and_run('download_record', generated, ['src/PC/qcommon/com_fileaccess.c'],
                                            [str(Path(folder) / 'home')]))
@@ -266,6 +284,23 @@ if selected('demo'):
     generated += function('src/PC/client_mp/cl_main_mp.c', 'CL_ReadDemoMessage')
     results.append(compile_and_run('demo', generated))
 
+if selected('demo_camera'):
+    camera_source = 'src/PC/cgame_mp/cg_demo_camera.c'
+    if args.baseline and subprocess.run(
+            ['git', 'cat-file', '-e', f'{args.baseline}:{camera_source}'], cwd=ROOT,
+            capture_output=True).returncode:
+        print('SKIP demo_camera: recording cameras did not exist in this baseline')
+    else:
+        angles = function('src/PC/universal/com_math.c', 'AngleVectors')
+        results.append(compile_and_run('demo_camera', angles, [
+            camera_source, 'src/PC/client_mp/cl_demo_control.c', 'src/PC/cgame_mp/cg_demo_bar_layout.c']))
+
+if selected('demo_bar'):
+    if args.baseline:
+        print('SKIP demo_bar: the recording bar did not exist in this baseline')
+    else:
+        results.append(compile_and_run('demo_bar', '', ['src/PC/cgame_mp/cg_demo_bar_layout.c']))
+
 if selected('file_read'):
     generated = function('src/PC/qcommon/com_fileaccess.c', 'FS_FileRead')
     generated += function('src/PC/universal/com_files.c', 'FS_Read')
@@ -279,6 +314,47 @@ if selected('fx_memory'):
     generated = function(scheduler, 'FX_GetBoltingFrame') + function(scheduler, 'FxScheduler_CreateEffect')
     results.append(compile_and_run('fx_memory', generated, ['src/PC/EffectsCore/FxPrimitives.c',
                                                              'src/PC/EffectsCore/FxMemMgr.c']))
+
+if selected('fx_nesting'):
+    scheduler = 'src/PC/EffectsCore/FxScheduler.c'
+    generated = 'static int effectTemplateArrayCount;\nstatic EffectTemplate *effectTemplateArray[256];\n'
+    # The state kept while effects load each other, absent before this change.
+    generated += ''.join(re.findall(r'^static (?:const char \*effectsLoading\[\d+\]|int effectDepth);\n',
+                                    active(scheduler), re.M))
+    generated += function(scheduler, 'FX_ErrorCleanup') if present(scheduler, 'FX_ErrorCleanup') else (
+        'void FX_ErrorCleanup(void) { }\n')
+    generated += function(scheduler, 'FX_InitTemplates') + function(scheduler, 'FX_TryRegisterEffect')
+    results.append(compile_and_run('fx_nesting', generated, ['src/PC/EffectsCore/FxScheduler_load_obj.c',
+                                                              'src/PC/EffectsCore/GenericParser2.c']))
+
+if selected('server_numbers'):
+    game = 'src/PC/cgame_mp/'
+    results.append(compile_and_run('server_numbers', function(game + 'cg_weapons.c', 'CG_SetupWeaponDef'),
+                                   [game + 'cg_ents_mp.c', game + 'cg_snapshot_mp.c', game + 'cg_event_mp.c',
+                                    game + 'cg_servercmds_mp.c']))
+
+if selected('far_cells'):
+    results.append(compile_and_run('far_cells', active('src/PC/gfx_d3d/r_dpvs.c')))
+
+if selected('csv_text'):
+    results.append(compile_and_run('csv_text', '', ['src/PC/universal/q_parse.c']))
+
+if selected('server_twice'):
+    client = 'src/PC/client_mp/cl_main_pc_mp.c'
+    generated = ''.join(re.findall(r'^static char localServerRuns[^;]*;\n', active(client), re.M))
+    generated += function('src/PC/server_mp/sv_main_mp.c', 'SVC_Info') + function(client, 'CL_ServerInfoPacket')
+    results.append(compile_and_run('server_twice', generated, ['src/PC/universal/q_shared.c',
+                                                                'src/PC/qcommon/net_hardening.c']))
+
+# Two older tests with their own runners; they read the same compile database.
+for name, script in [('files', 'tests/platform/run_files.py'), ('scheduling', 'tests/input/run_scheduling.py')]:
+    if selected(name) and sys.platform == 'darwin':
+        with tempfile.TemporaryDirectory(prefix=f'{name}-', dir=out) as folder:
+            status = subprocess.run([sys.executable, '-B', str(ROOT / script), '--compile-db', str(database.resolve()),
+                                     '--output', folder, *(['--baseline', args.baseline] if args.baseline else [])],
+                                    cwd=ROOT).returncode
+        print(('FAIL ' if status else 'PASS ') + name, flush=True)
+        results.append(not status)
 
 if selected('test_clients'):
     results.append(compile_and_run('test_clients', '', ['src/PC/server_mp/sv_main_mp.c',
@@ -309,6 +385,18 @@ if selected('server_id'):
         generated = 'static void CL_ServerIdWhileConnected(const char *command) { (void)command; }\n'
     results.append(compile_and_run('server_id', generated, ['src/PC/universal/q_shared.c']))
 
+if selected('max_clients'):
+    generated = ''.join(function('src/PC/server_mp/sv_init_mp.c', n) for n in ['SV_Startup', 'SV_ChangeMaxClients'])
+    generated += function('src/PC/server_mp/sv_ccmds_mp.c', 'SV_MapRestart')
+    generated += ''.join(function('src/PC/game_mp/g_scr_main_mp.c', n) for n in ['GScr_CleanDvarValue', 'GScr_SetDvar'])
+    results.append(compile_and_run('max_clients', generated, ['src/PC/universal/dvar.c']))
+
+if selected('file_copy'):
+    generated = function('src/PC/universal/com_files.c', 'FS_CopyFile')
+    generated += function('src/PC/universal/com_sndalias_load_obj.c', 'Com_CopyFinalStringEdFile')
+    generated += function('src/Mac/Main/mac_common.c', 'Sys_StreamedRead')
+    results.append(compile_and_run('file_copy', generated))
+
 if selected('report_console'):
     if not codx:
         print('SKIP report_console: only the CoD2x edition sends these reports')
@@ -320,6 +408,27 @@ if selected('report_console'):
         generated = report[report.index("/* ---- The console's text"):report.index('/* ---- Error reports')]
         generated += syscon[start:syscon.index('\n}\n', start) + 3]
         results.append(compile_and_run('report_console', generated))
+
+if selected('display_mode'):
+    # The Windows adapter list's own functions, raw: their conditions are the build's.
+    renderer = source_text('src/PC/gfx_d3d/r_init.c')
+    start = renderer.index('static const dvar_t *R_SaveAdapterEnum(')
+    generated = renderer[start:renderer.index('#endif', start)]
+    if present('src/PC/universal/dvar.c', 'Dvar_FinishStartup'):
+        generated = 'void Dvar_FinishStartup(void);\n' + generated
+    else:
+        generated = 'static void Dvar_FinishStartup(void) {}\n' + generated
+    results.append(compile_and_run('display_mode', generated, ['src/PC/universal/dvar.c']))
+
+if selected('demo_facts'):
+    if not (ROOT / 'src/PC/qcommon/demo_facts.c').exists() or args.baseline:
+        print('SKIP demo_facts: the reader of recordings did not exist before this change')
+    else:
+        seeds = sorted(str(p) for p in args.recordings.rglob('*.dm_1')) if args.recordings else []
+        # The wire format is unaligned by design, and `-1 << bits` is the engine's sign extension.
+        results.append(compile_and_run('demo_facts', '', ['src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c'],
+                                       [str(args.changed_files), str(os.cpu_count() or 1), *seeds],
+                                       ['-UDEDICATED', '-O1', '-fno-sanitize=alignment,shift-base']))
 
 if selected('format_text'):
     if args.baseline:

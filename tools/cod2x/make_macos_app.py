@@ -136,6 +136,7 @@ def main():
     parser.add_argument("--game-dir", type=pathlib.Path, default=None,
                         help="optional developer override; omitted in release bundles")
     parser.add_argument("--frameworks", type=pathlib.Path, help="pinned SDL install prefix for a self-contained bundle")
+    parser.add_argument("--demofacts", type=pathlib.Path, help="demofacts executable (reads recordings for the launcher) to bundle")
     parser.add_argument("--shadergen", type=pathlib.Path, help="cod2-shadergen executable to bundle")
     parser.add_argument("--vkd3d", type=pathlib.Path, help="libvkd3d-shader install prefix from scripts/build-vkd3d.sh")
     parser.add_argument("--version", help="override the numeric release version")
@@ -216,6 +217,15 @@ def main():
             parser.error(f"{name} lacks bundle argument support; rebuild the native target")
         if "libd3d9metal" not in subprocess.check_output(["otool", "-L", str(source)], text=True):
             parser.error(f"{name} is not a Metal build; configure it with COD2_MAC_D3D9=ON")
+    # The reader of recordings needs no library but the system's own.
+    if args.demofacts:
+        if not args.demofacts.is_file():
+            parser.error("--demofacts does not exist")
+        subprocess.run(["lipo", str(args.demofacts), "-verify_arch", "arm64"], check=True)
+        for line in subprocess.check_output(["otool", "-L", str(args.demofacts)], text=True).splitlines()[1:]:
+            dependency = line.split()[0]
+            if not dependency.startswith(("/usr/lib/", "/System/Library/")):
+                parser.error(f"demofacts: non-system dependency {dependency}")
     # The dedicated servers the launcher starts for Servers > Hosting. They have no window, sound or
     # renderer, so anything but a system library among their dependencies is a build mistake.
     servers = [(args.server_engine, "cod2_macos_ded", True), (args.stock_server_engine, "cod2_macos_ded_stock", False)]
@@ -320,6 +330,16 @@ def main():
         make_portable(parser, [tool, library], {tool}, frameworks)
         codesign(library)
         codesign(tool)
+    if args.demofacts:
+        # Reads recordings, which can come from strangers, for the launcher. It needs nothing but the
+        # system's own library and gets no entitlements.
+        helpers = game_contents / "Helpers"
+        helpers.mkdir(exist_ok=True)
+        reader = helpers / "demofacts"
+        expect(helpers, reader.name)
+        shutil.copy2(args.demofacts, reader)
+        reader.chmod(reader.stat().st_mode | 0o111)
+        codesign(reader, None, args.bundle_id + ".demofacts")
     # Every library an engine asks for by name must be in the bundle.
     for engine in engines:
         for line in subprocess.check_output(["otool", "-L", str(engine)], text=True).splitlines()[1:]:
@@ -450,7 +470,7 @@ def main():
         expect(resources / "Fonts", *font_names)
         shutil.copytree(fonts, resources / "Fonts", ignore=shutil.ignore_patterns(".*"))
         info["ATSApplicationFontsPath"] = "Fonts"
-        for policy in ["ConfigCatalog.json", "ConfigRulesets.json", "ConfigOptimizer.json"]:
+        for policy in ["ConfigCatalog.json", "ConfigRulesets.json", "ConfigOptimizer.json", "WeaponNames.json"]:
             shutil.copy2(root / "launcher/Resources" / policy, resources / policy)
             expect(resources, policy)
         for name in ["LICENSE", "NOTICE.md", "CREDITS.md"]:

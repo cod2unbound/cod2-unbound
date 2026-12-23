@@ -32,7 +32,7 @@ for test in policy features mouse url dvar_pool info; do
     clang $flags -Wl,-dead_strip "tests/cod2x/test_$test.c" $source -o "$work/$test"
     "$work/$test"
 done
-clang $flags tests/cod2x/test_features_engine.c src/PC/qcommon/cod2x_features.c src/PC/qcommon/cod2x_protocol.c \
+clang $flags tests/cod2x/test_features_engine.c src/PC/qcommon/cod2x_features.c src/PC/qcommon/cod2x_text.c src/PC/qcommon/cod2x_protocol.c \
     src/PC/qcommon/cod2x_policy.c src/PC/qcommon/cod2x_json.c -o "$work/features-engine"
 "$work/features-engine"
 clang $flags -Wl,-dead_strip tests/cod2x/test_radar_engine.c -o "$work/radar-engine"
@@ -50,7 +50,7 @@ clang $flags -I"$(sdl2-config --prefix)/include" $(sdl2-config --cflags) -Wl,-de
     -DSDL_PollEvent=Test_PollEvent tests/cod2x/test_mouse_input.c src/unix/linux_input.c \
     src/platform/cod2x_native_mouse.c -o "$work/input"
 "$work/input"
-clang $flags -fobjc-arc tests/cod2x/test_url_native.m src/platform/cod2x_native_macos.m \
+clang $flags -fobjc-arc -Wl,-headerpad_max_install_names tests/cod2x/test_url_native.m src/platform/cod2x_native_macos.m \
     src/platform/cod2x_native_shaders.m src/PC/qcommon/cod2x_url.c \
     -framework AppKit -framework Foundation -o "$work/native-url"
 "$work/native-url"
@@ -62,7 +62,14 @@ while [ "$index" -lt 16 ]; do
     index=$((index + 1))
 done
 mkdir -p "$work/apps.noindex"
-python3 tools/cod2x/make_macos_app.py "$work/native-url" "$work/apps.noindex/URLProbe.app" --engine-only --game-dir "$work/game"
+# The packager refuses an engine whose library is not in the bundle. The sanitizer's belongs to the
+# compiler: name it by its full path in the packaged copy, so that the app still runs sanitized.
+cp "$work/native-url" "$work/probe"
+if [ "${COD2X_SANITIZERS:-0}" = 1 ]; then
+    asan=libclang_rt.asan_osx_dynamic.dylib
+    install_name_tool -change "@rpath/$asan" "$(clang -print-file-name="$asan")" "$work/probe"
+fi
+python3 tools/cod2x/make_macos_app.py "$work/probe" "$work/apps.noindex/URLProbe.app" --engine-only --game-dir "$work/game"
 plutil -lint "$work/apps.noindex/URLProbe.app/Contents/Info.plist"
 expected_game=$(cd "$work/game" && pwd -P)
 HOME="$work/home" CFFIXED_USER_HOME="$work/home" COD2_SETUP_NONINTERACTIVE=1 COD2_SETUP_CD_KEY=000000000000000086D3 \

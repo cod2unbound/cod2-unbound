@@ -6327,6 +6327,70 @@
         "src/PC/client_mp/cl_main_mp.c: CL_PlayDemo_f"
       ]
     },
+    "demo_camera": {
+      "title": "Choose the camera of a recording",
+      "summary": "Watch the recording as the recorded player, following another player, or with a free camera.",
+      "details": "Takes player, follow or free. Works only while a recording plays.",
+      "effectSources": [
+        "src/PC/cgame_mp/cg_demo_camera.c: CL_DemoCamera_f"
+      ]
+    },
+    "demo_follow": {
+      "title": "Follow a player in a recording",
+      "summary": "Follow the next player, the previous one or a player by number.",
+      "details": "Takes next, previous or a player number from 0 to 63 other than the recorded player. Works only while a recording plays.",
+      "effectSources": [
+        "src/PC/cgame_mp/cg_demo_camera.c: CL_DemoFollow_f"
+      ]
+    },
+    "demo_leave": {
+      "title": "Leave a recording",
+      "summary": "Stop the recording that plays.",
+      "details": "If the game was started with the recording, it closes. Otherwise the main menu opens. Works only while a recording plays.",
+      "effectSources": [
+        "src/PC/client_mp/cl_demo_control.c: CL_DemoLeave_f"
+      ]
+    },
+    "demo_pause": {
+      "title": "Pause a recording",
+      "summary": "Pause the recording that plays, or let it go on.",
+      "details": "Each use switches between the two. Works only while a recording plays.",
+      "effectSources": [
+        "src/PC/client_mp/cl_demo_control.c: CL_DemoPause_f"
+      ]
+    },
+    "demo_round": {
+      "title": "Jump to another round of a recording",
+      "summary": "Go to the next or the previous round of the recording that plays.",
+      "details": "Takes next or previous. Works only while a recording plays.",
+      "effectSources": [
+        "src/PC/client_mp/cl_demo_seek.c: CL_DemoRound_f"
+      ]
+    },
+    "demo_seek": {
+      "title": "Jump to a time in a recording",
+      "summary": "Go to a time in the recording that plays.",
+      "details": "Takes the time in milliseconds from the start of the recording. Works only while a recording plays.",
+      "effectSources": [
+        "src/PC/client_mp/cl_demo_seek.c: CL_DemoSeek_f"
+      ]
+    },
+    "demo_speed": {
+      "title": "Set how fast a recording plays",
+      "summary": "Play the recording slower or faster.",
+      "details": "Takes one of 0.1, 0.25, 0.5, 1, 2 and 4, where 1 is the normal speed. Works only while a recording plays.",
+      "effectSources": [
+        "src/PC/client_mp/cl_demo_control.c: CL_DemoSpeed_f"
+      ]
+    },
+    "demo_step": {
+      "title": "Step through a recording",
+      "summary": "Pause the recording and move it on by one step.",
+      "details": "Each use moves on by one more step. Works only while a recording plays.",
+      "effectSources": [
+        "src/PC/client_mp/cl_demo_control.c: CL_DemoStep_f"
+      ]
+    },
     "devmap": {
       "title": "Load a map with cheats",
       "summary": "Start the named map on the hosted server and enable cheats.",

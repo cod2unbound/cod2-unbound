@@ -667,6 +667,11 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
         MacServer_CheckQuit();
 #endif
 #if defined(__APPLE__) && defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
+        {
+            extern void MacWindow_QueueQuit(int (*enqueue)(const char *));
+            extern int Cbuf_TryAddText(const char *text);
+            MacWindow_QueueQuit(Cbuf_TryAddText);
+        }
 #if !defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX)
         Cod2xNative_Frame();
 #endif

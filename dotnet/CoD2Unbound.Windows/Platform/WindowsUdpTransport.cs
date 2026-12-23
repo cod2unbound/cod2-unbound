@@ -41,6 +41,13 @@ internal sealed class WindowsUdpTransport : IUdpTransport
                     continue;
                 roundTrip ??= Stopwatch.GetElapsedTime(sent);
                 packets.Add([.. result.Buffer]);
+                if (exchange.Quiet?.Invoke(packets[^1]) is { } quiet)
+                {
+                    var left = exchange.ResponseTimeout - Stopwatch.GetElapsedTime(sent);
+                    if (left <= TimeSpan.Zero)
+                        break;
+                    response.CancelAfter(quiet < left ? quiet : left);
+                }
             }
         }
         catch (SocketException) { }

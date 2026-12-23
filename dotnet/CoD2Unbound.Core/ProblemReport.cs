@@ -16,16 +16,6 @@ public sealed partial class ProblemReportPrivacy(string profile, string localApp
         return MayContainKey(value) ? "[details omitted]" : Scrub(value);
     }
 
-    internal string? Log(string value)
-    {
-        if (MayContainKey(value))
-            return null;
-        string? redacted = CrashReporting.Redact(value, "");
-        if (redacted is null)
-            return null;
-        return Scrub(string.Join('\n', redacted.Split('\n').Where(line => !CrashReporting.IsPrivate(line, [])))).Trim();
-    }
-
     private static string OneLine(string value) =>
         new(value.Select(ch => char.IsControl(ch) ? ' ' : ch).ToArray());
 
@@ -84,21 +74,5 @@ public sealed record ProblemReport(string Details, string IssueUrl)
             string.Join('&', fields));
 
         static string Field(string key, string value) => key + "=" + Uri.EscapeDataString(value);
-    }
-}
-
-public sealed record ProblemLog(string Text, DateTimeOffset Modified);
-
-public sealed record ProblemReportLogs(string Text, DateTimeOffset? GameCopied, DateTimeOffset? ServerCopied,
-    bool GameRefused, bool ServerRefused)
-{
-    public static ProblemReportLogs Build(ProblemLog? game, ProblemLog? server, ProblemReportPrivacy privacy)
-    {
-        string? client = game is null ? null : privacy.Log(game.Text);
-        string? host = server is null ? null : privacy.Log(server.Text);
-        bool copyGame = !string.IsNullOrWhiteSpace(client), copyHost = !string.IsNullOrWhiteSpace(host);
-        return new(copyGame && copyHost ? $"Game log\n\n{client}\n\nServer log\n\n{host}" : copyGame ? client! : copyHost ? host! : "",
-            copyGame ? game!.Modified : null, copyHost ? server!.Modified : null,
-            game is not null && client is null, server is not null && host is null);
     }
 }

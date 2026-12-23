@@ -99,6 +99,8 @@ public sealed record ClientLaunchRequest(GameEdition Edition, GameSettings Setti
 {
     public LaunchLink? Link { get; init; }
     public string? Demo { get; init; }
+    /// <summary>Where watching the recording begins, in milliseconds; from its start without one.</summary>
+    public long? DemoTime { get; init; }
     public ImmutableArray<string> Forwarded { get; init; } = [];
     public ConfigStudioLaunch? Studio { get; init; }
     public ConfigConnectionLaunch? Connection { get; init; }
@@ -160,6 +162,8 @@ public sealed partial record GameLaunchPlan(ImmutableArray<string> Arguments, La
             if (!MediaName.Playable(demo))
                 throw new LaunchPlanException("Rename this demo using letters, numbers, dots, underscores or hyphens before playback.");
             arguments.AddRange(new[] { "+demo", demo });
+            if (request.DemoTime is > 0 and var time)
+                arguments.Add(time.ToString(CultureInfo.InvariantCulture));
         }
 
         if (request.Connection is { } connection)

@@ -1,3 +1,4 @@
+using CoD2Unbound.Core;
 using CoD2Unbound.Windows.Platform;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -25,7 +26,8 @@ public sealed partial class SettingsPage
         ProblemReportDialog.AddCopyFeedback(copy, "Copy Version Info", async () => (await session.ReadProblemReportAsync()).Details);
         var version = Body("Version " + session.Version + (session.Build.Length == 0 ? "" : $" ({session.Build})"));
         version.VerticalAlignment = VerticalAlignment.Center;
-        var versionGroup = new StackPanel { Spacing = 5, Children = { title, Buttons(version, copy),
+        var saveReport = SaveReportAction();
+        var versionGroup = new StackPanel { Spacing = 5, Children = { title, Buttons(version, copy, saveReport),
             Caption("Call of Duty 2 multiplayer, on every platform. Free and open source. You bring your own copy of the game.") } };
         var header = Columns(18, GridLength.Auto, new GridLength(1, GridUnitType.Star));
         Put(header, 0, mark);
@@ -82,6 +84,15 @@ public sealed partial class SettingsPage
         components.Children.Add(SettingRow("Typefaces", "Big Shoulders Stencil and Courier Prime.", LicenceTag("OFL-1.1"), grouped: true));
         panel.Children.Add(new Border { Style = StyleFor("FieldCard"), Padding = new Thickness(0), Child = components });
         panel.Children.Add(Caption("Call of Duty is a registered trademark of Activision Publishing, Inc. CoD2 Unbound is a community project and is not affiliated with or endorsed by Activision. No game content is included."));
+    }
+
+    private Button SaveReportAction()
+    {
+        var save = Action(ProblemReportWords.Action, () => shell.SaveProblemReportAsync(XamlRoot));
+        save.Content = IconLabel(SystemIcon("SystemBug", 16), ProblemReportWords.Action);
+        AutomationProperties.SetName(save, ProblemReportWords.Action);
+        AutomationProperties.SetAutomationId(save, "SettingsSaveProblemReport");
+        return save;
     }
 
     private static Border LicenceTag(string licence) => new()

@@ -34,6 +34,11 @@ struct ConfigImportSafetyTests {
                 require(review(text, dialect: dialect).candidates[0].importable,
                         "\(dialect): stable quotes and command chains remain importable")
             }
+            // Opening the game's quick message menu says nothing by itself.
+            let menu = review("bind v \"mp_QuickMessage\"\n", dialect: dialect).candidates[0]
+            require(menu.importable && menu.classification == .safe && menu.reasons.isEmpty, "\(dialect): the quick message key needs no question: \(menu.reasons)")
+            let spoken = review("bind v \"mp_QuickMessage; say hi\"\n", dialect: dialect).candidates[0]
+            require(spoken.reasons.contains(.chat), "\(dialect): a chat line beside it is still chat")
             }
             for count in [1018, 1019] {
                 let value = "say " + String(repeating: "x", count: count)

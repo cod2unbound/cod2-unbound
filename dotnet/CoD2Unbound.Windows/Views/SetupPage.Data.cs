@@ -40,17 +40,19 @@ public sealed partial class SetupPage
             {
                 SetupDataState.UnfinishedSteam => "An unfinished Steam download",
                 SetupDataState.PathTooLong => "Path too long",
-                _ => $"{data.Survey.Found} of 16 game archives found"
+                _ => data.Look is { } look ? GameFilesWords.Row(look) : $"{data.Survey.Found} of 16 game archives found"
             };
             var choose = FolderButton("Choose Folder…");
             var items = new List<UIElement>
             {
                 Group(Row("folder", data.Path, detail, trailing: choose, mono: true, negative: true)),
-                Banner(SetupBannerTone.Error, "warning", (data.Problem ?? SetupSession.SteamUnfinishedMessage).Replace("main/", @"main\", StringComparison.Ordinal))
+                Banner(SetupBannerTone.Error, "warning", GameFilesWords.Shown(data.Problem ?? SetupSession.SteamUnfinishedMessage))
             };
             if (unfinished)
                 items.Add(Cornered(Action("Finish in Steam", async (_, _) =>
                     await shell.ShowProblemAsync(() => OpenAsync("steam://install/2630")))));
+            else if (data.Look is not null)
+                items.Add(Cornered(Action("Check Again", (_, _) => CheckDataAgainAsync())));
             panel = GlassPanel(6, 12, [.. items]);
             focusTarget = choose;
         }
@@ -63,7 +65,7 @@ public sealed partial class SetupPage
         else if (found)
         {
             var source = copies.FirstOrDefault(copy => WindowsLauncherSession.SamePath(copy.DataPath, data.Path))?.Source ?? GameInstallSource.Chosen;
-            var used = Note("Used where it is. Nothing is copied or changed. Configs, demos and screenshots get their own folder.");
+            var used = Note(GameFilesWords.FoundNote);
             used.Padding = new Thickness(16, 12, 16, 12);
             used.MinHeight = 44;
             panel = GlassPanel(6, 12,
@@ -308,6 +310,14 @@ public sealed partial class SetupPage
         await RefreshAsync();
     }
 
+    private async void CheckDataAgainAsync()
+    {
+        if (Setup.CheckDataAgain().State is SetupDataState.Damaged)
+            session.ShowError(UsageProblem.GameData);
+        focusPending = true;
+        await RefreshAsync();
+    }
+
     private async void OnInstallWithSteam(object sender, RoutedEventArgs args)
     {
         CancellationTokenSource? watch = null;
@@ -344,7 +354,8 @@ public sealed partial class SetupPage
                     steamWatch = null;
                     steamCopy = installed;
                     Setup.ChooseData(installed.DataPath);
-                    await Setup.ContinueAsync();
+                    if (await Setup.ContinueAsync())
+                        session.AcceptSetupFolder();
                     await RefreshAsync();
                 });
             }

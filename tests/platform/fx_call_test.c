@@ -7,6 +7,7 @@ static FxHelper *fixtureHelper;
 void *imp_theFxHelper = &fixtureHelper;
 void Com_Printf(const char *format, ...) {}
 #endif
+demoSeekStage_t cl_demoSeekStage; /* no recording jumps here */
 static FxScheduler scheduler;
 static FxScheduler *schedulerPointer=&scheduler;
 byte *fx_scheduler_ptr=(byte *)&schedulerPointer;

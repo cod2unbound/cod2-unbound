@@ -173,6 +173,75 @@ int UpdateSystemActivity(int activity)
 
 #if COD2_IS_PATCH_13
 
+#if !defined(__APPLE__) && !COD2_HOSTED
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+/* Starts xdg-open without a shell. A child in between ends at once, so the opener
+   belongs to init; the pipe closes when the opener starts and says so when it cannot. */
+static int Linux_OpenAddress(const char *address)
+{
+    int ends[2], status = 0, failed = 0;
+    ssize_t got;
+    pid_t child;
+
+    if (pipe(ends) != 0)
+        return 0;
+    child = fork();
+    if (child == 0) {
+        pid_t opener;
+        close(ends[0]);
+        fcntl(ends[1], F_SETFD, FD_CLOEXEC);
+        opener = fork();
+        if (opener == 0) {
+            int quiet = open("/dev/null", O_RDWR);
+            if (quiet >= 0) {
+                dup2(quiet, 0);
+                dup2(quiet, 1);
+                dup2(quiet, 2);
+            }
+            execlp("xdg-open", "xdg-open", address, (char *)NULL);
+        }
+        if (opener <= 0) {
+            failed = 1;
+            if (write(ends[1], &failed, sizeof(failed)) < 0)
+                _exit(1);
+        }
+        _exit(0);
+    }
+    close(ends[1]);
+    if (child < 0) {
+        close(ends[0]);
+        return 0;
+    }
+    do {
+        got = read(ends[0], &failed, sizeof(failed));
+    } while (got < 0 && errno == EINTR);
+    close(ends[0]);
+    while (waitpid(child, &status, 0) < 0 && errno == EINTR)
+        ;
+    return got == 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+#endif
+
+/* An http or https address, checked by the caller. Opens it in the player's browser
+   and leaves the game running. 1 when the system took it. */
+int Sys_OpenWebPage(const char *address)
+{
+#if defined(__APPLE__) && defined(COD2_X64)
+    extern int MacLaunch_OpenURL(const char *text);
+    return MacLaunch_OpenURL(address);
+#elif defined(__APPLE__) || COD2_HOSTED
+    (void)address;
+    return 0;
+#else
+    return Linux_OpenAddress(address);
+#endif
+}
+
 void Sys_OpenURL(const char *url, int activate)
 {
 #if COD2_HOSTED

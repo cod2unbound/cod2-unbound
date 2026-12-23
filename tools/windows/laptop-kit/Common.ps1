@@ -150,8 +150,10 @@ function Initialize-KitLauncherPictureData([string]$HomePath, [string]$State = '
                 }
                 [void](Get-DataRoot $folder)
             } else {
+                # Setup reads each archive's table of contents: a small whole one, with one made-up text file inside.
+                $whole = [Convert]::FromBase64String('UEsDBBQAAAAAAAAAIVx3Qu/uBwAAAAcAAAAKAAAAcmVhZG1lLnR4dG1hZGUgdXBQSwECFAMUAAAAAAAAACFcd0Lv7gcAAAAHAAAACgAAAAAAAAAAAAAAgAEAAAAAcmVhZG1lLnR4dFBLBQYAAAAAAQABADgAAAAvAAAAAAA=')
                 foreach ($number in 0..15) {
-                    [IO.File]::WriteAllText((Join-Path $main ('iw_{0:D2}.iwd' -f $number)), 'setup archive fixture')
+                    [IO.File]::WriteAllBytes((Join-Path $main ('iw_{0:D2}.iwd' -f $number)), $whole)
                 }
                 if ($State -in 'yours-found','yours-loaded','yours-refused') {
                     $profile = New-Folder (Join-Path $main 'players\KitProfile')

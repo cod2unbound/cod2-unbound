@@ -11,5 +11,53 @@
   "profileId" : "Main",
   "restoredConfig" : "Ly8gbGVnYWN5DQpzZXRhIHNlbnNpdGl2aXR5ICIyIg0Kc2V0YSBuYW1lICLp/yINCg==",
   "restoredMetadata" : "eyJkaXNwbGF5TmFtZSI6Ik1haW4iLCJsYXN0SW1wb3J0ZWRWYWx1ZXMiOnt9LCJsb2NrcyI6W10sIm5vdGVzIjp7fSwib3JpZ2luIjp7ImtpbmQiOiJjcmVhdGVkIn0sInNjaGVtYVZlcnNpb24iOjF9",
-  "swiftRevision" : "33f373dcbe371864e0ece819b3a8a8c51f56fff7"
+  "swiftRevision" : "b8f2eedc21cb5b2ebff55fde3849d4cdee710171",
+  "withoutSelection" : [
+    {
+      "active" : null,
+      "adopted" : null,
+      "backup" : null,
+      "choice" : null,
+      "loadouts" : {
+
+      },
+      "problem" : null,
+      "receipt" : null
+    },
+    {
+      "active" : "Q2xhbg==",
+      "adopted" : "Clan",
+      "backup" : "c2V0YSBzZW5zaXRpdml0eSAiMyIK",
+      "choice" : null,
+      "loadouts" : {
+        "Clan" : "c2V0YSBzZW5zaXRpdml0eSAiMyIK"
+      },
+      "problem" : null,
+      "receipt" : "eyJjb21wbGV0ZWQiOnRydWUsIm9yaWdpbmFsIjoiYzJWMFlTQnpaVzV6YVhScGRtbDBlU0FpTXlJSyIsInNjaGVtYVZlcnNpb24iOjEsInNvdXJjZSI6eyJwcm9maWxlIjp7Il8wIjoiQ2xhbiJ9fSwidGFyZ2V0Ijp7ImNvbmZpZyI6ImMyVjBZU0J6Wlc1emFYUnBkbWwwZVNBaU15SUsiLCJtZXRhZGF0YSI6ImV5SmthWE53YkdGNVRtRnRaU0k2SWtOc1lXNGlMQ0pzWVhOMFNXMXdiM0owWldSV1lXeDFaWE1pT250OUxDSnNiMk5yY3lJNlcxMHNJbTV2ZEdWeklqcDdmU3dpYjNKcFoybHVJanA3SW10cGJtUWlPaUpqY21WaGRHVmtJbjBzSW5OamFHVnRZVlpsY25OcGIyNGlPakY5In0sInRhcmdldElEIjoiQ2xhbiJ9"
+    },
+    {
+      "active" : null,
+      "adopted" : null,
+      "backup" : null,
+      "choice" : null,
+      "loadouts" : {
+        "Clan" : "c2V0YSBzZW5zaXRpdml0eSAiMyIK",
+        "Pub" : "c2V0YSBzZW5zaXRpdml0eSAiNiIK"
+      },
+      "problem" : "None of your loadouts is chosen for your next game. Choose one on Home.",
+      "receipt" : null
+    },
+    {
+      "active" : "UHVi",
+      "adopted" : "Pub",
+      "backup" : "c2V0YSBzZW5zaXRpdml0eSAiNiIK",
+      "choice" : "Pub",
+      "loadouts" : {
+        "Clan" : "c2V0YSBzZW5zaXRpdml0eSAiMyIK",
+        "Pub" : "c2V0YSBzZW5zaXRpdml0eSAiNiIK"
+      },
+      "problem" : null,
+      "receipt" : "eyJjb21wbGV0ZWQiOnRydWUsIm9yaWdpbmFsIjoiYzJWMFlTQnpaVzV6YVhScGRtbDBlU0FpTmlJSyIsInNjaGVtYVZlcnNpb24iOjEsInNvdXJjZSI6eyJwcm9maWxlIjp7Il8wIjoiUHViIn19LCJ0YXJnZXQiOnsiY29uZmlnIjoiYzJWMFlTQnpaVzV6YVhScGRtbDBlU0FpTmlJSyIsIm1ldGFkYXRhIjoiZXlKa2FYTndiR0Y1VG1GdFpTSTZJbEIxWWlJc0lteGhjM1JKYlhCdmNuUmxaRlpoYkhWbGN5STZlMzBzSW14dlkydHpJanBiWFN3aWJtOTBaWE1pT250OUxDSnZjbWxuYVc0aU9uc2lhMmx1WkNJNkltTnlaV0YwWldRaWZTd2ljMk5vWlcxaFZtVnljMmx2YmlJNk1YMD0ifSwidGFyZ2V0SUQiOiJQdWIifQ=="
+    }
+  ]
 }

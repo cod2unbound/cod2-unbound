@@ -4835,7 +4835,7 @@ static void RB_BlurShadowCookieCmd(GfxRenderCommandExecState *execState)
 
         RB_DrawStretchPic(blurMaterial,
                           1.0f, 1.0f, screenWidth - 2.0f, screenHeight - 2.0f,
-#if COD2_RECONCILED
+#if COD2_RECONCILED && !COD2_WIN32_D3D9
                           0.01171875f, 0.98828125f, 0.99609375f, 0.00390625f,
 #else
                           0.01171875f, 0.01171875f, 0.99609375f, 0.99609375f,
@@ -4852,7 +4852,7 @@ static void RB_BlurShadowCookieCmd(GfxRenderCommandExecState *execState)
 
         RB_DrawStretchPic(blurMaterial,
                           1.0f, 1.0f, screenWidth - 2.0f, screenHeight - 2.0f,
-#if COD2_RECONCILED
+#if COD2_RECONCILED && !COD2_WIN32_D3D9
                           0.00390625f, 0.99609375f, 0.98828125f, 0.01171875f,
 #else
                           0.00390625f, 0.00390625f, 0.98828125f, 0.98828125f,
@@ -5214,7 +5214,12 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         float bloomCutoff = r_glowBloomCutoff->current.value;
         int bloomDesat = r_glowBloomDesaturation->current.integer;
         backEnd.codeConsts[32][0] = bloomCutoff;
+#if defined(COD2_X64)
+        /* At a cutoff of 1 only pure white passes, and white stays 1 at any finite scale. */
+        backEnd.codeConsts[32][1] = bloomCutoff < 1.0f ? 1.0f / (1.0f - bloomCutoff) : 1.0f;
+#else
         backEnd.codeConsts[32][1] = 1.0f / (1.0f - bloomCutoff);
+#endif
         backEnd.codeConsts[32][2] = 0.0f;
         *(int *)&backEnd.codeConsts[32][3] = bloomDesat;
 

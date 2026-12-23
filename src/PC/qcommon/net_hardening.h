@@ -37,6 +37,12 @@ int NetHardening_ReliableAckInWindow(int sequence, int acknowledge);
  * An empty expected password never matches. */
 int NetHardening_PasswordMatches(const char *given, const char *expected);
 
+/* 16 hexadecimal digits made up once per start of the program, from the system's
+ * random source only; empty when that gives nothing. A server sends it with its
+ * answer to a query, so a player's local list can tell that two answers come
+ * from one server. It says nothing about the server. */
+const char *NetHardening_RunValue(void);
+
 int NetHardening_SVC_RateLimit(int nowMsec);
 int NetHardening_SVC_RateLimitAddress(struct netadr_t from, int nowMsec);
 

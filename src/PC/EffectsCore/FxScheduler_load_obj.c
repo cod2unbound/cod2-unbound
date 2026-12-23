@@ -23,6 +23,7 @@ extern int FS_Read(void *buffer, int len, int f);
 extern void FS_FCloseFile(fileHandle_t f);
 extern void *Hunk_AllocateTempMemoryInternal(int size);
 extern void Hunk_FreeTempMemory(void *buf);
+extern int gpGroupsTooDeep;
 extern Bool GenericParser2_Parse(const GenericParser2 *parser, char **bufPtr, int cleanFirst, int writeable);
 extern void *Hunk_AllocAlignInternal(int size, int align);
 extern void FX_Print(const char *fmt, ...);
@@ -143,6 +144,10 @@ static Bool BM_NOINLINE FX_ParseEffectFile(const char *name, GenericParser2 *par
     bufParse = buf;
     GenericParser2_Parse(parser, &bufParse, 1, 0);
     Hunk_FreeTempMemory(buf);
+    if (gpGroupsTooDeep) {
+        FX_Print("^1Effect file load failed: %s: groups are nested too deeply\n", fileName);
+        return 0;
+    }
     return 1;
 }
 
@@ -258,6 +263,12 @@ EffectTemplate *FX_RegisterEffect(const char *fileName)
         fileName++;
 
     if (strnicmp(fileName, "fx/", 3) == 0) {
+        /* A longer name was written past the end of strippedFileName. It could
+           not be found anyway: "fx/", the name and ".efx" must fit 64 bytes. */
+        if (strlen(fileName + 3) >= sizeof(strippedFileName)) {
+            FX_Print("Effect file load failed: %s: the name is too long\n", fileName);
+            return defaultEffect;
+        }
         Com_StripExtension(fileName + 3, strippedFileName);
         strlwr(strippedFileName);
 

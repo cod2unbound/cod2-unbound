@@ -175,13 +175,6 @@ void Com_Printf(const char *format, ...)
     va_end(args);
 }
 
-void I_strncpyz(char *dest, const char *src, int size)
-{
-    assert(size > 0);
-    snprintf(dest, size, "%s", src);
-}
-
-int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 int stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 int strcmpi(const char *a, const char *b) { return strcasecmp(a, b); }
 int strnicmp(const char *a, const char *b, size_t n) { return strncasecmp(a, b, n); }
@@ -192,14 +185,6 @@ char *strlwr(char *text)
     for (cursor = text; *cursor; ++cursor)
         *cursor = tolower((unsigned char)*cursor);
     return text;
-}
-
-void Com_StripExtension(const char *name, char *dest)
-{
-    const char *dot = strrchr(name, '.');
-    size_t length = dot ? (size_t)(dot - name) : strlen(name);
-    memcpy(dest, name, length);
-    dest[length] = 0;
 }
 
 qboolean Com_ValidXModelName(const char *name)

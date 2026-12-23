@@ -1834,6 +1834,15 @@ void RB_TessEntity(const GfxEntity *re)
             float railWidth;
             railWidth = r_railCoreWidth->current.value;
             float invLen = segLen * 0.00390625f;
+#if defined(COD2_X64)
+            /* One texture width across the line, one repeat every 256 units along it. */
+            if (isDx7)
+                RB_AddLineDx7_impl((float *)b_start, (float *)b_end,
+                                   railWidth, color, 0.0f, 0.0f, 1.0f, invLen);
+            else
+                RB_AddLine_impl((float *)b_start, (float *)b_end,
+                                railWidth, color, 0.0f, 0.0f, 1.0f, invLen);
+#else
 
             if (isDx7) {
                 RB_AddLineDx7_impl((float *)b_start, (float *)b_end,
@@ -1842,6 +1851,7 @@ void RB_TessEntity(const GfxEntity *re)
                 RB_AddLine_impl((float *)b_start, (float *)b_end,
                                 railWidth, color, 0.0f, 0.0f, invLen, 1.0f);
             }
+#endif
         }
         return;
     }

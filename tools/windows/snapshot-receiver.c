@@ -1,5 +1,6 @@
 /* Loopback-only client for the Windows snapshot oracle. */
 #include "common_types.h"
+#include "PC/client_mp/cl_web_question.h"
 #include "PC/qcommon/qcommon_funcs.h"
 #include <errno.h>
 #include <inttypes.h>
@@ -117,11 +118,14 @@ char *Dvar_GetString(const char *name) { (void)name; return ""; }
 void CL_AddReliableCommand(const char *cmd) { Com_Error(0, "Unexpected command: %s", cmd); }
 void CL_NextDownload(void) { Com_Error(0, "Unexpected download"); }
 void Sys_OpenURL(const char *url, int activate) { (void)url; (void)activate; CL_NextDownload(); }
+int CL_CheckWebAddress(const char *text, webAddress_t *address) { (void)text; (void)address; CL_NextDownload(); return 0; }
+void CL_PlainFileName(char *out, int size, const char *name) { (void)out; (void)size; (void)name; CL_NextDownload(); }
+void CL_WebQuestionAsk(const webAddress_t *address, const char *file) { (void)address; (void)file; CL_NextDownload(); }
 void Cbuf_ExecuteText(int exec, const char *text) { (void)exec; (void)text; CL_NextDownload(); }
 void FS_BuildOSPath(const char *base, const char *game, const char *path, char *out)
 { (void)base; (void)game; (void)path; (void)out; CL_NextDownload(); }
 fileHandle_t FS_SV_FOpenFileWrite(const char *path) { (void)path; CL_NextDownload(); return 0; }
-void FS_SV_Rename(const char *from, const char *to) { (void)from; (void)to; CL_NextDownload(); }
+int FS_SV_Rename(const char *from, const char *to) { (void)from; (void)to; CL_NextDownload(); return 0; }
 int FS_Write(const void *data, int len, fileHandle_t fd)
 { (void)data; (void)len; (void)fd; CL_NextDownload(); return 0; }
 void FS_FCloseFile(fileHandle_t fd) { (void)fd; CL_NextDownload(); }

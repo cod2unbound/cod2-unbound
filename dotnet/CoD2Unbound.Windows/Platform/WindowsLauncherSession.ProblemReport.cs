@@ -1,23 +1,9 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 using CoD2Unbound.Core;
 using Microsoft.Win32;
 
 namespace CoD2Unbound.Windows.Platform;
-
-internal sealed record ProblemLogFile(string Folder, string Name, DateTimeOffset Modified, string Kind)
-{
-    internal async Task<ProblemLog> ReadAsync()
-    {
-        using var input = WindowsFiles.Open(Folder, Name);
-        if (input.Length > GameSessionLog.FileLimit)
-            throw new IOException("The log is too large to copy.");
-        byte[] bytes = new byte[(int)input.Length];
-        await input.ReadExactlyAsync(bytes);
-        return new(Encoding.UTF8.GetString(bytes), Modified);
-    }
-}
 
 internal sealed partial class WindowsLauncherSession
 {
@@ -26,20 +12,20 @@ internal sealed partial class WindowsLauncherSession
     internal string Build => typeof(WindowsLauncherSession).Assembly.GetName().Version is { Revision: > 0 } number
         ? number.Revision.ToString(CultureInfo.InvariantCulture) : "";
 
-    internal async Task<ProblemReportPrivacy> ReadReportPrivacyAsync(bool includeLogSecrets = false)
+    private async Task<ProblemReportPrivacy> ReadReportPrivacyAsync() =>
+        new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            [.. WindowsReportFacts.PrivateNames(), await ReadRawPlayerNameAsync() ?? ""]);
+
+    /// What Save Problem Report… can't read from a file, as it is now. The CD key itself is never read for it.
+    internal async Task<ProblemReportInput> ReadProblemReportInputAsync()
     {
-        List<string> privateValues = [.. WindowsReportFacts.PrivateNames(), await ReadRawPlayerNameAsync() ?? ""];
-        if (includeLogSecrets)
-        {
-            privateValues.Add(await credentials.ReadAsync(SetupSession.KeySecret, default) ?? "");
-            // Logs can come from a different loadout than the one currently active.
-            foreach (var profile in await ReadLoadoutChoicesAsync())
-                if (await gameFolder.ReadAsync($"main/players/{profile.Id}/config_mp.cfg", default) is { } bytes &&
-                    new ConfigDocument(bytes.AsSpan(), PlayerDialect).EffectiveSetting("name") is { } name)
-                    privateValues.Add(name);
-        }
-        return new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), privateValues);
+        // The report says what the settings file holds; one that can't be written now doesn't stop it.
+        try { await Settings.FlushAsync(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        string details = (await ReadProblemReportAsync()).Details;
+        return new(HomePath, new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName, Environment.MachineName),
+            Setup.DataPath, details, Setup.HasStoredKey);
     }
 
     internal async Task<ProblemReport> ReadProblemReportAsync()
@@ -56,7 +42,7 @@ internal sealed partial class WindowsLauncherSession
             string[] adapters = [.. WindowsGraphicsFacts.AdapterNames().Concat(displays.Select(item => item.Adapter))
                 .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.OrdinalIgnoreCase)];
             return ProblemReport.Create(Version, Build, IncludedVersions, ReportWindowsVersion(), WindowsDisplays.GraphicsName(Renderer),
-                $"{LauncherText.Resolution(resolution)} {WindowsDisplays.ModeName(settings.Fullscreen).ToLowerInvariant()}",
+                $"{LauncherText.Resolution(resolution)} {WindowsDisplays.ModeName(settings.Fullscreen)}",
                 adapters.Length == 0 ? "Unavailable" : string.Join(" · ", adapters),
                 string.IsNullOrWhiteSpace(display?.Adapter) ? "Unavailable" : display.Adapter, privacy);
         });
@@ -88,30 +74,5 @@ internal sealed partial class WindowsLauncherSession
             release[2] is 'H' or 'h' && char.IsAsciiDigit(release[3]))
             edition += " " + release;
         return edition;
-    }
-
-    internal async Task<(ProblemLogFile? Game, ProblemLogFile? Server)> FindProblemLogsAsync()
-    {
-        var servers = await Hosting.ReadAsync();
-        return await Task.Run(() =>
-        {
-            var crash = LatestProblemLog(HomePath, WindowsCrashReport.FilePrefix + "*.txt", "crash report", WindowsCrashReport.IsReportName);
-            var engine = LatestProblemLog(LogsPath, "engine-*.log", "game log");
-            var game = crash is not null && (engine is null || crash.Modified >= engine.Modified) ? crash : engine;
-            var server = servers.Select(server => LatestProblemLog(Hosting.LogFolder(server.Id), "engine-*.log", "server log"))
-                .Where(file => file is not null).OrderByDescending(file => file!.Modified).FirstOrDefault();
-            return (game, server);
-        });
-    }
-
-    private static ProblemLogFile? LatestProblemLog(string directory, string pattern, string kind, Func<string, bool>? filter = null)
-    {
-        if (!Directory.Exists(directory))
-            return null;
-        using var root = new WindowsFiles.DirectoryHandles(directory);
-        var latest = new DirectoryInfo(directory).EnumerateFiles(pattern)
-            .Where(file => (file.Attributes & FileAttributes.ReparsePoint) == 0 && (filter is null || filter(file.Name)))
-            .OrderByDescending(file => file.LastWriteTimeUtc).FirstOrDefault();
-        return latest is null ? null : new(directory, latest.Name, latest.LastWriteTimeUtc, kind);
     }
 }

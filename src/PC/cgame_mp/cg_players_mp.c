@@ -3,6 +3,9 @@
 #include "headers/PC/cgame_mp/cg_local.h"
 #include <string.h>
 #include "cg_cod2x_spectator.h"
+#if defined(COD2_X64)
+#include "cg_demo_camera.h"
+#endif
 
 extern const dvar_t *cg_debugPosition;
 extern const dvar_t *cg_headIconMinScreenRadius;
@@ -806,6 +809,10 @@ void CG_Player(centity_t *cent)
 
     ((GfxEntity *)body)->renderFxFlags = 0x80;
 
+#if defined(COD2_X64)
+    if (CG_DemoCameraInside(cent->lerpOrigin, es->eFlags))
+        return;
+#endif
 #if COD2X_SPECTATOR
     CG_Cod2xTagPlayer((GfxEntity *)body, obj, cent);
 #endif

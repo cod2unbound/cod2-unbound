@@ -7,6 +7,16 @@
 #include "macos_console.h"
 #endif
 
+/* Leaving exclusive fullscreen puts the window, now as large as the desktop, on top
+ * of the app the player went to. That app stays in front; the game waits behind it. */
+void MacWindow_StepBehind(SDL_Window *window)
+{
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (!NSApp.active && SDL_GetWindowWMInfo(window, &info) && info.subsystem == SDL_SYSWM_COCOA)
+        [info.info.cocoa.window orderBack:nil];
+}
+
 /* SDL2 compatibility drops SDL3's occluded event. Query Cocoa after the event
  * pump instead: Mission Control can cover a key window without taking focus. */
 int MacWindow_IsVisible(SDL_Window *window)
@@ -27,17 +37,71 @@ int MacWindow_IsVisible(SDL_Window *window)
     return native.visible && !native.miniaturized &&
            (native.occlusionState & NSWindowOcclusionStateVisible) != 0;
 }
-#if defined(__APPLE__) && defined(COD2_X64)
+#if defined(__APPLE__) && defined(COD2_X64) && COD2_X64
 
-#if COD2_X64
+/* SDL handles AppKit Quit in its own NSApplication subclass. When we create
+ * the application first, SDL still installs its delegate but uses our app. */
+static BOOL quitPending;
+
+@interface MacGameApplication : NSApplication
+@end
+
+@implementation MacGameApplication
+- (void)finishLaunching
+{
+    [super finishLaunching];
+    /* AppKit can leave its quit action pending inside an NSAlert modal loop.
+     * Receive only the quit Apple event here. SDL keeps its delegate. */
+    [NSAppleEventManager.sharedAppleEventManager setEventHandler:self
+        andSelector:@selector(handleQuitEvent:reply:)
+        forEventClass:kCoreEventClass andEventID:kAEQuitApplication];
+}
+
+- (void)handleQuitEvent:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply
+{
+    (void)event;
+    (void)reply;
+    [self terminate:nil];
+}
+
+- (void)terminate:(id)sender
+{
+    (void)sender;
+    quitPending = YES;
+    if (self.modalWindow)
+        [self stopModalWithCode:NSModalResponseCancel];
+}
+
+- (NSModalResponse)runModalForWindow:(NSWindow *)window
+{
+    /* A cancelled dialog can lead directly to another before a frame runs. */
+    if (quitPending)
+        return NSModalResponseCancel;
+    return [super runModalForWindow:window];
+}
+@end
+
+static void MacWindow_InitApplication(void)
+{
+    if (!NSApp) {
+        [MacGameApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        [NSApp finishLaunching];
+    }
+}
+
+void MacWindow_QueueQuit(int (*enqueue)(const char *))
+{
+    /* A Cocoa callback can arrive from a modal loop or inside SDL during
+     * loading. Let the main loop submit the command when the engine is ready. */
+    if (quitPending && enqueue("quit\n"))
+        quitPending = NO;
+}
+
 int MacWindow_ShowStartupAlert(const SDL_MessageBoxData *message, int *result)
 {
     @autoreleasepool {
-        if (!NSApp) {
-            [NSApplication sharedApplication];
-            [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-            [NSApp finishLaunching];
-        }
+        MacWindow_InitApplication();
         NSAlert *alert = [[NSAlert alloc] init];
         alert.alertStyle = message->flags & SDL_MESSAGEBOX_ERROR ? NSAlertStyleCritical :
             (message->flags & SDL_MESSAGEBOX_WARNING ? NSAlertStyleWarning : NSAlertStyleInformational);
@@ -59,7 +123,6 @@ int MacWindow_ShowStartupAlert(const SDL_MessageBoxData *message, int *result)
         return -1;
     }
 }
-#endif
 
 /* Carbon Mac 1.3 lazily builds a scrolling TXN view and a separate edit
  * control. Keep this in the existing ObjC bridge so neither the engine nor
@@ -155,11 +218,7 @@ static int consoleLanguage;
 
 static void MacConsole_CreateWindow(void)
 {
-    if (!NSApp) {
-        [NSApplication sharedApplication];
-        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-        [NSApp finishLaunching];
-    }
+    MacWindow_InitApplication();
     consoleDelegate = [[CoDSystemConsole alloc] init];
     consoleWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 620, 450)
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
@@ -406,11 +465,7 @@ void MacWindow_DrawSplash(const char *directory)
             return;
         /* Match the existing native first-launch AppKit bootstrap. SDL video
          * must remain deferred so MacDisplay can set its initialization hints. */
-        if (!NSApp) {
-            [NSApplication sharedApplication];
-            [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-            [NSApp finishLaunching];
-        }
+        MacWindow_InitApplication();
         if (!splashExitRegistered) {
             if (atexit(MacWindow_DestroySplash) != 0) {
                 MacWindow_DestroySplash();

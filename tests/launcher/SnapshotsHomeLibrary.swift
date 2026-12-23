@@ -4,24 +4,27 @@ import SwiftUI
 // Review harness, owner ship-home-library. Home and Library screens and the Library part of the page actions.
 
 extension Snapshots {
-    static let homeLibraryScreens = ["home", "home-first", "home-address", "home-attention", "home-running", "home-crash", "home-crash-log", "home-matches-off",
-                                     "library-matches", "library-demos", "library-screenshots"]
+    static let homeLibraryScreens = ["home", "home-first", "home-address", "home-attention", "home-game-files", "home-game-files-one", "home-running", "home-crash", "home-crash-log", "home-matches-off",
+                                     "library-matches", "library-demos", "library-screenshots", "library-recording", "library-recording-players", "library-recording-unread"]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let homeLibraryPageScreens = ["home-news-first", "home-news-long", "home-news-all", "home-update", "home-update-installing", "home-updated", "home-updated-server", "home-updated-servers",
                                          "home-update-failed", "home-crash-sent", "home-crash-not-sent",
                                          "library-matches-empty", "library-matches-off", "library-matches-off-kept", "library-matches-error", "library-demos-selected",
                                          "library-screenshots-selected", "library-empty", "library-empty-screenshots", "library-reloaded",
                                          "library-error", "library-renaming", "library-rename-error", "library-trash", "library-running", "library-missing",
-                                         "library-trashed", "home-loadout", "home-loadout-unreadable", "home-loadout-resolution"]
-    static let homeLibraryAccessibilityScreens = ["home", "home-crash-log", "home-first", "home-address", "home-attention", "home-running", "home-matches-off",
-                                                  "library-matches", "library-demos", "library-screenshots"]
+                                         "library-trashed", "home-loadout", "home-loadout-unreadable", "home-loadout-resolution", "home-silent"] + recordingScreens
+    static let homeLibraryAccessibilityScreens = ["home", "home-crash-log", "home-first", "home-address", "home-attention", "home-game-files", "home-game-files-one", "home-running", "home-matches-off",
+                                                  "library-matches", "library-demos", "library-screenshots", "library-recording", "library-recording-players", "library-recording-unread"]
     static let homeLibraryLabels: [String: [String]] = [
         "home": ["Launch", "Join Northern Lights | Public", "Find a Server", "Jump back in", "All Recent", "Join Sunday Rifles · EU",
                  "Last match", "All Matches", "Connection Steady", "Open Check-up", "What’s New", "See All"],
         "home-news-all": ["What’s New", "Release Notes", "Done", "Open Configs: 14 more player setups"],
         "home-first": ["Launch", "Find a Server", "NOTHING PLAYED YET", "NOT MEASURED YET"],
         "home-address": ["Join 203.0.113.77:28960", "203.0.113.77:28960, Joined by address"],
+        "home-silent": ["Sunday Rifles · EU, Didn’t answer", "Join Sunday Rifles · EU"],
         "home-attention": ["Approximate shaders. Build the original shaders"],
+        "home-game-files": ["2 game files are damaged. Open Game Data settings"],
+        "home-game-files-one": ["1 game file is damaged. Open Game Data settings"],
         "home-crash-log": ["Show Game Log"],
         "home-running": ["Return to Game", "Quit Game"],
         "home-matches-off": ["MATCH SUMMARIES ARE OFF", "Turn On in Settings…"],
@@ -39,14 +42,14 @@ extension Snapshots {
         "library-matches-off": ["MATCH SUMMARIES ARE OFF", "Turn On in Settings…"],
         "library-matches-off-kept": ["Match summaries are off, so new matches aren’t added", "Turn On in Settings…", "Toujane, Search & Destroy", "Delete Summaries…"],
         "library-matches-error": ["MATCHES UNAVAILABLE", "Try Again"],
-        "library-demos": ["Demo toujane_tdm_1110_2114.dm_1", "Play toujane_tdm_1110_2114.dm_1", "More actions for toujane_tdm_1110_2114.dm_1", "Show in Finder"],
+        "library-demos": ["Demo toujane_sd_1110_2114.dm_1", "Watch toujane_sd_1110_2114.dm_1", "Open toujane_sd_1110_2114.dm_1", "More actions for toujane_sd_1110_2114.dm_1", "Show in Finder"],
         "library-screenshots": ["Screenshot, Toujane", "Show in Finder"],
         "library-empty": ["NO RECORDINGS", "Step 1", "Show Demos Folder"],
         "library-empty-screenshots": ["NO SCREENSHOTS", "Show Screenshots Folder"],
         "library-renaming": ["Rename recording", "Recording name", "Cancel", "Rename"],
         "library-rename-error": ["Enter a name without slashes or colons", "Cancel", "Rename"],
         "library-trash": ["Move to Trash", "Cancel"],
-        "library-trashed": ["Moved “toujane_tdm_1110_2114.dm_1” to the Trash", "Undo"],
+        "library-trashed": ["Moved “toujane_sd_1110_2114.dm_1” to the Trash", "Undo"],
     ]
 }
 

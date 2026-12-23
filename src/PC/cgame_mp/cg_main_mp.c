@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #endif
@@ -411,11 +412,15 @@ int CG_CrosshairPlayer(void)
 
 void CG_GameMessage(const char *msg)
 {
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
+        return;
     CL_ConsolePrint(1, msg, 0, cg_gameMessageWidth->current.integer);
 }
 
 void CG_BoldGameMessage(const char *msg)
 {
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
+        return;
     CL_ConsolePrint(2, msg, 0, cg_gameBoldMessageWidth->current.integer);
 }
 
@@ -431,6 +436,12 @@ void CG_StartAmbient(void)
     const snd_alias_t *alias;
     int fadeTime;
     int diff;
+
+    /* Opening its file takes longer than reading minutes of a recording. */
+    if (cl_demoSeekStage != DEMO_SEEK_NONE) {
+        CL_DemoSeekAmbient();
+        return;
+    }
 
     infoString = CL_GetConfigString(3);
     alias = CL_PickSoundAlias(Info_ValueForKey(infoString, "n"));
@@ -702,7 +713,7 @@ static inline __attribute__((always_inline)) int CG_PlayPickedAlias(const snd_al
 {
     int msec;
 
-    if (pAlias == NULL) {
+    if (pAlias == NULL || cl_demoSeekStage != DEMO_SEEK_NONE) {
         return 0;
     }
 
@@ -829,7 +840,8 @@ void CG_PlaySmokeGrenadesAtTime(int gametime)
     if (!smokeFx)
         return;
 
-    Com_Printf("Playing smoke grenades at time %i\n", gametime);
+    if (cl_demoSeekStage == DEMO_SEEK_NONE)
+        Com_Printf("Playing smoke grenades at time %i\n", gametime);
 
     minTime = gametime - (int)(FX_GetEffectLength(smokeFx) + 1.0f);
     smokeGrenadeES = CG_FindSmokeGrenadeEntityState(minTime, gametime);
@@ -842,22 +854,26 @@ void CG_PlaySmokeGrenadesAtTime(int gametime)
 
     FX_Rewind(*(int *)(smokeGrenadeES + 0x54));
     FX_WarpTime(gametime + 0x1d4c0);
-    Com_Printf("Warping FX time to %i to kill off existing effects\n", gametime + 0x1d4c0);
+    if (cl_demoSeekStage == DEMO_SEEK_NONE)
+        Com_Printf("Warping FX time to %i to kill off existing effects\n", gametime + 0x1d4c0);
 
     do {
         int smokeTime = *(int *)(smokeGrenadeES + 0x54);
 
-        Com_Printf("Warping FX time to %i\n", smokeTime);
+        if (cl_demoSeekStage == DEMO_SEEK_NONE)
+            Com_Printf("Warping FX time to %i\n", smokeTime);
         FX_WarpTime(smokeTime);
 
-        Com_Printf("Playing smoke grenade at time %i\n", smokeTime);
+        if (cl_demoSeekStage == DEMO_SEEK_NONE)
+            Com_Printf("Playing smoke grenade at time %i\n", smokeTime);
         FX_PlayEffect(smokeFx, (const vec_t *)(smokeGrenadeES + 0x18), up);
 
         smokeGrenadeES = CG_FindSmokeGrenadeEntityState(smokeTime + 1, gametime);
     } while (smokeGrenadeES);
 
 done:
-    Com_Printf("Done with smoke grenades, now warping FX time to current time %i\n", gametime);
+    if (cl_demoSeekStage == DEMO_SEEK_NONE)
+        Com_Printf("Done with smoke grenades, now warping FX time to current time %i\n", gametime);
     FX_WarpTime(gametime);
 }
 

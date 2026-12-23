@@ -60,9 +60,6 @@ void CFence_CFence(const CFence *p, const void *start, UINT32 size, UINT32 frame
 { (void)p; (void)start; (void)size; (void)frame; abort(); }
 void CVAOPacket_ReleaseBuffer(const void *p, UINT32 n)
 { (void)p; (void)n; abort(); }
-void MacShim_RecordObject(const void *p, int backend)
-{ (void)p; (void)backend; abort(); }
-void MacShim_ForgetObject(const void *p) { (void)p; abort(); }
 void glFinishFenceAPPLE(GLuint fence) { (void)fence; abort(); }
 void glFlushVertexArrayRangeAPPLE(GLsizei length, const void *pointer)
 { (void)length; (void)pointer; abort(); }
@@ -79,6 +76,10 @@ r_backEndGlobals_t backEnd;
 refimport_t ri;
 GfxBackEndData *backEndData;
 int RB_ShadowCookiesValid(void) { return 0; }
+#if COD2_MAC_D3D9
+/* No effects layer is active here. */
+void *RB_FxLayer_FloatZ(int *slot) { (void)slot; return NULL; }
+#endif
 void *imp_tess = &tess, *imp_rgp = &rgp, *imp_backEnd = &backEnd, *imp_dx = &dx;
 static byte special, uploading;
 void *imp_g_special = &special, *imp_g_WarmOff = &uploading;

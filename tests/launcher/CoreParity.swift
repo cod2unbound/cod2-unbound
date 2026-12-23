@@ -47,6 +47,9 @@ import Foundation
         hosting["updateInstalled"] = HostedUpdateParity.installed()
         hosting["swiftRevision"] = revision
         try fixture("hosting", payload: hosting, mode: mode, output: output)
+        var gameFiles = try GameFilesParity.build(scratch: scratch.appendingPathComponent("parity-game-files"))
+        gameFiles["swiftRevision"] = revision
+        try fixture("game-files", payload: gameFiles, mode: mode, output: output)
         var setup = try SetupParity.build(scratch: scratch)
         setup["swiftRevision"] = revision
         try fixture("setup", payload: setup, mode: mode, output: output)
@@ -58,6 +61,9 @@ import Foundation
         var library = try LibraryParity.build()
         library["swiftRevision"] = revision
         try fixture("library", payload: library, mode: mode, output: output)
+        var recordings = try RecordingsParity.build(root: root)
+        recordings["swiftRevision"] = revision
+        try fixture("recordings", payload: recordings, mode: mode, output: output)
         var chains = try ChainsParity.build(root: root, scratch: scratch)
         chains["swiftRevision"] = revision
         try fixture("chains", payload: chains, mode: mode, output: output)

@@ -412,21 +412,24 @@ private struct HomeChips: View {
 
     /// The loadout chip's words: the next game's loadout and its resolution, which belongs to the loadout.
     private var loadoutFace: (text: String, spoken: String) {
-        guard let name = model.nextGameLoadoutName else { return ("Loadout unavailable", "Loadout unavailable") }
+        guard let name = model.nextGameLoadoutName else {
+            let words = model.needsLoadoutChoice ? "Choose a loadout" : "Loadout unavailable"
+            return (words, words)
+        }
         let size = model.nextGameResolution.value
         return ("\(name) loadout · " + SettingsText.resolution(size), "\(name) loadout, " + size.replacingOccurrences(of: "x", with: " by "))
     }
 
     /// Before loadouts exist there is nothing to choose: the display chip carries the resolution.
     @ViewBuilder private var loadoutChip: some View {
-        if model.usesLoadouts { LoadoutChip(model: model, face: loadoutFace) }
+        if model.usesLoadouts || model.needsLoadoutChoice { LoadoutChip(model: model, face: loadoutFace) }
     }
 
     private var displayChip: some View {
         let size = model.settings.resolution.replacingOccurrences(of: "x", with: " × ")
-        let mode = ["exclusive": "Exclusive fullscreen", "borderless": "Borderless", "spaces": "Native Space", "windowed": "Window"][model.settings.fullscreen] ?? "Fullscreen"
+        let mode = ScreenChoice.saved(model.settings.fullscreen).title
         let spokenSize = model.settings.resolution.replacingOccurrences(of: "x", with: " by ")
-        let spoken = model.usesLoadouts ? "Display mode, \(mode.lowercased())" : "Display, \(spokenSize), \(mode.lowercased())"
+        let spoken = model.usesLoadouts ? "Display mode, \(mode)" : "Display, \(spokenSize), \(mode)"
         return Chip("\(spoken). Open Display settings", size: .large, glass: true, action: { model.openSettings(.display) }) {
             Image(systemName: "display").font(.system(size: 14)).foregroundStyle(palette.chipIcon)
             Text(model.usesLoadouts ? mode : "\(size) · \(mode)")
@@ -454,10 +457,10 @@ private struct HomeChips: View {
         Chip("\(item.title). \(item.fix)", size: .large, glass: true, action: { model.fix(item) }) {
             Image(systemName: "exclamationmark.triangle").font(.system(size: 14, weight: .medium)).foregroundStyle(palette.accent)
             Text(item.title + " ·")
-            Text("Fix…").fontWeight(.semibold).foregroundStyle(palette.accent)
+            Text(item.action).fontWeight(.semibold).foregroundStyle(palette.accent)
         }
         .overlay(Capsule().strokeBorder(palette.selectionStroke, lineWidth: 1).allowsHitTesting(false))
-        .disabled(model.gameRunning || model.installingUpdate)
+        .disabled(model.gameRunning && !item.onlyShows || model.installingUpdate)
         .help(item.fix)
     }
 }
@@ -484,7 +487,7 @@ private struct LoadoutChip: View {
     private var label: some View { Text(face.text).lineLimit(1) }
     private func showMenu(_ choices: [LoadoutChoice]) {
         guard let view = anchor.view else { return }
-        let current = choices.first(where: \.inUse) ?? choices[0]
+        let current = model.needsLoadoutChoice ? nil : choices.first(where: \.inUse) ?? choices[0]
         // While the game runs, it keeps the loadout it started with: the choice applies next time, so it waits.
         let entries: [PullDownMenu.Entry] = [.header("Use for your next game")]
             + choices.map { choice in
@@ -493,7 +496,8 @@ private struct LoadoutChip: View {
                     model.useLoadoutForNextGame(choice.id)
                 }
             }
-            + [.separator, .item("Edit \(current.name) in Configs…", enabled: model.canNavigate, action: model.openLoadoutInConfigs)]
+            + [.separator, .item(current.map { "Edit \($0.name) in Configs…" } ?? "Open Configs", enabled: model.canNavigate,
+                                action: current == nil ? model.openConfigs : model.openLoadoutInConfigs)]
         PullDownMenu.show(entries, below: view)
     }
 }
@@ -585,20 +589,24 @@ private struct RecentRow: View {
     @State private var hovering = false
     var body: some View {
         let name = QuakeColors.plain(server.name)
-        // A server joined by address and never listed: its version is unknown and Servers can't show it.
+        // A server joined by address and never listed: its version is unknown.
         let listed = model.isListed(server)
         let detail: [String] = [server.knownMap.map(MapCatalog.displayName), server.knownMode.map(GameModes.long),
                                 listed ? (ServerFacts(server).isCoD2x ? "CoD2x" : "Original 1.3") : nil].compactMap { $0 }
-        let subtitle = listed || !detail.isEmpty ? detail.joined(separator: " · ") : "Joined by address"
+        let subtitle = listed || !detail.isEmpty ? detail.joined(separator: " · ") : model.savedServerStatus(server) ?? "Joined by address"
         let compactDetail = [server.knownMap.map(MapCatalog.displayName), server.knownMode.map(GameModes.short),
                              listed ? (ServerFacts(server).isCoD2x ? "CoD2x" : "Original 1.3") : nil].compactMap { $0 }.joined(separator: " · ")
         let played = model.lastPlayed(server.address)
-        // Clicking the row shows the server in Servers; a server no list has shown, or a page change
-        // while the game runs, leaves the row as plain text rather than a button that does nothing.
-        let opens = listed && model.canNavigate
+        // Clicking the row shows the server in Servers, on Recent when it didn't answer. One only joined by
+        // address, or a page change while the game runs, leaves the row as plain text.
+        let opens = (listed || model.library.silentAddresses.contains(server.address)) && model.canNavigate
         let label = "\(name), \(subtitle)" + (played.map { ", played \(PlayedDate.spoken($0))" } ?? "")
         let content = HStack(spacing: 12) {
-            MapArtFrame(map: server.knownMap ?? "mp_toujane", image: server.knownMap == nil ? nil : image, size: .card, radius: Concentric.radius(in: 16, inset: 7))
+            if let map = server.knownMap {
+                MapArtFrame(map: map, image: image, size: .card, radius: Concentric.radius(in: 16, inset: 7))
+            } else {
+                ServerPlate(size: .card, radius: Concentric.radius(in: 16, inset: 7))
+            }
             VStack(alignment: .leading, spacing: 3) {
                 Text(name).font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.text).lineLimit(1)
                 // One line, the game type in full where it fits ("Team Deathmatch"), short in a narrow card ("TDM"):
@@ -616,7 +624,7 @@ private struct RecentRow: View {
         }
         HStack(spacing: 12) {
             if opens {
-                Button { model.showServer(server.address) } label: { content.contentShape(Rectangle()) }
+                Button { model.showServer(server.address, fromRecent: true) } label: { content.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(label)
                     .accessibilityHint("Shows this server in Servers")
@@ -635,7 +643,7 @@ private struct RecentRow: View {
         .onHover { hovering = $0 }
         .contextMenu {
             Button("Join") { model.connect(server) }
-            Button("Show in Servers") { model.showServer(server.address) }.disabled(!opens)
+            Button("Show in Servers") { model.showServer(server.address, fromRecent: true) }.disabled(!opens)
             Divider()
             Button(model.library.favorites.contains(server.address) ? "Remove from Favorites" : "Add to Favorites") { model.favorite(server.address) }
             Button("Copy Address") { model.copyServer(server) }

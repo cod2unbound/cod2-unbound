@@ -150,18 +150,22 @@ public sealed partial class MainWindow
         string explanation = $"You normally play {usual}. CoD2 Unbound will start {version} for this match and go back to {usual} afterwards.";
         if (loadout is not null)
             explanation += $" Your {loadout} loadout works on both.";
-        var remember = new CheckBox { Content = "Don’t ask again; always use the version the server runs" };
-        ToolTipService.SetToolTip(remember, "Settings › Advanced › Reset warnings brings this question back");
+        var remember = new CheckBox { Content = "Don’t ask again; always join CoD2x servers with CoD2x" };
         var dialog = new ContentDialog
         {
             XamlRoot = DialogRoot, RequestedTheme = DialogTheme, Title = $"“{name}” runs {version}",
             Content = remember,
             PrimaryButtonText = $"Join with {version}", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary
         }.WithSymbol("FluentGauge", explanation).WithWidth("ServerEditionSheetWidth");
+        // A dialog focuses its content first, which here is the check box; the question starts on its default button.
+        dialog.Opened += (_, _) => dialog.FocusPrimaryButton();
         if (await ShowShellSheetAsync(dialog) != ContentDialogResult.Primary)
             return false;
         if (remember.IsChecked == true)
+        {
             await session.RememberServerVersionChoiceAsync();
+            settingsWindow?.Page.RefreshGameVersion();
+        }
         return true;
     }
 

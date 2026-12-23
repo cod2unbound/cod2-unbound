@@ -26,11 +26,17 @@ def main():
     args = parser.parse_args()
     if args.rate_contract and args.relay_contract:
         parser.error('Choose one contract per run')
+    rows = json.loads(args.compile_db.read_text())
+    if args.relay_contract:
+        voice = next(row for row in rows if row['file'].endswith('/src/PC/win32/win_voice.c'))
+        if '-DCOD2_CODX=1' in (voice.get('arguments') or shlex.split(voice['command'])):
+            print('SKIP voice relay: this is the CoD2x edition, which has no voice. Give the original edition\'s '
+                  'compile database.')
+            return 0
     out = args.output.resolve()
     if out.is_relative_to(ROOT):
         parser.error('Keep evidence outside the repository')
     out.mkdir(parents=True, exist_ok=False)
-    rows = json.loads(args.compile_db.read_text())
     packet = json.loads((ROOT / 'tests/voice/fixtures.json').read_text())['packets'][4]['frames'][0]['packet']
 
     def source(path):

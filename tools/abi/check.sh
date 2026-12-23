@@ -10,6 +10,7 @@ python3 "$root/tools/abi/test_audit.py"
 python3 "$root/tools/abi/test_imports.py"
 python3 "$root/tools/abi/test_raw_offsets.py"
 python3 "$root/tools/abi/raw_offsets.py" "$database" --output "$output/raw-offsets.json"
+python3 "$root/tests/lp64/universal/text_steps.py" --compile-db "$database" --output "$output/text-steps"
 python3 "$root/tools/abi/audit.py" "$database" --output "$output/functions.json" \
     --baseline "$root/tools/abi/baseline.json"
 python3 "$root/tools/abi/callback_tables.py" "$database" --audit "$output/functions.json" \

@@ -4,8 +4,9 @@
 #include "bytematch.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/server_mp/cod2x_client_identity.h"
-#elif COD2_FEATURE_SCRIPT_NET
-extern int I_stricmp(const char *s1, const char *s2);
+#if defined(COD2_CODX_147) && COD2_CODX_147
+#include "PC/server_mp/cod2x_server.h"
+#endif
 #endif
 extern char *getenv(const char *name);
 extern int I_stricmp(const char *s1, const char *s2);
@@ -1618,6 +1619,20 @@ static void PlayerCmd_Cod2xGetAuthorization(scr_entref_t entref)
         Scr_AddString(SV_Cod2xClientAuthorization(entref.entnum));
 }
 
+#if defined(COD2_CODX_147) && COD2_CODX_147
+static void PlayerCmd_Cod2xGetLanguage(scr_entref_t entref)
+{
+    const char *language;
+    if (!PlayerCmd_Cod2xPlayer(entref))
+        return;
+    language = SV_Cod2xClientLanguage(entref.entnum);
+    if (*language)
+        Scr_AddString(language);
+    else
+        Scr_AddUndefined();
+}
+#endif
+
 static gentity_t *PlayerCmd_Cod2xEntity(scr_entref_t entref)
 {
     return (gentity_t *)((byte *)imp_g_entities + entref.entnum * sizeof(gentity_t));
@@ -1679,6 +1694,9 @@ BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type)
         { "getHWID", (BuiltinMethod)PlayerCmd_Cod2xGetHwid, 0 },
         { "getCDKeyHash", (BuiltinMethod)PlayerCmd_Cod2xGetDigest, 0 },
         { "getAuthorizationStatus", (BuiltinMethod)PlayerCmd_Cod2xGetAuthorization, 0 },
+#if defined(COD2_CODX_147) && COD2_CODX_147
+        { "getLanguage", (BuiltinMethod)PlayerCmd_Cod2xGetLanguage, 0 },
+#endif
         { "getViewOrigin", (BuiltinMethod)PlayerCmd_Cod2xGetViewOrigin, 0 },
         { "getStance", (BuiltinMethod)PlayerCmd_Cod2xGetStance, 0 },
         { "isUsingTurret", (BuiltinMethod)PlayerCmd_Cod2xIsUsingTurret, 0 },
