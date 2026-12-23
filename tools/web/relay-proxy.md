@@ -96,7 +96,19 @@ the site off. With `--dry-run` each says its steps and does nothing.
 * It runs under an account of its own, writes no file and reaches no private network.
 * `check` also prints what the relay counted since its start: how joins, key checks, downloads and matches ended, connections, load and restarts. They are numbers with fixed names. `/counts` answers only on the relay's own socket, never to a request that came through the web server.
 * An unexpected error leaves one line in the journal with its kind, the file and the line of the relay's code. Its message is left out, because it can hold what a player sent.
-* Build both editions with `-DCOD2_WEB_RELAY_PORTS=443 -DCOD2_WEB_ZPAM_PROXY=ON`. `COD2_WEB_HTTP_MIRRORS` stays off, because the relay passes on what a joined server names.
+* Build both editions with the options below. `COD2_WEB_HTTP_MIRRORS` stays off, because the relay passes on what a joined server names.
+
+```sh
+emcmake cmake -S . -B build/web/release -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+  -DCOD2_WEB_WASMFS=ON -DCOD2_WEB_WASMFS_GAME_WORKER=ON \
+  -DCOD2_WEB_RELAY_PORTS=443 -DCOD2_WEB_ZPAM_PROXY=ON
+cmake --build build/web/release --parallel
+emcmake cmake -S . -B build/web/cod2x-release -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+  -DCOD2_WEB_WASMFS=ON -DCOD2_WEB_WASMFS_GAME_WORKER=ON \
+  -DCOD2_WEB_RELAY_PORTS=443 -DCOD2_WEB_ZPAM_PROXY=ON -DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1
+cmake --build build/web/cod2x-release --parallel
+python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
+```
 
 Nothing about a visitor is recorded. Caddy keeps no access log for a site unless
 told to, but it writes the visitor's address and the requested address next to an
