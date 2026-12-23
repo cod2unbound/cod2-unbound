@@ -39,6 +39,7 @@ final class QuietApplication: NSApplication {
         }
         try await homeIdle()
         guard try await gameEndsDuringLook() else { exit(1) }
+        guard try await recordingWithSpace() else { exit(1) }
         guard try await serverDownloads() else { exit(1) }
         guard try wayBackToRecording() else { exit(1) }
     }
@@ -228,6 +229,69 @@ final class QuietApplication: NSApplication {
         try game.watch(file, reading: madeUpReading)
         try await game.waitForEnd()
         expect(!model.gameRunning && model.page == .home && model.notice.hasPrefix("The game closed unexpectedly"), "One that ends with 9 there is still told as a crash.")
+        return failures == 0
+    }
+
+    /// The game takes a recording's name as one word. One with a space is watched from a copy that Library never
+    /// shows and that goes with the game; the player's own files stay as they are.
+    @MainActor private static func recordingWithSpace() async throws -> Bool {
+        let game = try StandInGame(), model = game.model, files = FileManager.default
+        defer { game.remove() }
+        let night = game.demos.appendingPathComponent("harbor night.dm_1"), own = game.demos.appendingPathComponent("harbor_night.dm_1")
+        try Data("the night".utf8).write(to: night)
+        try Data("another match".utf8).write(to: own)
+        try files.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_790_000_000)], ofItemAtPath: night.path)
+        let copy = game.demos.appendingPathComponent(".unbound-watching/recording.dm_1")
+        var failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        func names() -> [String] { ((try? files.contentsOfDirectory(atPath: game.demos.path)) ?? []).sorted() }
+        func whole() -> Bool {
+            (try? String(contentsOf: night, encoding: .utf8)) == "the night" && (try? String(contentsOf: own, encoding: .utf8)) == "another match"
+        }
+        func end(_ code: Int) async throws { try Data("\(code)".utf8).write(to: game.end); try await game.waitForEnd() }
+
+        for (code, words) in [(0, "a normal end"), (139, "a crash")] {
+            try game.watch(night, at: 73_000, reading: madeUpReading)
+            try await game.waitUntilSeen()
+            let seen = (try? String(contentsOf: game.seen, encoding: .utf8)) ?? ""
+            expect(model.gameRunning && seen.contains("+demo\n.unbound-watching/recording\n73000\n") && seen.hasSuffix("the night"),
+                   "The game plays the recording with a space, from the time asked for (\(model.launchProblem?.message ?? "started")).")
+            model.libraryTab = .demos; model.loadMedia()
+            expect(model.media.map(\.url.lastPathComponent).sorted() == ["harbor night.dm_1", "harbor_night.dm_1"], "Library lists only the player's recordings meanwhile.")
+            try await end(code)
+            expect(!model.gameRunning && names() == ["harbor night.dm_1", "harbor_night.dm_1"] && whole(), "After \(words) the copy is gone, and both recordings are whole.")
+            if code == 0 {
+                expect(model.page == .library && model.recordings.page?.file.url == night && model.recordings.page?.round == .init(part: 0, number: 1),
+                       "The page that comes back is the player's recording's.")
+            }
+            model.dismissSheet(); model.notice = ""
+        }
+
+        // The launcher was closed or crashed meanwhile. Its next start clears the copy and nothing else.
+        func left() throws {
+            try files.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("the night".utf8).write(to: copy)
+        }
+        try left()
+        let next = LauncherModel()
+        next.settings.checkUpdatesAutomatically = false
+        next.boot(); next.attachmentTask?.cancel()
+        expect(names() == ["harbor night.dm_1", "harbor_night.dm_1"] && whole(), "The next start clears a copy that was left.")
+
+        // A start that fails leaves none either, and Finder's Open With on a recording in the folder plays that one.
+        model.settings.advanced = "com_hunkMegs"
+        try game.watch(night, reading: madeUpReading)
+        expect(!model.gameRunning && names() == ["harbor night.dm_1", "harbor_night.dm_1"], "A start that fails leaves no copy.")
+        model.settings.advanced = ""; model.dismissSheet(); model.launchProblem = nil
+        try? files.removeItem(at: game.seen)
+        model.openDemo(night)
+        try await game.waitUntilSeen()
+        expect(((try? String(contentsOf: game.seen, encoding: .utf8)) ?? "").hasSuffix("the night"), "Opening the recording from Finder plays it (\(model.mediaMessage ?? "started")).")
+        try await end(0)
+        expect(names() == ["harbor night.dm_1", "harbor_night.dm_1"] && whole(), "And leaves no copy.")
         return failures == 0
     }
 

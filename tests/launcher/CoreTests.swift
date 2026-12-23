@@ -902,6 +902,7 @@ import Foundation
             precondition(beginning.arguments == plan.arguments)
         }
         precondition((try? GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: "round (1)")) == nil, "a demo name the game can't take was passed")
+        try watchedCopy()
 
         // CD key display: grouped, uppercased, bounded, stamped onto the tag without exposing extra input.
         precondition(KeyFormat.display("ab12-cd34 ef56gh78ij90kl12mn") == "AB12 CD34 EF56 GH78 IJ90")
@@ -938,6 +939,41 @@ import Foundation
         for unsafe in ["", "..", ".", "../etc", "a/b", "a\\b", "c:d", "\"\""] { precondition(PlayerProfile.activeProfile(unsafe) == nil, unsafe) }
         precondition(PlayerProfile.activeProfile(String(repeating: "x", count: 65)) == nil && PlayerProfile.unnamed == "Player")
         try settingsChecks()  // ship-settings
+    }
+
+    /// The one copy the launcher makes of a recording whose name the game can't take. LifecycleFlowCases.cs has the same checks.
+    static func watchedCopy() throws {
+        let files = FileManager.default
+        let home = files.temporaryDirectory.appendingPathComponent(UUID().uuidString), demos = home.appendingPathComponent("main/demos")
+        defer { try? files.removeItem(at: home) }
+        try files.createDirectory(at: demos, withIntermediateDirectories: true)
+        let night = demos.appendingPathComponent("harbor night.dm_1"), place = demos.appendingPathComponent(DemoPlayback.folder)
+        let copy = place.appendingPathComponent("recording.dm_1")
+        try Data("night".utf8).write(to: night)
+        precondition(DemoPlayback.clear(home: home), "nothing to clear is no failure")
+        let playable = try DemoPlayback.prepare(demos.appendingPathComponent("round-1.dm_1"), home: home)
+        precondition(playable == "round-1" && !files.fileExists(atPath: place.path))
+        // Twice: what an earlier one left is replaced, a recording locked in Finder included.
+        for _ in 0..<2 {
+            try files.setAttributes([.immutable: true], ofItemAtPath: night.path)
+            defer { try? files.setAttributes([.immutable: false], ofItemAtPath: night.path) }
+            let name = try DemoPlayback.prepare(night, home: home)
+            precondition(name == DemoPlayback.name && (try? Data(contentsOf: copy)) == Data("night".utf8))
+            _ = try GameLaunchPlan(settings: GameSettings(), dataPath: "/Game", homePath: "/Home", demo: name)
+        }
+        // A file of someone else's in the launcher's place stays, and so does the folder then.
+        let other = place.appendingPathComponent("my own.dm_1")
+        try Data("own".utf8).write(to: other)
+        precondition(DemoPlayback.clear(home: home) && !files.fileExists(atPath: copy.path) && files.fileExists(atPath: other.path))
+        try files.removeItem(at: other)
+        precondition(DemoPlayback.clear(home: home) && !files.fileExists(atPath: place.path) && files.fileExists(atPath: night.path))
+        // Nothing is written or removed through a link in its place.
+        let elsewhere = home.appendingPathComponent("elsewhere")
+        try files.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try Data("own".utf8).write(to: elsewhere.appendingPathComponent("recording.dm_1"))
+        try files.createSymbolicLink(at: place, withDestinationURL: elsewhere)
+        precondition(!DemoPlayback.clear(home: home) && (try? DemoPlayback.prepare(night, home: home)) == nil)
+        precondition((try? Data(contentsOf: elsewhere.appendingPathComponent("recording.dm_1"))) == Data("own".utf8))
     }
 
     /// The published texts of four releases and their entries in CHANGELOG.md, as they are. SettingsCases.cs has the same table.

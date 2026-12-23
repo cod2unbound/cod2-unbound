@@ -104,7 +104,8 @@ internal sealed partial class WindowsLauncherSession
         GameFiles = new(files, folder, TimeProvider.System, run => PostToWindow(run));
         var processes = new WindowsProcessSupervisor(inventory, Path.Join(folder.Root, "logs"));
         gameHost = new(inventory, files, HomePath, () => Settings.Working, SaveIntroAsync);
-        Game = new GameLifecycle(processes, gameHost, files, TimeProvider.System, WindowsGameDiscovery.SteamDownloadUnfinished);
+        Game = new GameLifecycle(processes, gameHost, files, TimeProvider.System, WindowsGameDiscovery.SteamDownloadUnfinished,
+            new DemoPlayback(HomePath, path => new WindowsFiles.DirectoryHandles(path)));
         ServerQuery = new ServerQueryClient(new WindowsUdpTransport(TestMaster is not null));
         Browser = new ServerBrowser(ServerQuery, TimeProvider.System);
         Hosting = new(HomePath, inventory, files, TestMaster is not null);
