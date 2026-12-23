@@ -87,3 +87,9 @@ export function customFiles({mod, map}: {mod: string; map: string}) {
   const parts = [mod && `the mod ${mod.replace(/^mods\//i, '')}`, map && !maps.has(map.toLowerCase()) && `the custom map ${mapName(map)}`].filter(Boolean);
   return parts.length ? `Runs ${parts.join(' and ')}. The game downloads what you don’t have when you join, and keeps it in this browser.` : '';
 }
+
+/** The players beside "Roster", with the places when the server says how many ("18 of 24"). */
+export function rosterCount({players, capacity, roster}: Pick<ServerReply, 'players' | 'capacity' | 'roster'>) {
+  const count = players ?? roster?.length;
+  return count === undefined ? '–' : capacity ? count + ' of ' + capacity : String(count);
+}

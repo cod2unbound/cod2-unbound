@@ -3,7 +3,7 @@
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
 import {canonicalAddress, defaultPort, parseServer, passwordProblem} from '../core/server-address.ts';
 import {pageEnv} from './env.ts';
-import {customFiles, editionName, hasRoom, isFull, mapName, mapPlace, modeName, requirements, version} from './names.ts';
+import {customFiles, editionName, rosterCount, hasRoom, isFull, mapName, mapPlace, modeName, requirements, version} from './names.ts';
 import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
 
 const pageSize = 512;
@@ -242,7 +242,7 @@ export class ServerBrowser {
           ['Access', requirements(server) || (server.pending ? '–' : 'Open')], ['Ping, relay included', server.ping + ' ms'],
         ],
         files: customFiles(server),
-        rosterCount: String(server.players ?? server.roster?.length ?? '–'),
+        rosterCount: rosterCount(server),
         roster: server.roster || [],
         rosterNote: server.roster?.length ? '' : server.pending ? 'Waiting for roster…' :
           server.roster === null ? 'Roster unavailable.' : 'No players listed.',
@@ -433,7 +433,7 @@ export class ServerBrowser {
   resetFilters() {
     Object.assign(this.state, {public: false, active: false, open: false, mode: '', version: '', ping: '', search: ''});
   }
-  /* Filters › Clear Filters: every filter off; the search stays. */
+  /* Filters › Reset: every filter off; the search stays. */
   clearFilters() {
     Object.assign(this.state, {public: false, active: false, open: false, mode: '', version: '', ping: ''});
     this.render();

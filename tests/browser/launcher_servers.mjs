@@ -415,6 +415,15 @@ test('a server with its own mod or map says so before the join', async () => {
   assert.match(customFiles({mod: '', map: 'mp_saltmarsh'}), /^Runs the custom map Saltmarsh\. /);
 });
 
+test('the roster count names the places when the server does', async () => {
+  const {rosterCount} = await launcherLib('names.ts');
+  assert.equal(rosterCount({players: 18, capacity: 24, roster: null}), '18 of 24');
+  assert.equal(rosterCount({players: 0, capacity: 24, roster: []}), '0 of 24');
+  assert.equal(rosterCount({players: null, capacity: 24, roster: [{name: 'a'}]}), '1 of 24');
+  assert.equal(rosterCount({players: 3, capacity: null, roster: null}), '3');
+  assert.equal(rosterCount({players: null, capacity: 24, roster: null}), '–');
+});
+
 test('server row names include the mode, edition, mod and access icon without colour codes', async () => {
   const {serverLabel} = await launcherLib('names.ts');
   const row = {name:'^3Maple ^12', address, map:'mp_toujane', mode:'ctf', mod:'Field test',
