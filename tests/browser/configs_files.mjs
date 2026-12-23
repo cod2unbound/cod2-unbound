@@ -33,13 +33,14 @@ export class PrivateFolder {
 class PrivateFile {
   kind = 'file';
   data = new Uint8Array();
+  lastModified = 0;
   constructor(name) { this.name = name; }
-  async getFile() { return new Blob([this.data]); }
+  async getFile() { return new File([this.data], this.name, {lastModified: this.lastModified}); }
   async createWritable() {
     const parts = [];
     return {
       write: async part => { if (PrivateFile.full) throw new DOMException('Full.', 'QuotaExceededError'); parts.push(...part); },
-      close: async () => { this.data = Uint8Array.from(parts); },
+      close: async () => { this.data = Uint8Array.from(parts); this.lastModified = Date.now(); },
       abort: async () => {},
     };
   }

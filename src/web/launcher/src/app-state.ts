@@ -2,6 +2,7 @@
 import { isConfigsHash } from "@/lib/configs-door"
 import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
 import { Hosting } from "@/lib/hosting"
+import { isLibraryHash } from "@/lib/library-door"
 import { ServerBrowser } from "@/lib/servers"
 import { LauncherSettings, type Appearance } from "@/lib/settings.ts"
 import { browserCheck, firstVisit, phone, Setup } from "@/lib/setup.ts"
@@ -12,7 +13,7 @@ type Listener = () => void
 class PageState {
   listeners = new Set<Listener>()
   state = {
-    page: "home" as "home" | "servers" | "configs",
+    page: "home" as "home" | "servers" | "library" | "configs",
     settingsOpen: false,
     settingsPane: "general",
     notice: "",
@@ -65,7 +66,11 @@ export function createLauncher() {
   const follow = () => {
     servers.navigate()
     hosting.navigate()
-    page.set({ page: servers.page || hosting.state.open ? "servers" : isConfigsHash(location.hash) ? "configs" : "home" })
+    page.set({
+      page: servers.page || hosting.state.open ? "servers"
+        : isLibraryHash(location.hash) ? "library"
+        : isConfigsHash(location.hash) ? "configs" : "home",
+    })
   }
 
   const trim = async () => {

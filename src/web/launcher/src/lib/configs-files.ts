@@ -125,6 +125,12 @@ export class ProfileFiles implements SavedFolders {
     return (await this.#entries(path)).flatMap(([name, handle]) => handle.kind === "file" ? [name] : [])
   }
 
+  /** The files of a folder themselves: names, sizes and dates now, what is in them when somebody reads it. */
+  async open(path: string): Promise<readonly File[]> {
+    const opened = await Promise.all((await this.#entries(path)).map(([, handle]) => isFile(handle) ? orNull(handle.getFile()) : null))
+    return opened.filter(file => file !== null)
+  }
+
   async moveFolder(from: string, to: string): Promise<void> {
     this.#checkWritable()
     const { folder, name } = split(to)
@@ -181,4 +187,5 @@ export class ProfileFiles implements SavedFolders {
   }
 }
 
+const isFile = (handle: FileSystemHandle): handle is FileSystemFileHandle => handle.kind === "file"
 const isFolder = (handle: FileSystemHandle): handle is FileSystemDirectoryHandle => handle.kind === "directory"
