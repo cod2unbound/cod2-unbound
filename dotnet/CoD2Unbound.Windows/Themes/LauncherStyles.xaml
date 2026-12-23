@@ -101,6 +101,8 @@
         <Setter Property="TabNavigation" Value="Once" />
         <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
+    <!-- WinUI keeps 154 pixels for a switch; a row needs only the switch and its word, so that it ends where the row does. -->
+    <x:Double x:Key="ToggleSwitchThemeMinWidth">0</x:Double>
     <Style TargetType="ToggleSwitch">
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="OnContent" Value="" />
