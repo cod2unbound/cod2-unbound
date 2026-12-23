@@ -128,6 +128,8 @@ public sealed partial class LibraryPage
         var header = session.RecordingRows.Of(file);
         Recording.AllowWatching(!session.Game.State.Running);
         Recording.Show(file, header, new(RecordingState.Loading), previews);
+        // Nothing on the page takes the focus before its first layout.
+        UpdateLayout();
         Recording.FocusContent();
         RecordingAnswer? answer = null;
         try { answer = await session.RecordingReader.ReadAsync(files.Existing(MediaKind.Demo, file.Name), header: false, stop.Token); }
