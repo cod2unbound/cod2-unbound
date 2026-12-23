@@ -1149,7 +1149,7 @@ void GScr_WorldEntNumber(void)
     Scr_AddInt(0x3fe);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* obituary(victim, attacker, weapon, meansOfDeath[, icon1 .. icon4]): up to four
    precached shaders after the weapon, for CoD2x clients' kill feed. With icons,
    the weapon goes in s.weapon (also for a headshot or melee) and the shader
@@ -1188,7 +1188,7 @@ void GScr_Obituary(void)
     pOtherEnt = Scr_GetEntity(0);
 
     pEnt = G_TempEntity(*(vec3_t *)imp_vec3_origin, 0xc6);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     GScr_Cod2xObituaryIcons(pEnt);
 #endif
     pEnt->s.otherEntityNum = pOtherEnt->s.number;

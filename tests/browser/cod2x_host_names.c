@@ -1,4 +1,5 @@
-/* Names lose their colour codes in script messages and with stripColorCodes on a match hosted in a page.
+/* Names lose their colour codes in script messages and with stripColorCodes, and obituary() takes
+ * kill feed icons, on a match hosted in a page.
  * Run with emcc -O2 -UNDEBUG -DWEB_BUILD=1 -DCOD2_CODX=1 -DCOD2_FEATURE_SCRIPT_NET=1 -w -Isrc
  * -Isrc/headers -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_host_names.c
  * -sERROR_ON_UNDEFINED_SYMBOLS=0 -o names.js && node names.js */
@@ -13,9 +14,13 @@ static gentity_t entity;
 static gclient_t client;
 
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
-const char *Scr_GetString(unsigned int n) { return "^1Al^^22ice$5"; }
+static const char *texts[8] = {"^1Al^^22ice$5"};
+static int params = 1;
+const char *Scr_GetString(unsigned int n) { return texts[n]; }
 void Scr_AddString(const char *text) { snprintf(result, sizeof(result), "%s", text); }
-unsigned int Scr_GetNumParam(void) { return 1; }
+unsigned int Scr_GetNumParam(void) { return params; }
+int G_ShaderIndex(const char *name) { return !strcmp(name, "icon_a") ? 7 : 9; }
+int G_GetWeaponIndexForName(const char *name) { return !strcmp(name, "kar98k_mp") ? 12 : 0; }
 int Scr_GetType(unsigned int n) { return 1; }
 int Scr_GetPointerType(unsigned int n) { return 0x15; }
 gentity_t *Scr_GetEntity(unsigned int n) { return &entity; }
@@ -42,6 +47,18 @@ int main(void)
     strcpy(client.sess.cs.name, "^1Al^^22ice");
     Scr_ConstructMessageString(0, 0, "test", result, sizeof(result));
     assert(!strcmp(result, "\x15" "Alice^7"));
+
+    texts[2] = "kar98k_mp";
+    texts[3] = "MOD_HEAD_SHOT";
+    texts[4] = "icon_a";
+    texts[5] = "";
+    texts[6] = "icon_b";
+    params = 4;
+    GScr_Cod2xObituaryIcons(&entity);
+    assert(!entity.s.dmgFlags && !entity.s.weapon);
+    params = 7;
+    GScr_Cod2xObituaryIcons(&entity);
+    assert(entity.s.dmgFlags == (7 | 9 << 8) && entity.s.weapon == 12);
 
     printf("CoD2x names on a browser host: pass\n");
     return 0;
