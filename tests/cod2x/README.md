@@ -16,6 +16,13 @@ game data, system package installation, or a server.
 - `test_runtime.c`: actual policy adapter with a minimal dvar fixture; checks
   immutable connection identity, stock-server fallback, competitive settings,
   demo exemptions, legacy FPS restriction and restoration on disconnect.
+<!-- export-begin: app -->
+- `test_menu147.c` (`run_menu147.sh`): the menu engine of CoD2x 1.4.7 with the
+  game's whole menu loader, painter, key handling, script reader and dvars, and
+  with the switch off its own limits and messages. All menu files are its own:
+  512 menus and one more, `soundLoopDvar`, slider names, edit fields, broken and
+  hostile files, and 3,000 random ones.
+<!-- export-end -->
 - `test_win_freeze_watch.c`: the decision of the Windows freeze watchdog with a
   stand-in clock: a PC that slept does not look frozen, a real stall does, and a
   game still frozen after the question was answered No stays so.
