@@ -16,6 +16,14 @@ public sealed record GameSessionState(DateTimeOffset? StartedAt, ImmutableArray<
     public bool Running => !Games.IsEmpty;
     public GameProcessIdentity? ActiveGame => Activity?.Game ?? (Running ? Games[0] : null);
 
+    /// <summary>The answer to a join as this session has it: about the running game, or none when that is already gone.</summary>
+    public JoinStatus? StatusOf(string text) => ActiveGame is { } game ? new(text, game) : null;
+
+    /// <summary>Whether a page that showed <paramref name="previous"/> has nothing to change. A game that started and
+    /// ended between two looks is told by its exit, also when that is of the same kind as the one before.</summary>
+    public bool ShowsSame(GameSessionState previous) => previous.Running == Running && previous.LastExit == LastExit &&
+        previous.ExitedClient == ExitedClient && previous.Activity == Activity && previous.ActiveGame == ActiveGame;
+
     public string? PlayingFor(DateTimeOffset now)
     {
         if (ActiveGame is not { } game)
@@ -28,6 +36,12 @@ public sealed record GameSessionState(DateTimeOffset? StartedAt, ImmutableArray<
             _ => $"Playing for {minutes / 60} h {minutes % 60} min"
         };
     }
+}
+
+/// <summary>What a page answers to a join. A sentence about a game belongs to that game and goes when it has closed.</summary>
+public sealed record JoinStatus(string Text, GameProcessIdentity? Game = null)
+{
+    public bool Stands(GameSessionState state) => Game is not { } game || state.Games.Contains(game);
 }
 
 public interface IGameLaunchReservation : IAsyncDisposable
