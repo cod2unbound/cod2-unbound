@@ -18,6 +18,9 @@ test('server download sizes distinguish small mods from maps and use decimal uni
   ]) assert.equal(downloadSize(bytes), expected);
 });
 
+// A lock request that ends at once when another tab's game has the lock, as a real one does after its moment of patience.
+const refused = () => Promise.reject(new DOMException('Still taken.', 'TimeoutError'));
+
 function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, fetch, locks} = {}) {
   const calls = [], priorities = [];
   let reply, setupOpen = false;
@@ -669,7 +672,7 @@ test('Game Data reviews only installed game-home archives under the player lock'
     return home;
   }}, locks: {async request(key, options, fn) {
     assert.equal(key, 'cod2-player-home');
-    assert.equal(options.ifAvailable, true);
+    assert.deepEqual([options.mode, options.signal.aborted], ['exclusive', false]);
     held = true;
     try { return await fn({}); } finally { held = false; }
   }}});
@@ -730,8 +733,9 @@ test('removing a download needs exclusive access and the same unchanged file', a
   };
   const {env} = page({fs: {hasOpfs: () => true, opfsHomeDir: async () => home},
     locks: {async request(key, options, fn) {
-      held = !busy;
-      try { return await fn(held ? {} : null); } finally { held = false; }
+      if (busy) return refused();
+      held = true;
+      try { return await fn({}); } finally { held = false; }
     }}});
   let review = await reviewDownloads(undefined, () => true, env);
   busy = true;
@@ -778,9 +782,10 @@ function downloads({limit, busy = false} = {}) {
     fs: {hasOpfs: () => true, opfsHomeDir: async () => home},
     locks: {request(key, options, fn) {
       assert.equal(key, 'cod2-player-home');
-      assert.equal(options.ifAvailable, true);
-      held = !busy;
-      return Promise.resolve(fn(held ? {} : null)).finally(() => { held = false; });
+      assert.deepEqual([options.mode, options.signal.aborted], ['exclusive', false]);
+      if (busy) return refused();
+      held = true;
+      return Promise.resolve(fn({})).finally(() => { held = false; });
     }},
   });
   return {...p, removed, trim: () => trimDownloads(() => p.settings.storedLimit(), p.env)};
@@ -901,10 +906,10 @@ test('Server Details checks the actual import or active profile without consumin
     saved: {page: {configName: 'stale.cfg'}},
     locks: {request: async (name, opts, task) => {
       assert.equal(name, 'cod2-player-home');
-      assert(opts.ifAvailable);
-      assert.equal(opts.mode, 'shared');
-      held = !busy;
-      try { return await task(held ? {} : null); } finally { held = false; }
+      assert.deepEqual([opts.mode, opts.signal.aborted], ['shared', false]);
+      if (busy) return refused();
+      held = true;
+      try { return await task({}); } finally { held = false; }
     }},
     fs: {opfsHomeDir: async create => {
       assert(held && create === false);
@@ -932,4 +937,19 @@ test('Server Details checks the actual import or active profile without consumin
   profile = 'bind w "+forward"';
   assert.equal(await ready(), false);
   assert.equal(reads, 3);
+});
+
+test('a part of the page that holds the player’s files for a moment is not a running game', async () => {
+  const {GameTab, withoutGame} = await import(new URL('launcher/src/lib/game-tab.ts', root));
+  const {locks} = globalThis.navigator;
+  const tab = new GameTab({navigator: {locks}});
+  const answers = await Promise.all([tab.look(), withoutGame(locks, async () => 'first'), withoutGame(locks, async () => 'second'), withoutGame(locks, async () => 'third', 'shared')]);
+  assert.deepEqual(answers, [undefined, 'first', 'second', 'third']);
+  assert.equal(tab.state.running, false);
+  await assert.rejects(withoutGame(locks, async () => { throw Error('full'); }), {message: 'full'});
+  let end;
+  const game = locks.request('cod2-player-home', () => new Promise(done => { end = done; }));
+  assert.equal(await withoutGame(locks, async () => 'never'), null);
+  end();
+  await game;
 });

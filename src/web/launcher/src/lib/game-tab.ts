@@ -6,6 +6,21 @@ import { pageEnv } from "./env.ts"
 const gameLock = "cod2-player-home"
 const patience = 500
 
+/** Does something with the player's files while no game has them. Answers null when a game does. The page's own parts
+ *  hold them for a moment only, so this waits that long before it says that a game runs. */
+export async function withoutGame<Result>(locks: LockManager, task: () => Promise<Result>, mode: LockMode = "exclusive"): Promise<Result | null> {
+  let ours = false
+  try {
+    return await locks.request(gameLock, { mode, signal: AbortSignal.timeout(patience) }, () => {
+      ours = true
+      return task()
+    })
+  } catch (error) {
+    if (ours) throw error
+    return null
+  }
+}
+
 interface TabEnvironment {
   readonly navigator: { readonly locks?: LockManager }
 }

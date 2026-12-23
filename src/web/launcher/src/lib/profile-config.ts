@@ -1,3 +1,4 @@
+import { withoutGame } from "./game-tab.ts"
 import type { LauncherSettings } from "./settings.ts"
 
 export interface PlayerConfig {
@@ -15,10 +16,9 @@ interface ProfileEnvironment {
 
 async function withPlayerHome<T>(env: ProfileEnvironment, action: () => Promise<T>): Promise<T> {
   if (!env.navigator.locks) throw Error("Profile storage is unavailable in this browser.")
-  return env.navigator.locks.request("cod2-player-home", { ifAvailable: true, mode: "shared" }, async lock => {
-    if (!lock) throw Error("Close the game in the other tab, then try again.")
-    return action()
-  })
+  const done = await withoutGame(env.navigator.locks, async () => ({ result: await action() }), "shared")
+  if (done === null) throw Error("Close the game in the other tab, then try again.")
+  return done.result
 }
 
 // active.txt is shared by the two editions. Never create an empty home or

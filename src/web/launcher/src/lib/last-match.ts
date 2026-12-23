@@ -2,6 +2,7 @@ import { mapName, modeName } from "../core/maps.ts"
 import { matchConnection, matchDay, matchDuration, readMatches } from "../core/matches.ts"
 import type { MatchConnection, MatchSummary } from "../core/matches.ts"
 import { pageEnv } from "./env.ts"
+import { withoutGame } from "./game-tab.ts"
 
 // The summaries that the game writes after each match, in the game's own folder in this browser.
 
@@ -40,13 +41,14 @@ export async function matchSummaries(env: MatchEnvironment = pageEnv): Promise<r
 export async function deleteSummaries(env: MatchEnvironment = pageEnv): Promise<void> {
   const { locks } = env.navigator
   if (!locks) throw Error("This browser can’t delete the summaries. Update it, then try again.")
-  await locks.request("cod2-player-home", { ifAvailable: true }, async lock => {
-    if (!lock) throw Error("Close the game in the other tab, then try again.")
+  const done = await withoutGame(locks, async () => {
     const folder = await statsFolder(env)
     await folder?.removeEntry(fileName).catch((error: unknown) => {
       if (!missing(error)) throw error
     })
+    return true
   })
+  if (done === null) throw Error("Close the game in the other tab, then try again.")
 }
 
 export interface LastMatch {

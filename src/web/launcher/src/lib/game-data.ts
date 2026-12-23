@@ -2,6 +2,7 @@
  * revision check. Moved from the hand-written settings.js with the same rules; each function returns what the
  * page shows instead of writing into it. */
 import {pageEnv} from './env.ts';
+import {withoutGame} from './game-tab.ts';
 import {validLimit} from './settings.ts';
 
 export {bytes, checkFiles} from './game-files.ts';
@@ -85,8 +86,7 @@ export async function trimDownloads(storedLimit: () => number, env: DataEnvironm
   const active = () => storedLimit() === budget;
   try {
     if (!env.navigator.locks || !env.Cod2Fs.hasOpfs()) throw Error();
-    const count = await env.navigator.locks.request('cod2-player-home', {ifAvailable: true}, async lock => {
-      if (!lock) return null;
+    const count = await withoutGame(env.navigator.locks, async () => {
       const home = await downloadHome(env);
       if (!home) return 0;
       const entries = await installedArchives(home);
@@ -115,8 +115,8 @@ export async function reviewDownloads(remove?: ServerArchive | ServerArchive[], 
   try {
     if (!env.navigator.locks || !env.Cod2Fs.hasOpfs())
       return {info: 'This browser cannot manage saved downloads.', entries: null};
-    const result = await env.navigator.locks.request('cod2-player-home', {ifAvailable: true}, async lock => {
-      if (!lock || !isCurrent()) return;
+    const result = await withoutGame(env.navigator.locks, async () => {
+      if (!isCurrent()) return null;
       const home = await downloadHome(env);
       if (!home) return [];
       // A new download can arrive while the confirmation is open. Only remove the

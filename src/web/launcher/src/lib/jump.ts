@@ -19,7 +19,7 @@ export const settingsRows: readonly (readonly [string, PaneName])[] = [
   ["Name other players see", "general"], ["Game version", "general"], ["Appearance", "general"], ["Refresh the server list when Servers opens", "general"],
   ["Open the game", "display"], ["Graphics", "display"],
   ["Game files", "data"], ["Kept when space runs low", "data"], ["Room in this browser", "data"], ["Remove the game files", "data"],
-  ["Server downloads", "data"], ["Download storage limit", "data"], ["Set up again", "data"],
+  ["Server downloads", "data"], ["Download storage limit", "data"], ["CoD2x menus and icons", "data"], ["Set up again", "data"],
   ["CD key", "privacy"], ["Send crash reports to CoD2 Unbound", "privacy"], ["Send usage data to CoD2 Unbound", "privacy"],
   ...(features.matchSummaries ? [["Match summaries", "privacy"]] as const : []), ["What CoD2 Unbound contacts", "privacy"],
   ["Tell me when a newer version is ready", "updates"],
