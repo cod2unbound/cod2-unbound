@@ -102,9 +102,19 @@ class LauncherServers {
     try {
       if (!endpoint) throw Error();
       this.transport.configure(endpoint);
-      await this.transport.refreshServers(() => {}, {launcher:true});
-      if (run !== this.run) return;
-      const bytes = this.transport.directoryReply;
+      let bytes;
+      if (invite?.room) {
+        // Only the room relay supplies the address. The public directory
+        // must never see the invitation or supply a replacement peer.
+        const address = await this.transport.joinRoom(invite.room);
+        if (run !== this.run) return;
+        invite = {...invite, address};
+        bytes = this.transport.roomPeer;
+      } else {
+        await this.transport.refreshServers(() => {}, {launcher:true});
+        if (run !== this.run) return;
+        bytes = this.transport.directoryReply;
+      }
       if (!bytes) throw Error();
       const addresses = new Map();
       for (let i=0; i<bytes.length; i+=6) {

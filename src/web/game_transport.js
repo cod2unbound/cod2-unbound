@@ -5,6 +5,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     this.suspended = false;
     this.authSocket = null;
     this.incoming = [];
+    this.lastGuestPort = 28960;
   }
 
   // The verified worker script runs from a blob URL with the page's origin.
@@ -55,6 +56,11 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   }
 
   async checkJoin(address, refused) {
+    if (this.room) {
+      if (this.connected && this.roomAddress && address === this.roomAddress) return;
+      if (refused) return refused('address');
+      throw Error('This room is unavailable. Ask for a new invitation.');
+    }
     if (!this.routeURL) throw Error('This game has no multiplayer relay configured.');
     const url = new URL('/servers', this.routeURL);
     url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
@@ -91,6 +97,13 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     const generation = this.directoryGeneration = (this.directoryGeneration || 0) + 1;
     this.directoryReply = undefined;
     this.directoryDetails = undefined;
+    if (this.room) {
+      // Only a live guest has a server to query. Never send a private
+      // address or an invitation to the public directory.
+      this.directoryReply = this.connected && this.roomPeer ? this.roomPeer.slice() : null;
+      ready();
+      return;
+    }
     try {
       if (!this.routeURL) throw Error('No game relay configured');
       const url = new URL('/servers', this.routeURL);
@@ -159,6 +172,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   sendAddressed(bytes, address) {
     if (this.workerHost || this.workerRoute) return false;
     if (this.hosting) return this.sendToPeer(bytes, address);
+    if (this.room && (!this.roomPeer || !this.roomPeer.every((value,i) => value === address[i]))) return false;
     if (!this.routeURL || !bytes.length || bytes.length > 2048) return false;
     const packet = new Uint8Array(6 + bytes.length);
     packet.set(address);
@@ -168,6 +182,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       this.socket.send(packet);
       return true;
     }
+    if (this.room) return false;
     // Only the original socket can carry the last packets of a match.
     if (this.suspended || (this.socket && this.socket.readyState === WebSocket.CLOSING)) return false;
     this.ensureRoute().catch(() => {});
@@ -191,6 +206,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   ensureRoute() {
     if (this.suspended || this.workerRoute) return Promise.reject(Error('Game connection is closing.'));
     if (this.routeReady && this.socket?.readyState === WebSocket.OPEN) return Promise.resolve();
+    if (this.room) return Promise.reject(Error('The room is closed.'));
     if (!this.openingRoute) {
       const protocols = ['cod2.route.files.v1', 'cod2.route.v1'];
       // export-begin: codx
@@ -234,6 +250,107 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       this.close();
       await this.open(url, [], acceptLocalIdentity);
     }
+  }
+
+  // Why the relay closed a room, in terms the pages can explain. Only the
+  // relay's own codes count. Anything else is this side's lost connection.
+  static roomEnding(code, opened) {
+    if (!opened) return {1008:'ended', 1013:'full'}[code] || 'offline';
+    return {1000:'stopped', 4001:'match', 1001:'host'}[code] || 'offline';
+  }
+
+  async hostRoom() {
+    return this.openRoom(null);
+  }
+
+  async joinRoom(invitation) {
+    if (typeof invitation !== 'string' || !/^[0-9a-f]{32}$/.test(invitation))
+      throw Error('Invalid invitation.');
+    return this.openRoom(invitation);
+  }
+
+  async openRoom(invitation) {
+    if (this.suspended) throw Error('Game connection is closing.');
+    const hosting = invitation === null;
+    const url = new URL(hosting ? '/match' : '/join', location.origin);
+    if (url.protocol !== 'https:') throw Error('Private matches require HTTPS.');
+    url.protocol = 'wss:';
+    this.close();
+    this.room = true;
+    this.roomEnd = undefined;
+    this.roomTraffic = new Map();
+    // The relay restarts guest ports at 28961 for every invitation. The
+    // listen server survives Stop sharing, so its peer addresses must not
+    // restart with the relay. Keep one offset for the life of each room.
+    if (hosting) this.roomPortOffset = this.lastGuestPort - 28960;
+    const protocol = hosting ? 'cod2.host.v1' : 'cod2.route.v1';
+    const connected = this.open(url, [protocol]);
+    const socket = this.socket;
+    const onMessage = socket.onmessage, onOpen = socket.onopen, onClose = socket.onclose;
+    let timer, opened = false;
+    try {
+      const accepted = new Promise((resolve, reject) => {
+        const refuse = () => reject(Error('Could not open this room. Ask for a new invitation.'));
+        timer = setTimeout(refuse, 8000);
+        socket.onopen = event => {
+          onOpen(event);
+          if (socket !== this.socket || socket.protocol !== protocol) return refuse();
+          if (!hosting) socket.send(invitation);
+        };
+        socket.onclose = event => {
+          if (socket === this.socket) this.roomEnd = CoD2GameTransport.roomEnding(event?.code, opened);
+          onClose(event);
+          refuse();
+        };
+        socket.onmessage = ({data}) => {
+          if (socket !== this.socket || typeof data !== 'string') return refuse();
+          if (hosting) {
+            if (!/^[0-9a-f]{32}$/.test(data)) return refuse();
+          } else {
+            const match = /^(\d{1,3}(?:\.\d{1,3}){3}):28960$/.exec(data);
+            if (!match || !match[1].split('.').every(n => String(+n) === n && +n <= 255))
+              return refuse();
+            this.roomAddress = data;
+            this.roomPeer = Uint8Array.of(...match[1].split('.').map(Number), 28960 >> 8, 28960 & 255);
+            this.routeReady = true;
+          }
+          opened = true;
+          socket.onmessage = onMessage;
+          resolve(data);
+        };
+      });
+      const [, result] = await Promise.all([connected, accepted]);
+      if (this.socket !== socket || socket.readyState !== WebSocket.OPEN)
+        throw Error('The room was closed.');
+      return result;
+    } catch (error) {
+      if (this.socket === socket) {
+        this.roomEnd ??= 'offline';
+        this.close();
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Friends in the match: the guests the server still sends game updates to.
+  // A player who is loading gets one a second. One who left gets none after
+  // the server frees their place, about two seconds later.
+  roomPlayers() {
+    const now = performance.now();
+    let players = 0;
+    for (const [port, sent] of this.roomTraffic || []) {
+      if (now - sent < 5000) ++players;
+      else this.roomTraffic.delete(port);
+    }
+    return players;
+  }
+
+  // An idle host sends nothing, so a connection that died while the computer
+  // slept would look open. The relay drops this frame. A dead socket closes.
+  probeRoom() {
+    if (this.room && this.hosting && this.socket.readyState === WebSocket.OPEN) this.socket.send(new Uint8Array(7));
   }
 
   async host(url) {
@@ -289,6 +406,19 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
         this.socket.bufferedAmount > 262144) return false;
     const packet = new Uint8Array(6 + bytes.length);
     packet.set(address);
+    if (this.room) {
+      const port = (packet[4] << 8) | packet[5];
+      if (port > 28960) {
+        const relayPort = port - this.roomPortOffset;
+        if (relayPort <= 28960 || port > this.lastGuestPort) return false;
+        packet[4] = relayPort >> 8;
+        packet[5] = relayPort & 255;
+        // The server sends numbered packets only to clients it has admitted.
+        // Connectionless replies also go to guests who are just looking.
+        if (bytes.subarray(0, 4).some(n => n !== 255))
+          this.roomTraffic.set(port, performance.now());
+      }
+    }
     packet.set(bytes, 6);
     this.socket.send(packet);
     return true;
@@ -303,6 +433,16 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       let packet = new Uint8Array(event.data);
       if (this.hosting || socket.protocol.includes('.route.')) {
         if (packet.length < 7 || packet.length > 65513) return;
+        if (this.room && this.hosting) {
+          const port = (packet[4] << 8) | packet[5];
+          if (port > 28960) {
+            const guestPort = port + this.roomPortOffset;
+            if (guestPort > 65535) return;
+            this.lastGuestPort = Math.max(this.lastGuestPort, guestPort);
+            packet[4] = guestPort >> 8;
+            packet[5] = guestPort & 255;
+          }
+        }
         const payload = packet.subarray(6);
         payload.peer = packet.subarray(0, 6);
         packet = payload;
@@ -436,7 +576,12 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     if (this.workerRoute) {
       if (!authorize || !this.workerRoute.ready) return false;
     } else if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 262144) return false;
-    if (this.hosting) return false;
+    if (this.hosting) {
+      // The room host receives replies on its game socket. Keep the
+      // operator relay's authorization endpoint separate from guest peers.
+      if (!this.room || !authorize) return false;
+      return this.sendToPeer(bytes, Uint8Array.of(192, 0, 2, 2, 20700 >> 8, 20700 & 255));
+    }
     // A threaded Wasm heap is shared. WebSocket.send only accepts ordinary
     // ArrayBuffer views, so copy just this datagram before handing it off.
     if (typeof SharedArrayBuffer !== 'undefined' && bytes.buffer instanceof SharedArrayBuffer)
@@ -446,7 +591,10 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return true;
   }
 
-  close() {
+  close(code) {
+    this.room = false;
+    this.roomTraffic = undefined;
+    this.roomAddress = this.roomPeer = undefined;
     if (this.workerRoute) {
       this.workerRoute.control(this.workerRoute.id, -1);
       this.workerRoute = null;
@@ -462,7 +610,9 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     this.openingRoute = null;
     this.pendingRoute = [];
     this.closeAuthorization();
-    if (this.socket) this.socket.close();
+    // A room's host says why it ends, so the relay can tell the guests.
+    if (code) this.socket?.close(code);
+    else this.socket?.close();
     this.socket = null;
     this.incoming.length = 0;
   }

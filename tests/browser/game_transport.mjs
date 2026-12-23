@@ -26,10 +26,12 @@ function fixture(location = new URL('http://127.0.0.1/')) {
       this.onopen();
     }
     send(packet) { sent.push([...packet]); }
-    close() { this.readyState = 3; queueMicrotask(() => this.onclose?.()); }
+    close(code) { this.closeCode = code; this.readyState = 3; queueMicrotask(() => this.onclose?.({code: 1005})); }
+    // The relay ends the connection.
+    drop(code) { this.readyState = 3; this.onclose?.({code}); }
   }
   const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
-    WebSocket, URL, URLSearchParams, location, setTimeout, clearTimeout, Uint8Array, ArrayBuffer,
+    WebSocket, URL, URLSearchParams, location, setTimeout, clearTimeout, Uint8Array, ArrayBuffer, performance,
     fetch: async () => ({ok:true, json:async () => [['127.0.0.1',28960]]}), AbortSignal,
   });
   if (location.protocol !== 'blob:') transport.configure('/route');
@@ -310,7 +312,7 @@ test('recent directory replies preserve the original bytes and leave cold addres
 });
 
 // Exercise the page callbacks with the actual transport and a deferred game thread.
-function lifecycle(hidden = false, schedule = setTimeout) {
+function lifecycle(hidden = false, schedule = setTimeout, overrides = {}) {
   const {transport, sent} = fixture();
   const events = {}, requests = [], frames = [];
   const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
@@ -334,7 +336,7 @@ function lifecycle(hidden = false, schedule = setTimeout) {
     Worker:class { postMessage() {} terminate() {} },
     transport, WebSocket:{OPEN:1}, requests, frames, stopped, failed:false,
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}, gameLaunch:null,
-    setTimeout:schedule, clearTimeout
+    setTimeout:schedule, clearTimeout, ...overrides
   });
   return {transport, sent, events, Module, requests, frames, notice, stopped};
 }
@@ -675,4 +677,198 @@ test('the local CoD2x identity is ready before startup and the worker can take t
     assert.equal(drops(),0);
     assert(transport.delegateRoute(() => {}));
   }
+});
+
+test('private host receives an invitation only after the same-origin handshake', async () => {
+  const {transport:t} = fixture(new URL('https://game.example/'));
+  const ready = t.hostRoom();
+  const socket = t.socket;
+  socket.open('cod2.host.v1');
+  const id = '7'.repeat(32);
+  socket.onmessage({data:id});
+  assert.equal(await ready,id);
+  assert(t.hosting && t.connected);
+  assert.equal(t.delegateRoute(()=>{}),0);
+  t.close();
+  assert(!t.hosting && !t.connected);
+});
+
+test('a guest sends its room code as the first frame and waits for the endpoint', async () => {
+  const {transport:t,sent} = fixture(new URL('https://game.example/'));
+  const id = '2'.repeat(32);
+  const ready = t.joinRoom(id);
+  const socket = t.socket;
+  socket.open();
+  assert.equal(sent[0].join(''),id);
+  socket.onmessage({data:'198.51.100.1:28960'});
+  assert.equal(await ready,'198.51.100.1:28960');
+  assert.equal(t.delegateRoute(()=>{}),0);
+  assert.equal(t.sendAddressed(query('getinfo trial'),[198,51,100,1,113,32]),true);
+  assert.equal(sent.length,2);
+  assert.deepEqual(sent[1].slice(0,6),[198,51,100,1,113,32]);
+  t.close();
+});
+
+test('room setup rejects invalid invitations, destinations, and insecure origins', async () => {
+  const {transport:t} = fixture(new URL('https://game.example/'));
+  await assert.rejects(t.joinRoom('x'.repeat(32)),/invitation/);
+  assert.equal(t.socket,null);
+  const ready=t.joinRoom('a'.repeat(32));
+  const socket=t.socket;
+  socket.open();
+  socket.onmessage({data:'198.51.100.1:28960 +quit'});
+  await assert.rejects(ready,/room/);
+  assert.equal(socket.readyState,3);
+  const {transport:u}=fixture(new URL('http://game.example/'));
+  await assert.rejects(u.hostRoom(),/HTTPS/);
+  assert.equal(u.socket,null);
+});
+
+test('a relay URL alone never opens a browser room, even on the same origin', async () => {
+  const {transport:t} = fixture(new URL('https://game.example:444/'));
+  for(const endpoint of ['wss://foreign.example:444/match','wss://game.example/match',
+                         'wss://game.example:444/match?room=abc','ws://game.example:444/match',
+                         'wss://game.example:444/match']) {
+    await assert.rejects(t.host(new URL(endpoint)), /on this computer/);
+    assert.equal(t.socket,null);
+  }
+});
+
+test('the private guest sees only its invitation and cannot fall back to the public directory', async () => {
+  const {transport:t} = fixture(new URL('https://game.example/'));
+  const ready=t.joinRoom('c'.repeat(32));
+  const ws=t.socket;
+  ws.open();
+  ws.onmessage({data:'198.51.100.1:28960'});
+  const address=await ready;
+  await t.checkJoin(address);
+  await assert.rejects(t.checkJoin('127.0.0.1:28960'),/room/);
+  let reason;
+  await t.checkJoin('127.0.0.1:28960', v => { reason=v; });
+  assert.equal(reason,'address');
+  let refreshed=0;
+  await t.refreshServers(()=>refreshed++);
+  const heap=new Uint8Array(64);
+  assert.equal(t.readDirectory(heap,0,60,0),6);
+  assert.deepEqual([...heap.slice(4,10)],[198,51,100,1,113,32]);
+  ws.close();await Promise.resolve();
+  await t.refreshServers(()=>refreshed++);
+  assert.equal(refreshed,2);
+  assert.equal(t.readDirectory(heap,0,60,0),-1);
+  assert.equal(t.socket,ws);
+  assert(!t.sendAddressed(query('getinfo trial'),server));
+  assert.equal(t.socket,ws);
+  await assert.rejects(t.checkJoin(address),/room/);
+  t.close();
+});
+
+test('sharing again keeps departed players separate while the local game continues', async () => {
+  const {transport:t,sent} = fixture(new URL('https://game.example/'));
+  const player = [198,51,100,1,113,33];
+  const service = [192,0,2,2,80,220];
+  for (let round = 0; round < 3; round++) {
+    const ready = t.hostRoom();
+    const ws = t.socket;
+    ws.open('cod2.host.v1');
+    ws.onmessage({data:String(round).repeat(32)});
+    await ready;
+    const deliver = address => ws.onmessage({data:Uint8Array.of(...address,42).buffer});
+    deliver(player);
+    const peer = t.incoming.shift().peer;
+    assert.deepEqual([...peer],[198,51,100,1,113,33 + round]);
+    deliver(player);
+    assert.deepEqual(t.incoming.shift().peer,peer);
+    if (round) assert(!t.sendToPeer(Uint8Array.of(1),player));
+    assert(t.sendToPeer(Uint8Array.of(2),peer));
+    assert.deepEqual(sent.shift(),[...player,2]);
+    deliver(service);
+    assert.deepEqual([...t.incoming.shift().peer],service);
+    assert(t.sendToPeer(Uint8Array.of(3),service));
+    assert.deepEqual(sent.shift(),[...service,3]);
+    t.close();
+  }
+});
+
+test('room host service requests stay on the hosting socket and retain the engine address', async () => {
+  const {transport:t,sent}=fixture(new URL('https://game.example/'));
+  const ready=t.hostRoom();
+  const socket=t.socket;
+  socket.open('cod2.host.v1');
+  socket.onmessage({data:'1'.repeat(32)});
+  await ready;
+  const request=query('getIpAuthorize -123 198.51.100.1 "" 0');
+  assert.equal(t.send(request,true),true);
+  assert.deepEqual(sent[0],[192,0,2,2,80,220,...request]);
+  assert(!t.authSocket);
+  const bytes=Uint8Array.of(...[192,0,2,2,80,220],...query('ipAuthorize -123 error test-only'));
+  socket.onmessage({data:bytes.buffer});
+  const heap=new Uint8Array(100);
+  assert.equal(t.readDatagram(heap,6,94,0,4),bytes.length-6);
+  assert.deepEqual(heap.slice(0,bytes.length),bytes);
+  t.close();
+});
+
+test('a guest learns why its room closed, and its own close is no reason', async () => {
+  const open = async code => {
+    const {transport:t} = fixture(new URL('https://game.example/'));
+    const ready = t.joinRoom('b'.repeat(32));
+    const ws = t.socket;
+    ws.open();
+    if (code) {
+      ws.drop(code);
+      await assert.rejects(ready);
+      return t;
+    }
+    ws.onmessage({data:'198.51.100.1:28960'});
+    await ready;
+    return t;
+  };
+  for (const [code, reason] of [[1008,'ended'],[1013,'full'],[1006,'offline'],[1001,'offline']]) {
+    const t = await open(code);
+    assert.equal(t.roomEnd, reason);
+    assert(!t.room && !t.socket);
+  }
+  for (const [code, reason] of [[1000,'stopped'],[4001,'match'],[1001,'host'],[1006,'offline'],[1008,'offline']]) {
+    const t = await open();
+    let told;
+    t.onDisconnect = () => { told = t.roomEnd; };
+    t.socket.drop(code);
+    assert.equal(told, reason);
+    assert(t.room, 'no other server may take over the game of this guest');
+    t.close();
+    assert.equal(t.roomEnd, reason);
+  }
+  const left = await open();
+  left.close();
+  await Promise.resolve();
+  assert.equal(left.roomEnd, undefined);
+});
+
+test('a host counts friends in the match and says why sharing ended', async t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const {transport:host, sent} = fixture(new URL('https://game.example/'));
+  const ready = host.hostRoom();
+  const ws = host.socket;
+  ws.open('cod2.host.v1');
+  ws.onmessage({data:'5'.repeat(32)});
+  await ready;
+  const peers = [33, 34].map(port => [198,51,100,1,113,port]);
+  for (const peer of peers) ws.onmessage({data:Uint8Array.of(...peer,...query('getinfo x')).buffer});
+  for (const peer of peers) host.sendToPeer(query('infoResponse'), Uint8Array.from(peer));
+  assert.equal(host.roomPlayers(), 0, 'looking at the match is not playing');
+  for (const peer of peers) host.sendToPeer(Uint8Array.of(1,0,0,0,9), Uint8Array.from(peer));
+  assert.equal(host.roomPlayers(), 2);
+  now = 4000;
+  host.sendToPeer(Uint8Array.of(2,0,0,0,9), Uint8Array.from(peers[0]));
+  now = 6000;
+  assert.equal(host.roomPlayers(), 1);
+  const count = sent.length;
+  host.probeRoom();
+  assert.deepEqual(sent.slice(count), [[0,0,0,0,0,0,0]]);
+  host.close(4001);
+  assert.equal(ws.closeCode, 4001);
+  assert.equal(host.roomPlayers(), 0);
+  host.probeRoom();
+  assert.equal(sent.length, count + 1);
 });
