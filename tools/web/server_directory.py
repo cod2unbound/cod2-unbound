@@ -11,6 +11,9 @@ from contextlib import closing
 OOB = b'\xff' * 4
 RESPONSE = OOB + b'getserversResponse'
 MAX_SERVERS = 20000
+# Name, time and router services live below. No game server does, and a listed
+# address gets a player's packets without being asked first.
+LOWEST_PORT = 1024
 MASTER_GRACE_SECONDS = 60
 MASTER_INTERVAL = 15
 MASTER_TIMEOUT = 2
@@ -28,7 +31,7 @@ def _parse_reply(packet):
     while pos + 7 < len(packet) and packet[pos + 7] == ord('\\'):
         ip = ipaddress.IPv4Address(packet[pos + 1:pos + 5])
         port = struct.unpack_from('!H', packet, pos + 5)[0]
-        if ip.is_global and not ip.is_multicast and port:
+        if ip.is_global and not ip.is_multicast and port >= LOWEST_PORT:
             servers.append((str(ip), port))
         pos += 7
     # A complete record can be filtered out. Only an explicit end marker

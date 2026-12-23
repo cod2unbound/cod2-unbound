@@ -18,8 +18,9 @@ def master_response(*servers):
 class DirectoryTests(unittest.IsolatedAsyncioTestCase):
     def test_only_complete_public_ipv4_addresses_are_admitted(self):
         packet = master_response(('127.0.0.1', 123), ('8.8.8.8', 28960),
-                                 ('224.0.0.1', 12), ('1.1.1.1', 0))
-        self.assertEqual(list(parse_servers(packet)), [('8.8.8.8', 28960)])
+                                 ('224.0.0.1', 28960), ('1.1.1.1', 0), ('1.1.1.1', 53),
+                                 ('1.1.1.1', 1023), ('1.1.1.1', 1024))
+        self.assertEqual(list(parse_servers(packet)), [('8.8.8.8', 28960), ('1.1.1.1', 1024)])
         self.assertEqual(list(parse_servers(RESPONSE + b'\\abc')), [])
         self.assertEqual(list(parse_servers(b'invalid' + packet)), [])
 

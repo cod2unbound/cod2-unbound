@@ -18,7 +18,7 @@ from urllib.parse import quote, unquote, urlsplit
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSMsgType, web
 from yarl import URL
 
-from server_directory import OOB, ServerDirectory, ipv4, public_info
+from server_directory import LOWEST_PORT, OOB, ServerDirectory, ipv4, public_info
 
 
 def endpoint(value):
@@ -350,8 +350,6 @@ class Allowance:
 
 
 DEFAULT_PORT = 28960
-# Name, time and router services live below. No game server does.
-LOWEST_PORT = 1024
 # Thirty recent servers and a few typed addresses fit into a minute. Trying
 # every address of even a small network this way takes hours.
 NEW_SERVERS = 40
