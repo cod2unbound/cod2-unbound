@@ -18,6 +18,7 @@ import {HostedFiles, inspectSource} from './hosting-files.ts';
 import type {HostingSource, StoredFiles} from './hosting-files.ts';
 import type {HostActions, HostState} from '../components/host-panel.tsx';
 import {findZpam, getZpam} from './hosting-zpam.ts';
+import {ReleaseReplaced} from './release-files.ts';
 
 /** The games a browser can host for others. CoD2x joins when its host checks who joins, as the relay requires. */
 export const hostEngines: readonly GameEdition[] = ['original'];
@@ -507,7 +508,7 @@ export class Hosting {
     const contents = {...this.state.contents, [server.id]: content};
     if (this.state.draft?.id === server.id) return this.show({contents, draft: server});
     const {id, mod, gameType, maps} = server;
-    this.change(servers => servers.map(one => one.id === id ? {...one, mod, gameType, maps, files: Date.now()} : one), {contents});
+    this.change(servers => servers.map(one => one.id === id ? {...one, mod, gameType, maps, files: Math.max(Date.now(), one.files + 1)} : one), {contents});
     this.filesRead = this.filesStamp();
   }
   /** One .zip with a server's files, for the player's own web server or another computer. */
@@ -530,7 +531,7 @@ export class Hosting {
     const kept = await this.files.zpam(line).catch(() => null);
     if (kept) this.setZpam(line, {at: 'ready', version: kept.version});
     try {
-      const release = await findZpam(line, this.env.fetch);
+      const release = await findZpam(line, {fetch: this.env.fetch, home: this.env.location.href});
       this.releases.set(line, release);
       const {version, bytes} = release;
       if (!kept) this.setZpam(line, {at: 'missing', version, bytes});
@@ -561,6 +562,8 @@ export class Hosting {
       await this.files.keepZpam(line, found);
       this.setZpam(line, {at: 'ready', version});
     } catch (error) {
+      // The next click asks which version there is.
+      if (error instanceof ReleaseReplaced) { this.releases.delete(line); this.asked.delete(line); }
       const problem = signal.aborted ? {} : {problem: said(error, 'zPAM couldn’t be downloaded. Try again.')};
       this.setZpam(line, before.at === 'ready' ? {...before, newer: version, ...problem} : {at: 'missing', version, bytes, ...problem});
     }

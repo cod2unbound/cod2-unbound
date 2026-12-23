@@ -450,6 +450,36 @@
     for (const name of unnamed) await folder.removeEntry(name).catch(() => {});
   }
 
+  // export-begin: codx
+  // CoD2x's own menus and icons, kept once for the player. CoD2x finds them in the player's main folder; the original
+  // game must not. Only a copy that equals the kept one is ever taken away.
+  const COD2X_FILES = 'iw_CoD2x_01.iwd', COD2X_KEPT = 'cod2x/' + COD2X_FILES, COD2X_PLACED = 'main/' + COD2X_FILES;
+
+  async function homeFile(home, path) {
+    try { return await (await opfsFileHandle(home, path, false)).getFile(); }
+    catch (error) { if (error?.name === 'NotFoundError') return null; throw error; }
+  }
+  async function writeHomeFile(home, path, file) {
+    const stream = await (await opfsFileHandle(home, path, true)).createWritable();
+    // A copy that stops halfway leaves what was there.
+    try { await stream.write(file); await stream.close(); }
+    catch (error) { await stream.abort().catch(() => {}); throw error; }
+  }
+  async function sameFile(left, right) {
+    if (!left || !right || left.size !== right.size) return false;
+    const [a, b] = (await Promise.all([left.arrayBuffer(), right.arrayBuffer()])).map(data => new Uint8Array(data));
+    return a.every((value, index) => value === b[index]);
+  }
+  // Called only while holding cod2-player-home, before the engine reads the folder.
+  async function placeCod2xFiles(home, wanted) {
+    const kept = await homeFile(home, COD2X_KEPT);
+    if (!kept) return;
+    const placed = await sameFile(kept, await homeFile(home, COD2X_PLACED));
+    if (wanted && !placed) await writeHomeFile(home, COD2X_PLACED, kept);
+    if (!wanted && placed) await (await opfsDir(home, 'main', false)).removeEntry(COD2X_FILES);
+  }
+  // export-end
+
   async function queryPerm(handle) {
     if (!handle || typeof handle.queryPermission !== 'function') return 'denied';
     return handle.queryPermission({ mode: 'read' });
@@ -570,6 +600,29 @@
       log: id => idbGet(HOSTED_LOG + id),
       saveLog: (id, text) => idbWrite(store => store.put(text, HOSTED_LOG + id)),
     },
+
+    // export-begin: codx
+    cod2xFiles: {
+      async read() {
+        try { return await homeFile(await opfsHomeDir(false), COD2X_KEPT); }
+        catch (error) { if (error?.name === 'NotFoundError') return null; throw error; }
+      },
+      async keep(file) { await writeHomeFile(await opfsHomeDir(true), COD2X_KEPT, file); },
+      // False while the game has the player's folder.
+      remove() {
+        return navigator.locks.request('cod2-player-home', {ifAvailable: true}, async lock => {
+          if (!lock) return false;
+          const home = await opfsHomeDir(true);
+          await placeCod2xFiles(home, false);
+          try { await (await opfsDir(home, 'cod2x', false)).removeEntry(COD2X_FILES); }
+          catch (error) { if (error?.name !== 'NotFoundError') throw error; }
+          return true;
+        });
+      },
+      place: placeCod2xFiles,
+      isIn: files => files.some(({path}) => path.toLowerCase() === COD2X_PLACED.toLowerCase()),
+    },
+    // export-end
 
     clearCache() { return withInstallLock(opfsClearCache); },
     forgetHandle() { return idbWrite(store => store.delete(KEY_DIR_HANDLE)); }

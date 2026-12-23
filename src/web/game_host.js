@@ -181,8 +181,9 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 /* A server that the player saved in the launcher and started here: its files and its settings for the game, its log,
  * and a word for the launcher when it ends without being stopped. */
 globalThis.CoD2HostedServer ??= class CoD2HostedServer {
-  // Apart from the game's own folder and the player's. The game reads it as its third place for files (fs_cdpath).
-  static folder = '/hosted';
+  // The game reads it as its third place for files (fs_cdpath), apart from its own folder and the player's. A site
+  // that brings its own game files has them in /hosted.
+  static folder = '/server';
   static config = 'unbound_server.cfg';
   static lines = 2000;
   static pause = 10000;
