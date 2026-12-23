@@ -10,6 +10,10 @@ internal static partial class Program
 
     private static int Main(string[] args)
     {
+        if (args is [.., var last] && last.StartsWith(StandIn, StringComparison.Ordinal))
+            return RecordingStandIn(last[StandIn.Length..]);
+        if (args is ["--recordings", var tool, var recordings])
+            return CompareRecordings(tool, recordings);
         if (args is ["--graphics-probe", var record, var exitCode, var elapsedMs, var expected])
             return ReadGraphicsProbeEvidence(record, exitCode, elapsedMs, expected);
         if (args is ["--hosting-live", var install, var data, var fixture, var output])
@@ -61,6 +65,7 @@ internal static partial class Program
         CheckerCases();
         ReadyCases();
         LibraryCases();
+        RecordingCases();
         ChainCases();
         WindowsBindsCases();
         CheckupCases();

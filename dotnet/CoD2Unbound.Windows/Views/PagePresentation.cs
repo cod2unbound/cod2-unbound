@@ -121,16 +121,18 @@ internal static class PagePresentation
         foreach (var color in QuakeColors.Runs(name))
         {
             var run = new Run { Text = color.Text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-            string? key = color.Code switch
-            {
-                0 => "TertiaryBrush", 1 => "GameRedBrush", 2 => "GameGreenBrush", 3 => "GameYellowBrush",
-                4 => "GameBlueBrush", 5 => "GameCyanBrush", 6 => "GameVioletBrush", _ => null
-            };
+            string? key = GameColorKey(color.Code);
             if (key is not null && !contrast)
                 run.Foreground = ThemeBrush(key, theme, contrast);
             text.Inlines.Add(run);
         }
     }
+
+    internal static string? GameColorKey(int code) => code switch
+    {
+        0 => "TertiaryBrush", 1 => "GameRedBrush", 2 => "GameGreenBrush", 3 => "GameYellowBrush",
+        4 => "GameBlueBrush", 5 => "GameCyanBrush", 6 => "GameVioletBrush", _ => null
+    };
 
     internal static StackPanel EmptyState(string glyph, string title, string detail)
     {

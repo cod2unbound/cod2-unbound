@@ -152,12 +152,17 @@ if(NOT COD2_PRODUCT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(\\+(unknown|[1-9]
   message(FATAL_ERROR "Invalid COD2_PRODUCT_VERSION")
 endif()
 target_compile_definitions(${WIN_TARGET} PRIVATE COD2_PRODUCT_VERSION="${COD2_PRODUCT_VERSION}")
-if(DEFINED COD2_WINDOWS_COMPANY)
-  string(REPLACE "." "," WIN_RELEASE_VERSION_RC "${WIN_RELEASE_VERSION}")
-  configure_file("${CMAKE_SOURCE_DIR}/tools/windows/package/version.rc.in" unbound-version.rc @ONLY)
-  target_sources(${WIN_TARGET} PRIVATE "${CMAKE_BINARY_DIR}/unbound-version.rc")
-  target_link_options(${WIN_TARGET} PRIVATE -Wl,--no-insert-timestamp)
-endif()
+# A release's programs say whose they are and which version.
+function(cod2_win_version target name)
+  if(DEFINED COD2_WINDOWS_COMPANY)
+    set(WIN_ORIGINAL_NAME "${name}")
+    string(REPLACE "." "," WIN_RELEASE_VERSION_RC "${WIN_RELEASE_VERSION}")
+    configure_file("${CMAKE_SOURCE_DIR}/tools/windows/package/version.rc.in" ${name}-version.rc @ONLY)
+    target_sources(${target} PRIVATE "${CMAKE_BINARY_DIR}/${name}-version.rc")
+    target_link_options(${target} PRIVATE -Wl,--no-insert-timestamp)
+  endif()
+endfunction()
+cod2_win_version(${WIN_TARGET} ${WIN_TARGET}.exe)
 set_source_files_properties(src/win32/unbound.rc PROPERTIES
   COMPILE_OPTIONS "-I${COD2_SRC_DIR}/win32"
   OBJECT_DEPENDS "${COD2_SRC_DIR}/win32/unbound.manifest")
@@ -271,6 +276,9 @@ if(COD2_WIN32_CLIENT)
     -Wl,--defsym,${WIN_SYM}__mh_execute_header=0x1000)
   target_link_libraries(cod2_demofacts PRIVATE shell32)
   set_target_properties(cod2_demofacts PROPERTIES SUFFIX ".exe")
+  # export-begin: app
+  cod2_win_version(cod2_demofacts demofacts.exe)
+  # export-end
 endif()
 
 # export-begin: codx
