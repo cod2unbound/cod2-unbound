@@ -31,6 +31,7 @@ function fixture(extended = false) {
   });
   const transport = {
     incoming:[], close() {}, configure() {},
+    async checkJoin() { throw Error('not in reach'); },
     async refreshServers(ready, options) {
       assert.equal(options.launcher, true);
       this.directoryReply = Uint8Array.of(...peer,...peer,...other);
