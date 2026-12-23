@@ -15,6 +15,7 @@ const profileMessages = {
   invalidMetadata: "This loadout's metadata is invalid or uses an unsupported version.",
   invalidHistory: "A history snapshot is invalid. Its original file has been kept.",
   cannotPublish: "Cannot publish this loadout.",
+  chooseLoadout: "None of your loadouts is chosen for your next game. Choose one on Home.",
   inUse: "This loadout is the one your next game uses. Choose another loadout for your next game first.",
 } as const
 

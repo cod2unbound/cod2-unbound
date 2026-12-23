@@ -11,9 +11,10 @@ const folder = process.env.CORE_PARITY_FIXTURES
 export const core = name => import(new URL('src/web/launcher/src/core/' + name + '.ts', repository));
 export const resource = name => JSON.parse(readFileSync(new URL('launcher/Resources/' + name + '.json', repository), 'utf8'));
 const files = new Map();
-export function fixture(name) {
+// `inputs` names lists that only feed other cases.
+export function fixture(name, inputs = []) {
   const data = JSON.parse(readFileSync(new URL(name + '.json', folder), 'utf8'));
-  files.set(name, {data, ran: new Set(['swiftRevision']), leftOut: new Map()});
+  files.set(name, {data, inputs, ran: new Set(['swiftRevision', ...inputs]), leftOut: new Map(), records: []});
   return data;
 }
 export const bytes = text => new Uint8Array(Buffer.from(text, 'base64'));
@@ -30,7 +31,9 @@ export function cases(file, key, run, name = row => row.id ?? row.name ?? row.qu
 
 // Runs one case that a file writes as an object, or as several entries next to each other.
 export function record(file, keys, run) {
-  for (const key of [keys].flat()) files.get(file).ran.add(key);
+  const {data, ran, records} = files.get(file);
+  for (const key of [keys].flat()) ran.add(key);
+  if ([keys].flat().every(key => typeof data[key] === 'string')) records.push(keys);
   test(`${file}: ${keys}`, run);
 }
 
@@ -48,16 +51,17 @@ export function rows(title, list, run, name = row => row.id ?? row.name ?? row.q
 }
 export const check = test;
 
-// The count comes from the file, not from the tests: an entry of a list is a case, and so is an object. An entry of
-// the file that is neither run nor named above fails the test, so a newer file cannot bring cases that nobody sees.
+// The count comes from the file, not from the tests: an entry of a list is a case, and so is an object. The single
+// values of a file together are one more when a record is made of them. An entry of the file that is neither run nor
+// named above fails the test, so a newer file cannot bring cases that nobody sees.
 after(() => {
-  for (const [file, {data, ran, leftOut}] of files) {
-    const size = key => Array.isArray(data[key]) ? data[key].length : typeof data[key] === 'object' ? 1 : 0;
+  for (const [file, {data, inputs, ran, leftOut, records}] of files) {
+    const size = key => inputs.includes(key) ? 0 : Array.isArray(data[key]) ? data[key].length : typeof data[key] === 'object' ? 1 : 0;
     const sum = keys => keys.reduce((total, key) => total + size(key), 0);
     const keys = Object.keys(data);
     const reasons = Map.groupBy([...leftOut.keys()], key => leftOut.get(key));
     const named = [...reasons].map(([reason, list]) => `${sum(list)} (${list.join(', ')}): ${reason}`);
-    console.log(`${file}: ${sum(keys.filter(key => ran.has(key)))} of ${sum(keys)} cases${named.length ? '; left out ' + named.join('; ') : ''}`);
+    console.log(`${file}: ${sum(keys.filter(key => ran.has(key))) + records.length} of ${sum(keys) + records.length} cases${named.length ? '; left out ' + named.join('; ') : ''}`);
     const missing = keys.filter(key => !ran.has(key) && !leftOut.has(key));
     if (missing.length === 0) continue;
     console.error(`${file}: nobody runs ${missing.join(', ')}`);
