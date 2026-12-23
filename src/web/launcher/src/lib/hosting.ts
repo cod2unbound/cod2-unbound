@@ -1,14 +1,20 @@
 /* Servers > Hosting: the servers a player keeps in this browser. The list is in plain storage and never holds a
  * password; those are encrypted, by server (HostedPasswords). Every change reads the stored list first, so two tabs
  * can edit different servers. Nothing is contacted here. */
+import type {GameEdition} from '../core/game-settings.ts';
+import {missingModMessage} from '../core/hosted-content.ts';
+import type {HostedContent} from '../core/hosted-content.ts';
+import {gameTypes, matchModes, newHostedServer, randomPassword} from '../core/hosted-server.ts';
+import type {HostedServer} from '../core/hosted-server.ts';
+import {isMapName, safePassword, safeValue} from '../core/hosting-config.ts';
+import {passwordProblem} from '../core/server-address.ts';
 import {pageEnv} from './env.ts';
-import {gameTypes, matchModes, modMissing, newPassword, newServer, passwordFits, safe, validMap} from './hosting-rules.ts';
-import type {HostedContent, HostedEngine, HostedServer} from './hosting-rules.ts';
 
 /** The games a browser can host for others. CoD2x joins when its host checks who joins, as the relay requires. */
-export const hostEngines: readonly HostedEngine[] = ['original'];
+export const hostEngines: readonly GameEdition[] = ['original'];
 export const playerCounts = [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32];
 export const nameLength = 64;
+export const passwordLength = 32;
 
 export type HostPhase =
   | {at: 'stopped' | 'starting' | 'running'}
@@ -67,17 +73,19 @@ interface Options {
   play?: (server: HostedServer) => void;
 }
 
-const empty: HostedContent = {files: []};
+const empty: HostedContent = [];
+/** Whether the server's config takes this password as it is typed, and players can type it to join. */
+export const passwordFits = (password: string) => safePassword(password) === password && passwordProblem(password) === null;
 const stopped: HostPhase = {at: 'stopped'};
 
 /* One saved server, or null when it is not one. A value this version doesn't know becomes the default. */
 function readServer(value: unknown): SavedServer | null {
   if (!value || typeof value !== 'object') return null;
   const saved: Partial<Record<keyof SavedServer, unknown>> = value;
-  const {joinPassword: _join, adminPassword: _admin, ...base} = newServer('', '', 'original');
+  const {joinPassword: _join, adminPassword: _admin, ...base} = newHostedServer('', 'original');
   const text = (field: unknown, fallback: string, limit: number) => typeof field === 'string' ? field.slice(0, limit) : fallback;
   if (typeof saved.id !== 'string' || !/^[\w-]{1,64}$/.test(saved.id)) return null;
-  const rotation = Array.isArray(saved.maps) ? [...new Set(saved.maps.filter(map => typeof map === 'string' && validMap(map)))] : [];
+  const rotation = Array.isArray(saved.maps) ? [...new Set(saved.maps.filter(map => typeof map === 'string' && isMapName(map)))] : [];
   const mod = text(saved.mod, '', 32), gameType = text(saved.gameType, base.gameType, 64);
   return {
     ...base,
@@ -87,7 +95,7 @@ function readServer(value: unknown): SavedServer | null {
     reach: saved.reach === 'listed' ? 'listed' : 'network',
     players: playerCounts.find(count => count === saved.players) ?? base.players,
     rules: saved.rules === 'zpam' ? 'zpam' : 'public',
-    gameType: mod && validMap(gameType) || gameTypes.some(type => type.id === gameType) ? gameType : base.gameType,
+    gameType: mod && isMapName(gameType) || gameTypes.some(type => type.id === gameType) ? gameType : base.gameType,
     friendlyFire: saved.friendlyFire === true,
     matchMode: matchModes.find(mode => mode.id === saved.matchMode)?.id ?? base.matchMode,
     maps: rotation.length ? rotation : base.maps,
@@ -239,7 +247,7 @@ export class Hosting {
     if (!hostEngines.includes(server.engine)) return 'edition';
     if (this.state.lost.includes(server.id)) return 'lost';
     if (!passwordFits(server.joinPassword) || !passwordFits(server.adminPassword)) return 'password';
-    if (modMissing(server, this.content(server.id))) return 'mod';
+    if (missingModMessage(server, this.content(server.id)) !== null) return 'mod';
     if (server.rules === 'zpam' && this.state.zpam.at !== 'ready') return 'zpam';
     return null;
   }
@@ -256,7 +264,7 @@ export class Hosting {
   }
   /* A new server that was already begun is shown again, not replaced. */
   create() {
-    const draft = this.state.draft ?? newServer(crypto.randomUUID(), this.freeName('My Server'), hostEngines[0]);
+    const draft = this.state.draft ?? {...newHostedServer(crypto.randomUUID(), hostEngines[0]), name: this.freeName('My Server')};
     this.show({draft, selection: null, editing: null});
   }
   cancelDraft() { this.show({draft: null, selection: this.state.selection ?? this.saved[0]?.id ?? null}); }
@@ -277,7 +285,7 @@ export class Hosting {
   /** A server always has a name once its field is left. */
   finishName(id: string) {
     const server = this.current();
-    if (server?.id === id && !safe(server.name)) this.update(id, {name: this.freeName('My Server')});
+    if (server?.id === id && !safeValue(server.name)) this.update(id, {name: this.freeName('My Server')});
   }
 
   private add({joinPassword, adminPassword, ...server}: HostedServer, patch: Partial<HostingState> = {}) {
@@ -294,7 +302,7 @@ export class Hosting {
     const {draft} = this.state;
     if (!draft) return null;
     return this.add({
-      ...draft, name: safe(draft.name) ? draft.name : this.freeName('My Server'), adminPassword: draft.adminPassword || newPassword(),
+      ...draft, name: safeValue(draft.name) ? draft.name : this.freeName('My Server'), adminPassword: draft.adminPassword || randomPassword(),
     }, {draft: null});
   }
   duplicate(id: string) {

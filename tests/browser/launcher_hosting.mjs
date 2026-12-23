@@ -4,8 +4,7 @@ import {test} from 'node:test';
 
 // Servers > Hosting in the browser launcher: what is kept of a server, and where.
 const root = new URL('../../', import.meta.url);
-const {Hosting, hostEngines, nameLength} = await import(new URL('src/web/launcher/src/lib/hosting.ts', root));
-const {newPassword, passwordFits} = await import(new URL('src/web/launcher/src/lib/hosting-rules.ts', root));
+const {Hosting, hostEngines, nameLength, passwordFits} = await import(new URL('src/web/launcher/src/lib/hosting.ts', root));
 const key = 'cod2:/:hosting', secret = 'mapletree7';
 const settle = async () => { for (let turn = 0; turn < 5; turn++) await new Promise(done => setImmediate(done)); };
 
@@ -59,7 +58,6 @@ test('a new server starts off the public list, open, with a password for its fil
   hosting.cancelDraft();
   assert.equal(hosting.state.draft, null);
   assert.equal(where.plain.size, 0);
-  assert.notEqual(newPassword(), newPassword());
 });
 
 test('plain storage never holds a password, and a later visit reads both', async () => {
@@ -178,7 +176,7 @@ test('what keeps a server from starting', async () => {
   assert.equal(why({joinPassword: 'two words'}), 'password');
   assert.equal(why({joinPassword: '', adminPassword: 'say "hi"'}), 'password');
   assert.equal(why({adminPassword: 'fine', mod: 'northwind'}), 'mod');
-  hosting.state.contents[id] = {files: [{kind: 'mod', name: 'Northwind', maps: [], gameTypes: []}]};
+  hosting.state.contents[id] = [{kind: 'mod', name: 'Northwind', maps: [], gameTypes: []}];
   assert.equal(why({}), null);
   assert.equal(why({rules: 'zpam'}), 'zpam');
   hosting.state.zpam = {at: 'ready', version: '3.36'};
@@ -299,12 +297,15 @@ test('the launcher, the game page and the relay agree on editions and passwords'
   const quoted = text => [...text.matchAll(/'(\w+)'/g)].map(match => match[1]);
   const page = quoted(/static editions = \[([^\]]*)\]/.exec(read('src/web/game_host.js'))[1]);
   const relay = quoted(/^MATCH_EDITIONS = \(([^)]*)\)/m.exec(read('tools/web/game_relay.py'))[1]);
-  // And hold the same passwords.
+  // And the page takes every password the launcher does.
   const fits = /passwordFits\(password\) \{\s*return [^/]*(\/.*\/)\.test/.exec(read('src/web/game_host.js'))[1];
+  let taken = 0;
   for (let code = 0; code < 300; code++) {
-    const password = 'a' + String.fromCharCode(code);
+    const password = 'a' + String.fromCharCode(code) + 'b';
+    if (passwordFits(password)) taken++;
     assert.equal(passwordFits(password), new RegExp(fits.slice(1, -1)).test(password), 'character ' + code);
   }
+  assert.equal(taken, 94 - 3);
   assert.equal(passwordFits('a'.repeat(32)), true);
   assert.equal(passwordFits('a'.repeat(33)), false);
   assert.deepEqual(page, hostEngines.map(engine => engine === 'original' ? 'stock' : engine));
