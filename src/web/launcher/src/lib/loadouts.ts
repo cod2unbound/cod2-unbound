@@ -12,6 +12,8 @@ export interface LoadoutChoice {
   /** Null when the loadout takes the size of the page. */
   readonly size: DisplaySize | null
   readonly inUse: boolean
+  /** The player's name in it, or nothing. */
+  readonly player: string
 }
 
 interface LoadoutEnvironment {
@@ -57,6 +59,16 @@ function pictureSize(config: string): DisplaySize | null {
   return width !== undefined && height !== undefined ? { width: Number(width), height: Number(height) } : null
 }
 
+/** The last name the file sets. The game writes its own stand-in out like a name. */
+function playerName(config: string): string {
+  const [, quoted, plain] = [...config.matchAll(/^[ \t]*seta?[ \t]+name[ \t]+(?:"([^"\r\n]*)"|([^\s;"]+))/gim)].at(-1) ?? []
+  const name = (quoted ?? plain ?? "").trim()
+  return name === unnamed ? "" : name
+}
+
+/** What the game calls a player without a name. */
+export const unnamed = "Unknown Soldier"
+
 export async function loadoutChoices(env: LoadoutEnvironment = pageEnv): Promise<LoadoutChoice[]> {
   const found: LoadoutChoice[] = []
   try {
@@ -71,7 +83,7 @@ export async function loadoutChoices(env: LoadoutEnvironment = pageEnv): Promise
       const config = await textOf(folder, "config_mp.cfg")
       // One that is still being copied carries this file and doesn't count yet.
       if (config === null || await textOf(folder, ".moving") !== null) continue
-      found.push({ id, name: displayName(await textOf(folder, "studio.json"), id), size: pictureSize(config), inUse: id.toLowerCase() === active })
+      found.push({ id, name: displayName(await textOf(folder, "studio.json"), id), size: pictureSize(config), inUse: id.toLowerCase() === active, player: playerName(config) })
     }
   } catch (error) {
     if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error

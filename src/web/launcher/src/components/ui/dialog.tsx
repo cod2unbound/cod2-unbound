@@ -37,6 +37,18 @@ function DialogOverlay({
   )
 }
 
+const panels = "[role=dialog],[role=alertdialog]"
+/** What had the focus before each panel opened. */
+const openers = new WeakMap<Element, Element | null>()
+/* A panel can open from another one that closes. The focus then goes back to where that one was opened. */
+function stillThere(opener: Element | null | undefined): HTMLElement | null {
+  while (opener && !opener.isConnected) {
+    const panel = opener.closest(panels)
+    opener = panel && openers.get(panel)
+  }
+  return opener instanceof HTMLElement && opener !== document.body ? opener : null
+}
+
 /* A field with autoFocus takes the focus before the dialog has noted where it was. This part exists only while the
    dialog is open, so it can note that first and give the focus back there. */
 function DialogPopup(props: DialogPrimitive.Popup.Props) {
@@ -44,13 +56,18 @@ function DialogPopup(props: DialogPrimitive.Popup.Props) {
   const panel = React.useRef<HTMLDivElement>(null)
   // The focus can start on a button at the end. A long sheet still opens at its title.
   React.useEffect(() => {
+    if (panel.current) openers.set(panel.current, opener)
     const opened = requestAnimationFrame(() => requestAnimationFrame(() => panel.current?.scrollTo(0, 0)))
     return () => cancelAnimationFrame(opened)
-  }, [])
+  }, [opener])
   return (
     <DialogPrimitive.Popup
       ref={panel}
-      finalFocus={() => opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : true}
+      finalFocus={() => {
+        // The next question can already be open and hold the focus.
+        const holder = document.activeElement?.closest(panels)
+        return holder && holder !== panel.current ? false : stillThere(opener) ?? true
+      }}
       {...props}
     />
   )

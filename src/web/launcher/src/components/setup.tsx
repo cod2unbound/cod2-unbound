@@ -416,8 +416,8 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
                 <Row tight icon={<KeyRoundIcon aria-hidden />} strong title="CD key" detail={state.summary.key ? "Encrypted in this browser" : "Not entered. The game asks before online play."}>
                   {state.summary.key ? <Status>Verified</Status> : <Status tone="none" icon={false}>Later</Status>}
                 </Row>
-                <Row tight icon={<UserIcon aria-hidden />} strong title={<GameName runs={colourRuns(state.summary.name)} />} detail={state.summary.config}>
-                  <Status>Set</Status>
+                <Row tight icon={<UserIcon aria-hidden />} strong title={state.summary.name ? <GameName runs={colourRuns(state.summary.name)} /> : "No name yet"} detail={state.summary.config}>
+                  {state.summary.name ? <Status>Set</Status> : <Status tone="none" icon={false}>Later</Status>}
                 </Row>
                 {state.summary.kept !== "unknown" && (
                   <Row tight icon={<ShieldIcon aria-hidden />} strong title="Kept when space runs low" detail={state.summary.kept === "kept" ? "This browser agreed to keep the files" : "This browser may clear the files when space runs low"}>
