@@ -188,22 +188,47 @@ class Files(unittest.IsolatedAsyncioTestCase):
         replies = await asyncio.gather(*(self.fetch('zpam3') for _ in range(8)))
         self.assertEqual({status for status, _ in replies}, {200})
         self.assertEqual(self.asked.count(release_files.ZPAM_LISTING), 1)
-        with patch.object(release_files, 'LISTING_LIFETIME', 0):
-            # An hour later the project's answer is no good: what was offered stays.
+        later = asyncio.get_running_loop().time()
+        with patch.object(release_files.ReleaseFiles, 'now', lambda files: later):
+            # A later answer is no good: what was offered stays.
             for bad in (500, b'<!doctype html>', b'[]', self.releases('338') + b' ' * release_files.LISTING_LIMIT):
                 self.listing = bad
+                later += 3600
                 self.assertEqual(json.loads((await self.fetch('zpam3'))[1])['version'], '3.36')
             self.listing = self.releases('337')
+            later += 3600
             self.assertEqual(json.loads((await self.fetch('zpam3'))[1])['version'], '3.37')
         self.assertEqual((await self.fetch('zpam3/3.36'))[0], 410)
         self.assertEqual(self.asked.count(release_files.ZPAM_LISTING), 6)
 
-    async def test_a_first_list_that_fails_is_said(self):
-        self.listing = 403
-        await self.start()
-        self.assertEqual((await self.fetch('zpam3'))[0], 502)
-        self.assertEqual((await self.fetch('zpam3/3.36'))[0], 502)
-        self.assertEqual(self.asked, [release_files.ZPAM_LISTING])
+    async def test_a_good_list_holds_an_hour_and_a_failure_five_minutes(self):
+        clock = [1000.0]
+        with patch.object(release_files.ReleaseFiles, 'now', lambda files: clock[0]):
+            await self.start()
+
+            async def after(seconds, status, questions, version=None):
+                clock[0] += seconds
+                got, body = await self.fetch('zpam3')
+                self.assertEqual((got, len(self.asked)), (status, questions), seconds)
+                if version:
+                    self.assertEqual(json.loads(body)['version'], version)
+
+            good, self.listing = self.listing, 403
+            await after(0, 502, 1)
+            self.assertEqual((await self.fetch('zpam3/3.36'))[0], 502)
+            await after(299, 502, 1)
+            await after(1, 502, 2)
+            self.listing = good
+            await after(299, 502, 2)
+            await after(1, 200, 3, '3.36')
+            self.listing = self.releases('337')
+            await after(3599, 200, 3, '3.36')
+            self.listing = 500
+            await after(1, 200, 4, '3.36')
+            self.listing = self.releases('337')
+            await after(299, 200, 4, '3.36')
+            await after(1, 200, 5, '3.37')
+            await after(3599, 200, 5, '3.37')
 
     async def test_wrong_files_never_arrive_whole(self):
         good = self.body

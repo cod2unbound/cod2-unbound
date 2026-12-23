@@ -21,6 +21,7 @@ ZPAM_DOWNLOADS = 'https://github.com/eyza-cod2/zpam3/releases/download/'
 FILE_HOSTS = ('objects.githubusercontent.com', 'release-assets.githubusercontent.com')
 LISTING_LIMIT = 4 * 1024 * 1024
 LISTING_LIFETIME = 3600
+LISTING_RETRY = 300
 FILE_LIMIT = 1024 ** 3
 AT_ONCE = 4
 # The slowest whole download, and the longest a player may leave one piece unread.
@@ -100,7 +101,7 @@ class ReleaseFiles:
         self.socket_factory = socket_factory
         self.http = None
         self.offered = {}
-        self.asked = None
+        self.next_question = None
         self.asking = None
         self.people = set()
         self.routes = [web.get('/release/zpam{line:[34]}', self.offer, allow_head=False),
@@ -132,10 +133,8 @@ class ReleaseFiles:
         return {'Access-Control-Allow-Origin': self.origin, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
 
     async def look_up(self):
-        """Ask for the list at most once an hour for everybody, however it is answered. The last good answer stays."""
-        now = asyncio.get_running_loop().time()
-        if self.asking is None and (self.asked is None or now - self.asked >= LISTING_LIFETIME):
-            self.asked = now
+        """Ask for the list once an hour for everybody, or five minutes after a failure. The last good answer stays."""
+        if self.asking is None and (self.next_question is None or self.now() >= self.next_question):
             self.asking = asyncio.create_task(self.read_listing())
             self.asking.add_done_callback(self.answered)
         if self.asking:
@@ -144,8 +143,14 @@ class ReleaseFiles:
 
     def answered(self, task):
         self.asking = None
-        if not task.cancelled() and not task.exception():
+        good = not task.cancelled() and not task.exception()
+        if good:
             self.offered = task.result()
+        self.next_question = self.now() + (LISTING_LIFETIME if good else LISTING_RETRY)
+
+    @staticmethod
+    def now():
+        return asyncio.get_running_loop().time()
 
     async def read_listing(self):
         async with asyncio.timeout(20):

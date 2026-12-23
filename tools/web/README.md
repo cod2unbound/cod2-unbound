@@ -450,8 +450,8 @@ there too. A relay with `--release-files` passes both on to the site's own pages
 | `/release/zpam3/3.36` | That release, while it is the newest. 410 once there is another |
 | `/release/cod2x-files` | The CoD2x release pinned in `tools/web/release_files.py`, as in `launcher/Core.swift` |
 
-The relay asks for zPAM's list at most once an hour for all players and keeps
-the last good answer in memory. It follows redirects to GitHub's file hosts
+The relay asks for zPAM's list at most once an hour for all players, or again
+five minutes after a failure, and keeps the last good answer in memory. It follows redirects to GitHub's file hosts
 only, stores no file, and holds the last piece back until the SHA-256 is right.
 A person downloads one file at a time, and all together four. The page checks
 size and SHA-256 again. Without the option the page says that this site can't
