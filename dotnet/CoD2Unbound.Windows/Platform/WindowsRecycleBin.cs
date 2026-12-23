@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using CoD2Unbound.Core;
+using Microsoft.Win32;
 
 namespace CoD2Unbound.Windows.Platform;
 
@@ -13,36 +14,75 @@ internal static class WindowsRecycleBin
 
     private const uint NoConnectedElements = 0x2000;
 
-    /// <param name="ask">Whether Windows may offer to delete for good what the Recycle Bin can't hold. Without it the
-    /// sink refuses that, and the item stays.</param>
-    internal static string Recycle(string path, nint owner, bool singleFile = false, bool ask = true)
+    /// <summary>The room an item needs in the Recycle Bin of its drive. Throws when the bin wouldn't take it, or when
+    /// that can't be told: Windows would offer to delete the item for good.</summary>
+    /// <param name="besides">What moved there just before and must stay in it.</param>
+    internal static long Room(string path, long besides = 0)
+    {
+        try
+        {
+            // Links on the way there are followed; the item itself can be one.
+            string? folder = WindowsFiles.RealPath(Path.GetDirectoryName(path)!);
+            var mount = new char[1024];
+            if (folder is null || !GetVolumePathName(folder, mount, (uint)mount.Length))
+                throw new NoRecycleBinException();
+            string drive = Text(mount);
+            var name = new char[64];
+            var info = new RecycleBinQuery { Size = Marshal.SizeOf<RecycleBinQuery>() };
+            // Asking for its contents also makes Windows note the settings of a bin that was never used.
+            if (new DriveInfo(drive).DriveType != DriveType.Fixed || SHQueryRecycleBin(drive, ref info) < 0 ||
+                !GetVolumeNameForVolumeMountPoint(drive, name, (uint)name.Length))
+                throw new NoRecycleBinException();
+            string volume = Text(name), id = volume[volume.IndexOf('{')..(volume.IndexOf('}') + 1)];
+            const string explorer = @"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\";
+            const string policies = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+            using var settings = Registry.CurrentUser.OpenSubKey(explorer + id);
+            using var user = Registry.CurrentUser.OpenSubKey(policies);
+            using var machine = Registry.LocalMachine.OpenSubKey(policies);
+            long? Policy(string value) => Number(machine, value) ?? Number(user, value);
+            var bin = new RecycleBinSettings(Number(settings, "MaxCapacity"), Number(settings, "NukeOnDelete") is not (null or 0),
+                Policy("NoRecycleFiles") is not (null or 0), Policy("RecycleBinSize"), new DriveInfo(drive).TotalSize);
+            long size = RecycleBinRoom.Size(path);
+            return RecycleBinRoom.Holds(bin, checked(size + besides)) ? size : throw new NoRecycleBinException();
+        }
+        catch (Exception error) when (error is not NoRecycleBinException &&
+            error is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or OverflowException)
+        {
+            throw new NoRecycleBinException();
+        }
+
+        static string Text(char[] buffer) => new(buffer, 0, Array.IndexOf(buffer, '\0'));
+
+        // Something else than a number in its place is not a setting that can be trusted.
+        static long? Number(RegistryKey? key, string name) => key?.GetValue(name) switch
+        {
+            null => null,
+            int value => (uint)value,
+            _ => throw new IOException(name)
+        };
+    }
+
+    /// <summary>Moves an item to the Recycle Bin and gives what brings it back. What the bin can't hold stays where it is.</summary>
+    internal static string Recycle(string path, nint owner, bool singleFile = false)
     {
         const string message = "Windows couldn’t move this item to the Recycle Bin.";
         nint item = 0, progress = 0;
+        _ = Room(path);
         var sink = new RecycleProgress();
         try
         {
             Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(path, 0, ShellItemInterface, out item));
             progress = Marshal.GetComInterfaceForObject(sink, typeof(IRecycleProgressSink));
-            uint flags = Silent | NoErrorUi | EarlyFailure | NoConfirmation | AllowUndo | RecycleOnDelete;
-            if (ask)
-                flags |= WantNukeWarning;
+            uint flags = Silent | NoErrorUi | EarlyFailure | NoConfirmation | AllowUndo | WantNukeWarning | RecycleOnDelete;
             if (singleFile)
-            {
-                // Fail before asking the Shell to remove a file on a drive without a Recycle Bin.
-                string root = Path.GetPathRoot(path)!;
-                var info = new RecycleBinQuery { Size = Marshal.SizeOf<RecycleBinQuery>() };
-                if (new DriveInfo(root).DriveType != DriveType.Fixed || SHQueryRecycleBin(root, ref info) < 0)
-                    throw new IOException(message);
                 flags |= NoConnectedElements;
-            }
             Perform(owner, flags, operation => operation.DeleteItem(item, progress), message);
             if (sink.ItemId is null || Path.Exists(path))
                 throw new IOException(message);
             return sink.ItemId;
         }
         // Without this answer the Shell would delete the item for good; the sink stopped it.
-        catch (Exception error) when (sink.Unrecyclable && (error is IOException or COMException)) { throw new NoRecycleBinException(message); }
+        catch (Exception error) when (sink.Unrecyclable && (error is IOException or COMException)) { throw new NoRecycleBinException(); }
         catch (COMException error) { throw new IOException(message, error); }
         finally
         {
@@ -181,6 +221,13 @@ internal static class WindowsRecycleBin
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHQueryRecycleBinW", ExactSpelling = true)]
     private static extern int SHQueryRecycleBin(string root, ref RecycleBinQuery info);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetVolumePathNameW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetVolumePathName(string path, [Out] char[] mount, uint length);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetVolumeNameForVolumeMountPointW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetVolumeNameForVolumeMountPoint(string mount, [Out] char[] name, uint length);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int SHCreateItemFromParsingName(string path, nint binding, in Guid iid, out nint item);

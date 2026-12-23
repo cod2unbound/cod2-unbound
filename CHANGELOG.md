@@ -29,6 +29,8 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 - Watching a recording with a space in its name no longer leaves a second one in
   Library.
+- Something too big for the Recycle Bin stays where it is, and the launcher says
+  so. Before, Windows offered to delete it for good.
 
 ## [0.5.2] - 2026-12-23
 

@@ -138,7 +138,8 @@ uninstaller says so.
 
 - **Files** means `%LocalAppData%\CoD2 Unbound`, moved whole to the Recycle Bin,
   and the `CoD2 Unbound/server-password/` credentials, which are deleted. A
-  folder the Recycle Bin can't hold is left and named, never deleted for good. A
+  folder the Recycle Bin can't hold is left and named, never deleted for good: the
+  launcher compares its size with the bin's before it asks Windows. A
   link in the folder's place is not followed.
 - **The game folder** never moves. The launcher remembers it in
   `launcher\data-path.txt`; older versions did in `data-path.txt`, which can

@@ -15,7 +15,7 @@ public sealed record UninstallFacts(string Folder, bool FolderThere, long Bytes,
     IReadOnlyList<string> ServerFiles, bool ServerRunning, bool GameUnclear = false);
 
 /// <summary>The recycler couldn't keep the item: a drive without a Recycle Bin, or not enough room in it.</summary>
-public sealed class NoRecycleBinException(string message) : IOException(message);
+public sealed class NoRecycleBinException() : IOException(Uninstall.Reason(UninstallReason.NoRecycleBin));
 
 public interface IUninstallPlatform
 {

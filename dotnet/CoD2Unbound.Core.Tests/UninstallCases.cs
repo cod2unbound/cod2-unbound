@@ -13,7 +13,7 @@ internal static partial class Program
         public void Recycle(string path)
         {
             if (NoBin)
-                throw new NoRecycleBinException("no bin");
+                throw new NoRecycleBinException();
             if (Locked)
                 throw new IOException("in use");
             string target = Path.Combine(bin, $"{Moved.Count} {Path.GetFileName(path)}");
@@ -56,6 +56,47 @@ internal static partial class Program
             }
             return real;
         }
+    }
+
+    private static void RecycleBinCases()
+    {
+        const long megabyte = 1 << 20;
+        var bin = new RecycleBinSettings(100, false, false, null, 1000 * megabyte);
+        Check("the Recycle Bin holds what leaves some room in it", () =>
+        {
+            Equal((true, true, false, false), (RecycleBinRoom.Holds(bin, 0), RecycleBinRoom.Holds(bin, 94 * megabyte),
+                RecycleBinRoom.Holds(bin, 94 * megabyte + 1), RecycleBinRoom.Holds(bin, 100 * megabyte)));
+        });
+        foreach (var (what, settings) in new (string, RecycleBinSettings)[]
+        {
+            ("deletes at once", bin with { DeletesAtOnce = true }), ("is switched off by a policy", bin with { OffByPolicy = true }),
+            ("has no known limit", bin with { MaxMegabytes = null }), ("has no room at all", bin with { MaxMegabytes = 0 }),
+            ("has a limit no drive has", bin with { MaxMegabytes = long.MaxValue }), ("is held to nothing by a policy", bin with { PolicyPercent = 0 })
+        })
+            Check($"a Recycle Bin that {what} holds nothing", () => Equal(false, RecycleBinRoom.Holds(settings, 1)));
+        Check("a policy can only make the Recycle Bin smaller", () =>
+        {
+            Equal((false, true), (RecycleBinRoom.Holds(bin with { PolicyPercent = 5 }, 60 * megabyte), RecycleBinRoom.Holds(bin with { PolicyPercent = 5 }, 40 * megabyte)));
+            Equal(false, RecycleBinRoom.Holds(bin with { PolicyPercent = 90 }, 100 * megabyte));
+        });
+        Check("what goes to the Recycle Bin is measured without following links", () =>
+        {
+            string root = Directory.CreateTempSubdirectory("recycle-room-").FullName;
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "files", "inner"));
+                Directory.CreateDirectory(Path.Combine(root, "elsewhere"));
+                File.WriteAllBytes(Path.Combine(root, "elsewhere", "big"), new byte[100_000]);
+                File.WriteAllBytes(Path.Combine(root, "files", "inner", "small"), new byte[4097]);
+                Directory.CreateSymbolicLink(Path.Combine(root, "files", "link"), Path.Combine(root, "elsewhere"));
+                Equal(5L * 4096, RecycleBinRoom.Size(Path.Combine(root, "files")));
+                bool found = true;
+                try { RecycleBinRoom.Size(Path.Combine(root, "nothing")); }
+                catch (FileNotFoundException) { found = false; }
+                Equal(false, found);
+            }
+            finally { Directory.Delete(root, recursive: true); }
+        });
     }
 
     private static void UninstallCases()
