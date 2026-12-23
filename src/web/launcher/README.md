@@ -6,8 +6,8 @@ in the same versions as the website. `dist/` holds the built page
 (`index.html`, `home.css`, `home.js` and a few `home-….js`) and is committed, so building the game
 needs neither Node nor these packages: CMake copies `dist/` beside the game.
 
-Configs loads when it is opened: its own script, then `ConfigCatalog.json` and
-`ConfigRulesets.json` from `launcher/Resources`, the lists every launcher uses.
+Configs loads when it is opened: its own script, then `ConfigCatalog.json`,
+`ConfigRulesets.json` and `ConfigOptimizer.json` from `launcher/Resources`, the lists every launcher uses.
 The Library loads the same way. A worker, `home-recording-worker.js`, runs the
 reader of recordings (`tools/demofacts`). The build makes `demofacts.js` and
 `demofacts.wasm` from it (`cmake/demofacts.cmake`).
@@ -191,6 +191,25 @@ a file with a CD key in its name is refused before it is read.
 key are in `src/core/directory.ts`. The list, the saved setups and what the
 player shared are kept in the folder `launcher` of the browser's private
 storage, away from the profiles, so they can change while the game runs.
+
+**Advanced binds** are lines in the profile and, for a cycle, a helper file
+`main/cs_<hash>.cfg` beside the profiles. The game reads only the profile by
+itself, so `shell.html` adds `+exec` for that file when the profile in use has
+one.
+
+**Check-up** reads the match summaries, the loadout and `ConfigOptimizer.json`.
+A dial says what was measured or that nothing was; a suggestion comes from the
+settings and the rules, never from a match.
+
+**The ready check** holds the loadout in use against the rules a server says it
+runs. It loads the lists of Configs when the first server is chosen, and only
+for a player with a loadout. A fix or another loadout for one server is staged
+by `ConfigProfileStore.stageConnection`: a record
+`main/players/.studio-connection.json` with the player's own choice, a copy
+named `csconn…` when values differ, and the launch ticket that names the
+record. `Cod2Fs.settleConnection` puts the choice back and removes the copy. The
+launcher calls it when it looks at the loadouts, and the game page before each
+start, so a tab closed in the middle leaves nothing behind.
 
 These are all the addresses Configs asks, and only when the page needs them:
 

@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, web
 from yarl import URL
 
+from relay_counts import BROKEN_OFF
+
 ZPAM_LISTING = 'https://api.github.com/repos/eyza-cod2/zpam3/releases?per_page=30'
 ZPAM_DOWNLOADS = 'https://github.com/eyza-cod2/zpam3/releases/download/'
 # Where GitHub keeps the files of a release.
@@ -229,6 +231,7 @@ class ReleaseFiles:
                 if response is None:
                     return web.Response(status=502, headers=headers)
                 # Never finish a damaged file as a good one.
+                request[BROKEN_OFF] = True
                 if request.transport is not None:
                     request.transport.abort()
                 return response

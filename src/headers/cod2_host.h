@@ -40,6 +40,13 @@ void Host_Quit(int exitCode);
 /* Writes main/stats/matches.jsonl in the player's folder anew. The writer gets the old history (NULL when there is
  * none) and the new file, and answers whether the new one is complete. */
 void Host_RewriteMatchHistory(const char *home, int (*writeHistory)(FILE *, FILE *, const char *), const char *reason);
+
+/* The player for recordings (src/web/recording_player.c). */
+int Host_RecordingPlays(void);
+int Host_RecordingWantsMouse(void);
+void Host_RecordingStarted(int withGame);
+int Host_RecordingCapture(int wanted); /* once a frame; whether the game takes the mouse */
+int Host_RecordingKey(int key, int down, int repeated, unsigned int time); /* 1: it was the recording's */
 #endif
 
 #endif

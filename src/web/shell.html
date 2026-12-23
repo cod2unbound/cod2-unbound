@@ -28,6 +28,11 @@
   <output id="hostError" hidden></output>
   <output id="downloadError" hidden></output>
   <output id="frameMeter" hidden></output>
+  <div id="watchRecording" hidden>
+    <button type="button" id="watchButton"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z" fill="currentColor"/></svg>Click to Watch</button>
+    <p>A browser gives a page the mouse and the sound only after a click.</p>
+  </div>
+  <output id="freesMouse" hidden><kbd>Esc</kbd> frees the mouse</output>
   <div id="overlay">
     <div id="panel">
       <div id="setup" hidden>
@@ -703,6 +708,8 @@
           try { Module.importedConfig = GameConfig.pending(gameLaunch.scope); }
           catch { setMsg('Could not read the pending config. Using the game profile.', true); }
         }
+        if (opfsHome && !await Cod2Fs.settleConnection(opfsHome, gameLaunch?.loadout) && gameLaunch?.loadout)
+          throw Error('The loadout chosen for this server is gone. Join again from the launcher.');
         // export-begin: codx
         await placeCod2xFiles();
         // export-end
@@ -713,6 +720,8 @@
           }
         }
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
+        const binds = opfsHome && await Cod2Fs.advancedBinds(opfsHome);
+        if (binds) GAME_ARGS.push('+exec', binds);
         if (gameLaunch) GAME_ARGS.push(...gameLaunch.args);
         if (gameLaunch?.hosted) await prepareSavedServer();
         Module.prepareHosting?.();
@@ -1274,6 +1283,42 @@
       if (gameWantsMouse && movementBindings && connectionState === 8)
         captureAttempt = {fromMenu:true, retried:true, movement:movementBindings};
     }
+    // A recording from the launcher. The game holds it at its first picture
+    // while this page still needs its click.
+    let recordingWaits = false;
+    let toldFreesMouse = false;
+    const watchRecording = document.getElementById('watchRecording');
+    const watchButton = document.getElementById('watchButton');
+    const freesMouse = document.getElementById('freesMouse');
+    function recordingStarted() {
+      recordingWaits = !navigator.userActivation?.hasBeenActive;
+      return recordingWaits;
+    }
+    function watchNow() {
+      recordingWaits = false;
+      watchRecording.hidden = true;
+      Module._cod2_web_watch();
+      canvas.focus();
+    }
+    watchButton.onclick = watchNow;
+    function showRecording(state) {
+      if (!recordingWaits) return;
+      // A click while it was loading was enough.
+      if (state === 8 && navigator.userActivation?.hasBeenActive) return watchNow();
+      watchRecording.hidden = state !== 8;
+      if (state === 8) watchButton.focus();
+    }
+    // The free camera has the mouse to itself. Say once how to get it back.
+    function tellFreesMouse(captured) {
+      if (!captured) return void (freesMouse.hidden = true);
+      if (toldFreesMouse) return;
+      toldFreesMouse = true;
+      freesMouse.hidden = false;
+      setTimeout(() => { freesMouse.hidden = true; }, 8000);
+    }
+
+    // The game says so before it asks for the mouse.
+    let recordingCamera = false;
     function setGameMouseCapture(wanted, raw, movement) {
       gameWantsMouse = wanted;
       rawMouse = raw;
@@ -1288,6 +1333,12 @@
           captureAttempt = {fromMenu:true, selectionKey, activation, pointerId, movement};
           requestCapture(captureAttempt, rawMouse);
         }
+      }
+      // The free camera is chosen with a key as well, and takes the mouse back
+      // when the bar has gone. If the browser refuses, a movement key asks again.
+      if (wanted && recordingCamera && !captureAttempt && !document.pointerLockElement && document.activeElement === canvas) {
+        captureAttempt = {fromMenu:true, selectionKey:true, movement};
+        requestCapture(captureAttempt, rawMouse);
       }
       if (!wanted) {
         cancelCaptureAttempt();
@@ -1405,6 +1456,7 @@
         document.exitPointerLock();
         return;
       }
+      tellFreesMouse(locked && recordingCamera);
       const openedMenu = hadPointerLock && !locked && !gameWantsMouse && !!document.fullscreenElement;
       escapeReleaseArmed = !escapePressed && (locked || openedMenu);
       if (locked) usedPointerLock = true;
@@ -1467,6 +1519,7 @@
     // A runtime abort can show Reload without ever reaching gameQuit.
     inputEvents.signal.addEventListener('abort', () => {
       setGameMouseCapture(false, false);
+      watchRecording.hidden = freesMouse.hidden = true;
       configureFullscreen(false);
     });
     fullscreenButton.onclick = async () => {
@@ -1515,6 +1568,9 @@
       serverReport: (rotation, roster) => gameHost?.reported(rotation, roster),
       renderFrame: frameMeter(),
       setGameMouseCapture,
+      recordingStarted,
+      recordingCamera(on) { recordingCamera = on; },
+      showRecording,
       configureFullscreen,
       fitCanvas,
       gameTransport: transport,
@@ -1674,6 +1730,7 @@
         globalThis.cod2StartCard?.close();
         globalThis.cod2HostPanel?.show();
         canvas.focus();
+        Module.showRecording?.(state);
         if (revealingGame) refreshHiddenCursor();
       },
       onAbort: startupError,

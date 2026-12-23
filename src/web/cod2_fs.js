@@ -516,6 +516,47 @@
     return opfsDir(root, OPFS_HOME, create !== false);
   }
 
+  // The profiles as the launcher and the game share them. active.txt names the
+  // one that the next game plays with.
+  const PLAYERS = 'main/players';
+  const CONNECTION = '.studio-connection.json';
+  const COPY = /^csconn[0-9a-f]{32}$/;
+  const absent = error => error?.name === 'NotFoundError';
+
+  async function textIn(folder, name) {
+    try { return await (await (await folder.getFileHandle(name)).getFile()).text(); }
+    catch (error) { if (absent(error)) return null; throw error; }
+  }
+  async function removeFrom(folder, name, options) {
+    try { await folder.removeEntry(name, options); }
+    catch (error) { if (!absent(error)) throw error; }
+  }
+  const profileNamed = text => (text ?? '').trim().replace(/^"(.*)"$/, '$1');
+  const sameName = (left, right) => typeof right === 'string' && left.toLowerCase() === right.toLowerCase();
+
+  async function bindsFile(profile) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(profile.toLowerCase()));
+    return 'cs_' + [...new Uint8Array(digest, 0, 20)].map(byte => byte.toString(16).padStart(2, '0')).join('') + '.cfg';
+  }
+
+  async function playersIn(home) {
+    try { return await opfsDir(home, PLAYERS, false); }
+    catch (error) { if (absent(error)) return null; throw error; }
+  }
+
+  async function hasConfig(players, profile) {
+    if (!profile || /[/\\]/.test(profile)) return false;
+    try { return await textIn(await players.getDirectoryHandle(profile), 'config_mp.cfg') !== null; }
+    catch (error) { if (absent(error)) return false; throw error; }
+  }
+
+  function connectionIn(text) {
+    try {
+      const {id, before, applied, copy} = JSON.parse(text);
+      return {id, before:Uint8Array.from(atob(before), byte => byte.charCodeAt(0)), applied, copy:COPY.test(copy) ? copy : null};
+    } catch { return {id:null, before:new Uint8Array(), applied:null, copy:null}; }
+  }
+
   var Cod2Fs = {
     OPFS_ROOT: OPFS_ROOT,
     OPFS_HOME: OPFS_HOME,
@@ -555,6 +596,45 @@
       } catch {
         // A new home has no players yet. Cleanup must never prevent startup.
       }
+    },
+
+    // A join can play with another loadout, or with a copy of one that has other
+    // values, for that server only. This puts the player's own choice back and
+    // removes the copy, unless the choice belongs to the start named by `keep`.
+    // Answers whether that one stands. Call it only while holding
+    // cod2-player-home. Each step can be repeated, so a tab that is closed in
+    // the middle leaves nothing that the next call can't finish.
+    async settleConnection(home, keep) {
+      const players = await playersIn(home);
+      const text = players && await textIn(players, CONNECTION);
+      if (!text) return false;
+      const connection = connectionIn(text);
+      if (keep && connection.id === keep) return true;
+      const active = profileNamed(await textIn(players, 'active.txt'));
+      // A profile that the player chose in the game since then stays.
+      if (active && (sameName(active, connection.applied) || COPY.test(active))) {
+        if (await hasConfig(players, profileNamed(new TextDecoder().decode(connection.before)))) {
+          const file = await (await players.getFileHandle('active.txt', {create:true})).createWritable();
+          await file.write(connection.before);
+          await file.close();
+        } else await removeFrom(players, 'active.txt');
+      }
+      if (connection.copy) {
+        await removeFrom(players, connection.copy, {recursive:true});
+        await removeFrom(await opfsDir(home, 'main', false), await bindsFile(connection.copy));
+      }
+      await removeFrom(players, CONNECTION);
+      return false;
+    },
+
+    // The file with the advanced binds of the profile in use, or null. The game
+    // reads only config_mp.cfg by itself, so this one is run at its start.
+    async advancedBinds(home) {
+      const players = await playersIn(home);
+      const active = players && profileNamed(await textIn(players, 'active.txt'));
+      if (!active) return null;
+      const name = await bindsFile(active);
+      return await textIn(await opfsDir(home, 'main', false), name) === null ? null : name;
     },
 
     async getCacheMeta() {

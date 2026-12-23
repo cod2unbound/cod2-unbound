@@ -133,7 +133,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
           <div className="min-h-0 flex-1">
             {onHosting
               ? <HostingPage hosting={launcher.hosting} />
-              : <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} />}
+              : <Servers browser={launcher.servers} settings={launcher.settings} paired={launcher.paired} choices={launcher.choices} hasLoadouts={page.loadouts.length > 0} />}
           </div>
         </div>
       ) : onLibrary ? (

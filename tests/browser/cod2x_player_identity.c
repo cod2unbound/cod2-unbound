@@ -10,8 +10,8 @@
 
 /* Made up. tests/browser/cod2x_player_identity.json has the same vector. */
 #define KEY "BROWSERTESTKEY01"
-#define LONG_ID "c0d2eb0fd98fd50f737754508f0e6a21"
-#define SHORT_ID 1001577849
+#define LONG_ID "c0d2eb1a8e673add27345704a1fc6033"
+#define SHORT_ID 750276332
 
 char cl_cdkey[52] = "                ";
 static dvar_t revision, identity, shortIdentity;
