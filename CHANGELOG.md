@@ -72,6 +72,8 @@ fixes for Mac and Windows.
 
 ### Known limitations
 
+- On the Mac, the launcher can start without a window if it was forced to quit
+  during a game. Click its icon in the Dock to bring the window back.
 - If CoD2 Unbound was installed for all users of a Windows PC, uninstalling
   always keeps your files.
 - An Original 1.3 server can offer about seven custom map or mod files, fewer

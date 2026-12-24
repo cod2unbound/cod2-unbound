@@ -9,11 +9,42 @@ joined an internet server. Mac game windows drew with the original shaders.
 "Test" below means an automated check built from the app's or the game's own
 code, with no window.
 
-The Windows checks ran on three states while faults were being fixed. After the
-last one came the picture at odd screen sizes, the limits of the game's lists,
-damaged archives, Check-up, History, the check before joining and the sentence
-about joining again after a kick. For Windows those have only the tests and
-builds named below. The signed Setup is checked by itself.
+The checks ran while faults were being fixed. A first pair of signed packages
+was set aside on 24 December, because jumping in some recordings still closed
+the game. The released packages differ from it only in how a recording jumps and
+in the last step of the Mac's uninstaller. Below, "the first package" means that
+earlier pair, and "the signed Setup" the released one.
+
+## The signed packages
+
+**Mac.** Signature, Apple's ticket and contents were checked. From the disk
+image both games started and played with Metal and with OpenGL, eight of eight
+starts, and both servers answered. A recording that gained a weapon was opened
+at a later moment eight times, with further jumps in four of them, and went on
+every time. The app removed itself five times without leaving a folder behind,
+and an app of version 0.5.2 updated to this one. One test crash report arrived
+with the version, the commit and readable function names, and with no name,
+address or key.
+
+**Windows, in the virtual machine.** All 344 signatures are valid. A fresh
+install, four starts (both editions, with Direct3D 9 and with DirectX 7), the
+uninstall and an update from 0.5.2 passed; the player's files and key stayed as
+they were. A longer run with the signed programs followed: four maps in a window
+with both renderers, twelve full-screen matches, borderless mode, sound, both
+dedicated servers, three downloads and twelve custom mod checks, in both
+editions. In the first pass the Windows shell stood in front of Original 1.3 in
+six steps that need the window in front. On a fresh desktop the same steps got
+it; what stood in front was not found out. Four comparisons with saved pictures
+ask for 640 x 480, which this virtual screen doesn't have, so they can't pass
+there; the same views were compared by eye. Steps that need Setups made for
+testing were left out this time. A crash of the installed game was caught, its
+window opened, and the launcher wrote one report without a path, a name or a
+key. Sending it from Windows was not tried: the code for it is the one of 0.5.2,
+and the virtual machine did not start with a network.
+
+**Not tried.** An internet server, a second computer, a whole match with other
+people, a PC with its own graphics card, a screen reader, and on the Mac the
+installation after a real download from the web.
 
 ## For players
 
@@ -42,24 +73,30 @@ at in 1280 x 657 and 1728 x 1117, sizes a test copy of the game offers. With
 Metal the icons, glow and blur were missing before and are there after; with
 Metal and with OpenGL the light line at the bottom is gone. At 1280 x 720 the
 picture in Original 1.3 is the same as before, byte for byte. It was not run on
-a 16-inch MacBook Pro or on Windows, which uses the same code.
+a 16-inch MacBook Pro. In the virtual machine a recorded team game was looked at
+in a window of 1496 x 967, with Direct3D 9 and with DirectX 7, in the first
+package: the flags, the skulls and the objective's letter are there, and the
+last row is clean. 0.5.2 shows none of the marks there with Direct3D 9.
 
 **A damaged map or mod archive no longer freezes or closes the game.** A test
 runs the game's own archive code, in both editions and under a memory checker,
 on made archives and on 206,150 changed copies of a good one. It failed before
 and passes now. The archives of an installed game give the same names, lengths,
-checksums and contents as before. No damaged archive was put into the running
-game, and the test ran on the Mac; Windows uses the same code.
+checksums and contents as before. The test ran on the Mac. In the virtual
+machine four damaged archives were put into the game folder: 0.5.2 stopped
+answering on three of them, and the first package started and took commands on
+all four, in both editions. A damaged download did no harm while joining either.
 
-**Watching a recording from a round or a kill no longer closes the game when a new
-weapon came in during the match.** Two recordings, one from each edition, were
-made on a private server that adds a weapon in its second round, and opened at
-moments after it, on the Mac with Metal and with OpenGL. Before the change the
-game closed in 12 of 16 openings; after it in none of 16, also when jumping back
-and forward from there. The same match without the added weapon went on in all of
-six openings. On Windows a recording of this kind closed both editions too, before
-the change. The code is the same there; the changed game had not been run on
-Windows when this was written.
+**Watching a recording from a round or a kill no longer closes the game when a
+new weapon came in during the match.** Two recordings, one from each edition,
+were made on a private server that adds a weapon in its second round, and opened
+at moments after it, on the Mac with Metal and with OpenGL. Before the change
+the game closed in 12 of 16 openings; after it in none of 16, also when jumping
+back and forward from there. The same match without the added weapon went on in
+all of six openings. In the virtual machine the first package closed at the
+first opening in both editions. The game installed by the signed Setup was
+opened at three moments with seven jumps each, in both editions, and went on
+every time.
 
 **When an update is offered, What's New lists what it brings.** Tests in both
 launchers read the notes of 0.4.9 to 0.5.2. In the virtual machine 0.5.3 was
@@ -85,25 +122,31 @@ game's code, not tried.
 check before you join a server.** On the Mac, the CoD2x game was started from
 the launcher and quit at its menu; it wrote its Pause key into the loadout, and
 Check-up then offered three suggestions. Tests in both launchers give up on
-such a loadout before the change and judge it after, in both places. It was not
-looked at in the Windows launcher's window.
+such a loadout before the change and judge it after, in both places. In the
+virtual machine Check-up was looked at in the first package's window and judged
+the loadout.
 
 **After the first game with a loadout, History no longer lists settings and keys
-the game only wrote down unchanged.** A loadout the game had written was compared
-by the launchers' own code: 253 rows before, 229 of them the same on both sides,
-and 24 real ones after. On the Mac, after one real CoD2x game quit at its menu,
-History listed 11 changes in the launcher's window, none of them the same on both
-sides. Tests cover both launchers; the Windows page was not looked at.
+the game only wrote down unchanged.** A loadout the game had written was
+compared by the launchers' own code: 253 rows before, 229 of them the same on
+both sides, and 24 real ones after. On the Mac, after one real CoD2x game quit
+at its menu, History listed 11 changes in the launcher's window, none of them
+the same on both sides. Tests cover both launchers, and the Windows page was
+looked at in the first package.
 
 **The check before you join a server no longer counts settings that the server
 sets itself.** The Windows launcher's code was given the answer of a dedicated
-CoD2x server that names zPAM 4.08: it asked for four changes before and calls the
-loadout ready now. The page was not looked at. The Mac already did it this way.
+CoD2x server that names zPAM 4.08: it asked for four changes before and calls
+the loadout ready now. In the virtual machine the first package's page said "is
+ready" for one loadout and named one change for another. The Mac already did it
+this way.
 
 **A menu file with mistakes no longer crashes the game.** A test with 30
 broken files crashed or failed in 21 of them before, and passes in both
 editions on the Mac. 360,000 random files did no harm, and the game's own 139
-menu files are read exactly as before. No mod with a broken menu was played.
+menu files are read exactly as before. In the virtual machine the
+first package loaded and answered with six kinds of damaged menu files. A file
+with 700 menus still ends the game at the start without a word, as in 0.5.2.
 
 **When the game can't start or join, a message says why.** In the virtual
 machine, with no CD key stored, a join from Hosting and one from Servers
@@ -118,9 +161,9 @@ OK.
 ### On Mac
 
 **Kick and Next Map keep working on a server you host when you change its admin
-password while it runs.** A test of the launcher's code. In the launcher's window
-the password of a running CoD2x server was changed on its Edit page, and its
-address, player list, Kick and Next Map went on working.
+password while it runs.** A test of the launcher's code. In the launcher's
+window the password of a running CoD2x server was changed on its Edit page, and
+its address, player list, Kick and Next Map went on working.
 
 **The check before you join judges your loadout for CoD2x servers with zPAM
 4.08.** The launcher's code asked seven dedicated servers on the same Mac. The
@@ -158,13 +201,19 @@ that failed, and 0.3 seconds after the game was quit.
 
 ## Known limitations
 
+**On the Mac, the launcher can start without a window if it was forced to quit
+during a game.** Seen with 0.5.2 and 0.5.3, when the launcher was ended 20
+seconds after the game had started. One click on the Dock icon brought the
+window back.
+
 **Installed for all users, uninstalling always keeps your files.** Seen in the
 virtual machine, with windows and silent.
 
-**An Original 1.3 server can offer about seven custom map or mod files.** Servers
-hosted from the Mac launcher on the same Mac, with archives made for this whose
-names have 14 letters: with up to 7 of them a game without them downloaded all and
-joined, from 8 on it couldn't. A CoD2x server was joined with 32.
+**An Original 1.3 server can offer about seven custom map or mod files.**
+Servers hosted from the Mac launcher on the same Mac, with archives made for
+this whose names have 14 letters: with up to 7 of them a game without them
+downloaded all and joined, from 8 on it couldn't. A CoD2x server was joined with
+32.
 
 ## Technical
 
