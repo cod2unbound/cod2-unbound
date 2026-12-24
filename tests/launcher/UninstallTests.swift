@@ -311,6 +311,11 @@ struct Home {
         try helper.run()
         usleep(700_000)
         check(home.has(support), "nothing happens while the app is open")
+        // macOS ends the helper about a second after the app: what is there then goes at once.
+        app.waitUntilExit()
+        while helper.isRunning, home.has(support) { usleep(20_000) }
+        check(helper.isRunning, "the folder goes before the helper waits for what comes late")
+        try home.write("later", "Library/Saved Application State/\(Home.id).savedState/window.plist")
         helper.waitUntilExit()
         let lines = ((try? String(contentsOfFile: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
         check(lines.prefix(2) == ["delete \(Home.id)", "delete \(Home.id).game"], "the preferences are cleared by identifier: \(lines)")
