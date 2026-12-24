@@ -443,6 +443,7 @@ test('the notice after a reload shows over the main menu only', () => {
   assert.equal(frames[0].hidden, true);
 });
 
+// export-begin: app
 test('the panel has a line for every way a page can end its match, and none during a match', async t => {
   const {overLine} = await import('../../src/web/launcher/src/core/host-notice.ts');
   assert.equal(overLine({phase:'none', notice:''}), null);
@@ -455,6 +456,7 @@ test('the panel has a line for every way a page can end its match, and none duri
   control.leave();
   assert.match(overLine(control.state), /you left this page/);
 });
+// export-end
 
 const shell = readFileSync(new URL('../../src/web/shell.html', import.meta.url), 'utf8');
 function gamePage({origin = 'https://game.example/', home = 'https://game.example/index.html?old=1#home', relay = null, cod2x = false,

@@ -516,6 +516,7 @@ test('measure stable delay and reuse the listed route for a single Join in eithe
 });
 // export-end
 
+// export-begin: app
 test('a recording asks no relay for its speed', async () => {
   const silent = () => assert.fail('a recording needs no timing requests');
   for (const [ports,first] of [['8443,9443','https://test.invalid:8443/route'],['',null]]) {
@@ -527,6 +528,7 @@ test('a recording asks no relay for its speed', async () => {
     assert.equal(await page().siteRelay(intent.relay),first);
   }
 });
+// export-end
 
 test('an offline relay or cancelled refresh cannot keep polling', async () => {
   let calls = 0;
