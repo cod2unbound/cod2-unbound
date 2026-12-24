@@ -15,7 +15,7 @@
 1 src/PC/client_mp/cl_parse_mp.c
 2 src/PC/game_mp/g_main_mp.c
 1 src/PC/game_mp/g_missile_mp.c
-2 src/PC/game_mp/g_mover_mp.c
+1 src/PC/game_mp/g_mover_mp.c
 1 src/PC/game_mp/g_weapon_mp.c
 1 src/PC/gfx_d3d/r_bsp.c
 1 src/PC/gfx_d3d/r_cod2x_film.h
