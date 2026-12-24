@@ -254,6 +254,9 @@ static void *ps_stub_vtbl[] = {
 static IDirect3DVertexShader9 *g_activeVertexShader = NULL;
 static IDirect3DVertexDeclaration9 *g_activeVertexDeclaration = NULL;
 
+#if COD2_HOSTED
+#include "CDirect3DDevice/26.inc" /* WebGL's queries, which do not count */
+#else
 typedef struct {
     void **vtable;
     ULONG refCount;
@@ -369,6 +372,7 @@ static void *query_stub_vtbl[] = {
     (void *)Q_Issue, (void *)Q_GetData,
     (void *)Q_D1, (void *)Q_D0
 };
+#endif
 
 typedef struct {
     void **vtable;
@@ -2243,6 +2247,10 @@ HRESULT CDirect3DDevice_CreateRenderTarget(const CDirect3DDevice *_this,
 
 HRESULT CDirect3DDevice_CreateQuery(const CDirect3DDevice *_this, D3DQUERYTYPE Type, bool (*ppQuery)())
 {
+#if COD2_HOSTED
+    (void)_this;
+    return Q_Create(Type, (void **)ppQuery);
+#else
     QueryStub *q;
     (void)_this;
 #if COD2_APPLE_SDK
@@ -2262,6 +2270,7 @@ HRESULT CDirect3DDevice_CreateQuery(const CDirect3DDevice *_this, D3DQUERYTYPE T
         *(void **)ppQuery = (void *)q;
     }
     return 0;
+#endif
 }
 
 HRESULT CDirect3DDevice_CreateOffscreenPlainSurface(const CDirect3DDevice *_this,

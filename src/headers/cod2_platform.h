@@ -50,6 +50,16 @@
 #define COD2_RENDER_SCALE 0
 #endif
 
+/* COD2_LATE_QUERY: the graphics card says how much was visible only some frames
+ * later, and a frame cannot wait for it: on Metal the wait would tie every
+ * frame to the GPU's pace, in the browser the answer never comes while the
+ * game runs. */
+#if COD2_MAC_D3D9 || COD2_HOSTED
+#define COD2_LATE_QUERY 1
+#else
+#define COD2_LATE_QUERY 0
+#endif
+
 /* COD2_HOST_VISIBLE: the storage class of a function that is local to its file
  * except in a COD2_HOSTED build, whose host layer calls it from outside. */
 #if COD2_HOSTED

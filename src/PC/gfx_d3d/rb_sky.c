@@ -51,6 +51,9 @@ int RB_CalcSunSpriteSamples(void)
     IDirect3DQuery9 *query = sunFlareArray[0].sunQuery[0];
     if (!query)
         return 0;
+#if COD2_HOSTED
+    return 16; /* The pieces the square is asked in: seams/rb_sky/01.inc. */
+#endif
     void *device = (void *)((DxGlobals *)imp_dx)->device;
     void **deviceTable = *(void ***)device;
     void **queryTable = *(void ***)query;
@@ -217,6 +220,10 @@ static void RB_BeginSunSurface(const Material *material, MaterialTechniqueType t
     }
 }
 
+#if COD2_HOSTED
+#include "rb_sky/01.inc"
+#endif
+
 static float RB_SunEffectFraction(float dot, float minDot, float maxDot)
 {
     if (!(dot > minDot))
@@ -325,13 +332,14 @@ void RB_DrawSun(int viewIndex)
         RB_TessSunBillboard(16.0f / (float)backend->width, 16.0f / (float)backend->height, bm_color_from_bits(0x000000ff));
         float visibility = 0.0f;
         void **table = *(void ***)query;
-#if COD2_MAC_D3D9
+#if COD2_LATE_QUERY
         /* The original waits here until the count of two frames ago is in, which a
          * Windows driver has by then. On Metal the count arrives when the GPU has
          * finished that frame, so the wait tied every frame to the GPU's pace and held
          * a clear scene near 300 frames a second. Ask without waiting: a count that is
          * not in yet leaves the sun's visibility as it was and the query alone, and
-         * the same query is asked again two frames on. */
+         * the same query is asked again two frames on. The browser has to do the same:
+         * there the answer comes only after the game has returned. */
         int countPending = 0;
         if (state->sunQueryIssued[queryIndex]) {
             unsigned int samples = 0;
@@ -371,14 +379,18 @@ void RB_DrawSun(int viewIndex)
                 state->lastVisibility = state->cumulVisibility;
             state->error = 0;
         }
-#if COD2_MAC_D3D9
+#if COD2_LATE_QUERY
         if (countPending) {
             /* Still counting: draw the (invisible) sprite without starting the query again. */
             RB_EndSurface();
         } else {
+#if COD2_HOSTED
+            RB_DrawSunPieces(query, rgp.additiveMaterial, (MaterialTechniqueType)3, bm_color_from_bits(0x000000ff));
+#else
             ((QueryIssueFn)table[6])(query, 2);
             RB_EndSurface();
             ((QueryIssueFn)table[6])(query, 1);
+#endif
             state->sunQueryIssued[queryIndex] = 1;
         }
 #else
