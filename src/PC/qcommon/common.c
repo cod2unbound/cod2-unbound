@@ -1800,6 +1800,9 @@ void Com_ShutdownInternal(char *finalmsg)
     ;
 #endif
     SV_Shutdown(finalmsg);
+#if COD2_HOSTED
+#include "common/11.inc"
+#endif
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
     CL_UnloadFailedMod();
 #endif
