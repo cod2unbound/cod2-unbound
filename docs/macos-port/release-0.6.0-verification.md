@@ -102,9 +102,10 @@ the picture. After the menu was closed with the mouse, the match went on. In
 Brave that included a hosted CoD2x match with a guest. The button stayed away
 after full screen was turned off in the game's console. In Brave the mouse lock
 was a stand-in; in Firefox it was the real one. Neither browser had a window on
-a real screen. While a recording played, this was tried in Firefox only: the
-button stood clear of the recording's controls, and the recording went on once
-full screen was back.
+a real screen. With a recording, this was tried in Firefox only, and the
+recording was paused when Esc was pressed: the button stood clear of the
+recording's controls, and the recording went on after full screen was back. Esc
+was not pressed while a recording was running.
 
 **The picture of a match hosted in Brave.** Brave tells a page a made-up screen
 size. In the menu and in a match on somebody else's server, the game took the
