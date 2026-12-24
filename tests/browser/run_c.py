@@ -36,6 +36,12 @@ FLAGS = '''-O2 -flto -UNDEBUG -w -fno-strict-aliasing -fwrapv
 PLAIN, CODX = 'plain', 'cod2x'
 EDITIONS = {PLAIN: [], CODX: ['-DCOD2_CODX=1', '-DCOD2_FEATURE_SCRIPT_NET=1']}
 BOTH = (PLAIN, CODX)
+# The editions this copy of the source has. Without the CoD2x layer its programs are left out by name.
+# export-begin: codx
+HERE_ARE = BOTH
+# export-else
+#| HERE_ARE = (PLAIN,)
+# export-end
 # A test that includes a whole engine file and answers only the calls it reaches. One it does not
 # answer still ends the program when it is made. The linker names a variable it does not
 # have. With --unresolved-symbols=ignore-all that one would stand at address zero, and nobody would notice.
@@ -73,7 +79,7 @@ TABLE = {
     'browser_gaussian': ((PLAIN,), PAGE, GL),
     'browser_glow': ((PLAIN,), PAGE, GL),
     'browser_model_frame': ((PLAIN,), PAGE, GL),
-    'browser_render_scale': ((PLAIN,), PAGE, GL + 'src/web/cod2x_film.c'),
+    'browser_render_scale': ((CODX,), PAGE, GL + 'src/web/cod2x_film.c'),
     'browser_shadows': ((PLAIN,), PAGE, GL),
     'browser_texture_tiers': (BOTH, NODE, ''),
     'browser_vertex_fog': ((PLAIN,), PAGE, GL),
@@ -136,6 +142,7 @@ TABLE = {
                                       + MAC + 'MacOpenGLUtils.c ' + D3D + 'r_image_load_common.c ' + GL),
     'wavelet_images': (BOTH, NODE, D3D + 'r_image_wavelet.c'),
 }
+NOT_HERE = 'the CoD2x edition is not in this copy'
 BUILT_BY = {
     'archive_check.py': 'archive_check',
     'archive_reads.py': 'archive_reads',
@@ -154,12 +161,17 @@ BUILT_BY = {
     'server_commands.py': 'server_commands',
     'server_downloads.py': 'message_codes',
     'server_list.py': 'connect_screen download_screen host_commands language listbox_scroll menu_pointer '
-                      'menu_refresh menu_text profile_limits server_list',
+                      'menu_refresh menu_text server_list',
+    # export-begin: app
     'server_passwords.mjs': 'server_password',
+    # export-end
     'spectator.py': 'fps_overlay head_icons spectator_font',
     'usercmds.py': 'usercmds',
     'voice_playback.py': 'voice_playback voice_render',
 }
+# export-begin: codx
+BUILT_BY['server_list.py'] += ' profile_limits'
+# export-end
 # The page sends the name of what drew on its canvas, what the program wrote and how it ended to the
 # server of this script.
 SHELL = '''<!DOCTYPE html><meta charset="utf-8"><title>C test</title><link rel="icon" href="data:,">
@@ -187,11 +199,19 @@ var Module = {
 </script>{{{ SCRIPT }}}'''
 
 
+def editions_here(name):
+    return [edition for edition in TABLE[name][0] if edition in HERE_ARE]
+
+
 def wrong_entries():
     """What the table and the folder do not agree about."""
     problems = [f'{name}.c is in the table and not in the folder'
-                for name in TABLE if not (HERE / f'{name}.c').is_file()]
+                for name in TABLE if editions_here(name) and not (HERE / f'{name}.c').is_file()]
+    problems += [f'{name} needs {path}, which is not there' for name, (_, _, more) in TABLE.items() if editions_here(name)
+                 for path in more.split() if path.startswith(('src/', 'tools/')) and not (ROOT / path).is_file()]
     built = {name: script for script, names in BUILT_BY.items() for name in names.split()}
+    problems += [f'{name}.c, which {script} builds, is not in the folder'
+                 for name, script in built.items() if not (HERE / f'{name}.c').is_file()]
     for name, script in built.items():
         text = (HERE / script).read_text() if (HERE / script).is_file() else ''
         own = Path(script).stem == name and "with_suffix('.c')" in text
@@ -345,18 +365,21 @@ def main():
     args = parser.parse_args()
 
     problems = wrong_entries()
-    jobs = [(name, edition) for name in args.only or TABLE for edition in TABLE[name][0]]
+    jobs = [(name, edition) for name in args.only or TABLE for edition in TABLE[name][0]
+            if not args.pages or TABLE[name][1] in (PAGE, RESUME)]
+    absent = [job for job in jobs if job[1] not in HERE_ARE]
+    jobs = [job for job in jobs if job[1] in HERE_ARE]
     if args.list:
-        for name, (editions, how, more) in TABLE.items():
-            print(f'{name}: {", ".join(editions)}; {how}; {more}'.rstrip('; '))
-    results = []
+        for name, (_, how, more) in TABLE.items():
+            here = editions_here(name)
+            print(f'{name}: {", ".join(here)}; {how}; {more}'.rstrip('; ') if here else f'{name}: left out, {NOT_HERE}')
+    results = [(f'{name} ({edition})', 'left out', NOT_HERE) for name, edition in absent]
     if not args.list:
         out = args.out.resolve()
         out.mkdir(parents=True, exist_ok=True)
         (out / 'shell.html').write_text(SHELL)
         (out / 'unaligned.js').write_text(UNALIGNED)
         if args.pages:
-            jobs = [job for job in jobs if TABLE[job[0]][1] in (PAGE, RESUME)]
             work, workers = functools.partial(run_page, args.pages, out), 1
         else:
             work, workers = functools.partial(build_and_run, out, args.game and args.game.resolve()), args.jobs
@@ -369,10 +392,12 @@ def main():
 
     count = {kind: [line for line in results if line[1] == kind] for kind in ('ran', 'failed', 'left out')}
     others = sum(len(names.split()) for names in BUILT_BY.values())
-    print(f'\n{len(list(HERE.glob("*.c")))} C files: {len(TABLE)} in the table, {others} built by other scripts')
-    print(f'{len(jobs)} programs found, {len(count["ran"])} ran, {len(count["failed"])} failed, '
+    alone = sum(not editions_here(name) for name in TABLE)
+    print(f'\n{len(list(HERE.glob("*.c")))} C files: {len(TABLE)} in the table, {others} built by other scripts'
+          + (f'; {alone} of the table are of the CoD2x edition alone and left out here' if alone else ''))
+    print(f'{len(jobs) + len(absent)} programs found, {len(count["ran"])} ran, {len(count["failed"])} failed, '
           f'{len(count["left out"])} left out')
-    for kind in ('failed', 'left out'):
+    for kind in ('failed', 'left out') if not args.list else ():  # the list has said it above
         for name, _, reason in count[kind]:
             print(f'  {kind}: {name}: {reason}')
     for problem in problems:
