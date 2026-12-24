@@ -277,7 +277,7 @@ export class Library {
         }
         const room = await this.#room()
         const needs = `${shown} wasn’t added. It needs ${mediaSize(file.size)}, and this browser has`
-        if (room !== null && file.size > room) return refused(`${needs} ${mediaSize(room)} left for this site.`)
+        if (room !== null && file.size > room) return refused(`${needs} ${room > 0 ? mediaSize(room) : "no room"} left for this site.`)
         try {
           await files.write(`${mediaFolders.demo}/${name}`, file)
         } catch (error) {

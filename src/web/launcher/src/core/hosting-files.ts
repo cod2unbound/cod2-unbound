@@ -49,7 +49,7 @@ const titles: Readonly<Record<HostingFileFailure, (name: string) => string>> = {
 }
 
 const roomDetail = (needed: number, left: number): string => needed > left
-  ? `It needs ${fileSize(needed)}, and this browser has ${fileSize(left)} left for this site. Nothing was copied.`
+  ? `It needs ${fileSize(needed)}, and this browser has ${left > 0 ? fileSize(left) : "no room"} left for this site. Nothing was copied.`
   : `It needs ${fileSize(needed)}, and the space ran out during the copy. Nothing of it was kept. Free some space on this computer, then try again.`
 
 function detailOf(failure: Exclude<HostingFileFailure, "room">, name: string): string {
