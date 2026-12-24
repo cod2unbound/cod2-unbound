@@ -78,7 +78,8 @@ export function createLauncher() {
     settings,
     facts: () => {
       const { release: app, browser, system } = facts()
-      const { width, height } = displaySize(window)
+      // Zero counts as unknown.
+      const { width, height } = displaySize(window) ?? { width: 0, height: 0 }
       return usageFacts({ app, browser, system, display_width: width, display_height: height, language: navigator.language.split("-")[0] })
     },
   })

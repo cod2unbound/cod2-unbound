@@ -14,7 +14,7 @@ const input = section('const inputEvents =', 'const voiceInput =') + section('le
 const quit = section('gameQuit() {', 'archiveProgress:');
 const failure = section('function startupMessage(', 'const loadError');
 
-function shell(keyboard, userActivation) {
+function shell(keyboard, userActivation, brave) {
   const button = {hidden:true}, calls = [], elements = {};
   const canvas = Object.assign(new EventTarget(), {style:{}, dataset:{}, focus() { document.activeElement = canvas; }});
   const timers = new Map();
@@ -60,12 +60,13 @@ function shell(keyboard, userActivation) {
     requestAnimationFrame(fn) { frames.push(fn); },
     setTimeout(fn,ms) { timers.set(fn,ms); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
-    AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard, userActivation}, window:new EventTarget(),
+    AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard, userActivation, brave}, window:new EventTarget(),
+    localServerRunning:false, gameCommand(line) { calls.push(line); },
     startCard:{press() {}},
     overlay:{style:{display:'none'}}, started:true, failed:false,
     connectionState:8, hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
-  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, recordingCamera(on) { recordingCamera = on; }, onAbort:startupError, '+quit+'});', scope);
+  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, lookAtScreen, setGameMouseCapture, recordingCamera(on) { recordingCamera = on; }, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
   return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope, elements};
 }
@@ -662,6 +663,82 @@ test('a runtime abort frees the pointer and keyboard for Reload without a subseq
   assert.equal(document.fullscreenElement, null);
   assert(button.hidden);
   assert.deepEqual(calls, ['unlock']);
+});
+
+test('Brave gives the picture the true screen once, after full screen is granted, and no other browser starts it again', async () => {
+  const told = {width:1440, height:900}, real = {innerWidth:1728, innerHeight:1080, devicePixelRatio:2};
+  // What the renderer does when it makes a picture: Native before full screen takes the screen's own word.
+  const make = (page, native = true) => {
+    page.Module.toldWidth = native && !page.document.fullscreenElement ? told.width * 2 : 0;
+    page.Module.toldHeight = told.height * 2;
+    page.Module.configureFullscreen(true);
+  };
+  const open = ({brave = {}, size = real, native = true, state = 0} = {}) => {
+    const page = shell(undefined, undefined, brave);
+    Object.assign(page.window, size);
+    let looks = [];
+    page.scope.setTimeout = (fn, ms) => { looks.push({fn, ms}); return looks.at(-1); };
+    page.scope.clearTimeout = timer => { looks = looks.filter(one => one !== timer); };
+    page.scope.connectionState = state;
+    make(page, native);
+    return {...page, starts:() => page.calls.filter(call => call === 'vid_restart').length, wait() {
+      const due = looks.filter(({ms}) => ms === 500);
+      looks = [];
+      due.forEach(({fn}) => fn());
+      return due.length;
+    }, async grant() {
+      await page.button.onclick();
+      page.document.dispatchEvent(new Event('fullscreenchange'));
+    }};
+  };
+  for (const state of [0, 8]) {
+    const page = open({state});
+    page.window.dispatchEvent(new Event('resize'));
+    assert.equal(page.wait(), 0, 'nothing before full screen');
+    await page.grant();
+    if (state === 0) page.window.dispatchEvent(new Event('resize'));
+    assert.equal(page.wait(), 1, 'one look, however often the page changes its size');
+    assert.equal(page.starts(), 1);
+    make(page);
+    page.window.dispatchEvent(new Event('resize'));
+    page.Module.lookAtScreen();
+    page.wait();
+    await page.document.exitFullscreen();
+    page.wait();
+    assert.equal(page.starts(), 1, 'never twice, and not for leaving');
+  }
+  for (const [why, options] of Object.entries({'a true screen':{brave:null}, 'the word was right':{size:{innerWidth:1440, innerHeight:900, devicePixelRatio:2}},
+    'a size of the player\u2019s own':{native:false}})) {
+    const page = open(options);
+    await page.grant();
+    page.wait();
+    assert.equal(page.starts(), 0, why);
+  }
+  // Joining a match and running a server: it waits for the end of both.
+  const joining = open({state:6});
+  await joining.grant();
+  joining.wait();
+  assert.equal(joining.starts(), 0);
+  joining.scope.connectionState = 8;
+  joining.scope.localServerRunning = true;
+  joining.Module.lookAtScreen();
+  joining.wait();
+  assert.equal(joining.starts(), 0);
+  joining.scope.localServerRunning = false;
+  joining.scope.connectionState = 0;
+  joining.Module.lookAtScreen();
+  joining.wait();
+  assert.equal(joining.starts(), 1);
+  // Full screen was left before the look, or the game closed.
+  const left = open();
+  await left.grant();
+  await left.document.exitFullscreen();
+  left.wait();
+  const closed = open();
+  await closed.grant();
+  closed.Module.gameQuit();
+  closed.wait();
+  assert.deepEqual([left.starts(), closed.starts()], [0, 0]);
 });
 
 test('Quit hides an unaccepted fullscreen request', () => {

@@ -88,7 +88,7 @@ export function NewsSheet({ launcher, onClose }: { launcher: Launcher; onClose: 
 }
 
 export function reportFacts({ paired, edition, settings }: Launcher): ReportFacts {
-  const { width, height } = displaySize(window)
+  const display = displaySize(window)
   return {
     version: document.body.dataset.version ?? "",
     editions: paired ? ["CoD2x 1.4.6.8", "Original 1.3"] : [edition === "CoD2x" ? "CoD2x 1.4.6.8" : "Original 1.3"],
@@ -96,7 +96,7 @@ export function reportFacts({ paired, edition, settings }: Launcher): ReportFact
     system: systemName(navigator),
     graphics: graphicsName(settings.preferences.renderer),
     window: `${innerWidth} × ${innerHeight}`,
-    display: `${width} × ${height}`,
+    display: display ? `${display.width} × ${display.height}` : "not told by this browser",
   }
 }
 

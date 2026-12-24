@@ -19,6 +19,9 @@ static void R_GetBrowserRenderSize(int *width, int *height)
         var scale = window.devicePixelRatio || 1;
         HEAP32[$0 >> 2] = Math.max(1, Math.round(w * scale));
         HEAP32[$1 >> 2] = Math.max(1, Math.round(h * scale));
+        /* The page compares this with the real display once it has it. */
+        Module['toldWidth'] = pending ? HEAP32[$0 >> 2] : 0;
+        Module['toldHeight'] = pending ? HEAP32[$1 >> 2] : 0;
     }, width, height, r_fullscreen && r_fullscreen->current.enabled);
 }
 

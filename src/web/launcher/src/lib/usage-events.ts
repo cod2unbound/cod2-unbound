@@ -124,7 +124,7 @@ export const usageVersion = (version: string): string => /^v?(\d{1,5}\.\d{1,5}\.
 /** The facts as they may be sent: whatever doesn't look as it should is "unknown". */
 export const usageFacts = (facts: Partial<Record<keyof UsageFacts, unknown>>): UsageFacts => ({
   app: usageVersion(String(facts.app)),
-  browser: /^(?:Edge|Opera|Firefox|Chrome|Safari) \d{1,4}(?:\.\d{1,4})?$/.exec(String(facts.browser))?.[0] ?? "unknown",
+  browser: /^(?:Edge|Opera|Firefox|Brave|Chrome|Safari) \d{1,4}(?:\.\d{1,4})?$/.exec(String(facts.browser))?.[0] ?? "unknown",
   system: /^(?:Windows|macOS|ChromeOS|Linux)$/.exec(String(facts.system))?.[0] ?? "unknown",
   display_width: size(Number(facts.display_width)),
   display_height: size(Number(facts.display_height)),

@@ -1649,7 +1649,26 @@
     });
 
     const fullscreenButton = document.getElementById('enterFullscreen');
+    // Brave tells every site a made-up screen, and a Native picture made before full screen is granted has that size.
+    // Then the renderer starts once more, in the menu or in a match, never while the player joins one. The game
+    // refuses that while it runs a server, so it waits for the end of that. The size is the true one from then on.
+    let toldScreen = null, screenTimer;
+    function trueScreen() {
+      if (!toldScreen || localServerRunning || connectionState > 2 && connectionState !== 8) return;
+      const {width, height} = toldScreen, scale = window.devicePixelRatio || 1;
+      toldScreen = null;
+      if (Math.abs(window.innerWidth * scale - width) > 1 || Math.abs(window.innerHeight * scale - height) > 1)
+        gameCommand('vid_restart');
+    }
+    // The page can change its size a few more times on the way to full screen. Leaving it ends the wait.
+    function lookAtScreen() {
+      clearTimeout(screenTimer);
+      if (toldScreen && document.fullscreenElement) screenTimer = setTimeout(trueScreen, 500);
+    }
+    window.addEventListener('resize', lookAtScreen, {signal:inputEvents.signal});
     function configureFullscreen(wanted) {
+      toldScreen = navigator.brave && Module.toldWidth ? {width:Module.toldWidth, height:Module.toldHeight} : null;
+      Module.toldWidth = 0;
       fullscreenButton.hidden = failed || !wanted || !document.fullscreenEnabled || !!document.fullscreenElement;
       if (!wanted && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     }
@@ -1674,6 +1693,7 @@
       }
     };
     document.addEventListener('fullscreenchange', () => {
+      lookAtScreen();
       if (document.fullscreenElement) return;
       navigator.keyboard?.unlock?.();
       // Quit exits fullscreen asynchronously after the worker stops.
@@ -1711,6 +1731,7 @@
       showRecording,
       configureFullscreen,
       fitCanvas,
+      lookAtScreen,
       gameTransport: transport,
       rememberPlayerKey(value) {
         playerKeys.save(value).then(() => { keyStatus.textContent = 'Key saved in this browser.'; },
@@ -1876,6 +1897,7 @@
         enableBackgroundHost();
         globalThis.cod2HostPanel?.show();
         if (failed) return;
+        Module.lookAtScreen?.();
         // A direct join borrows the canvas for the transfer. Restore its
         // loading panel while the filesystem and renderer restart. A join
         // from the game already owns the canvas throughout.
