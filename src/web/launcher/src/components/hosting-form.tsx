@@ -28,7 +28,7 @@ import { activeMod, contentSummary, fileSize, hostedFileTitle, modDetail, modNam
 import type { HostedReach, HostedServer } from "@/core/hosted-server"
 import { gameTypes, matchModes, tidyName } from "@/core/hosted-server"
 import { saveFile } from "@/lib/save-file"
-import { hostEngines, hostStart, nameLength, passwordFits, passwordLength, playerCounts, type Hosting } from "@/lib/hosting"
+import { hostStart, nameLength, passwordFits, passwordLength, playerCounts, type Hosting } from "@/lib/hosting"
 import { useStore } from "@/lib/use-store"
 
 interface Option { id: string; title: string }
@@ -95,7 +95,7 @@ export function HostingForm({ hosting, server, onDelete, onFiles }: { hosting: H
   const hint = running
     ? "Changes apply the next time it starts."
     : {
-        edition: "This server can’t start in a browser yet.",
+        edition: "This site can’t start a server for this version of the game.",
         password: "", lost: "It needs its password first.", mod: "The mod is missing.", second: "", elsewhere: "",
         game: "The game is running in another tab.",
         room: "It has too many custom files.",
@@ -187,7 +187,6 @@ function ServerSettings({ hosting, server, update }: SettingsProps) {
   const lost = state.lost.includes(server.id)
   const joinFits = passwordFits(server.joinPassword), adminFits = passwordFits(server.adminPassword)
   const reach = reaches[server.reach]
-  const cod2xOpen = hostEngines.includes("cod2x")
   return (
     <Section heading="h2" title="Server">
       <Group>
@@ -209,14 +208,14 @@ function ServerSettings({ hosting, server, update }: SettingsProps) {
           detailId={id + "engine"}
           detail={server.engine === "cod2x"
             ? "Anyone with CoD2x can join, on Mac, Windows, Linux or in a browser."
-            : `Anyone with the original 1.3 can join, on Mac, Windows or in a browser.${cod2xOpen ? "" : " Others can’t join a CoD2x server in a browser yet."}`}
+            : "Anyone with the original 1.3 can join, on Mac, Windows or in a browser."}
         >
           <Choice
             aria-label="Game version"
             aria-describedby={id + "engine"}
             options={[
-              { value: "cod2x", label: "CoD2x", disabled: !cod2xOpen },
-              { value: "original", label: "Original 1.3", disabled: !hostEngines.includes("original") },
+              { value: "cod2x", label: "CoD2x", disabled: !hosting.games.includes("cod2x") },
+              { value: "original", label: "Original 1.3", disabled: !hosting.games.includes("original") },
             ]}
             value={server.engine}
             onValueChange={engine => update({ engine })}

@@ -22,8 +22,14 @@ import {findZpam, getZpam} from './hosting-zpam.ts';
 import {ReleaseReplaced} from './release-files.ts';
 import {StorageError, saving, wordsOf} from './storage-words.ts';
 
-/** The games a browser can host for others. CoD2x joins when its host checks who joins, as the relay requires. */
-export const hostEngines: readonly GameEdition[] = ['original'];
+/** The games a browser can host for others. The game page and the relay keep the same list. */
+export const hostEngines: readonly GameEdition[] = ['original', 'cod2x'];
+/** What the game a server runs is called: by the game page that opens it, and in usage data. */
+const hostedGames = {
+  original: {edition: 'stock', name: 'Original 1.3', extended: false},
+  cod2x: {edition: 'cod2x', name: 'CoD2x', extended: true},
+} as const satisfies Record<GameEdition, unknown>;
+export type HostedGame = typeof hostedGames[GameEdition];
 /** How a server starts: in the player's game, so Start opens it. When a server runs beside the game, this is what changes. */
 export const hostStart = {label: 'Start and Play', hint: 'The game opens here, with you as the first player.'};
 export const playerCounts = [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32];
@@ -128,8 +134,10 @@ interface Environment {
 interface Options {
   env?: Environment;
   notify: (message: string) => void;
-  /** Opens the game with a server that the encrypted store holds under this name. */
-  play?: (handed: string) => void;
+  /** Opens a server's own game with what the encrypted store holds of it under this name. */
+  play?: (handed: string, game: HostedGame) => void;
+  /** The games this site has. A server of another one would start as something else than it says. */
+  games?: readonly GameEdition[];
   /** Whether the game runs in another tab. The two would write to the same player files, so a server here has to wait. */
   gameTab?: {readonly state: {readonly running: boolean}; subscribe(listener: () => void): unknown};
 }
@@ -178,6 +186,7 @@ export class Hosting {
   readonly key;
   readonly notify;
   readonly play;
+  readonly games: readonly GameEdition[];
   private readonly gameTab: Options['gameTab'];
   readonly listeners = new Set<() => void>();
   state: HostingState = {
@@ -205,10 +214,11 @@ export class Hosting {
   private zpamArchives = new Map<ZpamLine, string[]>();
   private download: AbortController | null = null;
 
-  constructor({env = pageEnv, notify, play, gameTab}: Options) {
+  constructor({env = pageEnv, notify, play, games = hostEngines, gameTab}: Options) {
     this.env = env;
     this.notify = notify;
     this.play = play;
+    this.games = games;
     this.gameTab = gameTab;
     gameTab?.subscribe(() => this.show());
     this.key = env.GameLaunch.scope + 'hosting';
@@ -405,7 +415,7 @@ export class Hosting {
     if (running && running.id !== server.id) return 'second';
     if (this.phase(server.id).at === 'elsewhere') return 'elsewhere';
     if (this.gameTab?.state.running) return 'game';
-    if (!hostEngines.includes(server.engine)) return 'edition';
+    if (!this.games.includes(server.engine)) return 'edition';
     if (this.state.lost.includes(server.id)) return 'lost';
     if (!passwordFits(server.joinPassword) || !passwordFits(server.adminPassword)) return 'password';
     if (missingModMessage(server, this.content(server.id)) !== null) return 'mod';
@@ -427,7 +437,7 @@ export class Hosting {
   }
   /* A new server that was already begun is shown again, not replaced. */
   create() {
-    const draft = this.state.draft ?? {...newHostedServer(crypto.randomUUID(), hostEngines[0]), name: this.freeName('My Server')};
+    const draft = this.state.draft ?? {...newHostedServer(crypto.randomUUID(), this.games[0]), name: this.freeName('My Server')};
     this.show({draft, selection: null, editing: null});
   }
   cancelDraft() {
@@ -717,8 +727,8 @@ export class Hosting {
       const handed = await saving(() => new this.env.ServerPasswords().hand(start), this.env, true);
       // The page is left now. Its last changes come first.
       await this.saving;
-      if (!this.play) throw Error('This site can’t start a server for the original 1.3.');
-      this.play(handed);
+      if (!this.play) throw Error('This site can’t start a server.');
+      this.play(handed, hostedGames[saved.engine]);
     } catch (error) {
       this.setPhase(saved.id, stopped);
       this.notify(wordsOf(error, 'Allow site storage in this browser to start a server.'));

@@ -2,11 +2,15 @@
  * address. This side opens and closes it, reads the server's own status and
  * gives it console lines. */
 globalThis.CoD2GameHost ??= class CoD2GameHost {
-  // Only the original game's server side is complete in a browser: the other
-  // edition's checks neither the version nor the identity of who joins. Until
-  // it does, nobody else can join such a server. The relay refuses it as well
+  // The editions whose server side is complete in a browser. Nobody else can
+  // join a server of another one, and the relay refuses it as well
   // (MATCH_EDITIONS).
-  static editions = ['stock'];
+  static editions = [
+    'stock',
+    // export-begin: codx
+    'cod2x',
+    // export-end
+  ];
   static poll = 3000;
 
   // `start` opens the first server by itself: the player asked for that in the launcher. `names` are those that its

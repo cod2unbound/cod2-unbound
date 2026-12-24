@@ -11,7 +11,7 @@ import { loadoutChoices, type LoadoutChoice } from "@/lib/loadouts.ts"
 import { NewsFeed } from "@/lib/news.ts"
 import type { PageName } from "@/lib/pages.ts"
 import { PlayerKey } from "@/lib/player-key.ts"
-import { Hosting } from "@/lib/hosting"
+import { hostEngines, Hosting } from "@/lib/hosting"
 import { isLibraryHash } from "@/lib/library-door"
 import { ServerBrowser } from "@/lib/servers"
 import { CrashSender } from "@/lib/crash-reports.ts"
@@ -138,15 +138,13 @@ export function createLauncher() {
   const hosting = new Hosting({
     gameTab,
     notify: notice => page.set({ notice }),
-    // A server without the original game's page would start another edition than it says.
-    ...((paired || !extended) && {
-      play: (handed: string) => {
-        GameLaunch.launch(null, settings.preferences, paired ? "stock" : "", null, undefined, undefined, handed)
-        const reach = hosting.running()?.reach === "listed" ? "the internet" : "people with the address"
-        usage.record("hosting started", { reach, game: "Original 1.3" })
-        recordStart(usage, { extended: false, preferences: settings.preferences, join: null })
-      },
-    }),
+    games: paired ? hostEngines : [extended ? "cod2x" : "original"],
+    play: (handed, game) => {
+      GameLaunch.launch(null, settings.preferences, paired ? game.edition : "", null, undefined, undefined, handed)
+      const reach = hosting.running()?.reach === "listed" ? "the internet" : "people with the address"
+      usage.record("hosting started", { reach, game: game.name })
+      recordStart(usage, { extended: game.extended, preferences: settings.preferences, join: null })
+    },
   })
   if (settings.problem) page.set({ notice: settings.problem })
   watchUsage({ usage, settings, page, setup, servers, hosting })

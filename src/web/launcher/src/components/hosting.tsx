@@ -19,7 +19,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import type { HostState } from "@/components/host-panel"
 import { hostedMapName, type HostedContent } from "@/core/hosted-content"
 import type { HostedServer } from "@/core/hosted-server"
-import { hostEngines, type HostPhase, type Hosting } from "@/lib/hosting"
+import { type HostPhase, type Hosting } from "@/lib/hosting"
 import { editionName } from "@/lib/names"
 import { saveFile } from "@/lib/save-file"
 import { useStore } from "@/lib/use-store"
@@ -105,7 +105,7 @@ function NoServers({ onNew, onExport }: { onNew: () => void; onExport: () => voi
       <RadioIcon aria-hidden className="size-12 shrink-0 text-muted-foreground" strokeWidth={1.2} />
       <h1 className="m-0 font-stencil text-host font-extrabold tracking-empty text-chip-icon uppercase">Host your own server</h1>
       <p className="m-0 max-w-140 text-control leading-copy text-pretty text-muted-foreground">
-        Run a server in this tab for friends or for everyone, with the original 1.3{hostEngines.includes("cod2x") ? " or CoD2x" : ""}, public rules or a competitive zPAM match. Or download the files for a server that runs somewhere else.
+        Run a server in this tab for friends or for everyone, with CoD2x or the original 1.3, public rules or a competitive zPAM match. Or download the files for a server that runs somewhere else.
       </p>
       <div className="flex justify-center gap-2.5 pbs-1.5">
         <Button variant="prominent" size="lg" onClick={onNew}>

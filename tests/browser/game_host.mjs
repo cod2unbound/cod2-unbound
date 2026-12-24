@@ -80,13 +80,27 @@ test('hosting is offered only where the site can do it', async t => {
     assert.equal(control.state.listed, false);
     t.mock.timers.reset();
   }
-  // Nobody can join a CoD2x server in the browser yet. The panel says so.
-  const {control, rooms} = host(t, {edition:'cod2x'});
-  await control.serverRunning(true);
-  const {phase, available, listing} = control.state;
-  assert.deepEqual({phase, available, listing}, {phase:'closed', available:false, listing:false});
-  await control.open(false);
-  assert.deepEqual([rooms.length, control.state.phase], [0, 'closed']);
+  // Nobody can join a server of an edition the relay refuses. The panel says so.
+  {
+    const {control, rooms} = host(t, {edition:'other', listing:'stock,cod2x,other'});
+    await control.serverRunning(true);
+    const {phase, available, listing} = control.state;
+    assert.deepEqual({phase, available, listing}, {phase:'closed', available:false, listing:false});
+    await control.open(false);
+    assert.deepEqual([rooms.length, control.state.phase], [0, 'closed']);
+    t.mock.timers.reset();
+  }
+  // export-begin: codx
+  // A CoD2x server opens as one, and is listed only where CoD2x has a list.
+  for (const [listing, listed] of [['stock,cod2x', true], ['stock', false]]) {
+    const {control, rooms} = host(t, {edition:'cod2x', listing});
+    await control.serverRunning(true);
+    assert.deepEqual([control.state.available, control.state.listing], [true, listed]);
+    await control.open(true);
+    assert.deepEqual(rooms, [{edition:'cod2x', listed}]);
+    t.mock.timers.reset();
+  }
+  // export-end
 });
 
 test('the player list follows the game, with its own places', async t => {
