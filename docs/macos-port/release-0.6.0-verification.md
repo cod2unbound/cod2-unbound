@@ -96,11 +96,13 @@ Original 1.3 and looked at in two or three places each.
 ## Known limitations
 
 **Esc leaves full screen in Brave and Firefox.** The Full Screen button brings it
-back. Brave was measured to lack the
-function that keeps the key in the game; for Firefox this was read. Esc was not
-pressed on a real screen. Full screen itself was tried in Brave with a stand-in
-for the screen: the picture took the screen's own size, and the player stayed in
-the match.
+back. In both browsers, in the game's menu and in a match, Esc left full screen,
+the button appeared, and pressing it gave full screen again without restarting
+the picture. After the menu was closed with the mouse, the match went on. In
+Brave that included a hosted CoD2x match with a guest. The button stayed away
+after full screen was turned off in the game's console. In Brave the mouse lock
+was a stand-in; in Firefox it was the real one. Neither browser had a window on
+a real screen, and Esc was not tried while a recording played.
 
 **The picture of a match hosted in Brave.** Brave tells a page a made-up screen
 size. In the menu and in a match on somebody else's server, the game took the
@@ -145,7 +147,6 @@ somebody else's ID through the relay.
 - On servers on the internet: other people, mods or files of the server's own,
   passwords, PunkBuster and a whole match.
 - A Windows or Linux game joining a match hosted in a tab.
-- The Full Screen button after Esc, in a browser. A test of the page covers it.
 - A hosted match on the public server list.
 - How a server's ban on one browser player affects others. To a server that
   isn't hosted in a browser, all of them come from the relay's address.
