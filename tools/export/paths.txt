@@ -34,6 +34,7 @@ tests/browser/launcher_sending.mjs
 tests/browser/launcher_setup.mjs
 tests/browser/launcher_settings.mjs
 tests/browser/launcher_styles.mjs
+tests/browser/launcher_storage_words.mjs
 tests/browser/player_report_cases.json
 tests/browser/server_passwords.mjs
 tests/browser/test_lan_site.py

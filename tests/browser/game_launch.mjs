@@ -1013,6 +1013,7 @@ test('a start that can keep no file says whether the disk is full, never the bro
   }
 });
 
+// export-begin: app
 test('a chosen folder that is gone says so and where to choose it again, and a full disk is not blamed on it', async () => {
   const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    function startupError('));
   const gone = 'CoD2 Unbound can\u2019t open your Call of Duty 2 folder any more. Choose it again in Settings \u203a Game Data \u203a Set Up Again, then launch again.';
@@ -1038,6 +1039,7 @@ test('a chosen folder that is gone says so and where to choose it again, and a f
   const settings = name => readFileSync(new URL('../../src/web/launcher/src/' + name, import.meta.url), 'utf8');
   assert(settings('lib/jump.ts').includes('label: "Game Data"') && settings('components/settings-data.tsx').includes('>Set Up Again\u2026</Button>'));
 });
+// export-end
 
 test('a game that stops after it started leaves the flag Home reads, once, and a failed start does not', () => {
   const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
