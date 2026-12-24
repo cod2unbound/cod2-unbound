@@ -77,7 +77,7 @@ def main():
                                     'UI_DrawCenteredTextAt UI_DisplayDownloadInfo'))
     controls = 'src/PC/ui_mp/ui_shared_mp.c'
     with (out / 'listbox_production.h').open('w') as header:
-        header.writelines(functions(flags, controls, 'Item_ListBox_HandleKey'))
+        header.writelines(functions(flags, controls, 'Item_ListBox_Fits Item_ListBox_HandleKey'))
     with (out / 'listbox_scroll.h').open('w') as header:
         header.writelines(functions(flags, controls, 'Item_ListBox_ThumbPosition '
                                    'Item_ListBox_HitRect Item_ListBox_OverLB'))
@@ -99,7 +99,7 @@ def main():
     with (out / 'menu_pointer.h').open('w') as header:
         header.writelines(functions(flags, 'src/PC/ui/ui_utils.c', 'Item_SetCursorPos Menu_SetCursorItem'))
         header.writelines(functions(flags, controls, 'Item_SetFocus Item_MouseLeave Item_MouseEnter '
-                                    'Rect_ContainsPoint Menu_HandleMouseMove Display_MouseMove '
+                                    'Rect_ContainsPoint Menu_ScriptItem Menu_HandleMouseMove Display_MouseMove '
                                     'Item_TextField_HandleKey Menu_HandleKey Menus_HandleOOBClick'))
     with (out / 'locale_fonts_source.h').open('w') as header:
         header.writelines(functions(flags, 'src/PC/ui/ui_shared_obj.c',

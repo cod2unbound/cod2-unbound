@@ -23,8 +23,10 @@ CASES = ('oriented-fx', 'perspective', 'local-actions', 'reload-start', 'reload-
 
 
 def compile_object(database, path, source, output):
-    row, = (r for r in database if Path(r['file']).resolve() == ROOT / path)
-    cmd = list(row['arguments']) if 'arguments' in row else shlex.split(row['command'])
+    # The recording reader compiles some of these files too. Only the game's own command counts.
+    commands = ((r, list(r['arguments']) if 'arguments' in r else shlex.split(r['command']))
+                for r in database if Path(r['file']).resolve() == ROOT / path)
+    (row, cmd), = ((r, c) for r, c in commands if 'CMakeFiles/cod2.dir/' in c[c.index('-o') + 1])
     if Path(cmd[0]).stem != 'emcc':
         raise ValueError(f'Expected an Emscripten build for {path}')
     cmd[cmd.index(row['file'])] = str(source)
@@ -65,10 +67,16 @@ def main():
         zoom_timing(database, out)
         # Reuse the Mac test's stubs, inputs and assertions with the wasm32 layout.
         (out / 'events_source.h').write_text(f'#include "{ROOT / EVENTS}"\n')
+        cod2x = '-DCOD2_CODX=1' in (args.build / 'compile_commands.json').read_text()
+        if cod2x:
+            # The real text-code filter, as in tests/camera/run_events.py.
+            text = (ROOT / 'src/PC/server_mp/cod2x_server.c').read_text()
+            (out / 'events_text.h').write_text('\n'.join(
+                extract_function(text, name) for name in ('SV_Cod2xIsStyleCode', 'SV_Cod2xStripTextCodes')))
         cmd = compile_object(database, EVENTS, ROOT / 'tests/camera/events.c', out / 'events.o')
         compile_object(database, MATH, ROOT / MATH, out / 'math.o')
         link(cmd, out, 'events.js', 'events.o', 'math.o')
-        for case in CASES:
+        for case in CASES + ('obituary-cod2x',) * cod2x:
             subprocess.run(['node', 'events.js', case], cwd=out, check=True)
 
         cmd = compile_object(database, CLIENT, ROOT / CLIENT, out / 'client.o')

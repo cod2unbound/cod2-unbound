@@ -1,5 +1,6 @@
 /* Capture local sound arguments while the network client swaps snapshot slots. */
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -8,6 +9,7 @@ extern int CG_PlayClientSoundAliasByName(const char *name);
 extern int CG_PlayClientSoundAlias(snd_alias_list_t *list);
 
 cg_t cgArray[1];
+demoSeekStage_t cl_demoSeekStage; /* no jump in a recording */
 unsigned char cgsArray[sizeof(cgs_t)];
 const dvar_t *cg_subtitleMinTime, *cg_subtitleWidthStandard, *cg_subtitleWidthWidescreen;
 static snd_alias_t sample;

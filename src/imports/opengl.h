@@ -96,7 +96,7 @@ void glScissor(int x, int y, int width, int height);
 int glSetFenceAPPLE();
 int glShadeModel();
 int glStencilFunc();
-int glStencilMask();
+void glStencilMask(unsigned int mask);
 int glStencilOp();
 int glTestFenceAPPLE();
 void glTexCoord2f(float s, float t);

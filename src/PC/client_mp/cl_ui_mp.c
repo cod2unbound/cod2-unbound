@@ -7,7 +7,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #include "pb_public.h"
 #endif
 extern clientStatic_t cls;

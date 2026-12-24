@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../../src/PC/client_mp/cl_web_address.h"
 #define COD2_IS_PATCH_13 1
 #define COD2_HOSTED 1
 #define COD2_FEATURE_WWW_DOWNLOAD 1
@@ -62,7 +63,11 @@ static byte payload[2048];
 #define FS_RecordDownload(s) abort()
 #define FS_IwdArrived() abort()
 #define FS_FCloseFile(n) abort()
-#define FS_SV_Rename(a,b) abort()
+#define FS_SV_Rename(a,b) (abort(), 0)
+/* No case here asks the player to open a web page. */
+#define CL_CheckWebAddress(text, page) (abort(), 0)
+#define CL_PlainFileName(out, size, name) abort()
+#define CL_WebQuestionAsk(page, file) abort()
 #define CL_WritePacket() ((void)0)
 #define I_strncpyz(to, from, size) snprintf(to, size, "%s", from)
 #define CL_ClearStaticDownload() (cls.wwwDlDisconnected = cls.wwwDlInProgress = 0)

@@ -10,14 +10,21 @@ static qkey_t bindings[256];
 qkey_t *keys = bindings;
 static int catchers;
 int CL_GetKeyCatchers(void) { return catchers; }
+/* No recording plays; recording_player.c has a test of its own. */
+int Host_RecordingPlays(void) { return 0; }
+int Host_RecordingWantsMouse(void) { return 0; }
+int Host_RecordingCapture(int wanted) { return wanted; }
 
-static dvar_t bypass, raw;
+static dvar_t bypass;
 const dvar_t *cl_bypassMouseInput;
 
 const dvar_t *Dvar_RegisterBool(const char *name, unsigned char value, unsigned short flags)
 {
-    raw.current.enabled = value;
-    return &raw;
+    /* One each: m_debug's 0 may not switch m_enable off. */
+    static dvar_t raw, enable, debug;
+    dvar_t *var = !strcmp(name, "m_enable") ? &enable : !strcmp(name, "m_debug") ? &debug : &raw;
+    var->current.enabled = value;
+    return var;
 }
 const dvar_t *Dvar_FindVar(const char *name) { return NULL; }
 Bool Dvar_GetBool(const char *name) { return 0; }
@@ -28,6 +35,7 @@ const dvar_t *Dvar_RegisterInt(const char *name, int value, int lo, int hi, unsi
     return &rawMode;
 }
 void Dvar_SetInt(const dvar_t *var, int value) { abort(); }
+void Com_Printf(const char *format, ...) { abort(); } /* m_debug stays off */
 #endif
 
 static void checkCapture(int mask, int expected)
