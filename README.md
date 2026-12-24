@@ -114,7 +114,8 @@ deletes what the browser keeps; removing your CD key is a separate choice there.
 
 What is different in a browser:
 
-- Esc also leaves full screen in Brave and Firefox.
+- Esc also leaves full screen in Brave and Firefox. The Full Screen button
+  brings it back.
 - In Brave, a match you host keeps the picture size it started with in full
   screen until it ends.
 - A server you host ends when you close its tab. Others join it with a link or

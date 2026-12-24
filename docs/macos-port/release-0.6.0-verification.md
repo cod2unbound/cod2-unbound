@@ -95,7 +95,8 @@ Original 1.3 and looked at in two or three places each.
 
 ## Known limitations
 
-**Esc leaves full screen in Brave and Firefox.** Brave was measured to lack the
+**Esc leaves full screen in Brave and Firefox.** The Full Screen button brings it
+back. Brave was measured to lack the
 function that keeps the key in the game; for Firefox this was read. Esc was not
 pressed on a real screen. Full screen itself was tried in Brave with a stand-in
 for the screen: the picture took the screen's own size, and the player stayed in
@@ -103,9 +104,11 @@ the match.
 
 **The picture of a match hosted in Brave.** Brave tells a page a made-up screen
 size. In the menu and in a match on somebody else's server, the game took the
-true size once full screen was on. It can't do that while it runs a server, so
-it waits for the end of the match. A test of the page covers that wait; no match
-was hosted in full screen in Brave.
+true size once full screen was on. It can't do that while it runs a server. A
+match hosted in Original 1.3, with full screen switched on during it, kept its
+picture of 1366 x 768 on a screen of 1728 x 1117, with bars above and below, and
+took the true size when the match ended. With full screen on in the game's menu
+first, the hosted match had the true size from the start.
 
 **A server ends with its tab.** The guests read "The host is gone" 0.2 to 0.3
 seconds after the page was left.
@@ -142,6 +145,7 @@ somebody else's ID through the relay.
 - On servers on the internet: other people, mods or files of the server's own,
   passwords, PunkBuster and a whole match.
 - A Windows or Linux game joining a match hosted in a tab.
+- The Full Screen button after Esc, in a browser. A test of the page covers it.
 - A hosted match on the public server list.
 - How a server's ban on one browser player affects others. To a server that
   isn't hosted in a browser, all of them come from the relay's address.

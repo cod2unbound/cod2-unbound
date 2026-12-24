@@ -58,7 +58,8 @@ Windows programs stay at 0.5.3 and need no update.
 
 ### Known limitations
 
-- In Brave and Firefox, Esc also leaves full screen.
+- In Brave and Firefox, Esc also leaves full screen. The Full Screen button
+  brings it back.
 - In Brave, a match you host keeps the picture size it started with in full
   screen until it ends, because Brave doesn't tell the page the real size of the
   screen.
