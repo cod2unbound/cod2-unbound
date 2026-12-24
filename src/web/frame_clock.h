@@ -51,9 +51,12 @@ static inline void Web_SampleRefresh(WebRefreshClock *clock, double timestamp)
 
 static inline int Web_ExceedsRefresh(const WebRefreshClock *clock, int cap)
 {
+    /* 0 follows the display, so only a cap can ask for more than it shows.
+     * Without an animation callback Emscripten then keeps 60 frames a second. */
+    if (cap <= 0) return 0;
     /* Negative means this worker has no animation callback. Allow a 2%
      * margin for nominal rates such as 60 FPS on a 59.94 Hz display. */
-    return cap <= 0 || clock->interval < 0.0 || cap * clock->interval > 1020.0;
+    return clock->interval < 0.0 || cap * clock->interval > 1020.0;
 }
 
 int Sys_WebFrameDue(int frameCap, int rawMsec);
