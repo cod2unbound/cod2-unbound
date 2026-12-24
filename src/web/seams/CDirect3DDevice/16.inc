@@ -3,8 +3,14 @@
         if (!r_rendererInUse || r_rendererInUse->current.integer != 2)
             glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);
         else {
-            /* DX7 flags take their opacity from the picture alone. */
-            enum { wholeTexture = 2 };
+            /* The planted bomb is its picture times a pulsing constant, and flags take their
+               opacity from the picture alone. */
+            enum { wholeTexture = 2, constantArg = 3 };
+            extern void webgl2_set_constant_color(unsigned argb);
+            if (g_textureStageState[0][D3DTSS_COLOROP] == D3DTOP_MODULATE &&
+                g_textureStageState[0][D3DTSS_COLORARG1] == wholeTexture &&
+                g_textureStageState[0][D3DTSS_COLORARG2] == constantArg)
+                webgl2_set_constant_color(g_textureFactor);
             extern void webgl2_set_texture_alpha(int texture_only);
             webgl2_set_texture_alpha(g_textureStageState[0][D3DTSS_ALPHAOP] == D3DTOP_SELECTARG1 &&
                                      g_textureStageState[0][D3DTSS_ALPHAARG1] == wholeTexture);

@@ -88,6 +88,33 @@
                 webgl2_set_feather_pass(Web_GetImageTexture(dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image),
                     diffuse, scale, outdoor, matrix, backEnd->codeConsts[50][0], fogged);
             }
+            if (name && !strncmp(name, "particle_cloud", 14)) {
+                extern void webgl2_set_cloud_pass(unsigned outdoor, const float *matrix);
+                int outdoor = !strncmp(name + 14, "_outdoor", 8) && rgp.world;
+                webgl2_set_cloud_pass(outdoor ? Web_GetImageTexture(rgp.world->outdoorImage) : 0,
+                                      outdoor ? RB_GetCodeMatrix_impl(0xEC, 0) : NULL);
+            } else if (name && !strncmp(name, "water_l_sun", 11)) {
+                extern void webgl2_set_water_pass(unsigned waves, unsigned reflection, const float *color);
+                enum { cube = 5 };
+                const Material *sea = ((materialCommands_t *)RB_TessBase())->material;
+                unsigned waves = 0, reflection = 0;
+                const float *color = NULL;
+                for (int i = 0; i < sea->textureCount; ++i) {
+                    const MaterialTextureDef *texture = &sea->textures[i];
+                    byte state;
+                    if (!strcmp(texture->name, "normalMap")) {
+                        waves = Web_GetImageTexture(RB_PrepareMaterialTexture(texture, &state));
+                    } else if (!strcmp(texture->name, "cubicEnvMap")) {
+                        GfxImage *around = RB_PrepareMaterialTexture(texture, &state);
+                        if (around && around->mapType == cube)
+                            reflection = Web_GetImageTexture(around);
+                    }
+                }
+                for (int i = 0; i < sea->constantCount; ++i)
+                    if (!strcmp(sea->constants[i].name, "waterColor"))
+                        color = sea->constants[i].literal;
+                webgl2_set_water_pass(waves, reflection, color);
+            }
             static const char filterPrefix[] = "filter_symmetric_";
             if (name && !strncmp(name, filterPrefix, sizeof(filterPrefix) - 1)) {
                 const char *suffix = name + sizeof(filterPrefix) - 1;
@@ -98,6 +125,22 @@
                 multiplyPass = 1;
             else if (name && (!strcmp(name, "mul_pfog.hlsl") || !strcmp(name, "mul_pfog")))
                 multiplyPass = 2;
+        } else {
+            enum { codePicture = 3 };
+            const MaterialShaderArgument *pictures = ((const MaterialPassDx7 *)pass)->samplers;
+            int sun = pictures[1].type == codePicture && pictures[1].u.codeSampler == TEXTURE_SRC_CODE_SUN_HALF_ANGLE;
+            if (sun || (pictures[0].type == codePicture && pictures[0].u.codeSampler == TEXTURE_SRC_CODE_WATER_COLOR)) {
+                extern unsigned Web_GetImageTexture(GfxImage *image);
+                extern void webgl2_set_dx7_water_pass(unsigned waves, unsigned around);
+                const Material *sea = ((materialCommands_t *)RB_TessBase())->material;
+                unsigned waves = 0;
+                for (int i = 0; sun && i < sea->textureCount; ++i) {
+                    byte state;
+                    if (!strcmp(sea->textures[i].name, "normalMap"))
+                        waves = Web_GetImageTexture(RB_PrepareMaterialTexture(&sea->textures[i], &state));
+                }
+                webgl2_set_dx7_water_pass(waves, Web_GetImageTexture(sun ? rgp.sunHalfAngleImage : rgp.waterColorImage));
+            }
         }
         webgl2_set_material_pass(multiplyPass, detailSampler, eyeOffset, opaqueLighting);
 #if COD2_DRAW_TIMING

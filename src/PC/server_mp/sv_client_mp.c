@@ -436,7 +436,7 @@ static void SV_Cod2xStoreClientIdentity(client_t *client)
 }
 #endif
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
 void SV_UpdateLastTimeMasterServerCommunicated(netadr_t from)
 {
     if (NET_CompareBaseAdr(from, *SV_MasterAddress()))
@@ -1570,6 +1570,8 @@ challenge_found:
         SV_AuthorizeRequest(from, challenge->challenge, SV_Cmd_Argc() == 3 ? SV_Cmd_Argv(2) : NULL);
         return;
     }
+#elif COD2_HOSTED
+#include "sv_client_mp/02.inc"
 #else
 #if defined(COD2_X64) && COD2_IS_PATCH_13
     if (svsLocal->time - svsLocal->sv_lastTimeMasterServerCommunicated <= 1200000 ||

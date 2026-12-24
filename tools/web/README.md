@@ -392,6 +392,14 @@ The [HTTPS proxy](relay-proxy.md) must also pass `/match` and `/authorize`
 to the relay. The game page offers to let others join only when
 `/match` answers.
 
+When the key server is silent, a match of the original game keeps new players
+out for 20 minutes after its last word, and each of them for seven seconds, as
+on the Mac. They read "Awaiting challenge" meanwhile. A CoD2x match lets them in
+after five seconds, on the Mac too. `/host`, for the home network, passes no key
+question on, so it keeps nobody longer than five seconds, and players with a home
+address do not wait at all. `python3 -B tests/browser/key_wait.py` checks these
+times against the Mac's.
+
 `--announce` names the masters that hear about a match when its host chose to
 list it. Without it no match is ever reported. The browser build has
 CoD2x's join checks, but no CoD2x match between browsers has been played
@@ -743,9 +751,12 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_model_frame.c src/web/webgl2_comp
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
 ```
 
-Check the programs of rarer game shaders: a flag that is solid near its pole
-and lit from both sides, the opacity of DX7 flags, and the saved screen of a
-concussion. Open the generated page over HTTP; it ends with `PASS`.
+Check the programs of rarer game shaders: a flag that waves, is solid near its
+pole and lit from both sides, the saved screen of a concussion, falling snow
+with and without a roof over it, the glow of a planted bomb, moving treads and
+the sea with its waves, reflection, sun and fog, with the DX7 forms of the
+flag, the bomb and the sea. The page works the expected colors out a second
+time in C and needs no game files. Open it over HTTP; it ends with `PASS`.
 
 ```sh
 mkdir -p build/web/game-programs

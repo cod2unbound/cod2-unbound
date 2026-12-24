@@ -77,7 +77,7 @@ extern const char *Dvar_InfoString_Big(int bit);
 extern void SV_SetConfigstring(const int index, const char *val);
 extern void SV_DropClient(client_t *drop, const char *reason);
 extern void Com_DPrintf(const char *fmt, ...);
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
 extern void SV_UpdateLastTimeMasterServerCommunicated(netadr_t from);
 #endif
 
@@ -878,7 +878,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
         if (!SV_Cod2xUdpAllow(from, COD2X_UDP_QUERY, "SV_Status"))
             return;
 #endif
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
         SV_UpdateLastTimeMasterServerCommunicated(from);
 #endif
         SVC_Status(from);
@@ -890,7 +890,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
         if (!SV_Cod2xUdpAllow(from, COD2X_UDP_QUERY, "SV_Info"))
             return;
 #endif
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
         SV_UpdateLastTimeMasterServerCommunicated(from);
 #endif
         SVC_Info(from);
@@ -902,7 +902,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
         if (!SV_Cod2xUdpAllow(from, COD2X_UDP_QUERY, "SV_GetChallenge"))
             return;
 #endif
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
         SV_UpdateLastTimeMasterServerCommunicated(from);
 #endif
         SV_GetChallenge(from);
@@ -915,7 +915,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
     }
 
     if (I_stricmp(c, "ipAuthorize") == 0) {
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
         SV_UpdateLastTimeMasterServerCommunicated(from);
 #endif
         SV_AuthorizeIpPacket(from);

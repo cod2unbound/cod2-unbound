@@ -847,7 +847,7 @@ void SV_Startup(void)
         svs->numSnapshotClients = numClients * numClients * 4;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
     svs->sv_lastTimeMasterServerCommunicated = svs->time;
 #endif
     svs->initialized = 1;
