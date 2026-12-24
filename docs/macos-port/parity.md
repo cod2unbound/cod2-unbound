@@ -150,7 +150,9 @@ errors and inspect any object difference with `readelf` or `objdump`.
 Run `python3 tests/fixes13/legacy.py --base 410342a` to check the record's
 source entries across ten include-free configurations. All listed source
 differences must still match the pinned projections and all other checked
-sources must match upstream. Run `python3 tests/fixes13/legacy.py --base main`
+sources must match upstream. The sources in `wasm_source_reviews` do not: they
+are reviewed against the last release, so this check names them in its `wasm`
+configurations and exits with 1. Run `python3 tests/fixes13/legacy.py --base main`
 as the release gate. It accepts upstream restorations at their original
 positions and exact projections of catalogued sources at the reviewed commit.
 
