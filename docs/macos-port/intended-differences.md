@@ -2069,6 +2069,16 @@ and their reviewed commit.
         "src/web/seams/r_init/06.inc",
         "src/web/webgl2_compat.c"
       ]
+    },
+    {
+      "label": "No frame from inside a jump in a recording",
+      "base": "6dd1f591cc3446f95ef3862c7e6e92762d5522f9",
+      "reviewed": "ac0e972f8fe7e0d9ca7a223d6921dc4ca30bc589",
+      "dependencies": [],
+      "sources": [
+        "src/PC/client_mp/cl_demo_seek.c",
+        "src/PC/client_mp/cl_scrn_mp.c"
+      ]
     }
   ],
   "native_entries": [
