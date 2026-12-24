@@ -50,6 +50,7 @@ function shell(keyboard, userActivation, brave) {
   };
   const Module = {
     _cod2_web_exit_fullscreen() { calls.push('game exit'); },
+    _cod2_web_enter_fullscreen() { calls.push('game enter'); },
     _cod2_web_input_blur() { calls.push('blur'); },
     _cod2_web_escape() { calls.push('escape'); },
     _cod2_web_watch() { calls.push('watch'); },
@@ -502,7 +503,7 @@ test('a second Safari Escape can leave fullscreen and return from Options to mou
     keyup(event);
     Module.setGameMouseCapture(false,false);
     await Promise.resolve();
-    assert.deepEqual(calls, ['escape']);
+    assert.deepEqual(calls, action==='windowed' ? ['escape'] : ['game enter','escape']);
     if (action==='normal') keydown(event);
     if (action==='blur') window.dispatchEvent(new Event('blur'));
     if (action==='hidden') document.hidden=true;
@@ -635,7 +636,7 @@ test('exiting fullscreen while running still updates the engine without Keyboard
   await button.onclick();
   assert(document.fullscreenElement);
   await document.exitFullscreen();
-  assert.deepEqual(calls, ['game exit']);
+  assert.deepEqual(calls, ['game enter','game exit']);
 });
 
 test('Quit releases the keyboard without calling the stopped game', async () => {
@@ -648,7 +649,7 @@ test('Quit releases the keyboard without calling the stopped game', async () => 
   Module.gameQuit();
   await Promise.resolve();
   assert.deepEqual(locks, ['Escape','unlock']);
-  assert.deepEqual(calls, []);
+  assert.deepEqual(calls, ['game enter']);
 });
 
 test('a runtime abort frees the pointer and keyboard for Reload without a subsequent Quit', async () => {
@@ -662,7 +663,7 @@ test('a runtime abort frees the pointer and keyboard for Reload without a subseq
   assert.equal(document.pointerLockElement, null);
   assert.equal(document.fullscreenElement, null);
   assert(button.hidden);
-  assert.deepEqual(calls, ['unlock']);
+  assert.deepEqual(calls, ['game enter','unlock']);
 });
 
 test('Brave gives the picture the true screen once, after full screen is granted, and no other browser starts it again', async () => {
@@ -739,6 +740,123 @@ test('Brave gives the picture the true screen once, after full screen is granted
   closed.Module.gameQuit();
   closed.wait();
   assert.deepEqual([left.starts(), closed.starts()], [0, 0]);
+});
+
+// The browser's side of the mouse and of full screen, as the page hears it.
+const mouse = ({document, canvas}, taken) => {
+  document.pointerLockElement = taken ? canvas : null;
+  document.dispatchEvent(new Event('pointerlockchange'));
+};
+const grant = async page => {
+  await page.button.onclick();
+  page.document.dispatchEvent(new Event('fullscreenchange'));
+};
+
+test('after full screen was left the button is there whenever the mouse is free', async () => {
+  const page = shell(), {button, document, Module} = page;
+  assert.equal(button.hidden, false);
+  // Before the player accepted it for the first time it stays, as before.
+  Module.setGameMouseCapture(true, false);
+  mouse(page, true);
+  assert.equal(button.hidden, false);
+  await grant(page);
+  assert.equal(button.hidden, true);
+  mouse(page, false);
+  assert.equal(button.hidden, true, 'never in full screen');
+  mouse(page, true);
+
+  // Esc: the browser leaves full screen and frees the mouse, in either order.
+  await document.exitFullscreen();
+  assert.equal(button.hidden, true, 'the game still has the mouse');
+  Module.setGameMouseCapture(false, false);
+  mouse(page, false);
+  assert.equal(button.hidden, false, 'the menu is open');
+  Module.setGameMouseCapture(true, false);
+  assert.equal(button.hidden, false, 'the game waits for the mouse');
+  mouse(page, true);
+  assert.equal(button.hidden, true, 'play goes on');
+  mouse(page, false);
+  assert.equal(button.hidden, false);
+
+  // Another setting starts the renderer again. The player still hasn't turned full screen off there.
+  Module.configureFullscreen(false);
+  assert.equal(button.hidden, false);
+  await grant(page);
+  await document.exitFullscreen();
+  assert.equal(button.hidden, false, 'every time');
+});
+
+test('the button stays away after Options turned full screen off, after Quit and after a stop', async () => {
+  const off = shell();
+  await grant(off);
+  off.Module.configureFullscreen(false);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(off.document.fullscreenElement, null);
+  assert.equal(off.button.hidden, true);
+  mouse(off, true);
+  mouse(off, false);
+  assert.equal(off.button.hidden, true);
+  // On again there: the button asks as at the start of a game, and off once more takes it away.
+  off.Module.configureFullscreen(true);
+  assert.equal(off.button.hidden, false);
+  off.Module.configureFullscreen(false);
+  assert.equal(off.button.hidden, true);
+  // The same after the player had left it: the answer in Options is the newer one.
+  off.Module.configureFullscreen(true);
+  await grant(off);
+  await off.document.exitFullscreen();
+  assert.equal(off.button.hidden, false);
+  off.Module.configureFullscreen(true);
+  off.Module.configureFullscreen(false);
+  assert.equal(off.button.hidden, true);
+
+  for (const end of ['gameQuit', 'onAbort']) for (const left of [true, false]) {
+    const page = shell();
+    await grant(page);
+    if (left) await page.document.exitFullscreen();
+    assert.equal(page.button.hidden, !left);
+    page.Module[end]('Game stopped unexpectedly');
+    await Promise.resolve();
+    await Promise.resolve();
+    mouse(page, false);
+    assert.equal(page.button.hidden, true, end);
+  }
+  const without = shell();
+  without.document.fullscreenEnabled = false;
+  without.Module.configureFullscreen(true);
+  assert.equal(without.button.hidden, true);
+});
+
+test('the button tells the game that full screen is on again, and starts nothing', async () => {
+  const page = shell(undefined, undefined, {}), {button, calls, document} = page;
+  await grant(page);
+  await document.exitFullscreen();
+  await grant(page);
+  assert.deepEqual(calls, ['game enter', 'game exit', 'game enter']);
+  assert.equal([...page.timers.values()].includes(500), false, 'Brave: its true size was found already');
+  // A refusal says so, and changes nothing in the game.
+  await document.exitFullscreen();
+  const {requestFullscreen} = document.documentElement;
+  document.documentElement.requestFullscreen = async () => { throw Error('refused'); };
+  calls.length = 0;
+  await button.onclick();
+  assert.deepEqual([calls, button.textContent, button.hidden], [[], 'Try Full Screen Again', false]);
+  document.documentElement.requestFullscreen = requestFullscreen;
+  await grant(page);
+  await document.exitFullscreen();
+  assert.deepEqual([button.textContent, button.hidden], ['Full Screen', false]);
+  assert.match(html, /id="enterFullscreen" hidden>Full Screen<\/button>/);
+  // The game's side of it: the setting alone.
+  const seam = readFileSync(new URL('../../src/web/seams/r_init/02.inc', import.meta.url), 'utf8');
+  for (const [name, value] of [['exit', 0], ['enter', 1]])
+    assert.match(seam, new RegExp(`void cod2_web_${name}_fullscreen\\(void\\)\\n\\{\\n    if \\(r_fullscreen\\) ri\\.Dvar_SetBool\\(r_fullscreen, ${value}\\);\\n\\}`));
+});
+
+test('the full screen button lies under the bar for a match and the recording\u2019s own words', () => {
+  const css = readFileSync(new URL('../../src/web/launcher.css', import.meta.url), 'utf8');
+  const level = id => Number(new RegExp(`^#${id} \\{[^}]*z-index: (\\d+)`, 'm').exec(css)[1]);
+  for (const above of ['hostPanel', 'watchRecording', 'startCard']) assert(level('enterFullscreen') < level(above), above);
 });
 
 test('Quit hides an unaccepted fullscreen request', () => {

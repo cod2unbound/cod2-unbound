@@ -1513,7 +1513,7 @@ panels outside the highlighted rows. It exits without submitting a vote.
 
 Add `--check-fullscreen` with `--check-pointer-lock` and `--host-port` on a
 fresh English profile in a browser that grants Keyboard Lock. The check runs
-`r_fullscreen 1` and `vid_restart`, clicks Enter fullscreen and verifies the
+`r_fullscreen 1` and `vid_restart`, clicks Full Screen and verifies the
 Escape lock. A short press and a press with ten injected repeats must each
 pause once. The next press must resume play. On leaving fullscreen, the saved
 setting must return to zero. Check the browser's physical hold-to-exit gesture
@@ -1769,6 +1769,14 @@ widescreen window. Run it against each build with the desired renderer.
 For a disk-backed build, launch Chrome with a fresh temporary user-data
 directory and pass `--use-test-profile` to exercise persistent OPFS storage
 in that profile across both launches.
+
+In most browsers Esc always leaves full screen. After that the page's Full
+Screen button is there whenever the mouse is free, until the player turns full
+screen on or off in the game's Options. The button sets `r_fullscreen` back to
+1 without a video restart; leaving sets it to 0. Brave tells pages a made-up
+screen size, so with the native resolution the game restarts its video once
+when full screen shows the real one. A tab that hosts a match doesn't do that:
+it keeps the made-up size until the match ends.
 
 ```sh
 node tools/web/check_player_settings.mjs --port 9222 --site http://127.0.0.1:18743/cod2.html \
