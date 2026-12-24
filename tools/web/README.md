@@ -369,8 +369,9 @@ the relay puts a number of the player's own key in its place, when the key
 server says yes. Its no is never changed. The game names the key by a hash. The
 relay works that out itself from the key it saw, and holds back a browser
 player who asks a match with another hash or without one. While the key server
-is silent, a player is let in without a number, as on the Mac, and a ban does
-not catch them.
+is silent, nobody new is let in for up to 20 minutes after its last word. After
+that a player is let in without a number, as on the Mac, and a ban does not
+catch them.
 
 The relay knows a player by address. Give the site an IPv4 address only, or
 a browser could open one connection over IPv4 and the next over IPv6 and be
@@ -420,7 +421,9 @@ UDP ports in. Add these options to the shared relay, with your own address.
 
 ```sh
 --browser-matches 198.51.100.1 --match-ports 28960-28991 --forward-authorization \
-  --announce stock=cod2master.activision.com:20710
+  --announce stock=cod2master.activision.com:20710 \
+  --announce cod2x=cod2master.activision.com:20710 \
+  --announce cod2x=master.cod2x.me:20710
 ```
 
 The [HTTPS proxy](relay-proxy.md) must also pass `/match` and `/authorize`
