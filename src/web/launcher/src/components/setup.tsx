@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import {
   BugIcon,
+  CalendarClockIcon,
   CheckIcon,
   FileTextIcon,
   FolderIcon,
@@ -24,6 +25,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input"
 import { capsuleInput } from "@/components/controls"
 import { Progress } from "@/components/ui/progress"
+import { clearsAfterWeek, fullScreenNote } from "@/lib/browser-notes.ts"
 import { newestArchive, refusedRow, refusedTitle, type FolderFaults } from "@/lib/game-archives.ts"
 import { bytes } from "@/lib/game-data.ts"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.ts"
@@ -428,6 +430,9 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
                     {state.summary.kept === "kept" ? <Status>Kept</Status> : <Status tone="warn" icon={false}>Not yet</Status>}
                   </Row>
                 )}
+                {clearsAfterWeek(navigator) && (
+                  <Row tight icon={<CalendarClockIcon aria-hidden />} strong title="When you stay away for a week" detail="Safari can then remove what this site keeps, your game files and CD key included. Settings › Game Data saves your loadouts as files." />
+                )}
                 {state.summary.reports !== null && (
                   <Row tight icon={<BugIcon aria-hidden />} strong title="Crash reports" detail={`${state.summary.reports ? "Sent to the project if the game crashes" : "Not sent"} · Change in Settings › Privacy`}>
                     {state.summary.reports ? <Status>On</Status> : <Status tone="none" icon={false}>Off</Status>}
@@ -472,7 +477,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
 }
 
 const opens = [
-  { display: "fullscreen", title: "Full Screen", detail: "Gives the game the whole screen, and more of your keys." },
+  { display: "fullscreen", title: "Full Screen", detail: fullScreenNote(navigator) },
   { display: "window", title: "In This Tab", detail: "The game fills this page. The browser’s own bar stays." },
 ] as const
 

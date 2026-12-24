@@ -213,6 +213,21 @@ test('the page only ever shows the end of the CD key', async () => {
   assert.deepEqual([stored, key.state.lastFour], ['', '']);
 });
 
+test('only Safari is said to clear a site after a week, and Esc leaves full screen wherever a page can’t hold it', async () => {
+  const {clearsAfterWeek, escapeNote, fullScreenNote} = await lib('browser-notes');
+  const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36';
+  const safari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Safari/605.1.15';
+  const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0';
+  assert.deepEqual([chrome, chrome + ' Edg/156.0.0.0', firefox, safari].map(userAgent => clearsAfterWeek({userAgent})), [false, false, false, true]);
+  const holds = {userAgent: chrome, keyboard: {lock() {}}};
+  assert.match(escapeNote(holds), /^In this tab, /);
+  assert.match(fullScreenNote(holds), /more of your keys/);
+  for (const env of [{userAgent: safari}, {userAgent: firefox}, {userAgent: chrome, keyboard: {}}]) {
+    assert.match(escapeNote(env), /leaves full screen/);
+    assert.doesNotMatch(fullScreenNote(env), /more of your keys/);
+  }
+});
+
 test('a report names the browser and never the player', () => {
   const agents = {
     'Chrome 156': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36',

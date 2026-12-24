@@ -14,6 +14,7 @@ import { isReservedKey } from "@/core/bindings"
 import type { ConfigBindings } from "@/core/bindings"
 import { keySpelling } from "@/core/config-document"
 import type { ConfigProfileRead } from "@/core/profile"
+import { escapeNote } from "@/lib/browser-notes.ts"
 import type { Configs } from "@/lib/configs"
 import { actionGroups, giveAction, isSystemKey, keyName, keyRole, roleNames } from "@/lib/configs-binds"
 import type { BindRules, KeyRole } from "@/lib/configs-binds"
@@ -114,7 +115,7 @@ export function VisualBinds(props: Props) {
       <section aria-label="Keyboard" className={cn(panel, "shrink-0 gap-3")}>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <KeyboardPopover keyboard={keyboard} onTry={() => setTrying("keys")} />
-          <span className="t-help">Click any key or button to see or change what it does. In this tab, Esc also frees the mouse.</span>
+          <span className="t-help">Click any key or button to see or change what it does. {escapeNote(navigator)}</span>
         </div>
         <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
           <div className="max-w-full overflow-x-auto p-1 -m-1">

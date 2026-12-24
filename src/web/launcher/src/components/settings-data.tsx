@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { about, littleRoom, room, type Room } from "@/lib/attention.ts"
+import { clearsAfterWeek } from "@/lib/browser-notes.ts"
 import { downloadSize, persistence, reviewDownloads, trimDownloads, type DownloadReview, type ServerArchive } from "@/lib/game-data.ts"
 import { checkFiles, type FileStatus } from "@/lib/game-files"
 import { hasPage } from "@/lib/pages.ts"
@@ -154,6 +155,12 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               {kept === "not-kept" && <Status tone="warn">Not kept</Status>}
               {kept === "not-kept" && <Button onClick={() => persistence(true).then(setKept)}>Ask to Keep</Button>}
             </Row>
+          )}
+          {!direct && clearsAfterWeek(navigator) && (
+            <Row
+              title="When you stay away for a week"
+              detail="Safari can then remove what this site keeps, your game files and CD key included. The game files can be copied in again. Save All to Computer… below saves your loadouts, recordings and screenshots as files."
+            />
           )}
           {space && (
             <Row
