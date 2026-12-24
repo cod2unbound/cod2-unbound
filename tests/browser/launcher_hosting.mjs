@@ -313,7 +313,10 @@ test('how the last server ended is told once', async () => {
   const where = browser(), {id} = await saved(where, {name: 'One'});
   const {id: other} = await saved(where, {name: 'Two'});
   for (const [note, phase, front] of [
-    [{id: other}, {at: 'reloaded'}, other], [{id: other, error: true}, {at: 'failed', why: 'error'}, other], [{id: 'gone'}, {at: 'stopped'}, id], [7, {at: 'stopped'}, id],
+    [{id: other}, {at: 'reloaded'}, other], [{id: other, error: true}, {at: 'failed', why: 'error'}, other], [{id: 'gone'}, {at: 'stopped'}, id],
+    [{id: other, error: true, start: true}, {at: 'failed', why: 'start', map: undefined, name: undefined}, other],
+    [{id: other, error: true, start: true, map: 'mp_old_mill', name: 'Old Mill'}, {at: 'failed', why: 'start', map: 'mp_old_mill', name: 'Old Mill'}, other],
+    [{id: other, error: true, start: true, map: 7}, {at: 'failed', why: 'start', map: undefined, name: undefined}, other], [7, {at: 'stopped'}, id],
   ]) {
     where.session.set(key + '-ended', JSON.stringify(note));
     const {hosting} = where.tab();
@@ -327,6 +330,14 @@ test('how the last server ended is told once', async () => {
   assert.deepEqual([log.name, await log.data.text()], ['one-log.txt', 'Server: mp_toujane\n']);
   assert.equal(await hosting.log(hosting.state.servers[1]), null);
   assert.equal(notices.length, 1);
+});
+
+test('a server that did not start says which map the game missed', async () => {
+  const {serverStartWords} = await import(new URL('src/web/launcher/src/lib/server-start.ts', root));
+  const map = name => `The game couldn’t find the map “${name}”. Check the server’s map list and its custom files, then start it again.`;
+  assert.equal(serverStartWords({map: 'mp_old_mill', name: 'Old Mill'}), map('Old Mill'));
+  assert.equal(serverStartWords({map: 'mp_toujane'}), map('Toujane'));
+  assert.equal(serverStartWords({}), 'The server stopped while starting. Its log says why.');
 });
 
 test('what keeps a server from starting', async () => {

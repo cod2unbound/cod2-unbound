@@ -199,6 +199,8 @@ test('on the starting card the gold button leads to what helps, and home only wh
     [{failed, offerSetup: false}, ['back: Back to Home (gold)']],
     [{failed, offerSetup: true}, ['back: Back to Home', 'help: Set Up Again… (gold)']],
     [{failed, offerSetup: 'key'}, ['back: Back to Home', 'help: Enter CD Key… (gold)']],
+    [{failed, server: {map: 'mp_old_mill', called: 'LAN night', log: ''}}, ['back: Back to Hosting (gold)']],
+    [{failed, server: {called: 'LAN night', log: 'one'}}, ['log: Download Log', 'back: Back to Hosting (gold)']],
   ]) assert.deepEqual(card(state), buttons);
 });
 
