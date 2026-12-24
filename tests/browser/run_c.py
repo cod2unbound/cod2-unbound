@@ -109,6 +109,7 @@ TABLE = {
     'hosted_server': ((PLAIN,), NODE, '-sNODERAWFS=1'),
     'hunk': (BOTH, NODE, '-pthread -sINITIAL_MEMORY=64MB'),
     'lighting_cubes': (BOTH, NODE, MATH + D3D + 'r_utils.c'),
+    'local_packets': (BOTH, NODE, 'src/PC/client_mp/cl_input.c src/PC/qcommon/msg_mp.c src/PC/qcommon/huffman.c'),
     'material_alias': (BOTH, NODE, D3D + 'r_material.c'),
     'mouse_motion': ((PLAIN,), NODE, '-sUSE_SDL=2'),
     'music_stream': ((PLAIN,), MUSIC, '-fno-lto -DWEB_WASMFS -pthread -sUSE_SDL=2 -sNODERAWFS=1 '
