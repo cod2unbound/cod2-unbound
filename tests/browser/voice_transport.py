@@ -352,6 +352,52 @@ class ProxyRelay(LoopbackRelay):
         self.assertTrue(heard.startswith(service + relay.OOB + b'ipAuthorize ' + tag + b' '))
         return heard[len(service + relay.OOB + b'ipAuthorize ' + tag + b' '):]
 
+    async def key_server(self, address, **more):
+        text = '%s:%d' % address
+        async with self.http.post('http://localhost/servers?keys', data=text.encode(),
+                                  headers={'Origin': self.origin, 'X-Real-IP': '192.0.2.9', **more}) as reply:
+            self.assertEqual(reply.status, 200)
+            return await reply.json()
+
+    async def test_a_page_learns_that_the_key_server_keeps_players_out_of_a_match(self):
+        await self.start_matches()
+        question = relay.OOB + b'getIpAuthorize %d 127.0.0.1 "" 0'
+        silent, answers = {'keyServer': 'silent'}, {'keyServer': 'answers'}
+        async with AsyncExitStack() as stack:
+            host, match = await self.open_match(stack)
+            other, quiet = await self.open_match(stack, person='192.0.2.2')
+            modern, extended = await self.open_match(stack, '?edition=cod2x', person='192.0.2.3')
+            with udp_socket() as player, patch.object(relay, 'KEY_SERVER_PATIENCE', 0):
+                for page, address in ((host, match), (modern, extended)):
+                    await self.loop.sock_sendto(player, relay.OOB + b'getchallenge', address)
+                    await page.receive_bytes(timeout=2)
+                    for tag in range(3):
+                        self.assertEqual(await self.key_server(address), answers if page is host else {})
+                        await page.send_bytes(relay.HOST_AUTH_ADDRESS + question % tag)
+                        await self.receive(self.authority)
+                self.assertEqual(await self.key_server(match), silent)
+                # Another match, whose game asked nothing. One that lets players in without the key server.
+                self.assertEqual(await self.key_server(quiet), answers)
+                self.assertEqual(await self.key_server(extended), {})
+                # A server that is no match of this site is not asked anything, whoever wants to know.
+                with udp_socket() as elsewhere:
+                    self.assertEqual(await self.key_server(elsewhere.getsockname()), {})
+                    with self.assertRaises(BlockingIOError):
+                        elsewhere.recvfrom(100)
+                async with self.http.post('http://localhost/servers?keys', data=b'127.0.0.1:1',
+                                          headers={'Origin': 'https://other.invalid', 'X-Real-IP': '192.0.2.9'}) as reply:
+                    self.assertEqual(reply.status, 403)
+                # The answer comes after all.
+                await self.loop.sock_sendto(self.authority, relay.OOB + b'ipAuthorize 2 accept KEY_IS_GOOD 7', match)
+                await host.receive_bytes(timeout=2)
+                self.assertEqual(await self.key_server(match), answers)
+
+    async def test_nobody_waits_for_the_key_server_without_the_key_check(self):
+        await self.start_matches(authority=False)
+        async with AsyncExitStack() as stack:
+            host, match = await self.open_match(stack)
+            self.assertEqual(await self.key_server(match), {})
+
     async def test_a_ban_in_the_original_game_meets_one_browser_player_and_no_other(self):
         await self.start_matches()
         keys, yes = (b'BROWSERTESTKEY01', b'BROWSERTESTKEY02'), b'accept KEY_IS_GOOD 4711'
@@ -1938,6 +1984,43 @@ class MatchLimits(unittest.IsolatedAsyncioTestCase):
         self.sent.clear()
         self.match.authorize(request % 99, relay.VISITOR_LIFETIME + 1)
         self.assertEqual(self.sent, [])
+
+    def test_the_key_server_is_silent_only_while_a_game_goes_on_asking_in_vain(self):
+        visitor = '8.8.8.8', 5
+        def ask(now):
+            self.match.accepts(relay.OOB + b'getchallenge', visitor, now)
+            self.match.authorize(relay.OOB + b'getIpAuthorize 1 8.8.8.8 "" 0', now)
+        self.match.edition = 'stock'
+        self.assertEqual(self.match.key_server(0), 'answers')
+        for now in (0, 3, 6):
+            ask(now)
+        self.assertEqual(self.match.key_server(7), 'answers')
+        self.assertEqual(self.match.key_server(8), 'silent')
+        # Nobody asks any more, so nobody knows. Two lost packets long after are no silence either.
+        self.assertEqual(self.match.key_server(6 + relay.KEY_SERVER_MEMORY + 1), 'answers')
+        for now in (100, 109):
+            ask(now)
+        self.assertEqual(self.match.key_server(110), 'answers')
+        ask(112)
+        self.assertEqual(self.match.key_server(112), 'silent')
+        # An answer that is too late to let anybody in still shows that the key server is there.
+        self.match.pending.clear()
+        async def late():
+            self.match.datagram_received(relay.OOB + b'ipAuthorize 1 accept KEY_IS_GOOD 7', self.match.authority)
+        asyncio.run(late())
+        self.assertTrue(self.match.incoming.empty())
+        self.assertEqual(self.match.key_server(112), 'answers')
+        # After twenty minutes the game lets players in without it.
+        for now in (200, 203, 209):
+            ask(now)
+        self.assertEqual(self.match.key_server(209), 'silent')
+        self.assertTrue(self.match.reply(relay.OOB + b'challengeResponse 5', visitor, 209))
+        self.assertEqual(self.match.key_server(209), 'answers')
+        for now in (300, 303, 309):
+            ask(now)
+        for edition, authority in (('cod2x', self.match.authority), ('stock', None)):
+            self.match.edition, self.match.authority = edition, authority
+            self.assertIsNone(self.match.key_server(309))
 
     def test_a_crowd_never_displaces_players(self):
         players = [('9.9.9.%d' % n, 28960) for n in range(1, 65)]

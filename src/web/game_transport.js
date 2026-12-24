@@ -101,6 +101,20 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return {result:reply.result, address:server, peer};
   }
 
+  // Whether the key server answers a match of this site: 'silent' or 'answers'. Null for every other server, and
+  // undefined when the relay could not be asked.
+  async keyServer(address) {
+    try {
+      const url = new URL('/servers?keys', this.room ? location.origin : this.routeURL);
+      url.protocol = url.protocol.replace(/^ws/, 'http');
+      const response = await fetch(url, {method:'POST', body:address, cache:'no-store', credentials:'omit', redirect:'error',
+        referrerPolicy:'no-referrer', signal:AbortSignal.timeout(8000)});
+      if (response.status >= 500) return undefined;
+      const {keyServer} = response.ok ? await response.json() : {};
+      return ['silent', 'answers'].includes(keyServer) ? keyServer : null;
+    } catch { return undefined; }
+  }
+
   async checkJoin(address, refused) {
     if (!this.routeURL) throw Error('This game has no multiplayer relay configured.');
     let reply;

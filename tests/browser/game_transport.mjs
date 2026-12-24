@@ -327,6 +327,38 @@ test('Join checks the selected relay before starting and explains refusals', asy
   assert.equal(transport.socket,null);
 });
 
+test('the relay says whether the key server answers a match, and anything unclear is no answer', async () => {
+  let reply;
+  const asked = [];
+  const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
+    URL, AbortSignal, location:new URL('https://game.test/'),
+    async fetch(url, options) {
+      asked.push([url.href, options.method, options.body]);
+      if (reply instanceof Error) throw reply;
+      return reply;
+    },
+  });
+  const match = '198.51.100.7:28961', ask = () => transport.keyServer(match);
+  // A page without a relay has nobody to ask.
+  assert.equal(await ask(), undefined);
+  assert.equal(asked.length, 0);
+  transport.configure('wss://game.test:8081/route');
+  const body = json => ({ok:true, status:200, json:async () => json});
+  for (const [answer, known] of [[body({keyServer:'silent'}), 'silent'], [body({keyServer:'answers'}), 'answers'],
+      // A CoD2x match or another server. A relay that is older than this page, or only for the home network.
+      [body({}), null], [body({keyServer:'maybe'}), null], [body({result:'listed', address:match}), null],
+      [{ok:false, status:404}, null], [{ok:false, status:502}, undefined], [Error('offline'), undefined]]) {
+    reply = answer;
+    assert.equal(await ask(), known);
+  }
+  assert.deepEqual(asked[0], ['https://game.test:8081/servers?keys', 'POST', match]);
+  // A host's match is on the site's own relay.
+  transport.room = true;
+  reply = body({keyServer:'silent'});
+  assert.equal(await ask(), 'silent');
+  assert.equal(asked.at(-1)[0], 'https://game.test/servers?keys');
+});
+
 test('one server is asked for in the body, by address or name, and only a clear refusal stops a join', async () => {
   let reply;
   const asked = [];

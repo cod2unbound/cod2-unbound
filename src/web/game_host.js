@@ -12,6 +12,8 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     // export-end
   ];
   static poll = 3000;
+  // The relay is asked about the key server with every fourth of these.
+  static keyPolls = 4;
 
   // `start` opens the first server by itself: the player asked for that in the launcher. `names` are those that its
   // own maps and mod give, by their keys.
@@ -82,7 +84,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 
   empty() {
     return {address:'', link:'', listed:false, locked:false, status:null, players:[], rotation:false, rotating:false, problem:'', notice:'',
-      startFailed:false, wanted:false};
+      startFailed:false, wanted:false, keysSilent:false};
   }
 
   // An empty password leaves the server as it is.
@@ -100,6 +102,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
       this.set({phase:'open', address:match.address, link:this.link(match.address), listed:match.listed,
         // A list the server's operator turned off a moment ago is no reason to refuse players.
         notice:this.state.listed && !match.listed ? 'unlisted' : ''});
+      this.polls = 0;
       this.refresh(run);
     } catch {
       if (run !== this.run) return;
@@ -153,7 +156,15 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     const status = CoD2GameHost.parseStatus(text);
     if (status) this.set({status, locked:status.locked});
     this.transport.probeRoom();
+    if (++this.polls % CoD2GameHost.keyPolls === 0) this.askKeys(run);
     this.timer = setTimeout(() => this.refresh(run), CoD2GameHost.poll);
+  }
+
+  // Without the key server the original game lets nobody new in. The host learns it here, and when it is over.
+  async askKeys(run) {
+    if (this.edition !== 'stock') return;
+    const answer = await this.transport.keyServer?.(this.state.address), keysSilent = answer === 'silent';
+    if (run === this.run && keysSilent !== this.state.keysSilent) this.set({keysSilent});
   }
 
   // The game's report: whether there is a rotation, and who is in which place.

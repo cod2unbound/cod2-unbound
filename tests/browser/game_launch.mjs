@@ -237,6 +237,75 @@ test('a server that goes on asking for the CD key leads to another key after 20 
   }
 });
 
+test('a guest learns that the game\u2019s key server is silent, only from the relay and only while it is', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
+  const tick = async ms => { t.mock.timers.tick(ms); for (let i=0; i<9; ++i) await Promise.resolve(); };
+  const open = () => {
+    const shown = {};
+    const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console:{error() {}},
+      document:{documentElement:{classList:{remove() {}}}}});
+    Object.assign(card, {frame:{remove() {}}, target:{update:patch => Object.assign(shown, patch)}});
+    return {card, shown};
+  };
+  const waiting = 'Waiting for the server to respond\u2026';
+  {
+    const {card, shown} = open(), answers = ['silent', undefined, 'silent', 'answers', 'silent'];
+    let asked = 0;
+    card.waiting(waiting, false, async () => answers[asked++]);
+    await tick(9999);
+    assert.deepEqual([asked, shown], [0, {detail:waiting, offerSetup:false}]);
+    await tick(1);
+    assert.equal(shown.keysSilent, true);
+    // The relay can't be asked, so the page doesn't know. Then it is silent again, and answers late.
+    for (const silent of [false, true, false, true]) {
+      await tick(5000);
+      assert.equal(shown.keysSilent, silent);
+    }
+    card.waiting('Requesting a server slot\u2026');
+    assert.deepEqual(shown, {detail:'Requesting a server slot\u2026', offerSetup:false, keysSilent:false});
+    await tick(60000);
+    assert.equal(asked, 5);
+  }
+  {
+    // A CoD2x match, a relay for the home network, any other server: asked once, never shown.
+    const {card, shown} = open();
+    let asked = 0;
+    card.waiting(waiting, false, async () => { ++asked; return null; });
+    for (let i=0; i<12; ++i) await tick(5000);
+    assert.deepEqual([asked, shown], [1, {detail:waiting, offerSetup:false}]);
+  }
+  for (const end of ['fail', 'close', 'waiting']) {
+    // The answer arrives when the card has moved on.
+    const {card, shown} = open();
+    let answer, asked = 0;
+    card.waiting(waiting, false, () => { ++asked; return new Promise(resolve => { answer = resolve; }); });
+    await tick(10000);
+    card[end]('Loading the map\u2026');
+    answer('silent');
+    await tick(60000);
+    assert.deepEqual([asked, shown.keysSilent], [1, undefined], end);
+  }
+});
+
+test('only a guest whose server has said nothing yet asks about the key server, with the server\u2019s address', async () => {
+  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  const given = [], asked = [];
+  const context = {Module:{}, gameLaunch:{address:'192.0.2.1:28961'}, joinedServer:null, failed:false, setMsg() {}, enableBackgroundHost() {},
+    cod2StartCard:{active:true, waiting:(_detail, forKey, askKeys) => given.push([forKey, askKeys]), close() {}},
+    transport:{workerRoute:{}, keyServer:async address => { asked.push(address); return 'silent'; }},
+    voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}};
+  const client = runInNewContext('({' + state + '})', context);
+  client.clientState(3, null, false);
+  client.clientState(3, null, false, false, null, null, true);
+  client.clientState(4, null, false);
+  context.gameLaunch = null;
+  client.clientState(3, null, false);
+  assert.deepEqual(given.map(([forKey, askKeys]) => [forKey, !!askKeys]), [[false,true], [true,false], [false,false], [false,false]]);
+  assert.equal(await given[0][1](), 'silent');
+  assert.deepEqual(asked, ['192.0.2.1:28961']);
+});
+
 test('a key pressed in the game page reaches the starting card, and the game only gets what the card leaves', () => {
   const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
   const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console,

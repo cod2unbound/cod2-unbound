@@ -1,5 +1,5 @@
-/** `offerSetup` says that setup can put it right, or only another CD key. */
-export type StartState = { progress: number; detail?: string; failed?: string; offerSetup?: boolean | "key" }
+/** `offerSetup` says that setup can put it right, or only another CD key. `keysSilent` says why the server lets nobody in. */
+export type StartState = { progress: number; detail?: string; failed?: string; offerSetup?: boolean | "key"; keysSilent?: boolean }
 
 export type StartButton = { act: "back" | "help"; label: string; gold: boolean }
 
