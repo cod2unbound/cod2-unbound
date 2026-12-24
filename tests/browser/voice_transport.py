@@ -225,11 +225,19 @@ class ProxyRelay(LoopbackRelay):
         self.assertIn(int(port), self.args.match_ports)
         return host, (ip, int(port))
 
+    async def show_key(self, key, person='192.0.2.9'):
+        """What the game does before it asks a server to be let in. Gives that question."""
+        packet = relay.OOB + b'getKeyAuthorize 0 ' + key + b' PB ' + b'0' * 32
+        async with self.match_socket('authorize', protocol='cod2.auth.v1', person=person) as ws:
+            await ws.send_bytes(packet)
+            self.assertEqual((await self.receive(self.authority))[0], packet)
+        return b'getchallenge 0 "' + relay.game_messages.key_hash(key) + b'"'
+
     async def join_match(self, stack, host, match, person='192.0.2.9'):
         """A browser player on the ordinary route, let in by the host's game."""
         guest = await stack.enter_async_context(self.connect(person))
         server = relay.BrowserMatch.header(match)
-        for question, answer in ((b'getchallenge', b'challengeResponse -77'),
+        for question, answer in ((await self.show_key(b'BROWSERTESTKEY01', person), b'challengeResponse -77'),
                                  (b'connect "\\name\\a\\challenge\\-77\\qport\\1"', b'connectResponse')):
             await guest.send_bytes(server + relay.OOB + question)
             frame = await host.receive_bytes(timeout=2)
@@ -330,6 +338,72 @@ class ProxyRelay(LoopbackRelay):
                 await self.loop.sock_sendto(player, reply, match)
                 await self.loop.sock_sendto(self.authority, reply, match)
                 self.assertEqual(await host.receive_bytes(timeout=2), service + reply)
+
+    async def asked_about(self, host, match, frame, tag, key_hash, answer):
+        """The host's game asks the key server about the player of this packet. What the game hears."""
+        service = relay.HOST_AUTH_ADDRESS
+        question = relay.OOB + b'getIpAuthorize %s %s "" 0' % (tag, socket.inet_ntoa(frame[:4]).encode())
+        if key_hash:
+            question += b' PB "%s"' % key_hash
+        await host.send_bytes(service + question)
+        self.assertEqual(await self.receive(self.authority), (question, match))
+        await self.loop.sock_sendto(self.authority, relay.OOB + b'ipAuthorize %s %s' % (tag, answer), match)
+        heard = await host.receive_bytes(timeout=2)
+        self.assertTrue(heard.startswith(service + relay.OOB + b'ipAuthorize ' + tag + b' '))
+        return heard[len(service + relay.OOB + b'ipAuthorize ' + tag + b' '):]
+
+    async def test_a_ban_in_the_original_game_meets_one_browser_player_and_no_other(self):
+        await self.start_matches()
+        keys, yes = (b'BROWSERTESTKEY01', b'BROWSERTESTKEY02'), b'accept KEY_IS_GOOD 4711'
+        hashes = [relay.game_messages.key_hash(key) for key in keys]
+        self.assertEqual(hashes[0], b'7e3a57737a63f8e04d060cebec18fe1d')
+        async with AsyncExitStack() as stack:
+            host, match = await self.open_match(stack)
+            server = relay.BrowserMatch.header(match)
+            guests = [await stack.enter_async_context(self.connect(person)) for person in ('192.0.2.9', '192.0.2.10')]
+            questions = [await self.show_key(key, person) for key, person in zip(keys, ('192.0.2.9', '192.0.2.10'))]
+            # Both in the same moment. The key server has one number for both.
+            await asyncio.gather(*(guest.send_bytes(server + relay.OOB + question)
+                                   for guest, question in zip(guests, questions)))
+            frames = {frame[6:]: frame for frame in [await host.receive_bytes(timeout=2) for _ in guests]}
+            first, second = (frames[relay.OOB + question] for question in questions)
+            self.assertEqual(first[:4], second[:4])
+            numbers = [await self.asked_about(host, match, frame, tag, key_hash, yes)
+                       for frame, tag, key_hash in zip((first, second), (b'-5', b'6'), hashes)]
+            self.assertEqual(len(set(numbers)), 2)
+            for number in numbers:
+                self.assertRegex(number, br'^accept KEY_IS_GOOD [1-9][0-9]{0,9}$')
+                self.assertLess(int(number.split()[-1]), 2 ** 31)
+            # Its no stays as it is, and so does a yes about a hash that no player here showed.
+            self.assertEqual(await self.asked_about(host, match, first, b'7', hashes[0], b'deny BANNED_CDKEY 4711'),
+                             b'deny BANNED_CDKEY 4711')
+            for key_hash in (b'0' * 32, None):
+                self.assertEqual(await self.asked_about(host, match, first, b'8', key_hash, yes), yes)
+            # The same player with a cleared site, from another address, and with a word missing in the answer.
+            again = await stack.enter_async_context(self.connect('192.0.2.77'))
+            await again.send_bytes(server + relay.OOB + await self.show_key(keys[0], '192.0.2.77'))
+            third = await host.receive_bytes(timeout=2)
+            for answer in (yes, b'accept'):
+                self.assertEqual(await self.asked_about(host, match, third, b'9', hashes[0], answer), numbers[0])
+
+    async def test_a_browser_player_cannot_ask_a_match_with_another_key_or_none(self):
+        await self.start_matches()
+        async with AsyncExitStack() as stack:
+            host, match = await self.open_match(stack)
+            server = relay.BrowserMatch.header(match)
+            honest = await self.show_key(b'BROWSERTESTKEY02', '192.0.2.10')
+            own = await self.show_key(b'BROWSERTESTKEY01')
+            guest = await stack.enter_async_context(self.connect('192.0.2.9'))
+            await guest.send_bytes(server + relay.OOB + own)
+            self.assertEqual((await host.receive_bytes(timeout=2))[6:], relay.OOB + own)
+            with patch.object(relay, 'KEY_WAIT', 0):
+                for question in (honest, b'getchallenge', b'GetChallenge', b'getchallenge\n', b'getchallenge 0 ""',
+                                 b'getchallenge 0 "' + b'0' * 32 + b'"', own.upper(), own + b' 1', own[:-1]):
+                    for _ in range(2):
+                        await guest.send_bytes(server + relay.OOB + question)
+                    self.assertEqual(await guest.receive_bytes(timeout=2), server + relay.OOB + relay.NO_KEY, question)
+                    await guest.send_bytes(server + relay.OOB + b'getinfo x')
+                    self.assertEqual((await host.receive_bytes(timeout=2))[6:], relay.OOB + b'getinfo x', question)
 
     async def test_nobody_can_join_without_the_key_check(self):
         await self.start_matches(authority=False)
@@ -591,7 +665,7 @@ class ProxyRelay(LoopbackRelay):
             second, now = await self.open_match(stack)
             guest = await self.join_match(stack, first, left)
             server = relay.BrowserMatch.header(now)
-            await guest.send_bytes(server + relay.OOB + b'getchallenge')
+            await guest.send_bytes(server + relay.OOB + await self.show_key(b'BROWSERTESTKEY01'))
             await second.send_bytes((await second.receive_bytes(timeout=2))[:6] + relay.OOB + b'challengeResponse -5')
             await guest.receive_bytes(timeout=2)
             await guest.send_bytes(server + relay.OOB + b'connect "\\challenge\\-5"')

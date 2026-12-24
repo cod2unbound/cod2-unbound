@@ -346,13 +346,23 @@ A public relay works the ID out itself, from the key in the player's own
 authorization packet, and holds back a connection request to a CoD2x server
 with another ID, two IDs or none. The player gets a sentence in the game. Requests
 of Original 1.3 players are not looked at. The key is read in memory and never
-kept or logged. Its ID is good for 15 minutes after the game last showed the
+kept or logged. Its ID, kept with the key's hash, is good for 15 minutes after the game last showed the
 key, and the relay forgets it at most twelve hours after that, whether or not
 anybody else comes. It looks once a minute (`FORGET_INTERVAL`). One address can show six
 keys, then one more every two hours; a key shown before does not count again.
 The key server answers the game server and not the relay, so the relay cannot
 see a made-up key. Without this limit somebody could type new ones all day and
 be a new player each time. A relay on `127.0.0.1` does not check.
+
+A match of the original game bans by a number that the key server gives for an
+address, and every browser player has the relay's. One number would stand for
+all of them, so a ban for one would keep everybody out. In a match hosted here
+the relay puts a number of the player's own key in its place, when the key
+server says yes. Its no is never changed. The game names the key by a hash. The
+relay works that out itself from the key it saw, and holds back a browser
+player who asks a match with another hash or without one. While the key server
+is silent, a player is let in without a number, as on the Mac, and a ban does
+not catch them.
 
 The relay knows a player by address. Give the site an IPv4 address only, or
 a browser could open one connection over IPv4 and the next over IPv6 and be
