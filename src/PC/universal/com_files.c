@@ -2,6 +2,7 @@
 #include "com_random.h"
 #endif
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #if COD2_HOSTED
 #include "com_files/01.inc"
 #include "www_download.h"
@@ -405,7 +406,6 @@ extern int I_strnicmp(const char *, const char *, size_t);
 extern int I_strnicmp(const char *, const char *, int);
 #endif
 extern char *CopyStringInternal(const char *in);
-extern Bool Com_FilterPath(const char *filter, const char *name, int casesensitive);
 qboolean FS_PureIgnoresExtension(const char *extension)
 {
 

@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "client_mp/cl_demo_control.h"
 #include "client_mp/cl_demo_seek.h"
@@ -130,7 +131,6 @@ void MemFile_WriteData(MemoryFile *memFile, int bytes, const void *data);
 void MemFile_ReadData(MemoryFile *memFile, int bytes, void *data);
 void MemFile_WriteCString(MemoryFile *memFile, const char *str);
 const char *MemFile_ReadCString(MemoryFile *memFile);
-short SND_GetAliasOffset(const snd_alias_t *alias);
 const snd_alias_t *SND_GetAliasWithOffset(const char *name, int offset);
 int SND_Get3DChannelLength(int index);
 int SND_Get2DChannelLength(int index);

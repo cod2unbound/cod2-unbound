@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
 #include <stdlib.h>
@@ -105,7 +106,6 @@ extern void I_strncat(char *dest, int size, const char *src);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern int ___tolower(int c);
 extern int ___maskrune(int c, unsigned long flags);
-extern char I_CleanChar(char character);
 extern void Com_Printf(const char *fmt, ...);
 extern void Com_DPrintf(const char *fmt, ...);
 extern void Com_Error(int code, const char *fmt, ...);
@@ -137,8 +137,6 @@ extern double sin(double x);
 extern double cos(double x);
 extern float floorf(float x);
 extern scr_thread_t Scr_ExecThread(scr_func_t handle, unsigned int paramCount);
-extern void Scr_FreeThread(int threadId);
-extern scr_thread_t Scr_ExecEntThread(gentity_t *ent, scr_func_t handle, unsigned int paramcount);
 extern void SV_GameSendServerCommand(int clientnum, svscmd_type type, const char *text);
 extern void Scr_Notify(gentity_t *ent, unsigned short stringValue, unsigned int paramcount);
 extern struct XModel *SV_XModelGet(const char *name);

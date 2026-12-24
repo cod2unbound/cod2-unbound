@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
 
@@ -28,7 +29,6 @@ static unsigned int g_empty;
 void DObjInit(void);
 void DObjShutdown(void);
 void DObjAbort(void);
-Bool DObjIgnoreCollision(const DObj *obj, int modelIndex);
 int DObjSkelIsBoneUpToDate(DObj *obj, int boneIndex);
 int DObjSkelAreBonesUpToDate(const DObj *obj, int *partBits);
 void DObjFree(DObj_s *obj);

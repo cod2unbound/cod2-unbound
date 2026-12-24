@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 extern scr_const_t scr_const;
 
@@ -107,7 +108,6 @@ extern void Scr_AddExecThread(scr_func_t handle, unsigned int paramcount);
 extern unsigned int Scr_GetObject(unsigned int index);
 extern void Scr_SetStructField(unsigned int structId, unsigned int index);
 extern scr_thread_t Scr_ExecThread(scr_func_t handle, unsigned int paramcount);
-extern void Scr_FreeThread(int handle);
 extern void SV_ResetEntityParsePoint(void);
 extern void Com_Error(int code, const char *fmt, ...);
 extern void SV_SetConfigstring(const int index, const char *val);
@@ -189,7 +189,6 @@ void Scr_AddEntity(gentity_t *ent);
 gentity_t *Scr_GetEntity(unsigned int index);
 void Scr_FreeHudElem(game_hudelem_t *hud);
 void Scr_AddHudElem(game_hudelem_t *hud);
-scr_thread_t Scr_ExecEntThread(gentity_t *ent, scr_func_t handle, unsigned int paramcount);
 void Scr_Notify(gentity_t *ent, unsigned short stringValue, unsigned int paramcount);
 static void __attribute_regparm__(3) G_ParseEntityField(const char *key, const char *value, gentity_t *ent);
 void Scr_GetGenericField(byte *b, fieldtype_t type, int ofs);

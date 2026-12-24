@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
 #include "PC/qcommon/net_hardening.h"
@@ -60,7 +61,6 @@ void I_strncpyz(char *dest, const char *src, int destsize);
 int I_strncmp(const char *s0, const char *s1, int n);
 int I_DrawStrlen(const char *str);
 char *I_CleanStr(char *string);
-int I_CleanChar(char character);
 int Com_sprintf(char *dest, int size, const char *fmt, ...);
 char *va(const char *format, ...);
 void Com_InitThreadData(int threadContext);
