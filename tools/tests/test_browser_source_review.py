@@ -33,6 +33,22 @@ COD2_HOST_VISIBLE void local_helper(void);
                 else:
                     self.assertEqual(body, 'static void local_helper(void);')
 
+    def test_trace_macros_write_their_line(self):
+        """Without the port they are no change: port_debug.h gives them the same meaning there."""
+        plain = 'void f(void) { trace("[cnx] hi"); if (1) trace("menu"); }'
+        guarded = """#include "PC/qcommon/port_debug.h"
+void f(void) { COD2_NATIVE_TRACE_ONLY(trace("[cnx] hi");) if (COD2_NATIVE_TRACE_ENABLED()) trace("menu"); }"""
+        for name, variant, (before, after) in legacy.projections(
+                [plain, guarded], True, legacy.guards.CONFIGURATIONS):
+            if name != 'linux-x86_64-port-on':
+                with self.subTest(configuration=name, patch=variant):
+                    self.assertEqual(before, after)
+        header = CHECKER.parents[2] / 'src/PC/qcommon/port_debug.h'
+        real = subprocess.run(['clang', '-E', '-P', '-undef', '-xc', '-include', str(header), '-'], text=True,
+                              input=guarded.split('\n')[1], capture_output=True, check=True).stdout
+        self.assertEqual(' '.join(real.split()),
+                         'void f(void) { do { trace("[cnx] hi"); } while (0); if (1) trace("menu"); }')
+
     def test_scoped_review(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(legacy, 'ROOT', Path(tmp)):
             root = Path(tmp)
@@ -170,6 +186,25 @@ class BrowserPartsTest(unittest.TestCase):
         failed, output = self.check(upstream, '--base', 'main')
         self.assertTrue(failed)
         self.assertIn('src/caller.c changed browser file src/web/helper.h', output)
+
+    def test_new_part_of_a_listed_file(self):
+        """The include line itself shows in no projection, so the new file has to be named."""
+        self.write('listed.c', 'int corrected;\n')
+        ref = self.commit()
+        upstream = self.catalog(reviewed=ref, entries=[('fixture', 'src/listed.c')])
+        self.assertEqual(self.check(upstream, '--base', 'main')[0], False)
+        self.write('listed.c', '#if COD2_HOSTED\n#include "listed/01.inc"\n#endif\nint corrected;\n')
+        self.write('web/seams/listed/01.inc', '#include "web/helper.h"\nint added;\n')
+        self.write('web/helper.h', 'int second;\n')
+        failed, output = self.check(upstream, '--base', 'main')
+        self.assertTrue(failed)
+        for part in ('web/seams/listed/01.inc', 'web/helper.h'):
+            self.assertIn(f'src/listed.c changed browser file src/{part}', output)
+        # Once it is reviewed, it counts as any other.
+        upstream = self.catalog(reviewed=self.commit(), entries=[('fixture', 'src/listed.c')])
+        legacy.source_files.cache_clear()
+        failed, output = self.check(upstream, '--base', 'main')
+        self.assertFalse(failed, output)
 
     def test_listed_file_the_original_lacks(self):
         self.write('listed.c', 'int corrected;\n')
