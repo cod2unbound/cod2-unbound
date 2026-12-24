@@ -1,0 +1,535 @@
+program: 7128 bytes
+start: 298 values, stack 0, frames 0, parameters 0 0, jump level -1
+0: "constants" 0 200 -200 60000 -60000 2000000000 -2147483647
+0: "int" 22 12 85 3.4[4059999a] 2 136 8 -134217728 21 20 1 -18
+0: "float" 2.4[4019999a] 2.6[40266666] -0.25[be800000] -25[c1c80000] 0.833333[3f555555] 0.333333[3eaaaaab] 1e+16[5a0e1bca]
+0: "mixed" 19.5[419c0000] 14.5[41680000] 42.5[422a0000] 6.8[40d9999a] 0.147059[3e169697]
+0: "wrap" -294967296 1705032704 2147483647 1
+0: "compare" 0 1 0 1 0 1 1 0 1 1
+0: "steps" 19 4
+0: "assign" 1 245 1.25[3fa00000] 250000000 240000
+0: "minus" -1 -1225 -1.25[bfa00000]
+0: "folded" 23 2.5[40200000] 2.5[40200000] 3 1024 (1, 2, 13)[3f800000 40000000 41500000] (4, 5, 6)[40800000 40a00000 40c00000]
+0: "text" "Hello world" 5 "H" "o" "Hello5" "5Hello" "Hello2.5" "Hello1e+08" "Hello1.2345e-05" "Hello(1, 2.5, -3)"
+0: "equal" 1 0 1 1 0
+0: "localized" &"MPUI_CLICK" 1
+0: "long" 4096 "f"
+0: "8191" 8192
+0: "path" "maps/mp/test" "tab	quote"back\slash"
+0: ERROR at 950, operand 0: pair '(1, 2, 3)' and '(0.5, -1, 100.25)' has unmatching types 'vector' and 'vector'
+0: "vector" (1, 2, 3)[3f800000 40000000 40400000] (1.5, 1, 103.25)[3fc00000 3f800000 42ce8000] (0.5, 3, -97.25)[3f000000 40400000 c2c28000] undefined 1[3f800000] 2[40000000] 3[40400000] (4, 5, 0.4)[40800000 40a00000 3ecccccd]
+0: "equal" 1 1
+0: "not" 0 1 1 0
+0: "and or" 0 1 0 1
+0: "say" "left" 0
+0: "say" "left" 1
+0: "short way"
+0: "say" "only" 0
+0: "not taken"
+0: "defined" 0 1 1 0 1 0
+0: "empty" 0
+0: "list" 13 0 81 "minus" "text" (1, 1, 1)[3f800000 3f800000 3f800000] 0
+0: "copy" 0 "changed" 13 12 0
+0: "deep" 2 2 9 2
+0: "level" "level" 1 2
+0: "assign" 109 15 "textmore"
+0: "sorted" 3 1 "two" 3.5[40600000]
+0: "cleared" 0
+0: "many" 1 2 3 4 5 6 7 8 1 8 8
+0: "entity" 15 "name" (1, 2, 3)[3f800000 40000000 40400000] "script field" 5 170 172 3 0
+0: "same" 1 0 1
+0: "undefined" 0
+0: on 17.0
+0:
+0: on 17.0
+0: 1
+0: on 17.0
+0: 1 "two"
+0: on 17.0
+0: 1 "two" (3, 3, 3)[40400000 40400000 40400000]
+0: on 17.0
+0: 1 2 3 4
+0: on 17.0
+0: 1 2 3 4 5
+0: on 17.0
+0: 1 2 3 4 5 6 7
+0: on 17.0
+0: 5
+0: "result" 18
+0: "self" 7 2 15 1 0 2[40000000]
+0: "self call" "threaded" 4 15 1
+0: "self call" "pointer" 4 15 1
+0: "self call" "thread pointer" 4 15 1
+0: "struct" 3 "deeper" 6 0
+0: "shared" 2
+0: "level field" -12
+0: "default" -1
+0: "after" -1
+0: "zero"
+0: "after" 0
+0: "one, falls"
+0: "two"
+0: "after" 1
+0: "two"
+0: "after" 2
+0: "default" 4
+0: "after" 4
+0: "case a"
+0: "case b or c"
+0: "a large case"
+0: "while" 1
+0: "while" 3
+0: "nested" 1
+0: "nested" 2
+0: "nested" 10
+0: "nested" 12
+0: "nested" 20
+0: "nested" 21
+0: "sum" 59997 9
+0: "else" 2
+0: "return" 42 undefined 0
+0: "pointer" 8 10 1
+0: "level pointer" 12
+0: "missing" 0 3
+0: "recursion" 3628800 25
+0: "parameters" 1 1 1
+0: 5
+0: "parameters" 0 0 0
+0: 5
+0: "outside" 1004 1005
+0: "host calls script" 6
+0:
+0: 1
+0: 1 2
+0: 1 2 3
+0: 1 2 3 4
+0: 1 2 3 4 5
+0: 1 2 3 4 5 6 7 8 9
+0: "game" 7 "dm" 2
+0: "anim" 6 1 0
+0: "anim cleared" 0
+0: "anim value" 6 1 <object>
+0: "animation" <(null)> 1 3
+0: "running" 0
+0: "wait start" 0
+0: "divide"
+0: ERROR at 4316, operand 0: divide by 0
+0: 1
+0: ERROR at 4331, operand 0: divide by 0
+0: 1
+0: ERROR at 4349, operand 0: divide by 0
+0: 1
+0: ERROR at 4361, operand 0: pair '(1, 2, 3)' and '0' has unmatching types 'vector' and 'int'
+0: 0
+0: ERROR at 4374, operand 0: pair '(1, 2, 3)' and '2' has unmatching types 'vector' and 'int'
+0: 0
+0: ERROR at 4387, operand 0: pair '2' and '(1, 2, 3)' has unmatching types 'int' and 'vector'
+0: 0
+0: ERROR at 4411, operand 0: pair '(1, 2, 3)' and '(1, 0, 1)' has unmatching types 'vector' and 'vector'
+0: 0
+0: "types"
+0: ERROR at 4432, operand 0: pair 'undefined' and '1' has unmatching types 'undefined' and 'int'
+0: 0
+0: ERROR at 4445, operand 0: pair 'text' and '1' has unmatching types 'string' and 'int'
+0: 0
+0: ERROR at 4457, operand 0: pair '(1, 2, 3)' and '(1, 2, 3)' has unmatching types 'vector' and 'vector'
+0: 0
+0: ERROR at 4470, operand 0: pair 'text' and '1' has unmatching types 'string' and 'int'
+0: 0
+0: ERROR at 4483, operand 0: pair 'entity' and '2' has unmatching types 'object' and 'int'
+0: 0
+0: ERROR at 4495, operand 0: pair 'array' and 'array' has unmatching types 'object' and 'object'
+0: 0
+0: ERROR at 4509, operand 0: pair 'undefined' and '1' has unmatching types 'undefined' and 'int'
+0: 0
+0: ERROR at 4521, operand 0: pair 'text' and '(1, 2, 3)' has unmatching types 'string' and 'vector'
+0: 0
+0: ERROR at 4542, operand 0: pair '5.5' and '2' has unmatching types 'float' and 'int'
+0: 0
+0: ERROR at 4555, operand 0: pair 'text' and '2' has unmatching types 'string' and 'int'
+0: 0
+0: ERROR at 4569, operand 0: pair 'undefined' and '1' has unmatching types 'undefined' and 'int'
+0: 0
+0: "unary"
+0: ERROR at 4587, operand 0: ~ cannot be applied to "string"
+0: 0
+0: ERROR at 4606, operand 0: ~ cannot be applied to "float"
+0: 0
+0: ERROR at 4617, operand 0: cannot cast vector to bool
+0: 0
+0: ERROR at 4629, operand 0: cannot cast undefined to bool
+0: 0
+0: ERROR at 4640, operand 0: size cannot be applied to int
+0: 0
+0: ERROR at 4652, operand 0: size cannot be applied to undefined
+0: 0
+0: "steps"
+0: ERROR at 4671, operand 0: ++ must be applied to an int (applied to string)
+0: "text"
+0: ERROR at 4680, operand 0: ++ must be applied to an int (applied to undefined)
+0: 0
+0: ERROR at 4701, operand 0: -- must be applied to an int (applied to float)
+0: 1.5[3fc00000]
+0: ERROR at 4713, operand 0: ++ must be applied to an int (applied to string)
+0: "name"
+0: ERROR at 4727, operand 0: ++ must be applied to an int (applied to undefined)
+0: 0
+0: "index"
+0: ERROR at 4749, operand 0: string index 99 out of range
+0: 0
+0: ERROR at 4764, operand 0: string is not a string index
+0: 0
+0: ERROR at 4778, operand 0: vector index 3 out of range
+0: 0
+0: ERROR at 4793, operand 0: string is not a vector index
+0: 0
+0: ERROR at 4806, operand 1: int is not an array, string, or vector
+0: 0
+0: ERROR at 4819, operand 1: undefined is not an array, string, or vector
+0: 0
+0: ERROR at 4832, operand 0: vector is not an array index
+0: 0
+0: ERROR at 4849, operand 0: float is not an array index
+0: 0
+0: ERROR at 4866, operand 0: array index 90000000 out of range
+0: 0
+0: ERROR at 4880, operand 0: undefined is not an array index
+0: 0
+0: "set index"
+0: ERROR at 4903, operand 1: string characters cannot be individually changed
+0: "text"
+0: ERROR at 4915, operand 1: vector components cannot be individually changed
+0: (1, 2, 3)[3f800000 40000000 40400000]
+0: ERROR at 4926, operand 1: int is not an array
+0: 5
+0: ERROR at 4937, operand 0: vector is not an array index
+0: 1
+0: ERROR at 4953, operand 0: array index 90000000 out of range
+0: 1
+0: ERROR at 4969, operand 1: read-only array cannot be changed
+0: 170
+0: ERROR at 4991, operand 1: string characters cannot be individually changed
+0: "text"
+0: ERROR at 5003, operand 0: vector is not an array index
+0: ERROR at 5008, operand 0: undefined is not an array index
+0: ERROR at 5012, operand 1: string is not an array
+0: 1 "text"
+0: "fields"
+0: ERROR at 5028, operand 0: int is not a field object
+0: 0
+0: ERROR at 5043, operand 0: undefined is not a field object
+0: 0
+0: ERROR at 5060, operand 0: int is not a field object
+0: 5
+0: ERROR at 5073, operand 0: undefined is not a field object
+0: 0
+0: ERROR at 5088, operand 0: undefined is not a field object
+0: ERROR at 5093, operand 0: array is not a field object
+0: 0
+0: ERROR at 5108, operand 0: undefined is not a field object
+0: ERROR at 5113, operand 0: undefined is not a field object
+0: 0
+0: ERROR at 5130, operand 0: undefined is not a field object
+0: 0
+0: ERROR at 5146, operand 0: string is not a field object
+0: ERROR at 5151, operand 0: ++ must be applied to an int (applied to undefined)
+0: "text"
+0: ERROR at 5159, operand 0: undefined is not a field object
+0: ERROR at 5166, operand 0: pair 'undefined' and '1' has unmatching types 'undefined' and 'int'
+0: ERROR at 5167, operand 0: undefined is not a field object
+0: 0
+0: ERROR at 5189, operand 0: the field cannot be set
+0: 77
+0: ERROR at 5205, operand 0: the field cannot be set
+0: 77
+0: ERROR at 5219, operand 0: the field cannot be set
+0: 77
+0: ERROR at 5234, operand 0: undefined is not a field object
+0: 0
+0: "conditions"
+0: ERROR at 5258, operand 0: cannot cast string to bool
+0: "text is true"
+0: ERROR at 5270, operand 0: cannot cast undefined to bool
+0: "no"
+0: ERROR at 5293, operand 0: cannot cast vector to bool
+0: "no"
+0: ERROR at 5304, operand 0: cannot cast object to bool
+0: "no"
+0: ERROR at 5324, operand 0: cannot cast undefined to bool
+0: 1
+0: ERROR at 5345, operand 0: cannot cast vector to bool
+0: 0
+0: ERROR at 5357, operand 0: cannot cast object to bool
+0: 1
+0: ERROR at 5375, operand 0: cannot cast string to bool
+0: "no"
+0: "switch"
+0: ERROR at 5432, operand 0: cannot switch on vector
+0: "default"
+0: ERROR at 5465, operand 0: cannot switch on undefined
+0: ERROR at 5498, operand 0: cannot switch on float
+0: "default"
+0: ERROR at 5543, operand 0: switch index 90000000 out of range
+0: "default"
+0: "empty case"
+0: "vector"
+0: ERROR at 5599, operand 2: type string is not a float
+0: 0
+0: ERROR at 5616, operand 3: type undefined is not a float
+0: 0
+0: ERROR at 5632, operand 1: type vector is not a float
+0: 0
+0: "concat"
+0: 8192
+0: 1
+0: ERROR at 5702, operand 0: pair 'text' and 'entity' has unmatching types 'string' and 'object'
+0: 0
+0: ERROR at 5717, operand 0: pair 'undefined' and 'text' has unmatching types 'undefined' and 'string'
+0: 0
+0: ERROR at 5731, operand 0: pair 'text' and 'array' has unmatching types 'string' and 'object'
+0: 0
+0: "builtins"
+0: ERROR at 5757, operand 2: refused by the game
+0: 0
+0: ERROR at 5785, operand 0: refused without a parameter
+0: 0
+0: ERROR at 5804, operand 2: refused by the entity
+0: 0
+0: ERROR at 5819, operand 0: refused by the game
+0: ERROR at 5824, operand 0: refused by the game
+0: ERROR at 5827, operand 1: refused by the game
+0: 0
+0: ERROR at 5840, operand 0: parameter 1 does not exist
+0: 0
+0: ERROR at 5856, operand 1: type string is not an int
+0: 0
+0: ERROR at 5871, operand 1: type undefined is not an int
+0: 0
+0: ERROR at 5886, operand 1: type int is not a vector
+0: 0
+0: ERROR at 5901, operand 1: type int is not an entity
+0: 0
+0: ERROR at 5915, operand 1: type (null) is not an entity
+0: 0
+0: ERROR at 5930, operand 1: type string is not a float
+0: 0
+0: 3[40400000]
+0: ERROR at 5956, operand 1: parameter 1 does not exist
+0: 0
+0: "5.5"
+0: ERROR at 5983, operand 0: refused with half a result
+0: 0
+0: "still whole" "text" 5 (1, 2, 3)[3f800000 40000000 40400000] 1 15
+0: "call pointers"
+0: ERROR at 6064, operand 0: undefined is not a function pointer
+0: 0
+0: ERROR at 6079, operand 0: string is not a function pointer
+0: 0
+0: ERROR at 6095, operand 0: int is not a function pointer
+0: ERROR at 6106, operand 0: undefined is not a function pointer
+0: 0
+0: ERROR at 6120, operand 0: string is not a function pointer
+0: "call on"
+0: ERROR at 6137, operand 1: undefined is not an object
+0: 0
+0: ERROR at 6155, operand 1: int is not an object
+0: 0
+0: ERROR at 6172, operand 2: int is not an object
+0: ERROR at 6191, operand 2: undefined is not an object
+0: 0
+0: ERROR at 6209, operand 2: int is not an object
+0: 8
+0: ERROR at 6235, operand 1: int is not an entity
+0: 0
+0: ERROR at 6263, operand 1: undefined is not an entity
+0: 0
+0: ERROR at 6278, operand 1: (null) is not an entity
+0: 0
+0: ERROR at 6291, operand 1: (null) is not an entity
+0: 0
+0: "too deep"
+0: ERROR at 3379, operand 0: script stack overflow (too many embedded function calls)
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: 0
+0: ERROR at 6415, operand 1: script stack overflow (too many embedded function calls)
+0: 1
+0: ERROR at 3379, operand 0: script stack overflow (too many embedded function calls)
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: 1
+0: ERROR at 3379, operand 0: script stack overflow (too many embedded function calls)
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 3384, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 6366, operand 0: pair '1' and 'undefined' has unmatching types 'int' and 'undefined'
+0: ERROR at 6375, operand 0: pair 'undefined' and '3' has unmatching types 'undefined' and 'int'
+0: 0
+0: "still whole" 5 "text" 20
+0: "wait"
+0: ERROR at 6482, operand 2: negative wait is not allowed
+0: ERROR at 6484, operand 2: type undefined is not a float
+0: ERROR at 6488, operand 2: type string is not a float
+0: ERROR at 6490, operand 2: type vector is not a float
+0: ERROR at 6496, operand 2: wait is too long
+0: "waited on"
+0: "notify"
+0: ERROR at 6516, operand 2: undefined is not an object
+0: ERROR at 6526, operand 2: int is not an object
+0: ERROR at 6530, operand 1: first parameter of notify must evaluate to a string
+0: ERROR at 6537, operand 1: first parameter of notify must evaluate to a string
+0: ERROR at 6541, operand 1: first parameter of notify must evaluate to a string
+0: "sent"
+0: "endon"
+0: ERROR at 6560, operand 1: undefined is not an object
+0: ERROR at 6565, operand 1: int is not an object
+0: ERROR at 6568, operand 0: first parameter of endon must evaluate to a string
+0: ERROR at 6571, operand 0: first parameter of endon must evaluate to a string
+0: "set"
+0: "waittill"
+0: ERROR at 6687, operand 2: undefined is not an object
+0: "bad wait" 0
+0: ERROR at 6707, operand 2: int is not an object
+0: "bad wait" 1
+0: ERROR at 6718, operand 3: first parameter of waittill must evaluate to a string
+0: "bad wait" 2
+0: ERROR at 6736, operand 3: first parameter of waittill must evaluate to a string
+0: "bad wait" 3
+0: "wait 0" 0
+1: "wait 0.05" 50
+1: "still whole" 5 (1, 1, 1)[3f800000 3f800000 3f800000] "x"
+1: "main done"
+1: "mine" 1
+1: "matched"
+1: "value" 5
+1: "heard" "second" "go" 5 "text" (1, 2, 3)[3f800000 40000000 40400000]
+1: "heard" "first" "go" 5 "text" (1, 2, 3)[3f800000 40000000 40400000]
+1: "running" 1
+2: "running" 2
+2: "heard" "third" "built3" 1 undefined undefined
+2: "value" 6
+2: "frame end"
+2: "late" "sender"
+2: "host" 12 "text of the game"
+3: "wait 0.12" 150
+23: "wait 1" 1150
+28: "wait n" 1400
+38: "wait more" 1900
+38: "frame end" 1900
+38: "slept" 0 8
+39: "slept" 16 13
+40: "slept" 32 18
+41: "slept" 8 31
+42: "slept" 24 36
+50: "kept over a wait" 163 1 "two" (3, 3, 3)[40400000 40400000 40400000] 4.5[40900000] 1 4 "x59"
+after 100 frames: 345 values, stack 0, frames 0, parameters 0 0, jump level -1
+instructions: 268445, order b86f0ed7
+not run: 31 32 7f 80 81 82 83 84 85 86
+endless loop: ended
+script runtime error: potential infinite loop in script - killing thread.
+end: 345 values, stack 0, frames 0, parameters 0 0, jump level -1
+== developer
+0: "before"
+0: "developer block"
+0: 5
+0: "after"
+measured parts: 1 begun, 1 ended
+== unknown function
+compile error: unknown function
+== unknown method
+compile error: unknown function
+== unknown script function
+compile error: unknown function
+== bad syntax
+line 1, compile error: bad syntax
+== unset variable
+line 1, compile error: uninitialised variable 'a'
+== two cases
+line 1, compile error: duplicate case expression
+== two defaults
+line 1, compile error: duplicate case expression
+== default without break, then a new variable
+line 1, compile error: unreachable code
+== break outside
+line 1, compile error: illegal break statement
+== two functions
+line 1, compile error: function 'main' already defined
