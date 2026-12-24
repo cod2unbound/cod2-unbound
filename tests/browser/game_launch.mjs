@@ -1147,28 +1147,85 @@ test('a game that only lacks a CD key says so to Home, and is no crash', () => {
 test('a saved server that the game came up without says so on the starting card, and the player who ended one hears nothing', () => {
   const failure = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
   const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  const frame = shell.slice(shell.indexOf('      backgroundFrameComplete() {'), shell.indexOf('      prepareHosting,\n'));
   const start = ({server = {start:true}, idle = true} = {}) => {
-    const cards = [], ends = [], lines = [], stored = new Map(), overlay = {style:{display:'grid'}};
-    const page = runInNewContext(failure + '\n({startupError, isFailed:() => failed, ...{' + state + '}})', {
+    const cards = [], ends = [], lines = [], stored = new Map(), overlay = {style:{display:'grid'}}, timers = [], leaving = [];
+    const saved = {idle, missing:server.map, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }};
+    let asked = 0;
+    const page = runInNewContext(failure + '\n({startupError, ...{' + frame + state + '}})', {
       inputEvents:{abort() {}}, voiceInput:{reset() {}}, overlay, hostedHostRelay:'', enableBackgroundHost() {}, transport:{}, canvas:{focus() {}},
       failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => ({})}, showBar() {}, setMsg() {}, console:{error() {}},
-      Module:{gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }}, GameLaunch:{},
-      started:true, gameLaunch:{home:'https://play.invalid/', scope:'app:'}, sessionStorage:{setItem:(k, v) => stored.set(k, v)},
+      Module:{gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }, _Sys_WebFrame() { ++asked; }}, GameLaunch:{},
+      setTimeout(fn, ms) { assert.equal(ms, 500); timers.push(fn); }, window:{addEventListener(type, fn) { assert.equal(type, 'beforeunload'); leaving.push(fn); }},
+      retryDisconnectFrame:false, backgroundClock:null, started:true, gameLaunch:{home:'https://play.invalid/', scope:'app:'}, sessionStorage:{setItem:(k, v) => stored.set(k, v)},
       gameCommand:line => lines.push(line), location:{}, refreshHiddenCursor() {},
       cod2StartCard:{fail(...card) { cards.push(JSON.parse(JSON.stringify(card))); }, close() { cards.push('closed'); }},
-      cod2HostedServer:{idle, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }},
+      cod2HostedServer:saved,
     });
-    return {page, cards, ends, lines, stored, overlay};
+    const report = state => page.clientState(state, null, false, false, null, null, false, false);
+    // Half a second passes. The game answers with a finished frame, or is still busy with this one.
+    const tick = (answers = true) => {
+      const before = asked;
+      timers.splice(0).forEach(fn => fn());
+      if (answers && asked > before) page.backgroundFrameComplete();
+    };
+    return {page, cards, ends, lines, stored, overlay, saved, report, tick, leave:() => leaving.forEach(fn => fn())};
   };
   const told = {called:'LAN night', log:'one\ntwo\n'};
 
   // The map is missing: the game would show its own menu. It is no crash.
   const missing = start({server:{start:true, map:'mp_old_mill', name:'Old Mill'}});
-  missing.page.clientState(0, null, false, false, null, null, false, false);
+  missing.report(0);
   assert.deepEqual(missing.cards, [['The server did not start.', false, {start:true, map:'mp_old_mill', name:'Old Mill', ...told}]]);
   assert.deepEqual([missing.lines, missing.ends, missing.stored.size, missing.overlay.style.display], [['quit'], ['closed'], 0, 'grid']);
-  missing.page.clientState(1, null, false, false, null, null, false, false);
+  missing.report(1);
+  missing.tick();
   assert.equal(missing.cards.length, 1);
+
+  // Its settings wait. The map loads for longer than five seconds, and nothing is said meanwhile.
+  const late = start();
+  late.report(0);
+  late.report(1);
+  for (let half = 0; half < 4; half++) late.tick();
+  for (let half = 0; half < 20; half++) late.tick(false);
+  assert.deepEqual([late.cards, late.overlay.style.display], [[], 'grid']);
+  late.saved.idle = false;
+  late.page.backgroundFrameComplete();
+  late.report(8);
+  for (let half = 0; half < 12; half++) late.tick();
+  assert.deepEqual([late.cards, late.lines, late.overlay.style.display], [['closed'], [], 'none']);
+
+  // It waits, and then the map is missing.
+  const later = start();
+  later.report(0);
+  later.tick();
+  later.saved.missing = 'mp_old_mill';
+  later.tick();
+  assert.deepEqual([later.cards.length, later.lines], [1, ['quit']]);
+
+  // It never runs, and the game doesn't say why: five seconds.
+  const never = start();
+  never.report(0);
+  for (let half = 0; half < 9; half++) {
+    never.tick();
+    never.report(half % 2);
+  }
+  assert.equal(never.cards.length, 0);
+  never.tick();
+  assert.deepEqual([never.cards, never.lines, never.ends], [[['The server did not start.', false, {start:true, ...told}]], ['quit'], ['closed']]);
+
+  // The player cancels, or the page fails otherwise.
+  const canceled = start();
+  canceled.report(0);
+  for (let half = 0; half < 9; half++) canceled.tick();
+  canceled.leave();
+  for (let half = 0; half < 3; half++) canceled.tick();
+  assert.deepEqual([canceled.cards, canceled.lines, canceled.saved.idle], [[], [], true]);
+  const broken = start();
+  broken.report(0);
+  broken.page.startupError('Aborted(Cannot enlarge memory arrays)');
+  for (let half = 0; half < 12; half++) broken.tick();
+  assert.deepEqual([broken.cards.length, broken.lines], [1, []]);
 
   // The map is damaged: the engine ends the start with an error of its own.
   const damaged = start();
@@ -1184,7 +1241,8 @@ test('a saved server that the game came up without says so on the starting card,
   // It runs, or it did and the player ended it.
   for (const connection of [4, 8, 0]) {
     const played = start({idle:connection === 4});
-    played.page.clientState(connection, null, false, false, null, null, false, false);
+    played.report(connection);
+    played.tick();
     assert.deepEqual([played.cards, played.lines], [['closed'], []]);
   }
 });

@@ -617,6 +617,25 @@
       return [opens ? files + 'Set up again to add them.' :
         'CoD2 Unbound can’t open your Call of Duty 2 folder any more. Choose it again in Settings › Game Data › Set Up Again, then launch again.', true];
     }
+    // A server's own settings can hold "wait", so its map can come some frames later. The starting card stays until the
+    // game says that the map is missing, or has run for five seconds without the server. Only finished frames count:
+    // the game answers nothing while it loads a map, and by the end of that frame the page knows about the server.
+    let serverWait = null;
+    function awaitServer() {
+      if (serverWait) return;
+      const saved = globalThis.cod2HostedServer, wait = serverWait = {frames:0};
+      const look = () => {
+        if (wait.over || !saved.idle) return;
+        if (saved.missing || wait.frames === 10) return serverMissing();
+        setTimeout(() => {
+          Module.serverFrame = () => { Module.serverFrame = null; ++wait.frames; look(); };
+          Module._Sys_WebFrame();
+        }, 500);
+      };
+      // The player canceled. The page can take a moment to go.
+      window.addEventListener('beforeunload', () => { wait.over = true; }, {once:true});
+      look();
+    }
     // The game runs, and the server it was started for doesn't: the card says so, and the game closes behind it.
     function serverMissing() {
       startupError('The server did not start.', false, true);
@@ -1674,6 +1693,7 @@
       enableBackgroundHost,
       connectionEventComplete: finishDisconnect,
       backgroundFrameComplete() {
+        Module.serverFrame?.();
         // An older frame already past the event check can coalesce our wakeup.
         if (retryDisconnectFrame) {
           retryDisconnectFrame = false;
@@ -1878,8 +1898,8 @@
           }
           return;
         }
-        // The start commands have run by the first of these, and the game's own menu would say nothing.
-        if (state < 3 && globalThis.cod2HostedServer?.idle && !hostedHostRelay) return serverMissing();
+        // The game's own menu would say nothing about a server that doesn't start.
+        if (state < 3 && globalThis.cod2HostedServer?.idle && !hostedHostRelay) return awaitServer();
         const revealingGame = overlay.style.display !== 'none';
         overlay.style.display = 'none';
         globalThis.cod2StartCard?.close();
