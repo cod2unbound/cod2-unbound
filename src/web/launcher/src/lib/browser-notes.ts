@@ -4,11 +4,12 @@ import { browserName } from "./report.ts"
 
 interface BrowserEnvironment {
   readonly userAgent: string
-  readonly keyboard?: object
+  /** Absent where a browser never had it, null where one takes it away (Brave). */
+  readonly keyboard?: object | null
 }
 
 /** Whether the game can have Esc for itself in full screen. Elsewhere Esc always leaves full screen. */
-const holdsEscape = ({ keyboard }: BrowserEnvironment): boolean => keyboard !== undefined && "lock" in keyboard
+const holdsEscape = ({ keyboard }: BrowserEnvironment): boolean => !!keyboard && "lock" in keyboard
 
 /** The line about Esc beside the binds. */
 export const escapeNote = (env: BrowserEnvironment): string => holdsEscape(env)
