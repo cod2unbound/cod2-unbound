@@ -73,7 +73,7 @@ import Foundation
         try write("second server\n", "hosting/servers/two/logs/server-2026-12-19T12-00-00.000Z-CCCCCCCC.log", in: home)
         try write("third server\n", "hosting/servers/three/logs/server-2026-12-19T12-00-00.000Z-DDDDDDDD.log", in: home)
         try write("""
-        // Password to join; empty for an open server
+        // Password to join, empty for an open server
         set g_password "letmein"
         set rcon_password "adminword"
         // set rcon_password "oldrcon"
@@ -173,7 +173,7 @@ import Foundation
         check((hosted.first?["downloadAddress"] as? String) == "https://files.example/maps", "a download address loses its sign-in details")
         let rules = files["settings/hosting/Iron Larks/unbound_server.cfg"] ?? ""
         check(rules.contains("set g_password \"[password omitted]\"") && rules.contains("set rcon_password \"[password omitted]\"") && rules.contains("set g_gametype \"sd\"")
-              && rules.contains("// Password to join; empty for an open server"), "a server's config keeps everything but its passwords")
+              && rules.contains("// Password to join, empty for an open server"), "a server's config keeps everything but its passwords")
         check(rules.contains("seta sv_other \"https://files.example/maps\""), "a web address in a config loses its sign-in details too")
         check(files["settings/hosting/Iron Larks 2/unbound_server.cfg"]?.contains("set g_password \"\"") == true, "an open server's empty password stays empty")
         let settings = (try? JSONSerialization.jsonObject(with: Data((files["settings/launcher-settings.json"] ?? "").utf8))) as? [String: Any] ?? [:]

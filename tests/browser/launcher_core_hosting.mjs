@@ -21,6 +21,15 @@ const server = row => {
 };
 const exported = (row, options) => Object.fromEntries(config.exportServer(server(row), {template: row.template, release: zpam3, ...options}));
 
+// The game ends a command at a semicolon outside quotes, in a comment as well, and runs what follows.
+const oneCommandALine = written => {
+  for (const line of written.split('\n')) assert.doesNotMatch(line.replaceAll(/"[^"]*"/g, ''), /[";]/, line);
+};
+check('a semicolon in a comment counts as a second command, a quoted one does not', () => {
+  assert.throws(() => oneCommandALine('// Password; quit'));
+  oneCommandALine('set a "b;c"  // d');
+});
+
 // The archives are read before the first test: the runner ends a file's tests at the first wait between them.
 const {custom} = hosting;
 const chosen = custom.archives.map(row => ({path: row.path, file: new Blob([bytes(row.bytes)])}));
@@ -36,6 +45,8 @@ cases('hosting', 'configs', row => {
   assert.equal(config.serverConfig(server(row), {template: row.template}), row.config);
   assert.deepEqual(exported(row, {passwords: false, matchSettings: true}), row.export);
   assert.deepEqual(exported(row, {passwords: true, matchSettings: false}), row.publicExport);
+  oneCommandALine(config.serverConfig(server(row), {template: row.template}));
+  oneCommandALine(config.serverConfig(server(row), {template: row.template, passwords: false}));
 }, row => row.server.name);
 cases('hosting', 'releases', row => {
   const {line, ...release} = row;
@@ -62,6 +73,7 @@ record('hosting', 'custom', () => {
 rows('hosting: custom.cases', custom.cases, row => {
   const saved = server(row);
   assert.equal(config.serverConfig(saved, {template: row.template, content: both}), row.config);
+  oneCommandALine(config.serverConfig(saved, {template: row.template, content: both}));
   assert.deepEqual(exported(row, {passwords: false, matchSettings: true, content: both}), row.export);
   assert.deepEqual(content.customMaps(saved, both), row.customMaps);
   assert.deepEqual(content.serverGameTypes(saved, both).map(type => type.id), row.gameTypes);

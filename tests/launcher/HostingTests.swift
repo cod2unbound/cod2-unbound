@@ -27,6 +27,14 @@ import Network
         let end = le(0x06054b50, 4) + le(0, 2) + le(0, 2) + le(entries.count, 2) + le(entries.count, 2) + le(directory.count, 4) + le(body.count, 4) + le(0, 2)
         return body + directory + Data(end)
     }
+    /// The first line that leaves a quote open or has a semicolon outside quotes. The game ends a command at one,
+    /// in a comment as well, and runs what follows.
+    static func secondCommand(_ config: String) -> String? {
+        config.components(separatedBy: "\n").first { line in
+            let parts = line.components(separatedBy: "\"")
+            return parts.count % 2 == 0 || parts.enumerated().contains { $0.offset % 2 == 0 && $0.element.contains(";") }
+        }
+    }
     static func main() async throws {
         // MARK: server.cfg for public rules
         var server = HostedServer.new(id: "one", name: "Friday \"Rifles\"; quit // night")
@@ -40,8 +48,8 @@ import Network
         require(config.contains("set sv_maprotation \"gametype tdm map mp_toujane gametype tdm map mp_burgundy\"\n"), "only real map names reach the rotation")
         require(config.contains("set scr_friendlyfire \"1\"\n") && config.hasSuffix("map_rotate\n"), "friendly fire, and the rotation starts the first map")
         require(config.split(separator: "\n").allSatisfy { $0.hasPrefix("//") || $0.hasPrefix("set ") || $0.hasPrefix("sets ") || $0 == "map_rotate" }, "every line is a comment, a set (sets for the download switch, which players see) or the start of the rotation")
-        require(config.split(separator: "\n").filter { !$0.hasPrefix("//") }.allSatisfy { $0.filter { $0 == "\"" }.count % 2 == 0 && !$0.contains(";") },
-                "no line can carry a second command")
+        require(secondCommand(config) == nil, "no line carries a second command, comments included: \(secondCommand(config) ?? "")")
+        require(secondCommand("// Password; quit") != nil && secondCommand("set a \"b;c\"  // d") == nil, "a comment's semicolon counts, a quoted one does not")
         let handed = HostingConfig.serverConfig(server, passwords: false)
         require(handed.contains("set g_password \"CHANGE_ME\"") && handed.contains("set rcon_password \"CHANGE_ME\"") && !handed.contains("letmein") && !handed.contains("adminquit"),
                 "a file for someone else holds no password")
@@ -56,6 +64,7 @@ import Network
         match.rules = .zpam; match.matchMode = "sd:comp_mr15"; match.maps = ["mp_dawnville", "mp_matmata"]; match.adminPassword = "secretword"
         let merged = HostingConfig.serverConfig(match, zpamTemplate: template)
         let lines = merged.components(separatedBy: "\n")
+        require(secondCommand(merged) == nil, "nor does a line with a comment beside its value: \(secondCommand(merged) ?? "")")
         require(lines.contains { $0.hasPrefix("set pam_mode \"comp_mr15\"") } && lines.contains { $0.hasPrefix("set g_gametype \"sd\"") }, "match mode and game type: \(merged)")
         require(lines.contains { $0.hasPrefix("set sv_hostname \"Scrim Room\"") } && lines.contains { $0.hasPrefix("set rcon_password \"secretword\"") }, "name and admin password")
         require(lines.contains { $0.hasPrefix("seta sv_wwwBaseURL \"http://cod2x.me/zpam\"") } && lines.contains("set scr_sd_timelimit 0"), "zPAM's own lines stay")
@@ -267,7 +276,9 @@ import Network
         let off = HostingConfig.serverConfig(custom, content: content)
         require(off.contains("sets sv_allowDownload \"0\"\n") && off.contains("set sv_wwwDownload \"0\"\n") && !off.contains("sv_wwwBaseURL"), "with the switch off both are off")
         custom.allowDownload = true
-        require(off.split(separator: "\n").filter { !$0.hasPrefix("//") }.allSatisfy { $0.filter { $0 == "\"" }.count % 2 == 0 && !$0.contains(";") }, "no line can carry a second command")
+        for written in [customConfig, web, badWeb, off] {
+            require(secondCommand(written) == nil, "no line for custom files carries a second command: \(secondCommand(written) ?? "")")
+        }
         let customArguments = try HostingConfig.arguments(custom, dataPath: "/Games/CoD2", home: "/tmp/custom", content: content)
         require(Array(customArguments.suffix(5)) == ["+set", "fs_game", "northwind", "+exec", "unbound_server.cfg"] && customArguments.filter { $0.hasPrefix("+") }.count == 7,
                 "the mod is on the command line before the config runs: \(customArguments)")

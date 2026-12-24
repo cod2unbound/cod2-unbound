@@ -67,14 +67,14 @@ function configLines(server: HostedServer, passwords: boolean, content: HostedCo
 
   add("sv_hostname", safeValue(server.name, 64), "The name players see in the server list")
   add("sv_maxclients", String(Math.min(Math.max(server.players, 2), 64)), "How many players can be on the server at once")
-  add("g_password", join !== "" && !passwords ? "CHANGE_ME" : join, "Password to join; empty for an open server")
+  add("g_password", join !== "" && !passwords ? "CHANGE_ME" : join, "Password to join, empty for an open server")
   add("rcon_password", passwords ? safePassword(server.adminPassword) : "CHANGE_ME",
-    "Admin password, for controlling the server from inside the game; empty turns that off")
+    "Admin password, for controlling the server from inside the game. Empty turns that off")
   add("g_gametype", type, `Game type: ${gameTypeTitle(type)}`)
   if (zpam) {
     add("pam_mode", matchFormat(server), `zPAM’s match format: ${matchModeTitle(server.matchMode)}`)
     add("sv_wwwDownload", "1", "Players’ games fetch zPAM and its maps over the web")
-    add("sv_wwwBaseURL", "http://cod2x.me/zpam", "Where they fetch them from; zPAM’s own default")
+    add("sv_wwwBaseURL", "http://cod2x.me/zpam", "Where they fetch them from, zPAM’s own default")
     if (content.length > 0) addDownloads()
   } else {
     add("scr_friendlyfire", server.friendlyFire ? "1" : "0", "Friendly fire: 1 on, 0 off")
@@ -90,7 +90,7 @@ function configLines(server: HostedServer, passwords: boolean, content: HostedCo
         add("sv_wwwDownload", "0", "The server sends the custom files itself")
       } else {
         add("sv_wwwDownload", "1", "Players’ games fetch the custom files from a web address")
-        add("sv_wwwBaseURL", address, "The address; each file is under it in its own folder, as main/name.iwd")
+        add("sv_wwwBaseURL", address, "The address. Each file is under it in its own folder, as main/name.iwd")
       }
     }
   }
