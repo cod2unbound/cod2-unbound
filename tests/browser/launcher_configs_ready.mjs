@@ -33,6 +33,7 @@ const address = '203.0.113.41:28960';
 async function player(loadouts) {
   const page = browser();
   page.env.Cod2Fs.settleConnection = Cod2Fs.settleConnection;
+  page.env.Cod2Fs.settleWatched = Cod2Fs.settleWatched;
   const files = new ProfileFiles(page.env);
   const configs = new Configs(files, 'cod2x');
   await configs.open(null, catalog);

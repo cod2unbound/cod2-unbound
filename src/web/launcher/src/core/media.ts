@@ -5,6 +5,9 @@ import { isStockMap } from "./maps.ts"
 
 export type MediaKind = "demo" | "screenshot" | "config"
 
+/** Where the copy of a recording is watched from when the game can't be given its name. Library doesn't list it. */
+export const watchedCopy = "main/demos/.watching/recording.dm_1"
+
 export const mediaFolders: Readonly<Record<MediaKind, string>> = { demo: "main/demos", screenshot: "main/screenshots", config: "main" }
 
 /** Configs that the launcher itself writes: its own, and those that start a join or a server. */

@@ -23,7 +23,7 @@ export interface StartChoice {
 
 interface HomeEnvironment {
   readonly navigator: { readonly locks?: LockManager }
-  readonly Cod2Fs: Pick<typeof Cod2Fs, "opfsHomeDir" | "settleConnection">
+  readonly Cod2Fs: Pick<typeof Cod2Fs, "opfsHomeDir" | "settleConnection" | "settleWatched">
 }
 interface ChoiceEnvironment extends HomeEnvironment {
   readonly GameLaunch: Pick<typeof GameLaunch, "launch" | "launchOptions">
@@ -80,12 +80,14 @@ export class JoinChoices {
 // Another part of the page can hold the game's lock for a moment. A game holds it for as long as it runs.
 const patience = 500
 
-/** Puts the player's own loadout back once the game that played with another is over. */
+/** Puts the player's own loadout back once the game that played with another is over, and removes a watched copy. */
 export async function settleJoin(env: HomeEnvironment = pageEnv): Promise<void> {
   const { locks } = env.navigator
   try {
     await locks?.request("cod2-player-home", { signal: AbortSignal.timeout(patience) }, async () => {
-      await env.Cod2Fs.settleConnection(await env.Cod2Fs.opfsHomeDir(false))
+      const home = await env.Cod2Fs.opfsHomeDir(false)
+      await env.Cod2Fs.settleConnection(home)
+      await env.Cod2Fs.settleWatched(home)
     })
   } catch (error) {
     // The game runs, or none has run here yet.

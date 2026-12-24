@@ -211,6 +211,12 @@ record. `Cod2Fs.settleConnection` puts the choice back and removes the copy. The
 launcher calls it when it looks at the loadouts, and the game page before each
 start, so a tab closed in the middle leaves nothing behind.
 
+The game takes a recording's name as one word of letters, numbers, dots,
+underscores and hyphens. Library gives it any other recording from one copy,
+`main/demos/.watching/recording.dm_1`, which it doesn't list.
+`Cod2Fs.settleWatched` removes it after the game and at every start that
+doesn't play it.
+
 These are all the addresses Configs asks, and only when the page needs them:
 
 | Address | When |

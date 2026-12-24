@@ -595,6 +595,7 @@
   const PLAYERS = 'main/players';
   const CONNECTION = '.studio-connection.json';
   const COPY = /^csconn[0-9a-f]{32}$/;
+  const WATCHED = 'main/demos/.watching';
   const absent = error => error?.name === 'NotFoundError';
 
   async function textIn(folder, name) {
@@ -700,6 +701,23 @@
         await removeFrom(await opfsDir(home, 'main', false), await bindsFile(connection.copy));
       }
       await removeFrom(players, CONNECTION);
+      return false;
+    },
+
+    // A recording whose name the game can't be given is watched from one copy with
+    // a place of its own. True while the game that names it may use it; for every
+    // other start, and once that game is over, the copy goes. Same lock.
+    async settleWatched(home, keep) {
+      let place;
+      try { place = await opfsDir(home, WATCHED, false); }
+      catch (error) { if (absent(error)) return false; throw error; }
+      if (keep) {
+        try { await place.getFileHandle('recording.dm_1'); return true; }
+        catch (error) { if (absent(error)) return false; throw error; }
+      }
+      await removeFrom(place, 'recording.dm_1');
+      // Anything else in there isn't ours: then the folder stays.
+      if ((await place.entries().next()).done) await removeFrom(await opfsDir(home, 'main/demos', false), '.watching');
       return false;
     },
 

@@ -181,7 +181,7 @@ export function createLauncher() {
   const look = async () => {
     gameTab.look()
     // The game may have played with another loadout on one server. Before anything reads which one is in use, that ends.
-    if (!choices.starting) await settleJoin().catch(() => undefined)
+    if (!choices.starting && !page.state.watching) await settleJoin().catch(() => undefined)
     lookAtMatches()
     gameFilesHere(paired ? ["stock/", "cod2x/"] : [""]).then(here => page.set({ noFiles: !here }))
     attention().then(found => page.set({ attention: found }), () => page.set({ attention: null }))
