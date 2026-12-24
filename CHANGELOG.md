@@ -6,13 +6,6 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
-### For players
-
-#### Fixed
-
-- Going to another place in a recording no longer closes the game when a new
-  weapon came into the match in between, as with some mods.
-
 ## [0.5.3] - 2026-12-24
 
 Uninstall with a choice for your files, a Kick that works for every player, and
@@ -33,6 +26,8 @@ fixes for Mac and Windows.
 - Team mates' flags, objective letters, glow and blur show at every screen size.
   With Direct3D 9 they were missing at some, for example on a 16-inch MacBook
   Pro. A light line at the bottom of the picture is gone there too.
+- Watching a recording from a round or a kill no longer closes the game when a
+  new weapon came in during the match.
 - When an update is offered, What's New lists what it brings. Before, the button
   was missing.
 - Kick on a server you host works for every player. The list of players also
@@ -41,8 +36,8 @@ fixes for Mac and Windows.
 - Check-up judges your loadout again after you have played, and so does the
   check before you join a server. Before, one of the game's own keys made both
   give up.
-- After the first game with a loadout, History no longer lists the settings and
-  keys that the game only wrote down as they were.
+- After the first game with a loadout, History no longer lists settings and keys
+  the game only wrote down unchanged.
 - A menu file with mistakes, from a mod or a server, no longer crashes the game.
 - A damaged map or mod archive no longer freezes or closes the game.
 - The game checks the size of its tables when a mod brings unusually many
@@ -53,9 +48,8 @@ fixes for Mac and Windows.
 
 **On Mac**
 
-- A server you host keeps its address, its player list, Kick and Next Map when
-  you change its port or admin password while it runs. The change applies the
-  next time it starts.
+- Kick and Next Map keep working on a server you host when you change its admin
+  password while it runs. The change applies the next time the server starts.
 - The check before you join judges your loadout for CoD2x servers with zPAM
   4.08. Before, it never gave an answer there.
 - The launcher always returns to the recording's page after you watch it.
@@ -79,6 +73,9 @@ fixes for Mac and Windows.
 
 - If CoD2 Unbound was installed for all users of a Windows PC, uninstalling
   always keeps your files.
+- An Original 1.3 server can offer about seven custom map or mod files, fewer
+  with long names. With more, players who don't have them can't join. CoD2x
+  servers can offer many more.
 
 ### Technical
 
