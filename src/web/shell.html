@@ -250,7 +250,7 @@
           if (this.wait !== wait) return;
           this.showSilence(answer === 'silent');
           // Null: a server that is no original match of this site. Its silence has other reasons.
-          if (answer !== null) this.watchKeys(askKeys, wait, 5000);
+          if (answer !== null) this.watchKeys(askKeys, wait, 2000);
         }, pause);
       },
       showSilence(keysSilent) {
