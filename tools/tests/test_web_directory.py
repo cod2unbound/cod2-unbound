@@ -7,12 +7,23 @@ from unittest.mock import AsyncMock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'web'))
-from server_directory import RESPONSE, ServerDirectory, parse_servers
+from server_directory import RESPONSE, ServerDirectory, _parse_reply, parse_servers
 
 
-def master_response(*servers):
+PACKET_RECORDS = 111
+FIXTURES = Path(__file__).resolve().parents[2] / 'tests/launcher/fixtures'
+
+
+def master_response(*servers, end=b'EOF'):
+    """One packet as the masters send it. EOT ends a packet, and only the last one of a list ends with EOF."""
     records = (socket.inet_aton(host) + struct.pack('!H', port) for host, port in servers)
-    return RESPONSE + b''.join(b'\\' + row for row in records) + b'\\EOT'
+    return RESPONSE + b'\n\0' + b''.join(b'\\' + row for row in records) + b'\\' + end + bytes(3)
+
+
+def master_list(servers):
+    servers = list(servers)
+    parts = [servers[i:i + PACKET_RECORDS] for i in range(0, len(servers), PACKET_RECORDS)] or [[]]
+    return [master_response(*part, end=b'EOF' if part is parts[-1] else b'EOT') for part in parts]
 
 
 class DirectoryTests(unittest.IsolatedAsyncioTestCase):
@@ -26,9 +37,66 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
 
     def test_continuation_packet_must_end_at_a_record_boundary(self):
         first = ('8.8.8.8', 28960)
-        continuation = master_response(first)[:-3]
+        continuation = master_response(first)[:-6]
         self.assertEqual(list(parse_servers(continuation)), [first])
         self.assertEqual(list(parse_servers(continuation + b'abc')), [])
+        self.assertEqual(list(parse_servers(master_response(first, end=b'EOT'))), [first])
+
+    def test_recorded_replies_are_read_whole(self):
+        found = {path.name: _parse_reply(path.read_bytes()) for path in sorted(FIXTURES.glob('*-1*.bin'))}
+        self.assertEqual({name: (len(servers), ends) for name, (servers, ends) in found.items()}, {
+            'cod2master.activision.com-118.bin': (111, False), 'cod2master.activision.com-120.bin': (91, True),
+            'master.cod2x.me-118.bin': (111, False), 'master.cod2x.me-120.bin': (111, False)})
+
+    async def test_a_list_of_several_packets_arrives_whole(self):
+        listed = [('8.8.8.8', 20000 + i) for i in range(400)]
+        packets = master_list(listed)
+        self.assertEqual([len(packet) for packet in packets[:3]], [808] * 3)
+        replies = {118: packets, 120: master_list([])}
+        master, _ = await self.start_master(replies)
+        directory = ServerDirectory([], [master])
+        # In order, with the last packet first, and with it in the middle.
+        for order in (packets, packets[::-1], [packets[0], packets[3], packets[1], packets[2]]):
+            replies[118] = order
+            result = await directory.query(master, 118)
+            self.assertEqual((result, type(result)), (set(listed), set))
+        started = asyncio.get_running_loop().time()
+        await directory.refresh()
+        self.assertEqual(directory.servers, set(listed))
+        self.assertLess(asyncio.get_running_loop().time() - started, 1, 'the end is known, so nobody waits for the timeout')
+
+        # Without its end a list is no reason to drop anybody, however short or empty it is.
+        for lost in (packets[:3], [master_response(listed[0], end=b'EOT')], [master_response(end=b'EOT')]):
+            replies[118] = lost
+            directory.next_refresh = 0
+            with unittest.mock.patch('server_directory.MASTER_TIMEOUT', .3):
+                await directory.refresh()
+            self.assertEqual(directory.servers, set(listed))
+        replies[118] = packets[3:]
+        directory.next_refresh = 0
+        await directory.refresh()
+        self.assertEqual(directory.servers, set(listed[333:]))
+
+    async def test_packets_after_the_end_cannot_hold_the_list_open(self):
+        class Endless(asyncio.DatagramProtocol):
+            def connection_made(self, transport):
+                self.transport = transport
+
+            def datagram_received(self, data, peer):
+                async def send():
+                    while True:
+                        self.transport.sendto(master_response(('8.8.8.8', 28960)), peer)
+                        await asyncio.sleep(.05)
+                tasks.append(asyncio.create_task(send()))
+
+        tasks, loop = [], asyncio.get_running_loop()
+        transport, _ = await loop.create_datagram_endpoint(Endless, local_addr=('127.0.0.1', 0))
+        self.addCleanup(transport.close)
+        started = loop.time()
+        with unittest.mock.patch('server_directory.MASTER_TIMEOUT', .6):
+            await ServerDirectory([], []).query(transport.get_extra_info('sockname'), 118)
+        self.assertLess(loop.time() - started, .8)
+        tasks[0].cancel()
 
     async def start_master(self, replies):
         queries = []
@@ -74,14 +142,14 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(directory.servers, {first, second})
         self.assertEqual(directory.master_replies[master, 118], cached)
 
-        replies[118] = [master_response() + b'\0']
+        replies[118] = [master_response() + b'\0']  # Empty, and at its end.
         directory.next_refresh = 0
         await directory.refresh()
         self.assertEqual(directory.servers, {second})
 
         # A later reply may span multiple datagrams. Ignore private records.
         third = ('8.8.8.8', 28962)
-        replies[118] = [master_response(first)[:-3], master_response(third)]
+        replies[118] = [master_response(first, end=b'EOT'), master_response(third)]
         replies[120] = [master_response(('127.0.0.1', 28960))]
         directory.next_refresh = 0
         await directory.refresh()
@@ -95,14 +163,14 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         await directory.refresh()
 
         # The next list starts with a new address, but the final packet never arrives.
-        replies[118] = [master_response(new)[:-3]]
+        replies[118] = [master_response(new, end=b'EOT')]
         replies[120] = [master_response()]
         directory.next_refresh = 0
         await directory.refresh()
         self.assertEqual(directory.servers, {old, new})
 
         # Only the address actually seen in the partial reply is still fresh.
-        replies[118] = [master_response(new)[:-3]]
+        replies[118] = [master_response(new, end=b'EOT')]
         directory.next_refresh = 0
         with unittest.mock.patch('server_directory.MASTER_GRACE_SECONDS', 1):
             await directory.refresh()

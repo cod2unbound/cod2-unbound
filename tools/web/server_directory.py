@@ -17,10 +17,15 @@ LOWEST_PORT = 1024
 MASTER_GRACE_SECONDS = 60
 MASTER_INTERVAL = 15
 MASTER_TIMEOUT = 2
+MASTER_QUIET = .25  # Packets sent together can overtake each other, also the last one.
 
 
 def _parse_reply(packet):
-    """Return the usable addresses and end marker, or None for an incomplete reply."""
+    """Return the usable addresses and whether the list ends here, or None for an incomplete reply.
+
+    The masters send a list as several packets. Every one but the last ends with
+    EOT, which only ends the packet. The last one ends with EOF.
+    """
     if not packet.startswith(RESPONSE):
         return None
     start = packet.find(b'\\', len(RESPONSE))
@@ -34,12 +39,12 @@ def _parse_reply(packet):
         if ip.is_global and not ip.is_multicast and port >= LOWEST_PORT:
             servers.append((str(ip), port))
         pos += 7
-    # A complete record can be filtered out. Only an explicit end marker
+    # A complete record can be filtered out. Only the end of the list
     # makes a packet with no complete records an authoritative empty list.
     tail = packet[pos:].rstrip(b'\0')
-    if tail == b'\\EOT':
+    if tail == b'\\EOF':
         return servers, True
-    if tail == b'\\' and pos != start:
+    if tail == b'\\EOT' or tail == b'\\' and pos != start:
         return servers, False
     return None
 
@@ -140,7 +145,7 @@ class _GameInfoReplies(asyncio.DatagramProtocol):
 
 
 class _PartialReply(set):
-    """Addresses from continuation packets received without the end marker."""
+    """Addresses from packets of a list whose last packet did not arrive."""
 
 
 class ServerDirectory:
@@ -317,15 +322,16 @@ class ServerDirectory:
     async def query(self, master, protocol):
         loop = asyncio.get_running_loop()
         found = set()
-        received_reply = False
+        received_reply = ended = False
         with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
             udp.setblocking(False)
             await loop.sock_connect(udp, master)
             await loop.sock_sendall(udp, OOB + f'getservers {protocol} full empty'.encode())
             deadline = loop.time() + MASTER_TIMEOUT
             for _ in range(128):
+                left = deadline - loop.time()
                 try:
-                    packet = await asyncio.wait_for(loop.sock_recv(udp, 65535), deadline - loop.time())
+                    packet = await asyncio.wait_for(loop.sock_recv(udp, 65535), min(left, MASTER_QUIET) if ended else left)
                 except asyncio.TimeoutError:
                     break
                 reply = _parse_reply(packet)
@@ -334,10 +340,13 @@ class ServerDirectory:
                 servers, final = reply
                 received_reply = True
                 found.update(servers)
-                if final:
-                    return found
+                ended = ended or final
+        if ended:
+            return found
         if not received_reply:
             raise TimeoutError("No master directory reply")
+        # Without its end a list can lack anything, also when it is short and from a master that never marks the end.
+        # Then a server that left it stays for the grace time, which harms less than losing those that are still there.
         return _PartialReply(found)
 
     async def refresh(self):
