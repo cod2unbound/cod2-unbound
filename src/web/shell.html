@@ -389,10 +389,16 @@
         return Promise.reject(new Error('This browser needs Web Locks to protect saved player profiles.'));
       }
       return new Promise((resolve, reject) => {
-        const notice = setTimeout(() => setMsg('Waiting for the other game tab to close…'), 500);
+        let waited = false;
+        const notice = setTimeout(() => {
+          waited = true;
+          setMsg('Waiting for the other game tab to close…');
+          globalThis.cod2StartCard?.send({detail:'The game is running in another tab. It starts here when you quit it there.'});
+        }, 500);
         // All profiles share active.txt. Keep ownership through the final game writes.
         navigator.locks.request('cod2-player-home', async () => {
           clearTimeout(notice);
+          if (waited) globalThis.cod2StartCard?.send({detail:undefined});
           await mountHome();
           resolve();
           Module.homeMounted?.();

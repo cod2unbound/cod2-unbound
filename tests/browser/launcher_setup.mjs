@@ -544,6 +544,28 @@ test('the game page shows the starting card only for a launcher start, and fails
   assert.match(shell, /overlay\.style\.display = 'none';\n\s*globalThis\.cod2StartCard\?\.close\(\);/);
 });
 
+test('the starting card says that it waits for the game in another tab, and only while it does', async () => {
+  const shell = load('shell.html'), code = shell.slice(shell.indexOf('function acquireHome()'), shell.indexOf('async function mountHome()'));
+  const start = held => {
+    const sent = [], timers = [];
+    let grant;
+    const run = new Function('navigator', 'setTimeout', 'clearTimeout', 'setMsg', 'mountHome', 'Module', 'globalThis', code + 'return acquireHome();');
+    const ready = run({locks: {request: (name, task) => new Promise(() => { grant = task; if (!held) task(); })}}, task => timers.push(task) - 1,
+      timer => { timers[timer] = null; }, () => {}, async () => {}, {}, {cod2StartCard: {send: patch => sent.push(patch)}});
+    return {sent, ready, wait: () => timers[0]?.(), grant: () => grant()};
+  };
+  const free = start(false);
+  await free.ready;
+  free.wait();
+  assert.deepEqual(free.sent, []);
+  const held = start(true);
+  held.wait();
+  assert.match(held.sent[0].detail, /running in another tab/);
+  held.grant();
+  await held.ready;
+  assert.deepEqual(held.sent[1], {detail: undefined});
+});
+
 test('Home and the starting card retry each failed script once without restarting the page', () => {
   const script = load('launcher/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
   const attempts = [];

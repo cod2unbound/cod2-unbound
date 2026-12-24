@@ -97,6 +97,7 @@ export function HostingForm({ hosting, server, onDelete, onFiles }: { hosting: H
     : {
         edition: "This server can’t start in a browser yet.",
         password: "", lost: "It needs its password first.", mod: "The mod is missing.", second: "", elsewhere: "",
+        game: "The game is running in another tab.",
         room: "It has too many custom files.",
         zpam: hosting.zpam(server).at === "getting" ? "Start is ready when zPAM is." : "Competitive rules need zPAM first.",
         none: hostStart.hint,
@@ -143,7 +144,7 @@ export function HostingForm({ hosting, server, onDelete, onFiles }: { hosting: H
         <Banner tone="tip" role="status" icon={<TriangleAlertIcon aria-hidden />} className="items-center">
           <Told
             title={`“${other.name}” is running in this tab.`}
-            text="A tab runs one server at a time. Stop that one first, or open CoD2 Unbound in another tab and start this one there."
+            text="A browser runs one server at a time. Stop that one first."
           />
         </Banner>
       )}
