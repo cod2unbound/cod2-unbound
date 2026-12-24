@@ -350,13 +350,13 @@ test('the original game has room for a few custom archives, and one too many is 
   const where = browser(), {hosting, id} = await saved(where);
   const map = (name, archiveBytes = 5e6) => ({kind: 'map', name, archives: [name], maps: [], gameTypes: [], names: new Map(), bytes: archiveBytes, archiveBytes});
   const mod = (...archives) => ({kind: 'mod', name: 'proofmod', archives, maps: [], gameTypes: [], names: new Map(), title: '', bytes: 8e3, archiveBytes: 8e3});
-  // Three names of this length were joined in a real match, and four were not.
-  const maps = [1, 2, 3, 4].map(number => map(`proof_pack_00${number}.iwd`));
+  // Nine names of this length were joined in a real match, over a change of the map too. With ten nobody could join.
+  const maps = Array.from({length: 10}, (_, index) => map(`proof_pack_${String(index + 1).padStart(3, '0')}.iwd`));
   const server = () => hosting.state.servers[0], why = content => { hosting.state.contents[id] = content; return hosting.blocker(server()); };
   assert.equal(why([]), null);
   assert.equal(why(maps.slice(1)), null);
   assert.equal(why(maps), 'room');
-  assert.deepEqual(archiveRoom(server(), maps), {files: 4, fit: 3});
+  assert.deepEqual(archiveRoom(server(), maps), {files: 10, fit: 9});
   await hosting.start();
   assert.equal(hosting.phase(id).at, 'stopped');
   // This map and this mod together were played in the first real match.
@@ -366,12 +366,12 @@ test('the original game has room for a few custom archives, and one too many is 
   // A mod the server doesn't start with takes no room, and a longer name takes more.
   hosting.update(id, {mod: ''});
   assert.equal(why([...maps.slice(1), mod('a.iwd', 'b.iwd', 'c.iwd')]), null);
-  assert.deepEqual(archiveRoom(server(), [map('mp_' + 'x'.repeat(50) + '.iwd'), maps[0]]), {files: 2, fit: 1});
+  assert.deepEqual(archiveRoom(server(), [...[1, 2, 3].map(number => map('mp_' + 'x'.repeat(49) + number + '.iwd')), ...maps.slice(0, 3)]), {files: 6, fit: 5});
   // zPAM's own two archives come first, but a copy of the host's takes the place of one.
   hosting.update(id, {rules: 'zpam'});
   const zpam = ['zpam336.iwd', 'zpam_maps_v5.iwd'];
   assert.deepEqual(archiveRoom(server(), [], zpam), {files: 0, fit: 0});
-  assert.deepEqual(archiveRoom(server(), maps.slice(0, 2), zpam), {files: 2, fit: 1});
+  assert.deepEqual(archiveRoom(server(), maps.slice(0, 8), zpam), {files: 8, fit: 7});
   assert.deepEqual(archiveRoom(server(), [map('ZPAM_maps_v5.iwd')], zpam), {files: 1, fit: 1});
   hosting.update(id, {rules: 'public'});
   assert.match(downloadAddressDetail(server(), [map('a.iwd', 30e6)], browserRate), /each player waits at least 30 minutes: a game server sends no more than 18 KB a second\./);
