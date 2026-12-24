@@ -82,3 +82,109 @@ COD2_HOST_VISIBLE void local_helper(void);
             self.assertIn('changed dependencies: src/shared.h', result)
             self.assertIn('src/caller.c wasm-cod2x 1', result)
             self.assertNotIn('(4 browser comparisons)', result)
+
+
+class BrowserPartsTest(unittest.TestCase):
+    """A shared file includes its browser half from src/web; the projections drop that line."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        replaced = patch.object(legacy, 'ROOT', self.root)
+        replaced.start()
+        self.addCleanup(replaced.stop)
+        legacy.source_files.cache_clear()
+        self.addCleanup(legacy.source_files.cache_clear)
+        self.git('init', '-q', '-b', 'main')
+        self.write('caller.c', 'int value;\n')
+        self.write('listed.c', 'int listed;\n')
+        self.base = self.commit()
+        self.git('checkout', '-qb', 'browser')
+
+    def git(self, *args):
+        return subprocess.check_output(
+            ['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+             '-c', 'commit.gpgsign=false', *args], cwd=self.root, text=True).strip()
+
+    def write(self, name, text):
+        path = self.root / 'src' / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def commit(self):
+        self.git('add', 'src')
+        self.git('commit', '-qm', 'step')
+        return self.git('rev-parse', 'HEAD')
+
+    def catalog(self, *, reviewed, upstream=None, entries=(), reviews=()):
+        upstream = upstream or '0' * 40
+        path = self.root / legacy.CATALOG
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('```json\n' + json.dumps(dict(
+            upstream=upstream, reviewed=reviewed, wasm_source_reviews=list(reviews),
+            entries=[dict(id=label, source=source) for label, source in entries])) + '\n```\n')
+        return upstream
+
+    def check(self, upstream, *args):
+        output = io.StringIO()
+        with patch.object(legacy, 'UPSTREAM', upstream), \
+                patch.dict(legacy.read_catalog.__globals__, UPSTREAM=upstream), \
+                patch.object(sys, 'argv', [str(CHECKER), *args]), redirect_stdout(output):
+            failed = legacy.main()
+        return failed, output.getvalue()
+
+    def add_parts(self):
+        """caller.c gains one browser file, which includes a second one."""
+        self.write('caller.c', '#if COD2_HOSTED\n#include "caller/01.inc"\n#endif\nint value;\n')
+        self.write('web/seams/caller/01.inc', '#include "web/helper.h"\nint first;\n')
+        self.write('web/helper.h', 'int second;\n')
+        return self.commit()
+
+    def test_part_of_a_review(self):
+        ref = self.add_parts()
+        upstream = self.catalog(reviewed=self.base, reviews=[dict(
+            label='fixture', base=self.base, reviewed=ref, dependencies=[], sources=['src/caller.c'])])
+        self.assertEqual(self.check(upstream, '--base', 'main')[0], False)
+        for part in ('web/seams/caller/01.inc', 'web/helper.h'):
+            with self.subTest(part=part):
+                kept = (self.root / 'src' / part).read_text()
+                self.write(part, kept + 'int added;\n')
+                failed, output = self.check(upstream, '--base', 'main')
+                self.assertTrue(failed)
+                self.assertIn(f'changed browser files: src/{part}', output)
+                self.write(part, kept)
+
+    def test_part_without_a_review(self):
+        self.add_parts()
+        upstream = self.catalog(reviewed=self.base)
+        failed, output = self.check(upstream, '--base', 'main')
+        self.assertTrue(failed)
+        self.assertIn('src/caller.c unreviewed browser file src/web/seams/caller/01.inc', output)
+
+    def test_part_of_a_listed_file(self):
+        ref = self.add_parts()
+        upstream = self.catalog(reviewed=ref, entries=[('fixture', 'src/caller.c')])
+        self.assertEqual(self.check(upstream, '--base', 'main')[0], False)
+        self.write('web/helper.h', 'int changed;\n')
+        failed, output = self.check(upstream, '--base', 'main')
+        self.assertTrue(failed)
+        self.assertIn('src/caller.c changed browser file src/web/helper.h', output)
+
+    def test_listed_file_the_original_lacks(self):
+        self.write('listed.c', 'int corrected;\n')
+        self.write('own.c', 'int own;\n')
+        ref = self.commit()
+        self.catalog(upstream=self.base, reviewed=ref,
+                     entries=[('fixture', 'src/listed.c'), ('added', 'src/own.c')])
+        failed, output = self.check(self.base, '--base', self.base)
+        self.assertFalse(failed, output)
+        self.assertIn('skipped added: src/own.c is not in the original source', output)
+        for name in ('own.c', 'listed.c'):
+            with self.subTest(missing=name):
+                kept = (self.root / 'src' / name).read_text()
+                (self.root / 'src' / name).unlink()
+                failed, output = self.check(self.base, '--base', self.base)
+                self.assertTrue(failed)
+                self.assertIn(f'src/{name} source removed', output)
+                self.write(name, kept)
