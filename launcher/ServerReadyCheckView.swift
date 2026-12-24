@@ -88,7 +88,7 @@ struct ReadyCheckCard: View {
                     detailsButton
                 }
                 if p.kind == .serverSets {
-                    Text("This server sets some of your settings while you play here. Your loadout doesn’t change.")
+                    Text("This server sets some of your settings when you join. Some of them can stay that way after you leave.")
                         .font(StudioTypography.help).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 if showDetails { detailsList(p) }

@@ -106,7 +106,7 @@ export class ReadyWords {
       else if (status === "warning") lines.push(`${its} is ${this.#shown(setting, value)}. The rules here advise against it.`)
     }
     if (lines.length === 0)
-      return { kind: "ready", note: serverSets ? "This server sets some of your settings while you play here. Your loadout doesn’t change." : null }
+      return { kind: "ready", note: serverSets ? "This server sets some of your settings when you join. Some of them can stay that way after you leave." : null }
     return {
       kind: "needs", lines, canFix: report.fixes.size > 0, fixes: this.values(report.fixes),
       title: `Your ${loadout} loadout needs ${lines.length === 1 ? "one change" : `${lines.length} changes`} here`,
