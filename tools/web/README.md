@@ -392,6 +392,14 @@ The [HTTPS proxy](relay-proxy.md) must also pass `/match` and `/authorize`
 to the relay. The game page offers to let others join only when
 `/match` answers.
 
+When the key server is silent, a match of the original game keeps new players
+out for 20 minutes after its last word, and each of them for seven seconds, as
+on the Mac. They read "Awaiting challenge" meanwhile. A CoD2x match lets them in
+after five seconds, on the Mac too. `/host`, for the home network, passes no key
+question on, so it keeps nobody longer than five seconds, and players with a home
+address do not wait at all. `python3 -B tests/browser/key_wait.py` checks these
+times against the Mac's.
+
 `--announce` names the masters that hear about a match when its host chose to
 list it. Without it no match is ever reported. The browser build has
 CoD2x's join checks, but no CoD2x match between browsers has been played

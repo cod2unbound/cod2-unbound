@@ -57,6 +57,12 @@ static int Web_SendDatagram(const void *data, int length, int authorize)
     }, data, length, authorize);
 }
 
+/* Whether this match's relay passes key questions on. Only the site's own matches do. */
+int Web_KeyServerInReach(void)
+{
+    return MAIN_THREAD_EM_ASM_INT({ return Module['gameTransport']?.room ? 1 : 0; });
+}
+
 static int Web_SendPeerDatagram(const void *data, int length, const byte *ip, const unsigned short *port)
 {
 #ifdef __EMSCRIPTEN_PTHREADS__
