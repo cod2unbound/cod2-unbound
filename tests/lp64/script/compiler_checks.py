@@ -50,7 +50,7 @@ def function(source, name):
     raise ValueError('unterminated production function: ' + name)
 
 
-values = subprocess.run(['unifdef', '-DCOD2_X64',
+values = subprocess.run(['unifdef', '-DCOD2_X64', '-DCOD2_RECONCILED=1',
                          str(ROOT / 'src/PC/script/scr_variable.c')],
                         capture_output=True, text=True)
 if values.returncode not in (0, 1):

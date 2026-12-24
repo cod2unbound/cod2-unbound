@@ -881,6 +881,31 @@ emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
 node build/web/texture-check/memory.js
 ```
 
+Models, animations and scripts come with the maps and mods of other people's
+servers. Two tests compile the engine's own loaders and script engine with
+`emcc` and run them in Node.js without game files. The first loads model and
+animation files, whole and damaged, under AddressSanitizer. The second
+repeats failing script calls and checks that the interpreter finishes each
+instruction, keeps its stack and leaks no variable.
+
+```sh
+python3 tests/browser/model_files.py
+python3 tests/browser/script_errors.py
+```
+
+`tests/browser/script_log.gsc` goes through every operator, call, wait, event,
+switch and error of the script language. The desktop's script engine and the
+browser's, built like the game, have to print the same log line for line. The
+third command writes it down again after a wanted change. The last one times a
+frame of 64 players' scripts.
+
+```sh
+python3 tests/browser/script_log.py --desktop
+python3 tests/browser/script_log.py
+python3 tests/browser/script_log.py --write
+python3 tests/browser/script_log.py --load
+```
+
 `tests/browser/call_types.py` looks for functions that two files declare
 differently, such as a `char` where the caller expects an `int`. The linker
 says nothing about those, but in the optimised build the call becomes a trap

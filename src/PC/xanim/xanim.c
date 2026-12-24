@@ -636,13 +636,13 @@ static unsigned int __attribute_regparm__(2) XAnimGetDescendantWithGreatestWeigh
     for (i = 0; i < numAnims; ++i) {
         unsigned int childIndex = anim->u.s.children + i;
         unsigned int infoIndex = tree_s->infoArray[childIndex];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float testWeight = g_xAnimInfo[infoIndex].s.goalWeight;
 #else
         float testWeight = g_xAnimInfo[infoIndex].s.weight;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(bestWeight >= testWeight)) {
 #else
         if (bestWeight < testWeight) {
@@ -827,7 +827,7 @@ void XAnimGetAbsDelta(const XAnim *anims, unsigned int animIndex, vec_t *rot, ve
     XAnim_CalcDeltaForTime(anim->u.parts, rotDelta, posDelta, time);
 
     const float rotScale = 3.0518509447574615e-05f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     const float rot0 = rotDelta[0] * rotScale + 0.0f;
     const float rot1 = rotDelta[1] * rotScale + 0.0f;
 #else
@@ -843,7 +843,7 @@ void XAnimGetAbsDelta(const XAnim *anims, unsigned int animIndex, vec_t *rot, ve
         rot[1] = rot1;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     trans[0] = posDelta[0] + 0.0f;
     trans[1] = posDelta[1] + 0.0f;
     trans[2] = posDelta[2] + 0.0f;
@@ -934,7 +934,7 @@ __attribute_regparm__(3) __attribute_sseregparm__
     dy = vec2[1] - vec1[1];
     dz = vec2[2] - vec1[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     quat = quatIndex ? q2 : q1;
 #else
     quat = (float *)q1 + quatIndex * 2;
@@ -1296,7 +1296,7 @@ static inline __attribute__((always_inline)) void XAnimRestart(XAnimTree *tree, 
         while (scanIndex) {
             anim = &anims->entries[scanIndex];
             if (anim->numAnims && (anim->u.s.flags & 4)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 const XAnimState *state = &g_xAnimInfo[tree_s->infoArray[scanIndex]].s;
                 if (state->time == 0.0f && state->timeCount == 0) {
                     return;
@@ -1469,18 +1469,18 @@ static int __attribute_regparm__(3) __attribute_sseregparm__
     }
 
     if (goalWeight != 0.0f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(goalWeight >= state->weight)) {
 #else
         if (goalWeight < state->weight) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             state->goalTime = (goalTime * (state->weight - goalWeight)) / state->weight;
 #else
             state->goalTime = goalTime * ((state->weight - goalWeight) / state->weight);
 #endif
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             state->goalTime = (goalTime * (goalWeight - state->weight)) / goalWeight;
 #else
             state->goalTime = goalTime * ((goalWeight - state->weight) / goalWeight);
@@ -1511,7 +1511,7 @@ static int __attribute_regparm__(3) __attribute_sseregparm__
                 unsigned int childInfoIndex = tree_s->infoArray[childIndex];
                 float childGoalWeight = g_xAnimInfo[childInfoIndex].s.goalWeight;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (!(bestWeight >= childGoalWeight)) {
 #else
                 if (bestWeight < childGoalWeight) {
@@ -1557,7 +1557,7 @@ void XAnimSetCompleteGoalWeight(XAnimTree *tree, unsigned int animIndex, float g
         parentAnimIndex = tree_s->anims->entries[parentAnimIndex].parent;
         infoIndex = tree_s->infoArray[parentAnimIndex];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!infoIndex || g_xAnimInfo[infoIndex].s.goalWeight == 0.0f) {
 #else
         if (!infoIndex || g_xAnimInfo[infoIndex].s.weight == 0.0f) {
@@ -1872,7 +1872,7 @@ static void XAnimCalcAccumulateFullQuatLocal(DObjAnimMat *mat, const XAnimPartQu
         float lerpFrac;
         const XQuat *frames = (const XQuat *)quat->u.frames.u.frames;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if ((unsigned)quat->size > 4096u ||
 #if COD2_HOSTED
                 !frames ||
@@ -1916,7 +1916,7 @@ static void XAnimCalcAccumulateSimpleQuatLocal(DObjAnimMat *mat, const XAnimPart
         float lerpFrac;
         const XQuat2 *frames = (const XQuat2 *)quat->u.frames.u.frames2;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if ((unsigned)quat->size > 4096u ||
 #if COD2_HOSTED
                 !frames ||
@@ -1956,7 +1956,7 @@ static void XAnimCalcAccumulateTransLocal(DObjAnimMat *mat, const XAnimPartTrans
             float lerpFrac;
             const vec3_t *frames = (const vec3_t *)trans->u.frames.frames;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             /* x64 TODO(root not found): some XAnimPartTrans present corrupt data here --
                a garbage size (>4096; no real anim has that many keyframes) and/or a bad
                frames pointer (truncated OR mid-range non-canonical). The .xanim loader is
@@ -2567,7 +2567,7 @@ static void __attribute_regparm__(3) __attribute_sseregparm__
 
         notifyInfo = &parts->notify[info->notifyIndex];
         notifyIndex = info->notifyIndex;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(oldTime > notifyInfo->time)) {
 #else
         if (oldTime <= notifyInfo->time) {
@@ -2578,7 +2578,7 @@ static void __attribute_regparm__(3) __attribute_sseregparm__
                 ++notifyIndex;
                 ++notifyInfo;
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             notifyIndex = 0;
             notifyInfo = parts->notify;
             while (notifyIndex < parts->notifyCount && time > notifyInfo->time) {
@@ -2593,7 +2593,7 @@ static void __attribute_regparm__(3) __attribute_sseregparm__
     }
 
     if (time == 1.0f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(oldTime > notifyInfo->time)) {
 #else
         if (oldTime <= notifyInfo->time) {
@@ -2612,7 +2612,7 @@ static void __attribute_regparm__(3) __attribute_sseregparm__
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x3edeb dispatches the accepted first note even for unordered time. */
     if (notifyIndex < parts->notifyCount) {
         do {
@@ -2654,7 +2654,7 @@ static float XAnimSiblingGoalBlendTime(const XAnimTree_s *tree, unsigned int ani
     for (i = 0; i < numAnims; ++i) {
         unsigned int childIndex = firstChild + i;
         unsigned int infoIndex = tree->infoArray[childIndex];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float weight = infoIndex ? g_xAnimInfo[infoIndex].s.weight : 0.0f;
 #else
         float weight = infoIndex ? g_xAnimInfo[infoIndex].s.goalWeight : 0.0f;
@@ -2687,7 +2687,7 @@ static void XAnimClearGoalWeightForBlend(XAnimInfo *info, float blendTime)
 
     state->goalWeight = 0.0f;
     if (blendTime == 0.0f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         state->weight = 0.0f;
 #else
         state->rate = 0.0f;
@@ -2761,7 +2761,7 @@ int XAnimSetCompleteGoalWeightKnobAll(XAnimTree *tree, unsigned int animIndex, u
         if (parentIndex == rootIndex) {
             return error;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (parentIndex) {
             blendTime = XAnimSiblingGoalBlendTime(tree_s, parentIndex, 1.0f, goalTime);
             XAnimClearSiblingGoalWeights(tree, parentIndex, blendTime);
@@ -2878,7 +2878,7 @@ static void __attribute_regparm__(3)
             Com_Printf((const char *)"%s%s: (weight) %.2f -> %.2f, (time) %.2f -> %.2f, (realtimedelta) %.2f, '%s'\n",
                        color,
                        debugName,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                        state->weight,
                        state->goalWeight,
 #else
@@ -2893,7 +2893,7 @@ static void __attribute_regparm__(3)
             Com_Printf((const char *)"%s%s: (weight) %.2f -> %.2f, (time) %.2f -> %.2f, (realtimedelta) %.2f\n",
                        color,
                        debugName,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                        state->weight,
                        state->goalWeight,
 #else
@@ -2912,7 +2912,7 @@ static void __attribute_regparm__(3)
             Com_Printf((const char *)"%s%s: (weight) %.2f -> %.2f, (time) %.2f -> %.2f, '%s'\n",
                        color,
                        debugName,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                        state->weight,
                        state->goalWeight,
 #else
@@ -2926,7 +2926,7 @@ static void __attribute_regparm__(3)
             Com_Printf((const char *)"%s%s: (weight) %.2f -> %.2f, '%s'\n",
                        color,
                        debugName,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                        state->weight,
                        state->goalWeight,
 #else
@@ -2939,7 +2939,7 @@ static void __attribute_regparm__(3)
         Com_Printf((const char *)"%s%s: (weight) %.2f -> %.2f, (time) %.2f -> %.2f\n",
                    color,
                    debugName,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                    state->weight,
                    state->goalWeight,
 #else
@@ -2952,7 +2952,7 @@ static void __attribute_regparm__(3)
         Com_Printf((const char *)"%s%s: (weight) %.2f -> %.2f\n",
                    color,
                    debugName,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                    state->weight,
                    state->goalWeight);
 #else
@@ -3106,7 +3106,7 @@ static void XAnimInsertClientNotify(unsigned int notetrackName, unsigned int not
 {
     int insertIndex = g_notifyListSize - 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac's jb also moves an entry when either fraction is unordered. */
     while (insertIndex >= 0 && !(timeFrac >= g_notifyList[insertIndex].timeFrac)) {
 #else
@@ -3137,7 +3137,7 @@ static float XAnimClientNotifyFrac(const XAnimState *state, float notetrackTime,
             return (notetrackTime - oldTime + 1.0f) / dtime;
         }
         if (notetrackTime >= oldTime) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             return (notetrackTime - oldTime + 0.0f) / dtime;
 #else
             return (notetrackTime - oldTime) / dtime;
@@ -3147,7 +3147,7 @@ static float XAnimClientNotifyFrac(const XAnimState *state, float notetrackTime,
     }
 
     if ((time > notetrackTime || time == 1.0f) && notetrackTime >= oldTime) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         return (notetrackTime - oldTime + 0.0f) / dtime;
 #else
         return (notetrackTime - oldTime) / dtime;
@@ -3190,7 +3190,7 @@ static void __attribute_regparm__(2) __attribute_sseregparm__
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         const XAnimNotifyInfo *next = XAnimGetNextNotifyInfo(parts, state->oldTime);
         int first;
@@ -3346,7 +3346,7 @@ static __attribute_regparm__(3) __attribute_sseregparm__
     if (!numAnims) {
         XAnimParts *parts = anim->u.parts;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         totalDtime = state->rate * parts->frequency * dtime;
 #else
         totalDtime = dtime * state->rate * parts->frequency;
@@ -3356,7 +3356,7 @@ static __attribute_regparm__(3) __attribute_sseregparm__
         }
 
         newTime = state->oldTime + totalDtime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         timeCount = state->timeCount;
 #else
         timeCount = state->oldTimeCount;
@@ -3372,7 +3372,7 @@ static __attribute_regparm__(3) __attribute_sseregparm__
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         timeCount = (short)timeCount;
         if (state->time - newTime > (float)(timeCount - state->timeCount)) {
 #else
@@ -3461,7 +3461,7 @@ static __attribute_regparm__(3) __attribute_sseregparm__
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     timeCount = (short)timeCount;
     oldTimeCount = state->timeCount;
 #else
@@ -3518,7 +3518,7 @@ static __attribute_regparm__(3) __attribute_sseregparm__
         }
 
         if (childNotify) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             XAnimProcessServerNotify(tree, childInfo, childAnim, state->time);
 #else
             XAnimProcessServerNotify(tree, childInfo, childAnim, childState->time);
@@ -3600,7 +3600,7 @@ static inline __attribute__((always_inline)) const XAnimNotifyInfo *XAnimGetNext
         const XAnimNotifyInfo *notifyInfo = &parts->notify[notifyInfoIndex];
         float notifyTime = notifyInfo->time;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(time > notifyTime) && bestTime > notifyTime) {
 #else
         if (time <= notifyTime && bestTime > notifyTime) {
@@ -3689,7 +3689,7 @@ static float __attribute_regparm__(3) __attribute_sseregparm__
 
         childAnim = &tree_s->anims->entries[childIndex];
         testFrac = XAnimGetServerNotifyFracSyncTotal(tree, childInfo, childAnim, syncState, nextSyncState, dtime);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (testFrac < minFrac) {
 #else
         if (!(minFrac <= testFrac)) {
@@ -3733,7 +3733,7 @@ static float XAnimUpdateServerNotifyFrac(const XAnimTree *tree, XAnimInfo *info,
         }
 
         childInfo = &g_xAnimInfo[infoIndex];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (childInfo->s.weight == 0.0f || childInfo->s.goalWeight == 0.0f) {
 #else
         if (childInfo->s.weight == 0.0f && childInfo->s.goalWeight == 0.0f) {
@@ -3743,7 +3743,7 @@ static float XAnimUpdateServerNotifyFrac(const XAnimTree *tree, XAnimInfo *info,
 
         childAnim = &tree_s->anims->entries[childIndex];
         childFrac = XAnimGetServerNotifyFracSyncTotal(tree, childInfo, childAnim, state, &nextState, totalDtime);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (childFrac < frac) {
 #else
         if (!(frac <= childFrac)) {
@@ -3801,7 +3801,7 @@ static float XAnimFindServerNoteTrackInternal(const XAnimTree *tree, unsigned in
             nextTime = 1.0f;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (state->time - nextTime > (float)((int)(short)nextTimeCount - (int)state->timeCount)) {
 #else
         if (state->time - nextTime > (float)((int)nextTimeCount - (int)state->timeCount)) {
@@ -3836,7 +3836,7 @@ static float XAnimFindServerNoteTrackInternal(const XAnimTree *tree, unsigned in
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (state->time - nextTime > (float)((int)(short)nextTimeCount - (int)state->timeCount)) {
 #else
         if (state->time - nextTime > (float)((int)nextTimeCount - (int)state->timeCount)) {
@@ -3859,7 +3859,7 @@ static float XAnimFindServerNoteTrackInternal(const XAnimTree *tree, unsigned in
         for (i = 0; i < numAnims; ++i) {
             unsigned int childIndex = anim->u.s.children + i;
             float childFrac = XAnimFindServerNoteTrackInternal(tree, childIndex, totalDtime);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (childFrac < frac) {
 #else
             if (!(childFrac >= frac)) {
