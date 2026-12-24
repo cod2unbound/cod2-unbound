@@ -877,6 +877,8 @@ Players in other browsers reach such a match from the relay's one address. The r
 
 The original game's question to the key server about such a player names the hash of their key, as the 1.3 protocol allows and CoD2x does (`SV_GetChallenge`). The relay then gives each of them a number of their own to be banned by. For everybody else the question is the Mac's.
 
+In a CoD2x match hosted in a browser a mod's `getHWID()` gives the ID a player joined with (`SV_Cod2xClientHwid`), which the relay checked. On the Mac and Windows it gives the player's current setting, as CoD2x does; a changed page could send another player's in the middle of the match.
+
 ## Browser recording player
 
 A page plays recordings with the desktop's player: the bar with marks for rounds and kills, jumps, speed, pause, single pictures, the three cameras, the scoreboard, the keys, starting at a time and the box at the end. The files are the desktop's own. `src/web/recording_player.c` gives them the browser's keys, mouse and first click. These parts differ on purpose:
