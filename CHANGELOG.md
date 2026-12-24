@@ -26,25 +26,26 @@ fixes for Mac and Windows.
 - Team mates' flags, objective letters, glow and blur show at every screen size.
   With Direct3D 9 they were missing at some, for example on a 16-inch MacBook
   Pro. A light line at the bottom of the picture is gone there too.
-- Watching a recording from a round or a kill no longer closes the game when a
-  new weapon came in during the match.
-- When an update is offered, What's New lists what it brings. Before, the button
-  was missing.
 - Kick on a server you host works for every player. The list of players also
   says when they can join again: after 5 minutes, or at once in Original 1.3 on
   your own network.
 - Check-up judges your loadout again after you have played, and so does the
   check before you join a server. Before, one of the game's own keys made both
   give up.
-- After the first game with a loadout, History no longer lists settings and keys
-  the game only wrote down unchanged.
-- A menu file with mistakes, from a mod or a server, no longer crashes the game.
-- A damaged map or mod archive no longer freezes or closes the game.
-- The game checks the size of its tables when a mod brings unusually many
-  entries.
+- A damaged map or mod archive, or a menu file with mistakes, no longer freezes
+  or closes the game.
+- Watching a recording from a round or a kill no longer closes the game when a
+  new weapon came in during the match.
+
+#### Also fixed
+
 - When the game can't start or join, for example because no CD key is stored, a
   message says why. Before, the Windows game closed without a word, and the Mac
   game showed only an error code.
+- When an update is offered, What's New lists what it brings. Before, the button
+  was missing.
+- After the first game with a loadout, History no longer lists settings and keys
+  the game only wrote down unchanged.
 
 **On Mac**
 
@@ -79,6 +80,8 @@ fixes for Mac and Windows.
 
 ### Technical
 
+- The game checks the size of its tables when a mod brings unusually many
+  entries.
 - Mac and Windows packages are built from the same release commit.
 
 ## [0.5.2] - 2026-12-23

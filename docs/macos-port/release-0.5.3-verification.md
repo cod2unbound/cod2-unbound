@@ -57,7 +57,9 @@ made on a private server that adds a weapon in its second round, and opened at
 moments after it, on the Mac with Metal and with OpenGL. Before the change the
 game closed in 12 of 16 openings; after it in none of 16, also when jumping back
 and forward from there. The same match without the added weapon went on in all of
-six openings. It was not run on Windows, which uses the same code.
+six openings. On Windows a recording of this kind closed both editions too, before
+the change. The code is the same there; the changed game had not been run on
+Windows when this was written.
 
 **When an update is offered, What's New lists what it brings.** Tests in both
 launchers read the notes of 0.4.9 to 0.5.2. In the virtual machine 0.5.3 was
