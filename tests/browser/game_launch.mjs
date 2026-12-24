@@ -1209,8 +1209,14 @@ function giveUp(from, start, taken, change) {
 test('a start that is given up goes back to where it began, before and after the game has taken it', () => {
   const join = edition => launcher => launcher.launch('192.0.2.2:28960', {}, edition);
   const hosted = '0a1b2c3d-0000-4000-8000-0123456789ab';
+  const versions = [
+    '',
+    // export-begin: app
+    'cod2x',
+    // export-end
+  ];
   for (const taken of [false, true]) {
-    for (const edition of ['', 'cod2x']) {
+    for (const edition of versions) {
       for (const list of ['#servers', '#favorites', '#recent']) assert.equal(giveUp(list, join(edition), taken), home + list);
       // An invitation or a sheet must not open again, also not from a changed request.
       for (const other of ['', '#home', '#join=192.0.2.2', '#setup', '#key']) {
