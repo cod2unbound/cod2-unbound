@@ -216,6 +216,9 @@ test('a recording that has no room is not added, and leaves nothing behind', asy
   assert.equal(library.state.room, 3);
   await library.add([new File(['four'], 'b.dm_1')]);
   assert.deepEqual(notes(library), ['bad: b.dm_1 wasn’t added. It needs 4 B, and this browser has 3 B left for this site.']);
+  space.usage = 1000;
+  await library.add([new File(['four'], 'b.dm_1')]);
+  assert.deepEqual(notes(library), ['bad: b.dm_1 wasn’t added. It needs 4 B, and this browser has no room left for this site.']);
   // The browser counted wrong, or something else took the room.
   space.usage = 0;
   fillDisk(true);
