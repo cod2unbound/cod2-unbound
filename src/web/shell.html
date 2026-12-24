@@ -1054,6 +1054,7 @@
       const savedServer = globalThis.cod2HostedServer;
       gameHost = new CoD2GameHost({
         transport, command:gameCommand, kickPlayer:(id, session) => Module._cod2_web_kick?.(id, session),
+        matchAddress:(...ip) => Module._cod2_web_match_address?.(...ip),
         // export-begin: codx
         edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
         // export-end
