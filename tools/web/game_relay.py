@@ -926,6 +926,12 @@ class BrowserMatch(asyncio.DatagramProtocol):
         if peer and peer.player:
             if not peer.budget.accepts(data, now):
                 return False
+            # A joined player asks no more than a stranger. The game can't
+            # hold them to that: players of the site's own list all reach it
+            # from this machine's address.
+            if data.startswith(OOB) and not data.startswith(VOICE) and \
+                    not self.visitors.get(address, now).asking.take(1, now):
+                return False
             peer.seen = now
         else:
             visitor = self.visitors.get(address, now)
