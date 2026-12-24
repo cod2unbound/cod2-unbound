@@ -465,7 +465,8 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                     let space;
                     try { space = await navigator.storage.estimate(); } catch {}
                     if (signal.aborted) return;
-                    if (space && budget - received > space.quota - space.usage) {
+                    // 2 GiB is what Brave tells every site, whatever it allows (cod2_fs.js).
+                    if (space && space.quota !== 2147483648 && budget - received > space.quota - space.usage) {
                         const shortage = Math.ceil(budget - received - (space.quota - space.usage));
                         // Estimates may lag across ranges. Never evict a second
                         // batch of partials for the same transfer.

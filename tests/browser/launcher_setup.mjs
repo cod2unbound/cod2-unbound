@@ -673,6 +673,8 @@ test('the room for the game is never called enough, only too little where the br
   assert.match(small.d, /allows this site only about 2\.00 GB\.$/);
   assert.match(roomNeeded(2e9), /but this browser allows this site only about 2\.00 GB\./);
   assert.equal((await measured(async () => ({}))).state, 'Not measured');
+  // Brave tells every site 2 GiB and lets it keep far more.
+  assert.equal((await measured(async () => ({quota: 2 ** 31, usage: 0}))).state, 'Not measured');
   assert.equal((await measured(async () => { throw Error('private'); })).state, 'Not measured');
   const none = page({});
   const rows = browserCheck(none);

@@ -297,6 +297,17 @@ test('folder import checks distinct missing bytes before writing when space is l
   assert.equal(storage.writes,3);
 });
 
+test('the 2 GiB that Brave tells every site stop no install', async () => {
+  const storage = objectStore();
+  // Told the same with nothing kept and with more kept than the figure.
+  for (const usage of [0, 2 ** 31 - 1, 2 ** 32]) {
+    storage.estimate = async () => ({quota:2 ** 31,usage});
+    const api = fixture(null,storage);
+    await api.cacheFolderFiles([{path:'main/part0.iwd',file:new Blob(['AB' + usage])}]);
+  }
+  assert.equal(storage.writes,3);
+});
+
 test('a quota failure under the install lock rolls back only new objects', async () => {
   const storage = objectStore(2);
   storage.estimate = async () => ({quota:1000,usage:0});
@@ -483,6 +494,7 @@ test('a refused file is a full disk only when a small file cannot be kept either
     ['room', {kept: 0}],
     ['room', {estimate: {quota: 100, usage: 99}}],
     ['fine', {estimate: {}}],
+    ['fine', {estimate: {quota: 2 ** 31, usage: 2 ** 32}}],
     ['fine', {estimate: null}],
     ['refused', {open: () => refusal('UnknownError')}],
     ['refused', {root: () => refusal('NotAllowedError')}],

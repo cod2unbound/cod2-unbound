@@ -115,6 +115,9 @@ test('one warning at a time: missing files before a full browser', async () => {
   const low = await attention(env(whole, 40e6));
   assert.deepEqual([low.kind, low.title], ['storage', 'Storage is nearly full']);
   assert.match(low.spoken, /about 40 MB left/);
+  const brave = env(whole, 0);
+  brave.navigator.storage.estimate = async () => ({usage: 4e9, quota: 2 ** 31});
+  assert.equal(await attention(brave), null, 'the figure that Brave tells every site is no limit');
   assert.equal(await attention(env({}, 38e9, null)), null, 'nothing was copied here, so nothing is missing');
 });
 

@@ -1,4 +1,5 @@
 import { pageEnv } from "./env.ts"
+import { siteEstimate } from "./storage-estimate.ts"
 
 // What needs a look before the next game: files that the browser cleared, and too little room.
 
@@ -30,7 +31,7 @@ interface FilesEnvironment {
 /** What the browser says this site uses and may still use, or null when it doesn't say. */
 export async function room(env: Pick<AttentionEnvironment, "navigator"> = pageEnv): Promise<Room | null> {
   try {
-    const { usage, quota } = await env.navigator.storage.estimate()
+    const { usage, quota } = await siteEstimate(env.navigator.storage)
     return usage === undefined || quota === undefined ? null : { used: usage, left: Math.max(0, quota - usage) }
   } catch {
     return null

@@ -253,9 +253,17 @@
     return { storagePath, skip: false };
   }
 
+  // Brave tells every site the same 2 GiB, so that no player can be known by the figure. It allows far more,
+  // and what is used is told truly. Such an answer names no limit.
+  const SAME_FOR_ALL = 2 ** 31;
+  async function estimate() {
+    const space = await navigator.storage.estimate();
+    return space?.quota === SAME_FOR_ALL ? {usage: space.usage} : space;
+  }
+
   async function availableSpace() {
     try {
-      const space = await navigator.storage.estimate();
+      const space = await estimate();
       if (Number.isFinite(space?.quota) && Number.isFinite(space.usage))
         return Math.max(0, space.quota - space.usage);
     } catch { /* Storage estimates are optional, including in private windows. */ }
@@ -278,7 +286,7 @@
   async function tryStorage() {
     const size = 65536, name = '.room-check-' + crypto.randomUUID();
     try {
-      const {quota, usage} = await navigator.storage.estimate();
+      const {quota, usage} = await estimate();
       if (quota - usage < size) return 'room';
     } catch { /* The file answers it. */ }
     let root;

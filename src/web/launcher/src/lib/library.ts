@@ -14,6 +14,7 @@ import { ConfigProfileError } from "../core/profile.ts"
 import { ReaderUnavailable } from "./recording-reader.ts"
 import type { NoReader } from "./recording-reader.ts"
 import type { WatchedRecording } from "./env.ts"
+import { siteEstimate } from "./storage-estimate.ts"
 import { StorageError } from "./storage-words.ts"
 
 // The recordings, screenshots and match summaries that the game saved in this browser, and the recording that is open.
@@ -368,7 +369,8 @@ export class Library {
   /** What the browser still has for the site, as far as it says. */
   async #room(): Promise<number | null> {
     try {
-      const { quota, usage } = await this.#options.storage?.estimate() ?? {}
+      const { storage } = this.#options
+      const { quota, usage } = storage ? await siteEstimate(storage) : {}
       return quota === undefined || usage === undefined ? null : Math.max(0, quota - usage)
     } catch {
       return null
