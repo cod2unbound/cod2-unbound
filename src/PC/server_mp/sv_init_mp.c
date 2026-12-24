@@ -1048,12 +1048,12 @@ void SV_SpawnServer(const char *server)
     srand(Sys_MillisecondsRaw());
 #endif
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int r1 = Com_CrtRand();
 #else
         int r1 = rand();
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int r2 = Com_CrtRand();
 #else
         int r2 = rand();

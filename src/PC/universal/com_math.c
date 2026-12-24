@@ -309,7 +309,7 @@ void MatrixSet44(float (*out)[4], const vec_t *origin, vec3_t *axis, vec_t scale
 #if COD2_RECONCILED
 void MatrixMultiply43(const float (*in1)[3], const float (*in2)[3], float (*out)[3])
 {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Windows 1.3 keeps a distinct sum order for each matrix element. */
     out[0][0] = (in1[0][0] * in2[0][0] + in1[0][1] * in2[1][0]) + in1[0][2] * in2[2][0];
     out[1][0] = (in1[1][1] * in2[1][0] + in1[1][0] * in2[0][0]) + in1[1][2] * in2[2][0];

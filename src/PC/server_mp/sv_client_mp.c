@@ -1,6 +1,4 @@
-#if defined(COD2_X64)
 #include "com_random.h"
-#endif
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "imports.h"
@@ -1498,7 +1496,7 @@ void SV_GetChallenge(netadr_t from)
     }
 
     challenge = &svsLocal->challenges[oldest];
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     {
 #if defined(COD2_CODX) && COD2_CODX
         uint32_t high = (uint32_t)Cod2x_CrtRand();

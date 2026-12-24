@@ -186,7 +186,7 @@ void Weapon_Melee(gentity_s (*ent)[16], weaponParms *wp, float range, float widt
 
 #if COD2_RECONCILED
     G_Damage(traceEnt, (gentity_t *)ent, (gentity_t *)ent, wp->forward, endpos,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
              damage + (Com_CrtRand() % 5), 0, 7, (hitLocation_t)tr.partGroup, 0);
 #else
              damage + (rand() % 5), 0, 7, (hitLocation_t)tr.partGroup, 0);

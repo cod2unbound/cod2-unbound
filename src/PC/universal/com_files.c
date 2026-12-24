@@ -1,6 +1,4 @@
-#if defined(COD2_X64)
 #include "com_random.h"
-#endif
 #include "common_types.h"
 #include "PC/shared_calls.h"
 #if COD2_HOSTED
@@ -2342,7 +2340,7 @@ static __attribute_regparm__(3) int FS_FOpenFileRead_Internal(const char *filena
             }
 
             if (!search->bLocalized && !FS_PureIgnoresExtension(extension)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 fs_fakeChkSum = Com_CrtRand() + 1;
 #else
                 fs_fakeChkSum = rand() + 1;
