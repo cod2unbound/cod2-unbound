@@ -535,6 +535,9 @@ test('download failures remain visible after joining from inside the game', asyn
   assert.equal(notice.hidden,true);
   assert.equal(timers.size,0);
   assert.equal(messages.at(-1),'Not enough room for map-test.iwd. Free some space on this computer, then join again.');
+  report(-9);
+  assert.equal(notice.hidden,true);
+  assert.match(messages.at(-1),/^Could not save map-test.iwd.*or restart the browser/);
   report(-3);
   assert.match(notice.textContent,/install/);
   Module.clientState(3);

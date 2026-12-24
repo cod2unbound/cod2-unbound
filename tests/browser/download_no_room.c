@@ -127,7 +127,9 @@ static void CL_BeginDownload(const char *local, const char *remote) { ++asked_se
 #endif
 #include "no_room_source.h"
 
-static const char words[] = "\x15Not enough room for main/mp_x.iwd. Free some space on this computer, then join again.";
+static const char words[] = "\x15" "Not enough room for main/mp_x.iwd. Free some space on this computer, then join again.";
+static const char no_file[] =
+    "\x15" "Could not save main/mp_x.iwd. Free some space on this computer or restart the browser, then join again.";
 
 static void room(int bytes)
 {
@@ -183,14 +185,16 @@ static int frame(void)
     return 1;
 }
 
-static void ended_for_room(void)
+static void ended(const char *text, int code)
 {
     assert(!frame());
-    assert(!strcmp(box, words) && shown == -2);
+    assert(!strcmp(box, text) && shown == code);
     assert(!strstr(sent, "fail") && !strstr(sent, "reconnect") && !asked_server && !next_files);
     assert(!cls.wwwDlInProgress && !cls.wwwDlDisconnected && !cls.downloadName[0] && !cls.downloadList[0]);
     assert(!files_in("parts") && !files_in("home/main"));
 }
+
+static void ended_for_room(void) { ended(words, -2); }
 
 static void next_join_works(int total)
 {
@@ -238,21 +242,21 @@ int main(void)
 
     /* No new file can be made: at the start, or once the server's page answers. */
     cannot_create = EIO;
-    assert(!join(0) && !strcmp(box, words) && !strcmp(sent, "wwwdl ack;"));
+    assert(!join(0) && !strcmp(box, no_file) && !strcmp(sent, "wwwdl ack;"));
     cannot_create = 0;
     for (int total = 0; total <= 262144; total += 262144) {
         assert(join(0));
         cannot_create = EIO;
         assert(!body(total, 1));
         cannot_create = 0;
-        ended_for_room();
+        ended(no_file, -9);
     }
     /* Nor can the saved part be opened again. */
     assert(join(0) && body(262144, 2) == 1);
     Web_FinishArchive(-7);
     assert(frame() && files_in("parts") == 2);
     cannot_create = EIO;
-    assert(!join(0) && !strcmp(box, words) && !files_in("parts"));
+    assert(!join(0) && !strcmp(box, no_file) && !files_in("parts"));
     cannot_create = 0;
     /* A file that another page holds is no full computer. */
     cannot_create = EACCES;
@@ -271,7 +275,7 @@ int main(void)
     assert(join(0) && body(0, 4) == 1);
     Web_FinishArchive(1);
     cannot_create = EIO;
-    ended_for_room();
+    ended(no_file, -9);
     cannot_create = 0;
     next_join_works(0);
     puts("PASS a copy that does not fit");
@@ -294,7 +298,7 @@ int main(void)
         CL_Cod2xDirectDownload("main/mp_x.iwd", "main/mp_x");
         assert(0);
     }
-    assert(!strcmp(box, words) && !mirror);
+    assert(!strcmp(box, no_file) && !mirror);
     cannot_create = 0;
     next_join_works(0);
     puts("PASS the mod's own file host");

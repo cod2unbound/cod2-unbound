@@ -160,7 +160,7 @@ test('A denied or failed open returns the WasmFS error without allocating a file
   }
 });
 
-test('A write that stores nothing on a full disk is an error, never a zero to be repeated', () => {
+test('A write that stores less than asked on a full disk is an error, never a count to go on from', () => {
   const {scope} = fixture(false);
   let room = 6;
   const stored = [];
@@ -170,14 +170,16 @@ test('A write that stores nothing on a full disk is an error, never a zero to be
     const taken = data.slice(0, room);
     room -= taken.length;
     if (taken.length) stored.push([at, ...taken]);
-    return taken.length;
+    // Firefox counts one byte when it stored none.
+    return taken.length || (at > 500 && data.length ? 1 : 0);
   }}]]);
   scope.HEAPU8.set([1, 2, 3, 4], 16);
   const write = (length, at) => scope.lib._wasmfs_opfs_write_access(3, 16, length, at);
   assert.equal(write(4, 0), 4);
-  assert.equal(write(4, 4), 2, 'what still fitted counts');
+  assert.equal(write(4, 4), -29, 'half of it is not enough');
   assert.equal(write(4, 6), -29);
   assert.equal(write(0, 6), 0, 'nothing asked for is no error');
+  assert.equal(write(4, 600), -29, 'a byte that was only counted');
   assert.equal(write(4, 2000), -29);
   assert.equal(write(4, -1), -28);
   assert.deepEqual(stored, [[0, 1, 2, 3, 4], [4, 1, 2]]);

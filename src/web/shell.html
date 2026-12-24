@@ -1702,8 +1702,9 @@
           fileLine.textContent = '';
           const file = path.split('/').pop().replace(/\.tmp$/, '');
           // The game leaves the server and says the same in its own message box.
-          if (percent === -2) {
-            setMsg('Not enough room for ' + file + '. Free some space on this computer, then join again.', true);
+          if (percent === -2 || percent === -9) {
+            setMsg(percent === -2 ? 'Not enough room for ' + file + '. Free some space on this computer, then join again.' :
+              'Could not save ' + file + '. Free some space on this computer or restart the browser, then join again.', true);
             return;
           }
           const reason = percent === -3 ? 'Could not install the file. Check for an existing file or low storage.' :
