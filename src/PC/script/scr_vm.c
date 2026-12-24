@@ -9632,6 +9632,7 @@ __attribute__((noinline)) unsigned int __attribute_regparm__(3)
         Scr_KillThread(threadId);
         scrVmPub.inparamcount = oldInParamCount + 1;
 #if COD2_RECONCILED
+        /* Mac 1.3 0x8709f releases this many values too, not paramcount. */
         for (unsigned int i = 0; i < oldInParamCount; ++i) {
             RemoveRefToValue(scrVmPub.top->type, scrVmPub.top->u);
             --scrVmPub.top;
