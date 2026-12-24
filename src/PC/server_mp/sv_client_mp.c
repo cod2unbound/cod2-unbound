@@ -327,6 +327,9 @@ static const Cod2x_ClientIdentity *SV_Cod2xClientIdentity(int clientNum)
     return identity;
 }
 
+#if COD2_HOSTED
+#include "sv_client_mp/04.inc"
+#else
 /* The player's current cl_hwid2, as CoD2x reads it. */
 const char *SV_Cod2xClientHwid(int clientNum)
 {
@@ -335,6 +338,7 @@ const char *SV_Cod2xClientHwid(int clientNum)
         return "";
     return Info_ValueForKey(svs.clients[clientNum].userinfo, "cl_hwid2");
 }
+#endif
 
 const char *SV_Cod2xClientDigest(int clientNum)
 {
@@ -433,6 +437,9 @@ static void SV_Cod2xStoreClientIdentity(client_t *client)
         memcpy(identity->digest, challengeIdentity->suppliedDigest, sizeof(identity->digest));
         memcpy(identity->authorization, challengeIdentity->authorization, sizeof(identity->authorization));
     }
+#if COD2_HOSTED
+#include "sv_client_mp/05.inc"
+#endif
 }
 #endif
 

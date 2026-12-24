@@ -141,6 +141,7 @@ char *ClientConnect(int client, int id)
     return NULL;
 }
 void SV_Heartbeat_f(void) {}
+void ClientUserinfoChanged(int client) {}
 
 static void fresh(void)
 {
@@ -214,6 +215,20 @@ static void joining(void)
     assert(joined == 1 && !strcmp(packet, "connectResponse"));
     assert(clients[0].guid == SV_Cod2xHwidGuid(HWID) && clients[0].guid != 123);
     assert(!strcmp(SV_Cod2xClientHwid(0), HWID));
+    /* Settings that come later, with another player's identity or none, change nothing about who this is. */
+    const char *later[] = {"\\name\\guest\\cl_hwid2\\" OTHER, "\\name\\guest"};
+    for (int i = 0; i < 2; ++i) {
+        argc = 2;
+        argv[0] = "userinfo";
+        argv[1] = later[i];
+        SV_UpdateUserinfo_f(&clients[0]);
+        assert(!strcmp(clients[0].userinfo, later[i]) && !strcmp(SV_Cod2xClientHwid(0), HWID));
+        assert(clients[0].guid == SV_Cod2xHwidGuid(HWID));
+    }
+    /* The next one in this place is somebody else. */
+    svs.time += 10000;
+    visit(guest, 118, COD2X_REVISION, OTHER);
+    assert(joined == 2 && !strcmp(SV_Cod2xClientHwid(0), OTHER) && !SV_Cod2xClientHwid(1)[0]);
     /* A newer CoD2x plays by this host's rules. */
     fresh();
     visit(guest, 118, COD2X_REVISION + 1, HWID);
