@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-24",
+      "title": "Uninstall with a choice for your files",
+      "summary": "Keep your loadouts, demos and screenshots, or move them to the Trash. Kick works for every player on a server you host. Fixes for Mac and Windows.",
+      "open": "updates"
+    },
+    {
       "date": "2026-12-23",
       "title": "A player for your recordings",
       "summary": "Open a recording to see its rounds and kills, and watch from any of them, with a bar to pause, go back and move the camera. Host servers with your own maps and mods. Downloads resume.",
@@ -122,8 +128,8 @@
     }
   ],
   "next": {
-    "title": "CoD2 Unbound for Linux",
-    "summary": "Next on the roadmap, then the browser. These are plans, not promises.",
+    "title": "What’s next",
+    "summary": "CoD2 Unbound in your browser comes next, then Linux. These are plans, not promises.",
     "link": "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"
   }
 }

@@ -267,6 +267,11 @@ void Sys_Error(const char *error, ...)
      * terminal-only native system console cannot provide that explanation. */
     const char *title = Win_LocalizeRef("WIN_ERROR");
     MessageBoxA(NULL, text, title, 0x10);
+#elif COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+    /* The console window closes with the game, so without this box a fatal
+     * error left no word. The renderer and the mouse are given back above. */
+    if (!getenv("COD2_CRASH_NOPOPUP"))
+        MessageBoxA(NULL, text, Win_LocalizeRef("WIN_ERROR"), 0x50010); /* error, topmost, foreground */
 #endif
 
     for (;;) {

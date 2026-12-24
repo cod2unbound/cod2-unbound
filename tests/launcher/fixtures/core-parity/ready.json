@@ -1129,6 +1129,107 @@
       ],
       "details" : [
         {
+          "reason" : "Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_maxpackets",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0).",
+          "setting" : "cl_mouseaccel",
+          "status" : "ok"
+        },
+        {
+          "reason" : "333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play.",
+          "setting" : "com_maxfps",
+          "status" : "violation"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "fx_sort",
+          "status" : "ok"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "g_competitive",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off.",
+          "setting" : "m_filter",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "mss_q3fs",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3).",
+          "setting" : "r_picmip",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured.",
+          "setting" : "r_picmip_manual",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "rate",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "sc_enable",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "snaps",
+          "status" : "ok"
+        }
+      ],
+      "facts" : {
+        "fs_game" : "",
+        "g_competitive" : "1",
+        "protocol" : "120",
+        "sv_fps" : "20",
+        "sv_maxrate" : "25000"
+      },
+      "fields" : {
+        "fs_game" : "",
+        "g_competitive" : "1",
+        "protocol" : "120",
+        "sv_fps" : "20",
+        "sv_maxRate" : "25000"
+      },
+      "fixes" : {
+        "com_maxfps" : "250"
+      },
+      "ids" : [
+        "cod2x-competitive"
+      ],
+      "input" : "c2V0YSBjb21fbWF4ZnBzICIzMzMiCnNldGEgcmF0ZSAiMjUwMDAiCnNldGEgc25hcHMgIjQwIgpzZXRhIGNsX21heHBhY2tldHMgIjEyNSIKc2V0YSBzY19lbmFibGUgIjAiCnNldGEgZnhfc29ydCAiMSIKc2V0YSBtc3NfcTNmcyAiMSIKc2V0YSBtX2ZpbHRlciAiMCIKc2V0YSBjbF9tb3VzZUFjY2VsICIwIgpzZXRhIHJfcGljbWlwICIxIgpzZXRhIHJfcGljbWlwX21hbnVhbCAiMSIKYmluZCBQQVVTRSAidG9nZ2xlIGNsX3BhdXNlZCIK",
+      "limitations" : [
+        "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+        "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip."
+      ],
+      "locks" : [
+
+      ],
+      "mode" : "cod2x",
+      "name" : "the game's own Pause key",
+      "requireFresh" : true,
+      "status" : "needsChanges",
+      "summary" : "Review the listed differences before joining."
+    },
+    {
+      "age" : 2,
+      "conflicts" : [
+
+      ],
+      "details" : [
+        {
           "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
           "setting" : "cl_maxpackets",
           "status" : "unknown"
@@ -2202,5 +2303,5 @@
       "summary" : "Review the listed differences before joining."
     }
   ],
-  "swiftRevision" : "797adf13c85b93316a2e093c074179db51e01127"
+  "swiftRevision" : "44d365baf6a600909413e4528318c1936ad4184a"
 }

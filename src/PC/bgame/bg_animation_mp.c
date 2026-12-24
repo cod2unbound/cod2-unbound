@@ -51,7 +51,7 @@ extern char *globalFilename;
 static int numDefines[9];
 static char defineStrings[10000];
 static int defineStringsOffset;
-static animStringItem_t defineStr[9][16];
+static animStringItem_t defineStr[9][16 + 1]; /* the last one stays empty: BG_IndexForString stops there */
 static int defineBits[9][16][2];
 static scriptAnimMoveTypes_t parseMovetype;
 static int parseEvent;
@@ -1839,6 +1839,9 @@ static void __attribute_regparm__(3)
             }
 
             defineIndex = numDefines[defineType];
+            if (defineIndex >= (int)(sizeof(defineBits[0]) / sizeof(defineBits[0][0]))) {
+                BG_AnimParseError("BG_AnimParseAnimScript: too many defines of one type");
+            }
             if (defineStringsOffset + (int)strlen(token) + 1 > 0x270f) {
                 BG_AnimParseError("BG_CopyStringIntoBuffer: out of buffer space");
             }

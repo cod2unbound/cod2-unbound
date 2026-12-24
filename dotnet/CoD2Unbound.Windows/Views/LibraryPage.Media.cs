@@ -426,7 +426,8 @@ public sealed partial class LibraryPage
         try { token = files.Recycle(row.Kind, row.Name, LibraryOwner); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or COMException)
         {
-            ShowNotice("This file couldn’t be moved to the Recycle Bin. Show it in File Explorer and try again.",
+            ShowNotice(error is NoRecycleBinException ? error.Message
+                    : "This file couldn’t be moved to the Recycle Bin. Show it in File Explorer and try again.",
                 InfoBarSeverity.Error, LibraryAction("Show in File Explorer", () => RevealMediaAsync(row)));
             return;
         }

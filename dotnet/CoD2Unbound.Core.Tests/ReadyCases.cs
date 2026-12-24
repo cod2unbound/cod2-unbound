@@ -66,6 +66,37 @@ internal static partial class Program
             }
         });
 
+        Check("what the server sets itself asks nothing of the player", () =>
+        {
+            // The answer of a CoD2x server with zPAM 4.08, and a loadout that differs only where the server decides.
+            var server = WireParser.Status([.. WireParser.Marker,
+                .. "statusResponse\n\\protocol\\120\\shortversion\\1.4.6.8\\fs_game\\zpam408\\mod\\1\\sv_maxRate\\0\n"u8],
+                "127.0.0.1:28960", 8, clock.GetUtcNow());
+            var files = new FixtureProfileFiles();
+            var store = new ConfigProfileStore(files, ConfigDialect.Cod2x);
+            const string own = "seta cl_maxpackets \"30\"\nseta rate \"5000\"\nseta snaps \"20\"\nseta r_drawSun \"1\"\n";
+            const string rest = "seta cl_mouseAccel \"0\"\nseta m_filter \"0\"\nseta r_picmip \"1\"\nseta r_picmip_manual \"1\"\n";
+            store.Create("Main", "Main", new(ImportBytes(own + rest + "seta com_maxfps \"333\"\n").AsSpan(), ConfigDialect.Cod2x));
+            store.Create("Scrim", "Scrim", new(ImportBytes(own + rest + "seta com_maxfps \"250\"\n").AsSpan(), ConfigDialect.Cod2x));
+            store.Select("Main", null);
+            var ready = new ServerReadySession(check, new ServerQueryClient(new BrowserUdp(), clock),
+                new ConfigStudioSession(files, ConfigDialect.Cod2x, () => false, clock));
+            const ConfigCatalogMode mode = ConfigCatalogMode.Cod2x;
+            var report = ready.Evaluate(server.Address, server, mode).Report!;
+            Equal(ConfigReadyStatus.NeedsChanges, report.Status);
+            Equal(false, report.Fits);
+            Sequence(["com_maxfps"], report.Changes.Select(item => item.Setting));
+            Equal("Scrim", ready.CompatibleAlternative(mode)?.Id);
+            ready.UseLoadout("Scrim", mode);
+            report = ready.State.Report!;
+            Equal(ConfigReadyStatus.NeedsChanges, report.Status);
+            Equal(true, report.Fits);
+            Sequence(["cl_maxpackets", "r_drawsun", "rate", "snaps"], report.Details
+                .Where(item => item.Status == ConfigRuleStatus.Violation).Select(item => item.Setting).Order(StringComparer.Ordinal));
+            Equal(null, ready.CompatibleAlternative(mode));
+            Equal(false, check.Evaluate(null, store.Read("Scrim"), mode).Fits);
+        });
+
         Check("clearing recent servers and timestamps survives a source-generated round trip", () =>
         {
             const string address = "localhost:28960";

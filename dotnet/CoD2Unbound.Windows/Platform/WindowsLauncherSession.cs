@@ -197,6 +197,9 @@ internal sealed partial class WindowsLauncherSession
         MapArtwork.Find(map, MapArtwork.ArchiveOrder.Select<string, Func<Stream>>(name =>
             () => WindowsFiles.Open(Setup.DataPath, name)));
 
+    internal ImmutableDictionary<int, string> ReadGameKeys(ConfigDialect dialect) =>
+        GameKeys.Keys(GameKeys.Files(files, Setup.DataPath), dialect);
+
     internal ImmutableArray<MatchSummary> ReadMatches()
     {
         try

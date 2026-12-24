@@ -528,6 +528,15 @@ private struct FilterChipStyle: ButtonStyle {
     }
 }
 
+/// One of a few answers in a form (`RadioRow`). The plain style fades the whole row when it can't be
+/// chosen, and with it the reason why.
+private struct RadioActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+extension View {
+    func radioAction() -> some View { buttonStyle(RadioActionStyle()) }
+}
+
 /// Hover and press feedback for content rows (moved here from Home so every unit shares it).
 struct RowButtonStyle: ButtonStyle {
     var radius: CGFloat

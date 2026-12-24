@@ -310,9 +310,9 @@ public sealed partial class ServersPage
             UpdateJoinButton();
         }
         var target = new ServerAddress(LaunchLink.CanonicalAddress(row.Server.Address), null);
-        string? status = await shell.JoinServerAsync(target, source, known: row.Server, readyCheck: check, loadoutId: id);
+        var status = await shell.JoinServerAsync(target, source, known: row.Server, readyCheck: check, loadoutId: id);
         if (status is not null)
-            ShowRefreshStatus(status);
+            ShowJoinStatus(status);
         RenderDetails();
     });
 }

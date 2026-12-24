@@ -85,7 +85,7 @@ public sealed partial class ServersPage
             model.GameRunning ? "Join" :
             readyCheck is { ProfileId: not null, Overrides.IsEmpty: true } && readyChosenName is { } chosen
                 ? $"Join with {chosen}"
-                : readyCheck?.State.Report?.Status == ConfigReadyStatus.NeedsChanges && readyCheck.Overrides.IsEmpty
+                : readyCheck is { State.Report: { Status: ConfigReadyStatus.NeedsChanges, Fits: false }, Overrides.IsEmpty: true }
                     ? "Join Anyway" : "Join";
         JoinButtonLabel.Text = label;
         string? name = (ServerList.SelectedItem as ServerRow)?.Name;
@@ -123,7 +123,7 @@ public sealed partial class ServersPage
             foreach (string line in FixValues(fixedCheck.Overrides))
                 panel.Children.Add(MonoCaption(line));
             panel.Children.Add(Caption($"Your “{chosen}” loadout is unchanged. {DiscardChanges}"));
-            foreach (var item in report.Details.Where(item => IsProblem(item) && !fixedCheck.Overrides.ContainsKey(item.Setting)))
+            foreach (var item in report.Changes.Where(item => !fixedCheck.Overrides.ContainsKey(item.Setting)))
                 panel.Children.Add(Caption(RuleProblem(report, item)));
             focus = ReadyAction("Undo", UndoReadyChoiceAsync, "Undo the fix for this server");
             panel.Children.Add(focus);
@@ -134,10 +134,10 @@ public sealed partial class ServersPage
             panel.Children.Add(ReadyHeading($"Using your “{chosen}” loadout for this game. {active} stays as it is.", tone));
             focus = ReadyAction("Undo", UndoReadyChoiceAsync, "Go back to your active loadout for this game");
             panel.Children.Add(focus);
-            if (report.Status == ConfigReadyStatus.NeedsChanges)
-                AddNeedsChanges(panel, report, alternative, chosen);
-            else if (report.Status == ConfigReadyStatus.Unknown)
+            if (report.Status == ConfigReadyStatus.Unknown)
                 AddUnknown(panel);
+            else if (!report.Fits)
+                AddNeedsChanges(panel, report, alternative, chosen);
             if (report.Status != ConfigReadyStatus.Unknown)
                 AddDetails(panel, report);
         }
@@ -150,8 +150,8 @@ public sealed partial class ServersPage
             focus = AddUnknown(panel);
         else
         {
-            tone = report.Status == ConfigReadyStatus.NeedsChanges ? "AddressBrush" : "PositiveBrush";
-            if (report.Status == ConfigReadyStatus.NeedsChanges)
+            tone = report.Fits ? "PositiveBrush" : "AddressBrush";
+            if (!report.Fits)
                 AddNeedsChanges(panel, report, alternative, chosen);
             else
                 panel.Children.Add(ReadyHeading($"Your “{chosen}” loadout is ready for this server", tone));
@@ -177,7 +177,7 @@ public sealed partial class ServersPage
 
     private void AddNeedsChanges(StackPanel panel, ConfigReadyReport report, ConfigProfile? alternative, string chosen)
     {
-        var problems = report.Details.Where(IsProblem).ToArray();
+        var problems = report.Changes;
         string changes = problems.Length == 1 ? "one change" : $"{problems.Length} changes";
         panel.Children.Add(ReadyHeading($"Your “{chosen}” loadout needs {changes} here", "AddressBrush"));
         foreach (var problem in problems)
@@ -190,9 +190,6 @@ public sealed partial class ServersPage
             panel.Children.Add(ReadyAction($"Use “{profile.DisplayName}”", () => ChangeReadyLoadoutAsync(profile.Id), tooltip:
                 $"Your “{profile.DisplayName}” loadout already suits this server. Use it for this game only."));
     }
-
-    private static bool IsProblem(ConfigRuleEvaluation item) =>
-        item.Status is ConfigRuleStatus.Violation or ConfigRuleStatus.Warning or ConfigRuleStatus.Conflict;
 
     private Button AddUnknown(StackPanel panel)
     {

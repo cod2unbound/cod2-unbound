@@ -13,7 +13,7 @@ internal static partial class Program
         public void Recycle(string path)
         {
             if (NoBin)
-                throw new NoRecycleBinException("no bin");
+                throw new NoRecycleBinException();
             if (Locked)
                 throw new IOException("in use");
             string target = Path.Combine(bin, $"{Moved.Count} {Path.GetFileName(path)}");
@@ -33,15 +33,16 @@ internal static partial class Program
         /// <summary>Other names for a folder, as a short name or a second drive letter gives it.</summary>
         internal readonly Dictionary<string, string> OtherNames = [];
         internal string? Unreadable;
+        internal FileStream? Held;
         public string? RealPath(string path)
         {
             if (path == Unreadable)
                 throw new UnauthorizedAccessException();
             foreach (var (other, name) in OtherNames)
-                if (path == other || path.StartsWith(other + "/", StringComparison.Ordinal))
+                if (path == other || path.StartsWith(other + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                     path = name + path[other.Length..];
-            string real = "/";
-            foreach (string part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            string real = Path.GetPathRoot(path)!;
+            foreach (string part in path[real.Length..].Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
             {
                 // The disk ignores upper and lower case; the answer has its own spelling.
                 string? entry = Directory.EnumerateFileSystemEntries(real)
@@ -58,6 +59,55 @@ internal static partial class Program
         }
     }
 
+    private static void RecycleBinCases()
+    {
+        const long megabyte = 1 << 20;
+        var bin = new RecycleBinSettings(100, false, false, null, 1000 * megabyte);
+        Check("the Recycle Bin holds what leaves some room in it", () =>
+        {
+            Equal((true, true, false, false), (RecycleBinRoom.Holds(bin, 0), RecycleBinRoom.Holds(bin, 94 * megabyte),
+                RecycleBinRoom.Holds(bin, 94 * megabyte + 1), RecycleBinRoom.Holds(bin, 100 * megabyte)));
+        });
+        foreach (var (what, settings) in new (string, RecycleBinSettings)[]
+        {
+            ("deletes at once", bin with { DeletesAtOnce = true }), ("is switched off by a policy", bin with { OffByPolicy = true }),
+            ("has no known limit", bin with { MaxMegabytes = null }), ("has no room at all", bin with { MaxMegabytes = 0 }),
+            ("has a limit no drive has", bin with { MaxMegabytes = long.MaxValue }), ("is held to nothing by a policy", bin with { PolicyPercent = 0 })
+        })
+            Check($"a Recycle Bin that {what} holds nothing", () => Equal(false, RecycleBinRoom.Holds(settings, 1)));
+        Check("a policy can only make the Recycle Bin smaller", () =>
+        {
+            Equal((false, true), (RecycleBinRoom.Holds(bin with { PolicyPercent = 5 }, 60 * megabyte), RecycleBinRoom.Holds(bin with { PolicyPercent = 5 }, 40 * megabyte)));
+            Equal(false, RecycleBinRoom.Holds(bin with { PolicyPercent = 90 }, 100 * megabyte));
+        });
+        Check("the Recycle Bin counts as it was when Windows first read it", () =>
+        {
+            var small = bin with { MaxMegabytes = 2 };
+            Equal((small, small), (RecycleBinRoom.Stricter(small, bin), RecycleBinRoom.Stricter(bin, small)));
+            Equal(true, RecycleBinRoom.Stricter(bin with { DeletesAtOnce = true }, bin).DeletesAtOnce);
+            Equal(bin, RecycleBinRoom.Stricter(bin with { MaxMegabytes = null }, bin));
+            Equal((false, true), (new NoRecycleBinException().SettingsChanged, new NoRecycleBinException(settingsChanged: true).SettingsChanged));
+        });
+        Check("what goes to the Recycle Bin is measured without following links", () =>
+        {
+            string root = Directory.CreateTempSubdirectory("recycle-room-").FullName;
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "files", "inner"));
+                Directory.CreateDirectory(Path.Combine(root, "elsewhere"));
+                File.WriteAllBytes(Path.Combine(root, "elsewhere", "big"), new byte[100_000]);
+                File.WriteAllBytes(Path.Combine(root, "files", "inner", "small"), new byte[4097]);
+                Directory.CreateSymbolicLink(Path.Combine(root, "files", "link"), Path.Combine(root, "elsewhere"));
+                Equal(5L * 4096, RecycleBinRoom.Size(Path.Combine(root, "files")));
+                bool found = true;
+                try { RecycleBinRoom.Size(Path.Combine(root, "nothing")); }
+                catch (FileNotFoundException) { found = false; }
+                Equal(false, found);
+            }
+            finally { Directory.Delete(root, recursive: true); }
+        });
+    }
+
     private static void UninstallCases()
     {
         void Case(string name, Action<string, string, UninstallStandIn> test) => Check("uninstall " + name, () =>
@@ -68,7 +118,7 @@ internal static partial class Program
                 string folder = Path.Combine(root, "local", Uninstall.FolderName);
                 Put(folder, "main/players/one/config_mp.cfg", "bind w +forward");
                 Put(folder, "hosting/servers/one/main/unbound_server.cfg", "server");
-                Put(folder, "data-path.txt", Path.Combine(root, "Games", "CoD2") + "\n");
+                Put(folder, "launcher/data-path.txt", Path.Combine(root, "Games", "CoD2") + "\n");
                 Put(root, "Games/CoD2/main/iw_00.iwd", "game");
                 Put(root, "local/Another App/data", "theirs");
                 test(root, folder, new UninstallStandIn(Path.Combine(root, "bin")));
@@ -114,7 +164,7 @@ internal static partial class Program
         {
             platform.NoBin = true;
             Sequence([new UninstallFailure(folder, UninstallReason.NoRecycleBin)], Uninstall.Remove(folder, true, false, platform));
-            Equal(true, File.Exists(Path.Combine(folder, "data-path.txt")));
+            Equal(true, File.Exists(Path.Combine(folder, "launcher", "data-path.txt")));
         });
         Case("leaves and names what another program uses, and finishes later", (_, folder, platform) =>
         {
@@ -145,7 +195,7 @@ internal static partial class Program
             Put(folder, "games/CoD2/main/iw_00.iwd", "game");
             Put(folder, "games/other.txt", "mine");
             long before = Uninstall.Read(folder, platform).Bytes;
-            File.WriteAllText(Path.Combine(folder, "data-path.txt"), Path.Combine(folder, "games", "CoD2") + "\n");
+            File.WriteAllText(Path.Combine(folder, "launcher", "data-path.txt"), Path.Combine(folder, "games", "CoD2") + "\n");
             Equal(true, Uninstall.Read(folder, platform).Bytes < before + 200);
             Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
             Equal(true, File.Exists(Path.Combine(folder, "games/CoD2/main/iw_00.iwd")));
@@ -162,11 +212,52 @@ internal static partial class Program
                     Directory.CreateSymbolicLink(other, Path.Combine(folder, "games"));
                 if (way == "a short name")
                     platform.OtherNames[other] = Path.Combine(folder, "games");
-                File.WriteAllText(Path.Combine(folder, "data-path.txt"),
+                File.WriteAllText(Path.Combine(folder, "launcher", "data-path.txt"),
                     (way == "another spelling" ? Path.Combine(folder, "GAMES", "cod2") : Path.Combine(other, "CoD2")) + "\n");
                 Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
                 Equal((true, false), (File.Exists(Path.Combine(inside, "main/iw_00.iwd")), Directory.Exists(Path.Combine(folder, "main"))));
             });
+        // The launcher's own file, and the one older versions kept at the top: each can name another folder.
+        foreach (var (what, current, older) in new[] { ("only the old file", "", "games/Old"), ("the old file", "outside", "games/Old"),
+            ("the launcher's file", "games/New", "outside"), ("both files", "games/New", "games/Old") })
+            Case($"keeps the game folder inside that {what} names", (root, folder, platform) =>
+            {
+                string[] markers = [Path.Combine(folder, "launcher", "data-path.txt"), Path.Combine(folder, "data-path.txt")];
+                File.Delete(markers[0]);
+                Put(folder, "launcher/launcher-settings.json", "{}");
+                foreach (var (marker, place) in markers.Zip([current, older]).Where(pair => pair.Second.Length != 0))
+                {
+                    if (place != "outside")
+                        Put(folder, place + "/main/iw_00.iwd", "game");
+                    File.WriteAllText(marker, (place == "outside" ? Path.Combine(root, "Games", "CoD2") : Path.Combine(folder, place)) + "\n");
+                }
+                Equal(Path.GetFullPath(current is "" ? Path.Combine(folder, older) : current == "outside" ? Path.Combine(root, "Games", "CoD2") : Path.Combine(folder, current)),
+                    Uninstall.Read(folder, platform).GameFolder);
+                for (int run = 0; run < 2; run++)
+                {
+                    Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
+                    foreach (string place in new[] { current, older }.Where(place => place.StartsWith("games", StringComparison.Ordinal)))
+                        Equal(true, File.Exists(Path.Combine(folder, place, "main/iw_00.iwd")));
+                    Equal((current != "", true), (File.Exists(markers[0]), File.Exists(markers[1])));
+                    Equal((false, false), (Directory.Exists(Path.Combine(folder, "main")), File.Exists(Path.Combine(folder, "launcher/launcher-settings.json"))));
+                }
+            });
+        foreach (bool old in new[] { true, false })
+            Case($"moves nothing when one file is fine and the {(old ? "old" : "launcher's")} one can't be read", (_, folder, platform) =>
+            {
+                string fine = File.ReadAllText(Path.Combine(folder, "launcher", "data-path.txt"));
+                File.WriteAllText(Path.Combine(folder, "data-path.txt"), old ? "" : fine);
+                File.WriteAllText(Path.Combine(folder, "launcher", "data-path.txt"), old ? fine : "");
+                Equal(true, Uninstall.Read(folder, platform).GameUnclear);
+                Sequence([new UninstallFailure(folder, UninstallReason.GameFolder)], Uninstall.Remove(folder, true, false, platform));
+                Equal((0, true), (platform.Moved.Count, platform.PasswordsThere));
+            });
+        Case("moves nothing when the launcher's own folder is a link", (root, folder, platform) =>
+        {
+            Directory.Move(Path.Combine(folder, "launcher"), Path.Combine(root, "launcher"));
+            Directory.CreateSymbolicLink(Path.Combine(folder, "launcher"), Path.Combine(root, "launcher"));
+            Equal(true, Uninstall.Read(folder, platform).GameUnclear);
+        });
         var unclear = new Dictionary<string, Action<string, string, string, UninstallStandIn>>
         {
             ["is empty"] = (_, _, file, _) => File.WriteAllText(file, "\n"),
@@ -185,15 +276,22 @@ internal static partial class Program
             ["names this very folder"] = (_, folder, file, _) => File.WriteAllText(file, folder + "\n"),
             ["names a folder that can't be followed"] = (root, _, file, platform) =>
             {
-                platform.Unreadable = root + "/Closed/CoD2";
+                platform.Unreadable = Path.Combine(root, "Closed", "CoD2");
                 File.WriteAllText(file, platform.Unreadable + "\n");
             },
-            ["can't be opened"] = (_, _, file, _) => { if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(file, UnixFileMode.None); },
+            ["can't be opened"] = (_, _, file, platform) =>
+            {
+                if (OperatingSystem.IsWindows())
+                    platform.Held = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                else
+                    File.SetUnixFileMode(file, UnixFileMode.None);
+            },
         };
         foreach (var (what, make) in unclear)
             Case($"moves nothing when the file that remembers the game folder {what}", (root, folder, platform) =>
             {
-                make(root, folder, Path.Combine(folder, "data-path.txt"), platform);
+                make(root, folder, Path.Combine(folder, "launcher", "data-path.txt"), platform);
+                using var held = platform.Held;
                 var facts = Uninstall.Read(folder, platform);
                 Equal((true, true), (facts.GameUnclear, Uninstall.Facts(facts).Contains("Wait=1\r\nKeep", StringComparison.Ordinal)));
                 Equal(true, Uninstall.Facts(facts).Contains("Move=These files can’t be moved: ", StringComparison.Ordinal));
@@ -202,14 +300,14 @@ internal static partial class Program
             });
         Case("moves the folder when no game folder was ever chosen", (_, folder, platform) =>
         {
-            File.Delete(Path.Combine(folder, "data-path.txt"));
+            File.Delete(Path.Combine(folder, "launcher", "data-path.txt"));
             Equal(false, Uninstall.Read(folder, platform).GameUnclear);
             Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
             Equal(false, Directory.Exists(folder));
         });
         Case("moves the folder when the game's own drive isn't there", (root, folder, platform) =>
         {
-            File.WriteAllText(Path.Combine(folder, "data-path.txt"), root + "/Volumes/Away/CoD2\n");
+            File.WriteAllText(Path.Combine(folder, "launcher", "data-path.txt"), root + "/Volumes/Away/CoD2\n");
             Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
         });
         Case("names credentials that stayed", (_, folder, platform) =>

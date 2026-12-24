@@ -549,14 +549,14 @@
         return 'The game ran out of memory. Close other tabs or apps, then reload.';
       return message;
     }
-    function startupError(reason) {
+    function startupError(reason, noKey = false) {
       inputEvents.abort();
       voiceInput?.reset();
       if (failed) return;
       failed = true;
       globalThis.cod2HostPanel?.remove();
       globalThis.cod2HostedServer?.failed();
-      const needsKey = String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
+      const needsKey = noKey === true || String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
       // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
       // One that only lacks a CD key did not crash.
       if (started && gameLaunch) {

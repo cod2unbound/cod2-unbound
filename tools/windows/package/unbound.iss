@@ -666,6 +666,42 @@ begin
   if not Result then Log('The launcher did not answer ' + Command + '.');
 end;
 
+{ A folder path without a space has no place to wrap and was cut at the edge. It gets one after a backslash. }
+function WrapUninstallPath(Form: TSetupForm; const Text: String; Wide: Integer): String;
+var
+  Probe: TNewStaticText;
+  Part: String;
+  I, Cut: Integer;
+begin
+  Result := '';
+  Part := '';
+  Probe := TNewStaticText.Create(Form);
+  try
+    Probe.Visible := False;
+    Probe.Parent := Form;
+    Probe.ShowAccelChar := False;
+    for I := 1 to Length(Text) do begin
+      Part := Part + Text[I];
+      if Text[I] = ' ' then begin
+        Result := Result + Part;
+        Part := '';
+      end else begin
+        Probe.Caption := Part;
+        if (Probe.Width > Wide) and (Length(Part) > 1) then begin
+          Cut := Length(Part) - 1;
+          while (Cut > 0) and (Part[Cut] <> '\') do Cut := Cut - 1;
+          if Cut = 0 then Cut := Length(Part) - 1;
+          Result := Result + Copy(Part, 1, Cut) + #13#10;
+          Part := Copy(Part, Cut + 1, Length(Part));
+        end;
+      end;
+    end;
+    Result := Result + Part;
+  finally
+    Probe.Free;
+  end;
+end;
+
 function AddUninstallText(Form: TSetupForm; const Text: String; Left, Top: Integer): TNewStaticText;
 begin
   Result := TNewStaticText.Create(Form);
@@ -676,8 +712,20 @@ begin
   Result.Left := Left;
   Result.Top := Top;
   Result.Width := Form.ClientWidth - Left - ScaleX(24);
-  Result.Caption := Text;
+  Result.Caption := WrapUninstallPath(Form, Text, Result.Width);
   Result.AdjustHeight;
+end;
+
+{ The arrow keys go through everything that shares a parent, texts included, so the choices get one of their own.
+  The texts are made after it and lie over it. }
+function AddUninstallChoices(Form: TSetupForm; Left, Top: Integer): TPanel;
+begin
+  Result := TPanel.Create(Form);
+  Result.Parent := Form;
+  Result.ParentBackground := False;
+  Result.BevelOuter := bvNone;
+  Result.Color := Form.Color;
+  Result.SetBounds(Left, Top, Form.ClientWidth - 2 * Left, ScaleY(18));
 end;
 
 { Returns False when the player cancels. Keeping everything is what it opens with. }
@@ -688,7 +736,7 @@ var
   Keep, Move: TNewRadioButton;
   CdKey: TNewCheckBox;
   Line: TBevel;
-  Footer: TPanel;
+  Choices, Footer: TPanel;
   Proceed, Cancel: TNewButton;
   Left, Inner, Top, Wide: Integer;
 begin
@@ -696,6 +744,8 @@ begin
   try
     Form.Caption := 'Uninstall {#Product}';
     Form.Color := clWindow;
+    { The form scales the size it is made with once more. At 200 percent it was wider than the screen. }
+    Form.ClientWidth := ScaleX(480);
     Left := ScaleX(24);
     Inner := Left + ScaleX(20);
     Wide := Form.ClientWidth - 2 * Left;
@@ -707,16 +757,18 @@ begin
     Top := Text.Top + Text.Height + ScaleY(14);
 
     Keep := TNewRadioButton.Create(Form);
-    Keep.Parent := Form;
-    Keep.SetBounds(Left, Top, Wide, ScaleY(18));
+    Choices := AddUninstallChoices(Form, Left, Top);
+    Keep.Parent := Choices;
+    Keep.SetBounds(0, 0, Wide, ScaleY(18));
     Keep.Caption := '&Keep my files';
     Keep.Checked := True;
     Text := AddUninstallText(Form, GetIniString('facts', 'Keep', '', Answer), Inner, Top + ScaleY(20));
     Top := Text.Top + Text.Height + ScaleY(14);
 
     Move := TNewRadioButton.Create(Form);
-    Move.Parent := Form;
-    Move.SetBounds(Left, Top, Wide, ScaleY(18));
+    Move.Parent := Choices;
+    Move.SetBounds(0, Top - Choices.Top, Wide, ScaleY(18));
+    Choices.Height := Move.Top + Move.Height;
     Move.Caption := '&Move my files to the Recycle Bin';
     Move.Enabled := GetIniString('facts', 'Wait', '1', Answer) = '0';
     Text := AddUninstallText(Form, GetIniString('facts', 'Move', '', Answer), Inner, Top + ScaleY(20));
@@ -728,8 +780,8 @@ begin
     Top := Line.Top + ScaleY(14);
 
     CdKey := TNewCheckBox.Create(Form);
-    CdKey.Parent := Form;
-    CdKey.SetBounds(Left, Top, Wide, ScaleY(18));
+    CdKey.Parent := AddUninstallChoices(Form, Left, Top);
+    CdKey.SetBounds(0, 0, Wide, ScaleY(18));
     CdKey.Caption := '&Remove my CD key from this PC';
     Text := AddUninstallText(Form, 'It is deleted and can’t be put back. You need it to play online again.', Inner, Top + ScaleY(20));
     if GetIniString('facts', 'CdKey', '0', Answer) = '1' then

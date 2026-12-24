@@ -3106,6 +3106,9 @@ static void XAnimInsertClientNotify(unsigned int notetrackName, unsigned int not
 {
     int insertIndex = g_notifyListSize - 1;
 
+    if (g_notifyListSize >= (int)(sizeof(g_notifyList) / sizeof(g_notifyList[0])))
+        return;
+
 #if COD2_RECONCILED
     /* Mac's jb also moves an entry when either fraction is unordered. */
     while (insertIndex >= 0 && !(timeFrac >= g_notifyList[insertIndex].timeFrac)) {

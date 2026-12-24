@@ -433,11 +433,17 @@ struct HostedStatus: Equatable, Sendable {
 }
 
 /// Kick on a running server. A player goes by number: a name can hold anything, `all` and a made-up row included.
-/// `tempBanClient` is the engine's `kick` with a number: the player is out, and on a listed server
-/// stays out for `sv_kickBanTime`, 5 minutes. On the local network the engine knows nobody well enough for that.
+/// `tempBanClient` is the engine's `kick` with a number: the player is out, and stays out for `sv_kickBanTime`,
+/// 5 minutes, when the server knows who comes back. A CoD2x server always does, by the number each player's machine
+/// sends. An Original 1.3 server knows players by their CD key, which nobody checks on the local network.
 enum HostedKick {
     enum Outcome: String, Sendable { case kicked, gone, alike, changed, noAnswer }
     enum Match: Equatable, Sendable { case number(Int), gone, alike, changed }
+
+    /// When a kicked player can join again, as the end of a sentence.
+    static func joinAgain(_ server: HostedServer) -> String {
+        "can join again" + (server.engine == .cod2x || server.reach == .listed ? " after 5 minutes" : "")
+    }
 
     /// What the host is told; nothing when the player was kicked.
     static func notice(_ outcome: Outcome) -> String? {

@@ -8,6 +8,7 @@ namespace CoD2Unbound.Windows;
 public sealed partial class MainWindow
 {
     private const string ClosingGameNotice = "Closing Call of Duty 2…";
+    private const string GameRunningNotice = "Call of Duty 2 is already running.";
     private const string ReturnGameNotice = "The game window couldn’t be brought forward. Switch to it from the taskbar.";
 
     internal void ReturnToGame()
@@ -35,7 +36,7 @@ public sealed partial class MainWindow
     internal async Task RetryGraphicsAsync()
     {
         if (session.Game.State.Running)
-            ShowShellNotice("Call of Duty 2 is already running.", InfoBarSeverity.Informational);
+            ShowShellNotice(GameRunningNotice, InfoBarSeverity.Informational);
         else
             await RunGameStartAsync(session.GraphicsRetryEdition,
                 async () => await session.RetryGraphicsAsync() ?? GameStartState.AlreadyRunning);
@@ -79,8 +80,7 @@ public sealed partial class MainWindow
             StartupTrace.Mark($"main restore reason=game-exit settingsInFront={settingsWindow?.IsInFront == true}");
             WindowsRunningGameJoin.RestoreLauncher(WinRT.Interop.WindowNative.GetWindowHandle(this));
         }
-        if (lastGame is { } previous && previous.Running == state.Running && previous.LastExit == state.LastExit &&
-            previous.Activity == state.Activity && previous.ActiveGame == state.ActiveGame)
+        if (lastGame is { } previous && state.ShowsSame(previous))
         {
             if (ContentFrame.Content is HomePage current)
             {
@@ -92,6 +92,8 @@ public sealed partial class MainWindow
         }
         bool ended = !state.Running && state.LastExit is not null;
         lastGame = state;
+        if (!state.Running && Problem.Message == GameRunningNotice)
+            Problem.IsOpen = false;
         RefreshShellGameActions();
         settingsWindow?.Page.RefreshDisplayRunning(state.Running);
         if (ended)
