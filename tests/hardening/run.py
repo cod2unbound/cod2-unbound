@@ -29,7 +29,7 @@ TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block'
          'fx_memory', 'test_clients', 'saved_config', 'server_id', 'report_console',
          'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'server_numbers',
          'far_cells', 'csv_text', 'server_twice', 'files',
-         'scheduling', 'display_mode', 'demo_facts']
+         'scheduling', 'display_mode', 'demo_facts', 'archive']
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -121,7 +121,7 @@ def link_with_stubs(name, objects):
     return exe
 
 
-def compile_and_run(name, generated, sources=(), run_args=(), options=()):
+def compile_and_run(name, generated, sources=(), run_args=(), options=(), libraries=()):
     (out / f'{name}_source.h').write_text(generated)
     objects = []
     for index, source in enumerate([*sources, f'tests/hardening/{name}.c']):
@@ -143,7 +143,7 @@ def compile_and_run(name, generated, sources=(), run_args=(), options=()):
             print(log.read_text())
             raise SystemExit(f'FAIL {name}: compile')
         objects.append(str(obj))
-    exe = link_with_stubs(name, objects)
+    exe = link_with_stubs(name, [*objects, *libraries])
     isolated_keys = ('HOME', 'CFFIXED_USER_HOME', 'TMPDIR', 'COD2X_TEST_SERVICE_URL',
                      'COD2X_TEST_UPDATER_ADDRESS', 'COD2X_TEST_UPDATER_URL')
     env = {key: os.environ[key] for key in isolated_keys if key in os.environ}
@@ -396,6 +396,13 @@ if selected('file_copy'):
     generated += function('src/PC/universal/com_sndalias_load_obj.c', 'Com_CopyFinalStringEdFile')
     generated += function('src/Mac/Main/mac_common.c', 'Sys_StreamedRead')
     results.append(compile_and_run('file_copy', generated))
+
+if selected('archive'):
+    com_files = 'src/PC/universal/com_files.c'
+    generated = ''.join(function(com_files, n) for n in [
+        'FS_HashFileName', 'FS_FilenameCompare', 'FS_filelength', 'FS_ListFilteredFilesDepth',
+        'FS_ListFilteredIwdFile', 'FS_LoadIwd', 'FS_Read', 'FS_Seek', 'FS_ReadFile'])
+    results.append(compile_and_run('archive', generated, ['src/PC/zlib/unzip.c'], libraries=['-lz']))
 
 if selected('report_console'):
     if not codx:

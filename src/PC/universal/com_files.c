@@ -673,7 +673,18 @@ int FS_Read(void *buffer, int len, fileHandle_t h)
 
     entry = &fsh[h];
     if (entry->zipFile) {
-        return unzReadCurrentFile(entry->handleFiles.file.z, (voidp)(buffer), len);
+        /* A damaged entry ends early or with an error. As with a loose file,
+         * the count is what was read; most callers go by the length they asked
+         * for, so what is missing reads as zeros. */
+        int start = (int)unztell(entry->handleFiles.file.z);
+        int got = unzReadCurrentFile(entry->handleFiles.file.z, (voidp)(buffer), len);
+        if (got < 0) {
+            got = (int)unztell(entry->handleFiles.file.z) - start;
+        }
+        if (got < len) {
+            memset((byte *)buffer + got, 0, len - got);
+        }
+        return got;
     }
 
     file = entry->handleFiles.file.o;
@@ -1779,12 +1790,19 @@ static pack_t *FS_LoadIwd(const char *iwdfile, const char *basename, const char 
         namePtr = (fileInPack_t **)((char *)namePtr + strlen(filename_inzip) + 1);
         unzGetCurrentFileInfoPosition(uf, &file->pos);
 
-        hashSize = FS_HashFileName(filename_inzip, iwd->hashSize);
-        file->next = (intptr_t)iwd->hashTable[hashSize];
-        iwd->hashTable[hashSize] = file;
+        /* A file's length is an int, and callers add to it. An entry that
+         * claims more than 1 GB is damaged and cannot be opened by name. */
+        if (file_info.uncompressed_size <= 0x40000000) {
+            hashSize = FS_HashFileName(filename_inzip, iwd->hashSize);
+            file->next = (intptr_t)iwd->hashTable[hashSize];
+            iwd->hashTable[hashSize] = file;
+        }
 
         unzGoToNextFile(uf);
     }
+
+    /* The list can break off early; the rest of the names were never read. */
+    iwd->numfiles = i;
 
     iwd->checksum = Com_BlockChecksum(fs_headerLongs, fs_numHeaderLongs * sizeof(int));
     iwd->pure_checksum = Com_BlockChecksumKey(fs_headerLongs, fs_numHeaderLongs * sizeof(int), fs_checksumFeed);
