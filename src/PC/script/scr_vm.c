@@ -7104,7 +7104,13 @@ static int VM_CandidateHandleJumpBack(const char **pos, unsigned int *localId,
     scrVmGlob_t *glob = (scrVmGlob_t *)scrVmGlob;
 
     /* The Mac reference uses 2500 ms. Unsigned elapsed time handles wrap. */
+#if defined(COD2_X64)
     if (Scr_TimeoutMilliseconds() - glob->starttime >= 2500u) {
+#else
+    /* Asking the page for the time costs more than most loops' whole turn. */
+    static unsigned int turns;
+    if ((++turns & 63) == 0 && Scr_TimeoutMilliseconds() - glob->starttime >= 2500u) {
+#endif
         if (glob->loading) {
             Com_Printf("script runtime warning: potential infinite loop in script.\n");
             Scr_PrintPrevCodePos((print_msg_type_t)0, *pos, 0);
