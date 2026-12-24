@@ -394,8 +394,10 @@ to the relay. The game page offers to let others join only when
 
 When the key server is silent, a match of the original game keeps new players
 out for 20 minutes after its last word, and each of them for seven seconds, as
-on the Mac. They read "Awaiting challenge" meanwhile. A CoD2x match lets them in
-after five seconds, on the Mac too. `/host`, for the home network, passes no key
+on the Mac. In a listed match only the key server's answers count as its word, while
+on the Mac the queries of the master count too: here they come from the master's real
+address, which the browser's game does not know. Players read "Awaiting challenge"
+meanwhile. A CoD2x match lets them in after five seconds, on the Mac too. `/host`, for the home network, passes no key
 question on, so it keeps nobody longer than five seconds, and players with a home
 address do not wait at all. `python3 -B tests/browser/key_wait.py` checks these
 times against the Mac's.
