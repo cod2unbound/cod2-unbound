@@ -356,8 +356,11 @@ int unzReadCurrentFile(unzFile file, voidp buf, unsigned int len)
             if (copyCount > readInfo->stream.avail_in)
                 copyCount = readInfo->stream.avail_in;
 
-            if (copyCount > 0)
-                memcpy(readInfo->stream.next_out, readInfo->stream.next_in, copyCount);
+            /* The entry holds less than its header says. */
+            if (copyCount == 0)
+                return readCount;
+
+            memcpy(readInfo->stream.next_out, readInfo->stream.next_in, copyCount);
 
             readInfo->rest_read_uncompressed -= copyCount;
             readInfo->stream.avail_in -= copyCount;
@@ -520,7 +523,10 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
             *(szFileName + file_info.size_filename) = '\0';
             uSizeRead = file_info.size_filename;
         } else {
+            /* A longer name is cut to fit: it is read as a string. */
             uSizeRead = fileNameBufferSize;
+            if (fileNameBufferSize > 0)
+                *(szFileName + --uSizeRead) = '\0';
         }
 
         if ((file_info.size_filename > 0) && (fileNameBufferSize > 0))

@@ -131,8 +131,6 @@ struct RadioRow<Detail: View, More: View>: View {
     init(_ title: String, isOn: Bool, choose: @escaping () -> Void, @ViewBuilder detail: () -> Detail, @ViewBuilder more: () -> More) {
         self.title = title; self.isOn = isOn; self.choose = choose; self.detail = detail(); self.more = more()
     }
-    /// The plain style fades the whole row when it can't be chosen, and with it the reason why.
-    private struct AsIs: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label } }
     var body: some View {
         Button(action: choose) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -148,7 +146,7 @@ struct RadioRow<Detail: View, More: View>: View {
             .padding(.horizontal, FormMetrics.rowInset(context)).padding(.vertical, 10)
             .contentShape(Rectangle())
         }
-        .buttonStyle(AsIs())
+        .radioAction()
         .overlay(alignment: .top) { Rectangle().fill(palette.separator).frame(height: 1) }
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

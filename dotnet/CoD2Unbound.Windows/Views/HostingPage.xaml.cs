@@ -21,6 +21,7 @@ public sealed partial class HostingPage : Page
     private HostedPhase? shownPhase;
     private TextBlock? phaseText;
     private TextBlock? actionFeedback;
+    private JoinStatus? joinStatus;
     private Dashboard? dashboard;
     private HostForm? form;
     private HostedServer? draft;
@@ -143,6 +144,7 @@ public sealed partial class HostingPage : Page
         shownPhase = null;
         phaseText = null;
         actionFeedback = null;
+        joinStatus = null;
         DetailScroll.ChangeView(null, 0, null, true);
         exportButton.Visibility = IsVisible(Selected is not null);
         if (Selected is not { } server)
@@ -274,6 +276,12 @@ public sealed partial class HostingPage : Page
 
     internal async Task UpdateRunStateAsync()
     {
+        if (joinStatus is { } status && !status.Stands(session.Game.State))
+        {
+            joinStatus = null;
+            if (actionFeedback is not null)
+                actionFeedback.Visibility = Visibility.Collapsed;
+        }
         foreach (var host in hosts)
             UpdateRow(host, Servers.ContainerFromItem(host) as ListViewItem);
         if (Selected is not { } server || form is { IsNew: true })
@@ -314,8 +322,10 @@ public sealed partial class HostingPage : Page
             return;
         string address = FormattableString.Invariant($"127.0.0.1:{server.Port}");
         if (await shell.JoinServerAsync(new(address, server.JoinPassword), UsageJoin.List, requested: server.Engine)
-                is { } message)
-            Notify(message);
+                is not { } status)
+            return;
+        Notify(status.Text);
+        joinStatus = status;
     }
 
     private async Task ToggleAsync(HostedServer server, bool refresh = true)
@@ -391,6 +401,7 @@ public sealed partial class HostingPage : Page
 
     private void Notify(string message)
     {
+        joinStatus = null;
         if (actionFeedback is not null)
         {
             actionFeedback.Text = message;

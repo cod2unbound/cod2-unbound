@@ -55,16 +55,17 @@ internal sealed class ConfigScriptReview
                 ChangedSettings.Add(cycle.Setting.ToLowerInvariant());
             else
                 foreach (string text in ConfigChains.Texts(chain.Behavior))
-                    Review(new(ConfigDocument.Encode(text), document.Dialect), catalog, topLevel: false, managed: true);
+                    Review(new(ConfigDocument.Encode(text), document.Dialect), catalog, topLevel: false);
         }
     }
 
     public bool Uses(string command) => commands.Contains(command.ToLowerInvariant());
 
-    private void Review(ConfigDocument document, ConfigCatalog catalog, bool topLevel, bool managed = false)
+    private void Review(ConfigDocument document, ConfigCatalog catalog, bool topLevel)
     {
+        // On a key these change only the setting they name. The game itself puts "toggle cl_paused" on Pause.
         Unresolved |= !document.Diagnostics.IsEmpty || document.UnresolvedCommands.Any(command =>
-            !managed || command.Tokens[0].Text.ToLowerInvariant() is not ("toggle" or "togglep" or "reset"));
+            topLevel || command.Tokens[0].Text.ToLowerInvariant() is not ("toggle" or "togglep" or "reset"));
         foreach (var command in document.Commands)
         {
             var tokens = command.Tokens;

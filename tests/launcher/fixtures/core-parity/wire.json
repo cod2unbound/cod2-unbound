@@ -650,6 +650,86 @@
     "statusObservation" : true,
     "version" : "1.3"
   },
+  "protocols" : [
+    {
+      "address" : "loopback.invalid:28960",
+      "conflicts" : null,
+      "fields" : {
+        "_zpam" : "4.08",
+        "clients" : "1",
+        "protocol" : "120",
+        "shortversion" : "1.4.6.8"
+      },
+      "gametype" : "—",
+      "info" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGNsaWVudHNcMQo=",
+      "map" : "Unknown",
+      "maxPlayers" : 0,
+      "mod" : "",
+      "name" : "loopback.invalid:28960",
+      "password" : false,
+      "ping" : 28,
+      "playerCount" : 1,
+      "players" : [
+
+      ],
+      "status" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMjBcc2hvcnR2ZXJzaW9uXDEuNC42LjhcX3pwYW1cNC4wOAo=",
+      "statusObservation" : true,
+      "version" : "1.4.6.8"
+    },
+    {
+      "address" : "loopback.invalid:28960",
+      "conflicts" : [
+        "protocol"
+      ],
+      "fields" : {
+        "_zpam" : "4.08",
+        "clients" : "1",
+        "protocol" : "118"
+      },
+      "gametype" : "—",
+      "info" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGNsaWVudHNcMQo=",
+      "map" : "Unknown",
+      "maxPlayers" : 0,
+      "mod" : "",
+      "name" : "loopback.invalid:28960",
+      "password" : false,
+      "ping" : 28,
+      "playerCount" : 1,
+      "players" : [
+
+      ],
+      "status" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMjBcX3pwYW1cNC4wOAo=",
+      "statusObservation" : true,
+      "version" : "1.3"
+    },
+    {
+      "address" : "loopback.invalid:28960",
+      "conflicts" : [
+        "protocol"
+      ],
+      "fields" : {
+        "_zpam" : "4.08",
+        "clients" : "1",
+        "protocol" : "118",
+        "shortversion" : "1.3"
+      },
+      "gametype" : "—",
+      "info" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGNsaWVudHNcMQo=",
+      "map" : "Unknown",
+      "maxPlayers" : 0,
+      "mod" : "",
+      "name" : "loopback.invalid:28960",
+      "password" : false,
+      "ping" : 28,
+      "playerCount" : 1,
+      "players" : [
+
+      ],
+      "status" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMjBcc2hvcnR2ZXJzaW9uXDEuM1xfenBhbVw0LjA4Cg==",
+      "statusObservation" : true,
+      "version" : "1.3"
+    }
+  ],
   "statuses" : [
     {
       "address" : "loopback.invalid:28960",
@@ -1147,5 +1227,5 @@
       "version" : "1.3"
     }
   ],
-  "swiftRevision" : "797adf13c85b93316a2e093c074179db51e01127"
+  "swiftRevision" : "44d365baf6a600909413e4528318c1936ad4184a"
 }

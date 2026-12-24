@@ -31,6 +31,7 @@ public sealed partial class ServersPage : Page
     private readonly ObservableCollection<ServerRow> rows = [];
     private readonly RefreshProgress progress = new();
     private ServerRefreshState? shownRefresh;
+    private JoinStatus? joinStatus;
     private bool mastersDidNotAnswer;
     private string? filterLabel;
     private ImmutableArray<ServerPlayer> shownRoster = [];
@@ -653,12 +654,20 @@ public sealed partial class ServersPage : Page
     /// Narrator reads.</summary>
     private void ShowRefreshStatus(string text, string? sentence = null)
     {
+        joinStatus = null;
         if (sentence is null)
             RefreshStatus.ClearValue(AutomationProperties.NameProperty);
         else
             AutomationProperties.SetName(RefreshStatus, sentence);
         RefreshStatus.Text = text;
         ToolTipService.SetToolTip(RefreshStatus, sentence ?? text);
+    }
+
+    /// <summary>The answer to a join, until its game has closed; then the list's own line comes back.</summary>
+    private void ShowJoinStatus(JoinStatus status)
+    {
+        ShowRefreshStatus(status.Text);
+        joinStatus = status;
     }
 
     private void UpdateRefreshStatus()
@@ -724,10 +733,10 @@ public sealed partial class ServersPage : Page
         if (dialog.Observation is { } server)
             await session.RememberServerAsync(server);
         var source = dialog.RequestedEdition is null ? UsageJoin.TypedAddress : UsageJoin.Link;
-        string? status = await shell.JoinServerAsync(target, source, dialog.RequestedEdition, dialog.Observation, alreadyLookedUp: true);
+        var status = await shell.JoinServerAsync(target, source, dialog.RequestedEdition, dialog.Observation, alreadyLookedUp: true);
         Render(target.Address);
         if (status is not null)
-            ShowRefreshStatus(status);
+            ShowJoinStatus(status);
     }
 
     private async void OnJoin(object sender, RoutedEventArgs args)
@@ -738,6 +747,8 @@ public sealed partial class ServersPage : Page
 
     internal Task UpdateGameStateAsync()
     {
+        if (joinStatus is { } status && !status.Stands(session.Game.State))
+            UpdateRefreshStatus();
         RenderDetails();
         return UpdateHostingStateAsync();
     }

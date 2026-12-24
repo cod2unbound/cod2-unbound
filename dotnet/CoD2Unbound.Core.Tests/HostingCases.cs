@@ -146,6 +146,16 @@ internal static partial class Program
             });
         }
 
+        Check("a kicked player waits where the server knows them", () =>
+        {
+            foreach (var row in root.GetProperty("joinAgain").EnumerateArray())
+            {
+                var server = HostedServer.New(edition: Enum.Parse<GameEdition>(row.String("engine")!, ignoreCase: true))
+                    with { Reach = Enum.Parse<HostedReach>(row.String("reach")!, ignoreCase: true) };
+                Equal(row.String("text"), HostedKick.JoinAgain(server));
+            }
+        });
+
         Check("kick without the whole list, or without the server, kicks nobody", () =>
         {
             var row = root.GetProperty("kicks").EnumerateArray().Last();

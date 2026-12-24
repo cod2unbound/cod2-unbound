@@ -209,6 +209,51 @@ internal static partial class Program
             Equal(TimeSpan.FromMilliseconds(500), clock.GetElapsedTime(0));
         });
 
+        Check("The answer to a join goes with its game, however that ends", () =>
+        {
+            var clock = new AdvancingClock();
+            var processes = new TestProcessSupervisor();
+            var files = new MemoryPlatform("C:/data");
+            foreach (string archive in GameArchives.Required)
+                files.PutFile(archive);
+            var lifecycle = new GameLifecycle(processes, new TestGameHost(processes, clock), files, clock);
+            var request = new ClientLaunchRequest(GameEdition.Original, new GameSettings(), "C:/data", "C:/home")
+                { Link = LaunchLink.Direct("127.0.0.1") };
+            Equal(null, lifecycle.State.StatusOf("Launching"));
+            GameSessionState Look()
+            {
+                lifecycle.ReconcileAsync().GetAwaiter().GetResult();
+                return lifecycle.State;
+            }
+            foreach (int code in new[] { 1, 0, unchecked((int)0xC0000005) })
+            {
+                var before = Look();
+                Equal(GameStartState.Started, lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+                var status = lifecycle.State.StatusOf("Launching")!;
+                Equal(true, status.Stands(Look()));
+                processes.Process!.Complete(code);
+                Equal(false, status.Stands(Look()));
+                Equal(null, lifecycle.State.StatusOf("Launching"));
+                Equal(false, lifecycle.State.ShowsSame(before));
+                Equal(true, Look().ShowsSame(lifecycle.State));
+            }
+
+            // Two games that close alike, the second between two looks: the pages still hear of its end.
+            var closed = lifecycle.State;
+            Equal(GameStartState.Started, lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+            var last = lifecycle.State.StatusOf("Launching")!;
+            processes.Process!.Complete(closed.ExitedClient!.Value.Code);
+            Equal(closed.LastExit, Look().LastExit);
+            Equal(false, lifecycle.State.ShowsSame(closed));
+            Equal(false, last.Stands(lifecycle.State));
+
+            // Nothing started, so nothing is said; a sentence about no game stays.
+            processes.FailStart = true;
+            Refused(() => lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+            Equal(null, lifecycle.State.StatusOf("Launching"));
+            Equal(true, new JoinStatus("This server needs CoD2x.").Stands(lifecycle.State));
+        });
+
         Check("Game close's ten-second grace includes time spent checking the process", () =>
         {
             var clock = new AdvancingClock();

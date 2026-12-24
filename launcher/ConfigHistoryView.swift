@@ -10,6 +10,10 @@ struct ConfigHistoryView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
+        page.task(id: studio.dialect) { await studio.loadGameKeys() }
+    }
+
+    private var page: some View {
         GeometryReader { proxy in
             if proxy.size.width >= 760 {
                 HStack(alignment: .top, spacing: 16) {

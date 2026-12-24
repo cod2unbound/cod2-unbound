@@ -125,6 +125,7 @@ enum ExtrasParity {
         let diff = ConfigDiff.changes(from: original, nil, to: modified, nil, chains: (nil, Data("echo hello".utf8)), specs: specs, catalog: catalog, dialect: .cod2x)
         let change: [String: Any] = ["original": original.base64EncodedString(), "modified": modified.base64EncodedString(),
             "changes": diff.map { ["id": $0.id, "label": $0.label, "before": $0.then, "after": $0.now] }, "summary": ConfigDiff.sentence(diff)]
+        let history = try history(scratch: scratch, specs: specs, catalog: catalog)
         let duration = [-1.0, 0, 0.49, 0.5, 59.5, 90.5, 3_901, 1e300].map { ["seconds": $0, "result": ParityMatchFacts.duration($0)] }
         let contrast: [[String: Any]] = [(0.0, 0.96), (0.1, 0.95), (0.9, 0.98), (1.0, 0.03)].map { low, high in
             ["low": low, "high": high, "dark": ScrimMath.darkScrim(high: high, text: 0.9),
@@ -132,10 +133,50 @@ enum ExtrasParity {
         }
 
         return ["artwork": artwork, "cod2x": cod2x, "config": config, "values": values, "loadouts": loadouts,
-            "preferences": preferences, "diff": change, "duration": duration, "contrast": contrast,
+            "preferences": preferences, "diff": change, "history": history, "duration": duration, "contrast": contrast,
             "existing": existing, "library": ["data": libraryData.base64EncodedString(), "played": read.played.keys.sorted()],
             "addresses": serverCases, "input": inputCases, "session": ["main": active, "launch": launch.profileID, "reserved": reserved,
                 "originalSelection": selection.base64EncodedString(), "temporary": temporary.base64EncodedString(),
                 "restored": restored.base64EncodedString()]]
+    }
+
+    /// The game's own keys by the archives they come from, and what History says of a loadout after a game wrote it out.
+    @MainActor private static func history(scratch: URL, specs: [String: ConfigSettingSpec], catalog: ConfigCatalog) throws -> [String: Any] {
+        let own = "bind w \"+forward\"\nbind t \"chatmodepublic\"\nbind v \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nbind F9 \"\"\n"
+        func archive(_ files: [(String, String)]) -> Data { ArchiveFixture.archive([.init(name: "maps/", data: Data(), stored: true)] + files.map { .init(name: $0.0, data: Data($0.1.utf8)) }) }
+        let first = archive([("default_mp.cfg", own)]), german = archive([("language.cfg", "bind z \"+talk\"\n")])
+        let games: [(String, [String: Data])] = [
+            ("one file", ["iw_00.iwd": first]),
+            ("the last archive by name", ["iw_00.iwd": first, "iw_03.iwd": archive([("DEFAULT_MP.CFG", "bind w \"+back\"\n")]), "iw_01.iwd": archive([("default_mp.cfg", "bind w \"+moveup\"\n")])]),
+            ("a language", ["iw_00.iwd": first, "localized_german_iw00.iwd": german]),
+            ("a language's own defaults", ["iw_00.iwd": first, "localized_german_iw00.iwd": archive([("default_localize_mp.cfg", "bind y \"+forward\"\n")])]),
+            ("an empty file counts as missing", ["iw_00.iwd": first, "iw_02.iwd": archive([("default_localize_mp.cfg", "")])]),
+            ("two languages", ["iw_00.iwd": first, "localized_german_iw00.iwd": german, "localized_english_iw00.iwd": german]),
+            ("a damaged archive", ["iw_00.iwd": first, "iw_05.iwd": first.prefix(first.count - 40)]),
+            ("a player's own archive", ["iw_00.iwd": first, "zz_mine.iwd": archive([("default_mp.cfg", "bind w \"+back\"\n")])]),
+            ("none", [:])]
+        let folder = scratch.appendingPathComponent("parity-game-keys")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let keys = try games.enumerated().map { index, game -> [String: Any] in
+            let home = folder.appendingPathComponent("\(index)"), main = home.appendingPathComponent("main")
+            try FileManager.default.createDirectory(at: main, withIntermediateDirectories: true)
+            for (name, data) in game.1 { try data.write(to: main.appendingPathComponent(name)) }
+            let keys = GameKeys.keys(GameKeyFiles.read(home.path), dialect: .cod2x)
+            return ["name": game.0, "archives": game.1.mapValues { $0.base64EncodedString() }, "keys": Dictionary(uniqueKeysWithValues: keys.map { ("\($0.key)", $0.value) })]
+        }
+        let known = GameKeys.keys(["default_mp.cfg": Data(own.utf8)], dialect: .cod2x)
+        let made = "seta m_filter \"1\"\nbind t \"\"\n"
+        let saved = "unbindall\nbind W \"+forward\"\nbind V \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nseta cg_blood \"1\"\nseta m_filter \"1\"\nseta sensitivity \"5\"\n"
+        let played = saved.replacingOccurrences(of: "bind V", with: "bind K").replacingOccurrences(of: "\"5\"", with: "\"3.5\"")
+        let mixed = "seta com_hunkMegs \"200\"\nseta cg_drawFPS \"1\"\nseta r_aaAlpha \"2\"\nseta sensitivity \"3\"\nseta name \"Harbor\"\n"
+        let rows = [(made, saved, true), (made, saved, false), (made, played, true), (made, "bind t \"\"\n", true), ("seta m_filter \"0\"\n", "", true),
+                    ("", "bind F1 \"vote yes\"\n", true), ("", "unbind w\n", true), ("bind w \"+forward\"\n", "", true), ("", "unbindall\n", true),
+                    (saved, played, true), (saved, played, false), ("", mixed, true), (mixed, "", true)]
+        let changes = rows.map { before, after, knows -> [String: Any] in
+            let diff = ConfigDiff.changes(from: Data(before.utf8), nil, to: Data(after.utf8), nil, specs: specs, catalog: catalog, dialect: .cod2x, gameKeys: knows ? known : [:])
+            return ["from": before, "to": after, "keys": knows, "summary": ConfigDiff.sentence(diff),
+                    "changes": diff.map { ["id": $0.id, "label": $0.label, "before": $0.then, "after": $0.now] }]
+        }
+        return ["own": own, "games": keys, "changes": changes]
     }
 }

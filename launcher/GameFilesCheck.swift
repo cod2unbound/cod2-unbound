@@ -81,6 +81,33 @@ enum GameFilesStopped: Error, Equatable {
     case file(String), folder, changed
 }
 
+/// The files that hold the keys the game sets by itself, read from the player's own archives.
+enum GameKeyFiles {
+    static let names = ["default_localize_mp.cfg", "default_mp.cfg", "language.cfg"]
+
+    /// Each file from the archive the game takes it from: the last one by name first, and a language's after all others.
+    /// Empty when an archive can't be read or more than one language is there: then nobody knows what the game takes.
+    static func read(_ folder: String) -> [String: Data] {
+        guard let files = try? GameFilesCheck.files(folder) else { return [:] }
+        let localized = files.filter { $0.name.lowercased().hasPrefix("main/localized_") }
+        guard Set(localized.map { $0.name.lowercased().split(separator: "_")[1] }).count <= 1 else { return [:] }
+        var found: [String: Data] = [:]
+        for file in files.filter({ !localized.contains($0) }).reversed() + localized.reversed() {
+            let url = URL(fileURLWithPath: folder).appendingPathComponent(file.name)
+            guard let directory = try? IWDDirectory(url), let archive = try? FileHandle(forReadingFrom: url) else { return [:] }
+            defer { try? archive.close() }
+            // The game counts an empty file as missing.
+            for entry in directory.entries where entry.expanded > 0 {
+                let name = entry.name.lowercased()
+                guard names.contains(name), found[name] == nil else { continue }
+                guard let text = directory.read(name, from: archive) else { return [:] }
+                found[name] = text
+            }
+        }
+        return found
+    }
+}
+
 enum GameFilesCheck {
     /// The folder, or something in it, can't be read.
     struct Unreadable: Error {}

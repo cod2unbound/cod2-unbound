@@ -8,7 +8,7 @@ import Foundation
     }
     static func bytes(_ text: String) -> Data { Data(text.utf8) }
 
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         let scratch = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TMPDIR"]!)
         let catalog = try ConfigCatalog(data: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 
@@ -252,6 +252,20 @@ import Foundation
         model.saveSnapshot()
         require(session.history.first?.summary == "Saved a snapshot" && session.history.first?.beforeData == session.history.first?.data)
         print("PASS: History differences in plain names and restore as a new transaction")
+        // The game's own keys are read once per folder and game version; a key it wrote out as it was is no change.
+        let game = "bind w \"+forward\"\nbind v \"mp_QuickMessage\"\n"
+        model.gameFolder = { "game" }
+        model.gameKeyFiles = { $0 == "game" ? ["default_mp.cfg": Data(game.utf8)] : [:] }
+        let start = ConfigProfileVersion(config: bytes("seta sensitivity \"2.8\"\n"), metadata: nil)
+        let wrote = ConfigHistoryEntry(source: .gameSession, summary: "", before: start,
+            after: .init(config: bytes("unbindall\n" + game + "bind F6 \"kill\"\nseta m_filter \"0\"\nseta sensitivity \"2.8\"\n"), metadata: nil))
+        require(model.changes(in: wrote).map(\.now) == ["3 keys changed"], "without the game's files only the loadout's own lines are known")
+        await model.loadGameKeys()
+        require(model.changes(in: wrote).map(\.now) == ["1 key changed"])
+        model.gameFolder = { "" }
+        await model.loadGameKeys()
+        require(model.changes(in: wrote).map(\.now) == ["3 keys changed"])
+        print("PASS: History counts no key or setting that the game wrote out as it already was")
 
         // New loadouts: a copy or the game's defaults, shown but not made active.
         let active = try Data(contentsOf: activeFile)

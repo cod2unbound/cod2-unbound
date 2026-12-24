@@ -129,7 +129,7 @@ enum HostingParity {
         let downloads: [String: Any] = ["files": downloadFiles.map { ["path": $0.0, "bytes": $0.1] }, "record": downloadRecord.base64EncodedString(), "listed": listed]
         for (path, _) in downloadFiles { try FileManager.default.removeItem(at: downloadHome.appendingPathComponent(path)) }
         try FileManager.default.removeItem(at: downloadHome)
-        return ["configs": configs, "status": statuses, "kicks": try KickParity.build(), "listing": listing.base64EncodedString(), "releases": releases, "configName": HostingConfig.configName,
+        return ["configs": configs, "status": statuses, "kicks": try KickParity.build(), "joinAgain": KickParity.joinAgain(), "listing": listing.base64EncodedString(), "releases": releases, "configName": HostingConfig.configName,
                 "custom": ["archives": archives, "content": contentJSON, "cases": customCases,
                            "summary": HostingCustom.summary(content), "footer": HostingCustom.footer(content), "sizes": sizes,
                            "names": names, "folders": folders, "serverLines": serverLines, "downloads": downloads]]
@@ -160,6 +160,12 @@ enum KickParity {
     /// `row` is the clicked line; the server is in `then` from the first command on, and in `last` for the second look.
     struct Case { var title: String, shown: [Client], row = 1, then: [Client]? = nil, compared: [Client]? = nil, last: [Client]? = nil, want: String }
 
+    static func joinAgain() -> [[String: String]] {
+        GameEngine.allCases.flatMap { engine in HostedServer.Reach.allCases.map { reach in
+            var server = HostedServer.new(engine: engine); server.reach = reach
+            return ["engine": engine.rawValue, "reach": reach.rawValue, "text": HostedKick.joinAgain(server)]
+        } }
+    }
     static func build() throws -> [[String: Any]] {
         let ash = Client(slot: 0, name: "Ash", score: 4), oak = Client(slot: 5, name: "Oak", score: 9)
         func one(_ title: String, _ name: String, _ slot: Int = 3) -> Case {
