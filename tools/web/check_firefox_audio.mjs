@@ -88,7 +88,7 @@ async function verifyMenu() {
   await measure('Open Options', true, options);
   await click(483, 227); // Sound
   await measure('Sound menu', music);
-  await click(302, 105); // Left end of Master Volume
+  await click(291, 105); // Left of the thumb’s travel on Master Volume
   await measure('Master Volume at minimum', false);
   await click(466, 300); // Back
   await measure('Open Options muted', false, options);
