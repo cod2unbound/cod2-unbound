@@ -37,6 +37,21 @@ int Cod2x_ServerGameVersion(void) { return revision; }
 const char *Cod2x_HostRelease(void) { return COD2X_RELEASE; }
 void SV_Cod2xMatchInit(void) {}
 void G_Cod2xWallbangInit(void) {}
+/* When the search finds no ban list, the game looks where it writes one. There is none there either. */
+static dvar_t home = {.current.string = "/home"};
+const dvar_t *fs_homepath = &home;
+char fs_gamedir[256] = "main";
+int fs_loadStack;
+void FS_BuildOSPath(const char *base, const char *game, const char *name, char *path)
+{
+    assert(base == home.current.string && game == fs_gamedir);
+    strcpy(path, name);
+}
+FILE *FS_FileOpen(const char *path, const char *mode)
+{
+    assert(!strcmp(path, "ban.txt") && !strcmp(mode, "rb"));
+    return NULL;
+}
 const dvar_t *Dvar_RegisterString(const char *name, const char *value, unsigned short flags)
 {
     none.current.string = "";
