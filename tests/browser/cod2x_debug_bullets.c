@@ -6,6 +6,8 @@
 #include <stdio.h>
 
 cg_t cgArray[1];
+static centity_t entities[1024];
+centity_t *cg_entities = entities;
 static snapshot_t snapshot;
 static unsigned short barrel = 7;
 weapSlot_t (*s_barrelTags[4])[64] = { (void *)&barrel };

@@ -37,8 +37,13 @@ PLAIN, CODX = 'plain', 'cod2x'
 EDITIONS = {PLAIN: [], CODX: ['-DCOD2_CODX=1', '-DCOD2_FEATURE_SCRIPT_NET=1']}
 BOTH = (PLAIN, CODX)
 # A test that includes a whole engine file and answers only the calls it reaches. One it does not
-# answer still ends the program when it is made. A variable it does not have stands at address zero.
-LOOSE = '-fno-lto -Wl,--unresolved-symbols=ignore-all -sERROR_ON_UNDEFINED_SYMBOLS=0 '
+# answer still ends the program when it is made. The linker names a variable it does not
+# have. With --unresolved-symbols=ignore-all that one would stand at address zero, and nobody would notice.
+LOOSE = '-fno-lto -sERROR_ON_UNDEFINED_SYMBOLS=0 '
+# In Node a read or write at address zero, or beyond the memory in use, ends the program. The game reads
+# and writes some numbers at odd addresses, which WebAssembly allows, so UNALIGNED takes that check back.
+CHECKED = ['-sSAFE_HEAP=1']
+UNALIGNED = 'alignfault = () => {};\n'
 GL = 'src/web/webgl2_compat.c '
 D3D = 'src/PC/gfx_d3d/'
 MATH = 'src/PC/universal/com_math.c '
@@ -217,7 +222,8 @@ def build(out, name, edition, log):
     elif how == RESUME:
         place = []
     else:
-        place = ['-sENVIRONMENT=node,worker' if '-pthread' in more else '-sENVIRONMENT=node']
+        place = ['-sENVIRONMENT=node,worker' if '-pthread' in more else '-sENVIRONMENT=node',
+                 *CHECKED, '--pre-js', str(out / 'unaligned.js')]
     command = ['emcc', *FLAGS, *EDITIONS[edition], f'tests/browser/{name}.c', *more.split(), *place, '-o', str(target)]
     log.write_text(' '.join(command) + '\n')
     return run(command, log, cwd=ROOT, timeout=600)
@@ -334,6 +340,7 @@ def main():
         out = args.out.resolve()
         out.mkdir(parents=True, exist_ok=True)
         (out / 'shell.html').write_text(SHELL)
+        (out / 'unaligned.js').write_text(UNALIGNED)
         if args.pages:
             jobs = [job for job in jobs if TABLE[job[0]][1] in (PAGE, RESUME)]
             work, workers = functools.partial(run_page, args.pages, out), 1

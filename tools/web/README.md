@@ -892,7 +892,7 @@ for edition in 0 1; do
   emcc -O2 -flto -fno-strict-aliasing -DCOD2_CODX=$edition -DCOD2_PORT_DEBUG=0 \
     -Wno-error=incompatible-pointer-types -Isrc -Isrc/headers -Isrc/web/seams \
     tests/browser/render_scale_commands.c -sERROR_ON_UNDEFINED_SYMBOLS=0 \
-    -Wl,--unresolved-symbols=ignore-all -sENVIRONMENT=node -o build/web/render-scale-check/commands.js
+    -sENVIRONMENT=node -o build/web/render-scale-check/commands.js
   node build/web/render-scale-check/commands.js
 done
 ```
@@ -919,7 +919,7 @@ match and while a map loads. Add `-DCOD2_CODX=1` for CoD2x.
 mkdir -p build/web/flat-check
 check="-O2 -fno-strict-aliasing -DCOD2_PORT_DEBUG=0 -Isrc -Isrc/headers -Isrc/web/seams \
   -Wno-error=incompatible-pointer-types -Wno-error=int-conversion -Wno-error=implicit-function-declaration \
-  -sERROR_ON_UNDEFINED_SYMBOLS=0 -Wl,--unresolved-symbols=ignore-all -sENVIRONMENT=node"
+  -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node"
 emcc $check tests/browser/flat_to_world.c src/PC/gfx_d3d/rb_state.c src/PC/universal/com_math.c \
   src/Mac/DirectX_9/MacOpenGLUtils.c -o build/web/flat-check/flat.js
 node build/web/flat-check/flat.js
@@ -1187,7 +1187,7 @@ for t in controls debug_bullets third_person mounted_gun commands model_cache pl
   emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -DCOD2_FEATURE_SCRIPT_NET=1 \
     -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
     -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_$t.c -DCOD2_PORT_DEBUG=0 \
-    -Wl,--unresolved-symbols=ignore-all -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
     -o build/web/cod2x-client/$t.js && node build/web/cod2x-client/$t.js || break
 done
 ```
@@ -1201,7 +1201,7 @@ mkdir -p build/web/recording
 for t in state player; do
   emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
     -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/recording_$t.c -DCOD2_PORT_DEBUG=0 \
-    -Wl,--unresolved-symbols=ignore-all -sERROR_ON_UNDEFINED_SYMBOLS=0 -sINITIAL_MEMORY=128MB -sALLOW_MEMORY_GROWTH=1 \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sINITIAL_MEMORY=128MB -sALLOW_MEMORY_GROWTH=1 \
     -sSTACK_SIZE=4MB -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
     -o build/web/recording/$t.js && node build/web/recording/$t.js || break
 done
