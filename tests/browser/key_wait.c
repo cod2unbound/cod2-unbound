@@ -18,6 +18,9 @@ typedef struct netProfileInfo_t netProfileInfo_t;
 typedef struct serverStatic_t serverStatic_t;
 #include "key_wait_types.h"
 
+#ifndef COD2_CODX
+#define COD2_CODX 0
+#endif
 #if COD2_CODX
 #define EDITION "cod2x"
 enum { STOCK = 0 };
@@ -38,11 +41,12 @@ static const dvar_t *offPointer = &off, *kickPointer = &kickBanTime;
 void *imp_net_lanauthorize = &offPointer, *imp_sv_kickBanTime = &kickPointer;
 const dvar_t *com_dedicated = &off, *sv_packet_info = &off;
 static const netadr_t guest = {NA_IP, {8, 7, 6, 5}, 100}, second = {NA_IP, {9, 9, 9, 9}, 7},
-                      home = {NA_IP, {192, 168, 1, 6}, 100};
+                      home = {NA_IP, {192, 168, 1, 6}, 100}, relay = {NA_IP, {8, 9, 6, 5}, 100};
 static int inReach = 1, asked, argc;
-static char words[8][64], said[4096]; /* the last line a player got */
+static char words[8][64], said[4096], question[4096]; /* the last line a player got, and the key server */
 
 int Web_KeyServerInReach(void) { return inReach; }
+int Web_FromMatchAddress(netadr_t from) { return from.type == NA_IP && !memcmp(from.ip, relay.ip, 4); }
 int Dvar_GetInt(const char *name) { return 0; }
 Bool Dvar_GetBool(const char *name) { return 0; }
 const dvar_t *Dvar_RegisterString(const char *name, const char *value, unsigned short flags)
@@ -66,6 +70,7 @@ Bool NET_OutOfBandPrint(netsrc_t sock, netadr_t to, const char *data)
 {
     if (NET_CompareAdr(to, svs.authorizeAddress)) {
         assert(!strncmp(data, "getIpAuthorize ", 15));
+        snprintf(question, sizeof(question), "%s", data);
         ++asked;
     } else
         snprintf(said, sizeof(said), "%s", data);
@@ -175,8 +180,28 @@ static void is(const char *what, int got, int wanted)
     }
 }
 
+/* Whether the question about this player names their key's hash. */
+static int names_key(netadr_t from, const char *hash)
+{
+    char line[128], end[80];
+    snprintf(line, sizeof(line), "getchallenge 0 %s", hash);
+    snprintf(end, sizeof(end), " PB \"%s\"", hash);
+    question[0] = 0;
+    receive(from, line);
+    assert(question[0]);
+    return strlen(question) > strlen(end) && !strcmp(question + strlen(question) - strlen(end), end);
+}
+
 int main(void)
 {
+#define HASH "7e3a57737a63f8e04d060cebec18fe1d"
+    /* CoD2x sends every player's on. The plain game's page does for players in other browsers only, who
+     * share the relay's address, and only what can be a hash. The Mac never does. */
+    start(1);
+    assert(names_key(relay, HASH) == (COD2_CODX || COD2_HOSTED) && names_key(guest, HASH) == COD2_CODX);
+    if (STOCK)
+        assert(!names_key(relay, HASH "0") && !names_key(relay, "7e3x") && !names_key(relay, "\"") && !names_key(relay, ""));
+
     /* CoD2x lets a player in after five seconds everywhere. The plain game waits. */
     int five = 5500;
 
@@ -201,6 +226,23 @@ int main(void)
     assert(!said[0] && asked == 1);
     answer(guest, "accept KEY_IS_GOOD 123");
     assert(!strncmp(said, "challengeResponse ", 18));
+
+    /* A short ban goes by the key server's number, for five minutes. The plain game asks for it here. */
+    kickBanTime.current.value = 300;
+    netadr_t first = relay, other = relay;
+    other.port = 101;
+    for (int minutes = 0; STOCK && minutes < 6; minutes += 5) {
+        start(1);
+        svs.tempBans[0].guid = 77;
+        svs.tempBans[0].banTime = svs.time;
+        svs.time += minutes * 60000 + 1;
+        receive(first, "getchallenge 0 " HASH);
+        receive(other, "getchallenge 0 0a0a87bc6a8396856b036abccd2acff1");
+        answer(first, "accept KEY_IS_GOOD 77");
+        assert(!strcmp(said, "error\n\x15You are temporarily banned from this server") == !minutes);
+        answer(other, "accept KEY_IS_GOOD 78");
+        assert(!strncmp(said, "challengeResponse ", 18));
+    }
 
     /* Only the key server itself can end the silence. */
     start(1);

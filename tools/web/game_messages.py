@@ -1,5 +1,6 @@
 """Read the few parts of the game's own packets that the relay has to check."""
 import hashlib
+import math
 import re
 
 OOB = b'\xff' * 4
@@ -97,18 +98,69 @@ def names_player(packet):
     return b'protocol_cod2x' in text or b'cl_hwid2' in text
 
 
+def _md5(data, state):
+    """MD5 with a start of its own, which Python's cannot take."""
+    size = (len(data) * 8).to_bytes(8, 'little')
+    data += b'\x80' + bytes(-(len(data) + 9) % 64) + size
+    for at in range(0, len(data), 64):
+        words = [int.from_bytes(data[at + i:at + i + 4], 'little') for i in range(0, 64, 4)]
+        a, b, c, d = state
+        for i in range(64):
+            mix, word = ((b & c | ~b & d, i), (d & b | ~d & c, 5 * i + 1), (b ^ c ^ d, 3 * i + 5), (c ^ (b | ~d), 7 * i))[i // 16]
+            mix = (mix + a + int(abs(math.sin(i + 1)) * 2 ** 32) + words[word % 16]) & 0xffffffff
+            turn = ((7, 12, 17, 22), (5, 9, 14, 20), (4, 11, 16, 23), (6, 10, 15, 21))[i // 16][i % 4]
+            a, b, c, d = d, b + (mix << turn | mix >> 32 - turn) & 0xffffffff, b, c
+        state = [old + new & 0xffffffff for old, new in zip(state, (a, b, c, d))]
+    return b''.join(part.to_bytes(4, 'little') for part in state)
+
+
+def key_hash(key):
+    """What the game sends to a server for its CD key (Com_CDKeyHashBytes in cdkey_hash.h)."""
+    start = [first + 0xb684a3 * times & 0xffffffff for first, times in
+             zip((0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476), (11, 71, 37, 97))]
+    return _md5(key.upper(), start).hex().encode('ascii')
+
+
+def asks_to_join(packet):
+    """The key's hash in a player's request for a challenge, empty without a proper one. None for any other packet."""
+    if not packet.startswith(OOB) or re.split(br'[\x00-\x20]', packet[4:32], maxsplit=1)[0].lower() != b'getchallenge':
+        return None
+    request = re.fullmatch(OOB + br'getchallenge 0 "([0-9a-f]{32})"[\x00\r\n]*', packet)
+    return request[1] if request else b''
+
+
+def ban_number(player):
+    """The number by which a match of the original game bans a browser player, never 0. It belongs to the key, as the ID does."""
+    return int(player[6:14], 16) & 0x7fffffff or 1
+
+
+def answer_with(answer, number):
+    """The key server's yes with this number in place of its own. Anything else stays as it is."""
+    allowed = re.fullmatch(br'(\xff{4}ipAuthorize -?[0-9]{1,10} accept)(?:\s+("[^"]*"|[^\s"]+)(?:\s+("[^"]*"|[^\s"]+)(.*))?)?[\s\x00]*',
+                           answer, re.S | re.I)
+    if not allowed:
+        return answer
+    return b'%s %s %d%s' % (allowed[1], allowed[2] or b'KEY_IS_GOOD', number, allowed[4] or b'')
+
+
+def shown_key(authorization):
+    """The CD key in a player's authorization packet, or None."""
+    request = re.fullmatch(OOB + br'getKeyAuthorize [01] ([0-9A-Za-z]{16}) PB [0-9A-Fa-f]{0,32}[\x00\r\n]*', authorization)
+    return request and request[1].upper()
+
+
 def player_id(authorization):
     """The ID that belongs to the CD key in a player's authorization packet, or None.
 
     It starts with a mark, so a server can tell a browser player from a
     computer's own ID. The game computes the same (src/web/cod2x_player_identity.c).
     """
-    request = re.fullmatch(OOB + br'getKeyAuthorize [01] ([0-9A-Za-z]{16}) PB [0-9A-Fa-f]{0,32}[\x00\r\n]*', authorization)
-    if not request:
+    key = shown_key(authorization)
+    if not key:
         return None
     # Never change this text after the first release: every player would get another ID, and every
     # ban made by it would be void. src/web/cod2x_player_identity.c has the same.
-    digest = hashlib.sha256(b'browser player identity 1\n' + request[1].upper()).hexdigest()
+    digest = hashlib.sha256(b'browser player identity 1\n' + key).hexdigest()
     return b'c0d2eb' + digest[:26].encode('ascii')
 
 

@@ -570,6 +570,7 @@ class Person:
         self.lookups = Allowance(1, 10)
         self.fetched = Allowance(FILE_RATE, FILE_BURST)
         self.keys = {}
+        self.hashes = {}
         self.new_keys = Allowance(1 / KEY_RENEWAL, KEYS)
 
     def shows_key(self, authorization, now):
@@ -583,7 +584,16 @@ class Person:
         if not known and not self.new_keys.take(1, now):
             return 'too_many'
         self.keys[player] = now
+        self.hashes[game_messages.key_hash(game_messages.shown_key(authorization))] = player
         return 'known' if known else 'new'
+
+    def number(self, key_hash, now):
+        """The number that belongs to a key this person showed, by the key's hash, or None. The relay worked the hash
+        out itself, so nobody can show a key and call it by somebody else's."""
+        player = self.hashes.get(key_hash)
+        if player not in self.keys or now - self.keys[player] >= KEY_LIFETIME:
+            return None
+        return game_messages.ban_number(player)
 
     def holds(self, request, now):
         """Whether a connection request carries the ID of a key this person showed, once."""
@@ -609,6 +619,7 @@ class Person:
 
     def forget(self, now):
         self.keys = {player: shown for player, shown in self.keys.items() if now - shown < KEY_MEMORY - FORGET_INTERVAL}
+        self.hashes = {name: player for name, player in self.hashes.items() if player in self.keys}
         self.files = {url: named for url, named in self.files.items() if now - named[1] < FILE_LIFETIME}
         self.asked = {server: sent for server, sent in self.asked.items() if now - sent < NEW_SERVERS_WINDOW}
 
@@ -875,6 +886,7 @@ class BrowserMatch(asyncio.DatagramProtocol):
         self.peers = {}
         self.pending_status = {}
         self.pending = {}
+        self.numbers = {}
         self.incoming = asyncio.Queue(maxsize=512)
         # Together, strangers cannot use up the host's connection or make
         # this port worth abusing. Players are counted separately.
@@ -969,11 +981,12 @@ class BrowserMatch(asyncio.DatagramProtocol):
         now = asyncio.get_running_loop().time()
         if address == self.authority:
             message = re.match(OOB + br'ipAuthorize (-?[0-9]{1,10}) ', data)
-            if len(data) > 2048 or not message or self.pending.pop(message[1], 0) <= now:
+            expiration, number = self.pending.pop(message[1], (0, None)) if message else (0, None)
+            if len(data) > 2048 or expiration <= now:
                 return
             answer = data[message.end():].split(None, 1)[:1]
             self.counts.add('match_keys', {b'accept': 'accepted', b'deny': 'denied'}.get(b''.join(answer).lower(), 'other'))
-            frame = HOST_AUTH_ADDRESS + data
+            frame = HOST_AUTH_ADDRESS + (game_messages.answer_with(data, number) if number else data)
         elif self.accepts(data, address, now):
             frame = self.header(address) + data
         else:
@@ -985,19 +998,29 @@ class BrowserMatch(asyncio.DatagramProtocol):
     def error_received(self, error):
         """A departed player's machine may refuse packets. The game times them out."""
 
+    def learn(self, key_hash, number):
+        """A player of this site is about to ask to be let in, with a key that the relay saw."""
+        self.numbers.pop(key_hash, None)
+        if len(self.numbers) >= MATCH_PEERS:
+            del self.numbers[next(iter(self.numbers))]
+        self.numbers[key_hash] = number
+
     def authorize(self, data, now):
         if not self.authority or len(data) > 256:
             return
-        request = re.fullmatch(OOB + br'getIpAuthorize (-?[0-9]{1,10}) ([0-9.]{7,15}) "[^"\x00-\x1f]*" [01](?: PB "[A-Za-z0-9]*")?[\r\n]*', data)
+        request = re.fullmatch(OOB + br'getIpAuthorize (-?[0-9]{1,10}) ([0-9.]{7,15}) "[^"\x00-\x1f]*" [01](?: PB "([A-Za-z0-9]*)")?[\r\n]*', data)
         if not request:
             return
         ip = request[2].decode('ascii')
-        self.pending = {tag: expiration for tag, expiration in self.pending.items() if expiration > now}
+        self.pending = {tag: waiting for tag, waiting in self.pending.items() if waiting[0] > now}
         if len(self.pending) >= 64 or not any(
                 known[0] == ip and self.peer(known, now) for known in list(self.peers)) or \
                 not self.authorizing.take(1, now):
             return
-        self.pending[request[1]] = now + 10
+        # The key server knows players by address, and those of the site all
+        # have this machine's: one number for all, and a ban for one would keep
+        # everybody out. So each gets the number of the key they showed.
+        self.pending[request[1]] = now + 10, self.numbers.get(request[3]) if ip == self.ip else None
         self.transport.sendto(data, self.authority)
 
     def reply(self, data, address, now):
@@ -1521,12 +1544,22 @@ async def run(args, *, stop=None):
                             pending_info[addr] = (challenge, loop.time())
                     elif data.startswith(OOB + b'getstatus'):
                         remember_status(data, pending_status, addr, loop.time())
+                    # A match hosted here bans by the key's number, which the relay gives. Whoever asks with a hash
+                    # that is none of their keys, or without one, would be let in as somebody else.
+                    keyless = False
+                    if matches and matches.owns(addr):
+                        key_hash = game_messages.asks_to_join(data)
+                        if key_hash is not None:
+                            number = person.number(key_hash, loop.time())
+                            keyless = number is None
+                            if number:
+                                matches.open[addr].learn(key_hash, number)
                     # The game asks for a number first, and repeats that and its request until it hears something.
-                    if data.startswith(OOB + b'getchallenge'):
+                    if data.startswith(OOB + b'getchallenge') and not keyless:
                         # A new attempt, so the key has its time again.
                         nameless = None
                         tries(addr)
-                    if named_player(data) and not person.holds(data, loop.time()):
+                    if keyless or named_player(data) and not person.holds(data, loop.time()):
                         if not nameless or nameless[0] != addr:
                             nameless = addr, loop.time()
                             tries(addr)
