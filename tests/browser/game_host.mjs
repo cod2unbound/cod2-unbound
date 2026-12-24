@@ -144,6 +144,7 @@ test('a host learns that the key server keeps new players out, and when it is ov
   assert.equal(asked.length, before);
 });
 
+// export-begin: app
 test('while the key server is silent the bar and the title of the sheet both say that nobody new can join', async () => {
   const {whoCanJoin} = await import('../../src/web/launcher/src/lib/key-silence.ts');
   const silent = 'Nobody new can join right now';
@@ -154,6 +155,7 @@ test('while the key server is silent the bar and the title of the sheet both say
   assert.match(panel, /<Head title=\{whoCanJoin\(state\.keysSilent\)\.title\}>/);
   assert.match(panel, /whoCanJoin\(state\.keysSilent\)\.bar/);
 });
+// export-end
 
 // export-begin: codx
 test('a CoD2x match lets players in without the key server, so its host hears nothing of it', async t => {
