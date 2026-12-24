@@ -243,6 +243,7 @@ int main(void)
 #endif
         check_roster(i);
     }
+    sharedUiInfo.numJoinGameTypes = 6; /* All and the five above */
     /* Each mask lists the servers allowed by one setting in isolation.
        Intersect masks to check the engine's result for a combination. */
     enum { ALPINE = 1, BEACON = 2, CEDAR = 4, DUNE = 8, ELM = 16, ALL = 31 };

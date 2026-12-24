@@ -762,6 +762,7 @@ and DX9 vertex colors with the streamed path, switches base vertices and
 color sources, and reuses a released map address.
 
 ```sh
+mkdir -p build/web/draw-check
 emcc -O2 -flto -Isrc/web -DCOD2_HOSTED=1 tests/browser/browser_world_vertices.c \
   src/web/webgl2_compat.c -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 \
   -o build/web/draw-check/world_vertices.html
@@ -972,7 +973,7 @@ font, text length, position, color and callback count for each painter.
 
 ```sh
 mkdir -p build/web/console-check
-emcc -O1 -Isrc -Isrc/headers -Wno-error=int-conversion \
+emcc -O1 -Isrc -Isrc/headers -Isrc/web/seams -Wno-error=int-conversion \
   -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration \
   tests/browser/console_exports.c src/PC/client_mp/cl_scrn_mp.c \
   -sENVIRONMENT=node -o build/web/console-check/calls.js
