@@ -137,6 +137,9 @@ const GameLaunch = (() => {
     return {name, time};
   }
 
+  // The lists of servers a join can begin from. Home is the launcher's plain address.
+  const serverLists = new Set(['#servers', '#favorites', '#recent']);
+
   // `loadout` names the choice that stands for this server only; Cod2Fs.settleConnection keeps it.
   function launch(address, options, edition = '', relay, password, recording, hosted, loadout) {
     if (address !== null && !endpoint(address)) throw Error('This server address isn’t valid.');
@@ -148,7 +151,8 @@ const GameLaunch = (() => {
     const target = page(gamePath(edition));
     const id = crypto.randomUUID();
     const request = JSON.stringify({
-      id, address, edition, password, recording, hosted, loadout, relay:address && relays.includes(relay) ? relay : undefined, ...settings(options),
+      id, address, edition, password, recording, hosted, loadout, relay:address && relays.includes(relay) ? relay : undefined,
+      from:address && serverLists.has(location.hash) ? location.hash : undefined, ...settings(options),
     });
     try { sessionStorage.setItem(scopeFor(target) + 'pending', request); }
     catch (error) {
@@ -184,6 +188,10 @@ const GameLaunch = (() => {
     return target;
   }
 
+  // Cancel leads there too, and a join that is given up leads to the list it began from.
+  const backTo = ({recording, hosted, from}) =>
+    homeOf(page('index.html'), recordingOf(recording), hosted).hash || (serverLists.has(from) ? from : '');
+
   // The starting card runs in the launcher folder. The parent game page
   // carries the relay choices and owns the pending request for its edition.
   function cancelStart(gameURL) {
@@ -191,24 +199,31 @@ const GameLaunch = (() => {
     if (game.origin !== root.origin ||
         !['', ...editions].some(edition => game.pathname === new URL(gamePath(edition), root).pathname))
       return new URL('index.html', root).href;
+    const back = page('index.html', game.search);
     let id = new URLSearchParams(game.hash.slice(1)).get('launch');
-    if (!game.hash && globalThis.parent?.location.href === game.href)
-      id = parent.history.state?.cod2Starting;
+    if (!game.hash && globalThis.parent?.location.href === game.href) {
+      const state = parent.history.state;
+      id = state?.cod2Starting;
+      // The game has taken its request by now and left the place here.
+      if (typeof state?.cod2Back === 'string') back.hash = state.cod2Back;
+    }
     if (id) {
       const ticket = scopeFor(game) + 'pending';
       try {
         const request = JSON.parse(sessionStorage.getItem(ticket));
         if (request?.id === id) {
           sessionStorage.removeItem(ticket);
-          return homeOf(page('index.html', game.search), recordingOf(request.recording), request.hosted).href;
+          back.hash = backTo(request);
+          return back.href;
         }
       } catch { /* A storage failure must still let the player go home. */ }
     }
-    return page('index.html', game.search).href;
+    return back.href;
   }
 
   // Reload can be the way back to the menu after a failed Join. Keep only
-  // the launcher layout on this history entry, never the invitation or args.
+  // the launcher layout and the way back on this history entry, never the
+  // invitation or args.
   let reloadEdition = globalThis.history?.state?.cod2Launcher;
   function menuAfterReload() {
     if (location.hash || location.pathname !== page('cod2.html').pathname) return null;
@@ -269,7 +284,8 @@ const GameLaunch = (() => {
       if (sessionStorage.getItem(ticket) !== request)
         throw Error('The launch request changed. Start again from the launcher.');
       sessionStorage.removeItem(ticket);
-      history.replaceState({cod2Launcher:data.edition || ''}, '', page('cod2.html').href);
+      const cod2Back = backTo(data) || undefined;
+      history.replaceState({cod2Launcher:data.edition || '', ...cod2Back && {cod2Back}}, '', page('cod2.html').href);
       recentScope = homeScope;
       // A server link can start a game before the first visit to Home.
       try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }
