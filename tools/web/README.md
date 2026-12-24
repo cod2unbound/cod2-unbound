@@ -632,6 +632,11 @@ status and recording meter. It checks input routing for the three clickable
 selectors. Run it in the Emscripten environment and filesystem used to
 configure the builds.
 
+The check also builds each edition once more in a temporary folder, with the
+same settings and one object file for each source. The linker then names every
+call that does not fit its function. The release build would put a trap there
+without a word, and the page would stop in the middle of a game.
+
 ```sh
 python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
 ```

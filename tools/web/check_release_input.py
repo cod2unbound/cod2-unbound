@@ -3,11 +3,13 @@ import argparse
 import ast
 import json
 import mmap
+import os
 from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
+import tempfile
 
 
 def check_report_files(paths):
@@ -343,6 +345,29 @@ def check(build, edition):
     print(f"{edition}: network bounds, snapshots, retail menu drawing, quick messages, key routing, key labels, voice routing, chat localization and shadow dispatch passed")
 
 
+def check_signatures(build, edition):
+    """Every call fits the function it reaches.
+
+    The release build joins all files before it looks at them, and then puts a
+    trap where a call and its function disagree. The page stops there, in the
+    middle of a game. A build of separate files compares the two and says so.
+    It takes the settings of the finished build, and under a minute.
+    """
+    settings = [f"-D{line}" for line in (build / "CMakeCache.txt").read_text().splitlines()
+                if re.match(r"(?:COD2_\w+|CMAKE_BUILD_TYPE):", line) and "COD2_WEB_CHECK_SIGNATURES" not in line]
+    source = re.search(r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.*)$", (build / "CMakeCache.txt").read_text(), re.M)[1]
+    with tempfile.TemporaryDirectory(prefix="cod2-signatures-") as folder:
+        for command in (["emcmake", "cmake", "-S", source, "-B", folder, *settings, "-DCOD2_WEB_CHECK_SIGNATURES=ON"],
+                        ["cmake", "--build", folder, "--parallel", str(min(4, os.cpu_count() or 1))]):
+            done = subprocess.run(command, capture_output=True, text=True)
+            if done.returncode:
+                found = [line for line in (done.stdout + done.stderr).splitlines()
+                         if re.search("mismatch|error|>>> defined", line)]
+                raise ValueError(f"{edition}: a call does not fit its function, or the build of separate files failed\n"
+                                 + "\n".join(found[:40] or done.stderr.splitlines()[-20:]))
+    print(f"{edition}: every call fits its function")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stock", type=Path, required=True)
@@ -351,5 +376,6 @@ if __name__ == "__main__":
     try:
         for edition, build in vars(options).items():
             check(build, edition)
+            check_signatures(build, edition)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
