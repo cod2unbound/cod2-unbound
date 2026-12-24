@@ -52,7 +52,7 @@ int RB_CalcSunSpriteSamples(void)
     if (!query)
         return 0;
 #if COD2_HOSTED
-    return 1; /* WebGL only says whether any of the square was visible. */
+    return 16; /* The pieces the square is asked in: seams/rb_sky/01.inc. */
 #endif
     void *device = (void *)((DxGlobals *)imp_dx)->device;
     void **deviceTable = *(void ***)device;
@@ -220,6 +220,10 @@ static void RB_BeginSunSurface(const Material *material, MaterialTechniqueType t
     }
 }
 
+#if COD2_HOSTED
+#include "rb_sky/01.inc"
+#endif
+
 static float RB_SunEffectFraction(float dot, float minDot, float maxDot)
 {
     if (!(dot > minDot))
@@ -380,9 +384,13 @@ void RB_DrawSun(int viewIndex)
             /* Still counting: draw the (invisible) sprite without starting the query again. */
             RB_EndSurface();
         } else {
+#if COD2_HOSTED
+            RB_DrawSunPieces(query, rgp.additiveMaterial, (MaterialTechniqueType)3, bm_color_from_bits(0x000000ff));
+#else
             ((QueryIssueFn)table[6])(query, 2);
             RB_EndSurface();
             ((QueryIssueFn)table[6])(query, 1);
+#endif
             state->sunQueryIssued[queryIndex] = 1;
         }
 #else

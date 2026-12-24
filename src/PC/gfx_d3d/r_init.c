@@ -912,7 +912,7 @@ static Bool R_CreateForInitOrReset(void)
 #endif
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     SunFlareDynamic *sunFlares = (SunFlareDynamic *)imp_sunFlareArray;
     for (i = 0; i < 4; i++) {
         for (int slot = 0; slot < 2; ++slot) {
