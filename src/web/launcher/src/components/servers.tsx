@@ -95,7 +95,7 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
   // A join link checks only its own server: waiting for it, or it did not answer.
   const linkLocked = !!invite && !!state.password?.fromLink
   const linkWait = !!invite && (state.refreshing || linkLocked)
-  const linkFailed = !!invite && !linkWait && !state.rows.some(row => !row.unresolved && !row.pending)
+  const linkFailed = !!invite && !linkWait && !browser.linkAnswered()
   const linkProblem = invite && serverProblem(state.linkProblem, invite.address)
   const link = linkWait || linkFailed
   // An empty Favorites or Recent says how to fill it, whether or not the list was ever refreshed.
