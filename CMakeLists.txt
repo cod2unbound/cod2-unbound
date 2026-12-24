@@ -169,7 +169,7 @@ file(GLOB         WEB_ROOT_C  RELATIVE ${CMAKE_SOURCE_DIR} "${COD2_SRC_DIR}/*.c"
 set(WEB_C ${WEB_PC_C} ${WEB_MAC_C} ${WEB_STUBS_C} ${WEB_ROOT_C})
 # native asm-data .c, and the blobs replaced by the generated web versions.
 list(FILTER WEB_C EXCLUDE REGEX "^src/(data|import_pointers|literals|bss|rodata|strings)\\.c$")
-list(FILTER WEB_C EXCLUDE REGEX "^src/stubs/(link_stubs|missing_c_syms)\\.c$")
+list(FILTER WEB_C EXCLUDE REGEX "^src/stubs/(link_stubs|missing_c_syms|zlib_alloc)\\.c$")
 # the Linux platform layer + bundled zlib + web glue are added explicitly.
 list(REMOVE_ITEM WEB_C src/stubs/cpp_trampoline.c src/Mac/Tools/MacMSS.c src/PC/qcommon/dl_main.c
   src/Mac/Main/mac_play_dsound.c src/Mac/Main/mac_record_dsound.c)
@@ -223,13 +223,13 @@ set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
 
 # A function that nobody defines ends the link, as on the other platforms (ERROR_ON_UNDEFINED_SYMBOLS is on by
 # default). Otherwise the page starts and stops in the middle of a game, at the first call. There are no exceptions.
+# A name that two files define ends it too: one of the two would be taken without a word.
 set(WEB_LINK
   ${lto_options} -sUSE_SDL=2 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=256MB -sSTACK_SIZE=5242880
   -sFORCE_FILESYSTEM=1 "$<$<NOT:$<CONFIG:Release>>:-sASSERTIONS=1>" -sEXIT_RUNTIME=0
   -sEXPORTED_RUNTIME_METHODS=callMain,FS,ccall
   --shell-file ${COD2_SRC_DIR}/web/shell.html
-  -Wl,--allow-multiple-definition
   "$<$<NOT:$<CONFIG:Release>>:-g2>")
 if(COD2_WEB_WORKERFS AND NOT COD2_WEB_WASMFS)
   set(COD2_WEB_DIRECT_FILES ON)

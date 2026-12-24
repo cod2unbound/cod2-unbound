@@ -567,10 +567,10 @@ BSSINT player_dmgtimer_minScale;
 BSSINT player_dmgtimer_maxTime;
 BSSINT player_dmgtimer_timePerPoint;
 BSSINT player_turnAnims;
-BSSINT player_spectateSpeedScale;
+/* wasm duplicate omitted: player_spectateSpeedScale */
 BSSINT player_backSpeedScale;
 BSSINT player_strafeSpeedScale;
-BSSINT player_footstepsThreshhold;
+/* wasm duplicate omitted: player_footstepsThreshhold */
 BSSINT player_moveThreshhold;
 BSSINT player_adsExitDelay;
 BSSINT player_scopeExitOnDamage;
@@ -589,22 +589,22 @@ BSSINT bg_bobAmplitudeProne;
 BSSINT bg_bobAmplitudeDucked;
 BSSINT bg_bobAmplitudeStanding;
 BSSINT bg_swingSpeed;
-BSSINT friction;
-BSSINT stopspeed;
-BSSINT inertiaAngle;
-BSSINT inertiaDebug;
-BSSINT inertiaMax;
-BSSINT bg_fallDamageMaxHeight;
-BSSINT bg_fallDamageMinHeight;
+/* wasm duplicate omitted: friction */
+/* wasm duplicate omitted: stopspeed */
+/* wasm duplicate omitted: inertiaAngle */
+/* wasm duplicate omitted: inertiaDebug */
+/* wasm duplicate omitted: inertiaMax */
+/* wasm duplicate omitted: bg_fallDamageMaxHeight */
+/* wasm duplicate omitted: bg_fallDamageMinHeight */
 BSSINT bg_foliagesnd_resetinterval;
 BSSINT bg_foliagesnd_fastinterval;
 BSSINT bg_foliagesnd_slowinterval;
 BSSINT bg_foliagesnd_maxspeed;
 BSSINT bg_foliagesnd_minspeed;
-BSSINT bg_prone_yawcap;
-BSSINT bg_ladder_yawcap;
-BSSINT player_view_pitch_down;
-unsigned char player_view_pitch_up[112];
+/* wasm duplicate omitted: bg_prone_yawcap */
+/* wasm duplicate omitted: bg_ladder_yawcap */
+/* wasm duplicate omitted: player_view_pitch_down */
+/* wasm duplicate omitted: player_view_pitch_up */
 unsigned char cm[384];
 unsigned char bg_weaponDefs[608];
 unsigned char scrVmPub[17184];
