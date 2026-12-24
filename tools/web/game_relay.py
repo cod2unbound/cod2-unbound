@@ -380,6 +380,7 @@ GOODBYE = 2
 # The browser build of CoD2x checks neither the version nor the identity of
 # who joins. Until it does, no match of it opens, whatever a page asks for.
 MATCH_EDITIONS = ('stock',)
+BROWSER_ID = b'\\cl_hwid2\\' + game_messages.MARK
 # Two matches cover one that is ending while the next opens, or two tabs.
 MATCHES_PER_HOST = 2
 MATCH_PEERS = 256
@@ -921,6 +922,11 @@ class BrowserMatch(asyncio.DatagramProtocol):
             return False
         ip = ipaddress.IPv4Address(address[0])
         if address[0] != self.ip and (not ip.is_global or ip.is_multicast):
+            return False
+        # The mark belongs to browser players, who come from this machine. The
+        # relay checked theirs. From anywhere else it is a copy, and a ban for
+        # what its owner does would hit the player it was copied from.
+        if address[0] != self.ip and data.startswith(OOB) and BROWSER_ID in data.lower():
             return False
         peer = self.peer(address, now)
         if peer and peer.player:
