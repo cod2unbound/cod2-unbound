@@ -1,7 +1,7 @@
 /* Included by src/PC/gfx_d3d/r_init.c in the browser build (COD2_HOSTED). */
             extern const dvar_t *r_aaSamples;
             extern void webgl2_set_samples(int, int, int, int);
-            extern int webgl2_scene_has_alpha(void);
+            extern int webgl2_scene_has_alpha(void), webgl2_scene_antialiased(void);
 #if COD2_HOSTED
             extern void Web_ChooseScene(int, int), Web_SceneMade(void);
             Web_ChooseScene(width, height);
@@ -17,6 +17,11 @@
             /* WebGL 2 supports complete cubemap mip chains. Without this flag
              * the image loader allocates and uploads only the largest faces. */
             dx.canMipCubemaps = 1;
+            /* WebGL 2 subtracts and takes the smaller or larger value too. Without this flag such a
+             * material of a map or mod is replaced by black. */
+            dx.hasBlendOp = 1;
+            /* r_aaAlpha has edges to smooth when the scene has samples. */
+            dx.hasTransparencyMsaa = webgl2_scene_antialiased();
             dx.maxAnisotropy = EM_ASM_INT({
                 const gl = GLctx;
                 const ext = gl.getExtension('EXT_texture_filter_anisotropic');

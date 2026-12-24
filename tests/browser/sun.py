@@ -10,7 +10,7 @@ from entity_events import ROOT, compile_object, link
 
 SKY = 'src/PC/gfx_d3d/rb_sky.c'
 DVARS = 'src/PC/gfx_d3d/r_sky.c'
-CASES = ('quad', 'sprite', 'visibility', 'query', 'samples', 'flare', 'fade', 'commands')
+CASES = ('quad', 'sprite', 'visibility', 'query', 'covered', 'samples', 'flare', 'fade', 'commands')
 
 
 def main():

@@ -8,3 +8,4 @@
         CDirect3DDevice_ApplySamplerState(1, target);
         glActiveTextureARB(GL_TEXTURE0_ARB);
     }
+    webgl2_set_coverage_pass(webAlphaAA && !dev->alphaBlendEnable);

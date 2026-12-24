@@ -66,7 +66,7 @@ static D3DCOLOR screenColor;
 static GfxVertex captured[4];
 static GfxVertexDx7 capturedDx7[4];
 static const Material *drawMaterial;
-static int issues[8], issueCount, getResult, pending, sampleValue;
+static int issues[64], issueCount, getResult, pending, sampleValue;
 static void *queryVtable[8], *deviceVtable[43];
 static void **query = queryVtable, **device = deviceVtable;
 
@@ -183,7 +183,8 @@ static int D3DVTCC issue(void *q, int f)
 }
 static int D3DVTCC query_get(void *q, void *data, int size, int flags)
 {
-    assert(q == &query && size == 4 && flags == 1);
+    /* Asked without a wait where the answer comes later. */
+    assert(q == &query && size == 4 && (flags == 1 || (COD2_LATE_QUERY && flags == 0)));
     if (pending) {
         pending--;
         return 1;
@@ -191,6 +192,7 @@ static int D3DVTCC query_get(void *q, void *data, int size, int flags)
     *(unsigned *)data = sampleValue;
     return getResult;
 }
+int RB_SceneTarget_Samples(void) { return 1; } /* Metal: no anti-aliasing here */
 static void setup(void)
 {
     commands.indices = indices;
@@ -282,11 +284,16 @@ static void query_case(void)
     sampleValue = 128;
     view.axis[0][0] = -1;
     RB_DrawSun(0);
-    assert(draws == 1 && drawMaterial == &additive && traceCalls == 0 && matrices == 0);
+    assert(draws == (COD2_HOSTED ? 16 : 1) && drawMaterial == &additive && traceCalls == 0 && matrices == 0);
     near(sunFlareArray[0].lastVisibility, .5f);
     assert(issues[0] == 2 && issues[1] == 1);
+#if COD2_HOSTED /* the last of the sixteen pieces, at the corner across */
+    near(captured[2].xyzw[0], -16.0f / 640);
+    near(captured[2].xyzw[1], -16.0f / 480);
+#else
     near(captured[0].xyzw[0], 16.0f / 640);
     near(captured[0].xyzw[1], 16.0f / 480);
+#endif
     near(captured[0].xyzw[2], .499f);
     assert(captured[0].color.packed == 0x000000ff);
     getResult = -1;
@@ -295,15 +302,107 @@ static void query_case(void)
     near(sunFlareArray[0].lastVisibility, .5f);
     assert(!sunFlareArray[0].error);
 }
+#if COD2_HOSTED
+/* A card with WebGL's queries: yes or no for each piece, and late. Whatever is
+ * drawn right of cardEdge (in pixels from the sun's middle) can be seen. */
+#include "CDirect3DDevice/26.inc"
+static float cardEdge;
+static int cardLate, cardAnswer[2 * WEB_QUERY_PARTS + 1], cardNames, cardPieces;
+static GLuint cardActive;
+void glGenQueries(int count, GLuint *names)
+{
+    while (count--)
+        *names++ = ++cardNames;
+}
+void glDeleteQueries(int count, const GLuint *names)
+{
+    (void)names;
+    cardNames -= count;
+}
+void glBeginQuery(GLenum target, GLuint name)
+{
+    assert(target == 0x8C2F && !cardActive);
+    cardActive = name;
+}
+void glEndQuery(GLenum target)
+{
+    float left = captured[2].xyzw[0] * 320, right = captured[0].xyzw[0] * 320;
+    assert(target == 0x8C2F && cardActive);
+    near(right - left, 4);
+    near((captured[0].xyzw[1] - captured[2].xyzw[1]) * 240, 4);
+    cardAnswer[cardActive] = right > cardEdge;
+    cardActive = 0;
+    cardPieces++;
+}
+void glGetQueryObjectuiv(GLuint name, GLenum what, GLuint *value)
+{
+    *value = what == 0x8867 ? !cardLate : (GLuint)cardAnswer[name];
+}
+#endif
+
+/* Something moves in front of the sun, and the card answers late. */
+static void covered_case(void)
+{
+#if COD2_HOSTED
+    const struct { float edge, seen; } steps[] = { { -8, 1 }, { -4, .75f }, { 0, .5f }, { 4, .25f }, { 8, 0 }, { -8, 1 } };
+    void *asked;
+    assert(Q_Create((D3DQUERYTYPE)8, &asked) < 0 && !asked);
+    assert(Q_Create((D3DQUERYTYPE)9, &asked) == 0 && asked);
+    sunFlareArray[0].sunQuery[0] = (IDirect3DQuery9 *)asked;
+    deviceGlobals.sunSpriteSamples = RB_CalcSunSpriteSamples();
+    view.axis[0][0] = -1;
+    cardEdge = steps[0].edge;
+    RB_DrawSun(0);
+    assert(cardPieces == 16 && traceCalls == 0);
+    for (int i = 1; i < (int)(sizeof(steps) / sizeof(steps[0])); ++i) {
+        /* Not in yet: the sun stays as it was, and nothing is asked over again. */
+        float before = sunFlareArray[0].lastVisibility;
+        cardLate = 1;
+        RB_DrawSun(0);
+        near(sunFlareArray[0].lastVisibility, before);
+        assert(cardPieces == 16 * i && sleeps == 0 && !sunFlareArray[0].error);
+        cardLate = 0;
+        cardEdge = steps[i].edge;
+        RB_DrawSun(0);
+        near(sunFlareArray[0].lastVisibility, steps[i - 1].seen);
+        assert(cardPieces == 16 * (i + 1));
+    }
+    assert(Q_Release(asked) == 0 && cardNames == 0);
+#elif COD2_LATE_QUERY
+    sunFlareArray[0].sunQuery[0] = (IDirect3DQuery9 *)&query;
+    deviceGlobals.sunSpriteSamples = 1;
+    view.axis[0][0] = -1;
+    RB_DrawSun(0);
+    assert(issueCount == 2 && sunFlareArray[0].sunQueryIssued[0]);
+    sampleValue = 1;
+    RB_DrawSun(0);
+    near(sunFlareArray[0].lastVisibility, 1);
+    assert(issueCount == 4);
+    /* Not in yet: the sun stays as it was, and the question is not asked over again. */
+    pending = 1;
+    sampleValue = 0;
+    RB_DrawSun(0);
+    near(sunFlareArray[0].lastVisibility, 1);
+    assert(issueCount == 4 && sleeps == 0 && !sunFlareArray[0].error);
+    RB_DrawSun(0);
+    near(sunFlareArray[0].lastVisibility, 0);
+    assert(issueCount == 6);
+#endif
+}
 static void samples_case(void)
 {
     assert(RB_CalcSunSpriteSamples() == 0);
     sunFlareArray[0].sunQuery[0] = (IDirect3DQuery9 *)&query;
     sampleValue = 384;
     pending = 1;
+#if COD2_HOSTED
+    /* A wait would never end there. The full count is the number of pieces. */
+    assert(RB_CalcSunSpriteSamples() == 16 && pending == 1 && sleeps == 0);
+#else
     assert(RB_CalcSunSpriteSamples() == 384 && sleeps == 1 && begins == 0);
     getResult = -1;
     assert(RB_CalcSunSpriteSamples() == 256);
+#endif
 }
 static void flare_case(void)
 {
@@ -384,6 +483,8 @@ int main(int argc, char **argv)
         visibility_case();
     else if (!strcmp(argv[1], "query"))
         query_case();
+    else if (!strcmp(argv[1], "covered"))
+        covered_case();
     else if (!strcmp(argv[1], "samples"))
         samples_case();
     else if (!strcmp(argv[1], "flare"))

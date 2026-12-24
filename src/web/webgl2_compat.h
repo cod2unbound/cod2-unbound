@@ -37,6 +37,9 @@ void webgl2_set_gaussian_pass(int count, const float *taps);
 enum { WEBGL2_MULTIPLY_CURRENT_ALPHA = 3 };
 void webgl2_set_material_pass(int multiply, int detail, int eyeOffset, int opaqueLighting);
 int webgl2_uses_multiply_fog(void);
+int webgl2_scene_antialiased(void);
+void webgl2_set_coverage_pass(int wanted);
+void webgl2_set_blend_operation(unsigned color, unsigned alpha);
 /* fog[0] is the signed technique offset: negative for DX7 eye depth, positive for DX9 radial distance. */
 void webgl2_set_world_material(const unsigned maps[8], const float scale[2], const float sun[3],
                               const float color[3], float specular_scale, const float fog[4],

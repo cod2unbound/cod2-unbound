@@ -636,6 +636,10 @@ The check also builds each edition once more in a temporary folder, with the
 same settings and one object file for each source. The linker then names every
 call that does not fit its function. The release build would put a trap there
 without a word, and the page would stop in the middle of a game.
+It runs `tests/browser/call_types.py` for the narrower types that this linker
+does not compare, and `tests/browser/start_values.py`, which names every value
+that starts with something in the Mac's data files and with nothing in the
+browser's.
 
 ```sh
 python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release
@@ -796,6 +800,16 @@ sample count for each MSAA setting.
 mkdir -p build/web/filter-check
 emcc -O2 -flto -Isrc/web tests/browser/browser_filter_targets.c src/web/webgl2_compat.c \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
+```
+
+Check the edges of alpha-tested pictures with anti-aliasing (`r_aaAlpha`) and
+the blend operations a material can ask for. Open the generated page over HTTP;
+it prints the measured colors and ends with `PASS`.
+
+```sh
+mkdir -p build/web/draw-states-check
+emcc -O2 -flto -Isrc/web tests/browser/browser_draw_states.c src/web/webgl2_compat.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/draw-states-check/states.html
 ```
 
 Check the render scale: a 3D scene smaller than the canvas, how it is stretched,

@@ -131,6 +131,8 @@ typedef struct {
     int alpha_test;
     GLenum alpha_func;
     float alpha_ref;
+    int coverage;
+    GLenum blend_equation[2];
     WebGL2ClientArray vertex_array;
     WebGL2ClientArray color_array;
     WebGL2ClientArray texcoord_array[2];
@@ -255,6 +257,7 @@ static struct {
 } model_probe;
 
 static int multiply_pass, detail_pass, eye_offset_pass, opaque_lighting_pass;
+static int coverage_pass;
 static int plain_vertcol_pass, vertex_alpha_pass;
 
 /* Valid until the current material pass finishes submitting its geometry. */
@@ -1334,6 +1337,45 @@ int webgl2_scene_has_alpha(void)
     return scene_target && bits >= 8;
 }
 
+int webgl2_scene_antialiased(void)
+{
+    return scene_samples > 1;
+}
+
+/* r_aaAlpha: the edges of an alpha-tested picture (leaves, fences, wire) follow the scene's
+ * anti-aliasing. WebGL 2 cannot run the alpha test for each sample, so "supersample" is drawn
+ * as "dither": the picture's alpha says how many of the pixel's samples it covers. */
+void webgl2_set_coverage_pass(int wanted)
+{
+    coverage_pass = wanted;
+}
+
+static int use_coverage(enum SurfaceProgramKind kind)
+{
+    int wanted = coverage_pass && gl2.alpha_test && !multiply_pass &&
+                 (kind == PROGRAM_SURFACE || kind == PROGRAM_EYE_OFFSET) &&
+                 webgl2_scene_antialiased() && !filter_texture && (!scene_scaled || scene_open);
+    if (gl2.coverage != wanted) {
+        if (wanted) glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+        else glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+        gl2.coverage = wanted;
+    }
+    return wanted;
+}
+
+/* D3DBLENDOP values, for color and alpha. */
+void webgl2_set_blend_operation(unsigned color, unsigned alpha)
+{
+    static const GLenum equations[] = {GL_FUNC_ADD, GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT,
+                                       GL_MIN, GL_MAX};
+    gl2_init_state();
+    GLenum rgb = equations[color < 6 ? color : 1], a = equations[alpha < 6 ? alpha : 1];
+    if (gl2.blend_equation[0] == rgb && gl2.blend_equation[1] == a) return;
+    glBlendEquationSeparate(rgb, a);
+    gl2.blend_equation[0] = rgb;
+    gl2.blend_equation[1] = a;
+}
+
 /* Caller disables scissoring during the resolve. */
 static GLuint resolved_scene(void)
 {
@@ -1637,6 +1679,7 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     if (kind == PROGRAM_SURFACE && directional && tangent_frame && !model_probe.active && !gl2.alpha_test)
         kind = PROGRAM_OPAQUE_WORLD;
     CompatProgram *program = ensure_program(kind);
+    int coverage = use_coverage(kind);
 
     const float *transform = kind == PROGRAM_CASTER ? caster_mvp : NULL;
     if (!transform) {
@@ -1783,7 +1826,7 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     Web_SetVec2(&program->stage_scale, (const float[2]){gl2.rgb_scale[0], gl2.rgb_scale[1]});
     Web_SetInt(&program->tex0, use_tex0);
     Web_SetInt(&program->tex1, use_tex1);
-    Web_SetInt(&program->alpha_test, gl2.alpha_test);
+    Web_SetInt(&program->alpha_test, gl2.alpha_test && !coverage);
     Web_SetInt(&program->alpha_func, gl2.alpha_func);
     Web_SetFloat(&program->alpha_ref, gl2.alpha_ref);
 }
