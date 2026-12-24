@@ -133,6 +133,7 @@ import Foundation
         try appUpdate(scratch: scratch)
         print("PASS: install update: the release's archive and SHA256SUMS from this project only, one checksum line, any size or SHA-256 mismatch refused, refusals while a game runs or where the app can't replace itself, synthetic bundles checked for identifier, version, signature and Team ID, and the swap on a copy with the old app kept until the new one is in place")
         try await updateFeeds()
+        try await updateForThisMac()
         try await updateDownloads(scratch: scratch)
         try presentation(fixtures)
         // The launcher names the CoD2x its engine really is: the engine header's own release string.
@@ -382,7 +383,7 @@ import Foundation
         // What the update check offers: the newest non-prerelease release's archive for this Mac and its SHA256SUMS.
         let base = "https://github.com/cod2unbound/cod2-unbound/releases/download/v0.4.0/"
         let feed = try ReleaseNotes.parse(Data(#"""
-            [{"tag_name":"v0.5.0-beta.1","prerelease":true,"assets":[{"name":"CoD2-Unbound-0.5.0-macos-arm64.zip","size":9,"browser_download_url":"https://github.com/x"}]},
+            [{"tag_name":"v0.5.0-beta.1","prerelease":true,"assets":[{"name":"CoD2-Unbound-0.5.0-beta.1-macos-arm64.zip","size":9,"browser_download_url":"https://github.com/x"}]},
              {"tag_name":"v0.4.0","prerelease":false,"assets":[{"name":"CoD2-Unbound-0.4.0-macos-arm64.zip","size":123456,"browser_download_url":"\#(base)CoD2-Unbound-0.4.0-macos-arm64.zip"},
               {"name":"SHA256SUMS","size":100,"browser_download_url":"\#(base)SHA256SUMS"}]}]
             """#.utf8))
@@ -547,7 +548,10 @@ import Foundation
         let releaseMirror = "https://cod2unbound.com/update/releases.json"
         let news = "https://raw.githubusercontent.com/cod2unbound/cod2-unbound/main/docs/news.json"
         let newsMirror = "https://cod2unbound.com/update/news.json"
-        let github = Data(#"[{"tag_name":"v0.5.0-rc","prerelease":true,"html_url":"https://github.com/preview"},{"tag_name":"v0.4.2","html_url":"https://github.com/stable"}]"#.utf8)
+        let github = Data(#"""
+            [{"tag_name":"v0.5.0-rc","prerelease":true,"html_url":"https://github.com/preview","assets":[{"name":"CoD2-Unbound-0.5.0-rc-macos-arm64.zip"}]},
+             {"tag_name":"v0.4.2","html_url":"https://github.com/stable","assets":[{"name":"CoD2-Unbound-0.4.2-macos-arm64.zip"}]}]
+            """#.utf8)
         let mirrored = mirroredReleaseJSON()
         let errors: [Result<StandIn.Reply, URLError>] = [
             .failure(URLError(.timedOut)), .failure(URLError(.cannotConnectToHost)),
@@ -596,6 +600,45 @@ import Foundation
             precondition(feed == nil && requests == [news, newsMirror])
         }
         print("PASS: news: primary 200 or 404 ends the check; transport errors, 451 and 500 use the mirror; unreadable news keeps the existing feed")
+    }
+
+    /// Neither the browser version's releases, which have no file, nor the ones with only a file for Windows are
+    /// offered or listed on a Mac, whichever list answers. WindowsUpdateCases.cs has the same lists the other way round.
+    static func updateForThisMac() async throws {
+        let mac = "macos-arm64.zip", windows = "windows-x64-setup.exe"
+        func list(_ releases: [(version: String, files: [String])], root: String) -> String {
+            "[" + releases.map { version, files in
+                let names = files.map { "CoD2-Unbound-\(version)-\($0)" } + (files.isEmpty ? [] : ["SHA256SUMS"])
+                let assets = names.map { #"{"name":"\#($0)","size":9,"browser_download_url":"\#(root)v\#(version)/\#($0)"}"# }
+                return #"{"tag_name":"v\#(version)","body":"\n### New\n- \#(version) is here.","assets":[\#(assets.joined(separator: ","))]}"#
+            }.joined(separator: ",") + "]"
+        }
+        let none = (0..<10).map { (version: "0.7.\(9 - $0)", files: $0.isMultiple(of: 2) ? [] : [windows]) }
+        let cases: [(why: String, releases: [(version: String, files: [String])], latest: String?, listed: [String])] = [
+            ("a browser release in front", [("0.6.0", []), ("0.5.3", [mac, windows]), ("0.5.2", [mac, windows])], "0.5.3", ["0.5.3", "0.5.2"]),
+            ("a Windows release in front", [("0.5.4", [windows]), ("0.5.3", [mac, windows])], "0.5.3", ["0.5.3"]),
+            ("five of each kind in front", none.dropLast() + [("0.5.3", [mac])], "0.5.3", ["0.5.3"]),
+            ("ten releases without a file for a Mac", none, nil, []),
+        ]
+        for (why, releases, latest, listed) in cases {
+            let github = StandIn.Reply(200, list(releases, root: AppUpdate.downloads)), website = StandIn.Reply(200, list(releases, root: AppUpdate.mirrorDownloads))
+            for (primary, root) in [(github, AppUpdate.downloads), (StandIn.Reply(500), AppUpdate.mirrorDownloads)] {
+                let stub = FeedStub([ReleaseNotes.url.absoluteString: .success(primary), ReleaseNotes.mirrorURL.absoluteString: .success(website)])
+                let feed = try await ReleaseNotes.fetch(using: stub.fetch)
+                let requests = await stub.requests
+                precondition(requests.count == (primary.status == 200 ? 1 : 2), "a list without a file for a Mac is an answer: \(why)")
+                precondition(feed.latestVersion == latest && feed.dispatches.map(\.version) == listed, "\(why): \(feed)")
+                guard let latest else { precondition(feed.latestAssets.isEmpty && feed.latestURL == nil && feed.latestNotes.isEmpty, why); continue }
+                precondition(feed.latestNotes.map(\.title) == ["\(latest) is here"], why)
+                let offer = try requireValue(AppUpdate.offer(version: latest, assets: feed.latestAssets, listedByGitHub: feed.listedByGitHub))
+                precondition(offer.archive.absoluteString == "\(root)v\(latest)/CoD2-Unbound-\(latest)-\(mac)", why)
+            }
+        }
+        // An archive at a wrong address is refused. It isn't passed over for an older release.
+        let wrong = try ReleaseNotes.parse(Data((String(list([("0.5.4", [mac])], root: "https://example.com/").dropLast()) + ","
+            + list([("0.5.3", [mac])], root: AppUpdate.downloads).dropFirst()).utf8))
+        precondition(wrong.latestVersion == "0.5.4" && AppUpdate.offer(version: "0.5.4", assets: wrong.latestAssets) == nil)
+        print("PASS: only a release with a file for this Mac is offered or listed, from both lists; none is no update and no error")
     }
 
     static func updateDownloads(scratch: URL) async throws {

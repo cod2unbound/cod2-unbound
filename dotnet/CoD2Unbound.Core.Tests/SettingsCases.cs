@@ -33,7 +33,7 @@ internal static partial class Program
             Check($"release version {row.String("candidate")} over {row.String("current")}", () =>
                 Equal(row.GetProperty("newer").GetBoolean(), ReleaseNotes.IsNewer(row.String("candidate")!, row.String("current")!)));
         foreach (var row in root.GetProperty("release").EnumerateArray())
-            Check($"release feed {row.Int("id")}", () => ReleaseEqual(row, ReleaseNotes.Parse(Encoding.UTF8.GetBytes(row.String("json")!))));
+            Check($"release feed {row.Int("id")}", () => ReleaseEqual(row, ReleaseNotes.Parse(Encoding.UTF8.GetBytes(row.String("json")!), fileName: MacArchive)));
         foreach (var (row, id) in root.GetProperty("releaseTexts").EnumerateArray().Select((row, id) => (row, id)))
             Check($"release text {id}", () =>
             {
@@ -170,6 +170,9 @@ internal static partial class Program
 
     private static IEnumerable<ReleaseNoteItem> Notes(JsonElement row, string name) => row.GetProperty(name).EnumerateArray()
         .Select(note => new ReleaseNoteItem(note.String("tag")!, note.String("title")!, note.String("detail")!));
+
+    // The shared fixtures come from the Mac launcher, so their releases carry its file.
+    private static string MacArchive(string version) => $"CoD2-Unbound-{version}-macos-arm64.zip";
 
     private static void ReleaseEqual(JsonElement expected, ReleaseFeed actual)
     {

@@ -46,9 +46,16 @@ public static partial class ReleaseNotes
         }
     }
 
-    public static ReleaseFeed Parse(ReadOnlySpan<byte> data, int limit = 3, TimeZoneInfo? timeZone = null)
+    /// <summary>
+    /// Reads the GitHub Releases format used by both sources. A release without the file <paramref name="fileName"/> gives
+    /// for its version (Setup, unless a test names another) is no update and no news here: it is the browser version's,
+    /// or for the Mac only. <see cref="ReleaseFeed.Details"/> keeps every release's notes.
+    /// </summary>
+    public static ReleaseFeed Parse(ReadOnlySpan<byte> data, int limit = 3, TimeZoneInfo? timeZone = null,
+        Func<string, string>? fileName = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        fileName ??= WindowsReleaseAssets.SetupName;
         if (data.Length > FeedLimit)
             throw new InvalidDataException("The release feed is too large.");
 
@@ -64,7 +71,9 @@ public static partial class ReleaseNotes
                     { throw new JsonException("Expected an integer release asset size.", error); }
                 }
 
-        var releases = parsed.Take(50).Where(release => release.Draft != true).ToArray();
+        var listed = parsed.Take(50).Where(release => release.Draft != true).ToArray();
+        var releases = listed.Where(release => release.Tag is { } tag && fileName(Version(tag)) is var name &&
+            release.Assets?.Any(asset => asset.Name == name) == true).ToArray();
         var dispatches = ImmutableArray.CreateBuilder<ReleaseDispatch>();
         foreach (var release in releases.Take(limit))
         {
@@ -92,7 +101,7 @@ public static partial class ReleaseNotes
         return new(dispatches.ToImmutable(), latest?.Tag is { } latestTag ? Version(latestTag) : null,
             assets.ToImmutable(), Items(latest?.Body ?? ""), BrowserLink(latest?.HtmlUrl))
         {
-            Details = [.. releases.Where(release => !string.IsNullOrWhiteSpace(release.Tag)).Select(release =>
+            Details = [.. listed.Where(release => !string.IsNullOrWhiteSpace(release.Tag)).Select(release =>
                 new ReleaseDetails(Version(release.Tag!), BrowserLink(release.HtmlUrl)?.AbsoluteUri, Items(release.Body ?? "")))]
         };
     }

@@ -355,7 +355,11 @@
   "release" : [
     {
       "assets" : [
-
+        {
+          "name" : "CoD2-Unbound-0.1.1-macos-arm64.zip",
+          "size" : 1,
+          "url" : "https://github.com/cod2unbound/cod2-unbound/releases/download/v0.1.1/CoD2-Unbound-0.1.1-macos-arm64.zip"
+        }
       ],
       "dispatches" : [
         {
@@ -384,7 +388,7 @@
         }
       ],
       "id" : 0,
-      "json" : "[\n  {\n    \"tag_name\": \"v0.3.0\",\n    \"name\": \"\",\n    \"draft\": true,\n    \"prerelease\": false,\n    \"published_at\": null,\n    \"html_url\": \"https://github.com/cod2unbound/cod2-unbound/releases/tag/untagged-1\",\n    \"body\": \"Draft notes must never be shown.\"\n  },\n  {\n    \"tag_name\": \"v0.2.0-beta.1\",\n    \"name\": \"CoD2 Unbound 0.2 beta\",\n    \"draft\": false,\n    \"prerelease\": true,\n    \"published_at\": \"2026-11-02T18:40:00Z\",\n    \"html_url\": \"https://github.com/cod2unbound/cod2-unbound/releases/tag/v0.2.0-beta.1\",\n    \"body\": \"## Highlights\\r\\n\\r\\n- **Launcher redesign** with [Liquid Glass](https://developer.apple.com/design/) navigation.\\r\\n- Server browser favourites.\\r\\n\\r\\n## Install\\r\\nUnzip it.\"\n  },\n  {\n    \"tag_name\": \"v0.1.1\",\n    \"name\": null,\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-10-20T09:00:00Z\",\n    \"html_url\": \"https://example.com/not-github\",\n    \"body\": \"Fixes `r_mode` on 6K displays and keeps raw mouse input on after alt-tab. This sentence is long enough to need trimming because it keeps going with more and more detail about every small change in the release, far beyond the dispatch length.\"\n  },\n  {\n    \"tag_name\": \"v0.1.0\",\n    \"name\": \"CoD2 Unbound 0.1.0\",\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-10-04T13:13:24Z\",\n    \"html_url\": \"https://github.com/cod2unbound/cod2-unbound/releases/tag/v0.1.0\",\n    \"body\": \"**Call of Duty 2 multiplayer, native on Apple silicon. CoD2x 1.4 compatible.**\\n\\nFirst public release. Bring your own licensed copy of Call of Duty 2; no game content is included.\\n\\n### Install\\n\\n1. Download the zip.\"\n  }\n]\n",
+      "json" : "[\n  {\n    \"tag_name\": \"v0.3.0\",\n    \"name\": \"\",\n    \"draft\": true,\n    \"prerelease\": false,\n    \"published_at\": null,\n    \"html_url\": \"https://github.com/cod2unbound/cod2-unbound/releases/tag/untagged-1\",\n    \"body\": \"Draft notes must never be shown.\"\n  },\n  {\n    \"tag_name\": \"v0.2.0-beta.1\",\n    \"name\": \"CoD2 Unbound 0.2 beta\",\n    \"draft\": false,\n    \"prerelease\": true,\n    \"published_at\": \"2026-11-02T18:40:00Z\",\n    \"html_url\": \"https://github.com/cod2unbound/cod2-unbound/releases/tag/v0.2.0-beta.1\",\n    \"body\": \"## Highlights\\r\\n\\r\\n- **Launcher redesign** with [Liquid Glass](https://developer.apple.com/design/) navigation.\\r\\n- Server browser favourites.\\r\\n\\r\\n## Install\\r\\nUnzip it.\",\n    \"assets\": [\n      {\n        \"name\": \"CoD2-Unbound-0.2.0-beta.1-macos-arm64.zip\",\n        \"size\": 1,\n        \"browser_download_url\": \"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.2.0-beta.1/CoD2-Unbound-0.2.0-beta.1-macos-arm64.zip\"\n      }\n    ]\n  },\n  {\n    \"tag_name\": \"v0.1.1\",\n    \"name\": null,\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-10-20T09:00:00Z\",\n    \"html_url\": \"https://example.com/not-github\",\n    \"body\": \"Fixes `r_mode` on 6K displays and keeps raw mouse input on after alt-tab. This sentence is long enough to need trimming because it keeps going with more and more detail about every small change in the release, far beyond the dispatch length.\",\n    \"assets\": [\n      {\n        \"name\": \"CoD2-Unbound-0.1.1-macos-arm64.zip\",\n        \"size\": 1,\n        \"browser_download_url\": \"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.1.1/CoD2-Unbound-0.1.1-macos-arm64.zip\"\n      }\n    ]\n  },\n  {\n    \"tag_name\": \"v0.1.0\",\n    \"name\": \"CoD2 Unbound 0.1.0\",\n    \"draft\": false,\n    \"prerelease\": false,\n    \"published_at\": \"2026-10-04T13:13:24Z\",\n    \"html_url\": \"https://github.com/cod2unbound/cod2-unbound/releases/tag/v0.1.0\",\n    \"body\": \"**Call of Duty 2 multiplayer, native on Apple silicon. CoD2x 1.4 compatible.**\\n\\nFirst public release. Bring your own licensed copy of Call of Duty 2; no game content is included.\\n\\n### Install\\n\\n1. Download the zip.\",\n    \"assets\": [\n      {\n        \"name\": \"CoD2-Unbound-0.1.0-macos-arm64.zip\",\n        \"size\": 1,\n        \"browser_download_url\": \"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.1.0/CoD2-Unbound-0.1.0-macos-arm64.zip\"\n      }\n    ]\n  }\n]\n",
       "latestVersion" : "0.1.1",
       "notes" : [
 
@@ -422,7 +426,7 @@
         }
       ],
       "id" : 1,
-      "json" : "[\n  {\"draft\":true,\"tag_name\":\"v0.6.0\"},\n  {\"prerelease\":true,\"tag_name\":\" Vv0.5.0-rc.2 \",\"name\":\" Preview \",\"published_at\":\"2026-11-21T18:00:00Z\",\"html_url\":\"https://github.com/example/release\"},\n  {\"tag_name\":\"v0.4.0\",\"body\":\"### Added\\n- **Menu.** See [details](https://example.invalid).\\n  A continuation.\\n\\n### Changed\\n* Other thing: a note.\\n\\n### Removed\\n- Omitted.\",\n    \"assets\":[{\"name\":\"CoD2-Unbound-0.4.0-macos-arm64.zip\",\"size\":210,\"browser_download_url\":\"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.4.0/CoD2-Unbound-0.4.0-macos-arm64.zip\"},\n              {\"name\":\"SHA256SUMS\",\"size\":100,\"browser_download_url\":\"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.4.0/SHA256SUMS\"},\n              {\"name\":\"missing-size\",\"browser_download_url\":\"https://example.invalid\"}]}\n]",
+      "json" : "[\n  {\"draft\":true,\"tag_name\":\"v0.6.0\"},\n  {\"prerelease\":true,\"tag_name\":\" Vv0.5.0-rc.2 \",\"name\":\" Preview \",\"published_at\":\"2026-11-21T18:00:00Z\",\"html_url\":\"https://github.com/example/release\",\n    \"assets\":[{\"name\":\"CoD2-Unbound-0.5.0-rc.2-macos-arm64.zip\"}]},\n  {\"tag_name\":\"v0.4.0\",\"body\":\"### Added\\n- **Menu.** See [details](https://example.invalid).\\n  A continuation.\\n\\n### Changed\\n* Other thing: a note.\\n\\n### Removed\\n- Omitted.\",\n    \"assets\":[{\"name\":\"CoD2-Unbound-0.4.0-macos-arm64.zip\",\"size\":210,\"browser_download_url\":\"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.4.0/CoD2-Unbound-0.4.0-macos-arm64.zip\"},\n              {\"name\":\"SHA256SUMS\",\"size\":100,\"browser_download_url\":\"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.4.0/SHA256SUMS\"},\n              {\"name\":\"missing-size\",\"browser_download_url\":\"https://example.invalid\"}]}\n]",
       "latestVersion" : "0.4.0",
       "notes" : [
         {
@@ -446,6 +450,49 @@
       ],
       "id" : 2,
       "json" : "[]",
+      "latestVersion" : null,
+      "notes" : [
+
+      ]
+    },
+    {
+      "assets" : [
+        {
+          "name" : "CoD2-Unbound-0.5.3-macos-arm64.zip",
+          "size" : 9,
+          "url" : "https://github.com/cod2unbound/cod2-unbound/releases/download/v0.5.3/CoD2-Unbound-0.5.3-macos-arm64.zip"
+        }
+      ],
+      "dispatches" : [
+        {
+          "date" : null,
+          "link" : null,
+          "stamp" : "NEW",
+          "summary" : "Something.",
+          "title" : "CoD2 Unbound 0.5.3",
+          "version" : "0.5.3"
+        }
+      ],
+      "id" : 3,
+      "json" : "[\n  {\"tag_name\":\"v0.6.0\",\"name\":\"In the browser\",\"assets\":[]},\n  {\"tag_name\":\"v0.5.9\"},\n  {\"tag_name\":\"v0.5.4\",\"name\":\"The other system\",\"assets\":[{\"name\":\"CoD2-Unbound-0.5.4-windows-x64-setup.exe\",\"size\":9,\"browser_download_url\":\"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.5.4/CoD2-Unbound-0.5.4-windows-x64-setup.exe\"}]},\n  {\"tag_name\":\"v0.5.3\",\"body\":\"### Fixed\\n- Something.\",\"assets\":[{\"name\":\"CoD2-Unbound-0.5.3-macos-arm64.zip\",\"size\":9,\"browser_download_url\":\"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.5.3/CoD2-Unbound-0.5.3-macos-arm64.zip\"}]}\n]",
+      "latestVersion" : "0.5.3",
+      "notes" : [
+        {
+          "detail" : "",
+          "tag" : "Fixed",
+          "title" : "Something"
+        }
+      ]
+    },
+    {
+      "assets" : [
+
+      ],
+      "dispatches" : [
+
+      ],
+      "id" : 4,
+      "json" : "[{\"tag_name\":\"v0.7.0\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.0-windows-x64-setup.exe\"}]},{\"tag_name\":\"v0.7.1\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.1-windows-x64-setup.exe\"}]},{\"tag_name\":\"v0.7.2\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.2-windows-x64-setup.exe\"}]},{\"tag_name\":\"v0.7.3\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.3-windows-x64-setup.exe\"}]},{\"tag_name\":\"v0.7.4\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.4-windows-x64-setup.exe\"}]},{\"tag_name\":\"v0.7.5\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.5-windows-x64-setup.exe\"}]},{\"tag_name\":\"v0.7.6\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.6-windows-x64-setup.exe\"}]},{\"tag_name\":\"v0.7.7\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.7-windows-x64-setup.exe\"}]},{\"tag_name\":\"v0.7.8\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.8-windows-x64-setup.exe\"}]},{\"tag_name\":\"v0.7.9\",\"assets\":[{\"name\":\"CoD2-Unbound-0.7.9-windows-x64-setup.exe\"}]}]",
       "latestVersion" : null,
       "notes" : [
 
@@ -2606,7 +2653,7 @@
       "json" : "null"
     }
   ],
-  "swiftRevision" : "e78f95c2b6da36d506a82fe9e9aea64620ad503b",
+  "swiftRevision" : "42d0129f9395ea21fa740aec0489de906b164d1c",
   "tags" : [
     {
       "input" : " Vv0.5.0 \t",

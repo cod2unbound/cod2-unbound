@@ -283,10 +283,11 @@ enum ReleaseNotes {
     }
 
     /// Parses the GitHub Releases format used by both sources. Nothing is downloaded here; the
-    /// latest release's files are only listed, for Install Update (AppUpdate).
+    /// latest release's files are only listed, for Install Update (AppUpdate). A release without this
+    /// Mac's archive (the browser version's, or one for Windows only) is no update and no news here.
     static func parse(_ data: Data, limit: Int = 3, calendar: Calendar = .current) throws -> Feed {
         guard data.count <= 1_000_000 else { throw LauncherError(message: "The release feed is too large.") }
-        let releases = try JSONDecoder().decode([Release].self, from: data).prefix(50).filter { $0.draft != true }
+        let releases = try JSONDecoder().decode([Release].self, from: data).prefix(50).filter { $0.draft != true && hasArchive($0) }
         var dispatches: [Dispatch] = []
         for release in releases.prefix(limit) {
             let tag = String((release.tag_name ?? "").prefix(32))
@@ -305,6 +306,11 @@ enum ReleaseNotes {
         }
         return Feed(dispatches: dispatches, latestVersion: newest?.tag_name.map(version), latestAssets: assets,
                     latestURL: releaseLink(newest?.html_url).flatMap(URL.init(string:)), latestNotes: items(newest?.body ?? ""))
+    }
+    private static func hasArchive(_ release: Release) -> Bool {
+        guard let tag = release.tag_name else { return false }
+        let name = AppUpdate.archiveName(version(tag))
+        return release.assets?.contains { $0.name == name } == true
     }
     private static func releaseLink(_ link: String?) -> String? {
         guard let link, link.hasPrefix("https://github.com/") || link.hasPrefix("https://cod2unbound.com/") else { return nil }
