@@ -1910,7 +1910,7 @@ void SV_DirectConnect(netadr_t from)
        making progress and does not count; bots, this computer and the local
        network are not limited. */
 #if COD2_HOSTED
-    if (!Web_FromMatchAddress(from))
+#include "sv_client_mp/03.inc"
 #endif
     if (from.type != NA_BOT && !NET_IsLocalAddress(from) && !Sys_IsLANAddress(from)) {
         for (clientNum = 0, cl = svs->clients; clientNum < maxClients; ++clientNum, ++cl) {
