@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
@@ -146,7 +147,6 @@ extern void SV_LinkEntity(gentity_t *gEnt);
 extern const char *SL_ConvertToString(unsigned int stringValue);
 extern const dvar_t *g_voiceChatTalkingDuration;
 extern Bool Dvar_IsValidName(const char *dvarName);
-extern int I_CleanChar(char character);
 extern int G_IndexForMeansOfDeath(const char *pszMOD);
 extern hitLocation_t G_GetHitLocationIndexFromString(int string);
 extern const vec_t Vec3NormalizeTo(const vec_t *v, vec_t *out);

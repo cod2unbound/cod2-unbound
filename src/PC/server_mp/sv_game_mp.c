@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
 /* dvar globals */
@@ -71,7 +72,6 @@ extern void AnglesToAxis(const vec_t *angles, float (*axis)[3]);
 extern int DObjNumBones(const struct DObj_s *obj);
 extern void DObjGetBoneInfo(const struct DObj_s *obj, struct XBoneInfo_s **boneInfo);
 extern int DObjGetNumModels(const struct DObj_s *obj);
-extern qboolean DObjIgnoreCollision(const struct DObj_s *obj, int modelIndex);
 extern struct XModel *DObjGetModel(const struct DObj_s *obj, int modelIndex);
 extern int XModelNumBones(const struct XModel *model);
 extern void MatrixTransformVector43(const vec_t *in, const float *mat, vec_t *out);

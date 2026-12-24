@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 #include "imports.h"
 #include "g_cod2x_script.h"
@@ -29,7 +30,6 @@ extern void Scr_AddBool(int value);
 extern void Scr_MakeArray(void);
 extern void Scr_AddArray(void);
 extern scr_thread_t Scr_ExecThread(scr_func_t handle, unsigned int paramcount);
-extern void Scr_FreeThread(int handle);
 extern int Scr_IsSystemActive(int inst);
 extern level_locals_t level;
 

@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #if COD2_APPLE_SDK && COD2_WINDOWS_NATIVE
 #include "PC/universal/windows_number.h"
 #endif
@@ -385,7 +386,6 @@ static void __attribute_regparm__(3) VM_TerminateStack(unsigned int endLocalId, 
 static void __attribute_regparm__(3) VM_TrimStack(unsigned int startLocalId, VariableStackBuffer *stackValue, Bool fromEndon);
 static void __attribute_regparm__(1) Scr_CancelWaittill(unsigned int startLocalId);
 void Scr_CancelNotifyList(unsigned int notifyListOwnerId);
-void Scr_FreeThread(int handle);
 void Scr_InitSystem(int sys);
 void Scr_ShutdownSystem(int sys, int bComplete);
 int Scr_IsSystemActive(int sys);

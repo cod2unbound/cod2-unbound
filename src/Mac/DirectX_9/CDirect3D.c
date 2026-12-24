@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include <stdlib.h>
 #include <string.h>
@@ -71,8 +72,6 @@ extern uint16_t MacDisplay_GetNthMode(int, int *, int *, int *, int *);
 extern uint16_t MacDisplay_GetCurrentMode(int *, int *, int *, int *);
 extern int MacDisplay_GetCurrentDepth(void);
 extern uint16_t MacDisplay_GetAntiAliasingMultiSampleInfo(int *, int *, unsigned char *, unsigned char *, unsigned char *);
-extern int MacDisplay_GetSupportsSeparateBlendFunc(void);
-extern int MacDisplay_GetSupportsAnisotropicFiltering(void);
 extern float MacDisplay_GetMaxSupportedAnisotropy(void);
 extern int MacDisplay_GetMaxTextureImageUnits(void);
 extern int MacDisplay_GetMaxTextureUnits(void);

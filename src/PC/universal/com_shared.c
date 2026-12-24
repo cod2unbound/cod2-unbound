@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
 #include <string.h>

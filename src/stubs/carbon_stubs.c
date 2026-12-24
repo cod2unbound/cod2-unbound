@@ -379,7 +379,7 @@ unsigned int GetCurrentKeyModifiers(void)
     return 0;
 }
 
-int CloseMovieFile(short refNum)
+int CloseMovieFile(int refNum)
 {
     (void)refNum;
     return 0;
@@ -399,7 +399,7 @@ OSErr InsertMediaIntoTrack(void *track, int trackStart, int mediaTime, int media
     return 0;
 }
 
-unsigned char gluCheckExtension(const unsigned char *extName, const unsigned char *extString)
+int gluCheckExtension(const unsigned char *extName, const unsigned char *extString)
 {
     return 0;
 }

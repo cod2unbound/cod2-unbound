@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 /* dvar globals */
 extern const dvar_t *com_sv_running;
@@ -69,7 +70,6 @@ snd_alias_t *Com_PickSoundAliasFromList(snd_alias_list_t *aliasList);
 snd_alias_list_t *Com_FindSoundAlias(const char *name);
 Bool Com_AddAliasList(const char *name, snd_alias_list_t *aliasList);
 void Com_DuplicateSoundAlias(snd_alias_list_t *aliasCopy, const char *name);
-int SND_GetAliasOffset(const snd_alias_t *alias);
 snd_alias_t *SND_GetAliasWithOffset(const char *name, int offset);
 snd_alias_t *Com_PickSoundAlias(const char *aliasname);
 

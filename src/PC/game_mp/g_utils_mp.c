@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include <stdint.h>
 extern level_locals_t level;
@@ -42,8 +43,6 @@ extern struct XAnimTree_s *SV_DObjGetTree(gentity_t *ent);
 extern void XAnimClearTree(XAnimTree *tree);
 extern void G_FreeTurret(gentity_t *ent);
 extern void Scr_FreeEntity(gentity_t *ent);
-extern unsigned int Scr_ExecEntThread(gentity_t *ent, int callback, int numArgs);
-extern void Scr_FreeThread(unsigned short thread);
 extern void BG_AddPredictableEventToPlayerstate(int newEvent, int eventParm, playerState_t *ps);
 extern qboolean XModelBad(struct XModel *model);
 extern void Hunk_OverrideDataForFile(int type, const char *name, void *data);

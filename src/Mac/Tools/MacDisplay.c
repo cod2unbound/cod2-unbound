@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
 #include <dlfcn.h>
@@ -87,14 +88,11 @@ int MacDisplay_GetCardType(void);
 const char *MacDisplay_GetGLVendor(void);
 const char *MacDisplay_GetGLRenderer(void);
 const char *MacDisplay_GetGLExtensions(void);
-Boolean MacDisplay_IsGLExtensionSupported(const char *inExtension);
 void MacDisplay_GetVideoMemoryInfo(long int *outVideoMemory, long int *outTextureMemory);
 long int MacDisplay_GetMaxTextureUnits(void);
 long int MacDisplay_GetMaxTextureImageUnits(void);
 short unsigned int MacDisplay_GetAntiAliasingMultiSampleInfo(int *outMaxSampleBuffers, int *outMaxSamples, Boolean *outDoesSuperSampling, Boolean *outDoesMultiSampling, Boolean *outDoesAlphaSampling);
 UInt32 MacDisplay_GetPCPixelShaderVersion(void);
-Boolean MacDisplay_GetSupportsSeparateBlendFunc(void);
-Boolean MacDisplay_GetSupportsAnisotropicFiltering(void);
 float MacDisplay_GetMaxSupportedAnisotropy(void);
 short unsigned int MacDisplay_SetGammaRamp(const _D3DGAMMARAMP *inRamp);
 short unsigned int MacDisplay_LocalToGlobal(Point *ioPoint);

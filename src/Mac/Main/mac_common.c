@@ -2,6 +2,7 @@
 #include "PC/qcommon/port_debug.h"
 #endif
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "PC/qcommon/com_fileaccess.h"
 #include <limits.h>
@@ -22,7 +23,6 @@ static char cwd[256];
 #endif
 
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
-extern qboolean Com_FilterPath(const char *filter, const char *name, int casesensitive);
 extern char *CopyStringInternal(const char *in);
 extern void *Z_MallocInternal(int size);
 extern void Z_FreeInternal(void *ptr);

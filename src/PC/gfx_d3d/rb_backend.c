@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "r_cod2x_xray.h"
 #if defined(COD2_X64)
 #include "PC/gfx_d3d/r_log.h"
@@ -4166,7 +4167,6 @@ int g_rb_skip_reason = 0;
 extern void RB_DecideDefaultSamplerState(void);
 extern void RB_SetAnisotropy(void);
 extern void RB_SetAlphaAntiAliasingState(int state);
-extern qboolean R_RecoverLostDevice(void);
 extern void RB_DrawDebug(const GfxViewParms *viewParms);
 #if defined(COD2_X64)
 extern void RB_ChangeIndices(IDirect3DIndexBuffer9 *);
