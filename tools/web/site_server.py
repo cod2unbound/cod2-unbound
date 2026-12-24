@@ -358,6 +358,8 @@ MEMORY = """Kept in memory while it runs, by network address, never written down
   how much they downloaded                   up to 70 minutes after the last download began
   the servers they looked up                 up to 2 minutes
   the last packets of the server they play on, that they play, and how much they send   while they are connected
+  the last goodbye their game left for that server, with their latest moves and any command or chat line
+                                             the server hasn't confirmed yet   while they are connected
   who writes to a match hosted here          up to 2 minutes after the last packet, players up to 6, or until it ends
   the address itself                         as long as the longest of these, otherwise up to 2 minutes
 """

@@ -116,6 +116,23 @@ after two seconds if the worker stalls. A browser can destroy the worker
 before that frame runs. Only a separate server observing a joined client
 leave can confirm that the player slot was released.
 
+A closed tab, a crash or a lost line would therefore leave the player standing
+on the server until its `sv_timeout`. So the game writes its goodbye ahead of
+time (`src/web/goodbye.c`) and leaves it with the relay under an address that
+nobody has: a new one every second, and at once after another command or a new
+map. The relay keeps the last one for each route. When the route ends, also
+because the relay itself stops, it sends that packet three times, unchanged, to
+the server that let this player in and to no other. It never writes or changes
+one. The game takes it back when it says goodbye itself; joining another server
+or the end of a match on this relay ends it too. While the next map loads the
+game writes none, so a tab closed then still leaves its player behind. A line
+that breaks without a word is noticed after up to half a minute.
+
+`tests/browser/goodbye.c` compares the packets of a match with and without it,
+byte for byte, and lets the engine's own server code read each goodbye. The
+command to build it is at its top. `tests/browser/voice_transport.py` checks
+the relay's part.
+
 The addressed relay sends game packets only to an exact address and port
 in its directory, or with `--any-server` to
 [any public server that answered it](#let-players-join-any-public-server).

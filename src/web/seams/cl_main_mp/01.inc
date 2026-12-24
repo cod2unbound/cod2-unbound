@@ -4,6 +4,7 @@
 #include "PC/qcommon/cod2x_features.h"
 #endif
 #include "web/dvar_register.h"
+#include "web/goodbye.h"
 #include <string.h>
 extern const dvar_t *Dvar_FindVar(const char *name);
 

@@ -19,6 +19,7 @@
 #include <emscripten/proxying.h>
 #endif
 #include "web/frame_clock.h"
+#include "web/goodbye.h"
 #include "web/server_password.h"
 
 extern const char *CL_GetConfigString(int index);
@@ -392,6 +393,7 @@ static void WebGameFrame(void)
     drewMenu = false;
     trackGameFrame = false;
     Com_Frame();
+    Web_KeepGoodbye();
     if (trackGameFrame) Web_TrackGameFrame();
     if (drewMenu) {
         EM_ASM({
