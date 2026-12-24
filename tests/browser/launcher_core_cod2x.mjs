@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
-import {fillDisk, Locks, PrivateFolder} from './configs_files.mjs';
+import {fillDisk, Locks, PrivateFolder, refuseFiles} from './configs_files.mjs';
 import {base64, bytes, cases, core, fixture, leaveOut, repository} from './core_cases.mjs';
 
 // CoD2x's own menus and icons: found in a release or a Windows game folder, kept once, and put where the game looks.
@@ -90,8 +90,15 @@ test('a Windows game folder’s CoD2x is taken, a folder without it is named', a
   assert.equal(await kept(), archive);
   assert.deepEqual(await lib.cod2xStatus(env), {installed: true, version: null}, 'only the pinned archive is called by its version');
   fillDisk(true);
-  try { await assert.rejects(lib.takeCod2xFiles([chosen('mss32.dll', bytes(dll))], env), /Check that it has room/); }
+  try { await assert.rejects(lib.takeCod2xFiles([chosen('mss32.dll', bytes(dll))], env), {message: 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then try again.'}); }
   finally { fillDisk(false); }
+  // A browser with nothing left can also make no file at all, and call it something else.
+  for (const [name, message] of [['NotAllowedError', 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then try again.'],
+    ['UnknownError', 'This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then try again.']]) {
+    refuseFiles(name);
+    try { await assert.rejects(lib.takeCod2xFiles([chosen('mss32.dll', bytes(dll))], env), {message}); }
+    finally { refuseFiles(null); }
+  }
   assert.equal(await kept(), archive);
 });
 

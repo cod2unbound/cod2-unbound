@@ -7,6 +7,7 @@ import { Status } from "@/components/parts"
 import { Sheet, SheetButton } from "@/components/sheet"
 import { groupKey, normalizeKey, validKey } from "@/lib/key.ts"
 import { useStore } from "@/lib/use-store"
+import { wordsOf } from "@/lib/storage-words.ts"
 
 /* Replace your CD key, from the player card, Settings › Privacy and a game that lacked it. The key is only in this form until it is stored. */
 export function KeySheet({ launcher, onStored, onClose }: { launcher: Launcher; onStored: () => void; onClose: () => void }) {
@@ -25,7 +26,7 @@ export function KeySheet({ launcher, onStored, onClose }: { launcher: Launcher; 
       onStored()
       onClose()
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "This browser couldn’t store the key.")
+      setProblem(wordsOf(error, "This browser couldn’t store the key."))
       setSaving(false)
     }
   }

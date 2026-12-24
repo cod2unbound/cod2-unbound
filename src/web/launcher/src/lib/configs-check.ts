@@ -6,6 +6,7 @@ import { ConfigImportError } from "../core/import-review.ts"
 import { checkImportText, importLimits } from "../core/import-source.ts"
 import type { CountConfigs } from "./usage-events.ts"
 import type { ConfigsData } from "./configs-data.ts"
+import { wordsOf } from "./storage-words.ts"
 
 // The config being checked. It stays in this page: it is never sent, and never saved unless the player asks.
 
@@ -137,7 +138,7 @@ export class Checker {
   }
 
   #fail(error: unknown): void {
-    this.fail(error instanceof Error && error.message !== "" ? error.message : "This config can’t be read.")
+    this.fail(wordsOf(error, "This config can’t be read."))
   }
 
   #tell(): void {

@@ -2,6 +2,7 @@ import type { SavedFiles, SavedFolders } from "../core/saved-files.ts"
 import { ConfigProfileError } from "../core/profile.ts"
 import { recordsFolder } from "./configs-door.ts"
 import { pageEnv } from "./env.ts"
+import { saving, type StorageEnvironment } from "./storage-words.ts"
 
 // The game's own folder in this browser, for the rules that keep loadouts. The game holds one lock for as long as it
 // runs; without it the page can look at the files but not change them.
@@ -16,7 +17,7 @@ const staging = ".studio-create-"
 
 export interface FilesEnvironment {
   readonly navigator: { readonly locks: LockManager }
-  readonly Cod2Fs: Pick<typeof Cod2Fs, "opfsHomeDir">
+  readonly Cod2Fs: Pick<typeof Cod2Fs, "opfsHomeDir"> & StorageEnvironment["Cod2Fs"]
 }
 
 /** Not in every browser yet, nor in the type library. */
@@ -111,29 +112,35 @@ export class ProfileFiles implements SavedFolders {
   }
 
   /** A File is copied piece by piece, so its size doesn't matter. */
-  async write(path: string, data: Uint8Array | Blob): Promise<void> {
-    this.#checkWritable()
-    const { folder, name } = split(path)
-    await writeFile(await this.#folder(folder, true), name, data)
+  write(path: string, data: Uint8Array | Blob): Promise<void> {
+    return saving(async () => {
+      this.#checkWritable()
+      const { folder, name } = split(path)
+      await writeFile(await this.#folder(folder, true), name, data)
+    }, this.#env)
   }
 
   /** Gives a file another name in its folder. The caller has made sure that the name is free. */
-  async rename(folder: string, name: string, newName: string): Promise<void> {
-    this.#checkWritable()
-    const file: MovableFile = await (await this.#folder(folder)).getFileHandle(name)
-    if (file.move) {
-      await file.move(newName)
-      return
-    }
-    await this.write(`${folder}/${newName}`, await file.getFile())
-    await this.remove(`${folder}/${name}`)
+  rename(folder: string, name: string, newName: string): Promise<void> {
+    return saving(async () => {
+      this.#checkWritable()
+      const file: MovableFile = await (await this.#folder(folder)).getFileHandle(name)
+      if (file.move) {
+        await file.move(newName)
+        return
+      }
+      await this.write(`${folder}/${newName}`, await file.getFile())
+      await this.remove(`${folder}/${name}`)
+    }, this.#env)
   }
 
-  async remove(path: string): Promise<void> {
-    this.#checkWritable()
-    const { folder, name } = split(path)
-    const handle = await orNull(this.#folder(folder))
-    if (handle) await orNull(handle.removeEntry(name))
+  remove(path: string): Promise<void> {
+    return saving(async () => {
+      this.#checkWritable()
+      const { folder, name } = split(path)
+      const handle = await orNull(this.#folder(folder))
+      if (handle) await orNull(handle.removeEntry(name))
+    }, this.#env)
   }
 
   async folders(path: string): Promise<readonly string[]> {
@@ -153,26 +160,30 @@ export class ProfileFiles implements SavedFolders {
     return opened.filter(file => file !== null)
   }
 
-  async moveFolder(from: string, to: string): Promise<void> {
-    this.#checkWritable()
-    const { folder, name } = split(to)
-    const parent = await this.#folder(folder, true)
-    const old = await orNull(parent.getDirectoryHandle(name))
-    if (old) {
-      if (!await orNull(old.getFileHandle(unfinished))) throw new ConfigProfileError("alreadyExists")
-      await parent.removeEntry(name, { recursive: true })
-    }
-    await this.write(`${to}/${unfinished}`, new Uint8Array())
-    await this.#copy(from, to)
-    await this.remove(`${to}/${unfinished}`)
-    await this.removeFolder(from)
+  moveFolder(from: string, to: string): Promise<void> {
+    return saving(async () => {
+      this.#checkWritable()
+      const { folder, name } = split(to)
+      const parent = await this.#folder(folder, true)
+      const old = await orNull(parent.getDirectoryHandle(name))
+      if (old) {
+        if (!await orNull(old.getFileHandle(unfinished))) throw new ConfigProfileError("alreadyExists")
+        await parent.removeEntry(name, { recursive: true })
+      }
+      await this.write(`${to}/${unfinished}`, new Uint8Array())
+      await this.#copy(from, to)
+      await this.remove(`${to}/${unfinished}`)
+      await this.removeFolder(from)
+    }, this.#env)
   }
 
-  async removeFolder(path: string): Promise<void> {
-    this.#checkWritable()
-    const { folder, name } = split(path)
-    const handle = await orNull(this.#folder(folder))
-    if (handle) await orNull(handle.removeEntry(name, { recursive: true }))
+  removeFolder(path: string): Promise<void> {
+    return saving(async () => {
+      this.#checkWritable()
+      const { folder, name } = split(path)
+      const handle = await orNull(this.#folder(folder))
+      if (handle) await orNull(handle.removeEntry(name, { recursive: true }))
+    }, this.#env)
   }
 
   /** Clears what a page that was closed halfway through making a loadout left behind. */
@@ -211,7 +222,7 @@ export class ProfileFiles implements SavedFolders {
 
 const recordsLock = "cod2-launcher-records"
 
-export interface RecordsEnvironment {
+export interface RecordsEnvironment extends StorageEnvironment {
   readonly navigator: { readonly locks: LockManager; readonly storage: Pick<StorageManager, "getDirectory"> }
 }
 
@@ -240,13 +251,17 @@ export class RecordFiles implements SavedFiles {
     return file && new Date(file.lastModified)
   }
 
-  async write(path: string, data: Uint8Array): Promise<void> {
-    await writeFile(await this.#folder(true), path, data)
+  write(path: string, data: Uint8Array): Promise<void> {
+    return saving(async () => {
+      await writeFile(await this.#folder(true), path, data)
+    }, this.#env)
   }
 
-  async remove(path: string): Promise<void> {
-    const folder = await orNull(this.#folder())
-    if (folder) await orNull(folder.removeEntry(path))
+  remove(path: string): Promise<void> {
+    return saving(async () => {
+      const folder = await orNull(this.#folder())
+      if (folder) await orNull(folder.removeEntry(path))
+    }, this.#env)
   }
 
   async #file(path: string): Promise<File | null> {

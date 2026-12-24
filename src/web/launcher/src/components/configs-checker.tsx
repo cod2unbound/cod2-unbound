@@ -20,6 +20,7 @@ import type { Importer } from "@/lib/configs-import"
 import { sendToLibrary } from "@/lib/library-door"
 import { fileName, saveToComputer } from "@/lib/configs-save"
 import { useStore } from "@/lib/use-store"
+import { wordsOf } from "@/lib/storage-words.ts"
 
 /* Check a config: any file, text or loadout, line by line, with what the game would do differently from what is
    written. Fixes are made on a copy. */
@@ -108,7 +109,7 @@ function Drop({ checker, configs, problem }: { checker: Checker; configs: Config
       const { document, metadata } = await configs.peek(id)
       checker.check(`${metadata.displayName} loadout`, "loadout", document.bytes)
     } catch (error) {
-      checker.fail(error instanceof Error ? error.message : "This loadout can’t be read.")
+      checker.fail(wordsOf(error, "This loadout can’t be read."))
     }
   }
 

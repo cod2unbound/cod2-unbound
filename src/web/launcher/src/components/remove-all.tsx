@@ -13,6 +13,7 @@ import { removeEverything, storedItems, type Removal, type StoredItems } from "@
 import { saveAll } from "@/lib/save-files.ts"
 import { loadPart } from "@/lib/load-part.ts"
 import { useStore } from "@/lib/use-store"
+import { wordsOf } from "@/lib/storage-words.ts"
 
 /** Setups the player shared from this browser, which only its records can take back. `count` is null when they can't be read. */
 interface Shared {
@@ -77,7 +78,7 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
       }
       setProblem("The game or a server is running in another tab, or files are being copied. Close that tab, then try again.")
     } catch (error) {
-      setProblem(error instanceof Error && error.message ? error.message : "Nothing could be removed. Close other tabs of this site, then try again.")
+      setProblem(wordsOf(error, "Nothing could be removed. Close other tabs of this site, then try again."))
     }
     setStep({ at: "ask" })
   }
@@ -85,7 +86,7 @@ export function RemoveAllSheet({ launcher, onClose, onSetup }: { launcher: Launc
     setSaving(true)
     setProblem("")
     try { await saveAll(["media"]) }
-    catch (error) { setProblem(error instanceof Error && error.message ? error.message : "Couldn’t save the files.") }
+    catch (error) { setProblem(wordsOf(error, "Couldn’t save the files.")) }
     finally { setSaving(false) }
   }
 

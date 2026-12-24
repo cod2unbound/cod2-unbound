@@ -10,6 +10,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { colourRuns } from "@/lib/names"
 import { useStore } from "@/lib/use-store"
+import { savingWords } from "@/lib/storage-words.ts"
 
 const longest = 31
 
@@ -27,7 +28,7 @@ export function usePlayerName({ settings }: Launcher) {
       setProblem("")
       return true
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "Couldn’t save your name.")
+      void savingWords(error, "Couldn’t save your name.").then(setProblem)
       return false
     }
   }

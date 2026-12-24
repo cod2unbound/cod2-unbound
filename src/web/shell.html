@@ -168,7 +168,7 @@
     ];
     const failures = [
       [/out of memory/i, 'out of memory'],
-      [/storage|quota|free space/i, 'storage'],
+      [/storage|quota|free (?:some )?space|save files/i, 'storage'],
       [/does not match this build|out of date|build record/i, 'build mismatch'],
       [/too many requests/i, 'host busy'],
       [/WebGL|graphics/i, 'graphics'],
@@ -446,7 +446,7 @@
           if (error) resolve(error);
         });
         delete Module['opfsMounted'];
-        if (status !== 0) throw new Error('Could not mount browser storage (' + status + ').');
+        if (status !== 0) throw new DOMException('Could not mount browser storage (' + status + ').', 'UnknownError');
         // A synchronous WasmFS call on the page can block Safari's OPFS worker.
         opfsHome = await root.getDirectoryHandle('home', {create: true});
         await Cod2Fs.discardAbandonedProfileWrites(opfsHome);
@@ -542,8 +542,9 @@
         await bootFromCache(meta);
       } catch (err) {
         setBusy(false);
-        setMsg((err && err.message) ? err.message : String(err), true);
-        globalThis.cod2StartCard?.fail('Your game files could not be read. ' + startupMessage(err));
+        const [message, offerSetup] = await folderMessage(err, handle);
+        setMsg(message, true);
+        globalThis.cod2StartCard?.fail(message, offerSetup);
       }
     }
 
@@ -574,6 +575,29 @@
         return 'The game ran out of memory. Close other tabs or apps, then reload.';
       return message;
     }
+    // The browser made no file. Its own words say nothing to a player, so find out whether the disk is full.
+    async function storageMessage(reason) {
+      keepReason(reason);
+      const left = await Promise.race([Cod2Fs.tryStorage(), new Promise(resolve => setTimeout(resolve, 3000))]).catch(() => null);
+      return left === 'room' ? 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.' :
+        'This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
+    }
+    // The browser's own words are only for a problem report.
+    function keepReason(reason) {
+      const words = reason.name + ': ' + reason.message;
+      console.error('[startup]', words);
+      Module.gameWrote?.('The game could not start. ' + words);
+    }
+    // Why the folder that the player chose gave no game, and whether choosing it again puts that right.
+    async function folderMessage(reason, handle) {
+      const files = 'Your game files could not be read. ', message = startupMessage(reason);
+      if (!(reason instanceof DOMException) || message !== reason.message) return [files + message, false];
+      const opens = await Cod2Fs.folderOpens(handle);
+      if (opens && Cod2Fs.refusedStorage(reason)) return [await storageMessage(reason), false];
+      keepReason(reason);
+      return [opens ? files + 'Set up again to add them.' :
+        'CoD2 Unbound can’t open your Call of Duty 2 folder any more. Choose it again in Settings › Game Data › Set Up Again, then launch again.', true];
+    }
     function startupError(reason, noKey = false) {
       inputEvents.abort();
       voiceInput?.reset();
@@ -595,13 +619,17 @@
       const message = needsKey
         ? 'A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again.'
         : startupMessage(reason);
-      setMsg(message, true);
-      globalThis.cod2StartCard?.fail(needsKey
-        ? 'No CD key. The game needs one to join servers.'
-        : message, needsKey && 'key');
-      const retry = document.getElementById('retry');
-      retry.textContent = 'Reload';
-      retry.hidden = false;
+      const tell = message => {
+        setMsg(message, true);
+        globalThis.cod2StartCard?.fail(needsKey
+          ? 'No CD key. The game needs one to join servers.'
+          : message, needsKey && 'key');
+        const retry = document.getElementById('retry');
+        retry.textContent = 'Reload';
+        retry.hidden = false;
+      };
+      if (!needsKey && message === String(reason?.message) && globalThis.Cod2Fs?.refusedStorage(reason)) storageMessage(reason).then(tell);
+      else tell(message);
     }
     document.getElementById('retry').onclick = () => location.reload();
     const loadError = 'Could not load the game files. Check your connection and restart the client.';

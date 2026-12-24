@@ -27,6 +27,7 @@ import type { KeyboardStore } from "@/lib/configs-keyboard-store"
 import type { ConfigsView } from "@/lib/configs-view"
 import { useStore } from "@/lib/use-store"
 import { useWide } from "@/lib/use-wide"
+import { wordsOf } from "@/lib/storage-words.ts"
 
 /* A loadout's keys: a list of what the game can do with the keys for it, or a drawing of the keyboard and the mouse.
    A new key is pressed, never typed. */
@@ -85,7 +86,7 @@ function useKeyChanger({ configs, rules, current, mac, onChanged }: {
       if (next.conflict && key !== null && both === undefined) setClash({ place, key, entry: next.conflict, canShare: next.canShare })
       else save(next, key)
     } catch (error) {
-      setNote(error instanceof Error ? error.message : "This key can’t be used here.")
+      setNote(wordsOf(error, "This key can’t be used here."))
     }
   }
   const heard = useEffectEvent((key: number | null) => {

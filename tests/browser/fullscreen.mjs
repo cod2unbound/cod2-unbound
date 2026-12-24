@@ -61,6 +61,7 @@ function shell(keyboard, userActivation) {
     setTimeout(fn,ms) { timers.set(fn,ms); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
     AbortController, gameLaunch:null, canvas, document, Module, voiceInput, navigator:{keyboard, userActivation}, window:new EventTarget(),
+    startCard:{press() {}},
     overlay:{style:{display:'none'}}, started:true, failed:false,
     connectionState:8, hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };

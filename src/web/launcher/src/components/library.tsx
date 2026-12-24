@@ -36,6 +36,7 @@ import type { LibraryTab } from "@/lib/library-route"
 import { RecordingReader } from "@/lib/recording-reader"
 import { saveEach } from "@/lib/save-files"
 import { useStore } from "@/lib/use-store"
+import { wordsOf } from "@/lib/storage-words.ts"
 
 /* The Library: the matches, recordings and screenshots that the game saved in this browser. */
 
@@ -158,7 +159,7 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
       danger: true,
     })
     if (!sure) return
-    const problem = await deleteSummaries().then(() => null, (error: unknown) => error instanceof Error ? error.message : "Try again.")
+    const problem = await deleteSummaries().then(() => null, (error: unknown) => wordsOf(error, "Try again."))
     await library.load()
     void launcher.lookAtMatches()
     if (problem !== null) library.note(problem)

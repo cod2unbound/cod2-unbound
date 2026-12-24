@@ -6,6 +6,7 @@ import type {HostedServer} from '../core/hosted-server.ts';
 import type {FolderFile} from '../core/hosting-files.ts';
 import {HostingFileError, inspectArchive, inspectMod, readHostedContent, withFile, withoutFile, writeHostedContent} from '../core/hosting-files.ts';
 import {storedZip} from '../core/zip.ts';
+import {saving, type StorageEnvironment} from './storage-words.ts';
 import type {pageEnv} from './env.ts';
 
 /** What the player chose: archives with maps, or a mod's folder. */
@@ -88,8 +89,11 @@ export interface ZpamFiles {
 
 export class HostedFiles {
   readonly env;
-  constructor(env: {Cod2Fs: Pick<typeof pageEnv.Cod2Fs, 'hosted'>}) { this.env = env; }
+  constructor(env: {Cod2Fs: Pick<typeof pageEnv.Cod2Fs, 'hosted'> & StorageEnvironment['Cod2Fs']}) { this.env = env; }
   private get store() { return this.env.Cod2Fs.hosted; }
+
+  /* One change alone. What the browser refuses comes out as a sentence to show. */
+  private change<Result>(task: Parameters<typeof this.store.change<Result>>[0]) { return saving(() => this.store.change(task), this.env); }
 
   /* A file whose copy is gone is no longer one of the server's. */
   private read(record: HostedRecord | undefined): ServerFiles {
@@ -128,7 +132,7 @@ export class HostedFiles {
   }
   /** Copy a chosen file into a server, in the place of one with the same name. */
   add(server: HostedServer, {file, parts}: Chosen): Promise<HostedContent> {
-    return this.store.change(async change => {
+    return this.change(async change => {
       const there = this.read((await change.records()).find(([id]) => id === server.id)?.[1]);
       const copied = await this.copy(file.name, parts, change.add);
       const {content} = withFile(server, there.content, file);
@@ -137,7 +141,7 @@ export class HostedFiles {
     });
   }
   remove(server: HostedServer, file: HostedFile): Promise<HostedContent> {
-    return this.store.change(async change => {
+    return this.change(async change => {
       const there = this.read((await change.records()).find(([id]) => id === server.id)?.[1]);
       const {content} = withoutFile(server, there.content, there.content.find(item => hostedFileId(item) === hostedFileId(file)) ?? file);
       await change.set(server.id, this.record(content, there.stored));
@@ -153,14 +157,14 @@ export class HostedFiles {
   }
   /** Give another server the same files. Storage keeps each only once. */
   duplicate(from: string, to: string) {
-    return this.store.change(async change => {
+    return this.change(async change => {
       const there = this.read((await change.records()).find(([id]) => id === from)?.[1]);
       if (there.content.length) await change.set(to, this.record(there.content, there.stored));
       return there.content;
     });
   }
   /** Delete a server's files and its log. */
-  forget(id: string) { return this.store.change(change => change.delete(id)); }
+  forget(id: string) { return this.change(change => change.delete(id)); }
 
   async zpam(line: 3 | 4): Promise<ZpamFiles | null> {
     const record = (await this.store.records()).find(([id]) => id === zpamKey(line))?.[1];
@@ -169,7 +173,7 @@ export class HostedFiles {
     return typeof version === 'string' && typeof template === 'string' ? {version, template, stored: record.stored} : null;
   }
   keepZpam(line: 3 | 4, {version, template, parts}: {version: string; template: string; parts: Chosen['parts']}) {
-    return this.store.change(async change => {
+    return this.change(async change => {
       const stored = await this.copy('zPAM', parts, change.add);
       await change.set(zpamKey(line), {content: new TextEncoder().encode(JSON.stringify({version, template})), stored, saved: Date.now()});
     });
