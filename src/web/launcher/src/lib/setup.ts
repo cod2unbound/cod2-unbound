@@ -9,6 +9,7 @@ import {FolderFaultsError, requireArchives, type FolderFaults} from './game-arch
 import {bytes} from './game-data.ts';
 import {normalizeKey, validKey} from './key.ts';
 import {loadoutChoices, unnamed} from './loadouts.ts';
+import {siteEstimate} from './storage-estimate.ts';
 import {savingWords, wordsOf} from './storage-words.ts';
 
 export const stepNames = {
@@ -162,7 +163,7 @@ export async function measureRoom<Row extends {t: string; d: string; ok: boolean
   const last = rows.at(-1);
   if (!last?.ok) return rows;
   let estimate: StorageEstimate = {};
-  try { estimate = await env.navigator.storage.estimate(); } catch { /* Not every browser says. */ }
+  try { estimate = await siteEstimate(env.navigator.storage); } catch { /* Not every browser says. */ }
   const {quota, usage = 0} = estimate;
   if (quota === undefined) return rows;
   const left = Math.max(0, quota - usage);

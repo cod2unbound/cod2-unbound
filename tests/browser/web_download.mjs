@@ -7,7 +7,7 @@ import {runInNewContext} from 'node:vm';
 const source = readFileSync(new URL('../../src/web/web_download.c',import.meta.url),'utf8');
 const body = source.slice(source.indexOf('    const controller ='),source.indexOf('\n});',source.indexOf('EM_JS(void, Web_FetchArchive')));
 
-async function transfer(responses, quota=100, prefix='', wrote=true, reclaim=()=>0, advertised=0, url='https://game.example/map.iwd') {
+async function transfer(responses, quota=100, prefix='', wrote=true, reclaim=()=>0, advertised=0, url='https://game.example/map.iwd', usage=0) {
   const calls = [], writes = [...Buffer.from(prefix)], progress = [];
   const heap = new Uint8Array(2);
   let finish, watchdog, now = 0, expectedIwd;
@@ -15,7 +15,7 @@ async function transfer(responses, quota=100, prefix='', wrote=true, reclaim=()=
   runInNewContext(body,{
     advertised, saved:prefix.length, expected:prefix ? 4 : 0, etag:prefix ? '"one"' : '', stringToUTF8() {},
     AbortController, Module:{}, UTF8ToString:name=>name, URL, location:{origin:'https://game.example'}, url, buffer:0, capacity:heap.length,
-    HEAPU8:heap, navigator:{storage:{estimate:async()=>({quota,usage:0})}}, performance:{now:()=>now},
+    HEAPU8:heap, navigator:{storage:{estimate:async()=>({quota,usage})}}, performance:{now:()=>now},
     setTimeout(fn,delay) {
       if (delay === 30000) watchdog = fn;
       return setTimeout(fn,delay===500?0:delay);
@@ -47,6 +47,13 @@ async function transfer(responses, quota=100, prefix='', wrote=true, reclaim=()=
   });
   return {result:await done, calls, bytes:String.fromCharCode(...writes), progress};
 }
+
+test('only a limit that means something stops a download', async () => {
+  const file = {data:'PKab',length:4};
+  // 2 GiB is what Brave tells every site, also one that keeps more than that already.
+  for (const [quota, usage, result] of [[2 ** 31,0,1], [2 ** 31,2 ** 32,1], [2 ** 32,2 ** 32,-2]])
+    assert.equal((await transfer([{...file}],quota,'',true,undefined,4,undefined,usage)).result,result);
+});
 
 test('a compressed IWD is written in decoded bytes, never resumed at an encoded offset', async () => {
   for (const metadata of [{encoding:'gzip'}, {cors:true}]) {

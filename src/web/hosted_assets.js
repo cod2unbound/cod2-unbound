@@ -249,7 +249,8 @@ const HostedAssets = (() => {
     let estimate;
     try { estimate = await navigator.storage.estimate(); }
     catch { return; } // Some private browsing modes cannot report a quota.
-    if (!Number.isFinite(estimate?.quota) || !Number.isFinite(estimate.usage)) return;
+    // 2 GiB is what Brave tells every site, whatever it allows (cod2_fs.js).
+    if (!Number.isFinite(estimate?.quota) || !Number.isFinite(estimate.usage) || estimate.quota === 2 ** 31) return;
     const free = Math.max(0, estimate.quota - estimate.usage);
     const sizes = new Map(files.map(file => [file.sha256, file.size]));
     if ([...sizes.values()].reduce((sum, size) => sum + size, 0) <= free) return;
