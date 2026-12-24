@@ -1,4 +1,4 @@
-"""Load damaged model and animation files through the browser's own loaders.
+"""Load damaged model and animation files, and a mod's texts, through the browser's own loaders.
 
 A map or a mod brings these files along, so every count in them is a
 stranger's. The loaders are compiled whole with emcc and the browser's flags,
@@ -10,7 +10,8 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 sources = ['tests/browser/model_files.c', 'src/PC/xanim/xmodel_load_obj.c', 'src/PC/xanim/xanim_load_obj.c',
-           'src/PC/xanim/xmodel.c', 'src/PC/gfx_d3d/r_xsurface_load_obj.c', 'src/PC/xanim/dobj.c']
+           'src/PC/xanim/xmodel.c', 'src/PC/gfx_d3d/r_xsurface_load_obj.c', 'src/PC/xanim/dobj.c',
+           'src/PC/stringed/stringed_ingame.c']
 with tempfile.TemporaryDirectory() as folder:
     program = Path(folder, 'model_files.js')
     subprocess.run(['emcc', '-O1', '-UNDEBUG', '-w', '-DWEB_BUILD=1', '-DCOD2_FEATURE_NET_HARDENING=1',

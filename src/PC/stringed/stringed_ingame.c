@@ -515,8 +515,6 @@ extern const char **FS_ListFiles(const char *path, const char *extension, int be
 extern void FS_FreeFileList(const char **list, int allocTrackType);
 extern unsigned char *SE_LoadFileData(const char *psFileName);
 extern void SE_FreeFileDataAfterLoad(unsigned char *psLoadedFile);
-extern int SEH_GetCurrentLanguage(void);
-extern const char *SEH_GetLanguageName(const int iLanguage);
 
 typedef struct WebStringEdEntry {
     char *key;
@@ -527,7 +525,7 @@ typedef struct WebStringEdEntry {
 static WebStringEdEntry *webStringEntries;
 static char webStringPackageName[64];
 static char webStringLocalReference[1024];
-static char webStringEnglishValue[4096];
+static char webStringEnglishValue[STRINGED_LINE_SIZE];
 static char webStringError[1024];
 static qboolean webStringFoundEndMarker;
 
@@ -829,11 +827,10 @@ void CStringEdPackage_SetString(const CStringEdPackage *_this, const char *psLoc
 const char *CStringEdPackage_ParseLine(const CStringEdPackage *_this, const char *psLine, int forceEnglish)
 {
     char token[1024];
-    char sentence[4096];
+    char sentence[STRINGED_LINE_SIZE];
     const char *afterKeyword;
     const char *error;
     int isEnglish;
-    int isCurrentLanguage;
 
     if (WebSE_Strnicmp(psLine, "VERSION", 7) == 0) {
         WebSE_InsideQuotes(psLine + 7, token, sizeof(token));
@@ -888,9 +885,8 @@ const char *CStringEdPackage_ParseLine(const CStringEdPackage *_this, const char
 
     error = WebSE_ValidateFormatArgs(sentence);
     isEnglish = (WebSE_Stricmp(token, "english") == 0);
-    isCurrentLanguage = (!forceEnglish &&
-                         WebSE_Stricmp(token, SEH_GetLanguageName(SEH_GetCurrentLanguage())) == 0);
-    if (!error && (isEnglish || isCurrentLanguage)) {
+    /* Every language counts, whatever the player's own: the last line wins. */
+    if (!error && (isEnglish || !forceEnglish)) {
         CStringEdPackage_SetString(_this, webStringLocalReference, sentence, isEnglish);
     }
 
