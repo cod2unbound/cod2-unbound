@@ -199,7 +199,7 @@
     // counts and graphics programs go to the console, and a failure goes on the card in plain words.
     // Kept on the page's global object so that the startup code reaches it the same way wherever it runs.
     const startCard = globalThis.cod2StartCard = {
-      frame: null, target: null, value: 0, pending: {},
+      frame: null, target: null, value: 0, pending: {}, keyTimer: 0,
       open(home) {
         if (this.frame || !home) return;
         const url = new URL(home);
@@ -232,13 +232,23 @@
       },
       // The engine names its loading stages one by one; each moves the bar a little within the last stretch.
       step() { this.progress(Math.max(this.value, 0.5) + (0.97 - Math.max(this.value, 0.5)) * 0.15); },
+      // What the connection waits for. A server that doesn't accept the CD key asks for it again without end, as in
+      // the original, so after a while the card says so and offers the way to another key.
+      waiting(detail, forKey = false) {
+        clearTimeout(this.keyTimer);
+        this.send({detail, offerSetup: false});
+        if (forKey) this.keyTimer = setTimeout(() =>
+          this.send({detail: 'The server hasn’t accepted your CD key yet.', offerSetup: 'key'}), 20000);
+      },
       fail(message, offerSetup = false) {
         if (!this.frame) return;
+        clearTimeout(this.keyTimer);
         console.error('[startup]', message);
         this.send({failed: String(message), offerSetup});
       },
       close() {
         if (!this.frame) return;
+        clearTimeout(this.keyTimer);
         this.frame.remove();
         this.frame = this.target = null;
         document.documentElement.classList.remove('starting');
@@ -1779,7 +1789,7 @@
             7: 'Waiting for the first game update…',
           }[state];
           setMsg(detail);
-          if (globalThis.cod2StartCard?.active) globalThis.cod2StartCard.send({detail});
+          if (globalThis.cod2StartCard?.active) globalThis.cod2StartCard.waiting(detail, state === 3 && !!awaitingKey);
           return;
         }
         const revealingGame = overlay.style.display !== 'none';

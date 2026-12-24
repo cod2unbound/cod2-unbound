@@ -5,10 +5,12 @@ import { Progress } from "@/components/ui/progress"
 export type StartState = { progress: number; detail?: string; failed?: string; offerSetup?: boolean | "key" }
 
 /* The one card a player sees between Launch and the game: Home dimmed behind it, one bar for the whole start, and
-   Cancel. A start that fails says why on the same card, with the way back. File names, counts and graphics programs
-   never show here; the game page writes them to the browser's console. */
+   Cancel. A start that fails says why on the same card, with the way back. Where a CD key puts it right, the card
+   leads to the key: first in line when the game stopped for it, beside Cancel while the server still asks for it.
+   File names, counts and graphics programs never show here; the game page writes them to the browser's console. */
 export function StartCard({ state, onCancel, onSetup }: { state: StartState; onCancel: () => void; onSetup?: () => void }) {
   const failed = !!state.failed
+  const needsKey = failed && state.offerSetup === "key"
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-start-scrim">
       <div
@@ -33,10 +35,11 @@ export function StartCard({ state, onCancel, onSetup }: { state: StartState; onC
             {!failed && "The game takes over this tab. Quit from its own menu to come back here."}
           </span>
           <div className="flex shrink-0 gap-2">
-            {failed && state.offerSetup && onSetup && <Button onClick={onSetup}>{state.offerSetup === "key" ? "Enter CD Key…" : "Set Up Again…"}</Button>}
-            <Button variant={failed ? "prominent" : "default"} onClick={onCancel} autoFocus>
+            {!needsKey && state.offerSetup && onSetup && <Button onClick={onSetup}>{failed ? "Set Up Again…" : "Replace CD Key…"}</Button>}
+            <Button key="back" variant={failed && !needsKey ? "prominent" : "default"} onClick={onCancel} autoFocus>
               {failed ? "Back to Home" : "Cancel"}
             </Button>
+            {needsKey && onSetup && <Button variant="prominent" onClick={onSetup} autoFocus>Enter CD Key…</Button>}
           </div>
         </div>
       </div>
