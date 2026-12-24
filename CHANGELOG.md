@@ -37,6 +37,7 @@ fixes for Mac and Windows.
 - After the first game with a loadout, History no longer lists the settings and
   keys that the game only wrote down as they were.
 - A menu file with mistakes, from a mod or a server, no longer crashes the game.
+- The game copes with damaged archives (`.iwd` files).
 - The game checks the size of its tables when a mod brings unusually many
   entries.
 - When the game can't start or join, for example because no CD key is stored, a
