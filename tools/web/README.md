@@ -451,6 +451,15 @@ whether the match is listed as one JSON message. When a match ends, the relay
 closes the route of its browser players with 4000 (the host stopped sharing),
 4001 (the match ended) or 4002 (the host is gone).
 
+A match of the original game lets nobody new in while the key server is silent,
+for up to 20 minutes after its last word, as on the Mac. The relay sees the
+questions of the host's game and the missing answers: `POST /servers?keys` with a
+match's address in the body returns `{"keyServer": "silent"}` or
+`{"keyServer": "answers"}`, and `{}` for a CoD2x match, for any other server and
+where the relay passes no key questions on. It contacts nobody. A guest's page
+asks after ten seconds without an answer from the server and says why on the
+starting card. The host's page asks every twelve seconds and says it in the panel.
+
 | Limit | Why |
 | --- | --- |
 | Strangers may only send `getinfo`, `getstatus`, `getchallenge` and `connect` | Nothing else is meant for somebody who has not joined |

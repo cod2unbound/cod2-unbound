@@ -369,6 +369,12 @@ def remember_status(data, pending, address, now):
 
 
 HOST_AUTHORITY = ('cod2master.activision.com', 20700)
+# A match's game asks again every two or three seconds. The key server counts as silent
+# when so many questions in a row got no answer for so long, and nobody knows any more
+# once the game has stopped asking.
+KEY_SERVER_QUESTIONS = 3
+KEY_SERVER_PATIENCE = 8
+KEY_SERVER_MEMORY = 30
 HOST_AUTH_ADDRESS = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
 # The game leaves its own goodbye here, for when its page can't send it any more. Nobody has this address.
 GOODBYE_KEEPER = '192.0.2.4', 1
@@ -888,6 +894,9 @@ class BrowserMatch(asyncio.DatagramProtocol):
         self.pending_status = {}
         self.pending = {}
         self.numbers = {}
+        self.edition = None
+        # Questions the key server left unanswered: how many, the first and the last.
+        self.unanswered = 0, 0, 0
         self.incoming = asyncio.Queue(maxsize=512)
         # Together, strangers cannot use up the host's connection or make
         # this port worth abusing. Players are counted separately.
@@ -993,6 +1002,8 @@ class BrowserMatch(asyncio.DatagramProtocol):
         now = asyncio.get_running_loop().time()
         if address == self.authority:
             message = re.match(OOB + br'ipAuthorize (-?[0-9]{1,10}) ', data)
+            if message:
+                self.unanswered = 0, 0, 0
             expiration, number = self.pending.pop(message[1], (0, None)) if message else (0, None)
             if len(data) > 2048 or expiration <= now:
                 return
@@ -1034,6 +1045,19 @@ class BrowserMatch(asyncio.DatagramProtocol):
         # everybody out. So each gets the number of the key they showed.
         self.pending[request[1]] = now + 10, self.numbers.get(request[3]) if ip == self.ip else None
         self.transport.sendto(data, self.authority)
+        count, first, last = self.unanswered
+        self.unanswered = (count + 1, first, now) if count and now - last <= KEY_SERVER_MEMORY else (1, now, now)
+
+    def key_server(self, now):
+        """Whether the key server answers this match, or None where nobody waits for it.
+
+        Only the original game keeps players out while it is silent.
+        """
+        if self.edition != 'stock' or not self.authority or self.ended:
+            return None
+        count, first, last = self.unanswered
+        silent = count >= KEY_SERVER_QUESTIONS and now - first >= KEY_SERVER_PATIENCE and now - last <= KEY_SERVER_MEMORY
+        return 'silent' if silent else 'answers'
 
     def reply(self, data, address, now):
         """Send one of the host's datagrams if this address may have it."""
@@ -1059,6 +1083,8 @@ class BrowserMatch(asyncio.DatagramProtocol):
             challenge = re.fullmatch(OOB + br'challengeResponse (-?[0-9]{1,10})[\x00\r\n]*', data)
             if challenge:
                 peer.challenge = challenge[1]
+                # The game lets somebody in, with the key server's word or without it.
+                self.unanswered = 0, 0, 0
         if not self.sending.take(len(data), now):
             return False
         self.transport.sendto(data, address)
@@ -1209,6 +1235,7 @@ class BrowserMatches:
 
     async def play(self, ws, edition, listed):
         match = BrowserMatch(ws, self.ip, self.visitors, self.counts)
+        match.edition = edition
         masters = []
         try:
             if self.forward_authorization:
@@ -1420,6 +1447,11 @@ async def run(args, *, stop=None):
         if server is None:
             counts.add('server_checks', 'invalid')
             return web.json_response({'result': 'invalid'}, headers=headers)
+        if 'keys' in request.query:
+            # Somebody waits to be let into a match of this site, or hosts it. Nobody is contacted for this.
+            match = matches and matches.open.get(server)
+            answer = match and match.key_server(asyncio.get_running_loop().time())
+            return web.json_response({'keyServer': answer} if answer else {}, headers=headers)
         # Say so before the game starts and loads for a minute. Somebody whose
         # game is connected already has a place.
         person = people[peer_address(request)]

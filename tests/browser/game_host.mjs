@@ -103,6 +103,59 @@ test('hosting is offered only where the site can do it', async t => {
   // export-end
 });
 
+test('a host learns that the key server keeps new players out, and when it is over', async t => {
+  const {control, transport, states, tick} = host(t);
+  let answer = 'answers';
+  const asked = [];
+  transport.keyServer = async address => { asked.push(address); return answer; };
+  await control.serverRunning(true);
+  await control.open(false);
+  await settle();
+  const polls = async n => { for (let i=0; i<n; ++i) await tick(3000); };
+  await polls(3);
+  assert.deepEqual([asked, control.state.keysSilent], [['198.51.100.1:28961'], false]);
+  answer = 'silent';
+  await polls(3);
+  assert.equal(control.state.keysSilent, false);
+  await polls(1);
+  assert.equal(control.state.keysSilent, true);
+  // The same answer again tells the page nothing new.
+  await polls(4);
+  assert.equal(states.filter((state, i) => i && state.keysSilent !== states[i - 1].keysSilent).length, 1);
+  // It answers late, or the relay can't be asked. Either way nobody knows of a silence.
+  for (const known of ['answers', undefined]) {
+    answer = known;
+    await polls(4);
+    assert.equal(control.state.keysSilent, false);
+    answer = 'silent';
+    await polls(4);
+    assert.equal(control.state.keysSilent, true);
+  }
+  // Nobody else can join any more, whatever the key server does, and whatever the relay still says about it.
+  let late;
+  answer = new Promise(resolve => { late = resolve; });
+  await polls(4);
+  control.stop();
+  late('silent');
+  await settle();
+  assert.deepEqual([control.state.phase, control.state.keysSilent], ['closed', false]);
+  const before = asked.length;
+  await polls(8);
+  assert.equal(asked.length, before);
+});
+
+// export-begin: codx
+test('a CoD2x match lets players in without the key server, so its host hears nothing of it', async t => {
+  const {control, transport, tick} = host(t, {edition:'cod2x'});
+  let asked = 0;
+  transport.keyServer = async () => { ++asked; return 'silent'; };
+  await control.serverRunning(true);
+  await control.open(false);
+  for (let i=0; i<12; ++i) await tick(3000);
+  assert.deepEqual([asked, control.state.keysSilent, control.state.phase], [0, false, 'open']);
+});
+// export-end
+
 test('the player list follows the game, with its own places', async t => {
   const {control, players, tick, asked, answer} = host(t);
   players(['0 0 1 5 0 ^2Host', '2 -71 0 -10 48 ^3Blue', '5 9 0 0 999 J\u00f6rg', '7 8 0 1 2 ', 'broken', '3 1 2 0 0 x']);

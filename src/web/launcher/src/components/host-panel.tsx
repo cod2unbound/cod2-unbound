@@ -10,6 +10,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { overLine } from "@/core/host-notice"
+import { keysSilentWords } from "@/lib/key-silence.ts"
 import { mapName, modeName } from "@/lib/names"
 
 /** `session` tells two players apart who had the same place one after the other. */
@@ -35,6 +36,8 @@ export type HostState = {
   /** The start from the launcher worked, but nobody else can reach the server. `wanted` is the public list. */
   startFailed?: boolean
   wanted?: boolean
+  /** The key server is silent, so the original game lets nobody new in. */
+  keysSilent?: boolean
   notice: "" | "stopped" | "lost" | "unlisted" | "reloaded" | "away"
   /** What the server's own maps and game types are called, by their lower-case keys. */
   names: Record<string, string>
@@ -106,7 +109,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const over = overLine(state)
   const line = over ? over
     : open
-    ? ["Others can join", state.status && `${state.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
+    ? [state.keysSilent ? "Nobody new can join right now" : "Others can join", state.status && `${state.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
     : state.notice === "stopped" ? "Sharing stopped. Nobody else can join now."
       : state.notice === "lost" ? "Connection lost, so the others left. Your match goes on."
         : state.available ? "Only you can play in this match."
@@ -284,6 +287,7 @@ function Manage({ state, actions, onStop }: { state: HostState; actions: HostAct
   return (
     <>
       <Head title="Others can join this match">{[match, reach, state.locked && "They need the password."].filter(Boolean).join(" ")}</Head>
+      {state.keysSilent && <Banner role="status" icon={<TriangleAlertIcon aria-hidden />}>{keysSilentWords}</Banner>}
       <Group inGlass className="shrink-0">
         <Row tight title="Address" detail={<span className="font-mono select-text">{state.address}</span>}>
           <CopyButton text={state.address} label="Copy" />
