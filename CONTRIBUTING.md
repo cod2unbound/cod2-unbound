@@ -40,6 +40,10 @@ positions. Run the same command with `--base 410342a` to check the record
 against upstream. It reports intended differences and fails on unlisted or
 stale ones.
 
+That check compares text without its `#include` lines.
+`python3 tools/ci/check-32bit-compile.py` asks clang whether the original's
+32-bit builds still compile. It needs no 32-bit system and takes seconds.
+
 Verify behavior against actual commands, code and the original reference.
 Use reference implementations and retail behavior to check changes. cod2engine
 and CoD2rev_Server are AGPL-3.0: read them to learn what the game does, and
