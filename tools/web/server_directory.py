@@ -20,6 +20,10 @@ MASTER_TIMEOUT = 2
 MASTER_QUIET = .25  # Packets sent together can overtake each other, also the last one.
 
 
+def _usable(ip, port):
+    return ip.is_global and not ip.is_multicast and port >= LOWEST_PORT
+
+
 def _parse_reply(packet):
     """Return the usable addresses and whether the list ends here, or None for an incomplete reply.
 
@@ -36,7 +40,7 @@ def _parse_reply(packet):
     while pos + 7 < len(packet) and packet[pos + 7] == ord('\\'):
         ip = ipaddress.IPv4Address(packet[pos + 1:pos + 5])
         port = struct.unpack_from('!H', packet, pos + 5)[0]
-        if ip.is_global and not ip.is_multicast and port >= LOWEST_PORT:
+        if _usable(ip, port):
             servers.append((str(ip), port))
         pos += 7
     # A complete record can be filtered out. Only the end of the list
