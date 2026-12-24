@@ -421,7 +421,9 @@ UDP ports in. Add these options to the shared relay, with your own address.
 
 ```sh
 --browser-matches 198.51.100.1 --match-ports 28960-28991 --forward-authorization \
-  --announce stock=cod2master.activision.com:20710
+  --announce stock=cod2master.activision.com:20710 \
+  --announce cod2x=cod2master.activision.com:20710 \
+  --announce cod2x=master.cod2x.me:20710
 ```
 
 The [HTTPS proxy](relay-proxy.md) must also pass `/match` and `/authorize`
