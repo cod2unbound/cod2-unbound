@@ -378,10 +378,7 @@ int GetControlReference()
 {
     return 0;
 }
-int SND_SetEnvironmentEffects_f()
-{
-    return 0;
-}
+/* wasm duplicate omitted: SND_SetEnvironmentEffects_f */
 int SV_GetBrushModelCount()
 {
     return 0;
