@@ -49,6 +49,26 @@ static WebRefreshClock webRefresh;
 static atomic_int webDisplayRate;
 static int appliedDisplayRate;
 
+/* The relay's address, which this tab's match has too. Zero before the first match. */
+static _Atomic uint32_t webMatchAddress;
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_match_address(int a, int b, int c, int d)
+{
+    const uint8_t ip[4] = {(uint8_t)a, (uint8_t)b, (uint8_t)c, (uint8_t)d};
+    uint32_t value;
+    memcpy(&value, ip, sizeof(value));
+    atomic_store(&webMatchAddress, value);
+}
+
+/* Players in other browsers all come from that one address, so a limit per
+ * address would take them for one. The relay limits each of them instead. */
+int Web_FromMatchAddress(netadr_t from)
+{
+    uint32_t value;
+    memcpy(&value, from.ip, sizeof(value));
+    return from.type == NA_IP && value && value == atomic_load(&webMatchAddress);
+}
+
 EMSCRIPTEN_KEEPALIVE void Sys_WebSetDisplayRate(int hz)
 {
     /* The page can run on a different thread from the renderer. */

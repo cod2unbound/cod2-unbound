@@ -30,7 +30,8 @@ static int revision = COD2X_REVISION, argc, joined, banFile;
 static const char *argv[8];
 static char packet[4096], bans[64], printed[4096];
 static netadr_t recipient;
-static const netadr_t guest = {NA_IP, {8, 7, 6, 5}, 100}, authority = {NA_IP, {10, 0, 0, 2}, 123};
+static const netadr_t guest = {NA_IP, {8, 7, 6, 5}, 100}, relay = {NA_IP, {8, 9, 6, 5}, 100},
+                      authority = {NA_IP, {10, 0, 0, 2}, 123};
 
 int Cod2x_ServerGameVersion(void) { return revision; }
 const char *Cod2x_HostRelease(void) { return COD2X_RELEASE; }
@@ -126,6 +127,7 @@ void Com_SkipRestOfLine(const char **text)
 {
     while (**text && *(*text)++ != '\n') {}
 }
+int Web_FromMatchAddress(netadr_t from) { return NET_CompareBaseAdr(from, relay); }
 gentity_t *SV_GentityNum(int n) { return &entities[n]; }
 unsigned int Scr_AllocArray(void) { return 1; }
 void Netchan_Setup(netsrc_t sock, netchan_t *chan, netadr_t from, int qport)
@@ -155,11 +157,12 @@ static void fresh(void)
     joined = banFile = 0;
     cracked.current.enabled = 0;
 }
+static int channel = 20;
 static void visit(netadr_t from, int protocol, int version, const char *hwid)
 {
     static char info[512];
-    snprintf(info, sizeof(info), "\\protocol\\%d\\protocol_cod2x\\%d\\cl_hwid2\\%s\\challenge\\19\\qport\\20"
-             "\\name\\guest\\snaps\\20\\rate\\25000", protocol, version, hwid);
+    snprintf(info, sizeof(info), "\\protocol\\%d\\protocol_cod2x\\%d\\cl_hwid2\\%s\\challenge\\19\\qport\\%d"
+             "\\name\\guest\\snaps\\20\\rate\\25000", protocol, version, hwid, channel);
     svs.challenges[5].adr = from;
     svs.challenges[5].challenge = 19;
     svs.challenges[5].guid = 123;
@@ -178,6 +181,18 @@ static void refuses(int protocol, int version, const char *hwid, const char *ans
         printf("joined %d, answer: %s\n", joined, packet);
         assert(!"refused with this answer");
     }
+}
+/* Two games join from one address, before the first of them has the map. */
+static int together(netadr_t from)
+{
+    fresh();
+    visit(from, 118, COD2X_REVISION, HWID);
+    assert(joined == 1 && clients[0].state == 2);
+    from.port = 200;
+    channel = 21;
+    visit(from, 118, COD2X_REVISION, OTHER);
+    channel = 20;
+    return joined;
 }
 static void answered(const char *status, const char *reason)
 {
@@ -221,6 +236,10 @@ static void joining(void)
     argv[1] = info;
     SV_DirectConnect(guest);
     assert(!joined && !packet[0]);
+
+    /* One address has one unfinished connection, but the relay's stands for every player in another browser. */
+    assert(together(guest) == 1 && strstr(packet, "still connecting"));
+    assert(together(relay) == 2 && !strcmp(packet, "connectResponse") && clients[1].state == 2);
 
     /* The host's own player, with a key and without one, and a bot. */
     netadr_t local = guest;
