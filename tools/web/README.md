@@ -881,6 +881,16 @@ emcc -O2 -flto -fno-strict-aliasing -Isrc -Isrc/headers -Isrc/web/seams \
 node build/web/texture-check/memory.js
 ```
 
+`tests/browser/call_types.py` looks for functions that two files declare
+differently, such as a `char` where the caller expects an `int`. The linker
+says nothing about those, but in the optimised build the call becomes a trap
+that stops the game. It compiles every source file of both editions without
+linking them, in about twenty seconds, and ends with an error if it finds one.
+
+```sh
+python3 tests/browser/call_types.py
+```
+
 To check multiplayer archive installation, run the Wasm fixture. It exercises
 rename and copy, verifies existing file contents and checks that a failed
 install keeps the staged archive available to the client.
