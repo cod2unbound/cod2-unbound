@@ -90,7 +90,7 @@ static void take(void)
 
 void CG_ProcessSnapshots(void)
 {
-    assert(cl_demoSeekStage == DEMO_SEEK_QUIET && bgs == &cg->bgs);
+    assert(cl_demoSeekStage == DEMO_SEEK_QUIET && cl_demoSeekStepping && bgs == &cg->bgs);
     assert(cg->time == clients[0].snap.serverTime);
     assert(lastTaken + 1 == clients[0].snap.messageNum || !cg->snap); /* none is left out */
     ++processed;
