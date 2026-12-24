@@ -2,6 +2,9 @@
  * The page gives such a server its own folder, /server (CoD2HostedServer in
  * game_host.js), and the game's own files stand behind it. */
 #include "common_types.h"
+#include <emscripten.h>
+#include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -84,3 +87,23 @@ static const char *Web_GuestIwds(int names)
 }
 const char *Web_GuestIwdChecksums(void) { return Web_GuestIwds(0); }
 const char *Web_GuestIwdNames(void) { return Web_GuestIwds(1); }
+
+/* The relay's address, which this tab's match has too. Zero before the first match. */
+static _Atomic uint32_t webMatchAddress;
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_match_address(int a, int b, int c, int d)
+{
+    const uint8_t ip[4] = {(uint8_t)a, (uint8_t)b, (uint8_t)c, (uint8_t)d};
+    uint32_t value;
+    memcpy(&value, ip, sizeof(value));
+    atomic_store(&webMatchAddress, value);
+}
+
+/* Players in other browsers all come from that one address, so a limit per
+ * address would take them for one. The relay limits each of them instead. */
+int Web_FromMatchAddress(netadr_t from)
+{
+    uint32_t value;
+    memcpy(&value, from.ip, sizeof(value));
+    return from.type == NA_IP && value && value == atomic_load(&webMatchAddress);
+}

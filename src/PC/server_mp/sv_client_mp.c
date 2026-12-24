@@ -1907,7 +1907,11 @@ void SV_DirectConnect(netadr_t from)
        connections that never finish. A connection that is downloading is
        making progress and does not count; bots, this computer and the local
        network are not limited. */
-    if (from.type != NA_BOT && !NET_IsLocalAddress(from) && !Sys_IsLANAddress(from)) {
+    if (from.type != NA_BOT && !NET_IsLocalAddress(from) && !Sys_IsLANAddress(from)
+#if COD2_HOSTED
+        && !Web_FromMatchAddress(from)
+#endif
+    ) {
         for (clientNum = 0, cl = svs->clients; clientNum < maxClients; ++clientNum, ++cl) {
             if (cl->state != 2 || !NET_CompareBaseAdr(from, cl->netchan.remoteAddress) ||
                 qport == cl->netchan.qport || from.port == cl->netchan.remoteAddress.port)

@@ -11,10 +11,11 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 
   // `start` opens the first server by itself: the player asked for that in the launcher. `names` are those that its
   // own maps and mod give, by their keys.
-  constructor({transport, command, kickPlayer, link, changed, edition = 'stock', notice = '', start = null, names = {}}) {
+  constructor({transport, command, kickPlayer, matchAddress, link, changed, edition = 'stock', notice = '', start = null, names = {}}) {
     this.transport = transport;
     this.command = command;
     this.kickPlayer = kickPlayer;
+    this.matchAddress = matchAddress;
     this.link = link;
     this.changed = changed;
     this.edition = edition;
@@ -90,6 +91,8 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
     try {
       const match = await this.transport.hostRoom({edition:this.edition, listed:this.state.listed});
       if (run !== this.run) return;
+      // Before anybody has it. Players in other browsers will all come from there.
+      this.matchAddress?.(...match.address.split(':')[0].split('.').map(Number));
       this.set({phase:'open', address:match.address, link:this.link(match.address), listed:match.listed,
         // A list the server's operator turned off a moment ago is no reason to refuse players.
         notice:this.state.listed && !match.listed ? 'unlisted' : ''});
