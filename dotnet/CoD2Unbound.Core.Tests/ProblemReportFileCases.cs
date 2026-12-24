@@ -82,7 +82,7 @@ internal static partial class Program
         Put("hosting/servers/two/logs/" + NewestLog, "second server\n");
         Put("hosting/servers/three/logs/" + NewestLog, "third server\n");
         Put("hosting/servers/one/main/unbound_server.cfg", """
-            // Password to join; empty for an open server
+            // Password to join, empty for an open server
             set g_password "letmein"
             set rcon_password "adminword"
             // set rcon_password "oldrcon"
@@ -227,7 +227,7 @@ internal static partial class Program
             {
                 string rules = files["settings/hosting/Iron Larks/unbound_server.cfg"];
                 foreach (string kept in new[] { "set g_password \"[password omitted]\"", "set rcon_password \"[password omitted]\"", "set g_gametype \"sd\"",
-                    "// Password to join; empty for an open server", "seta sv_other \"https://files.example/maps\"", "seta sv_wwwBaseURL \"https://files.example/maps\"" })
+                    "// Password to join, empty for an open server", "seta sv_other \"https://files.example/maps\"", "seta sv_wwwBaseURL \"https://files.example/maps\"" })
                     Equal(true, rules.Contains(kept, StringComparison.Ordinal));
                 Equal(true, files["settings/hosting/Iron Larks 2/unbound_server.cfg"].Contains("set g_password \"\"", StringComparison.Ordinal));
             });

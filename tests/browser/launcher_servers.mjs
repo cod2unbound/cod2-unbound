@@ -37,7 +37,7 @@ function fixture(extended = false) {
     setTimeout(fn,ms) { timers.set(fn,{delay:ms, due:now+ms}); return fn; }, clearTimeout(fn) { timers.delete(fn); },
   });
   const transport = {
-    incoming:[], close() {}, configure() {},
+    incoming:[], close() {}, configure() {}, async ensureRoute() {},
     // What the relay says of one server. Tests replace it where that matters.
     async findServer(server) {
       const [ip, port] = server.split(':');
@@ -1532,4 +1532,38 @@ test('a row keeps what the server said, and marks what its two replies disagree 
   const both = (full, short) => { const {fields, conflicts} = servers.claims({status:new Map([['protocol',full]]), info:new Map([['protocol',short]])}); return [fields.protocol, ...conflicts]; };
   assert.deepEqual(both('120', '118'), ['120'], 'a CoD2x server');
   assert.deepEqual(both('118', '120'), ['120', 'protocol']);
+});
+
+test('a relay that opens late takes nothing from a server\'s time to answer', async () => {
+  for (const kind of ['link','typed','list']) {
+    const {servers,sent,reply,transport,timers,advance} = fixture(true);
+    let open;
+    transport.ensureRoute = () => new Promise(resolve => { open = resolve; });
+    const joined = [];
+    const asked = kind === 'typed' ? servers.ask('/route',address) :
+      servers.refresh('/route',kind === 'link' ? {address,join:to => joined.push(to)} : null);
+    while (!open) await new Promise(resolve => setImmediate(resolve));
+    advance(5000);
+    assert.equal(sent.length,0,kind);
+    assert.equal(timers.size,0,kind);
+    open();
+    await new Promise(resolve => setImmediate(resolve));
+    advance(2500);
+    reply(peer,sent[0].id,fullStatus,'statusResponse');
+    if (kind === 'typed') assert.equal((await asked).result,'ready');
+    else {
+      await asked;
+      assert.equal(known(servers,address),'ready',kind);
+    }
+    assert.deepEqual(joined,kind === 'link' ? [address] : []);
+  }
+});
+
+test('a relay that never opens ends a link and a typed address with its own answer', async () => {
+  const {servers,sent,transport,messages} = fixture(true);
+  transport.ensureRoute = async () => { throw Error('Could not reach the game relay.'); };
+  assert.equal((await servers.ask('/route',address)).result,'offline');
+  await servers.refresh('/route',{address,join:() => assert.fail('joined')});
+  assert.match(messages.at(-1),/^Server list unavailable/);
+  assert.equal(sent.length,0);
 });

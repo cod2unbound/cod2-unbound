@@ -923,3 +923,22 @@ test('a part of the page that holds the player’s files for a moment is not a r
   end();
   await game;
 });
+
+test('a link whose server answered never reads as a failed join, whatever the list hides', () => {
+  const address = '127.0.0.1:28993';
+  for (const filter of [{}, {mode: 'ctf'}, {search: 'elsewhere'}]) {
+    const {servers} = page({hash: 'join=' + address});
+    const {list} = servers;
+    list.changed('Refreshing…');
+    assert.equal(servers.linkAnswered(), false);
+    Object.assign(servers.state, filter);
+    list.servers.set(address, reply(address));
+    list.changed('Updated at 12:00:00');
+    // At once: the page draws before any timer runs.
+    assert.equal(servers.state.refreshing, false);
+    assert.equal(servers.linkAnswered(), true);
+    assert.equal(servers.state.rows.length, Object.keys(filter).length ? 0 : 1);
+    servers.stop();
+    assert.equal(servers.linkAnswered(), false);
+  }
+});

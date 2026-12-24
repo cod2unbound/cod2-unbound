@@ -115,6 +115,8 @@ export class ServerBrowser {
           if (!this.activeInvite) keepList(this.env, this.state.updated, this.list.saved());
         } else if (ended && rows.length && (this.state.updated === null || rows.every(row => !row.pending))) this.state.updated = Date.now();
       }
+      // The end of a link's check shows at once, so that nobody reads of a failure while the game opens.
+      if (message !== undefined && this.activeInvite && !this.state.refreshing) return this.render(true);
       if (!this.renderTimer) this.renderTimer = env.setTimeout(() => {
         this.renderTimer = null;
         this.render(true);
@@ -671,6 +673,9 @@ export class ServerBrowser {
       return (await env.HostedAssets.manifest(directory))?.relay ?? null;
     } catch { return null; /* The same error as an absent operator configuration. */ }
   }
+
+  /* Whether a link's own server answered. The list's filters can hide its row, so the rows don't tell. */
+  linkAnswered() { return !!this.activeInvite && [...this.list.servers.values()].some(server => !server.pending); }
 
   // Keep the address and optional name only for an explicit retry. The
   // toolbar refresh and list changes still cancel the invitation.

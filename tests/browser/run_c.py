@@ -91,6 +91,7 @@ TABLE = {
     'cod2x_host_names': ((CODX,), NODE, LOOSE),
     'cod2x_host_players': ((CODX,), NODE, LOOSE),
     'cod2x_host_script': ((CODX,), NODE, LOOSE),
+    'cod2x_hosted_archives': ((CODX,), NODE, LOOSE + UNZIP),
     'cod2x_leg_timer': ((CODX,), NODE, LOOSE),
     'cod2x_model_cache': ((CODX,), NODE, LOOSE),
     'cod2x_mounted_gun': ((CODX,), NODE, LOOSE),
