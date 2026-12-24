@@ -2,6 +2,13 @@
         extern const dvar_t *r_rendererInUse;
         if (!r_rendererInUse || r_rendererInUse->current.integer != 2)
             glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);
+        else {
+            /* DX7 flags take their opacity from the picture alone. */
+            enum { wholeTexture = 2 };
+            extern void webgl2_set_texture_alpha(int texture_only);
+            webgl2_set_texture_alpha(g_textureStageState[0][D3DTSS_ALPHAOP] == D3DTOP_SELECTARG1 &&
+                                     g_textureStageState[0][D3DTSS_ALPHAARG1] == wholeTexture);
+        }
         /* DX7 world decals blend the stage-zero color toward white before
            multiplying the framebuffer. The white sampler is not a lightmap. */
         if (dx7World && g_textureStageState[1][D3DTSS_COLOROP] == D3DTOP_BLENDCURRENTALPHA) {

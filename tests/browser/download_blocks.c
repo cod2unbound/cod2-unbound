@@ -11,7 +11,7 @@
 #define COD2_FEATURE_WWW_DOWNLOAD 1
 #define COD2_RECONCILED 1
 typedef unsigned char byte;
-enum { CA_CONNECTED = 5, CA_ACTIVE = 8 };
+enum { CA_DISCONNECTED = 0, CA_CONNECTED = 5, CA_ACTIVE = 8 };
 static int downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
 static unsigned downloadStateStart, downloadCheckedCommand;
 static int downloadRoundRestarted;
@@ -26,7 +26,7 @@ typedef struct {
     int state, checksumFeed, reliableSequence, reliableAcknowledge, serverCommandSequence, serverMessageSequence, lastPacketTime;
     char serverCommands[128][16];
     struct { int dropped; } netchan;
-    int download, downloadBlock, downloadCount, downloadSize, wwwDlInProgress;
+    int download, downloadBlock, downloadCount, downloadSize, wwwDlInProgress, demoplaying;
     char downloadTempName[32], downloadName[32];
 } clientConnection_t;
 typedef struct { struct { int valid, messageNum; } snap; } clientActive_t;
@@ -435,6 +435,74 @@ static void check_detached_retry(void)
     puts("PASS disconnected download retry, cancellation, expiry, server and file scope");
 }
 
+/* The engine's own watch takes over where the browser's stops: after a web address failed. */
+typedef int Bool;
+static int watch_errors, watch_restarts, transferring;
+static struct { Bool waiting; } cl_mapChange;
+#define clientConnections client
+#define legacyHacks (&ui)
+#define DL_InProgress() transferring
+#define FS_Restart(feed) (++watch_restarts)
+#define Cbuf_AddText(text) strcpy(command, text)
+#undef Com_Error
+#define Com_Error(...) (++watch_errors)
+#undef I_strncpyz
+#define I_strncpyz(to, from, size) snprintf(to, size, "%s", from)
+#include "download_watch_source.h"
+
+/* Seconds of server traffic, a frame every 100 msec. */
+static void watch(clientConnection_t *c, int seconds)
+{
+    for (int i = 0; i < seconds * 10; ++i) {
+        cls.realtime += 100;
+        c->lastPacketTime = cls.realtime;
+        CL_WatchFileRequest(c);
+    }
+}
+
+static void check_unanswered_after_redirect(void)
+{
+    clientConnection_t c = {.state = CA_CONNECTED, .downloadName = "main/next.iwd"};
+    memset(&cls, 0, sizeof(cls));
+    strcpy(cls.servername, "example.invalid:28960");
+    command[0] = 0;
+
+    waitingForNextDownload = 1; /* the browser's own watch */
+    watch(&c, 60);
+    assert(!command[0]);
+    waitingForNextDownload = 0;
+    transferring = 1; /* the web address */
+    watch(&c, 60);
+    assert(!command[0]);
+    transferring = 0;
+    watch(&c, 15);
+    assert(!command[0]);
+    strcpy(cls.downloadList, "@other.iwd@other.iwd");
+    watch(&c, 1);
+    assert(!strcmp(command, "reconnect\n") && watch_restarts == 1 && !cls.downloadList[0]);
+    command[0] = 0;
+    watch(&c, 14);
+    assert(!command[0] && !watch_errors);
+    watch(&c, 2);
+    assert(!command[0] && watch_errors == 1); /* once, then the join ends */
+
+    c.state = CA_DISCONNECTED;
+    watch(&c, 1);
+    c.state = CA_CONNECTED;
+    c.downloadBlock = 3; /* the file is on its way */
+    watch(&c, 60);
+    c.downloadBlock = 0;
+    int last = c.lastPacketTime = cls.realtime;
+    for (int i = 0; i < 600; ++i) { /* a silent server has its own timeout */
+        cls.realtime += 100;
+        CL_WatchFileRequest(&c);
+    }
+    assert(c.lastPacketTime == last && !command[0] && watch_errors == 1);
+    watch(&c, 16);
+    assert(!strcmp(command, "reconnect\n") && watch_errors == 1); /* a new join starts afresh */
+    puts("PASS unanswered file request after a failed web address");
+}
+
 int main(void)
 {
     check_mirror_response();
@@ -447,6 +515,8 @@ int main(void)
     check_round_restart();
     check_long_download_restart();
     check_game_state_retry();
+    check_unanswered_after_redirect();
+    memset(&cls, 0, sizeof(cls));
     /* The URL string is supplied by MSG_ReadString above. Only the marker,
        size and flags are read from the buffer. */
     _Alignas(4) byte data[12] = {0};

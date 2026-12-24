@@ -15,6 +15,9 @@
             }
             const MaterialShader *shader = dx9Pass->pixelShader;
             const char *name = shader ? shader->name : NULL;
+            /* Heat haze bends a copy of the scene. As a plain picture it would lie on the scene like a smear. */
+            if (name && !strncmp(name, "distortion", 10))
+                continue;
             if (name && (!strncmp(name, "lmap", 4) || !strncmp(name, "lprobe", 6))) {
                 /* The _a variants preserve diffuse alpha. Opaque lighting writes full coverage. */
                 const char *suffix = name + (name[1] == 'm' ? 4 : 6);

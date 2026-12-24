@@ -4,6 +4,7 @@
 
 #include <sys/time.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -54,6 +55,11 @@ DWORD timeGetTime(void)
 #else
     return (uint32_t)(MacSystem_Nanoseconds() / 1000000);
 #endif
+#elif COD2_HOSTED
+    /* The time of day jumps when the computer's clock is set. */
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (DWORD)((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
 #else
     struct timeval tv;
     gettimeofday(&tv, NULL);
@@ -86,6 +92,10 @@ BOOL QueryPerformanceCounter(void *lpPerformanceCount)
 #else
     *(long long *)lpPerformanceCount = (long long)MacSystem_Nanoseconds();
 #endif
+#elif COD2_HOSTED
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    *(long long *)lpPerformanceCount = (long long)now.tv_sec * 1000000LL + now.tv_nsec / 1000;
 #else
     struct timeval tv;
     gettimeofday(&tv, NULL);

@@ -9,6 +9,7 @@ checks = (root / 'src/PC/qcommon/net_hardening.c').read_text()
 reader = (root / 'src/PC/qcommon/msg_mp.c').read_text()
 web = (root / 'src/web/web_download.c').read_text()
 client = (root / 'src/web/seams/cl_main_mp/01.inc').read_text()
+frame = (root / 'src/PC/client_mp/cl_main_mp.c').read_text()
 
 
 def function(text, signature):
@@ -42,6 +43,9 @@ with tempfile.TemporaryDirectory() as temp:
         stream.write(function(parser, 'static void CL_RefuseDownload('))
         stream.write(function(parser, 'void CL_ParseWWWDownload(msg_t *msg)'))
         stream.write(function(parser, 'void CL_ParseDownload(msg_t *msg)'))
+    watch = frame[frame.index('static struct {', frame.index('A required file asked for over')):
+                  frame.index('extern void CL_WriteVoicePacket(void);')]
+    (Path(temp) / 'download_watch_source.h').write_text(watch[:watch.rindex('#endif')])
     exe = Path(temp) / 'blocks'
     subprocess.run(['cc', '-std=c11', '-O2', '-fsanitize=undefined', '-fno-sanitize-recover=all',
                     '-I', temp, str(Path(__file__).with_suffix('.c')), '-o', exe], check=True)

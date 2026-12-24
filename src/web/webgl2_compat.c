@@ -236,7 +236,8 @@ typedef struct {
     WebMatrixUniform shadow_matrix, outdoor_matrix, view, probe_matrix, texture_matrix, mvp;
 } CompatProgram;
 enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_DEBUG_NORMALS,
-    PROGRAM_CASTER, PROGRAM_RECEIVER, PROGRAM_COOKIE_BLUR, PROGRAM_COOKIE_DISPLAY, PROGRAM_NULL, PROGRAM_POINT, PROGRAM_OPAQUE_WORLD, PROGRAM_COUNT };
+    PROGRAM_CASTER, PROGRAM_RECEIVER, PROGRAM_COOKIE_BLUR, PROGRAM_COOKIE_DISPLAY, PROGRAM_NULL, PROGRAM_POINT, PROGRAM_OPAQUE_WORLD,
+    PROGRAM_FLAG, PROGRAM_SHELL_SHOCK, PROGRAM_COUNT };
 static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
@@ -258,7 +259,7 @@ static struct {
 
 static int multiply_pass, detail_pass, eye_offset_pass, opaque_lighting_pass;
 static int coverage_pass;
-static int plain_vertcol_pass, vertex_alpha_pass;
+static int plain_vertcol_pass, vertex_alpha_pass, texture_alpha_pass, flag_pass;
 
 /* Valid until the current material pass finishes submitting its geometry. */
 static const float *gaussian_taps;
@@ -322,6 +323,53 @@ static int shader_named(const char *name, const char *base)
     return name && !strncmp(name, base, length) &&
         (!name[length] || !strcmp(name + length, ".hlsl"));
 }
+
+#if COD2_NAME_SHADERS
+/* A material whose shader has no program here is drawn as a plain picture. Name it once,
+ * so that a difference from the original game is found without looking for it. */
+static int shader_known(const char *name)
+{
+    static const char *const known[] = {
+        "null", "sky", "textured_simple", "transform_only", "debug_normals", "vertcol_simple", "vertcol_shaded",
+        "vertcol_notexalpha", "vertcol_eyeofs", "lmap", "lprobe", "l_point", "mul", "zfeather", "distortion",
+        "shell_shock", "floatz_build", "floatz_build_atest", "floatz_build_atest_scroll", "floatz_clear",
+        "glow_setup", "glow_apply_bloom", "glow_apply_sky_bleed", "shadowcookie_blur", "shadowcookie_caster",
+        "shadowcookie_display", "shadowcookie_receiver"};
+    static const char *const variants[] = {"a", "s", "sm", "smc", "amb", "dtl", "flag", "blend", "outdoor", "floatz",
+                                           "pfog", "lfog", "efog"};
+    if (!strncmp(name, "filter_symmetric_", 17)) return 1;
+    size_t length = strcspn(name, ".");
+    for (unsigned i = 0; i < sizeof(known) / sizeof(*known); ++i) {
+        size_t base = strlen(known[i]);
+        if (length < base || strncmp(name, known[i], base) || (length > base && name[base] != '_')) continue;
+        const char *part = name + base;
+        while (*part == '_') {
+            size_t size = strcspn(++part, "_.");
+            unsigned j = 0;
+            while (j < sizeof(variants) / sizeof(*variants) &&
+                   (strlen(variants[j]) != size || strncmp(variants[j], part, size))) ++j;
+            if (j == sizeof(variants) / sizeof(*variants)) break;
+            part += size;
+        }
+        if (part == name + length) return 1;
+    }
+    return 0;
+}
+
+static void name_unknown_shader(const char *kind, const char *name)
+{
+    static char named[32][64];
+    if (!name || shader_known(name)) return;
+    for (int i = 0; i < 32; ++i) {
+        if (!strncmp(named[i], name, sizeof(named[i]) - 1)) return;
+        if (named[i][0]) continue;
+        snprintf(named[i], sizeof(named[i]), "%s", name);
+        fprintf(stderr, "[shader] no program for the %s shader %s, drawn as a plain picture\n", kind, name);
+        return;
+    }
+}
+#endif
+
 static const float (*material_constants)[4];
 static GLuint point_attenuation;
 static int point_blend;
@@ -343,7 +391,17 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
      * particles. Only its fog variants supply a fog coordinate. */
     plain_vertcol_pass = shader_named(vertex, "vertcol_simple") && shader_named(shader, "vertcol_simple");
     vertex_alpha_pass = shader_named(shader, "vertcol_notexalpha");
+    texture_alpha_pass = 0;
+    flag_pass = shader && !strncmp(shader, "lprobe_flag_", 12);
+#if COD2_NAME_SHADERS
+    name_unknown_shader("vertex", vertex);
+    name_unknown_shader("pixel", shader);
+#endif
     if (!shader) return;
+    if (shader_named(shader, "shell_shock")) {
+        pixel_program = PROGRAM_SHELL_SHOCK;
+        return;
+    }
     if (shader_named(shader, "null")) {
         pixel_program = PROGRAM_NULL;
         return;
@@ -384,6 +442,12 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
     if (len == 5 && !strncmp(name, "setup", len)) pixel_program = PROGRAM_GLOW_SETUP;
     else if (len == 11 && !strncmp(name, "apply_bloom", len)) pixel_program = PROGRAM_GLOW_BLOOM;
     else if (len == 15 && !strncmp(name, "apply_sky_bleed", len)) pixel_program = PROGRAM_GLOW_SKY;
+}
+
+/* A DX7 pass whose only alpha stage selects the picture leaves the vertex opacity out. */
+void webgl2_set_texture_alpha(int texture_only)
+{
+    texture_alpha_pass = texture_only;
 }
 
 int webgl2_glow_uses_second_sampler(void)
@@ -614,6 +678,10 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "    v_binormal = mat3(u_probe_matrix)*a_binormal;\n"
         "  }\n"
         "  v_color = a_color;\n"
+        /* The opacity stored in a flag is the distance from its pole, never what is seen. */
+        "#ifdef FLAG\n"
+        "  v_color.a = 1.0;\n"
+        "#endif\n"
         "  v_volume_base=u_cached_probe ? vec3(a_tex1*(1.0/32768.0),0.5) : u_volume_base;\n"
         "  v_ambient_sun=clamp(a_color.rgb*u_sun_color.rgb,0.0,1.0);\n"
         "  v_tex0 = (u_tex_matrix[0]*vec4(a_tex0,0.0,1.0)).xy;\n"
@@ -737,7 +805,12 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "      indirect=vec3(dot(lo,u_probe_colors[0])+dot(hi,u_probe_colors[1]),dot(lo,u_probe_colors[2])+dot(hi,u_probe_colors[3]),dot(lo,u_probe_colors[4])+dot(hi,u_probe_colors[5]));\n"
         "    }\n"
         "    visibility *= sunlightMask();\n"
-        "    c.rgb *= indirect + u_sun_color.rgb*visibility*max(dot(n,u_sun),0.0);\n"
+        "    float facing=dot(n,u_sun);\n"
+        /* The sun shines through the cloth: both sides take it alike. */
+        "#ifdef FLAG\n"
+        "    facing=abs(facing);\n"
+        "#endif\n"
+        "    c.rgb *= indirect + u_sun_color.rgb*visibility*max(facing,0.0);\n"
         "    if (u_maps.y) {\n"
         "      vec4 mask=texture(u_specular,v_tex0); vec3 H=normalize(v_half_angle);\n"
         "      float gloss=texture(u_gloss,clamp(vec2(mask.a,dot(n,H)),0.0,1.0)).r;\n"
@@ -749,6 +822,7 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         /* Feedback blends use vertex opacity even where the scene texture is translucent. */
         "  if (u_alpha_source == 1) c.a = 1.0;\n"
         "  else if (u_alpha_source == 2) c.a = v_color.a;\n"
+        "  else if (u_alpha_source == 3) c.a = u_use_tex0 != 0 ? texture(u_tex0,v_tex0).a : 1.0;\n"
         "#ifndef OPAQUE_WORLD\n"
         "  if (u_alpha_test != 0 && !alphaPass(c.a)) discard;\n"
         "#endif\n"
@@ -771,6 +845,11 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
      * inverse-destination-alpha blend, independent of the last texture. */
     static const char *null_fs =
         "precision highp float; out vec4 fragColor; void main() { fragColor=vec4(0.0); }\n";
+    /* The saved screen fades with the opacity of its rectangle alone, a quarter of its color drained. */
+    static const char *shell_shock_fs =
+        "precision highp float; in vec4 v_color; in vec2 v_tex0; uniform sampler2D u_tex0; out vec4 fragColor;\n"
+        "void main() { vec3 seen = v_color.rgb*texture(u_tex0,v_tex0).rgb;\n"
+        "  float gray = dot(seen, vec3(0.299,0.587,0.114)); fragColor = vec4(0.75*seen + 0.25*gray, v_color.a); }\n";
     static const char *point_fs =
         "precision highp float; in vec4 v_color; in vec2 v_tex0; in vec3 v_world; in float v_visibility;\n"
         "in vec3 v_probe_normal, v_tangent, v_binormal; uniform bool u_tangent_frame;\n"
@@ -906,6 +985,8 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
     const char *fragment_source = sky ? sky_fs : fs;
     if (kind == PROGRAM_NULL) {
         fragment_source = null_fs;
+    } else if (kind == PROGRAM_SHELL_SHOCK) {
+        fragment_source = shell_shock_fs;
     } else if (kind == PROGRAM_POINT) {
         fragment_source = point_fs;
     } else if (kind == PROGRAM_DEBUG_NORMALS) {
@@ -928,9 +1009,11 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
                           kind == PROGRAM_GLOW_SETUP ? glow_setup_fs : glow_apply_fs;
     }
     GLuint vert = compile_shader(GL_VERTEX_SHADER, vertex_source,
-                                 kind == PROGRAM_EYE_OFFSET ? "#define EYE_OFFSET\n" : "");
+                                 kind == PROGRAM_EYE_OFFSET ? "#define EYE_OFFSET\n" :
+                                 kind == PROGRAM_FLAG ? "#define FLAG\n" : "");
     GLuint frag = compile_shader(GL_FRAGMENT_SHADER, fragment_source,
                                  kind == PROGRAM_OPAQUE_WORLD ? "#define OPAQUE_WORLD\n" :
+                                 kind == PROGRAM_FLAG ? "#define FLAG\n" :
                                  kind == PROGRAM_GLOW_SKY ? "#define SKY_BLEED\n" : "");
     GLuint name = glCreateProgram();
     glAttachShader(name, vert);
@@ -946,7 +1029,7 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
     GLint ok = 0;
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display", "alpha clear", "point light", "opaque lightmap"][$0], !!$1, $2); }, kind, ok, PROGRAM_COUNT);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display", "alpha clear", "point light", "opaque lightmap", "flag", "shell shock"][$0], !!$1, $2); }, kind, ok, PROGRAM_COUNT);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -1353,7 +1436,7 @@ void webgl2_set_coverage_pass(int wanted)
 static int use_coverage(enum SurfaceProgramKind kind)
 {
     int wanted = coverage_pass && gl2.alpha_test && !multiply_pass &&
-                 (kind == PROGRAM_SURFACE || kind == PROGRAM_EYE_OFFSET) &&
+                 (kind == PROGRAM_SURFACE || kind == PROGRAM_EYE_OFFSET || kind == PROGRAM_FLAG) &&
                  webgl2_scene_antialiased() && !filter_texture && (!scene_scaled || scene_open);
     if (gl2.coverage != wanted) {
         if (wanted) glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE);
@@ -1672,6 +1755,7 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     int sky = gl2.cube_enabled[0] || (fragment_enabled && bound_fragment && arb_slots[bound_fragment].kind == WEB_ARB_SKY_FRAGMENT);
     enum SurfaceProgramKind kind = eye_offset_pass ? PROGRAM_EYE_OFFSET : PROGRAM_SURFACE;
     if (sky) kind = PROGRAM_SKY;
+    if (flag_pass) kind = PROGRAM_FLAG;
     if (gaussian_count) kind = PROGRAM_GAUSSIAN;
     if (pixel_program) kind = pixel_program;
     const unsigned *lightmaps = world_material.maps;
@@ -1692,7 +1776,7 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */
-    if (pixel_program == PROGRAM_NULL) return;
+    if (pixel_program == PROGRAM_NULL || pixel_program == PROGRAM_SHELL_SHOCK) return;
     if (pixel_program == PROGRAM_POINT) {
         const unsigned *maps = world_material.maps;
         bind_lookup(point_attenuation);
@@ -1770,7 +1854,7 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         Web_SetInt(&program->receive_shadows, mask != 0);
         int model_detail = detail_pass && model_probe.active && model_probe.ambient[3] < 0.0f;
         Web_SetInt3(&program->maps, lit && maps[0], lit && maps[1] && maps[7], maps[2] && (use_tex1 || model_detail));
-        Web_SetInt(&program->alpha_source, vertex_alpha_pass ? 2 : !!opaque_lighting_pass);
+        Web_SetInt(&program->alpha_source, vertex_alpha_pass ? 2 : texture_alpha_pass ? 3 : !!opaque_lighting_pass);
         Web_SetInt(&program->multiply, multiply_pass);
         Web_SetInt(&program->directional, directional);
         Web_SetMatrix(&program->view, gl2.modelview);
