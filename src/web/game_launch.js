@@ -261,7 +261,8 @@ const GameLaunch = (() => {
     }
     if (data.address) args.push('+connect', data.address);
     if (recording) args.push('+demo', recording.name, ...(recording.time ? [String(recording.time)] : []));
-    const relay = data.address && relays.includes(data.relay) ? data.relay : null;
+    // A recording needs no relay. Naming one spares it the timing requests, and the game's own server list still finds it.
+    const relay = data.address && relays.includes(data.relay) ? data.relay : recording ? relays[0] || null : null;
     // Archive and profile preparation can fail before the engine runs. Leave
     // the request in this tab until a reload would actually repeat the Join.
     function commit() {
