@@ -37,7 +37,7 @@ static void RB_AddLineDx7_impl(const vec_t *a, const vec_t *b, float w, D3DCOLOR
 { (void)a; (void)b; (void)w; (void)c; captureLine(7, s0, t0, s1, t1); }
 static void RB_AddLine_impl(const vec_t *a, const vec_t *b, float w, D3DCOLOR c, float s0, float t0, float s1, float t1)
 { (void)a; (void)b; (void)w; (void)c; captureLine(9, s0, t0, s1, t1); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* This fixture exercises types 4 and 8; restored type 9 remains outside its scope. */
 static void RB_TessCylinderNative(const GfxEntity *re, int isDx7)
 { (void)re; (void)isDx7; abort(); }
