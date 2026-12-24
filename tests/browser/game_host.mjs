@@ -658,7 +658,9 @@ const Hosted = (over = {}) => {
     navigator:{locks:{request:async (name, options, task) => { locks.push([name, options.ifAvailable]); return task(over.taken ? null : {}); }}}});
   const saved = {id:'a1', name:'LAN night', config:'set sv_hostname "J\u00f6rg \u2019"\n', mod:'league', listed:false, secrets:['mapletree7'], names:{prf:'Proof Deathmatch'},
     files:{'main/old_mill.iwd':'0'.repeat(36), 'league/sub/z.iwd':'1'.repeat(36)}, ...over.saved};
-  const server = kind.read(over.text ?? JSON.stringify(saved), {scope:'app:', storage:{directory:'hosting', saveLog:async (...log) => logs.push(log)}});
+  const server = kind.read(over.text ?? JSON.stringify(saved), {scope:'app:', storage:{directory:'hosting',
+    keepLog:id => ({write:async text => logs.push([id, text]), close:() => { ++server.closed; }})}});
+  if (server) server.closed = 0;
   return {kind, server, notes, shared, logs, locks};
 };
 
@@ -704,6 +706,7 @@ test('the launcher learns how a server ended, and its log has no password', asyn
   first.server.running(false);
   assert.equal(first.notes.size, 0);
   assert.deepEqual(first.logs, [['a1', 'Server: mp_toujane with •••\n']]);
+  assert.equal(first.server.closed, 1);
   // The player starts another match from the menu.
   first.server.running(true);
   first.server.add('later');
@@ -739,6 +742,93 @@ test('the launcher learns how a server ended, and its log has no password', asyn
   const long = Hosted();
   for (let line = 0; line < 2100; line++) long.server.add('line ' + line);
   assert.deepEqual([long.server.log.length, long.server.log[0]], [2000, 'line 100']);
+});
+
+// A browser's database that takes its time, and a page that can go away: what is still waited for then never
+// comes, and a change that is not committed is dropped.
+const lateDatabase = () => {
+  const stored = new Map(), waiting = [], pages = [];
+  let opened = 0;
+  const open = page => {
+    const request = {};
+    waiting.push(() => {
+      if (page.gone) return;
+      ++opened;
+      const db = {close() { db.closed = true; }, transaction() {
+        if (db.closed) throw new DOMException('closed', 'InvalidStateError');
+        const changes = [], work = {error:null};
+        const finish = () => { while (changes.length) changes.shift()(); };
+        waiting.push(() => { if (!page.gone) { finish(); work.oncomplete?.(); } });
+        return Object.assign(work, {commit:finish, objectStore:() => ({
+          put:(value, key) => changes.push(() => stored.set(key, value)),
+          get:key => { const get = {}; waiting.push(() => { get.result = stored.get(key); get.onsuccess?.(); }); return get; }})});
+      }};
+      page.databases.push(db);
+      request.result = db;
+      request.onsuccess();
+    });
+    return request;
+  };
+  return {stored, opened:() => opened,
+    async answer() {
+      for (let turn = 0; turn < 20; ++turn) {
+        await new Promise(resolve => setImmediate(resolve));
+        for (const next of waiting.splice(0)) next();
+      }
+    },
+    page() {
+      const page = {gone:false, databases:[]};
+      pages.push(page);
+      page.Cod2Fs = runInNewContext(readFileSync(new URL('../../src/web/cod2_fs.js', import.meta.url), 'utf8') + '\nCod2Fs',
+        {indexedDB:{open:() => open(page)}, navigator:{}, crypto, DOMException, Uint8Array});
+      return page;
+    }};
+};
+const lateHosted = async () => {
+  const database = lateDatabase(), page = database.page(), {kind, server:{server:saved}} = Hosted();
+  const server = kind.read(JSON.stringify(saved), {scope:'app:', storage:page.Cod2Fs.hosted});
+  await server.claim();
+  server.running(true);
+  await database.answer();
+  return {database, page, server, log:() => database.stored.get('hosted-log:a1')};
+};
+
+test('the last lines of the log are stored although the page is gone at once', async () => {
+  const {database, page, server, log} = await lateHosted();
+  server.add('first');
+  server.save();
+  await database.answer();
+  assert.equal(log(), 'first\n');
+  server.add('last');
+  server.leave();
+  page.gone = true;
+  await database.answer();
+  assert.equal(log(), 'first\nlast\n');
+  assert.equal(database.opened(), 1);
+});
+
+test('the log gives way to another page and goes on afterwards', async () => {
+  const {database, page, server, log} = await lateHosted();
+  page.databases[0].onversionchange();
+  assert(page.databases[0].closed);
+  server.add('one');
+  server.save();
+  server.add('two');
+  server.save();
+  await database.answer();
+  assert.deepEqual([log(), database.opened()], ['one\ntwo\n', 2]);
+  // The browser closed it by itself.
+  page.databases[1].closed = true;
+  page.databases[1].onclose();
+  server.add('three');
+  server.running(false);
+  await database.answer();
+  assert.deepEqual([log(), database.opened()], ['one\ntwo\nthree\n', 3]);
+  assert(page.databases[2].closed);
+  // Leaving after the end needs no database again.
+  server.leave();
+  await database.answer();
+  assert.equal(database.opened(), 3);
 });
 
 test('leaving from a card closes the game first, so that the profile is saved', () => {
