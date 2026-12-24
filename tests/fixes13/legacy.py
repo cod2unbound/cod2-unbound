@@ -5,6 +5,7 @@ from collections import Counter
 from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
+from posixpath import dirname, normpath
 import re
 import subprocess
 import sys
@@ -15,6 +16,7 @@ import check_legacy_guards as guards
 from upstream_differences import CATALOG, UPSTREAM, catalog_data, read_catalog
 
 BOUNDARY = re.compile(guards.QUOTED + r'|[;{}]')
+INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"\n]+)"', re.M)
 
 
 @lru_cache(maxsize=128)
@@ -48,6 +50,36 @@ def show_if_present(ref, path):
     return result.stdout if result.returncode == 0 else None
 
 
+@lru_cache(maxsize=None)
+def source_files(ref):
+    return frozenset(git('ls-tree', '-r', '--name-only', ref, '--', 'src').splitlines())
+
+
+def browser_parts(ref, path):
+    """The files under src/web that path includes, directly or through one another:
+    at the commit ref, or in the working tree when ref is None.
+
+    The projections drop #include lines, and new files are not in the list of
+    edits, so a change in one of these shows nowhere else."""
+    parts, pending = set(), [path]
+    while pending:
+        source = pending.pop()
+        text = git('show', f'{ref}:{source}') if ref else (ROOT / source).read_text()
+        for name in INCLUDE.findall(text):
+            for folder in (dirname(source), 'src', 'src/headers', 'src/web/seams'):
+                part = normpath(f'{folder}/{name}')
+                if part in source_files(ref) if ref else (ROOT / part).is_file():
+                    if part.startswith('src/web/') and part not in parts and part != path:
+                        parts.add(part)
+                        pending.append(part)
+                    break
+    return sorted(parts)
+
+
+def changed_parts(ref, path):
+    return [part for part in browser_parts(ref, path) if not matches_review(ref, part)]
+
+
 def matches_review(ref, path, *, base=None):
     if not re.fullmatch(r'[0-9a-f]{40}', ref):
         raise ValueError(f'invalid review commit: {ref}')
@@ -71,6 +103,10 @@ def reviewed_browser_sources(base):
         changed = [path for path in review['dependencies'] if not matches_review(ref, path)]
         if changed:
             print(f"Browser review '{review['label']}' has changed dependencies: {', '.join(changed)}")
+            continue
+        parts = sorted({part for path in review['sources'] for part in changed_parts(ref, path)})
+        if parts:
+            print(f"Browser review '{review['label']}' has changed browser files: {', '.join(parts)}")
             continue
         for path in review['sources']:
             if matches_review(review['base'], path, base=base) and matches_review(ref, path):
@@ -115,6 +151,8 @@ def main():
     failures = []
     intended = Counter()
     restorations = 0
+    # The original source has none of the files the project added itself.
+    own = {path for path in listed if path not in source_files(args.base)} if upstream_mode else set()
     for path in sorted(set(paths) | (listed.keys() if upstream_mode else set())):
         if not path.endswith(('.c', '.h', '.inc')):
             continue
@@ -123,12 +161,20 @@ def main():
         if path.startswith('src/platform/mac_d3d9'):
             continue
         # export-end
-        old = git('show', f'{args.base}:{path}')
         try:
             new = (ROOT / path).read_text()
         except FileNotFoundError:
             failures.append((path, 'source removed'))
             continue
+        if release_gate and path not in listed and path not in browser_approved:
+            # An edit that only includes a browser file leaves every projection as it was.
+            for part in browser_parts(None, path):
+                if show_if_present(args.base, part) != (ROOT / part).read_text():
+                    failures.append((path, 'unreviewed browser file', part))
+        if path in own:
+            print(f'skipped {listed[path]}: {path} is not in the original source')
+            continue
+        old = git('show', f'{args.base}:{path}')
         source = None
         if upstream_mode and path in listed:
             source = git('show', f'{reviewed}:{path}')
@@ -166,8 +212,10 @@ def main():
                 continue
             failures.append((path, name, patch))
     for path, label in listed.items():
-        if upstream_mode and not intended[path]:
+        if upstream_mode and not intended[path] and path not in own:
             failures.append((path, 'stale entry', label))
+        for part in changed_parts(wasm_reviewed, path) if release_gate else ():
+            failures.append((path, 'changed browser file', part))
     print(f'{len(paths)} changed source files; {2 * len(configurations)} legacy configurations; {len(failures)} mismatches')
     if restorations:
         print(f'{restorations} comparisons restore upstream source')
@@ -185,5 +233,5 @@ def main():
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
-    except (KeyError, OSError, ValueError) as error:
+    except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

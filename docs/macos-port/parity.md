@@ -154,6 +154,13 @@ sources must match upstream. Run `python3 tests/fixes13/legacy.py --base main`
 as the release gate. It accepts upstream restorations at their original
 positions and exact projections of catalogued sources at the reviewed commit.
 
+The release gate also follows the `#include` lines of every reviewed or
+catalogued source into `src/web`. A browser file reached that way must match
+the reviewed commit, and a changed source that includes a new one needs a
+review. Nothing has to be listed by hand. Against upstream, a catalogued file
+that upstream does not have is named and skipped. One that is missing from the
+working tree is still an error.
+
 This proves equality under the normalized build conditions, not that an old
 release artifact from another toolchain has identical bytes. The workflow's
 macOS build is an explicitly advisory expected-failure probe until WS1/WS2
