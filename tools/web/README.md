@@ -1257,6 +1257,23 @@ Both renderer modes apply the archived CoD2x `r_filmTweak*` controls to the
 scene before drawing the HUD. Identity settings skip the framebuffer copy and
 shader pass.
 
+### Run the C tests
+
+Most C files in `tests/browser` have no script of their own. One call builds
+all of these, for each edition they belong to, and runs them in Node. It needs
+Emscripten 4.0.16 with SDL2 in its cache, and no game files.
+
+```sh
+python3 -B tests/browser/run_c.py
+python3 -B tests/browser/run_c.py --pages "$CHROME"
+```
+
+The second call opens the built WebGL pages in Chrome or Chromium. Both end
+with the numbers found, run, failed and left out, and name every program that
+failed or was left out. A C file that is neither in the script's table nor
+built by another script is a failure, so add a new one there. The recipes in
+this file build one program at a time.
+
 ### Local CoD2x multiplayer on macOS
 
 For a browser running on the player’s Mac, compile the identity helper against
