@@ -757,6 +757,8 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "  }\n"
         "  v_color = a_color;\n"
         "#ifdef FLAG\n"
+        /* Not a slip: the game's flags swap green and blue of the vertex color, whose alpha only
+         * says how far the cloth moves. */
         "  v_color = vec4(a_color.rbg,1.0);\n"
         "#endif\n"
         "  v_volume_base=u_cached_probe ? vec3(a_tex1*(1.0/32768.0),0.5) : u_volume_base;\n"
