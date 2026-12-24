@@ -25,10 +25,6 @@ const exported = (row, options) => Object.fromEntries(config.exportServer(server
 const oneCommandALine = written => {
   for (const line of written.split('\n')) assert.doesNotMatch(line.replaceAll(/"[^"]*"/g, ''), /[";]/, line);
 };
-check('a semicolon in a comment counts as a second command, a quoted one does not', () => {
-  assert.throws(() => oneCommandALine('// Password; quit'));
-  oneCommandALine('set a "b;c"  // d');
-});
 
 // The archives are read before the first test: the runner ends a file's tests at the first wait between them.
 const {custom} = hosting;
@@ -37,6 +33,11 @@ const pack = await files.inspectArchive('unbound_pack.iwd', chosen.find(entry =>
 const mod = await files.inspectMod('unboundmod', chosen.filter(entry => entry.path.startsWith('unboundmod/'))
   .map(({path, file}) => ({path: path.slice('unboundmod/'.length), file})));
 const both = [pack, mod];
+
+check('a semicolon in a comment counts as a second command, a quoted one does not', () => {
+  assert.throws(() => oneCommandALine('// Password; quit'));
+  oneCommandALine('set a "b;c"  // d');
+});
 
 record('hosting', 'configName', () => assert.equal(config.serverConfigName, hosting.configName));
 cases('hosting', 'configs', row => {
