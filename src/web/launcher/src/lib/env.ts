@@ -38,6 +38,10 @@ declare global {
   const Cod2Fs: {
     hasFsAccess(): boolean;
     hasOpfs(): boolean;
+    /** Whether the browser refused a file. Its storage or the player's folder can be meant. */
+    refusedStorage(error: unknown): boolean;
+    /** Keeps a small file for a moment: 'room' is a full disk, 'refused' any other reason. */
+    tryStorage(): Promise<'fine' | 'room' | 'refused'>;
     pickDirectory(): Promise<FileSystemDirectoryHandle>;
     opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle>;
     /** Puts the player's own loadout back after a join that chose another. Only with the game's lock. */

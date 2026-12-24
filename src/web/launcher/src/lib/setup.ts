@@ -74,7 +74,7 @@ interface SetupEnvironment {
   GameLaunch: Pick<typeof GameLaunch, 'scope'>;
   HostedAssets: Pick<typeof HostedAssets, 'manifest'>;
   Cod2Fs: Pick<typeof Cod2Fs, 'getSavedHandle' | 'hasOpfs' | 'getCacheMeta' | 'enumerateInstall' |
-    'ingestHandle' | 'folderFiles' | 'cacheFolderFiles' | 'opfsHomeDir'>;
+    'ingestHandle' | 'folderFiles' | 'cacheFolderFiles' | 'opfsHomeDir' | 'refusedStorage' | 'tryStorage'>;
   PlayerKeyStore?: typeof PlayerKeyStore;
   location: Pick<Location, 'hash'>;
   localStorage: Pick<Storage, 'getItem' | 'setItem'>;
@@ -452,7 +452,7 @@ export class Setup {
       else if (error.name === 'InstallSpaceError' &&
                'need' in error && typeof error.need === 'number' && 'room' in error && typeof error.room === 'number') {
         this.set({status: this.state.ready || '', short: {need: error.need, room: error.room}});
-      } else if (error.name === 'QuotaExceededError') {
+      } else if (error.name === 'QuotaExceededError' || (env.Cod2Fs.refusedStorage(error) && await env.Cod2Fs.tryStorage() === 'room')) {
         // The disk was full before the browser's own limit was reached, so that limit is no answer here.
         this.set({status: this.state.ready || '', short: {need: this.state.progress?.total || 0, room: 0}});
       } else if (error instanceof FolderFaultsError) {

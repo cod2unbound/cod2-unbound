@@ -984,6 +984,34 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
   }
 });
 
+const startupMessageCode = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    // The browser made no file.'));
+test('a start that can keep no file says whether the disk is full, never the browser\u2019s own words', async () => {
+  const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    const loadError'));
+  const full = 'There is no room left on this computer. Free some space, then launch again.';
+  const other = 'This browser didn\u2019t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
+  for (const [name, left, expected] of [['NotAllowedError', 'room', full], ['UnknownError', 'room', full],
+      ['UnknownError', 'refused', other], ['NoModificationAllowedError', 'fine', other], ['UnknownError', 'never', other],
+      // Files are kept as usual, so the refusal was about the folder that the player chose.
+      ['NotAllowedError', 'fine', 'Permission denied']]) {
+    const said = [], cards = [], record = [], retry = {hidden:true};
+    let due;
+    const reason = new DOMException('Permission denied', name);
+    runInNewContext(startupMessageCode + code + '\nstartupError(reason)', {
+      reason, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}}, console:{error() {}},
+      cod2StartCard:{fail(...card) { cards.push(card); }}, Module:{gameWrote:line => record.push(line)},
+      Cod2Fs:{refusedStorage:() => true, tryStorage:() => left === 'never' ? new Promise(() => {}) : Promise.resolve(left)},
+      document:{getElementById:() => retry}, showBar() {}, setMsg:text => said.push(text), location:{},
+      started:false, gameLaunch:null, setTimeout(fn, ms) { assert.equal(ms, 3000); due = fn; },
+    });
+    if (left === 'never') due();
+    await new Promise(resolve => setTimeout(resolve));
+    assert.deepEqual(said, [expected]);
+    assert.deepEqual(cards, [[expected, false]]);
+    assert.equal(retry.hidden, false);
+    assert.deepEqual(record, [`The game could not start. ${name}: Permission denied`]);
+  }
+});
+
 test('a game that stops after it started leaves the flag Home reads, once, and a failed start does not', () => {
   const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
   for (const started of [true, false]) {

@@ -234,6 +234,36 @@
     return navigator.locks.request('cod2-folder-install', () => task(true));
   }
 
+  // What a browser says when its own storage makes or opens no file. The same
+  // names can come from the player's folder, so they are only a reason to ask.
+  var REFUSALS = ['NotAllowedError', 'UnknownError', 'NoModificationAllowedError'];
+
+  // Whether a small file can still be kept. On a full disk Firefox makes no file
+  // and calls it NotAllowedError, while its estimate still names free space. So
+  // the estimate only counts when it says that nothing is left.
+  // 'room' is a full disk, 'refused' any other reason, 'fine' a file that was kept.
+  async function tryStorage() {
+    const size = 65536, name = '.room-check-' + crypto.randomUUID();
+    try {
+      const {quota, usage} = await navigator.storage.estimate();
+      if (quota - usage < size) return 'room';
+    } catch { /* The file answers it. */ }
+    let root;
+    try {
+      root = await opfsRoot();
+      const file = await root.getFileHandle(name, {create: true});
+      if (typeof file.createWritable !== 'function') return 'fine';
+      const stream = await file.createWritable();
+      await stream.write(new Uint8Array(size));
+      await stream.close();
+      return (await file.getFile()).size === size ? 'fine' : 'room';
+    } catch (error) {
+      return root && (error?.name === 'QuotaExceededError' || error?.name === 'NotAllowedError') ? 'room' : 'refused';
+    } finally {
+      await root?.removeEntry(name).catch(() => {});
+    }
+  }
+
   // WebKit can retain a full temporary file after createWritable().close().
   // Run this same script in one dedicated worker per import. A sync access
   // handle writes only to a staging file, never to the installed object.
@@ -564,6 +594,8 @@
     OPFS_HOME: OPFS_HOME,
     hasFsAccess: hasFsAccess,
     hasOpfs: hasOpfs,
+    refusedStorage: function (error) { return REFUSALS.includes(error?.name); },
+    tryStorage: tryStorage,
 
     folderFiles: folderFiles,
     // `check` looks at the files of a folder and refuses it before anything is copied or remembered.

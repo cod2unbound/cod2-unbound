@@ -463,3 +463,39 @@ test('a cancelled copy takes back what it wrote and keeps the install from befor
   assert.deepEqual(storage.files, saved);
   assert.deepEqual((await api.getCacheMeta()).files, first.files);
 });
+
+test('a refused file is a full disk only when a small file cannot be kept either', async () => {
+  const refusal = name => { throw new DOMException('Permission denied', name); };
+  // What each step answers, as measured in Firefox on a disk with nothing left, after such a disk, and beside another tab.
+  for (const [answer, steps] of [
+    ['fine', {}],
+    ['room', {make: () => refusal('NotAllowedError')}],
+    ['room', {write: () => refusal('QuotaExceededError')}],
+    ['room', {kept: 0}],
+    ['room', {estimate: {quota: 100, usage: 99}}],
+    ['fine', {estimate: {}}],
+    ['fine', {estimate: null}],
+    ['refused', {open: () => refusal('UnknownError')}],
+    ['refused', {root: () => refusal('NotAllowedError')}],
+    ['fine', {old: true}],
+  ]) {
+    const removed = [];
+    let bytes = 0;
+    const file = {
+      getFile: async () => ({size: steps.kept ?? bytes}),
+      ...(!steps.old && {createWritable: async () => (steps.open?.(), {
+        async write(data) { steps.write?.(); bytes += data.length; }, async close() {},
+      })}),
+    };
+    const root = {getFileHandle: async () => (steps.make?.(), file), removeEntry: async name => { removed.push(name); }};
+    const api = fixture(null, {
+      getDirectory: async () => (steps.root?.(), root),
+      estimate: async () => { if (steps.estimate === null) throw Error('none'); return steps.estimate ?? {quota: 1e9, usage: 0}; },
+    });
+    assert.equal(await api.tryStorage(), answer, JSON.stringify([answer, Object.keys(steps)]));
+    assert(removed.length <= 1 && removed.every(name => name.startsWith('.room-check-')));
+  }
+  const api = fixture(null, {});
+  assert(api.refusedStorage(new DOMException('Permission denied', 'NotAllowedError')));
+  assert(!api.refusedStorage(new DOMException('Full', 'QuotaExceededError')) && !api.refusedStorage(Error('x')) && !api.refusedStorage(undefined));
+});

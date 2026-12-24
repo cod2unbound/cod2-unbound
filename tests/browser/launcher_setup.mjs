@@ -38,7 +38,8 @@ function page({paired = false, storage = 'cache', hash = '', old = {}, sessionSt
     document: {body: {dataset: {storage}}, baseURI: 'https://site.test/play/'},
     navigator: {storage: {persisted: async () => persisted, estimate: async () => ({quota: 3e9, usage: 1e9})}},
     HostedAssets: {manifest},
-    Cod2Fs: {hasFsAccess: () => false, hasOpfs: () => true, getCacheMeta: async () => null, ...fs},
+    Cod2Fs: {hasFsAccess: () => false, hasOpfs: () => true, getCacheMeta: async () => null,
+      refusedStorage: error => error.name === 'NotAllowedError', tryStorage: async () => 'fine', ...fs},
     PlayerKeyStore: class {
       async load() { return stored.key; }
       async save(key) { stored.key = key; }
@@ -478,6 +479,20 @@ test('folder errors stay on the file step and a rejected replacement keeps the c
     setup.back();
     assert.equal(s().view, 'data');
     assert.equal(s().ready, ready);
+  }
+});
+
+test('a browser that makes no file on a full disk shows how much room the game needs', async () => {
+  for (const [left, short, problem] of [['room', {need: 0, room: 0}, undefined], ['fine', undefined, 'Permission denied']]) {
+    const {setup, s} = page({fs: {
+      ingestHandle: async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }, tryStorage: async () => left,
+    }});
+    setup.open();
+    await setup.next();
+    await setup.selectFolder(async () => ({handle: {kind: 'directory'}}));
+    assert.deepEqual(s().short || undefined, short);
+    assert.equal(s().problem || undefined, problem);
+    assert(!s().busy && !s().ready);
   }
 });
 
