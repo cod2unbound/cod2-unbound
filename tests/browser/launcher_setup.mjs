@@ -9,7 +9,8 @@ import {core, resource, text as bytesOf} from './core_cases.mjs';
 const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
 const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.ts', root));
-const {browserCheck, measureRoom} = await import(new URL('launcher/src/lib/setup.ts', root));
+const {browserCheck, measureRoom, roomNeeded} = await import(new URL('launcher/src/lib/setup.ts', root));
+const {canDropFolder, droppedFolder} = await import(new URL('launcher/src/lib/dropped-folder.ts', root));
 const {SetupImport} = await import(new URL('launcher/src/lib/setup-import.ts', root));
 const {FolderFaultsError, refusedRow, refusedTitle, requireArchives} = await import(new URL('launcher/src/lib/game-archives.ts', root));
 const {zipFile} = await core('zip');
@@ -385,7 +386,7 @@ test('picker cancellation, too little room, a folder that isn’t the game and a
   await pick();
   assert(!s().ready && !s().problem && !s().short);
   await pick();
-  assert.deepEqual(s().short, {need: 3_700_000_000, room: 2e9});
+  assert.deepEqual(s().short, {need: 3_700_000_000, room: 0});
   assert.equal(s().view, 'data');
   await pick();
   assert.deepEqual(s().missing, {folder: 'cod2-backup', missing: [], damaged: []});
@@ -396,6 +397,32 @@ test('picker cancellation, too little room, a folder that isn’t the game and a
   assert.equal(s().step, 2);
   setup.back();
   assert(s().ready && s().step === 1);
+});
+
+test('a folder dropped where the browser only lists it is read like one from the folder field', async () => {
+  const entry = (name, content) => typeof content === 'string'
+    ? {name, isDirectory: false, file: done => done(new File([content], name))}
+    : {name, isDirectory: true, createReader() {
+      // One entry a time, as a browser hands over a long folder in parts.
+      const left = Object.entries(content);
+      return {readEntries: done => done(left.splice(0, 1).map(([inner, value]) => entry(inner, value)))};
+    }};
+  const dropped = (name, content) => droppedFolder({webkitGetAsEntry: () => entry(name, content)});
+  const {files} = await dropped('Call of Duty 2', {'readme.txt': 'r', Main: {'iw_00.iwd': 'a', players: {'active.txt': 'vargr'}}});
+  assert.deepEqual(files.map(({webkitRelativePath}) => webkitRelativePath),
+    ['Call of Duty 2/readme.txt', 'Call of Duty 2/Main/iw_00.iwd', 'Call of Duty 2/Main/players/active.txt']);
+  assert.equal(await files[1].text(), 'a');
+  assert.equal((await dropped('main', {'IW_00.IWD': 'a'})).files.length, 1);
+  // Not the game: what lies below is left alone.
+  assert.deepEqual((await dropped('Downloads', {'notes.txt': 'n', get other() { return {get deep() { throw Error('walked'); }}; }})).files, []);
+  await assert.rejects(droppedFolder({webkitGetAsEntry: () => ({name: 'x', isDirectory: true, createReader: () => ({
+    readEntries: (_, failed) => failed(new DOMException('gone', 'NotFoundError'))})})}), {name: 'NotFoundError'});
+  const folder = {kind: 'directory'};
+  assert.deepEqual(await droppedFolder({getAsFileSystemHandle: async () => folder, webkitGetAsEntry() { throw Error('asked'); }}), {handle: folder});
+  for (const item of [undefined, {webkitGetAsEntry: () => null}, {webkitGetAsEntry: () => entry('a.zip', 'z')}])
+    assert.deepEqual(await droppedFolder(item), {handle: null});
+  assert.deepEqual([undefined, class {}, class { webkitGetAsEntry() {} }, class { getAsFileSystemHandle() {} }].map(canDropFolder),
+    [canDropFolder(), false, true, true]);
 });
 
 test('folder preflight shows just the missing bytes and allows a retry', async () => {
@@ -466,7 +493,7 @@ test('an empty drop is rejected before import and a partial space estimate stays
   await setup.next();
   for (const handle of [null, {kind: 'file'}]) {
     await setup.selectFolder(async () => ({handle}));
-    assert.equal(s().problem, 'Choose a folder containing the game.');
+    assert.match(s().problem, /can’t be used here.*choose it with the button/);
     assert(!s().busy && !s().ready);
   }
   assert.equal(imports, 0);
@@ -607,7 +634,7 @@ test('Home and the starting card retry each failed script once without restartin
   assert.match(launcher.textContent, /reload/);
 });
 
-test('the room for the game is called enough only after it was measured', async () => {
+test('the room for the game is never called enough, only too little where the browser says so', async () => {
   const page = (storage) => ({
     document: {createElement: () => ({getContext: () => null}), body: {dataset: {}, requestPointerLock() {}}},
     navigator: {storage},
@@ -620,18 +647,36 @@ test('the room for the game is called enough only after it was measured', async 
     assert.deepEqual(after.slice(0, -1), rows.slice(0, -1));
     return after.at(-1);
   };
-  const large = await measured(async () => ({quota: 42.5e9, usage: 1e9}));
-  assert.deepEqual([large.ok, large.state], [true, 'Enough']);
-  assert.match(large.d, /this site about 41 GB\.$/);
+  // A fixed figure in one browser and half the disk's size in another: neither is the free space.
+  const large = await measured(async () => ({quota: 251e9, usage: 3.7e9}));
+  assert.deepEqual([large.ok, large.state], [true, 'Not measured']);
+  assert.match(large.d, /can’t see how much is free/);
+  assert.doesNotMatch(large.d + roomNeeded(247.3e9) + roomNeeded(null), /247|allows/);
   const small = await measured(async () => ({quota: 5e9, usage: 3e9}));
   assert.deepEqual([small.ok, small.state], [false, 'Too little']);
-  assert.match(small.d, /this site about 2\.00 GB\.$/);
+  assert.match(small.d, /allows this site only about 2\.00 GB\.$/);
+  assert.match(roomNeeded(2e9), /but this browser allows this site only about 2\.00 GB\./);
   assert.equal((await measured(async () => ({}))).state, 'Not measured');
   assert.equal((await measured(async () => { throw Error('private'); })).state, 'Not measured');
   const none = page({});
   const rows = browserCheck(none);
   assert.equal(rows.at(-1).state, 'Missing');
   assert.equal(await measureRoom(rows, none), rows);
+});
+
+test('a browser that can’t write a site’s files is told so before setup, by what it can do and not by its name', () => {
+  const env = (prototype, storage = {getDirectory() {}}, dataset = {}) => ({
+    document: {createElement: () => ({getContext: () => ({})}), body: {dataset, requestPointerLock() {}}},
+    navigator: {storage}, FileSystemFileHandle: prototype && {prototype},
+  });
+  assert.equal(browserCheck(env({createWritable() {}})), null);
+  assert.equal(browserCheck(env(undefined, {}, {storage: 'direct'})), null);
+  for (const old of [undefined, {}]) {
+    const rows = browserCheck(env(old));
+    assert.deepEqual(rows.filter(({ok}) => !ok).map(({t, state}) => [t, state]), [['Saving your settings', 'Missing']]);
+    assert.match(rows.find(({ok}) => !ok).d, /too old .* Safari can from version 26/);
+    assert.equal(rows.at(-1).t, 'Room for the game');
+  }
 });
 
 test('a refused folder is named for what it is: not the game, an older copy, or one with files missing or damaged', async () => {

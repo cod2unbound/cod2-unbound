@@ -13,7 +13,7 @@ const lib = name => import(new URL('launcher/src/lib/' + name + '.ts', root));
 const {NewsFeed, newsAddress, parseNews} = await lib('news');
 const {actionFor, shortcutRows} = await lib('shortcuts');
 const {GameTab} = await lib('game-tab');
-const {attention} = await lib('attention');
+const {attention, gameFilesHere} = await lib('attention');
 const {lastMatch, matchSummaries, deleteSummaries} = await lib('last-match');
 const {jumpItems, settingsPanes, settingsRows} = await lib('jump');
 const {pages, hasPage} = await lib('pages');
@@ -118,6 +118,25 @@ test('one warning at a time: missing files before a full browser', async () => {
   assert.equal(await attention(env({}, 38e9, null)), null, 'nothing was copied here, so nothing is missing');
 });
 
+test('Home knows whether the game has its files here', async () => {
+  const asked = [];
+  const env = ({meta = null, lists = {}, storage = 'cache', opfs = true} = {}) => ({
+    document: {body: {dataset: {storage}}, baseURI: 'https://site.test/play/'},
+    Cod2Fs: {hasOpfs: () => opfs, getCacheMeta: async () => { if (meta instanceof Error) throw meta; return meta; }},
+    HostedAssets: {manifest: async url => { asked.push(url.pathname); return lists[url.pathname] ?? null; }},
+  });
+  const both = ['stock/', 'cod2x/'];
+  assert.equal(await gameFilesHere(both, env({meta: {files: [{size: 1}]}})), true);
+  assert.deepEqual(asked, [], 'files that were copied need no question to the site');
+  assert.equal(await gameFilesHere(both, env()), false);
+  assert.deepEqual(asked, ['/play/stock/game-data/', '/play/cod2x/game-data/']);
+  assert.equal(await gameFilesHere(both, env({lists: {'/play/stock/game-data/': {}}})), false);
+  assert.equal(await gameFilesHere([''], env({lists: {'/play/game-data/': {}}})), true);
+  assert.equal(await gameFilesHere([''], env({meta: Error('blocked')})), true, 'no answer is not a missing file');
+  assert.equal(await gameFilesHere([''], env({storage: 'direct'})), true);
+  assert.equal(await gameFilesHere([''], env({opfs: false})), true);
+});
+
 const match = more => JSON.stringify({
   schemaVersion: 1, endedAt: '2026-12-22T19:30:00Z', endReason: 'mapChange', map: 'mp_toujane', mode: 'sd', serverAddress: '192.0.2.1:28960',
   durationSeconds: 1290, frameCount: 0, frameTimeP50MS: null, frameTimeP99MS: null, frameTimeMaxMS: null, frameTimeHistogramLimitMS: null,
@@ -211,6 +230,21 @@ test('the page only ever shows the end of the CD key', async () => {
   assert.deepEqual(key.state, {lastFour: two.slice(-4)});
   await key.forget();
   assert.deepEqual([stored, key.state.lastFour], ['', '']);
+});
+
+test('only Safari is said to clear a site after a week, and Esc leaves full screen wherever a page can’t hold it', async () => {
+  const {clearsAfterWeek, escapeNote, fullScreenNote} = await lib('browser-notes');
+  const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36';
+  const safari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Safari/605.1.15';
+  const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:161.0) Gecko/20100101 Firefox/161.0';
+  assert.deepEqual([chrome, chrome + ' Edg/156.0.0.0', firefox, safari].map(userAgent => clearsAfterWeek({userAgent})), [false, false, false, true]);
+  const holds = {userAgent: chrome, keyboard: {lock() {}}};
+  assert.match(escapeNote(holds), /^In this tab, /);
+  assert.match(fullScreenNote(holds), /more of your keys/);
+  for (const env of [{userAgent: safari}, {userAgent: firefox}, {userAgent: chrome, keyboard: {}}]) {
+    assert.match(escapeNote(env), /leaves full screen/);
+    assert.doesNotMatch(fullScreenNote(env), /more of your keys/);
+  }
 });
 
 test('a report names the browser and never the player', () => {

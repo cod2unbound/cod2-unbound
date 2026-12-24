@@ -50,7 +50,7 @@ declare global {
     clearCache(): Promise<void>;
     enumerateInstall(handle: FileSystemDirectoryHandle, options?: Pick<CopyOptions, 'check'>): Promise<Install>;
     ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>;
-    folderFiles(files: FileList): ImportFile[];
+    folderFiles(files: ArrayLike<File>): ImportFile[];
     cacheFolderFiles(entries: ImportFile[], progress: OnCopy, options?: CopyOptions): Promise<Install>;
     /** The files of servers hosted in this browser, and their logs. */
     hosted: {
@@ -108,6 +108,7 @@ export const pageEnv = {
   get Cod2Fs() { return Cod2Fs; },
   get LauncherServers() { return LauncherServers; },
   get CoD2GameTransport() { return CoD2GameTransport; },
+  get FileSystemFileHandle() { return typeof FileSystemFileHandle === 'undefined' ? undefined : FileSystemFileHandle; },
   get PlayerKeyStore() { return typeof PlayerKeyStore === 'undefined' ? undefined : PlayerKeyStore; },
   get ServerPasswords() { return ServerPasswords; },
   get HostedPasswords() { return HostedPasswords; },

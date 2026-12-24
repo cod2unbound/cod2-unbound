@@ -203,7 +203,7 @@ test('folder worker publishes complete objects and removes a failed staging file
   assert.equal(workers, 1, 'warm import needs no writer');
   files.set(key, new Blob(['damaged']));
   short = true;
-  await assert.rejects(api.cacheFolderFiles(input), /Incomplete folder import/);
+  await assert.rejects(api.cacheFolderFiles(input), {name:'QuotaExceededError'});
   assert.equal(closed, 3);
   assert.equal(stopped, 2);
   assert.equal(files.size, 2);
@@ -314,6 +314,71 @@ test('a quota failure under the install lock rolls back only new objects', async
   assert.equal(storage.writes,2);
   assert.deepEqual(storage.files,saved);
   assert.deepEqual((await api.getCacheMeta()).files,first.files);
+});
+
+// The import's worker beside the page, with a disk that takes only so many bytes and then cuts a write short.
+function stagedStore(room) {
+  const files = new Map();
+  const handle = name => ({
+    name,
+    getFile: async () => new Blob([files.get(name)]),
+    async createSyncAccessHandle() {
+      return {
+        truncate() { files.set(name, new Uint8Array()); },
+        write(block, {at}) {
+          const used = [...files.values()].reduce((sum, {length}) => sum + length, 0);
+          const taken = new Uint8Array(block).subarray(0, Math.max(0, room - used));
+          const next = new Uint8Array(at + taken.length);
+          next.set(files.get(name));
+          next.set(taken, at);
+          files.set(name, next);
+          return taken.length;
+        },
+        flush() {}, close() {},
+      };
+    },
+    async move(_, target) { files.set(target, files.get(name)); files.delete(name); },
+  });
+  const disk = {
+    getDirectoryHandle: async () => disk,
+    async removeEntry(name) { files.delete(name); },
+    async getFileHandle(name, {create}) {
+      if (!create && !files.has(name)) throw new DOMException('missing', 'NotFoundError');
+      if (!files.has(name)) files.set(name, new Uint8Array());
+      return handle(name);
+    },
+  };
+  const storage = {getDirectory: async () => disk, estimate: async () => ({quota: 1e12, usage: 0})};
+  class Worker {
+    constructor(_, {name}) {
+      this.scope = {importScripts() {}, name, DOMException, navigator: {storage}, postMessage: data => queueMicrotask(() => this.onmessage({data}))};
+      this.scope.globalThis = this.scope;
+      runInNewContext(source, this.scope);
+    }
+    postMessage(data) { this.scope.onmessage({data}); }
+    terminate() {}
+  }
+  const api = fixture(null, storage, {request: (_, task) => task()}, {Worker, document: {currentScript: {src: 'cod2_fs.js'}}});
+  return {api, files};
+}
+
+test('a write that a full disk cuts short is a full disk, and nothing of the copy stays', async () => {
+  const input = ['one', 'two', 'six'].map((data, i) => ({path: 'main/part' + i + '.iwd', file: new Blob([data])}));
+  const {api, files} = stagedStore(8);
+  const first = await api.cacheFolderFiles(input.slice(0, 1));
+  const kept = [...files.keys()];
+  assert.equal(kept.length, 1);
+  await assert.rejects(api.cacheFolderFiles(input), {name: 'QuotaExceededError'});
+  assert.deepEqual([...files.keys()], kept);
+  assert.deepEqual((await api.getCacheMeta()).files, first.files);
+});
+
+test('a chosen file that can’t be read whole is not called a full disk', async () => {
+  const {api} = stagedStore(1000);
+  const file = new Blob(['whole']);
+  let reads = 0;
+  file.slice = () => ({arrayBuffer: async () => new ArrayBuffer(++reads === 1 ? 5 : 2)});
+  await assert.rejects(api.cacheFolderFiles([{path: 'main/a.iwd', file}]), {name: 'NotReadableError'});
 });
 
 test('first launch checks the browser home even if an old installation has a profile', async () => {

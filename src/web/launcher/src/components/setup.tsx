@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import {
   BugIcon,
+  CalendarClockIcon,
   CheckIcon,
   FileTextIcon,
   FolderIcon,
@@ -24,6 +25,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input"
 import { capsuleInput } from "@/components/controls"
 import { Progress } from "@/components/ui/progress"
+import { clearsAfterWeek, fullScreenNote } from "@/lib/browser-notes.ts"
 import { newestArchive, refusedRow, refusedTitle, type FolderFaults } from "@/lib/game-archives.ts"
 import { bytes } from "@/lib/game-data.ts"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.ts"
@@ -31,14 +33,15 @@ import { colourRuns } from "@/lib/names"
 import type { Launcher } from "@/app-state"
 import { QuestionRows, questionWords, SeeWhatsSent } from "@/components/questions"
 import { Badge } from "@/components/ui/badge"
+import { canDropFolder, droppedFolder } from "@/lib/dropped-folder.ts"
 import { loadPart } from "@/lib/load-part.ts"
-import { measureRoom, roomWords, stepNames, type OwnConfig, type ProfileOffer, type Setup } from "@/lib/setup.ts"
+import { measureRoom, roomNeeded, stepNames, type OwnConfig, type ProfileOffer, type Setup } from "@/lib/setup.ts"
 import { useStore } from "@/lib/use-store"
 
 const heads: Record<string, [string, string]> = {
   data: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
   copying: ["Copying your game files", "From your folder into this browser’s storage on this computer. Nothing is uploaded."],
-  dataFull: ["Not enough room in this browser", "The files are copied into this browser’s storage on this computer, and it is short of space."],
+  dataFull: ["Not enough room for the game", "The files are copied into this browser’s storage on this computer."],
   key: ["Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers."],
   yours: ["Make it yours", "Your own config if you have one, and the name other players see. Skip this and you start with the game’s defaults."],
   crash: ["Send crash reports?", "If the game crashes, CoD2 Unbound can send this project a report of what went wrong. It is how problems in browsers like yours get found and fixed. The choice is yours."],
@@ -195,22 +198,18 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               onDragOver={event => event.preventDefault()}
               onDrop={event => {
                 event.preventDefault()
-                const item: DataTransferItem & {
-                  getAsFileSystemHandle?(): Promise<FileSystemDirectoryHandle | FileSystemFileHandle | null>
-                } = event.dataTransfer.items[0]
-                if (item?.getAsFileSystemHandle) {
-                  const getHandle = item.getAsFileSystemHandle.bind(item)
-                  setup.selectFolder(async () => ({ handle: await getHandle() }))
-                }
+                // Asked for at once, while the browser still knows what was dropped.
+                setup.selectFolder(() => droppedFolder(event.dataTransfer.items[0]))
               }}
             >
               <FolderIcon aria-hidden className="size-8.5 text-brand" strokeWidth={1.2} />
               <span className="text-intro font-semibold">
-                {state.hosted ? "Multiplayer archives available" : state.ready ? "Game files ready" : Cod2Fs.hasFsAccess() ? "Drag your Call of Duty 2 folder here" : "Choose your Call of Duty 2 folder"}
+                {state.hosted ? "Multiplayer archives available" : state.ready ? "Game files ready" : canDropFolder() ? "Drag your Call of Duty 2 folder here" : "Choose your Call of Duty 2 folder"}
               </span>
               <span role="status" className="t-help text-center">
                 {state.ready || state.status || "It’s the folder that contains “main”. A Windows or a Mac copy both work."}
               </span>
+              {state.problem && <span role="alert" className="t-help text-center text-negative">{state.problem}</span>}
               {!state.hosted && (
                 <Button size="md" className="mbs-1.5" disabled={state.busy} onClick={pick}>
                   {state.ready ? "Choose Another Folder…" : "Choose Folder…"}
@@ -220,7 +219,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
             <Group inGlass>
               {[
                 ["Where they go", "Into this browser’s storage on this computer. Nothing is uploaded."],
-                ["Room needed", `About 3.7 GB.${state.room === null ? "" : ` This browser can give this site about ${roomWords(state.room)}.`} Your own folder is left as it is.`],
+                ["Room needed", roomNeeded(state.ready ? null : state.room)],
                 ["Once per browser", "Another browser, another profile or a private window starts setup again."],
               ].map(([k, v]) => (
                 <div key={k} className="flex min-h-11 items-center gap-3.5 px-4 py-2.25">
@@ -275,12 +274,16 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           <div className={panel}>
             <Group inGlass>
               <Row tight title="The game needs"><span className="text-subhead font-panel text-heading tabular-nums">{state.short.need ? bytes(state.short.need) : "About 3.7 GB"}</span></Row>
-              <Row tight title="This browser can give this site" detail="Browsers allow a site a share of the free space on the disk.">
-                <span className="text-subhead font-panel text-negative tabular-nums">{state.short.room ? bytes(state.short.room) : "Not enough"}</span>
-              </Row>
+              {state.short.room > 0 && (
+                <Row tight title="This browser allows this site" detail="Every browser limits what one site can keep.">
+                  <span className="text-subhead font-panel text-negative tabular-nums">{bytes(state.short.room)}</span>
+                </Row>
+              )}
             </Group>
             <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
-              There isn’t enough room. Nothing was copied. Free some space on this computer, then try again.
+              {state.short.room > 0
+                ? "Nothing was copied. Try again, and if this browser asks whether this site can keep its files, allow it: it may then give more room. Another browser may too."
+                : "This computer ran out of free space, so nothing of the copy was kept. Free some space, then try again. Your own folder is unchanged."}
             </Banner>
             <div className="flex items-center gap-2">
               <Button size="md" onClick={pick}>Try Again</Button>
@@ -424,6 +427,9 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
                     {state.summary.kept === "kept" ? <Status>Kept</Status> : <Status tone="warn" icon={false}>Not yet</Status>}
                   </Row>
                 )}
+                {clearsAfterWeek(navigator) && (
+                  <Row tight icon={<CalendarClockIcon aria-hidden />} strong title="When you stay away for a week" detail="Safari can then remove what this site keeps, your game files and CD key included. Settings › Game Data saves your loadouts as files." />
+                )}
                 {state.summary.reports !== null && (
                   <Row tight icon={<BugIcon aria-hidden />} strong title="Crash reports" detail={`${state.summary.reports ? "Sent to the project if the game crashes" : "Not sent"} · Change in Settings › Privacy`}>
                     {state.summary.reports ? <Status>On</Status> : <Status tone="none" icon={false}>Off</Status>}
@@ -444,7 +450,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           </>
         )}
 
-        {(state.problem && group !== "yours") && <span role="alert" className="t-help text-negative">{state.problem}</span>}
+        {(state.problem && group !== "yours" && view !== "data") && <span role="alert" className="t-help text-negative">{state.problem}</span>}
       </div>
 
       <div className="glass relative z-10 mbs-1.5 mbe-5.5 flex h-14 w-215 max-w-dialog shrink-0 self-center items-center gap-2 rounded-capsule px-2">
@@ -468,7 +474,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
 }
 
 const opens = [
-  { display: "fullscreen", title: "Full Screen", detail: "Gives the game the whole screen, and more of your keys." },
+  { display: "fullscreen", title: "Full Screen", detail: fullScreenNote(navigator) },
   { display: "window", title: "In This Tab", detail: "The game fills this page. The browser’s own bar stays." },
 ] as const
 
@@ -641,7 +647,7 @@ export function CantRun({ checks: found, light }: { checks: { t: string; d: stri
           <Group inGlass>
             {checks.map(check => (
               <Row tight key={check.t} strong title={check.t} detail={check.d}>
-                <Status tone={check.ok ? "ok" : "bad"}>{check.state}</Status>
+                <Status tone={!check.ok ? "bad" : check.state === "Not measured" ? "none" : "ok"} icon={check.state !== "Not measured"}>{check.state}</Status>
               </Row>
             ))}
           </Group>

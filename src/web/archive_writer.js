@@ -59,7 +59,8 @@ self.onmessage = async ({data}) => {
       }
       case 'write':
         if (access.write(data.bytes, {at:data.offset}) !== data.bytes.byteLength)
-          throw new Error('Incomplete archive write.');
+          // On a full disk a browser may store part of the block instead of raising an error.
+          throw new DOMException('No space left for the archive.', 'QuotaExceededError');
         // The synchronous write is finished. Give the loader its block back.
         self.postMessage({bytes: data.bytes}, [data.bytes]);
         return;
@@ -75,6 +76,6 @@ self.onmessage = async ({data}) => {
     }
     self.postMessage({});
   } catch (error) {
-    self.postMessage({error: error.message || String(error)});
+    self.postMessage({error: error.message || String(error), name: error.name});
   }
 };

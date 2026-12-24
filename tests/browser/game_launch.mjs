@@ -721,6 +721,32 @@ test('only an opted-in local archive list paces fast cache reads and checks ever
   assert.deepEqual(await check(home, true, 3, false, true), []);
 });
 
+test('an archive that a full disk cuts short says that storage is full', async () => {
+  const bytes = new Uint8Array(300 * 1024);
+  const file = {path:'main/test.iwd', size:bytes.length, sha256:'a'.repeat(64)};
+  const removed = [];
+  const staged = {createSyncAccessHandle: async () => ({truncate() {}, close() {}, write: block => Math.min(block.byteLength, 4096)})};
+  const disk = {name:'hosted-iwd-v1', removeEntry: async name => { removed.push(name); },
+    getFileHandle: async name => ({...staged, name, getFile: async () => new Blob()})};
+  const navigator = {storage:{getDirectory:async () => ({getDirectoryHandle:async () => disk}), estimate:async () => ({quota:1e12, usage:0})},
+    locks:{request:(_, task) => task()}};
+  class Worker {
+    constructor() {
+      this.self = {postMessage:data => queueMicrotask(() => this.onmessage({data}))};
+      runInNewContext(load('archive_writer.js'), {self:this.self, crypto, navigator, DOMException});
+    }
+    postMessage(data) { this.self.onmessage({data}); }
+    terminate() {}
+  }
+  const assets = runInNewContext(load('hosted_assets.js') + '\nHostedAssets', {
+    URL, Worker, crypto, navigator, document:{baseURI:home}, location:new URL(home),
+    FileSystemFileHandle:class { move() {} }, fetch:async () => new Response(bytes),
+    Module:{_cod2_archive_hash_begin:() => 1, _cod2_archive_hash_end() {}, ccall:() => 1},
+  });
+  await assert.rejects(assets.load([file], () => assert.fail('mounted'), () => {}, true), {name:'QuotaExceededError'});
+  assert.deepEqual(removed, ['.pending-' + file.sha256]);
+});
+
 test('indexed archives share one read buffer, verify the tail and release every handle', async () => {
   const block = 4 * 1024 * 1024;
   const bytes = new Uint8Array(block + 29);

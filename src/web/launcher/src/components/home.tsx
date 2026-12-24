@@ -58,15 +58,16 @@ export function Home({
   const { lastFour } = useStore(launcher.playerKey)
   // The list, the favorites and the recent servers are all the server browser's.
   useStore(launcher.servers)
-  const { match, emptied } = useStore(launcher.page)
+  const { match, emptied, noFiles } = useStore(launcher.page)
+  const unready = emptied || noFiles
   const { status } = useStore(launcher.crashes)
   const showMatch = features.matchSummaries || match !== null
   const first = launcher.servers.recent.length === 0
   const sub = running
     ? "The game is running in another tab of this browser. Go back to that tab, or quit the game there to launch it here."
     : first
-      ? `${emptied ? "Setup asks for your game folder first. " : "You’re set up. "}Launch opens the game’s own menu, exactly as on a PC. Or pick a server here first.`
-      : "Launch opens the game’s own menu, exactly as on a PC: join, host or change your options."
+      ? `${unready ? "Setup asks for your game folder first. " : "You’re set up. "}Launch opens the game’s own menu, exactly as on a PC. Or pick a server here first.`
+      : `${unready ? "Setup asks for your game folder first. " : ""}Launch opens the game’s own menu, exactly as on a PC: join, host or change your options.`
   return (
     <div className="relative flex min-h-home flex-col" inert={inert}>
       <div className="pointer-events-none absolute inset-x-0 inset-bs-0 h-160 overflow-hidden bg-background" aria-hidden>
@@ -77,7 +78,7 @@ export function Home({
       {children}
       <main className="relative flex flex-1 flex-col px-8 pbe-5 xl:px-18 xl:pbe-6">
         <section aria-labelledby="hero-title" className="flex min-h-67 w-205 max-w-full flex-col gap-3 pbs-1 pbe-4 xl:min-h-108.5 xl:gap-4.5 xl:pbs-12.5">
-          <span className="eyebrow text-intro tracking-kicker">{emptied ? "Not set up" : first ? "Ready to play" : "Welcome back"}</span>
+          <span className="eyebrow text-intro tracking-kicker">{unready ? "Not set up" : first ? "Ready to play" : "Welcome back"}</span>
           <h1 id="hero-title" className="stencil m-0 text-hero-small leading-hero text-on-art xl:text-hero dark:title-glow">CoD2 Unbound</h1>
           <p className="m-0 max-w-135 text-base leading-copy text-on-art">{sub}</p>
           <div className="flex flex-wrap items-center gap-3.5 pbs-3.5">
