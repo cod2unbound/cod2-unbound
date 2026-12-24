@@ -50,16 +50,6 @@ static char center[256], death_attacker[64], death_target[64], death_icon[64];
 static float death_width, death_height;
 static int death_flip, lerp_count;
 
-#if defined(COD2_X64) && COD2_CODX
-/* These cases exercise retail events in a CoD2x client on a stock server. */
-int Cod2x_GameVersion(void) { return 0; }
-int Cod2x_TextEnabled(void) { return 0; }
-void CG_Cod2xHeadEvent(const centity_t *cent, int event) { (void)cent; (void)event; }
-void CL_DeathMessageExtendedIcons(int extended, const char *const *icons) { assert(!extended); }
-int BG_GetNumWeapons(void) { abort(); }
-void SV_Cod2xStripTextCodes(const char *text, char *out, size_t size) { abort(); }
-#endif
-
 WeaponDef *BG_GetWeaponDef(int n) { assert(n >= 0 && n < 128); return &definitions[n]; }
 int BG_WeaponIsClipOnly(int weapon) { (void)weapon; return 0; }
 int CG_PlayEntitySoundAlias(int ent, snd_alias_list_t *alias)
@@ -313,7 +303,13 @@ static void Cod2xObituary(void)
         definitions[1].killIcon = "synthetic-weapon"; definitions[1].wideKillIcon = 1;
         entities[3].nextState.dmgFlags = 0x00030001;
         Obit(0x80 | 8, 4, 5);
-        assert(death_count == 1 && extended_count == 2 && head_count == 1);
+        assert(death_count == 1 && extended_count == 2);
+        /* The browser has no spectator overlays yet, and does not tell them. */
+#if defined(COD2_X64)
+        assert(head_count == 1);
+#else
+        assert(head_count == 0);
+#endif
         assert(!strcmp(death_icon, version == 7 ? "synthetic-weapon" : "killiconheadshot"));
         assert(death_width == (version == 7 ? 2.8f : 1.4f));
         for (int i = 0; i < 4; ++i) {
