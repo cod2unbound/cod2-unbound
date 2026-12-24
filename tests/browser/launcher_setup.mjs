@@ -10,6 +10,7 @@ const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
 const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.ts', root));
 const {browserCheck, measureRoom} = await import(new URL('launcher/src/lib/setup.ts', root));
+const {canDropFolder, droppedFolder} = await import(new URL('launcher/src/lib/dropped-folder.ts', root));
 const {SetupImport} = await import(new URL('launcher/src/lib/setup-import.ts', root));
 const {FolderFaultsError, refusedRow, refusedTitle, requireArchives} = await import(new URL('launcher/src/lib/game-archives.ts', root));
 const {zipFile} = await core('zip');
@@ -398,6 +399,32 @@ test('picker cancellation, too little room, a folder that isn’t the game and a
   assert(s().ready && s().step === 1);
 });
 
+test('a folder dropped where the browser only lists it is read like one from the folder field', async () => {
+  const entry = (name, content) => typeof content === 'string'
+    ? {name, isDirectory: false, file: done => done(new File([content], name))}
+    : {name, isDirectory: true, createReader() {
+      // One entry a time, as a browser hands over a long folder in parts.
+      const left = Object.entries(content);
+      return {readEntries: done => done(left.splice(0, 1).map(([inner, value]) => entry(inner, value)))};
+    }};
+  const dropped = (name, content) => droppedFolder({webkitGetAsEntry: () => entry(name, content)});
+  const {files} = await dropped('Call of Duty 2', {'readme.txt': 'r', Main: {'iw_00.iwd': 'a', players: {'active.txt': 'vargr'}}});
+  assert.deepEqual(files.map(({webkitRelativePath}) => webkitRelativePath),
+    ['Call of Duty 2/readme.txt', 'Call of Duty 2/Main/iw_00.iwd', 'Call of Duty 2/Main/players/active.txt']);
+  assert.equal(await files[1].text(), 'a');
+  assert.equal((await dropped('main', {'IW_00.IWD': 'a'})).files.length, 1);
+  // Not the game: what lies below is left alone.
+  assert.deepEqual((await dropped('Downloads', {'notes.txt': 'n', get other() { return {get deep() { throw Error('walked'); }}; }})).files, []);
+  await assert.rejects(droppedFolder({webkitGetAsEntry: () => ({name: 'x', isDirectory: true, createReader: () => ({
+    readEntries: (_, failed) => failed(new DOMException('gone', 'NotFoundError'))})})}), {name: 'NotFoundError'});
+  const folder = {kind: 'directory'};
+  assert.deepEqual(await droppedFolder({getAsFileSystemHandle: async () => folder, webkitGetAsEntry() { throw Error('asked'); }}), {handle: folder});
+  for (const item of [undefined, {webkitGetAsEntry: () => null}, {webkitGetAsEntry: () => entry('a.zip', 'z')}])
+    assert.deepEqual(await droppedFolder(item), {handle: null});
+  assert.deepEqual([undefined, class {}, class { webkitGetAsEntry() {} }, class { getAsFileSystemHandle() {} }].map(canDropFolder),
+    [canDropFolder(), false, true, true]);
+});
+
 test('folder preflight shows just the missing bytes and allows a retry', async () => {
   let attempts = 0;
   const {setup, s} = page({fs: {
@@ -466,7 +493,7 @@ test('an empty drop is rejected before import and a partial space estimate stays
   await setup.next();
   for (const handle of [null, {kind: 'file'}]) {
     await setup.selectFolder(async () => ({handle}));
-    assert.equal(s().problem, 'Choose a folder containing the game.');
+    assert.match(s().problem, /can’t be used here.*choose it with the button/);
     assert(!s().busy && !s().ready);
   }
   assert.equal(imports, 0);
@@ -632,6 +659,21 @@ test('the room for the game is called enough only after it was measured', async 
   const rows = browserCheck(none);
   assert.equal(rows.at(-1).state, 'Missing');
   assert.equal(await measureRoom(rows, none), rows);
+});
+
+test('a browser that can’t write a site’s files is told so before setup, by what it can do and not by its name', () => {
+  const env = (prototype, storage = {getDirectory() {}}, dataset = {}) => ({
+    document: {createElement: () => ({getContext: () => ({})}), body: {dataset, requestPointerLock() {}}},
+    navigator: {storage}, FileSystemFileHandle: prototype && {prototype},
+  });
+  assert.equal(browserCheck(env({createWritable() {}})), null);
+  assert.equal(browserCheck(env(undefined, {}, {storage: 'direct'})), null);
+  for (const old of [undefined, {}]) {
+    const rows = browserCheck(env(old));
+    assert.deepEqual(rows.filter(({ok}) => !ok).map(({t, state}) => [t, state]), [['Saving your settings', 'Missing']]);
+    assert.match(rows.find(({ok}) => !ok).d, /too old .* Safari can from version 26/);
+    assert.equal(rows.at(-1).t, 'Room for the game');
+  }
 });
 
 test('a refused folder is named for what it is: not the game, an older copy, or one with files missing or damaged', async () => {

@@ -13,7 +13,7 @@ const lib = name => import(new URL('launcher/src/lib/' + name + '.ts', root));
 const {NewsFeed, newsAddress, parseNews} = await lib('news');
 const {actionFor, shortcutRows} = await lib('shortcuts');
 const {GameTab} = await lib('game-tab');
-const {attention} = await lib('attention');
+const {attention, gameFilesHere} = await lib('attention');
 const {lastMatch, matchSummaries, deleteSummaries} = await lib('last-match');
 const {jumpItems, settingsPanes, settingsRows} = await lib('jump');
 const {pages, hasPage} = await lib('pages');
@@ -116,6 +116,25 @@ test('one warning at a time: missing files before a full browser', async () => {
   assert.deepEqual([low.kind, low.title], ['storage', 'Storage is nearly full']);
   assert.match(low.spoken, /about 40 MB left/);
   assert.equal(await attention(env({}, 38e9, null)), null, 'nothing was copied here, so nothing is missing');
+});
+
+test('Home knows whether the game has its files here', async () => {
+  const asked = [];
+  const env = ({meta = null, lists = {}, storage = 'cache', opfs = true} = {}) => ({
+    document: {body: {dataset: {storage}}, baseURI: 'https://site.test/play/'},
+    Cod2Fs: {hasOpfs: () => opfs, getCacheMeta: async () => { if (meta instanceof Error) throw meta; return meta; }},
+    HostedAssets: {manifest: async url => { asked.push(url.pathname); return lists[url.pathname] ?? null; }},
+  });
+  const both = ['stock/', 'cod2x/'];
+  assert.equal(await gameFilesHere(both, env({meta: {files: [{size: 1}]}})), true);
+  assert.deepEqual(asked, [], 'files that were copied need no question to the site');
+  assert.equal(await gameFilesHere(both, env()), false);
+  assert.deepEqual(asked, ['/play/stock/game-data/', '/play/cod2x/game-data/']);
+  assert.equal(await gameFilesHere(both, env({lists: {'/play/stock/game-data/': {}}})), false);
+  assert.equal(await gameFilesHere([''], env({lists: {'/play/game-data/': {}}})), true);
+  assert.equal(await gameFilesHere([''], env({meta: Error('blocked')})), true, 'no answer is not a missing file');
+  assert.equal(await gameFilesHere([''], env({storage: 'direct'})), true);
+  assert.equal(await gameFilesHere([''], env({opfs: false})), true);
 });
 
 const match = more => JSON.stringify({

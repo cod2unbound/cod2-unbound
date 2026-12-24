@@ -31,6 +31,7 @@ import { colourRuns } from "@/lib/names"
 import type { Launcher } from "@/app-state"
 import { QuestionRows, questionWords, SeeWhatsSent } from "@/components/questions"
 import { Badge } from "@/components/ui/badge"
+import { canDropFolder, droppedFolder } from "@/lib/dropped-folder.ts"
 import { loadPart } from "@/lib/load-part.ts"
 import { measureRoom, roomWords, stepNames, type OwnConfig, type ProfileOffer, type Setup } from "@/lib/setup.ts"
 import { useStore } from "@/lib/use-store"
@@ -195,18 +196,13 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               onDragOver={event => event.preventDefault()}
               onDrop={event => {
                 event.preventDefault()
-                const item: DataTransferItem & {
-                  getAsFileSystemHandle?(): Promise<FileSystemDirectoryHandle | FileSystemFileHandle | null>
-                } = event.dataTransfer.items[0]
-                if (item?.getAsFileSystemHandle) {
-                  const getHandle = item.getAsFileSystemHandle.bind(item)
-                  setup.selectFolder(async () => ({ handle: await getHandle() }))
-                }
+                // Asked for at once, while the browser still knows what was dropped.
+                setup.selectFolder(() => droppedFolder(event.dataTransfer.items[0]))
               }}
             >
               <FolderIcon aria-hidden className="size-8.5 text-brand" strokeWidth={1.2} />
               <span className="text-intro font-semibold">
-                {state.hosted ? "Multiplayer archives available" : state.ready ? "Game files ready" : Cod2Fs.hasFsAccess() ? "Drag your Call of Duty 2 folder here" : "Choose your Call of Duty 2 folder"}
+                {state.hosted ? "Multiplayer archives available" : state.ready ? "Game files ready" : canDropFolder() ? "Drag your Call of Duty 2 folder here" : "Choose your Call of Duty 2 folder"}
               </span>
               <span role="status" className="t-help text-center">
                 {state.ready || state.status || "It’s the folder that contains “main”. A Windows or a Mac copy both work."}
@@ -420,7 +416,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
                   {state.summary.name ? <Status>Set</Status> : <Status tone="none" icon={false}>Later</Status>}
                 </Row>
                 {state.summary.kept !== "unknown" && (
-                  <Row tight icon={<ShieldIcon aria-hidden />} strong title="Kept when space runs low" detail={state.summary.kept === "kept" ? "This browser agreed to keep the files" : "This browser may clear the files when space runs low"}>
+                  <Row tight icon={<ShieldIcon aria-hidden />} strong title="Kept when space runs low" detail={state.summary.kept === "kept" ? "When the disk fills up. Some browsers still clear a site you don’t open for a while." : "This browser may clear the files when space runs low"}>
                     {state.summary.kept === "kept" ? <Status>Kept</Status> : <Status tone="warn" icon={false}>Not yet</Status>}
                   </Row>
                 )}

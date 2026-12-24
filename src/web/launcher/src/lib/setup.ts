@@ -58,7 +58,7 @@ export interface SetupConfigs {
 type FolderFiles = {files: {size: number}[]};
 export type ImportFile = {file: File; path: string};
 type Selection = {handle: FileSystemDirectoryHandle | FileSystemFileHandle | null} |
-  {files: FileList};
+  {files: ArrayLike<File>};
 type CopyEvent = {phase: 'scan' | 'done'; bytesTotal?: never} | {
   phase: 'copy' | 'skip' | 'progress';
   bytesDone: number; bytesTotal: number; fileName: string; fileIndex: number; fileCount: number;
@@ -82,6 +82,7 @@ interface SetupEnvironment {
   document: Pick<Document, 'body' | 'baseURI' | 'createElement'>;
   navigator: Pick<Navigator, 'storage'>;
   Element: typeof Element;
+  FileSystemFileHandle?: {readonly prototype: object};
   matchMedia?: typeof matchMedia;
 }
 
@@ -136,12 +137,17 @@ export function browserCheck(env: SetupEnvironment = pageEnv) {
   const pointer = typeof env.document.body?.requestPointerLock === 'function' ||
     typeof env.Element?.prototype?.requestPointerLock === 'function';
   const storage = !!env.navigator.storage?.getDirectory || env.document.body.dataset.storage === 'direct';
-  if (webgl && pointer && storage) return null;
+  // Loadouts, settings and names are written with it. Its own row says so where only that is missing.
+  const saves = env.document.body.dataset.storage === 'direct' || 'createWritable' in (env.FileSystemFileHandle?.prototype ?? {});
+  if (webgl && pointer && storage && saves) return null;
   return [
     {t: '3D graphics', d: webgl ? 'WebGL 2, which the game draws with.' :
       'The game draws with WebGL 2. It is turned off or missing in this browser.', ok: webgl, state: webgl ? 'Found' : 'Missing'},
     {t: 'Keyboard and mouse', d: 'A mouse the page can capture, so looking around works as in the game.',
       ok: pointer, state: pointer ? 'Found' : 'Missing'},
+    {t: 'Saving your settings', d: saves ? 'Files this page can write, for your loadouts and your name.' :
+      'This browser is too old to save files for a site. Update it: Safari can from version 26, and so can a current Chrome, Edge or Firefox.',
+      ok: saves, state: saves ? 'Found' : 'Missing'},
     {t: 'Room for the game', d: storage ? 'The game needs about 3.7 GB of this browser’s storage on this computer.' :
       'The game needs about 3.7 GB, and this browser gives a site no place to keep it.',
       ok: storage, state: storage ? 'Not measured' : 'Missing'},
@@ -407,7 +413,7 @@ export class Setup {
       let meta: FolderFiles;
       if ('handle' in selection) {
         const {handle} = selection;
-        if (handle?.kind !== 'directory') throw Error('Choose a folder containing the game.');
+        if (handle?.kind !== 'directory') throw Error('That can’t be used here. Drop your Call of Duty 2 folder itself, or choose it with the button.');
         folder = handle.name;
         chosen = {handle};
         if (this.direct) {

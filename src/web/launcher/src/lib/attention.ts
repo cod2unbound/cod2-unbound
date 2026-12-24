@@ -21,6 +21,12 @@ interface AttentionEnvironment {
   readonly Cod2Fs: Pick<typeof Cod2Fs, "hasOpfs" | "getCacheMeta" | "readCached">
 }
 
+interface FilesEnvironment {
+  readonly Cod2Fs: Pick<typeof Cod2Fs, "hasOpfs" | "getCacheMeta">
+  readonly HostedAssets: Pick<typeof HostedAssets, "manifest">
+  readonly document: Pick<Document, "body" | "baseURI">
+}
+
 /** What the browser says this site uses and may still use, or null when it doesn't say. */
 export async function room(env: Pick<AttentionEnvironment, "navigator"> = pageEnv): Promise<Room | null> {
   try {
@@ -37,6 +43,19 @@ export async function missingFiles(env: Pick<AttentionEnvironment, "Cod2Fs"> = p
   const whole = await Promise.all((meta?.files ?? []).map(file =>
     env.Cod2Fs.readCached(file).then(({ size }) => size === file.size, () => false)))
   return whole.filter(found => !found).length
+}
+
+/** Whether the game finds its files: copied ones, or those that this site brings itself. What can't be told counts as yes. */
+export async function gameFilesHere(folders: readonly string[], env: FilesEnvironment = pageEnv): Promise<boolean> {
+  // Then the folder is chosen when the game starts.
+  if (env.document.body.dataset.storage === "direct" || !env.Cod2Fs.hasOpfs()) return true
+  try {
+    if ((await env.Cod2Fs.getCacheMeta())?.files.length) return true
+    const lists = await Promise.all(folders.map(folder => env.HostedAssets.manifest(new URL(`${folder}game-data/`, env.document.baseURI))))
+    return lists.every(list => list !== null)
+  } catch {
+    return true
+  }
 }
 
 /** About how much, in the words of the boards: 40 MB, 38 GB. */

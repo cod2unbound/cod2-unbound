@@ -1,6 +1,6 @@
 /* Wiring: one settings record, one server list and one setup for the page, created once from the page's globals. */
 import { isConfigsHash } from "@/lib/configs-door"
-import { attention, type Attention } from "@/lib/attention.ts"
+import { attention, gameFilesHere, type Attention } from "@/lib/attention.ts"
 import { checkRevision, trimDownloads } from "@/lib/game-data.ts"
 import type { WatchedRecording } from "@/lib/env"
 import { GameTab } from "@/lib/game-tab.ts"
@@ -46,6 +46,8 @@ class PageState {
     watching: null as WatchedRecording | null,
     // Everything was removed since the page opened, so the game isn’t set up any more.
     emptied: false,
+    // No game files here: setup was left before they were chosen, or the browser cleared them.
+    noFiles: false,
     // Goes up when what Configs keeps was changed outside its page.
     recordsChanged: 0,
     // What Home says about the next game and the last one.
@@ -183,6 +185,7 @@ export function createLauncher() {
     // The game may have played with another loadout on one server. Before anything reads which one is in use, that ends.
     if (!choices.starting) await settleJoin().catch(() => undefined)
     lookAtMatches()
+    gameFilesHere(paired ? ["stock/", "cod2x/"] : [""]).then(here => page.set({ noFiles: !here }))
     attention().then(found => page.set({ attention: found }), () => page.set({ attention: null }))
     await showLoadouts()
   }

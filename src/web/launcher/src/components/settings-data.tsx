@@ -146,7 +146,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           {!direct && (
             <Row
               title="Kept when space runs low"
-              detail={kept === "kept" ? "This browser agreed to keep this site’s files. Without that, a browser may clear them when the disk fills up." :
+              detail={kept === "kept" ? "This browser agreed to keep this site’s files when the disk fills up. Some browsers still clear a site you don’t open for a while, so keep a copy with Save All." :
                 kept === "not-kept" ? "This browser may clear the game files when the disk fills up, and setup would then ask for them again. Ask it to keep them." :
                   "This browser does not say whether it keeps this site’s files."}
             >
