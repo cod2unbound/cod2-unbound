@@ -27,6 +27,7 @@ static char download_path[1024];
 static const char *stage;
 static dlStatus_t download_status = DL_STATUS_IDLE;
 static int archive_error;
+enum { DL_NO_ROOM = -2, DL_NOT_INSTALLED = -3 };
 
 int DL_CanRetryFromServer(void)
 {
@@ -38,6 +39,13 @@ int DL_CanRetryFromServer(void)
     default:
         return 0;
     }
+}
+
+/* The last download ended because this computer has no room for it. The
+ * game server's own transfer would fill what is left, block by block. */
+int DL_OutOfRoom(void)
+{
+    return download_status == DL_STATUS_FAILED && archive_error == DL_NO_ROOM;
 }
 
 /* The network connection and loading UI belong to the page. The game
@@ -58,6 +66,27 @@ static void Web_ArchiveProgress(const char *name, int percent)
     MAIN_THREAD_EM_ASM({
         Module['archiveProgress']?.($0 ? UTF8ToString($0) : '', $1);
     }, name, percent);
+}
+
+static void Web_DropStage(int keep_partial)
+{
+#ifdef WEB_WASMFS
+    if (stage == part.path) {
+        if (!keep_partial || !Part_Read(&part)) Part_Discard(&part);
+        return;
+    }
+#endif
+    remove(stage);
+}
+
+/* A file of this name is in use when another page holds it (EACCES).
+ * Storage that is full reports a plain I/O error. */
+static void Web_CannotStore(void)
+{
+    archive_error = errno == EACCES ? DL_NOT_INSTALLED : DL_NO_ROOM;
+    download_status = DL_STATUS_FAILED;
+    if (archive_error == DL_NO_ROOM) Web_DropStage(0);
+    Web_ArchiveProgress(download_path, archive_error);
 }
 
 /* Keep file I/O on the game thread. The SDK wget helper buffers the whole
@@ -107,8 +136,7 @@ EMSCRIPTEN_KEEPALIVE int Web_ResetArchive(int total)
 #endif
     archive = fopen(stage, "wb");
     if (!archive) {
-        download_status = DL_STATUS_FAILED;
-        Web_ArchiveProgress(download_path, -2);
+        Web_CannotStore();
         return 0;
     }
     if (legacyHacks) legacyHacks->cl_downloadCount = 0;
@@ -124,17 +152,6 @@ EMSCRIPTEN_KEEPALIVE int Web_ReclaimDownloadSpace(int shortage)
     (void)shortage;
     return 0;
 #endif
-}
-
-static void Web_DropStage(int keep_partial)
-{
-#ifdef WEB_WASMFS
-    if (stage == part.path) {
-        if (!keep_partial || !Part_Read(&part)) Part_Discard(&part);
-        return;
-    }
-#endif
-    remove(stage);
 }
 
 #if WEB_BUILD
@@ -295,20 +312,20 @@ EMSCRIPTEN_KEEPALIVE int Web_CompleteIwd(void)
 static int Web_ArchiveHeader(FILE *file)
 {
     unsigned char magic[2];
-    if (!file) return -2;
+    if (!file) return DL_NOT_INSTALLED;
     size_t n = fread(magic, 1, sizeof(magic), file);
-    if (ferror(file)) return -2;
+    if (ferror(file)) return DL_NOT_INSTALLED;
     return n == sizeof(magic) && magic[0] == 'P' && magic[1] == 'K' ? 1 : -6;
 }
 
-EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result, int keep_partial)
+EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result)
 {
     if (!archive) return;
-    if (fclose(archive) != 0) {
-        keep_partial = 0;
-        result = -2;
-    }
+    if (fclose(archive) != 0) result = DL_NO_ROOM;
     archive = NULL;
+    /* An interrupted file is kept for the next join. One that did not fit
+     * goes, so that its own bytes do not take the room the player needs. */
+    int keep_partial = result < 0 && result != DL_NO_ROOM;
     if (result == 1) {
         FILE *file = fopen(stage, "rb");
         result = Web_ArchiveHeader(file);
@@ -321,7 +338,7 @@ EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result, int keep_partial)
     }
     int success = result == 1;
     if (success) Web_ReportArchiveProgress(100);
-    else Web_DropStage(result < 0 && keep_partial);
+    else Web_DropStage(keep_partial);
     if (success) Web_ArchiveProgress(NULL, 0);
     else Web_ArchiveProgress(download_path, result < 0 ? result : -1);
     archive_error = success ? 0 : result;
@@ -342,9 +359,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
     };
     let timer = setTimeout(checkActivity, 30000);
     (async () => {
-        // A quota estimate can refuse a resume without touching its saved
-        // prefix. Only an actual write or close failure invalidates those bytes.
-        let result = -1, keepPartial = 1;
+        let result = -1;
         let received = saved, total = expected, tag = UTF8ToString(etag);
         const signal = controller.signal;
         let retried = false, fullRequest = false, reclaimedFor = 0;
@@ -485,8 +500,9 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                         HEAPU8.set(bytes, buffer);
                         const written = _Web_WriteArchiveChunk(bytes.length);
                         if (written <= 0) {
-                            keepPartial = written < 0 ? 1 : 0; // Reservation failed before writing.
-                            result = -2;
+                            // Below zero the older partial files could not be
+                            // tidied. That is no sign of a full computer.
+                            if (written === 0) result = -2;
                             return;
                         }
                     }
@@ -531,7 +547,7 @@ EM_JS(void, Web_FetchArchive, (const char *url, unsigned char *buffer, int capac
                 // Explicit cancellation already detached this request.
                 if (signal.aborted) result = -5;
                 if (result !== 1) controller.abort();
-                _Web_FinishArchive(result, keepPartial);
+                _Web_FinishArchive(result);
             }
         }
     })();
@@ -553,8 +569,10 @@ int DL_DownloadBlock(int wire, int expected)
 
 /* Some OPFS backends cannot move a file. Copy only into a new destination.
  * A completed prior installation may be reused if its bytes match. */
+static int copy_did_not_fit;
 static int Web_InstallFile(const char *source, const char *destination)
 {
+    copy_did_not_fit = 0;
     if (access(destination, F_OK) != 0 && errno == ENOENT && rename(source, destination) == 0) return 1;
     FILE *input = fopen(source, "rb");
     if (!input) return 0;
@@ -562,6 +580,7 @@ static int Web_InstallFile(const char *source, const char *destination)
     int created = output != NULL;
     if (!output && errno == EEXIST) output = fopen(destination, "rb");
     int ok = output != NULL;
+    if (!output) copy_did_not_fit = errno == EIO;
     unsigned char existing[4096];
     while (ok) {
         size_t count = fread(chunk, 1, sizeof(existing), input);
@@ -570,11 +589,14 @@ static int Web_InstallFile(const char *source, const char *destination)
             if (!created) ok = ok && fgetc(output) == EOF && !ferror(output);
             break;
         }
-        if (created) ok = fwrite(chunk, 1, count, output) == count;
+        if (created) copy_did_not_fit = !(ok = fwrite(chunk, 1, count, output) == count);
         else ok = fread(existing, 1, count, output) == count && !memcmp(chunk, existing, count);
     }
     fclose(input);
-    if (output && fclose(output) != 0) ok = 0;
+    if (output && fclose(output) != 0) {
+        ok = 0;
+        copy_did_not_fit = created;
+    }
     if (ok) remove(source);
     else if (created) remove(destination);
     return ok;
@@ -607,8 +629,12 @@ int DL_InstallArchive(const char *source, const char *destination)
 #endif
     int ok = Web_InstallFile(current ? stage : source, destination);
     if (current) {
-        if (ok) Web_DropStage(0);
-        else Web_ArchiveProgress(download_path, -3);
+        if (!ok) {
+            download_status = DL_STATUS_FAILED;
+            archive_error = copy_did_not_fit ? DL_NO_ROOM : DL_NOT_INSTALLED;
+            Web_ArchiveProgress(download_path, archive_error);
+        }
+        if (ok || copy_did_not_fit) Web_DropStage(0);
     }
 #ifdef WEB_WASMFS
     /* A failed redirect can leave a resumable prefix. Once the game
@@ -671,8 +697,7 @@ int DL_BeginDownload(const char *path, const char *url, int debug)
     }
 #endif
     if (FS_CreatePath(download_path) || !(archive = fopen(stage, saved ? "ab" : "wb"))) {
-        download_status = DL_STATUS_FAILED;
-        Web_ArchiveProgress(download_path, -2);
+        Web_CannotStore();
         return 0;
     }
     if (legacyHacks) legacyHacks->cl_downloadCount = saved;

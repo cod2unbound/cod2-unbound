@@ -27,6 +27,7 @@ static int Host_TakeServerPing(unsigned int now)
 }
 
 #if COD2_IS_PATCH_13
+extern void Host_EndDownloadWithoutRoom(void); /* cl_parse_mp/01.inc */
 static int downloadDoneSequence;
 static int waitingForNextDownload;
 static int waitingForDownloadState;

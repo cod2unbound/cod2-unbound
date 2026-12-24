@@ -3869,6 +3869,9 @@ static int CL_Cod2xDirectDownload(const char *localName, const char *remoteName)
     DL_Cod2xExpectZip();
 #endif
     if (!DL_BeginDownload(cls.downloadTempName, url, com_developer->current.integer)) {
+#if COD2_HOSTED
+        Host_EndDownloadWithoutRoom();
+#endif
         /* Not started: the server is asked instead. */
         Cod2x_ZpamDirectEnd(0);
         return 0;

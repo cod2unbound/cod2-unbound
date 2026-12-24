@@ -823,6 +823,9 @@ void CL_ParseWWWDownload(msg_t *msg)
         return;
     }
 
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+    Host_EndDownloadWithoutRoom();
+#endif
     CL_AddReliableCommand("wwwdl fail");
 #if defined(COD2_X64)
     /* Say why when the reason is known (no room on the disk). */
@@ -967,6 +970,9 @@ void CL_WWWDownload(void)
         cls.wwwDlInProgress = 0;
         CL_NextDownload();
     } else {
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+        Host_EndDownloadWithoutRoom();
+#endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         if (!notSaved && Cod2x_ZpamDirectActive()) {
             /* CoD2x: the download from CoD2x's site failed, so the game server is asked. */
