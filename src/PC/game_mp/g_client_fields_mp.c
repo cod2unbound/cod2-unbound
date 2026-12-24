@@ -273,7 +273,7 @@ static void ClientScr_SetHeadIconTeam(gclient_t *pSelf, const client_fields_s *p
     } else if (str == sc->axis) {
         ((ent)->s.iHeadIconTeam) = 1;
     } else if (str == sc->spectator) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_Error(va("'%s' is an illegal head icon team string. Must be none, allies, axis, or spectator.",
                      SL_ConvertToString((unsigned short)str)));
 #else

@@ -270,7 +270,7 @@ static inline __attribute__((always_inline)) float CL_KeyState(kbutton_t *key)
         if (key->downtime) {
             msec += com_frameTime - key->downtime;
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             msec = com_frameTime;
 #else
             msec += com_frameTime;
@@ -1234,7 +1234,7 @@ void CL_CmdButtons(usercmd_t *cmd)
         cmd->buttons |= 0x40000;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)(*clp)->snap.ps.pm_type - 2u <= 2u && CL_ConsumeButtonPress(KB_AT(12))) {
 #else
     if ((int)((*clp)->snap.ps.pm_type - 2) <= 2 && CL_ConsumeButtonPress(KB_AT(12))) {
@@ -1439,7 +1439,7 @@ void CL_KeyMove(usercmd_t *cmd)
 
     cl = *(clientActive_t **)imp_cl;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (KB_AT(25)->active) {
         cmd->buttons = (cmd->buttons & ~0x200) | 0x2100;
     } else if (KB_AT(11)->active) {

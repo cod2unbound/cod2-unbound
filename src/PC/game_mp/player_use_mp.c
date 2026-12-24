@@ -605,7 +605,7 @@ void Player_UpdateLookAtEntity(gentity_t *ent)
     contactEnd[2] = start[2] + forward[2] * scale;
 
     vis = SV_FX_GetVisibility(start, contactEnd);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (vis < 0.2f)
 #else
     if (!(vis >= 0.2f))
@@ -675,7 +675,7 @@ void Player_UpdateLookAtEntity(gentity_t *ent)
     distSq = dx * dx + dy * dy + dz * dz;
     rangeSq = weapDef->enemyCrosshairRange;
     rangeSq *= rangeSq;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x1cd46a JBE also returns on an unordered comparison. */
     if (!(rangeSq > distSq))
         return;

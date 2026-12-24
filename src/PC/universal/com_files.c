@@ -47,7 +47,7 @@ extern long int unztell(unzFile file);
 
 int fs_numServerIwds = 0x0;
 int fs_packFiles = 0x0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 const char *fs_defaultConfigName = "default_mp.cfg";
 #endif
 
@@ -69,7 +69,7 @@ extern int fs_checksumFeed;
  * and every traversal use Windows' 50 ordinary + 13 stream slots; the final
  * ten storage entries are deliberately unreachable. */
 extern fileHandleData_t fsh[74];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define FS_NORMAL_HANDLES 50
 #else
 #define FS_NORMAL_HANDLES 60
@@ -416,7 +416,7 @@ qboolean FS_PureIgnoresExtension(const char *extension)
         return 1;
     if (!I_stricmp(extension, "menu"))
         return 1;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (!I_stricmp(extension, "str"))
         return 1;
     if (!I_stricmp(extension, "roq"))
@@ -828,7 +828,7 @@ int FS_Seek(fileHandle_t f, long int offset, int origin)
 
 #if COD2_SYSTEM_SDK
     byte scratch[4096];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (skip <= 0)
 #else
     if (skip < 0)
@@ -980,7 +980,7 @@ static __attribute_regparm__(3) void FS_BuildOSPath_Internal(const char *base, c
     while (*src) {
         char c = *src++;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (c == '\\' || c == '/') {
 #else
         if (c == '\\' || c == '/'
@@ -1047,7 +1047,7 @@ const char *FS_ShortOSFilePath(const char *filename)
         }
 
         base = search->dir->gamedir;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         FS_BuildOSPath_Internal(search->dir->path, base, filename, netpath, 0);
 #else
         FS_BuildOSPath_Internal(base, NULL, filename, netpath, 0);
@@ -1126,7 +1126,7 @@ void FS_DisplayPath(qboolean bLanguageCull)
                     break;
                 }
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (fs_numServerIwds) {
                 Com_Printf(onPureList ? "    on the pure list\n" : "    not on the pure list\n");
             }
@@ -1730,7 +1730,7 @@ static pack_t *FS_LoadIwd(const char *iwdfile, const char *basename, const char 
 
     len = 0;
     for (i = 0; i < gi.number_entry; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (unzGetCurrentFileInfo(uf, &file_info, filename_inzip, sizeof(filename_inzip), 0, 0, 0, 0)) {
             break;
         }
@@ -2372,7 +2372,7 @@ int FS_FOpenFileRead(const char *filename, fileHandle_t *file, qboolean uniqueFI
 {
     com_fileAccessed = 1;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (__builtin_expect(FS_PureIgnoresExtension(Com_GetExtensionSubString(filename)) != 0, 0)) {
         int len = FS_FOpenFileRead_Internal(filename, file, uniqueFILE, 0, 1);
         if ((unsigned int)(len + 2) > 1) {
@@ -2402,7 +2402,7 @@ qboolean FS_TouchFile(const char *name)
 
     com_fileAccessed = 1;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (FS_PureIgnoresExtension(Com_GetExtensionSubString(name)) != 0) {
         int len = FS_FOpenFileRead_Internal(name, &f, 0, 0, 1);
         if ((unsigned int)(len + 2) > 1) {
@@ -2413,7 +2413,7 @@ qboolean FS_TouchFile(const char *name)
 #endif
     FS_FOpenFileRead_Internal(name, &f, 0, 0, 0);
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 opened:
 #endif
     if (f) {
@@ -2435,7 +2435,7 @@ int FS_ReadFile(const char *qpath, void **buffer)
     }
 
     com_fileAccessed = 1;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (FS_PureIgnoresExtension(Com_GetExtensionSubString(qpath))) {
         len = FS_FOpenFileRead_Internal(qpath, &h, 0, 0, 1);
         if ((unsigned int)(len + 2) <= 1) {
@@ -2661,7 +2661,7 @@ int FS_FOpenFileByMode(const char *qpath, fileHandle_t *f, fsMode_t mode)
     switch (mode) {
     case FS_READ:
         com_fileAccessed = 1;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (FS_PureIgnoresExtension(Com_GetExtensionSubString(qpath))) {
             len = FS_FOpenFileRead_Internal(qpath, f, 1, 0, 1);
             if ((unsigned int)(len + 2) > 1) {
@@ -2877,7 +2877,7 @@ void FS_Restart(int checksumFeed)
     SEH_UpdateLanguageInfo();
     FS_SetRestrictions();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (FS_ReadFile(fs_defaultConfigName, NULL) <= 0) {
 #else
     if (FS_ReadFile("default_mp.cfg", NULL) <= 0) {
@@ -2893,7 +2893,7 @@ void FS_Restart(int checksumFeed)
             Com_Error(1, "Invalid game folder\n");
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "Couldn't load %s.  Make sure Call of Duty is run from the correct folder.", fs_defaultConfigName);
 #else
         Com_Error(0, "Couldn't load %s.  Make sure Call of Duty is run from the correct folder.", "default_mp.cfg");
@@ -2967,7 +2967,7 @@ void FS_InitFilesystem(void)
     SEH_UpdateLanguageInfo();
     FS_SetRestrictions();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (FS_ReadFile("default_localize_mp.cfg", NULL) > 0)
         fs_defaultConfigName = "default_localize_mp.cfg";
     else if (FS_ReadFile("default_mp.cfg", NULL) > 0)

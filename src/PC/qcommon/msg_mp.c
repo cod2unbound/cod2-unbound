@@ -1,6 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -39,7 +39,7 @@ COD2_ASSERT_FIELD(struct huffman_t, decompressor.tree, 28708);
 
 #define PSF(x) #x, __builtin_offsetof(playerState_t, x)
 #define CSF(x) #x, __builtin_offsetof(clientState_t, x)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac's archived fields omit the enclosing s/r member in diagnostic names. */
 #define AEF(x) (#x + 2), __builtin_offsetof(archivedEntity_t, x)
 #else
@@ -843,7 +843,7 @@ char *MSG_ReadString(msg_t *msg)
 
     while (1) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int c = MSG_ReadByte_core(msg);
 #else
         int c = (signed char)MSG_ReadByte_core(msg);
@@ -873,7 +873,7 @@ char *MSG_ReadBigString(msg_t *msg)
 
     while (1) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int c = MSG_ReadByte_core(msg);
 #else
         int c = (signed char)MSG_ReadByte_core(msg);
@@ -906,7 +906,7 @@ char *MSG_ReadStringLine(msg_t *msg)
 
     while (1) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int c = MSG_ReadByte_core(msg);
 #else
         int c = (signed char)MSG_ReadByte_core(msg);
@@ -1192,7 +1192,7 @@ static qboolean __attribute_regparm__(3)
 
     (void)indexBits;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x174321 continues delta handling when the remove bit is missing. */
     if (MSG_ReadBit_core(msg) == 1) {
 #else

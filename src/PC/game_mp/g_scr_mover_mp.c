@@ -161,7 +161,7 @@ void ScriptEntCmdGetCommandTimes(float *pfTotalTime, float *pfAccelTime, float *
     int iNumParms;
 
     *pfTotalTime = Scr_GetFloat(1);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (*pfTotalTime <= 0.0f) {
         Scr_ParamError(1, "total time must be positive");
     }
@@ -529,7 +529,7 @@ static qboolean ScriptMover_Updatemove(trajectory_t *pTr, float *vCurrPos, float
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (pTr->trType == TR_GRAVITY) {
         BG_EvaluateTrajectory(pTr, level.time, pTr->trBase);
     } else {
@@ -606,7 +606,7 @@ static void ScriptMover_SetupMove(trajectory_t *pTr, const vec3_t vPos, vec3_t v
 
     if (pTr->trType != TR_STATIONARY) {
         BG_EvaluateTrajectory(pTr, level.time, vCurrPos);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         VectorSubtract(vPos, vCurrPos, vMove);
 #endif
     }
@@ -663,7 +663,7 @@ static void ScriptMover_SetupMove(trajectory_t *pTr, const vec3_t vPos, vec3_t v
             pTr->trTime = level.time;
             pTr->trDuration = ScriptMover_TimeToMsec(fAccelTime);
             VectorCopy(vCurrPos, pTr->trBase);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             VectorCopy(vMaxSpeed, pTr->trDelta);
             pTr->trType = TR_ACCELERATE;
 #else

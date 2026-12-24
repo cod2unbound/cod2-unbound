@@ -27,7 +27,7 @@ extern int Com_AddToString(const char *add, char *msg, int len, int maxlen, qboo
 extern const char *va(const char *fmt, ...);
 extern void SVC_Status(netadr_t from);
 extern void SVC_GameCompleteStatus(netadr_t from);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void LargeLocal_LargeLocal(const LargeLocal *self, int size);
 extern void *LargeLocal_GetBuf(const LargeLocal *self);
 extern void ZN10LargeLocalD1Ev(LargeLocal *self);
@@ -87,7 +87,7 @@ void SV_FlushRedirect(char *outputbuf)
 
 void SVC_RemoteCommand(struct netadr_t from, msg_t *msg)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     LargeLocal output_large_local;
     char *sv_outputbuf;
 #else
@@ -107,14 +107,14 @@ void SVC_RemoteCommand(struct netadr_t from, msg_t *msg)
     if (!SV_Cod2xUdpAllow(from, COD2X_UDP_RCON, "SVC_RemoteCommand"))
         return;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     LargeLocal_LargeLocal(&output_large_local, 0x1fff0);
     sv_outputbuf = (char *)LargeLocal_GetBuf(&output_large_local);
 #endif
     time = Com_Milliseconds();
 
     if (lasttime != 0 && (time - lasttime) <= 499) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ZN10LargeLocalD1Ev(&output_large_local);
 #endif
         return;
@@ -141,7 +141,7 @@ void SVC_RemoteCommand(struct netadr_t from, msg_t *msg)
 
     *(netadr_t *)((byte *)&svs + SVS_REDIRECTADDR_OFF) = from;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_BeginRedirect(sv_outputbuf, 0x1fff0, SV_FlushRedirect);
 #else
     Com_BeginRedirect(sv_outputbuf, 0x3ff0, SV_FlushRedirect);
@@ -152,7 +152,7 @@ void SVC_RemoteCommand(struct netadr_t from, msg_t *msg)
 
         Com_Printf("The server must set 'rcon_password' for clients to use 'rcon'.\n");
         Com_EndRedirect();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ZN10LargeLocalD1Ev(&output_large_local);
 #endif
         return;
@@ -165,7 +165,7 @@ void SVC_RemoteCommand(struct netadr_t from, msg_t *msg)
             Com_Printf("You must log in with 'rcon login <password>' before using 'rcon'.\n");
         }
         Com_EndRedirect();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ZN10LargeLocalD1Ev(&output_large_local);
 #endif
         return;
@@ -179,7 +179,7 @@ void SVC_RemoteCommand(struct netadr_t from, msg_t *msg)
 
     if (len > 0x3ff) {
         Com_EndRedirect();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ZN10LargeLocalD1Ev(&output_large_local);
 #endif
         return;
@@ -189,7 +189,7 @@ void SVC_RemoteCommand(struct netadr_t from, msg_t *msg)
     SV_Cmd_ExecuteString(remaining);
 
     Com_EndRedirect();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ZN10LargeLocalD1Ev(&output_large_local);
 #endif
 }
@@ -201,7 +201,7 @@ void SV_MatchEnd(void)
 
 const netadr_t *SV_MasterAddress(void)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     static const netadr_t unlisted = { .type = NA_BAD };
     /* Query and challenge handlers also call this, outside the heartbeat. */
     if (com_dedicated && com_dedicated->current.integer == 1)
@@ -245,7 +245,7 @@ void SV_MasterGameCompleteStatus(void)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("Sending gameCompleteStatus to cod2master.activision.com\n");
 #else
     Com_Printf("Sending gameCompleteStatus to master server\n");
@@ -272,7 +272,7 @@ void SV_MasterHeartbeat(const char *hbname)
 
     svs = (byte *)imp_svs;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     dedicated = com_dedicated;
 #else
     dedicated = sv_dedicated_dvar;
@@ -283,7 +283,7 @@ void SV_MasterHeartbeat(const char *hbname)
 
     time = *(int *)(svs + SVS_TIME_OFF);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (time >= *(int *)(svs + SVS_NEXTHEARTBEATTIME_OFF)) {
 #else
     if (time < *(int *)(svs + SVS_NEXTHEARTBEATTIME_OFF)) {
@@ -296,7 +296,7 @@ void SV_MasterHeartbeat(const char *hbname)
 
             time = *(int *)(svs + SVS_TIME_OFF);
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("Sending heartbeat to cod2master.activision.com\n");
 #else
             Com_Printf("Sending heartbeat to master server\n");

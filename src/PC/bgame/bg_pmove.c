@@ -1006,7 +1006,7 @@ static void PM_ACCELERATE_ABI PM_Accelerate(playerState_t *ps, pml_t *pml, const
 #if COD2_RECONCILED
     /* Original MAXSS selects wishspeed on equal operands, including signed zero. */
     float speed = stopspeed->current.value > wishspeed ? stopspeed->current.value : wishspeed;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Windows 1.3 PM_Accelerate multiplies speed by frame time before acceleration. */
     accelspeed = fminf(addspeed, (speed * pml->frametime) * accel);
 #else
@@ -2044,7 +2044,7 @@ restart_lerp: {
 
     ps->viewHeightLerpTime =
         pm->cmd.serverTime -
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         /* Windows 1.3 0x517821: multiply duration before percent conversion. */
         (int)(((float)newDuration * (float)iLerpFrac) * 0.01f);
 #else

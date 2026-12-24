@@ -19,7 +19,7 @@ extern const dvar_t *sv_fps;
 extern int rand(void);
 #endif
 extern double tan(double x);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern double sin(double x);
 extern double cos(double x);
 #endif
@@ -184,7 +184,7 @@ void Weapon_Melee(gentity_s (*ent)[16], weaponParms *wp, float range, float widt
     if (traceEntNum == 0x3fe || !traceEnt->takedamage)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     G_Damage(traceEnt, (gentity_t *)ent, (gentity_t *)ent, wp->forward, endpos,
 #if defined(COD2_X64)
              damage + (Com_CrtRand() % 5), 0, 7, (hitLocation_t)tr.partGroup, 0);
@@ -234,7 +234,7 @@ void Weapon_RocketLauncher_Fire(gentity_t *ent, float spread, weaponParms *wp)
     float upOffset;
     gclient_t *client;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     /* Original 527cc0/527350 use float radians, then x87 transcendental results. */
     fAimOffset = (float)(tan((double)(spread * 0.01745329238474369f)) * 16.0);
     angle = (randomf() * 360.0f) * 0.01745329238474369f;
@@ -367,7 +367,7 @@ Bool Melee_Trace(gentity_t *ent, weaponParms *wp, int damage, float range,
         if (i == 0)
             G_CheckHitTriggerDamage(ent, wp->muzzleTrace, endPos, damage, 7);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(trace->surfaceFlags & 0x10) && trace->fraction != 1.0f)
             return 1;
 #else
@@ -598,7 +598,7 @@ void Bullet_Endpos(float spread, vec_t *end, const weaponParms *wp, float maxRan
     float rightOffset;
     float upOffset;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     /* Original 5273f0 multiplies by the float degree constant before fptan. */
     aimOffset = (float)(tan((double)(spread * 0.01745329238474369f)) * (double)maxRange);
 #else
@@ -607,7 +607,7 @@ void Bullet_Endpos(float spread, vec_t *end, const weaponParms *wp, float maxRan
 
     randAngle = randomf();
     randRadius = randomf();
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     angle = (randAngle * 360.0f) * 0.01745329238474369f;
     /* A double evaluation followed by one float store matches 527350 fsincos. */
     rightOffset = (float)cos((double)angle) * randRadius * aimOffset;
@@ -924,7 +924,7 @@ qboolean G_GivePlayerWeapon(playerState_t *pPS, int iWeaponIndex)
             pPS->offHandIndex = offhandIndex;
             G_SetEquippedOffHand(pPS->clientNum, offhandIndex);
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         return 1;
 #endif
     } else if ((unsigned int)(weapDef->weapSlot - WEAPSLOT_PRIMARY) <=

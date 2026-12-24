@@ -5,7 +5,7 @@
 #include <time.h>
 
 extern int toupper(int c);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int I_strcmp(const char *s0, const char *s1);
 extern int I_stricmp(const char *s0, const char *s1);
 #endif
@@ -88,14 +88,14 @@ Bool Com_Filter(const char *filter, const char *name, int casesensitive)
 
             for (i = 0; i <= maxpos; i++) {
                 if (casesensitive) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!I_strcmp(name, buf))
 #else
                     if (!strncmp(name, buf, buflen))
 #endif
                         break;
                 } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!I_stricmp(name, buf))
 #else
                     if (!strncasecmp(name, buf, buflen))
@@ -124,7 +124,7 @@ Bool Com_Filter(const char *filter, const char *name, int casesensitive)
             while (*filter) {
                 if (found) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (*filter == ']' && filter[1] != ']')
                         break;
 #else
@@ -141,7 +141,7 @@ Bool Com_Filter(const char *filter, const char *name, int casesensitive)
                 }
                 if (*filter == ']') {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (filter[1] != ']') {
 #else
                     if (filter[1] == ']') {
@@ -156,7 +156,7 @@ Bool Com_Filter(const char *filter, const char *name, int casesensitive)
                 if (filter[1] == '-') {
                 check_range:;
                     char range_end = filter[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (range_end == '\0' || (range_end == ']' && filter[3] != ']')) {
 #else
                     if (range_end == '\0' || range_end == ']') {

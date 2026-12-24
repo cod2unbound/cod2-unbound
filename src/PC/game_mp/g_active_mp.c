@@ -504,7 +504,7 @@ void G_TouchTriggers(gentity_t *ent)
         if (hit->s.eType == 3 && !BG_PlayerTouchesItem(&client->ps, &hit->s, level.time))
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (hit->s.eType != 3 && !SV_EntityContact(mins, maxs, hit))
 #else
         if (!SV_EntityContact(mins, maxs, hit))
@@ -702,7 +702,7 @@ void P_DamageFeedback(gentity_t *player)
 
         client->v_dmg_roll = (damageFrom[0] * viewaxis[1][0] + damageFrom[1] * viewaxis[1][1] + damageFrom[2] * viewaxis[1][2]) * negativeKick;
         client->v_dmg_pitch = (damageFrom[0] * viewaxis[0][0] + damageFrom[1] * viewaxis[0][1] + damageFrom[2] * viewaxis[0][2]) * kick;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac rounds the division before scaling to the network angle. */
         client->ps.damagePitch = (int)((angles[0] / 360.0f) * 256.0f);
         client->ps.damageYaw = (int)((angles[1] / 360.0f) * 256.0f);
@@ -730,7 +730,7 @@ qboolean StuckInClient(gentity_t *self)
     if (self->r.contents != 0x2000000 && self->r.contents != 0x4000000)
         return qfalse;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (i = 0; i < level.maxclients; ++i) {
 #else
     for (i = 0; i < level.num_entities; ++i) {
@@ -744,7 +744,7 @@ qboolean StuckInClient(gentity_t *self)
         float ejectSpeed;
         const dvar_t *ejectDvar;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!ent->r.inuse)
 #else
         if (!ent->takedamage)
@@ -802,7 +802,7 @@ qboolean StuckInClient(gentity_t *self)
         client->ps.velocity[0] = otherSpeed * vDelta[0];
         client->ps.velocity[1] = otherSpeed * vDelta[1];
         client->ps.pm_time = 300;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         client->ps.pm_flags |= 0x200;
 #else
         client->ps.eFlags |= 0x200;
@@ -811,7 +811,7 @@ qboolean StuckInClient(gentity_t *self)
         selfClient->ps.velocity[0] = -selfSpeed * vDelta[0];
         selfClient->ps.velocity[1] = -selfSpeed * vDelta[1];
         selfClient->ps.pm_time = 300;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         selfClient->ps.pm_flags |= 0x200;
 #else
         selfClient->ps.eFlags |= 0x200;

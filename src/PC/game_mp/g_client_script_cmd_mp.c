@@ -388,7 +388,7 @@ void PlayerCmd_SetViewmodel(scr_entref_t entref)
 
     modelName = Scr_GetString(0);
     if (!modelName || !modelName[0])
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_ParamError(0, "usage: setviewmodel(<model name>)");
 #else
         Scr_ParamError(0, "model name string is empty");
@@ -471,7 +471,7 @@ void PlayerCmd_OpenMenu(scr_entref_t entref)
     static int traceCount;
 
     pSelf = PlayerCmd_GetPlayerEntity(entref);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     menuName = pSelf->client->sess.connected == CON_CONNECTED ? Scr_GetString(0) : "";
 #else
     menuName = Scr_GetString(0);
@@ -504,7 +504,7 @@ void PlayerCmd_OpenMenuNoMouse(scr_entref_t entref)
     static int traceCount;
 
     pSelf = PlayerCmd_GetPlayerEntity(entref);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     menuName = pSelf->client->sess.connected == CON_CONNECTED ? Scr_GetString(0) : "";
 #else
     menuName = Scr_GetString(0);
@@ -861,7 +861,7 @@ void PlayerCmd_DeactivateReverb(scr_entref_t entref)
         fadetime = Scr_GetFloat(1);
 
     priority = PlayerCmd_GetEnvEffectPriority(0);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* 1.3 on every platform builds this command with the activate format
      * (Mac 0x1c1b42) and hands it a double where the text goes. The text comes
      * out as "(null)" and three stray numbers follow, so the client counts
@@ -914,7 +914,7 @@ void PlayerCmd_DeactivateChannelVolumes(scr_entref_t entref)
         fadetime = Scr_GetFloat(1);
 
     priority = PlayerCmd_GetChannelVolPriority(0);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* 1.3 on every platform builds this command with the activate format
      * (Mac 0x1c1dfc) and hands it a double where the text goes. The text comes
      * out as "(null)" and three stray numbers follow, so the client counts
@@ -1328,7 +1328,7 @@ void PlayerCmd_finishPlayerDamage(scr_entref_t entref)
             tent = G_TempEntity(impactPoint, secondEvent);
             tent->s.surfType = 7;
             tent->s.otherEntityNum = attacker->s.number;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             tent->s.clientNum = clientNum;
 #else
             tent->s.attackerEntityNum = clientNum;

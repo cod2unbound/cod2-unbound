@@ -2,7 +2,7 @@
 #include "PC/qcommon/port_debug.h"
 #endif
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -17,7 +17,7 @@ extern const dvar_t *sv_maxRate;
 extern const dvar_t *sv_maxclients;
 extern const dvar_t *sv_showAverageBPS;
 extern const dvar_t *showpackets;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 extern const dvar_t *sv_debugRate;
 #endif
 extern const dvar_t *sv_fps;
@@ -316,7 +316,7 @@ static __attribute_regparm__(1)
                 byte *newCachedClient;
 
                 if (msg.readcount > msg.cursize)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(1, "\x15SV_GetCachedSnapshot: end of message");
 #else
                     Com_Error(1, "SV_GetCachedSnapshot: msg overflow");
@@ -351,7 +351,7 @@ static __attribute_regparm__(1)
                     svs = (serverStatic_t *)imp_svs;
                     svs->nextCachedSnapshotClients += 1;
                     if (svs->nextCachedSnapshotClients > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(0, "\x15svs.nextCachedSnapshotClients wrapped");
 #else
                         Com_Error(0, "SV_GetCachedSnapshot: too many clients");
@@ -379,7 +379,7 @@ static __attribute_regparm__(1)
                     svs = (serverStatic_t *)imp_svs;
                     svs->nextCachedSnapshotClients += 1;
                     if (svs->nextCachedSnapshotClients > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(0, "\x15svs.nextCachedSnapshotClients wrapped");
 #else
                         Com_Error(0, "SV_GetCachedSnapshot: too many clients");
@@ -411,7 +411,7 @@ static __attribute_regparm__(1)
             byte *newCachedClient;
 
             if (msg.readcount > msg.cursize)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(1, "\x15SV_GetCachedSnapshot: end of message");
 #else
                 Com_Error(1, "SV_GetCachedSnapshot: msg overflow");
@@ -427,7 +427,7 @@ static __attribute_regparm__(1)
 
             svs->nextCachedSnapshotClients += 1;
             if (svs->nextCachedSnapshotClients > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(0, "\x15svs.nextCachedSnapshotClients wrapped");
 #else
                 Com_Error(0, "SV_GetCachedSnapshot: too many clients");
@@ -447,7 +447,7 @@ static __attribute_regparm__(1)
             break;
 
         if (msg.readcount > msg.cursize)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15SV_GetCachedSnapshot: end of message");
 #else
             Com_Error(1, "SV_GetCachedSnapshot: msg overflow");
@@ -462,7 +462,7 @@ static __attribute_regparm__(1)
 
         svs->nextCachedSnapshotEntities += 1;
         if (svs->nextCachedSnapshotEntities > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(0, "\x15svs.nextCachedSnapshotEntities wrapped");
 #else
             Com_Error(0, "SV_GetCachedSnapshot: too many entities");
@@ -474,7 +474,7 @@ static __attribute_regparm__(1)
     svs = (serverStatic_t *)imp_svs;
     svs->nextCachedSnapshotFrames += 1;
     if (svs->nextCachedSnapshotFrames > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\x15svs.nextCachedSnapshotFrames wrapped");
 #else
         Com_Error(0, "SV_GetCachedSnapshot: too many frames");
@@ -1161,7 +1161,7 @@ void SV_SendMessageToClient(msg_t *msg, client_t *client)
 
     rateMsec = (messageSize * 5 * 5 * 5 * 8 + 0xbb80) / rate;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Mac 1.3 (0x19591b) prints this for sv_debugRate, not showpackets. */
     if (sv_debugRate->current.enabled != 0)
 #else
@@ -1508,7 +1508,7 @@ static int SV_BitVectorTestLocal(const byte *bits, int bit)
     return (bits[bit >> 3] >> (bit & 7)) & 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int SV_EntityIsVisibleToClientLocal(byte *entBytes, const vec3_t org, const byte *pvs, float fogOpaqueDistSqrd, int clientNum, int entnum)
 {
     entityShared_t *shared = (entityShared_t *)(entBytes + sizeof(entityState_t));
@@ -1863,7 +1863,7 @@ static void SV_BuildVisibleCurrentEntitiesLocal(clientSnapshot_t *frame, const v
         }
         for (entnum = 0; entnum < sv.num_entities; ++entnum) {
             byte *ent = SV_GentityNum(entnum);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (SV_EntityIsVisibleToClientLocal(ent, org, pvs, fogOpaqueDistSqrd, clientNum, entnum)) {
 #else
             if (SV_EntityIsVisibleToClientLocal(ent, org, pvs, fogOpaqueDistSqrd, clientNum)) {
@@ -1891,7 +1891,7 @@ static void SV_BuildClientSnapshotLocal(client_t *client)
 
     frame->num_entities = 0;
     frame->num_clients = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!client->gentity || client->state == 1) {
         return;
     }
@@ -1915,7 +1915,7 @@ static void SV_BuildClientSnapshotLocal(client_t *client)
 
     memcpy(&frame->ps, SV_GameClientNum(clientNum), sizeof(playerState_t));
     clientNum = frame->ps.clientNum;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)clientNum >= 1024) {
 #else
     if (clientNum >= 1024) {
@@ -2039,7 +2039,7 @@ static void SV_WriteSnapshotToClientLocal(client_t *client, msg_t *msg)
 #endif
         lastframe = client->netchan.outgoingSequence - client->deltaMessage;
         if (lastframe > 28) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_DPrintf("%s: (writing snapshot) Snapshot delta request from out of date packet.\n", client->name);
 #else
             Com_DPrintf("%s: Delta request from out of date packet.\n", client->name);
@@ -2105,7 +2105,7 @@ static void SV_WriteOverflowRecoveryCommandsLocal(client_t *client, msg_t *msg)
     int i;
 
     Com_Printf("-- Unacknowledged Server Commands for client %i:%s --\n", SV_ClientIndexLocal(client), client->name);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (i = client->reliableAcknowledge + 1; i <= client->reliableSequence; ++i) {
 #else
     for (i = client->reliableAcknowledge + 1; i <= client->reliableSent; ++i) {
@@ -2113,14 +2113,14 @@ static void SV_WriteOverflowRecoveryCommandsLocal(client_t *client, msg_t *msg)
         int idx = i & CLIENT_CMDENTRY_MASK;
         Com_Printf("cmd %5d: %8d: %s\n", i, client->reliableCommandInfo[idx].time, client->reliableCommandInfo[idx].cmd);
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("----------");
 #else
     Com_Printf("---------------------------------------------\n");
 #endif
 
     reliableAck = client->reliableAcknowledge + 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     reliableSent = client->reliableSequence;
 #else
     reliableSent = client->reliableSent;
@@ -2128,7 +2128,7 @@ static void SV_WriteOverflowRecoveryCommandsLocal(client_t *client, msg_t *msg)
     for (i = reliableAck; i <= reliableSent; ++i) {
         int idx = i & CLIENT_CMDENTRY_MASK;
         const char *cmd = client->reliableCommandInfo[idx].cmd;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (msg->cursize + (int)strlen(cmd) + 6 > 0x1ffff) {
 #else
         if (msg->cursize + (int)strlen(cmd) + 5 > 0x1ffff) {
@@ -2256,7 +2256,7 @@ void SV_SendClientMessages(void)
 
             rateMsec = (msgBytes + 0xbb80) / rate;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             if (sv_debugRate->current.enabled != 0) /* Mac 1.3 (0x197471) */
 #else
             if (showpackets->current.enabled != 0)
@@ -2315,7 +2315,7 @@ void SV_SendClientMessages(void)
             int numSamples = sv.ucompNum + 1;
             sv.ucompNum = numSamples;
             float avgPctSaved = totalPctSaved / (float)numSamples;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_DPrintf("bpspc(%2.0f) bps(%2.0f) pk(%i) ubps(%2.0f) upk(%i) cr(%2.2f) acr(%2.2f)\n",
 #else
             Com_DPrintf("bpspc(%2.0f) bps(%2.0f) pk(%i) ubps(%2.0f) upk(%i) cr(%2.2f)",

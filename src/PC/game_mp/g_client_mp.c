@@ -146,7 +146,7 @@ void ClientDisconnect(int clientNum)
 
     if (Scr_IsSystemActive(1)) {
         Scr_AddString("disconnect");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_AddString("-1");
 #else
         Scr_AddString("^1teleport");
@@ -260,7 +260,7 @@ int G_GetNonPVSFriendlyInfo(gentity_t *pSelf, vec_t *vPosition, int iLastUpdateE
                 scaleY = ratioX;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (scaleX < scaleY) {
                 dy = (int)((float)dy * scaleX);
             } else if (scaleY < scaleX) {
@@ -626,7 +626,7 @@ void G_GetPlayerViewOrigin(const gentity_t *ent, vec_t *origin)
         gentity_s *turretEnt = G_EntityForNum(turretEntNum);
 
         if (!G_DObjGetWorldTagPos((gentity_t *)turretEnt, scr_data->tag_player, origin)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15G_GetPlayerViewOrigin: Couldn't find [tag_player] on turret\n");
 #else
             Com_Error(1, "G_GetPlayerViewOrigin: couldn't find tag");
@@ -766,7 +766,7 @@ void ClientUserinfoChanged(int clientNum)
     client->sess.localClient = SV_IsLocalClient(clientNum);
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int predictItems = atoi(Info_ValueForKey(userinfo, "cg_predictItems"));
         client->sess.predictItemPickup = (predictItems != 0) ? 1 : 0;
 #else
@@ -796,7 +796,7 @@ void ClientUserinfoChanged(int clientNum)
                     if (*src == '^') {
                         if (src[1] == 0)
                             break;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
                         /* CoD2x keeps every code, so "^0" (black) stays in the name. */
                         {
 #else
@@ -861,7 +861,7 @@ void ClientUserinfoChanged(int clientNum)
                 if (*src == '^') {
                     if (src[1] == 0)
                         break;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
                     /* CoD2x keeps every code, so "^0" (black) stays in the name. */
                     {
 #else
@@ -906,7 +906,7 @@ void ClientUserinfoChanged(int clientNum)
             clientInfo_t *ci = &level_bgs.clientinfo[clientNum];
 
             ci->clientNum = clientNum;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             I_strncpyz(ci->name, client->sess.cs.name, sizeof(ci->name));
 #else
             I_strncpyz(ci->name, longName, sizeof(ci->name));
@@ -962,7 +962,7 @@ char *ClientConnect(int clientNum, int scriptPersId)
         const char *serverPassword = g_password ? g_password->current.string : "";
 
         if (*serverPassword != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (I_stricmp(serverPassword, "none")) {
 #else
             if (I_stricmp(serverPassword, "")) {

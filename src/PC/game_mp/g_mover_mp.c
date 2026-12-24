@@ -131,7 +131,7 @@ static void trigger_use_shared(gentity_t *ent)
 
     if (G_SpawnString("cursorhint", "", &cursorhint)) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (I_stricmp(cursorhint, "HINT_INHERIT") == 0) {
 #else
         if (I_stricmp(cursorhint, "HINT_NOICON") == 0) {
@@ -173,7 +173,7 @@ static void trigger_use_shared(gentity_t *ent)
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "Too many different hintstring key values on trigger_use entities. Max allowed is %i", 32);
 #else
         Com_Error(1, "Too many different hintstring key values on trigger_use ent", 32);

@@ -1,6 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 #define DVAR_COMMAND_EXTERNAL_FLAG 0x4000
 #define DVAR_COMBINED_STRING_SIZE 4096
 #endif
@@ -29,7 +29,7 @@ extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 extern unsigned char Com_Filter(const char *filter, const char *name, int casesensitive);
 extern void FS_Printf(int f, const char *fmt, ...);
 extern void Info_SetValueForKey(char *s, const char *key, const char *value);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 extern void Info_SetValueForKey_BigSized(char *s, size_t capacity, const char *key, const char *value);
 #else
 extern void Info_SetValueForKey_Big(char *s, const char *key, const char *value);
@@ -51,7 +51,7 @@ extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int 
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, unsigned short flags);
 
 static char info1[1024];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* CoD2x permits 8192 characters, plus the string terminator. */
 static char info2[8193];
 #else
@@ -119,7 +119,7 @@ static void Dvar_GetCombinedString_impl(char *combined, int first)
     for (i = first; i < argc; i++) {
         arg = Cmd_Argv(i);
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         /* Mac counts from the second byte before applying the whole-argument cutoff. */
         arglen = (int)strlen(arg + 1) + 1;
 #else
@@ -128,13 +128,13 @@ static void Dvar_GetCombinedString_impl(char *combined, int first)
         l += arglen - 1;
         if (l > 0xffd)
             return;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         I_strncat(combined, DVAR_COMBINED_STRING_SIZE, arg);
 #else
         I_strncat(combined, 1023, arg);
 #endif
         if (i != last) {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             I_strncat(combined, DVAR_COMBINED_STRING_SIZE, " ");
 #else
             I_strncat(combined, 1023, " ");
@@ -206,7 +206,7 @@ static Bool Dvar_ToggleInternal(void)
             return 1;
 
         case 1:
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             if (!(dvar->domain.value.min <= 0.0f) || !(dvar->domain.value.max >= 1.0f)) {
 #else
             if (dvar->domain.value.min >= 0.0f && dvar->domain.value.max < 1.0f) {
@@ -230,7 +230,7 @@ static Bool Dvar_ToggleInternal(void)
             return 1;
 
         case 5:
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             if (dvar->domain.integer.min > 0 || dvar->domain.integer.max <= 0) {
                 int value = dvar->current.integer == dvar->domain.integer.min
                     ? dvar->domain.integer.max : dvar->domain.integer.min;
@@ -320,7 +320,7 @@ static Bool Dvar_ToggleInternal(void)
         if (stricmp(string, argString) == 0) {
 
             const char *nextArg = Cmd_Argv(nextIdx);
-#if !defined(COD2_X64) || !COD2_X64
+#if !COD2_RECONCILED
             if (dvar->type == 6) {
                 enumStr = Dvar_IndexStringToEnumString(dvar, nextArg);
                 if (enumStr[0] != '\0')
@@ -381,7 +381,7 @@ static void Dvar_RegisterBool_f(void)
     value = (atoi(Cmd_Argv(2)) != 0) ? 1 : 0;
 
     existing = (dvar_t *)Dvar_FindVar(dvarName);
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (existing) {
         if (existing->type == 0)
             return;
@@ -420,7 +420,7 @@ static void Dvar_RegisterBool_f(void)
     Dvar_RegisterBool(dvarName, value, 0x4000);
     return;
 
-#if !defined(COD2_X64) || !COD2_X64
+#if !COD2_RECONCILED
 print_not_bool:
     Com_Printf("dvar '%s' is not a boolean dvar\n", existing->name);
 #endif
@@ -450,7 +450,7 @@ static void Dvar_RegisterInt_f(void)
     existing = (dvar_t *)Dvar_FindVar(dvarName);
     if (existing) {
         if (existing->type == 7) {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             if (!(existing->flags & DVAR_COMMAND_EXTERNAL_FLAG))
 #else
             if (!(existing->flags & 0x40))
@@ -463,7 +463,7 @@ static void Dvar_RegisterInt_f(void)
             if (t > 1) {
                 goto print_not_int;
             }
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             return;
 #endif
 
@@ -503,7 +503,7 @@ static void Dvar_RegisterFloat_f(void)
     existing = (dvar_t *)Dvar_FindVar(dvarName);
     if (existing) {
         if (existing->type == 7) {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             if (!(existing->flags & DVAR_COMMAND_EXTERNAL_FLAG))
 #else
             if (!(existing->flags & 0x40))
@@ -511,7 +511,7 @@ static void Dvar_RegisterFloat_f(void)
                 goto print_not_float;
         } else if (existing->type - 1 != 0) {
             goto print_not_float;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         } else {
             return;
 #endif
@@ -737,13 +737,13 @@ void Com_DvarDump(print_msg_type_t type)
         }
 
         if (Dvar_HasLatchedValue(var)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const char *latched = Dvar_DisplayableLatchedValue(var);
             const char *current = Dvar_DisplayableValue(var);
 #endif
             Com_sprintf(message, 0x2000, "      %s \"%s\" -- latched \"%s\"\n",
                         var->name,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         current,
                         latched);
 #else
@@ -763,7 +763,7 @@ void Com_DvarDump(print_msg_type_t type)
 
 print_summary:
     Com_sprintf(message, 0x2000, "\n%i total dvars\n%i dvar indexes\n",
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 i, dvarCount);
 #else
                 dvarCount, i);
@@ -824,7 +824,7 @@ char *Dvar_InfoString_Big(int bit)
     var = (dvar_t *)(sortedDvars);
     while (var) {
         if (var->flags & bit) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             Info_SetValueForKey_BigSized(info2, sizeof(info2), var->name, Dvar_DisplayableValue(var));
 #else
             Info_SetValueForKey_Big(info2, var->name, Dvar_DisplayableValue(var));

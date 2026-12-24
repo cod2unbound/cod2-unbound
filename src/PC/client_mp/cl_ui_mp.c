@@ -224,7 +224,7 @@ int LAN_GetServerPing(int source, int n)
     return server->ping;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int LAN_GetServerPunkBuster(int source, int n)
 {
     serverInfo_t *server;
@@ -560,7 +560,7 @@ int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2)
     serverInfo_t *server2 = (serverInfo_t *)0;
     int diff;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned)source > 2)
         return 0;
 #endif

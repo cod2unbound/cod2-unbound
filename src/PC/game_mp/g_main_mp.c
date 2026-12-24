@@ -1119,7 +1119,7 @@ static void G_RegisterDvars_impl(void)
 
     g_cheats = Dvar_RegisterBool_mac("sv_cheats", 0, 0x1000);
     Dvar_RegisterString_mac("gamename", "Call of Duty 2", 0x1044);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Dvar_RegisterString_mac("gamedate", "Aug 30 2006", 0x1040);
 #else
     Dvar_RegisterString_mac("gamedate", "Apr 13 2006", 0x1040);
@@ -1321,7 +1321,7 @@ void G_ShutdownGame(qboolean freeScripts)
     int i;
     char *ptr;
 
-#if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
+#if !(COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX)
     Com_Printf("==== ShutdownGame ====\n");
 #endif
 
@@ -1354,7 +1354,7 @@ void G_ShutdownGame(qboolean freeScripts)
             SV_FreeClientScriptPers();
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Com_Printf("Shutting down script system (complete: %d)\n", level.savepersist == 0);
 #endif
     Scr_ShutdownSystem(1, level.savepersist == 0);
@@ -1694,7 +1694,7 @@ int G_RunFrame(int levelTime)
                 objective_t *srcObj = &level.objectives[j];
                 objective_t *dstObj = &cli->ps.objective[j];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (srcObj->state != 0 &&
                     (srcObj->teamNum == 0 || srcObj->teamNum == lastObjId)) {
                     *dstObj = *srcObj;
@@ -1739,7 +1739,7 @@ int G_RunFrame(int levelTime)
 
     CheckTeamStatus();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (g_oldVoting->current.enabled) {
 #else
     if (g_oldVoting->current.integer) {
@@ -1759,7 +1759,7 @@ int G_RunFrame(int levelTime)
             DeathmatchScoreboardMessage(&g_entities[i]);
             foundAny = 1;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         level.bUpdateScoresForIntermission = 0;
 #else
         if (!foundAny || numClients <= 0) {
@@ -1768,7 +1768,7 @@ int G_RunFrame(int levelTime)
 #endif
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (g_listEntity->current.enabled) {
 #else
     if (g_listEntity->current.integer) {
@@ -1789,7 +1789,7 @@ int G_RunFrame(int levelTime)
     }
 
     if (g_dumpAnims->current.integer >= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("server:\n");
 #else
         Com_Printf("---------- Animtree dump ----------\n");

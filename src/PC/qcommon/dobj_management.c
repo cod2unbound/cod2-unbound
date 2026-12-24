@@ -90,7 +90,7 @@ void Com_ServerDObjCreate(DObjModel_s *dobjModels, int numModels, struct XAnimTr
     DObjCreate(dobjModels, nm, tree, (char *)&objBuf[idx], (unsigned short)(handle + 1));
 
     if (objFreeCount == 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15No free DObjs");
 #else
         Com_Error(ERR_DROP, "exceeded maximum number of DObjs");
@@ -152,7 +152,7 @@ void Com_ClientDObjCreate(DObjModel_s *dobjModels, int numModels, struct XAnimTr
     DObjCreate(dobjModels, nm, tree, (char *)&objBuf[idx], 0);
 
     if (objFreeCount == 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15No free DObjs");
 #else
         Com_Error(ERR_DROP, "exceeded maximum number of DObjs");

@@ -88,7 +88,7 @@ qboolean G_ParseSpawnVars(SpawnVar *spawnVar)
         return 0;
 
     if (com_token[0] != '{') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "G_ParseSpawnVars: found %s when expecting {", com_token);
 #else
         Com_Error(1, "G_ParseSpawnVars: found %s when expecting {", com_token);
@@ -98,7 +98,7 @@ qboolean G_ParseSpawnVars(SpawnVar *spawnVar)
     for (;;) {
 
         if (!SV_GetEntityToken(keyname, 0x400)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15" "G_ParseSpawnVars: EOF without closing brace");
 #else
             Com_Error(1, "G_GetEntityToken: unexpected end of entity string");
@@ -109,7 +109,7 @@ qboolean G_ParseSpawnVars(SpawnVar *spawnVar)
             break;
 
         if (!SV_GetEntityToken(com_token, 0x400)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15" "G_ParseSpawnVars: EOF without closing brace");
 #else
             Com_Error(1, "G_GetEntityToken: unexpected end of entity string");
@@ -117,7 +117,7 @@ qboolean G_ParseSpawnVars(SpawnVar *spawnVar)
         }
 
         if (com_token[0] == '}') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15" "G_ParseSpawnVars: closing brace without data");
 #else
             Com_Error(1, "G_ParseSpawnVars: closing brace without data");
@@ -125,7 +125,7 @@ qboolean G_ParseSpawnVars(SpawnVar *spawnVar)
         }
 
         if (spawnVar->numSpawnVars == 64) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15" "G_ParseSpawnVars: MAX_SPAWN_VARS");
 #else
             Com_Error(1, "G_ParseSpawnVars: MAX_SPAWN_VARS");
@@ -136,7 +136,7 @@ qboolean G_ParseSpawnVars(SpawnVar *spawnVar)
 
         l = strlen(keyname);
         if (spawnVar->numSpawnVarChars + l + 1 > 2048) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15" "G_AddSpawnVarToken: MAX_SPAWN_VARS");
 #else
             Com_Error(1, "G_AddSpawnVarToken: spawn vars too long");
@@ -149,7 +149,7 @@ qboolean G_ParseSpawnVars(SpawnVar *spawnVar)
 
         l = strlen(com_token);
         if (spawnVar->numSpawnVarChars + l + 1 > 2048) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15" "G_AddSpawnVarToken: MAX_SPAWN_VARS");
 #else
             Com_Error(1, "G_AddSpawnVarToken: spawn vars too long");

@@ -459,7 +459,7 @@ static int __attribute_regparm__(3)
         } else {
             float absDelta = (delta < 0.0f) ? -delta : delta;
             float base = (delta >= 0.0f) ? -dist1 : dist1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float inverse = 1.0f / absDelta;
             float exitFrac = (base + offset) * inverse;
             float enterFrac = (base - offset) * inverse;
@@ -742,7 +742,7 @@ static void __attribute_regparm__(3)
         } else {
             float absDelta = (delta < 0.0f) ? -delta : delta;
             float base = (delta >= 0.0f) ? -dist1 : dist1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float inverse = 1.0f / absDelta;
             float exitFrac = (base + offset) * inverse;
             float enterFrac = (base - offset) * inverse;

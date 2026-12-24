@@ -366,7 +366,7 @@ static const char *BG_WeaponItemString(const char *string)
 
 static void BG_SetupWeaponItem(int weapIndex, WeaponDef *weapDef)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     gitem_t *item = &((gitem_t *)imp_bg_itemlist)[weapIndex];
     item->pickup_sound = weapDef->szPickupSound;
     item->world_model[0] = weapDef->szWorldModel;
@@ -726,7 +726,7 @@ void PM_AdjustAimSpreadScale(pmove_t *pm, pml_t *pml)
                     increase += weapDef->fHipSpreadMoveAdd;
             }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             if (ps->groundEntityNum == 0x3ff && ps->pm_type != 1) {
                 increase += 1.2799999713897705f;
                 increase += 1.2799999713897705f;
@@ -782,7 +782,7 @@ static qboolean BG_CalculateWeaponPosition_GunRecoil_SingleAngle(vec_t *offset, 
         newSpeed -= fGunKickStaticDecay * fTimeStep;
         if (newSpeed < 0.0f)
             newSpeed = 0.0f;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     } else {
 #else
     } else if (newSpeed < 0.0f) {
@@ -1145,7 +1145,7 @@ qboolean BG_TakePlayerWeapon(playerState_t *pPS, int iWeaponIndex)
         if (weapDef->bSlotStackable) {
             int replacement;
 
-#if !defined(COD2_X64) || !COD2_X64
+#if !COD2_RECONCILED
             pPS->weaponslots[slot] = 0;
 #endif
             for (replacement = 1; replacement <= bg_iNumWeapons; replacement++) {
@@ -1155,7 +1155,7 @@ qboolean BG_TakePlayerWeapon(playerState_t *pPS, int iWeaponIndex)
                     break;
                 }
             }
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
             if (replacement > bg_iNumWeapons)
                 pPS->weaponslots[slot] = 0;
 #endif
@@ -1647,7 +1647,7 @@ static void PM_UpdateHoldBreath(pmove_t *pm, pml_t *pml)
         if (totalTime > 0)
             gaspFrac = (float)ps->holdBreathTimer / (float)totalTime;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         target = gaspFrac * (player_breath_gasp_scale->current.value - 1.0f) + 1.0f;
         target = (target - 1.0f) * ps->fWeaponPosFrac + 1.0f;
 #else
@@ -1959,7 +1959,7 @@ static void PM_StartOffhandPrepare(playerState_t *ps)
 
 static qboolean PM_TryStartOffhand(pmove_t *pm)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     int offhandClass;
     int offhandIndex;
@@ -2079,7 +2079,7 @@ static void PM_StartBinocularDrop(playerState_t *ps)
     }
 }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 static void PM_EndBinoculars(pmove_t *pm)
 {
     playerState_t *ps = pm->ps;
@@ -2098,7 +2098,7 @@ static void PM_EndBinoculars(pmove_t *pm)
 #endif
 static qboolean PM_TryToggleBinoculars(pmove_t *pm)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     int state = ps->weaponstate;
     int active = PM_WeaponStateIsBinoculars(state);
@@ -2241,7 +2241,7 @@ static qboolean PM_WeaponCanReloadNow(playerState_t *ps, qboolean reloadRequeste
 
 static void PM_CheckReloadStart(pmove_t *pm, qboolean delayedAction)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     WeaponDef *weapDef = bg_weaponDefs[ps->weapon];
     qboolean requested;
@@ -2319,12 +2319,12 @@ static qboolean PM_StartMelee(playerState_t *ps, WeaponDef *weapDef)
     return 1;
 }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 static void PM_FinishMeleeDelay(playerState_t *ps);
 #endif
 static qboolean PM_CheckMeleeStart(pmove_t *pm, qboolean delayedAction)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     WeaponDef *weapDef = bg_weaponDefs[ps->weapon];
     if (PM_WeaponStateIsBinoculars(ps->weaponstate) || PM_WeaponStateIsOffhand(ps->weaponstate) ||
@@ -2435,7 +2435,7 @@ static void PM_TryTakeEmptyClipOnlyWeapon(playerState_t *ps, WeaponDef *weapDef)
         return;
 
     weapon = ps->weapon;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     BG_TakePlayerWeapon(ps, weapon);
     PM_AddEvent(ps, 0x92);
 #else
@@ -2446,7 +2446,7 @@ static void PM_TryTakeEmptyClipOnlyWeapon(playerState_t *ps, WeaponDef *weapDef)
 
 static qboolean PM_ConsumeFireAmmo(playerState_t *ps, WeaponDef *weapDef)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     int clipIndex = weapDef->iClipIndex;
     int fireAnim;
     int viewWeapon;
@@ -2504,7 +2504,7 @@ static qboolean PM_ConsumeFireAmmo(playerState_t *ps, WeaponDef *weapDef)
 
 static void PM_StartFireTimers(playerState_t *ps, WeaponDef *weapDef)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     ps->weaponDelay = weapDef->iFireDelay;
     ps->weaponTime = weapDef->iFireTime;
     if (weapDef->bADSFire)
@@ -2547,7 +2547,7 @@ static void PM_StartFireTimers(playerState_t *ps, WeaponDef *weapDef)
 
 static qboolean PM_TryStartGrenadeFire(playerState_t *ps, WeaponDef *weapDef, qboolean delayedAction)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (!delayedAction) {
         if (ps->ammoclip[weapDef->iClipIndex]) {
             ps->grenadeTimeLeft = weapDef->iFuseTime;
@@ -2589,7 +2589,7 @@ static qboolean PM_TryStartGrenadeFire(playerState_t *ps, WeaponDef *weapDef, qb
 
 static qboolean PM_TryFireWeapon(pmove_t *pm, qboolean delayedAction)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     WeaponDef *weapDef;
     if (!ps->weapon)
@@ -2682,7 +2682,7 @@ static void PM_FinishFire(playerState_t *ps)
 
 static void PM_RunReloadState(playerState_t *ps, qboolean delayedAction)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     WeaponDef *weapDef = bg_weaponDefs[ps->weapon];
     qboolean starting = ps->weaponstate == WEAPON_RELOAD_START || ps->weaponstate == WEAPON_RELOAD_START_INTERUPT;
     if (delayedAction)
@@ -2755,7 +2755,7 @@ static void PM_RunReloadState(playerState_t *ps, qboolean delayedAction)
 
 static void PM_RunOffhandState(pmove_t *pm)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     WeaponDef *weapDef = bg_weaponDefs[ps->offHandIndex];
     switch (ps->weaponstate) {
@@ -2863,7 +2863,7 @@ static void PM_RunOffhandState(pmove_t *pm)
 
 static void PM_RunBinocularState(playerState_t *ps)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     switch (ps->weaponstate) {
     case WEAPON_BINOCULARS_INIT:
         ps->weaponstate = WEAPON_BINOCULARS_RAISE;
@@ -2922,7 +2922,7 @@ static void PM_RunBinocularState(playerState_t *ps)
 #endif
 }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 static qboolean PM_CheckRechamber(playerState_t *ps, qboolean delayedAction)
 {
     WeaponDef *weapDef = bg_weaponDefs[ps->weapon];
@@ -2953,7 +2953,7 @@ static qboolean PM_CheckRechamber(playerState_t *ps, qboolean delayedAction)
 #endif
 void PM_Weapon(pmove_t *pm, pml_t *pml)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     playerState_t *ps = pm->ps;
     qboolean delayedAction;
     if (ps->pm_flags & 0x1000)
@@ -3199,7 +3199,7 @@ int BG_SetupWeaponDef(WeaponDef *weapDef, void (*regWeap)(int))
     }
 
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     weapDef->iAltWeaponIndex = 0;
 #endif
     if (weapDef->szAltWeaponName && weapDef->szAltWeaponName[0]) {
@@ -3251,7 +3251,7 @@ int BG_GetWeaponIndexForName(const char *name, BG_RegisterWeapon regWeap)
     if (weapDef)
         return BG_SetupWeaponDef(weapDef, (void (*)(int))regWeap);
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Com_DPrintf("Couldn't find weapon \"%s\"\n", name);
 #else
     Com_Printf("Couldn't find weapon \"%s\"\n", name);
@@ -3389,7 +3389,7 @@ static void BG_AddWeaponMovementAngles(weaponState_t *ws, vec_t *angles, const W
     } else {
         float topSpeed = (float)ps->speed - minSpeed;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         frac = (ws->xyspeed - minSpeed) / topSpeed;
 #else
         if (topSpeed == 0.0f)
@@ -3476,7 +3476,7 @@ static void BG_AddWeaponIdleAngles(weaponState_t *ws, vec_t *angles, const Weapo
     else
         idleFactor = 1.0f;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (!weapDef->overlayReticle || f == 0.0f)
 #endif
     BG_TrackWeaponIdleFactor(ws, idleFactor);
@@ -3485,7 +3485,7 @@ static void BG_AddWeaponIdleAngles(weaponState_t *ws, vec_t *angles, const Weapo
     if (weapDef->overlayReticle)
         amount *= 1.0f - f;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Windows 1.3 0x4f606c: preserve multiplication order before truncation. */
     *ws->weapIdleTime += (int)((idleSpeed * ws->frametime) * 1000.0f);
 #elif defined(COD2_X64)
@@ -3503,7 +3503,7 @@ static void BG_AddWeaponBobAngles(weaponState_t *ws, vec_t *angles, const Weapon
 {
     playerState_t *ps = ws->ps;
     float f = ps->fWeaponPosFrac;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     float cycle = (float)((double)BG_GetBobCycle(ps) + 0.7853981633974483 + 6.283185307179586);
 #else
     float cycle = BG_GetBobCycle(ps) + 0.7853981633974483f;
@@ -3511,7 +3511,7 @@ static void BG_AddWeaponBobAngles(weaponState_t *ws, vec_t *angles, const Weapon
     float speed = ws->xyspeed * 0.1599999964237213f;
     float pitch = -BG_GetVerticalBobFactor(ps, cycle, speed, 10.0f);
     float yaw = -BG_GetHorizontalBobFactor(ps, cycle, speed, 10.0f);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float roll = BG_GetHorizontalBobFactor(ps, (float)((double)cycle - 0.4712389167638204), speed * 1.5f, 10.0f);
 #else
     float roll = BG_GetHorizontalBobFactor(ps, cycle - 0.4712389167638204f, speed * 1.5f, 10.0f);
@@ -3554,14 +3554,14 @@ static void BG_AddWeaponDamageKick(weaponState_t *ws, vec_t *angles, const Weapo
     if (!ws->damageTime)
         return;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     attack = 100.0f * factor;
     decay = 400.0f * factor;
 #endif
     if (f != 0.0f && weapDef->overlayReticle)
         factor *= 1.0f - f * 0.75f;
 
-#if !defined(COD2_X64) || !COD2_X64
+#if !COD2_RECONCILED
     attack = 100.0f * factor;
     decay = 400.0f * factor;
 #endif
@@ -3594,7 +3594,7 @@ static void BG_AddWeaponGunKick(weaponState_t *ws, vec_t *angles, const WeaponDe
     float timeLeft;
 
     if (!weapDef->bADSPositionInfo)
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         return;
 #else
         goto add_offset;
@@ -3611,7 +3611,7 @@ static void BG_AddWeaponGunKick(weaponState_t *ws, vec_t *angles, const WeaponDe
         qboolean pitchDone;
         qboolean yawDone;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         if ((double)timeLeft > 0.005) {
             timeLeft = (float)((double)timeLeft - 0.005);
             step = 0.004999999888241291f;
@@ -3631,7 +3631,7 @@ static void BG_AddWeaponGunKick(weaponState_t *ws, vec_t *angles, const WeaponDe
         if (pitchDone && yawDone)
             break;
 
-#if !defined(COD2_X64) || !COD2_X64
+#if !COD2_RECONCILED
         timeLeft -= step;
 #endif
     }
@@ -3752,7 +3752,7 @@ static void BG_AddViewIdle(viewState_t *vs, vec_t *angles, const WeaponDef *weap
         BG_TrackViewIdleFactor(vs, idleFactor);
 
     amount = idleAmount * vs->fLastIdleFactor * f * ps->holdBreathScale;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* The scoped view also applies hold-breath scaling before milliseconds. */
     *vs->weapIdleTime += (int)(((idleSpeed * vs->frametime) * ps->holdBreathScale) * 1000.0f);
 #elif defined(COD2_X64) && COD2_X64
@@ -3778,7 +3778,7 @@ static void BG_AddScopedViewBob(viewState_t *vs, vec_t *angles, const WeaponDef 
     if (!weapDef->overlayReticle)
         return;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     cycle = (float)((double)BG_GetBobCycle(ps) + 0.7853981633974483 + 6.283185307179586);
 #else
     cycle = BG_GetBobCycle(ps) + 0.7853981633974483f;
@@ -3787,7 +3787,7 @@ static void BG_AddScopedViewBob(viewState_t *vs, vec_t *angles, const WeaponDef 
 
     pitch = -BG_GetVerticalBobFactor(ps, cycle, speed, 10.0f);
     yaw = -BG_GetHorizontalBobFactor(ps, cycle, speed, 10.0f);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     roll = BG_GetHorizontalBobFactor(ps, (float)((double)cycle - 0.4712389167638204), speed * 1.5f, 10.0f);
 #else
     roll = BG_GetHorizontalBobFactor(ps, cycle - 0.4712389167638204f, speed * 1.5f, 10.0f);

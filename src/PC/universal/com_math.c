@@ -13,7 +13,7 @@ extern float acosf(float);
 extern float asinf(float);
 extern float atanf(float);
 extern double atan2(double, double);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 extern double sin(double);
 extern double cos(double);
 #endif
@@ -211,7 +211,7 @@ void Vec3RotateTranspose(const vec_t *in, vec3_t *matrix, vec_t *out)
 
 void MatrixMultiply(const float (*in1)[3], const float (*in2)[3], float (*out)[3])
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Windows 1.3 keeps a distinct sum order for each matrix element. */
     out[0][0] = (in1[0][0] * in2[0][0] + in1[0][1] * in2[1][0]) + in1[0][2] * in2[2][0];
     out[0][1] = (in1[0][1] * in2[1][1] + in1[0][2] * in2[2][1]) + in1[0][0] * in2[0][1];
@@ -239,7 +239,7 @@ const float vectoyaw(const vec_t *vec)
 {
     if (vec[1] == 0.0f && vec[0] == 0.0f)
         return 0.0f;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     float yaw = ((float)atan2((double)vec[1], (double)vec[0]) * 180.0f) / 3.1415927410125732f;
 #else
     float yaw = (float)(atan2((double)vec[1], (double)vec[0]) * 180.0 / 3.141592653589793);
@@ -253,7 +253,7 @@ const float vectosignedyaw(const vec_t *vec)
 {
     if (vec[1] == 0.0f && vec[0] == 0.0f)
         return 0.0f;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     return ((float)atan2((double)vec[1], (double)vec[0]) * 180.0f) / 3.1415927410125732f;
 #else
     return (float)(atan2((double)vec[1], (double)vec[0]) * 180.0 / 3.141592653589793);
@@ -306,7 +306,7 @@ void MatrixSet44(float (*out)[4], const vec_t *origin, vec3_t *axis, vec_t scale
     out[3][3] = 1.0f;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void MatrixMultiply43(const float (*in1)[3], const float (*in2)[3], float (*out)[3])
 {
 #if COD2_APPLE_SDK
@@ -420,7 +420,7 @@ static inline __attribute__((always_inline)) void MatrixTransformVector_core(con
 
 void MatrixTransformVector(const float *in1, const float (*in2)[3], float *out)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Windows 1.3 0x428f30 orders the first row as y + z + x. */
     out[0] = (in1[1] * in2[1][0] + in1[2] * in2[2][0]) + in1[0] * in2[0][0];
     out[1] = (in1[0] * in2[0][1] + in1[1] * in2[1][1]) + in1[2] * in2[2][1];
@@ -457,7 +457,7 @@ void MatrixInverse44(const float *mat, float *dst)
     tmp[10] = src[8] * src[13];
     tmp[11] = src[9] * src[12];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     dst[0] = tmp[0] * src[5] + tmp[3] * src[6] + tmp[4] * src[7] - (tmp[1] * src[5] + tmp[2] * src[6] + tmp[5] * src[7]);
     dst[1] = tmp[1] * src[4] + tmp[6] * src[6] + tmp[9] * src[7] - (tmp[0] * src[4] + tmp[7] * src[6] + tmp[8] * src[7]);
     dst[2] = tmp[2] * src[4] + tmp[7] * src[5] + tmp[10] * src[7] - (tmp[3] * src[4] + tmp[6] * src[5] + tmp[11] * src[7]);
@@ -490,7 +490,7 @@ void MatrixInverse44(const float *mat, float *dst)
     tmp[10] = src[0] * src[5];
     tmp[11] = src[1] * src[4];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     dst[8] = tmp[0] * src[13] + tmp[3] * src[14] + tmp[4] * src[15] - (tmp[1] * src[13] + tmp[2] * src[14] + tmp[5] * src[15]);
     dst[9] = tmp[1] * src[12] + tmp[6] * src[14] + tmp[9] * src[15] - (tmp[0] * src[12] + tmp[7] * src[14] + tmp[8] * src[15]);
     dst[10] = tmp[2] * src[12] + tmp[7] * src[13] + tmp[10] * src[15] - (tmp[3] * src[12] + tmp[6] * src[13] + tmp[11] * src[15]);
@@ -534,7 +534,7 @@ void MatrixTransposeTransformVector(const float *in1, const float (*in2)[3], flo
 
 void MatrixTransformVector43(const float *in1, const float (*in2)[3], float *out)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     out[0] = (in1[1] * in2[1][0] + in1[2] * in2[2][0]) + in1[0] * in2[0][0] + in2[3][0];
 #else
     out[0] = in1[0] * in2[0][0] + in1[1] * in2[1][0] + in1[2] * in2[2][0] + in2[3][0];
@@ -545,7 +545,7 @@ void MatrixTransformVector43(const float *in1, const float (*in2)[3], float *out
 
 void QuatMultiply(const float *in1, const float *in2, float *out)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     out[0] = (in1[0] * in2[3] + in1[2] * in2[1]) + in1[3] * in2[0] - in1[1] * in2[2];
     out[1] = (in1[1] * in2[3] - in1[2] * in2[0]) + in1[0] * in2[2] + in1[3] * in2[1];
     out[2] = (in1[1] * in2[0] + in1[2] * in2[3]) - in1[0] * in2[1] + in1[3] * in2[2];
@@ -560,7 +560,7 @@ void QuatMultiply(const float *in1, const float *in2, float *out)
 void QuatToAxis(const vec_t *quat, vec3_t *axis)
 {
     float x = quat[0], y = quat[1], z = quat[2], w = quat[3];
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     float s = 2.0f / (((w * w + z * z) + y * y) + x * x);
 #else
     float s = 2.0f / (w * w + (x * x + y * y + z * z));
@@ -569,7 +569,7 @@ void QuatToAxis(const vec_t *quat, vec3_t *axis)
     float sx = x * s, sy = y * s, sz = z * s;
     float xy = y * sx, xz = z * sx, xw = w * sx;
     float yz = z * sy, yw = w * sy;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     float zw = (w * z) * s;
 #else
     float zw = w * sz;
@@ -639,7 +639,7 @@ void MatrixForViewer(float (*mtx)[4], const vec_t *origin, vec3_t *axis)
     mtx[0][0] = -axis[1][0];
     mtx[1][0] = -axis[1][1];
     mtx[2][0] = -axis[1][2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     mtx[3][0] = -(origin[0] * mtx[0][0] + origin[1] * mtx[1][0] + origin[2] * mtx[2][0]);
 #else
     mtx[3][0] = origin[0] * axis[1][0] + origin[1] * axis[1][1] + origin[2] * axis[1][2];
@@ -658,7 +658,7 @@ void MatrixForViewer(float (*mtx)[4], const vec_t *origin, vec3_t *axis)
     mtx[3][3] = 1.0f;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline float AngleNormalize360Native(float angle)
 {
     // Mac CVTTSS2SI masks its integer-indefinite result to zero.
@@ -681,7 +681,7 @@ const float AngleMod(const float a)
 
 const float LerpAngle(const float from, const float to, const float frac)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float adjustedTo = to;
     float a = adjustedTo - from;
     // Preserve the original endpoint rounding before subtracting the source.
@@ -717,7 +717,7 @@ const float AngleSubtract(const float a1, const float a2)
     return AngleSubtract_core(a1, a2);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define ANGLE_NORMALIZE_360(a) AngleNormalize360Native(a)
 #else
 #define ANGLE_NORMALIZE_360(a) \
@@ -883,7 +883,7 @@ void MatrixTransformVectorQuatTrans(const vec_t *in, const DObjAnimMat *mat, vec
     float zz = qz * mat->quat[2];
     float zw = qz * mat->quat[3];
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     out[0] = ((1.0f - (yy + zz)) * in[0] + (yw + xz) * in[2]) + (xy - zw) * in[1] + mat->trans[0];
     out[1] = ((xy + zw) * in[0] + (yz - xw) * in[2]) + (1.0f - (xx + zz)) * in[1] + mat->trans[1];
     out[2] = ((xz - yw) * in[0] + (1.0f - (xx + yy)) * in[2]) + (xw + yz) * in[1] + mat->trans[2];
@@ -898,7 +898,7 @@ float DiffTrack(float tgt, float cur, float rate, float deltaTime)
 {
     float diff = tgt - cur;
     float step = diff * rate * deltaTime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!(__builtin_fabsf(diff) > 0.001f))
         return tgt;
 #else
@@ -953,7 +953,7 @@ const vec_t Vec3DistanceSq(const vec_t *p1, const vec_t *p2)
     float dx = p2[0] - p1[0];
     float dy = p2[1] - p1[1];
     float dz = p2[2] - p1[2];
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     return (dz * dz + dy * dy) + dx * dx;
 #else
     return dx * dx + dy * dy + dz * dz;
@@ -965,7 +965,7 @@ void MatrixTransposeTransformVector43(const float *in1, const float (*in2)[3], f
     float d0 = in1[0] - in2[3][0];
     float d1 = in1[1] - in2[3][1];
     float d2 = in1[2] - in2[3][2];
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     out[0] = (d2 * in2[0][2] + d1 * in2[0][1]) + d0 * in2[0][0];
     out[1] = (d2 * in2[1][2] + d1 * in2[1][1]) + d0 * in2[1][0];
     out[2] = (d2 * in2[2][2] + d1 * in2[2][1]) + d0 * in2[2][0];
@@ -981,7 +981,7 @@ void ExpandBoundsToWidth(vec_t *mins, vec_t *maxs)
     float dx = maxs[0] - mins[0];
     float dy = maxs[1] - mins[1];
     float dz = maxs[2] - mins[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float width = !(dx - dy < 0.0f) ? dx : dy;
 #else
     float width = (dx >= dy) ? dx : dy;
@@ -1017,14 +1017,14 @@ qboolean BoxDistSqrdExceeds(const vec_t *absmin, const vec_t *absmax, const vec_
     for (i = 0; i < 3; i++) {
         float lo = absmin[i] - org[i];
         float hi = absmax[i] - org[i];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(lo * hi <= 0.0f)) {
 #else
         if (lo * hi > 0.0f) {
 #endif
             float a = lo * lo;
             float b = hi * hi;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             distSq += (b < a) ? b : a;
 #else
             distSq += (a < b) ? a : b;
@@ -1062,7 +1062,7 @@ void GetRotatedBounds(vec3_t *baseBounds, const vec_t *origin, vec3_t *axis, vec
         rotatedBounds[1][i] = origin[i];
         for (j = 0; j < 3; j++) {
             float e = axis[j][i];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             uint32_t axisBits;
             memcpy(&axisBits, &e, sizeof(axisBits));
             if (!(axisBits & 0x80000000u)) {
@@ -1141,7 +1141,7 @@ const float vectopitch(const vec_t *vec)
         return (vec[2] > 0.0f) ? 270.0f : 90.0f;
     }
     float forward = __builtin_sqrtf(vec[0] * vec[0] + vec[1] * vec[1]);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     float pitch = ((float)atan2((double)vec[2], (double)forward) * -180.0f) / 3.1415927410125732f;
 #else
     float pitch = (float)(atan2((double)vec[2], (double)forward) * -180.0 / 3.141592653589793);
@@ -1163,7 +1163,7 @@ void vectoangles(const vec_t *vec, vec_t *angles)
         return;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     yaw = ((float)atan2((double)vec[1], (double)vec[0]) * 180.0f) / 3.1415927410125732f;
 #else
     yaw = (float)(atan2((double)vec[1], (double)vec[0]) * 180.0 / 3.141592653589793);
@@ -1173,7 +1173,7 @@ void vectoangles(const vec_t *vec, vec_t *angles)
 
     {
         float forward = __builtin_sqrtf(vec[0] * vec[0] + vec[1] * vec[1]);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         pitch = ((float)atan2((double)vec[2], (double)forward) * -180.0f) / 3.1415927410125732f;
 #else
         pitch = (float)(atan2((double)vec[2], (double)forward) * -180.0 / 3.141592653589793);
@@ -1257,7 +1257,7 @@ const vec_t Vec3Distance(const vec_t *v1, const vec_t *v2)
     float dx = v2[0] - v1[0];
     float dy = v2[1] - v1[1];
     float dz = v2[2] - v1[2];
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     return __builtin_sqrtf((dz * dz + dx * dx) + dy * dy);
 #else
     return __builtin_sqrtf(dx * dx + dy * dy + dz * dz);
@@ -1341,7 +1341,7 @@ qboolean WindingContainsCoplanarPoint(vec3_t *verts, int vertCount, const vec_t 
             ax = 1;
             ay = 0;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     } else if (ny2 >= nx2 && ny2 >= nz2) {
 #else
     } else if (ny2 >= nx2) {
@@ -1380,7 +1380,7 @@ void MakeNormalVectors(const vec_t *forward, vec_t *right, vec_t *up)
     right[1] = -forward[0];
     right[2] = forward[1];
     right[0] = forward[2];
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     d = -((forward[0] * right[0] + forward[2] * right[2]) + right[1] * forward[1]);
 #else
     d = -(forward[0] * right[0] + right[1] * forward[1] + right[2] * forward[2]);
@@ -1449,7 +1449,7 @@ void YawToAxis(float yaw, vec3_t *axis)
     axis[0][0] = cy;
     axis[0][1] = sy;
     axis[0][2] = 0.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     axis[1][0] = 0.0f - sy;
     axis[1][1] = 0.0f + cy;
 #else
@@ -1546,7 +1546,7 @@ void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up)
     float angle;
     float sr, sp, sy, cr, cp, cy;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     angle = angles[1] * 0.01745329238474369f;
     sy = (float)sin((double)angle);
     cy = (float)cos((double)angle);
@@ -1555,7 +1555,7 @@ void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up)
     sy = sinf(angle);
     cy = cosf(angle);
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     angle = angles[0] * 0.01745329238474369f;
     sp = (float)sin((double)angle);
     cp = (float)cos((double)angle);
@@ -1572,7 +1572,7 @@ void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up)
     }
 
     if (right || up) {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         angle = angles[2] * 0.01745329238474369f;
         sr = (float)sin((double)angle);
         cr = (float)cos((double)angle);
@@ -1608,7 +1608,7 @@ void AnglesToAxis(const vec_t *angles, vec3_t *axis)
 
 void YawVectors(const vec_t yaw, vec_t *forward, vec_t *right)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     float angle = yaw * 0.01745329238474369f;
     float sy = (float)sin((double)angle);
     float cy = (float)cos((double)angle);
@@ -1631,7 +1631,7 @@ void YawVectors(const vec_t yaw, vec_t *forward, vec_t *right)
 
 void VectorAngleMultiply(vec_t *vec, float angle)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     float radians = angle * 0.01745329238474369f;
     float s = (float)sin((double)radians);
     float c = (float)cos((double)radians);
@@ -1691,7 +1691,7 @@ void AxisToAngles(vec3_t *axis, vec_t *angles)
         roll = (float)(atan2((double)up_comp, (double)fwd) * -180.0 / 3.141592653589793);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!(temp2 < 0.0f)) {
 #else
     if (temp2 >= 0.0f) {
