@@ -198,6 +198,7 @@ calls()
 	log("recursion", fact(10), depth(25));
 	thread twice(1); thread [[ f ]](2);
 	parameters(1, "a", (0, 0, 1)); parameters();
+	same(1, 2); same(1); same(); between(1, 2, 3); between(1, 2); between();
 	other::outside(3);
 	log("outside", other::outside(4), [[ other::outside ]](5));
 	log("host calls script", nested(6));
@@ -210,6 +211,8 @@ missing(a, b, c) { if (!isdefined(b)) return undefined; return c; }
 fact(n) { if (n < 2) return 1; return n * fact(n - 1); }
 depth(n) { if (n == 0) return 0; return 1 + depth(n - 1); }
 parameters(a, b, c) { log("parameters", isdefined(a), isdefined(b), isdefined(c)); a = 5; log(a); }
+same(a, a) { log("same name", isdefined(a)); a = 7; log(a); }
+between(a, b, a) { log("name again", isdefined(a), isdefined(b)); a = 8; b = 9; log(a, b); }
 
 events()
 {
