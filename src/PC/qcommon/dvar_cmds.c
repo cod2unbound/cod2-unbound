@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #if COD2_RECONCILED
 #define DVAR_COMMAND_EXTERNAL_FLAG 0x4000
 #define DVAR_COMBINED_STRING_SIZE 4096
@@ -608,7 +609,12 @@ void Dvar_WriteVariables(fileHandle_t f)
             if (dvar->flags & 1) {
                 FS_Printf(f, "seta %s \"%s\"\n",
                           dvar->name,
+#if COD2_RECONCILED && !defined(DEDICATED)
+                          /* A recording being watched does not change the player's file. */
+                          CL_DemoSavedValue(dvar->name, Dvar_DisplayableLatchedValue(dvar)));
+#else
                           Dvar_DisplayableLatchedValue(dvar));
+#endif
             }
         }
         dvar = *(dvar_t **)&dvar->next;

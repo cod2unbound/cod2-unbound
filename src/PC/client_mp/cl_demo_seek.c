@@ -35,7 +35,10 @@ extern int FS_Seek(fileHandle_t f, long int offset, int origin);
 extern int FS_FTell(fileHandle_t f);
 extern const dvar_t *Dvar_FindVar(const char *name);
 extern const char *Dvar_GetVariantString(const char *name);
+extern const char *Dvar_DisplayableLatchedValue(const dvar_t *dvar);
+extern Bool Dvar_HasLatchedValue(const dvar_t *dvar);
 extern void Dvar_SetFromStringByName(const char *name, const char *value);
+extern const dvar_t *Dvar_SetFromStringByNameFromSource(const char *name, const char *value, DvarSetSource source);
 extern void CL_ReadDemoMessage(void);
 extern void CL_ClearConfigStringParts(void);
 extern void CL_ResetSkeletonCache(int val);
@@ -104,6 +107,9 @@ typedef struct {
 typedef struct {
     int part;
     char *name, *value;
+    char *saved;   /* as the player's file had it: the value that waits for a restart, if one does */
+    int waits;
+    char *changed; /* as the file would have it now; NULL: not noted. Anything else is the player's own change */
 } demoDvar_t;
 
 static struct {
@@ -126,6 +132,8 @@ static struct {
     int ambient;
     char music[64];
 } seek;
+
+static void CL_DemoSeekGiveUp(void);
 
 /* ---- What is in the recording ----------------------------------------------------------------------- */
 
@@ -284,18 +292,62 @@ void CL_DemoServerLeft(void)
 
 /* ---- Settings the server changed --------------------------------------------------------------------- */
 
-void CL_DemoRememberDvar(const char *name)
+static void CL_DemoFreeDvar(demoDvar_t *entry)
 {
-    demoDvar_t *entry;
-    int part;
+    free(entry->name);
+    free(entry->value);
+    free(entry->saved);
+    free(entry->changed);
+}
 
-    if (!clientConnections[0].demoplaying || !Dvar_FindVar(name))
-        return;
+/* The recording's value still stands: the player has not chosen another one since. */
+static int CL_DemoDvarStands(const demoDvar_t *entry, const char *now)
+{
+    return !entry->changed || strcmp(entry->changed, now) == 0;
+}
+
+/* What the setting is now becomes what it was before. */
+static int CL_DemoTakeDvar(demoDvar_t *entry, const char *name, const dvar_t *dvar)
+{
+    demoDvar_t taken = { .part = entry->part, .waits = Dvar_HasLatchedValue(dvar) };
+
+    taken.name = strdup(name);
+    taken.value = strdup(Dvar_GetVariantString(name));
+    taken.saved = strdup(Dvar_DisplayableLatchedValue(dvar));
+    if (!taken.name || !taken.value || !taken.saved) {
+        CL_DemoFreeDvar(&taken);
+        return 0;
+    }
+    CL_DemoFreeDvar(entry);
+    *entry = taken;
+    return 1;
+}
+
+static demoDvar_t *CL_DemoFindDvar(const char *name)
+{
     /* Counted here, not by the facts: they need not have been read yet. */
-    part = seek.start ? seek.start->file : 0;
+    const int part = seek.start ? seek.start->file : 0;
+
     for (int i = seek.dvarCount - 1; i >= 0 && seek.dvars[i].part == part; --i)
         if (I_stricmp(seek.dvars[i].name, name) == 0)
-            return;
+            return &seek.dvars[i];
+    return NULL;
+}
+
+/* Before the recording changes a setting. */
+void CL_DemoRememberDvar(const char *name)
+{
+    const dvar_t *dvar;
+    demoDvar_t *entry;
+
+    if (!clientConnections[0].demoplaying || !(dvar = Dvar_FindVar(name)))
+        return;
+    entry = CL_DemoFindDvar(name);
+    if (entry) {
+        if (!CL_DemoDvarStands(entry, Dvar_DisplayableLatchedValue(dvar)))
+            CL_DemoTakeDvar(entry, name, dvar);
+        return;
+    }
     if (seek.dvarCount == seek.dvarCapacity) {
         const int capacity = seek.dvarCapacity ? seek.dvarCapacity * 2 : 64;
         demoDvar_t *grown = capacity <= MOST_DVARS ? realloc(seek.dvars, capacity * sizeof(*grown)) : NULL;
@@ -305,15 +357,52 @@ void CL_DemoRememberDvar(const char *name)
         seek.dvarCapacity = capacity;
     }
     entry = &seek.dvars[seek.dvarCount];
-    entry->part = part;
-    entry->name = strdup(name);
-    entry->value = strdup(Dvar_GetVariantString(name));
-    if (!entry->name || !entry->value) {
-        free(entry->name);
-        free(entry->value);
+    *entry = (demoDvar_t){ .part = seek.start ? seek.start->file : 0 };
+    if (CL_DemoTakeDvar(entry, name, dvar))
+        ++seek.dvarCount;
+}
+
+/* After it. The value can differ from the one that was sent: one outside the setting's limits is refused. */
+void CL_DemoDvarChanged(const char *name)
+{
+    const dvar_t *dvar;
+    demoDvar_t *entry;
+
+    if (!clientConnections[0].demoplaying || !(dvar = Dvar_FindVar(name)) || !(entry = CL_DemoFindDvar(name)))
         return;
+    free(entry->changed);
+    entry->changed = strdup(Dvar_DisplayableLatchedValue(dvar));
+}
+
+/* What the player's file has to say for a setting that would be written as `now`. The game writes that file while
+ * a recording plays, and a closed tab or a crash leaves it as it was written last. */
+const char *CL_DemoSavedValue(const char *name, const char *now)
+{
+    for (int i = seek.dvarCount - 1; i >= 0; --i) {
+        const demoDvar_t *entry = &seek.dvars[i];
+        if (I_stricmp(entry->name, name) != 0)
+            continue;
+        if (!CL_DemoDvarStands(entry, now))
+            break;
+        now = entry->saved;
     }
-    ++seek.dvarCount;
+    return now;
+}
+
+static void CL_DemoRestoreDvar(const demoDvar_t *entry)
+{
+    const dvar_t *dvar = Dvar_FindVar(entry->name);
+    char *mine = NULL;
+
+    if (dvar && !CL_DemoDvarStands(entry, Dvar_DisplayableLatchedValue(dvar))) {
+        if (!Dvar_HasLatchedValue(dvar))
+            return;
+        mine = strdup(Dvar_DisplayableLatchedValue(dvar));
+    }
+    Dvar_SetFromStringByName(entry->name, entry->value);
+    if (mine || entry->waits)
+        Dvar_SetFromStringByNameFromSource(entry->name, mine ? mine : entry->saved, DVAR_SOURCE_EXTERNAL);
+    free(mine);
 }
 
 /* Puts back what the settings were before the map that begins at `file`. */
@@ -321,9 +410,8 @@ static void CL_DemoRestoreDvars(int file)
 {
     while (seek.dvarCount && seek.dvars[seek.dvarCount - 1].part >= file) {
         demoDvar_t *entry = &seek.dvars[--seek.dvarCount];
-        Dvar_SetFromStringByName(entry->name, entry->value);
-        free(entry->name);
-        free(entry->value);
+        CL_DemoRestoreDvar(entry);
+        CL_DemoFreeDvar(entry);
     }
 }
 
@@ -625,7 +713,7 @@ void CL_DemoSeekFrame(void)
         seek.skipped = 0;
         cl_demoSeekStage = DEMO_SEEK_QUIET;
         if (!CL_DemoSeekBegin()) {
-            CL_DemoSeekReset();
+            CL_DemoSeekGiveUp();
             return;
         }
     }
@@ -796,8 +884,12 @@ void CL_DemoSeekState(demoSeekState_t *state)
     };
 }
 
-void CL_DemoSeekReset(void)
+/* The recording may play on, so the settings stay remembered. */
+static void CL_DemoSeekGiveUp(void)
 {
+    demoDvar_t *const dvars = seek.dvars;
+    const int count = seek.dvarCount, capacity = seek.dvarCapacity;
+
     cl_demoSeekStage = DEMO_SEEK_NONE;
     cl_demoSeekStepping = 0;
     r_skipScene = 0;
@@ -807,12 +899,20 @@ void CL_DemoSeekReset(void)
         FS_FCloseFile(seek.factsFile);
     DemoFacts_Close(seek.facts);
     free(seek.start);
-    for (int i = 0; i < seek.dvarCount; ++i) {
-        free(seek.dvars[i].name);
-        free(seek.dvars[i].value);
-    }
-    free(seek.dvars);
     memset(&seek, 0, sizeof(seek));
+    seek.dvars = dvars;
+    seek.dvarCount = count;
+    seek.dvarCapacity = capacity;
+}
+
+/* Playback is over: the player's own settings come back. */
+void CL_DemoSeekReset(void)
+{
+    CL_DemoRestoreDvars(0);
+    free(seek.dvars);
+    seek.dvars = NULL;
+    seek.dvarCapacity = 0;
+    CL_DemoSeekGiveUp();
 }
 
 /* ---- Commands ---------------------------------------------------------------------------------------- */

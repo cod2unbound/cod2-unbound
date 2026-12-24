@@ -39,6 +39,7 @@ int BG_GetNumWeapons(void) { return 127; }
 void CG_WrongServerNumber(const char *what, int number)
 { assert(!strcmp(what, "weapon") && number == 128); ++wrong_numbers; }
 void CL_DemoRememberDvar(const char *name) { (void)name; abort(); }
+void CL_DemoDvarChanged(const char *name) { (void)name; abort(); }
 void CL_DemoSeekMusic(const char *alias) { (void)alias; abort(); }
 int CL_GetLocalClientActiveCount(void) { return 1; }
 menuDef_t *Menus_FindByName(displayContextDef_t *dc, const char *name)

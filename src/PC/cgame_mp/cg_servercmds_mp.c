@@ -669,6 +669,7 @@ static void __attribute_regparm__(2) CG_SetClientDvarFromServer(const char *dvar
         I_strncpyz(cg->scriptMainMenu, value, sizeof(cg->scriptMainMenu));
     } else {
         Dvar_SetFromStringByName(dvarname, value);
+        CL_DemoDvarChanged(dvarname);
     }
 }
 

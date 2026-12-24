@@ -50,7 +50,9 @@ int CL_DemoHoldAtEnd(void);
 void CL_DemoServerLeft(void);
 void CL_DemoNewGame(void);
 void CL_DemoMessageRead(void);
-void CL_DemoRememberDvar(const char *name);
+void CL_DemoRememberDvar(const char *name); /* before the recording changes a setting */
+void CL_DemoDvarChanged(const char *name);  /* after it */
+const char *CL_DemoSavedValue(const char *name, const char *now); /* for the player's file */
 void CL_DemoSeekAmbient(void);
 void CL_DemoSeekMusic(const char *alias);
 #else
@@ -68,6 +70,8 @@ static inline int CL_DemoHoldAtEnd(void) { return 0; }
 static inline void CL_DemoNewGame(void) {}
 static inline void CL_DemoMessageRead(void) {}
 static inline void CL_DemoRememberDvar(const char *name) { (void)name; }
+static inline void CL_DemoDvarChanged(const char *name) { (void)name; }
+static inline const char *CL_DemoSavedValue(const char *name, const char *now) { (void)name; return now; }
 static inline void CL_DemoSeekAmbient(void) {}
 static inline void CL_DemoSeekMusic(const char *alias) { (void)alias; }
 #endif
