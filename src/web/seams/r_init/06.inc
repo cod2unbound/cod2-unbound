@@ -22,5 +22,10 @@
                 const ext = gl.getExtension('EXT_texture_filter_anisotropic');
                 return ext ? gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
             });
+            /* The map loader joins lightmaps up to this size, and pictures above it are refused. A lost
+             * context answers nothing; WebGL 2 promises at least 2048. */
+            vidConfig.maxTextureSize = EM_ASM_INT({
+                return Math.max(2048, GLctx.getParameter(GLctx.MAX_TEXTURE_SIZE) || 0);
+            });
             /* WebGL 2 provides at least the 16 fragment samplers exposed by D3D9. */
             vidConfig.maxTextureMaps = 16;
