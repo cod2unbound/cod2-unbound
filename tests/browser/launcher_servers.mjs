@@ -155,7 +155,9 @@ test('leaving Servers cancels a late directory and a disconnected relay clears J
   reply(peer,sent[1].id,'','statusResponse');
   assert(servers.servers.has(address));
   transport.onDisconnect();
-  assert.equal(servers.servers.size,0);
+  const {pending, kept, roster} = servers.servers.get(address);
+  assert.deepEqual({pending, kept, roster}, {pending:true, kept:true, roster:null});
+  assert.equal(servers.servers.size,1);
   assert.equal(timers.size,0);
   assert.match(messages.at(-1), /disconnected/);
 });
@@ -234,16 +236,192 @@ test('a join link contacts only its own address and requires a matching reply', 
 // export-begin: app
 // The launcher's own list rules live in src/web/launcher/src/lib, drawn by its screens.
 const launcherLib = name => import(new URL('../../src/web/launcher/src/lib/' + name, import.meta.url));
-function browser(list, {recent = [], favorites = []} = {}) {
+function browser(list, {recent = [], favorites = [], data = new Map()} = {}) {
   return launcherLib('servers.ts').then(({ServerBrowser}) => new ServerBrowser({
     paired: false, extended: false, preferences: () => ({preferExtended: false}), autoRefresh: () => false,
     setupOpen: () => false, launch() {},
   }, {
     GameLaunch: {scope: 'test:', readList: name => name === 'recent' ? recent : name === 'favorites' ? favorites : []},
     LauncherServers: function (_transport, _extended, changed) { list.changed = changed; return list; }, CoD2GameTransport: class {},
-    localStorage: {getItem: () => null, setItem() {}}, setTimeout, clearTimeout,
+    localStorage: {getItem: name => data.get(name) ?? null, setItem: (name, value) => data.set(name, value), removeItem: name => data.delete(name)},
+    location: {hash: '', search: '?relay=/route'}, setTimeout, clearTimeout,
   }));
 }
+
+/* A finished refresh with two servers, and what the browser keeps of it. */
+async function visit(data, options) {
+  const {servers,transport,sent,reply,run} = fixture(true);
+  const view = await browser(servers, {data, ...options});
+  view.env.GameLaunch.invitation = () => null;
+  transport.refreshServers = async () => { transport.directoryReply = Uint8Array.of(...peer, ...other); };
+  view.env.location.hash = '#servers';
+  view.navigate();
+  await view.refresh();
+  reply(peer, sent[0].id, '\\protocol\\118\\hostname\\^5Oak ^7Club\\mapname\\mp_toujane\\gametype\\SD\\fs_game\\mods/oak\\sv_maxclients\\16\\clients\\1\\pswrd\\1');
+  reply(peer, sent[1].id, '\\shortversion\\1.3\\protocol\\118\n5 40 "Somebody"', 'statusResponse');
+  run(75);
+  reply(other, sent[2].id, '\\protocol\\120\\hostname\\Elm\\mapname\\mp_burgundy\\gametype\\tdm\\sv_maxclients\\20');
+  reply(other, sent[3].id, '\\shortversion\\1.4.6.8', 'statusResponse');
+  view.stop();
+}
+const key = 'test:serverList';
+
+test('a new visit shows the last finished list with its age and asks nobody', async () => {
+  const data = new Map();
+  await visit(data);
+  assert.doesNotMatch(data.get(key), /Somebody|challenge/);
+  const kept = JSON.parse(data.get(key));
+  assert(Math.abs(kept.at - Date.now()) < 5000);
+  data.set(key, JSON.stringify({...kept, at: Date.now() - 3 * 3600000}));
+
+  const {servers,sent,transport,reply,run} = fixture(true);
+  for (const name of ['findServer', 'configure']) transport[name] = () => assert.fail('nothing may be contacted');
+  const view = await browser(servers, {data, favorites: [address]});
+  view.env.GameLaunch.invitation = () => null;
+  view.env.location.hash = '#servers';
+  view.navigate();
+  assert(Date.now() - view.state.updated >= 3 * 3600000);
+  assert.deepEqual(view.state.rows.map(({name, displayName, map, mode, mod, extended, players, capacity, locked, pending, roster, claims}) =>
+    [name, displayName, map, mode, mod, extended, players, capacity, locked, pending, roster, claims]), [
+    ['Oak Club', '^5Oak ^7Club', 'mp_toujane', 'sd', 'mods/oak', false, 1, 16, true, true, null, undefined],
+    ['Elm', undefined, 'mp_burgundy', 'tdm', '', true, 0, 20, false, true, null, undefined],
+  ]);
+  assert.equal(view.state.details.join, 'Join');
+  assert.equal(view.state.details.rosterNote, 'Refresh to see who’s playing.');
+  // Favorites use it, and it stays on the way over Home.
+  view.env.location.hash = '#favorites';
+  view.navigate();
+  assert.deepEqual(view.state.rows.map(row => row.name), ['Oak Club']);
+  view.env.location.hash = '#home';
+  view.navigate();
+  assert.equal(servers.servers.size, 2);
+  assert.equal(sent.length, 0);
+
+  // A refresh replaces it row by row. Stopped early, the rest is as old as it was.
+  const {findServer} = fixture().transport;
+  Object.assign(transport, {findServer, configure() {}, async refreshServers() { this.directoryReply = Uint8Array.of(...peer, ...other); }});
+  view.env.location.hash = '#servers';
+  view.navigate();
+  await view.refresh();
+  assert.equal(view.state.details.canJoin, false);
+  assert.equal(view.state.details.join, 'Checking server…');
+  reply(peer, sent[0].id, '\\protocol\\118\\hostname\\Oak now\\mapname\\mp_toujane\\gametype\\sd');
+  reply(peer, sent[1].id, '\\shortversion\\1.3', 'statusResponse');
+  view.halt();
+  assert.deepEqual(view.state.rows.map(({name, pending}) => [name, pending]), [['Oak now', false], ['Elm', true]]);
+  assert(Date.now() - view.state.updated >= 3 * 3600000);
+  assert.match(data.get(key), /Oak \^7Club/);
+  view.stop();
+});
+
+test('Join on an older row asks that server first', async () => {
+  const data = new Map();
+  await visit(data);
+  const {servers,sent,reply,advance} = fixture(true);
+  const view = await browser(servers, {data});
+  const started = [], settle = () => new Promise(resolve => setImmediate(resolve));
+  view.env.GameLaunch.invitation = () => null;
+  view.launchGame = address => started.push(address);
+  view.env.location.hash = '#servers';
+  view.navigate();
+  const elm = '192.0.2.2:28960';
+  view.choose(elm);
+  view.join();
+  await settle();
+  assert.equal(view.state.details.canJoin, false);
+  assert.deepEqual(sent.map(({to}) => [...to]), [[...other], [...other]]);
+  assert.deepEqual(started, []);
+  reply(other, sent[0].id, '\\protocol\\120\\hostname\\Elm\\mapname\\mp_burgundy\\gametype\\tdm\\sv_maxclients\\20');
+  reply(other, sent[1].id, '\\shortversion\\1.4.6.8', 'statusResponse');
+  await settle();
+  assert.deepEqual(started, [elm]);
+  // One that stays silent is said to, and going elsewhere takes the join back.
+  view.start(address);
+  await settle();
+  advance(3000);
+  await settle();
+  assert.match(view.state.notice, /^Oak Club didn’t answer/);
+  assert.equal(servers.servers.get(address).kept, true);
+  view.start(address);
+  await settle();
+  view.env.location.hash = '#home';
+  view.navigate();
+  await settle();
+  assert.deepEqual(started, [elm]);
+  view.stop();
+});
+
+test('a kept list is read like a reply from a stranger', async () => {
+  const good = '\\protocol\\118\\hostname\\Oak\\mapname\\mp_toujane\\gametype\\sd';
+  const read = async (text, extended = true) => {
+    const {servers} = fixture(extended);
+    const view = await browser(servers, {data: new Map([[key, text]])});
+    const rows = [...servers.servers.values()];
+    view.stop();
+    return rows;
+  };
+  const at = 1000;
+  for (const text of ['', '{', 'null', '[]', '{"at":1000}', JSON.stringify({at: 'x', servers: []}), JSON.stringify({at: -1, servers: [{address, ping: 1, info: good}]}),
+    JSON.stringify({at, servers: [null, 1, {}, {address}, {address, ping: '1', info: good}, {address, ping: -1, info: good}, {address, ping: 1, info: 7}]}),
+    JSON.stringify({at, servers: ['192.0.2.300:28960', '192.0.2.1', '192.0.2.1:0', '192.0.2.1:70000', '192.0.2.01:28960', 'example.com:28960', '192.0.2.1:28960;quit', '__proto__']
+      .map(address => ({address, ping: 1, info: good}))}),
+    JSON.stringify({at, servers: ['', 'protocol', '\\protocol\\7', '\\protocol', good + '\\hostname\\Elm', good + '\\x\\' + 'x'.repeat(2049)].map(info => ({address, ping: 1, info}))}),
+  ]) assert.deepEqual(await read(text), [], text);
+  const [row] = await read(JSON.stringify({at, servers: [{address, ping: 41.6, info: '\\protocol\\118\\hostname\\ \u0007^1' + 'o'.repeat(200) + '\n\\clients\\9999\\gametype\\S\u0000D'}]}));
+  assert.equal(row.name, 'o'.repeat(96));
+  assert.deepEqual([row.ping, row.players, row.mode, row.pending], [42, null, 'sd', true]);
+  // An edition this page doesn't have is not on its list.
+  const modern = JSON.stringify({at, servers: [{address, ping: 1, info: good.replace('118', '120')}]});
+  assert.equal((await read(modern)).length, 1);
+  assert.equal((await read(modern, false)).length, 0);
+});
+
+test('a lost relay shows the older list, a link leaves it, and it goes with everything else', async () => {
+  const data = new Map();
+  await visit(data);
+  const {servers,transport,reply,sent} = fixture(true);
+  const view = await browser(servers, {data});
+  view.env.GameLaunch.invitation = () => null;
+  view.env.location.hash = '#servers';
+  view.navigate();
+  const {updated} = view.state;
+  transport.refreshServers = async () => { throw Error('offline'); };
+  await view.refresh();
+  assert.match(view.state.status, /^Server list unavailable/);
+  assert.equal(servers.servers.size, 2);
+  assert.equal(view.state.updated, updated);
+
+  // A link shows only its own server. It is no list to keep.
+  const before = data.get(key);
+  view.launchGame = () => {};
+  await view.refresh({address});
+  assert.equal(servers.servers.size, 0);
+  reply(peer, sent[0].id, '\\protocol\\118\\hostname\\Oak\\mapname\\mp_toujane\\gametype\\sd');
+  reply(peer, sent[1].id, '\\shortversion\\1.3', 'statusResponse');
+  assert.match(view.state.status, /^Updated at/);
+  assert.equal(data.get(key), before);
+  view.cancelLink();
+  assert.equal(servers.servers.size, 2);
+
+  // Removed here or in another tab.
+  data.delete(key);
+  view.reloadSaved(key);
+  assert.equal(servers.servers.size, 0);
+  assert.equal(view.state.updated, null);
+  assert.equal(view.state.showFirst, true);
+  data.set(key, before);
+  view.navigate();
+  assert.equal(servers.servers.size, 2);
+  view.forgetList();
+  assert.equal(data.has(key), false);
+  assert.equal(servers.servers.size, 0);
+
+  // Without storage the page works as before.
+  view.env.localStorage.setItem = view.env.localStorage.getItem = view.env.localStorage.removeItem = () => { throw Error('denied'); };
+  view.navigate();
+  view.forgetList();
+  view.stop();
+});
 
 test('a join link stays in the checking state until relay selection completes', async () => {
   const {servers,sent} = fixture();

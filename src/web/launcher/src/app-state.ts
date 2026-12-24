@@ -267,6 +267,7 @@ export function createLauncher() {
       page.set({ emptied: true, recordsChanged: page.state.recordsChanged + 1 })
       settings.reload()
       servers.reloadSaved(null)
+      servers.forgetList()
       hosting.startOver()
       playerKey.load()
       look()

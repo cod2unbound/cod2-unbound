@@ -48,6 +48,8 @@ function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, 
     }
     async ask(_relay, address) { return this.answers?.(address) ?? {result: 'silent'}; }
     keep(server) { this.servers.set(server.address, server); }
+    saved() { return []; }
+    recall() {}
     preferList(first) { priorities.push([...first].filter(Boolean)); }
     async refresh(relay, invite, first) {
       this.preferList(first);

@@ -5,7 +5,7 @@ import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CheckIcon, CircleEllipsis
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
-import { Empty, GameName, Group, Row, Scene, Status } from "@/components/parts"
+import { Banner, Empty, GameName, Group, Row, Scene, Status } from "@/components/parts"
 import { ReadyDoor } from "@/components/ready-door"
 import { ServerScopes } from "@/components/server-scopes"
 import { Badge } from "@/components/ui/badge"
@@ -30,7 +30,7 @@ import { defaultPort, joinLink, passwordLength, passwordProblem } from "@/core/s
 import type { JoinChoices } from "@/lib/join-choice"
 import { colourRuns, dayOf, isFull, mapName, modeName, plainName, scene, serverLabel, shortMode, version } from "@/lib/names"
 import { idleStatus, type ServerRow as Server, type ServerState } from "@/lib/server-state"
-import { serverProblem, type ServerBrowser } from "@/lib/servers"
+import { listLost, serverProblem, type ServerBrowser } from "@/lib/servers"
 import type { LauncherSettings } from "@/lib/settings"
 import { useStore } from "@/lib/use-store"
 
@@ -105,6 +105,8 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
   const filtered = !!(state.mode || state.version || state.ping || state.open || state.active || state.public)
   // The board's line is "7 servers · 2 min ago". Other states keep the list's own words.
   const count = state.count === "1" ? "1 server" : `${state.count || 0} servers`
+  // The relay didn't bring the list, and an older one is on the page.
+  const lost = !link && !unsaved && !state.refreshing && state.updated !== null && browser.list.servers.size > 0 && listLost(state.status)
   const statusLine = linkLocked
     ? "Needs a password"
     : linkWait
@@ -117,7 +119,9 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
     ? `${state.progress.answered} of ${state.progress.total} answered`
       : state.refreshing
     ? "Refreshing…"
-    : state.status.startsWith("Updated at ") && state.updated
+    : lost && state.updated
+      ? `${count} · from ${clock(state.updated)}`
+      : (state.status.startsWith("Updated at ") || state.status === idleStatus) && state.updated
       ? `${count} · ${ago(state.updated)}`
       : state.status === idleStatus
         ? state.count ? count : "Not refreshed yet"
@@ -222,6 +226,14 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
               </div>
               <Button onClick={() => browser.halt()}>Stop</Button>
             </div>
+          )}
+          {lost && state.updated && (
+            <Banner tone="bad" role="alert" icon={<TriangleAlertIcon aria-hidden />} className="mbe-3 ms-2.5 items-center">
+              <div className="flex items-center gap-2.5">
+                <span className="min-w-0 flex-1">The relay didn’t answer. You’re seeing the list from {clock(state.updated)}.</span>
+                <Button onClick={() => browser.refresh()}>Try Again</Button>
+              </div>
+            </Banner>
           )}
           {linkWait && invite ? (
             <Empty title="Joining from a link" className="pbs-23">
@@ -432,7 +444,7 @@ function ServerRow({
             ) : (
               <>
                 <span className="truncate">{mapName(server.map)} · {shortMode(server.mode)}</span>
-                {server.extended === null && !server.pending ? (
+                {server.extended === null && (!server.pending || server.kept) ? (
                   <Badge>Version unknown</Badge>
                 ) : (
                   <Badge variant={server.extended ? "accent" : "default"}>{version(server)}</Badge>
@@ -627,7 +639,7 @@ function ServerMenu({ browser, address, onFavorite }: { browser: ServerBrowser; 
   }
   return (
     <DropdownMenuContent className="min-w-59" aria-label={server?.name.replace(/\^\d/g, "") || address}>
-      <DropdownMenuItem disabled={!server || server.pending} onClick={() => browser.start(address)}>Join</DropdownMenuItem>
+      <DropdownMenuItem disabled={!server || !browser.joinable(server)} onClick={() => browser.start(address)}>Join</DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem onClick={() => onFavorite(address)}>{browser.favorites.has(address) ? "Remove from Favorites" : "Add to Favorites"}</DropdownMenuItem>
       <DropdownMenuItem onClick={() => copy(address, "Address copied.")}>Copy Address</DropdownMenuItem>
@@ -853,7 +865,16 @@ function filterCount(state: ServerState) {
 
 function ago(time: number) {
   const minutes = Math.floor((Date.now() - time) / 60000)
-  return minutes < 1 ? "just now" : minutes === 1 ? "1 min ago" : `${minutes} min ago`
+  if (minutes < 1) return "just now"
+  if (minutes < 60) return `${minutes} min ago`
+  return minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : day(time)
 }
+/* "14:02" today, otherwise "8 Nov, 14:02". */
+function clock(time: number) {
+  const date = new Date(time)
+  const hour = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+  return date.toDateString() === new Date().toDateString() ? hour : `${day(time)}, ${hour}`
+}
+const day = (time: number) => new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 
 export { mapName }

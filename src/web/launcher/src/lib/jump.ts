@@ -63,7 +63,7 @@ export function jumpItems(source: JumpSource, typed: string): JumpItem[] {
     ({ id: `server-${address}`, section: "Servers", title: plain(name) || address, detail, key: "Join ↩", target: { kind: "server", address } })
   const servers = query === ""
     ? source.recent.slice(0, 3).map(({ address, name, map }) => serverItem(address, name, map ? mapName(map) : ""))
-    : source.servers.filter(server => !server.pending && matches(plain(server.name), mapName(server.map), mapPlace(server.map), server.map, server.address))
+    : source.servers.filter(server => (!server.pending || server.kept) && matches(plain(server.name), mapName(server.map), mapPlace(server.map), server.map, server.address))
       .toSorted((left, right) => left.ping - right.ping).slice(0, 5)
       .map(server => serverItem(server.address, server.name,
         [mapName(server.map), server.players !== null && server.capacity ? `${server.players}/${server.capacity}` : "", `${server.ping} ms`].filter(Boolean).join(" · ")))
