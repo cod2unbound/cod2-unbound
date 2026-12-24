@@ -7,7 +7,14 @@ public enum ConfigReadyStatus { MatchesKnownRules, NeedsChanges, Unknown }
 public sealed record ConfigReadyReport(string? Address, string ProfileId, ConfigProfileVersion ExpectedVersion,
     ImmutableArray<byte>? AdvancedChain, ConfigCatalogMode Mode, ImmutableArray<string> RulesetIds, ConfigReadyStatus Status,
     string Summary, ImmutableArray<ConfigRuleEvaluation> Details, ImmutableDictionary<string, string> Facts,
-    ImmutableDictionary<string, string> Fixes, ImmutableArray<string> Limitations);
+    ImmutableDictionary<string, string> Fixes, ImmutableArray<string> Limitations)
+{
+    /// <summary>What the player can change, without the settings the server sets itself.</summary>
+    public ImmutableArray<ConfigRuleEvaluation> Changes => [.. Details.Where(item => !item.ServerOwned &&
+        item.Status is ConfigRuleStatus.Violation or ConfigRuleStatus.Warning or ConfigRuleStatus.Conflict)];
+    /// <summary>The loadout can stay as it is, also when the server sets some of its settings during play.</summary>
+    public bool Fits => Status == ConfigReadyStatus.MatchesKnownRules || Status == ConfigReadyStatus.NeedsChanges && Changes.IsEmpty;
+}
 
 public sealed class ConfigReadyCheck(ConfigCatalog catalog, ConfigRules rules, TimeProvider clock)
 {

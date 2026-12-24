@@ -2,7 +2,7 @@
 
 CoD2 Unbound is **Mac-first**. The goal is the best way to play Call of Duty 2
 multiplayer anywhere, built natively for Apple silicon and current macOS
-standards first, then for Windows (released in 0.5), and for Linux after. These are planned directions, not release promises. The current
+standards first, then for Windows (released in 0.5), then in the browser, and for Linux after. These are planned directions, not release promises. The current
 evidence is in the [port reports](macos-port/README.md).
 
 ## 0.5 — Windows (released 0.5.0)
@@ -186,9 +186,8 @@ was tested and what was not.
 One platform at a time, each brought to a complete state before the next
 starts:
 
-- **0.6: Linux.**
-- **0.7: the browser**, through WebAssembly. The upstream browser build is not
-  maintained here yet.
+- **0.6: the browser**, through WebAssembly.
+- **0.7: Linux.**
 - **1.0: all of it, with the single-player campaign.**
 
 Alongside these, in no fixed order:

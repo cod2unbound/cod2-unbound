@@ -222,14 +222,14 @@ public sealed partial class HomePage
     {
         if (!model.CanLaunch)
             return;
-        string? status = await shell.JoinServerAsync(new(address, null), UsageJoin.List, lookupUnknown: true);
+        var status = await shell.JoinServerAsync(new(address, null), UsageJoin.List, lookupUnknown: true);
         session.Setup.RefreshSavedData();
         if (model.Game.Running)
             await RenderPlayHistoryAsync();
         else
             await RenderSessionAsync(model.Game);
-        if (status is not null && !model.Game.Running)
-            ShowToast(status, warning: true);
+        if (status is { Game: null } && !model.Game.Running)
+            ShowToast(status.Text, warning: true);
     });
 
     private async void OnFindServer(object sender, RoutedEventArgs args) => await shell.OpenServersAsync(ServerScope.All);

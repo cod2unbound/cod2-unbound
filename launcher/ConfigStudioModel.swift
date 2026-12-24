@@ -315,13 +315,46 @@ struct ConfigChange: Identifiable, Equatable {
     let consoleName: String?
     let then: String
     let now: String
+    /// Not among the settings that the pages show first.
+    var minor = false
+}
+
+/// The keys the game sets by itself. At a start it runs default_localize_mp.cfg, or default_mp.cfg when that is missing,
+/// then language.cfg, and the player's own file after them. So a file without `unbindall` leaves the game's keys as they
+/// are, and only the ones it names itself are its own.
+enum GameKeys {
+    /// What each key runs before the player's own file, by the texts of the files that were found.
+    static func keys(_ files: [String: Data], dialect: ConfigDialect) -> [Int: String] {
+        let texts = [files["default_localize_mp.cfg"] ?? files["default_mp.cfg"], files["language.cfg"]].compactMap { $0 }
+        let document = ConfigDocument(data: Data(texts.joined(separator: [10])), dialect: dialect)
+        var keys: [Int: String] = [:]
+        for command in document.commands where command.kind == .bind && command.tokens.count >= 3 {
+            guard let key = ConfigDocument.keyNumber(command.tokens[1].text),
+                  let binding = document.effectiveBind(key: ConfigDocument.keySpelling(key)), !binding.isEmpty else { continue }
+            keys[key] = binding
+        }
+        return keys
+    }
+    /// The game's keys that stay as they are with this file.
+    static func standing(_ document: ConfigDocument, _ keys: [Int: String]) -> [Int: String] {
+        var keys = keys
+        for command in document.commands {
+            if command.kind == .unbindall { return [:] }
+            if command.kind == .unbind, command.tokens.count == 2, let key = ConfigDocument.keyNumber(command.tokens[1].text, folding: false) { keys[key] = nil }
+            if command.kind == .bind, command.tokens.count >= 3, let key = ConfigDocument.keyNumber(command.tokens[1].text) { keys[key] = nil }
+        }
+        return keys
+    }
 }
 
 enum ConfigDiff {
-    /// Differences between two saved states, in plain names and units.
+    /// Differences between two saved states, in plain names and units. A setting without a line has the game's default,
+    /// and a key without one keeps what the game gives it (`gameKeys`). The game writes all of them out when it saves,
+    /// so a line that says the same is no change.
     static func changes(from before: Data, _ beforeMetadata: Data?, to after: Data, _ afterMetadata: Data?,
                         chains: (before: Data?, after: Data?) = (nil, nil),
-                        specs: [String: ConfigSettingSpec], catalog: ConfigCatalog?, dialect: ConfigDialect) -> [ConfigChange] {
+                        specs: [String: ConfigSettingSpec], catalog: ConfigCatalog?, dialect: ConfigDialect,
+                        gameKeys: [Int: String] = [:]) -> [ConfigChange] {
         let old = ConfigDocument(data: before, dialect: dialect), new = ConfigDocument(data: after, dialect: dialect)
         var names: [String: String] = [:]
         for document in [old, new] {
@@ -336,23 +369,27 @@ enum ConfigDiff {
             let a = old.effectiveSetting(named: name), b = new.effectiveSetting(named: name)
             guard a != b else { continue }
             if let spec = specs[key] {
-                let state = { (raw: String?) in ConfigSettingState(spec: spec, raw: raw, locked: false, note: nil) }
-                if let a, let b, ConfigValues.same(spec, a, b) { continue }
-                result.append(ConfigChange(id: key, label: spec.title, consoleName: spec.name, then: state(a).display, now: state(b).display))
+                let was = a ?? spec.defaultText, now = b ?? spec.defaultText
+                if was == now { continue }
+                if let was, let now, ConfigValues.same(spec, was, now) { continue }
+                result.append(ConfigChange(id: key, label: spec.title, consoleName: spec.name, then: ConfigValues.display(spec, was),
+                                           now: ConfigValues.display(spec, now), minor: !spec.setting.guided))
             } else if let setting = catalog?.setting(named: name) {
-                result.append(ConfigChange(id: key, label: setting.title, consoleName: setting.name, then: a ?? "Not set", now: b ?? "Not set"))
+                result.append(ConfigChange(id: key, label: setting.title, consoleName: setting.name, then: a ?? unset, now: b ?? unset, minor: !setting.guided))
             } else { others += 1 }
         }
-        var binds = Set<Int>()
+        var binds = Set(gameKeys.keys)
         for document in [old, new] {
             for command in document.commands where (command.kind == .bind || command.kind == .unbind) && command.tokens.count >= 2 {
                 if let key = ConfigDocument.keyNumber(command.tokens[1].text) { binds.insert(key) }
             }
         }
-        let changedBinds = binds.filter { key in
-            let spelling = ConfigDocument.keySpelling(key)
-            return old.effectiveBind(key: spelling) != new.effectiveBind(key: spelling)
-        }.count
+        func runs(_ document: ConfigDocument) -> (Int) -> String {
+            let standing = GameKeys.standing(document, gameKeys)
+            return { document.effectiveBind(key: ConfigDocument.keySpelling($0)) ?? standing[$0] ?? "" }
+        }
+        let ran = runs(old), run = runs(new)
+        let changedBinds = binds.filter { ran($0) != run($0) }.count
         if changedBinds > 0 {
             result.append(ConfigChange(id: "binds", label: "Key bindings", consoleName: nil, then: "", now: changedBinds == 1 ? "1 key changed" : "\(changedBinds) keys changed"))
         }
@@ -383,17 +420,21 @@ enum ConfigDiff {
                 result.append(ConfigChange(id: "notes", label: label, consoleName: nil, then: noted(m0.notes), now: noted(m1.notes)))
             }
             if m0.dpi != m1.dpi {
-                func dpi(_ value: Double?) -> String { value.map { "\(ConfigValues.format($0)) DPI" } ?? "Not set" }
+                func dpi(_ value: Double?) -> String { value.map { "\(ConfigValues.format($0)) DPI" } ?? unset }
                 result.append(ConfigChange(id: "dpi", label: "Mouse DPI", consoleName: nil, then: dpi(m0.dpi), now: dpi(m1.dpi)))
             }
         }
         return result
     }
 
-    /// "Mouse speed 2.8 → 2.6. Show frame rate On → Off." — at most three, then a count.
+    private static let unset = "Not set"
+
+    /// "Mouse speed 2.8 → 2.6. Show frame rate On → Off." — at most three, then a count. The settings a player knows come
+    /// first. What the game wrote out for the first time, with a default nobody knows here, says the least and comes last.
     static func sentence(_ changes: [ConfigChange]) -> String {
         guard !changes.isEmpty else { return "No settings changed." }
-        let shown = changes.prefix(3).map { $0.then.isEmpty ? "\($0.label): \($0.now)" : "\($0.label) \($0.then) → \($0.now)" }
+        func weight(_ change: ConfigChange) -> Int { change.then == unset ? 2 : change.minor ? 1 : 0 }
+        let shown = (0...2).flatMap { rank in changes.filter { weight($0) == rank } }.prefix(3).map { $0.then.isEmpty ? "\($0.label): \($0.now)" : "\($0.label) \($0.then) → \($0.now)" }
         let rest = changes.count - shown.count
         return shown.joined(separator: ". ") + "." + (rest > 0 ? " And \(rest) more." : "")
     }
@@ -565,6 +606,11 @@ struct ConfigStudioFailure: Identifiable {
     private var diffCache: [String: [ConfigChange]] = [:]
     /// Keyed by the whole current revision, so an absent companion never matches an empty one.
     private var sinceCache: (id: String, base: ConfigProfileVersion, changes: [ConfigChange])?
+    /// The player's game folder and what reads the game's own keys there; tests supply their own.
+    var gameFolder: @MainActor () -> String = { "" }
+    var gameKeyFiles: @Sendable (String) -> [String: Data] = { _ in [:] }
+    private var gameKeys: [Int: String] = [:]
+    private var gameKeysSource: (folder: String, dialect: ConfigDialect)?
     /// Input devices for Binds; the review harness and tests supply their own.
     var deviceProvider: @MainActor () -> any InputDeviceProvider = { SystemInputDeviceProvider() }
     var captureSource: @MainActor (NSWindow?) -> (any BindingCaptureEventSource)? = { window in window.map { AppKitBindingEventSource(window: $0) } }
@@ -803,10 +849,24 @@ struct ConfigStudioFailure: Identifiable {
     // MARK: History
 
     var visibleHistory: [ConfigHistoryEntry] { history.filter { historyFilter.includes($0.source) } }
+    /// Reads the game's own keys when History first needs them, and again for another folder or game version.
+    func loadGameKeys() async {
+        let source = (folder: gameFolder(), dialect: dialect), read = gameKeyFiles
+        if let loaded = gameKeysSource, loaded == source { return }
+        gameKeysSource = source
+        let files = source.folder.isEmpty ? [:] : await Task.detached(priority: .userInitiated) { read(source.folder) }.value
+        guard let current = gameKeysSource, current == source else { return }
+        let keys = GameKeys.keys(files, dialect: source.dialect)
+        // Files that can't be read now, on a drive that isn't there, are looked for again the next time.
+        if keys.isEmpty { gameKeysSource = nil }
+        guard keys != gameKeys else { return }
+        objectWillChange.send()
+        gameKeys = keys; diffCache = [:]; sinceCache = nil
+    }
     func changes(in entry: ConfigHistoryEntry) -> [ConfigChange] {
         if let cached = diffCache[entry.id] { return cached }
         let result = ConfigDiff.changes(from: entry.beforeData, entry.beforeMetadata, to: entry.data, entry.metadata,
-                                        chains: (entry.beforeChain, entry.chain), specs: specsByName, catalog: catalog, dialect: dialect)
+                                        chains: (entry.beforeChain, entry.chain), specs: specsByName, catalog: catalog, dialect: dialect, gameKeys: gameKeys)
         diffCache[entry.id] = result
         return result
     }
@@ -816,7 +876,7 @@ struct ConfigStudioFailure: Identifiable {
         let base = current.version
         if let cache = sinceCache, cache.id == entry.id, cache.base == base { return cache.changes }
         let result = ConfigDiff.changes(from: entry.data, entry.metadata, to: current.data, current.version.metadata,
-                                        chains: (entry.chain, current.version.chain), specs: specsByName, catalog: catalog, dialect: dialect)
+                                        chains: (entry.chain, current.version.chain), specs: specsByName, catalog: catalog, dialect: dialect, gameKeys: gameKeys)
         sinceCache = (entry.id, base, result)
         return result
     }

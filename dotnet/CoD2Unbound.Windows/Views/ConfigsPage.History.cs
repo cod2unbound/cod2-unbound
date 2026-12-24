@@ -106,6 +106,13 @@ public sealed partial class ConfigsPage
         };
         timeline.SelectionChanged += (_, _) => { if (!drawing) Compare(); };
         Draw();
+        ReadGameKeys();
+
+        async void ReadGameKeys()
+        {
+            if (await model.LoadGameKeysAsync() && layout.Parent is not null && studioTab == 3)
+                Draw();
+        }
 
         void Draw()
         {
@@ -219,7 +226,7 @@ public sealed partial class ConfigsPage
     }
 
     private ImmutableArray<ConfigChange> HistoryChanges(ConfigProfileVersion before, ConfigProfileVersion after) =>
-        [.. ConfigDiff.Changes(before, after, model.Dialect, model.Catalog).Select(item => item.Id switch
+        [.. ConfigDiff.Changes(before, after, model.Dialect, model.Catalog, model.OwnGameKeys).Select(item => item.Id switch
         {
             "com_maxfps" => item with { Label = "Game timing setting", Before = CheckTimingCopy(item.Before), After = CheckTimingCopy(item.After) },
             "cg_drawfps" => item with { Label = "Timing display" },

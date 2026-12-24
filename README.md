@@ -15,7 +15,7 @@ engine to native macOS arm64. It runs directly on Apple silicon, with raw mouse
 input, native audio and a Metal renderer. Bring a licensed copy of Call of
 Duty 2: no game content is included. Since 0.5 it also runs on x64 PCs with
 Windows 10 (22H2) or Windows 11, with the same launcher and both editions.
-Linux and the browser are on the [roadmap](docs/ROADMAP.md), which is where
+The browser and Linux are on the [roadmap](docs/ROADMAP.md), which is where
 the name comes from.
 Until 0.3.6 the app was called CoD2 Silicon.
 
@@ -25,12 +25,12 @@ Until 0.3.6 the app was called CoD2 Silicon.
 to Applications, open it, and point it at your Call of Duty 2 folder. Setup
 does the rest. A Windows 1.3 install's folder works as it is.
 
-**To play on Windows:** download `CoD2-Unbound-0.5.2-windows-x64-setup.exe`
+**To play on Windows:** download `CoD2-Unbound-0.5.3-windows-x64-setup.exe`
 from the same places, run it, and point Setup at your Call of Duty 2 folder.
 
 ## Status
 
-Version `0.5.2` is playable on original 1.3 and CoD2x 1.4 servers, with a
+Version `0.5.3` is playable on original 1.3 and CoD2x 1.4 servers, with a
 native launcher, server browser and Config Studio, on Mac and on Windows. Movement, firing, grenades, mounted
 turrets, HTTP mod downloads and round restarts have been tested, and every
 menu is opened by an automated sweep. The picture is compared with the
@@ -58,7 +58,7 @@ have it installed nowhere, setup can download it for you. See
 ### Prebuilt app
 
 1. Open [GitHub Releases](https://github.com/cod2unbound/cod2-unbound/releases).
-2. Download `CoD2-Unbound-0.5.2-macos-arm64.dmg`. To check it first, download
+2. Download `CoD2-Unbound-0.5.3-macos-arm64.dmg`. To check it first, download
    `SHA256SUMS` into the same folder and run:
 
    ```sh
@@ -422,6 +422,8 @@ new performance claims for every release. Verified development results include:
   [What's new in 0.5.1](CHANGELOG.md#051---2026-12-14)
 - 0.5.2 adds a player for your recordings, and your own maps and mods on
   servers you host. [What was tested for 0.5.2](docs/macos-port/release-0.5.2-verification.md)
+- 0.5.3 adds an uninstaller that asks about your files, and a Kick that works
+  for every player. [What was tested for 0.5.3](docs/macos-port/release-0.5.3-verification.md)
 - 0.4.9 finds complete game copies in the standard CrossOver and Wine folders.
   [What's new in 0.4.9](CHANGELOG.md#049---2026-12-11)
 - 0.4.0 moves the game from OpenGL to Metal and adds a render scale.

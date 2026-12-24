@@ -158,7 +158,7 @@ const matches = await core('matches');
 
 // extras.json
 {
-  const {diff, existing} = fixture('extras', ['existing']);
+  const {diff, existing, history} = fixture('extras', ['existing']);
   const {ConfigCatalog} = await core('config-catalog');
   const values = await core('config-values');
   const catalog = new ConfigCatalog(resource('ConfigCatalog'));
@@ -186,6 +186,19 @@ const matches = await core('matches');
     assert.deepEqual(between('seta m_filter "0"\n', '', own), []);
     const mixed = configChanges(version(''), version('seta cg_crosshairAlpha "1"\nseta sensitivity "3.5"\n'), 'cod2x', catalog, own);
     assert.equal(changeSentence(mixed), 'Mouse speed 5 → 3.5. Crosshair opacity Not set → 1.');
+  });
+  // `games` is how the desktop launchers find the game's keys. The page has a rule of its own, tested by
+  // launcher_game_keys.mjs: the game in a browser is in English and opens only its own archives.
+  record('extras', 'history', async () => {
+    const {changeSentence, configChanges} = await core('config-diff');
+    const {gameKeys} = await core('game-keys');
+    const own = gameKeys(new Map([['default_mp.cfg', text(history.own)]]), 'cod2x');
+    const version = config => ({config: text(config), metadata: null, chain: null});
+    for (const row of history.changes) {
+      const changes = configChanges(version(row.from), version(row.to), 'cod2x', catalog, row.keys ? own : new Map());
+      assert.deepEqual(changes.map(({id, label, before, after}) => ({id, label, before, after})), row.changes);
+      assert.equal(changeSentence(changes), row.summary);
+    }
   });
   const {checkConfigText} = await core('text-check');
   cases('extras', 'config', row => {

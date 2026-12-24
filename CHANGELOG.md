@@ -6,39 +6,76 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-24
+
+Uninstall with a choice for your files, a Kick that works for every player, and
+fixes for Mac and Windows.
+
 ### For players
 
 #### New
 
-- Uninstall CoD2 Unbound on a Mac from Settings › Advanced. On both systems it
-  asks what should happen to your files: keep them, or move them to the Trash or
-  Recycle Bin. Removing your CD key is a separate choice.
+- Uninstall CoD2 Unbound properly. You choose what happens to your loadouts,
+  demos, screenshots and hosted servers: they stay, or they go to the Trash or
+  the Recycle Bin. Removing your CD key is a separate choice, and your Call of
+  Duty 2 game folder isn't touched. On the Mac: Settings › Advanced. On Windows:
+  Settings › Apps › Installed apps.
 
 #### Fixed
 
+- Team mates' flags, objective letters, glow and blur show at every screen size.
+  With Direct3D 9 they were missing at some, for example on a 16-inch MacBook
+  Pro. A light line at the bottom of the picture is gone there too.
 - When an update is offered, What's New lists what it brings. Before, the button
   was missing.
-- A menu file with mistakes, from a mod or a server, no longer crashes the
-  game.
-- Kick on a server you host now works for every player. The list of players also
-  says when they can join again: after 5 minutes on a server anyone can find, at
-  once on your own network.
-- On the Mac, a server you host keeps its address, its player list, Kick and Next
-  Map when you change its port or admin password while it runs. The change applies
-  the next time it starts.
+- Kick on a server you host works for every player. The list of players also
+  says when they can join again: after 5 minutes, or at once in Original 1.3 on
+  your own network.
+- Check-up judges your loadout again after you have played, and so does the
+  check before you join a server. Before, one of the game's own keys made both
+  give up.
+- After the first game with a loadout, History no longer lists the settings and
+  keys that the game only wrote down as they were.
+- A menu file with mistakes, from a mod or a server, no longer crashes the game.
+- A damaged map or mod archive no longer freezes or closes the game.
+- The game checks the size of its tables when a mod brings unusually many
+  entries.
+- When the game can't start or join, for example because no CD key is stored, a
+  message says why. Before, the Windows game closed without a word, and the Mac
+  game showed only an error code.
 
 **On Mac**
 
+- A server you host keeps its address, its player list, Kick and Next Map when
+  you change its port or admin password while it runs. The change applies the
+  next time it starts.
+- The check before you join judges your loadout for CoD2x servers with zPAM
+  4.08. Before, it never gave an answer there.
 - The launcher always returns to the recording's page after you watch it.
   Before, it sometimes stayed on Home.
-- A recording with a space in its name now plays without being renamed first.
+- A recording with a space in its name plays without being renamed first.
 - In Settings › Advanced, the Tab key moves on from the extra launch options to
-  the buttons below. Before, it stayed in the text.
+  the buttons below.
 
 **On Windows**
 
 - Watching a recording with a space in its name no longer leaves a second one in
   Library.
+- A file too big for the Recycle Bin stays where it is, and the launcher says
+  so. Before, Windows offered to delete it for good.
+- "Launching Call of Duty 2…" goes away when the game has closed. Before, the
+  line could stay on the Hosting and Servers pages.
+- The check before you join a server no longer counts settings that the server
+  sets itself.
+
+### Known limitations
+
+- If CoD2 Unbound was installed for all users of a Windows PC, uninstalling
+  always keeps your files.
+
+### Technical
+
+- Mac and Windows packages are built from the same release commit.
 
 ## [0.5.2] - 2026-12-23
 

@@ -502,7 +502,12 @@ EMSCRIPTEN_KEEPALIVE void Sys_WebFrame(void)
 
 void Host_StartupError(const char *text)
 {
-    MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, text);
+    /* The page offers the CD key step for this one error. The engine passes on the
+     * sentence, in the player's language, so the page can't know it by its name. */
+    extern const char *SEH_LocalizeTextMessage(const char *msg, const char *context, int flag);
+    const char *noKey = SEH_LocalizeTextMessage("EXE_ERR_INVALID_CD_KEY", "error message", 1);
+    int needsKey = noKey && *noKey && strstr(text, noKey) != NULL;
+    MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0), $1 === 1); }, text, needsKey);
 }
 
 /* What only the game knows about the server in this tab: whether it has a

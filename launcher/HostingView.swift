@@ -945,7 +945,7 @@ private struct HostingPlayersSheet: View {
         let status = hosting.statuses[server.id]
         let players = status?.players ?? []
         SheetScaffold(icon: .symbol("person.2"), title: "Players on \(server.name)",
-                      message: status.map { "\(players.count) of \($0.maxPlayers). Kick removes a player; they can join again\(server.reach == .listed ? " after 5 minutes" : "")." } ?? "The server isn’t answering.",
+                      message: status.map { "\(players.count) of \($0.maxPlayers). Kick removes a player; they \(HostedKick.joinAgain(server))." } ?? "The server isn’t answering.",
                       actions: [.primary("Done") { hosting.showingPlayers = nil }]) {
             ScrollView {
                 FormGroup {

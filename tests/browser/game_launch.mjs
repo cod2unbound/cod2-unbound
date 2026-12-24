@@ -916,10 +916,12 @@ test('a game that stops after it started leaves the flag Home reads, once, and a
 
 test('a game that only lacks a CD key says so to Home, and is no crash', () => {
   const code = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
-  for (const [reason, mark, end] of [['EXE_ERR_INVALID_CD_KEY', 'key', 'closed'], ['Checksum mismatch', '1', 'stopped']]) {
+  // The engine hands over its sentence in the player's language, and says apart from it that the key is missing.
+  for (const [reason, noKey, mark, end] of [['EXE_ERR_INVALID_CD_KEY', false, 'key', 'closed'],
+      ['Error during initialization:\nA sentence in any language\n', true, 'key', 'closed'], ['Checksum mismatch', false, '1', 'stopped']]) {
     const stored = new Map(), ends = [];
-    runInNewContext(code + '\nstartupError(new Error(reason))', {
-      reason, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
+    runInNewContext(code + '\nstartupError(reason, noKey)', {
+      reason, noKey, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}},
       document:{getElementById:() => ({hidden:true})}, showBar() {}, setMsg() {}, location:{},
       Module:{gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }},
       started:true, gameLaunch:{home:'http://127.0.0.1/', scope:'cod2:/:'},

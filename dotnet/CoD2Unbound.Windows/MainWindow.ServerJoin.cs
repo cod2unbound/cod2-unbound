@@ -17,7 +17,7 @@ public sealed partial class MainWindow
             servers.RefreshActiveLoadout();
     }
 
-    internal async Task<string?> JoinServerAsync(ServerAddress target, UsageJoin source, GameEdition? requested = null,
+    internal async Task<JoinStatus?> JoinServerAsync(ServerAddress target, UsageJoin source, GameEdition? requested = null,
         GameServer? known = null, bool lookupUnknown = false, ServerReadySession? readyCheck = null,
         string? loadoutId = null, bool alreadyLookedUp = false)
     {
@@ -48,7 +48,7 @@ public sealed partial class MainWindow
         if (decision.Problem is { } problem)
         {
             session.ShowError(UsageProblem.ServerVersion);
-            return problem;
+            return new(problem);
         }
         if (running is not null && runningEdition is { } activeEdition && activeEdition != decision.Edition)
         {
@@ -115,18 +115,18 @@ public sealed partial class MainWindow
             () => session.JoinAsync(target, decision.Edition, source, known, loadout));
         return start switch
         {
-            GameStartState.Started => "Launching Call of Duty 2…",
+            GameStartState.Started => session.Game.State.StatusOf("Launching Call of Duty 2…"),
             null => null,
-            _ => "Call of Duty 2 is already running."
+            _ => session.Game.State.StatusOf(GameRunningNotice)
         };
     }
 
-    private async Task<string?> DeliverServerJoinAsync(GameProcessIdentity game, LaunchLink link, GameEdition edition,
+    private async Task<JoinStatus?> DeliverServerJoinAsync(GameProcessIdentity game, LaunchLink link, GameEdition edition,
         UsageJoin source, GameServer? known)
     {
         var delivery = await session.DeliverJoinAsync(game, link, edition, source, known);
         if (delivery == GameLinkDelivery.Delivered)
-            return "Sent the server link to Call of Duty 2.";
+            return new("Sent the server link to Call of Duty 2.", game);
         ShowServerJoinWarning(delivery == GameLinkDelivery.Pending
             ? "The game hasn't finished starting. Open the server link again after the menu appears."
             : "Could not deliver the server link to the game. Try again after the menu appears.");

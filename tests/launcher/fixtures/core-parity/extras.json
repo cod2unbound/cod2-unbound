@@ -428,6 +428,349 @@
     "Fast_loadout_2",
     "Stock"
   ],
+  "history" : {
+    "changes" : [
+      {
+        "changes" : [
+
+        ],
+        "from" : "seta m_filter \"1\"\nbind t \"\"\n",
+        "keys" : true,
+        "summary" : "No settings changed.",
+        "to" : "unbindall\nbind W \"+forward\"\nbind V \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nseta cg_blood \"1\"\nseta m_filter \"1\"\nseta sensitivity \"5\"\n"
+      },
+      {
+        "changes" : [
+          {
+            "after" : "3 keys changed",
+            "before" : "",
+            "id" : "binds",
+            "label" : "Key bindings"
+          }
+        ],
+        "from" : "seta m_filter \"1\"\nbind t \"\"\n",
+        "keys" : false,
+        "summary" : "Key bindings: 3 keys changed.",
+        "to" : "unbindall\nbind W \"+forward\"\nbind V \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nseta cg_blood \"1\"\nseta m_filter \"1\"\nseta sensitivity \"5\"\n"
+      },
+      {
+        "changes" : [
+          {
+            "after" : "3.5",
+            "before" : "5",
+            "id" : "sensitivity",
+            "label" : "Mouse speed"
+          },
+          {
+            "after" : "2 keys changed",
+            "before" : "",
+            "id" : "binds",
+            "label" : "Key bindings"
+          }
+        ],
+        "from" : "seta m_filter \"1\"\nbind t \"\"\n",
+        "keys" : true,
+        "summary" : "Mouse speed 5 → 3.5. Key bindings: 2 keys changed.",
+        "to" : "unbindall\nbind W \"+forward\"\nbind K \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nseta cg_blood \"1\"\nseta m_filter \"1\"\nseta sensitivity \"3.5\"\n"
+      },
+      {
+        "changes" : [
+          {
+            "after" : "Off",
+            "before" : "On",
+            "id" : "m_filter",
+            "label" : "Smooth mouse movement"
+          }
+        ],
+        "from" : "seta m_filter \"1\"\nbind t \"\"\n",
+        "keys" : true,
+        "summary" : "Smooth mouse movement On → Off.",
+        "to" : "bind t \"\"\n"
+      },
+      {
+        "changes" : [
+
+        ],
+        "from" : "seta m_filter \"0\"\n",
+        "keys" : true,
+        "summary" : "No settings changed.",
+        "to" : ""
+      },
+      {
+        "changes" : [
+          {
+            "after" : "1 key changed",
+            "before" : "",
+            "id" : "binds",
+            "label" : "Key bindings"
+          }
+        ],
+        "from" : "",
+        "keys" : true,
+        "summary" : "Key bindings: 1 key changed.",
+        "to" : "bind F1 \"vote yes\"\n"
+      },
+      {
+        "changes" : [
+          {
+            "after" : "1 key changed",
+            "before" : "",
+            "id" : "binds",
+            "label" : "Key bindings"
+          }
+        ],
+        "from" : "",
+        "keys" : true,
+        "summary" : "Key bindings: 1 key changed.",
+        "to" : "unbind w\n"
+      },
+      {
+        "changes" : [
+
+        ],
+        "from" : "bind w \"+forward\"\n",
+        "keys" : true,
+        "summary" : "No settings changed.",
+        "to" : ""
+      },
+      {
+        "changes" : [
+          {
+            "after" : "4 keys changed",
+            "before" : "",
+            "id" : "binds",
+            "label" : "Key bindings"
+          }
+        ],
+        "from" : "",
+        "keys" : true,
+        "summary" : "Key bindings: 4 keys changed.",
+        "to" : "unbindall\n"
+      },
+      {
+        "changes" : [
+          {
+            "after" : "3.5",
+            "before" : "5",
+            "id" : "sensitivity",
+            "label" : "Mouse speed"
+          },
+          {
+            "after" : "2 keys changed",
+            "before" : "",
+            "id" : "binds",
+            "label" : "Key bindings"
+          }
+        ],
+        "from" : "unbindall\nbind W \"+forward\"\nbind V \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nseta cg_blood \"1\"\nseta m_filter \"1\"\nseta sensitivity \"5\"\n",
+        "keys" : true,
+        "summary" : "Mouse speed 5 → 3.5. Key bindings: 2 keys changed.",
+        "to" : "unbindall\nbind W \"+forward\"\nbind K \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nseta cg_blood \"1\"\nseta m_filter \"1\"\nseta sensitivity \"3.5\"\n"
+      },
+      {
+        "changes" : [
+          {
+            "after" : "3.5",
+            "before" : "5",
+            "id" : "sensitivity",
+            "label" : "Mouse speed"
+          },
+          {
+            "after" : "2 keys changed",
+            "before" : "",
+            "id" : "binds",
+            "label" : "Key bindings"
+          }
+        ],
+        "from" : "unbindall\nbind W \"+forward\"\nbind V \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nseta cg_blood \"1\"\nseta m_filter \"1\"\nseta sensitivity \"5\"\n",
+        "keys" : false,
+        "summary" : "Mouse speed 5 → 3.5. Key bindings: 2 keys changed.",
+        "to" : "unbindall\nbind W \"+forward\"\nbind K \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nseta cg_blood \"1\"\nseta m_filter \"1\"\nseta sensitivity \"3.5\"\n"
+      },
+      {
+        "changes" : [
+          {
+            "after" : "Simple",
+            "before" : "Off",
+            "id" : "cg_drawfps",
+            "label" : "Show frame rate"
+          },
+          {
+            "after" : "200 MB",
+            "before" : "512 MB",
+            "id" : "com_hunkmegs",
+            "label" : "Game memory"
+          },
+          {
+            "after" : "Harbor",
+            "before" : "Unknown Soldier",
+            "id" : "name",
+            "label" : "Your name in game"
+          },
+          {
+            "after" : "supersample (nice)",
+            "before" : "dither (fast)",
+            "id" : "r_aaalpha",
+            "label" : "Smooth cut-out edges"
+          },
+          {
+            "after" : "3",
+            "before" : "5",
+            "id" : "sensitivity",
+            "label" : "Mouse speed"
+          }
+        ],
+        "from" : "",
+        "keys" : true,
+        "summary" : "Show frame rate Off → Simple. Your name in game Unknown Soldier → Harbor. Mouse speed 5 → 3. And 2 more.",
+        "to" : "seta com_hunkMegs \"200\"\nseta cg_drawFPS \"1\"\nseta r_aaAlpha \"2\"\nseta sensitivity \"3\"\nseta name \"Harbor\"\n"
+      },
+      {
+        "changes" : [
+          {
+            "after" : "Off",
+            "before" : "Simple",
+            "id" : "cg_drawfps",
+            "label" : "Show frame rate"
+          },
+          {
+            "after" : "512 MB",
+            "before" : "200 MB",
+            "id" : "com_hunkmegs",
+            "label" : "Game memory"
+          },
+          {
+            "after" : "Unknown Soldier",
+            "before" : "Harbor",
+            "id" : "name",
+            "label" : "Your name in game"
+          },
+          {
+            "after" : "dither (fast)",
+            "before" : "supersample (nice)",
+            "id" : "r_aaalpha",
+            "label" : "Smooth cut-out edges"
+          },
+          {
+            "after" : "5",
+            "before" : "3",
+            "id" : "sensitivity",
+            "label" : "Mouse speed"
+          }
+        ],
+        "from" : "seta com_hunkMegs \"200\"\nseta cg_drawFPS \"1\"\nseta r_aaAlpha \"2\"\nseta sensitivity \"3\"\nseta name \"Harbor\"\n",
+        "keys" : true,
+        "summary" : "Show frame rate Simple → Off. Your name in game Harbor → Unknown Soldier. Mouse speed 3 → 5. And 2 more.",
+        "to" : ""
+      }
+    ],
+    "games" : [
+      {
+        "archives" : {
+          "iw_00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAEm10dlbAAAAbAAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k7LLypPLEpR4koCiZQoKCVnJJbk5qekFpQm5WQmQ8XLFJRyC+IDSzOTs31Ti4sT01OhEgGOocGuCkol+enpOakKyTnxBYmlxakw49wsFZSUuABQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAASbXR2VsAAABsAAAADgAAAAAAAAAAAAAAAAAjAAAAZGVmYXVsdF9tcC5jZmdQSwUGAAAAAAIAAgBvAAAAqgAAAAAA"
+        },
+        "keys" : {
+          "116" : "chatmodepublic",
+          "118" : "mp_QuickMessage",
+          "119" : "+forward",
+          "153" : "toggle cl_paused"
+        },
+        "name" : "one file"
+      },
+      {
+        "archives" : {
+          "iw_00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAEm10dlbAAAAbAAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k7LLypPLEpR4koCiZQoKCVnJJbk5qekFpQm5WQmQ8XLFJRyC+IDSzOTs31Ti4sT01OhEgGOocGuCkol+enpOakKyTnxBYmlxakw49wsFZSUuABQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAASbXR2VsAAABsAAAADgAAAAAAAAAAAAAAAAAjAAAAZGVmYXVsdF9tcC5jZmdQSwUGAAAAAAIAAgBvAAAAqgAAAAAA",
+          "iw_01.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAASDwmsTAAAAEQAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0s7NL0stLVDiAgBQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAABIPCaxMAAAARAAAADgAAAAAAAAAAAAAAAAAjAAAAZGVmYXVsdF9tcC5jZmdQSwUGAAAAAAIAAgBvAAAAYgAAAAAA",
+          "iw_03.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAAO+qG0RAAAADwAAAA4AAABERUZBVUxUX01QLkNGR0vKzEtRKFdQ0k5KTM5W4gIAUEsBAhQAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAG1hcHMvUEsBAhQAFAAAAAgAAAAAAAO+qG0RAAAADwAAAA4AAAAAAAAAAAAAAAAAIwAAAERFRkFVTFRfTVAuQ0ZHUEsFBgAAAAACAAIAbwAAAGAAAAAAAA=="
+        },
+        "keys" : {
+          "119" : "+back"
+        },
+        "name" : "the last archive by name"
+      },
+      {
+        "archives" : {
+          "iw_00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAEm10dlbAAAAbAAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k7LLypPLEpR4koCiZQoKCVnJJbk5qekFpQm5WQmQ8XLFJRyC+IDSzOTs31Ti4sT01OhEgGOocGuCkol+enpOakKyTnxBYmlxakw49wsFZSUuABQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAASbXR2VsAAABsAAAADgAAAAAAAAAAAAAAAAAjAAAAZGVmYXVsdF9tcC5jZmdQSwUGAAAAAAIAAgBvAAAAqgAAAAAA",
+          "localized_german_iw00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAGPEuhURAAAADwAAAAwAAABsYW5ndWFnZS5jZmdLysxLUahSUNIuSczJVuICAFBLAQIUABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAAAAAAAABtYXBzL1BLAQIUABQAAAAIAAAAAABjxLoVEQAAAA8AAAAMAAAAAAAAAAAAAAAAACMAAABsYW5ndWFnZS5jZmdQSwUGAAAAAAIAAgBtAAAAXgAAAAAA"
+        },
+        "keys" : {
+          "116" : "chatmodepublic",
+          "118" : "mp_QuickMessage",
+          "119" : "+forward",
+          "122" : "+talk",
+          "153" : "toggle cl_paused"
+        },
+        "name" : "a language"
+      },
+      {
+        "archives" : {
+          "iw_00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAEm10dlbAAAAbAAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k7LLypPLEpR4koCiZQoKCVnJJbk5qekFpQm5WQmQ8XLFJRyC+IDSzOTs31Ti4sT01OhEgGOocGuCkol+enpOakKyTnxBYmlxakw49wsFZSUuABQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAASbXR2VsAAABsAAAADgAAAAAAAAAAAAAAAAAjAAAAZGVmYXVsdF9tcC5jZmdQSwUGAAAAAAIAAgBvAAAAqgAAAAAA",
+          "localized_german_iw00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAPazEOEUAAAAEgAAABcAAABkZWZhdWx0X2xvY2FsaXplX21wLmNmZ0vKzEtRqFRQ0k7LLypPLEpR4gIAUEsBAhQAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAG1hcHMvUEsBAhQAFAAAAAgAAAAAAPazEOEUAAAAEgAAABcAAAAAAAAAAAAAAAAAIwAAAGRlZmF1bHRfbG9jYWxpemVfbXAuY2ZnUEsFBgAAAAACAAIAeAAAAGwAAAAAAA=="
+        },
+        "keys" : {
+          "121" : "+forward"
+        },
+        "name" : "a language's own defaults"
+      },
+      {
+        "archives" : {
+          "iw_00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAEm10dlbAAAAbAAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k7LLypPLEpR4koCiZQoKCVnJJbk5qekFpQm5WQmQ8XLFJRyC+IDSzOTs31Ti4sT01OhEgGOocGuCkol+enpOakKyTnxBYmlxakw49wsFZSUuABQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAASbXR2VsAAABsAAAADgAAAAAAAAAAAAAAAAAjAAAAZGVmYXVsdF9tcC5jZmdQSwUGAAAAAAIAAgBvAAAAqgAAAAAA",
+          "iw_02.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAAAAAAACAAAAAAAAABcAAABkZWZhdWx0X2xvY2FsaXplX21wLmNmZwMAUEsBAhQAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAG1hcHMvUEsBAhQAFAAAAAgAAAAAAAAAAAACAAAAAAAAABcAAAAAAAAAAAAAAAAAIwAAAGRlZmF1bHRfbG9jYWxpemVfbXAuY2ZnUEsFBgAAAAACAAIAeAAAAFoAAAAAAA=="
+        },
+        "keys" : {
+          "116" : "chatmodepublic",
+          "118" : "mp_QuickMessage",
+          "119" : "+forward",
+          "153" : "toggle cl_paused"
+        },
+        "name" : "an empty file counts as missing"
+      },
+      {
+        "archives" : {
+          "iw_00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAEm10dlbAAAAbAAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k7LLypPLEpR4koCiZQoKCVnJJbk5qekFpQm5WQmQ8XLFJRyC+IDSzOTs31Ti4sT01OhEgGOocGuCkol+enpOakKyTnxBYmlxakw49wsFZSUuABQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAASbXR2VsAAABsAAAADgAAAAAAAAAAAAAAAAAjAAAAZGVmYXVsdF9tcC5jZmdQSwUGAAAAAAIAAgBvAAAAqgAAAAAA",
+          "localized_english_iw00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAGPEuhURAAAADwAAAAwAAABsYW5ndWFnZS5jZmdLysxLUahSUNIuSczJVuICAFBLAQIUABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAAAAAAAABtYXBzL1BLAQIUABQAAAAIAAAAAABjxLoVEQAAAA8AAAAMAAAAAAAAAAAAAAAAACMAAABsYW5ndWFnZS5jZmdQSwUGAAAAAAIAAgBtAAAAXgAAAAAA",
+          "localized_german_iw00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAGPEuhURAAAADwAAAAwAAABsYW5ndWFnZS5jZmdLysxLUahSUNIuSczJVuICAFBLAQIUABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAAAAAAAABtYXBzL1BLAQIUABQAAAAIAAAAAABjxLoVEQAAAA8AAAAMAAAAAAAAAAAAAAAAACMAAABsYW5ndWFnZS5jZmdQSwUGAAAAAAIAAgBtAAAAXgAAAAAA"
+        },
+        "keys" : {
+
+        },
+        "name" : "two languages"
+      },
+      {
+        "archives" : {
+          "iw_00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAEm10dlbAAAAbAAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k7LLypPLEpR4koCiZQoKCVnJJbk5qekFpQm5WQmQ8XLFJRyC+IDSzOTs31Ti4sT01OhEgGOocGuCkol+enpOakKyTnxBYmlxakw49wsFZSUuABQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAASbXR2VsAAABsAAAADgAAAAAAAAAAAAAAAAAjAAAAZGVmYXVsdF9tcC5jZmdQSwUGAAAAAAIAAgBvAAAAqgAAAAAA",
+          "iw_05.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAEm10dlbAAAAbAAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k7LLypPLEpR4koCiZQoKCVnJJbk5qekFpQm5WQmQ8XLFJRyC+IDSzOTs31Ti4sT01OhEgGOocGuCkol+enpOakKyTnxBYmlxakw49wsFZSUuABQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAASbXR2VsAAABsAAAADgAAAAAAAAAAAAAAAAA="
+        },
+        "keys" : {
+
+        },
+        "name" : "a damaged archive"
+      },
+      {
+        "archives" : {
+          "iw_00.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAEm10dlbAAAAbAAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k7LLypPLEpR4koCiZQoKCVnJJbk5qekFpQm5WQmQ8XLFJRyC+IDSzOTs31Ti4sT01OhEgGOocGuCkol+enpOakKyTnxBYmlxakw49wsFZSUuABQSwECFAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAbWFwcy9QSwECFAAUAAAACAAAAAAASbXR2VsAAABsAAAADgAAAAAAAAAAAAAAAAAjAAAAZGVmYXVsdF9tcC5jZmdQSwUGAAAAAAIAAgBvAAAAqgAAAAAA",
+          "zz_mine.iwd" : "UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAbWFwcy9QSwMEFAAAAAgAAAAAAAO+qG0RAAAADwAAAA4AAABkZWZhdWx0X21wLmNmZ0vKzEtRKFdQ0k5KTM5W4gIAUEsBAhQAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAG1hcHMvUEsBAhQAFAAAAAgAAAAAAAO+qG0RAAAADwAAAA4AAAAAAAAAAAAAAAAAIwAAAGRlZmF1bHRfbXAuY2ZnUEsFBgAAAAACAAIAbwAAAGAAAAAAAA=="
+        },
+        "keys" : {
+          "116" : "chatmodepublic",
+          "118" : "mp_QuickMessage",
+          "119" : "+forward",
+          "153" : "toggle cl_paused"
+        },
+        "name" : "a player's own archive"
+      },
+      {
+        "archives" : {
+
+        },
+        "keys" : {
+
+        },
+        "name" : "none"
+      }
+    ],
+    "own" : "bind w \"+forward\"\nbind t \"chatmodepublic\"\nbind v \"mp_QuickMessage\"\nbind PAUSE \"toggle cl_paused\"\nbind F9 \"\"\n"
+  },
   "input" : [
     {
       "button" : 0,
@@ -544,7 +887,7 @@
     "restored" : "TWFpbg0KLy8gcmV0YWluZWQgc2VsZWN0aW9uDQo=",
     "temporary" : "T3RoZXI="
   },
-  "swiftRevision" : "797adf13c85b93316a2e093c074179db51e01127",
+  "swiftRevision" : "44d365baf6a600909413e4528318c1936ad4184a",
   "values" : [
     {
       "choices" : [

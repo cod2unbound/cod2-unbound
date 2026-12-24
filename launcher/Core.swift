@@ -58,6 +58,9 @@ struct GameServer: Codable, Sendable, Identifiable {
         var conflicts = Set(queryConflicts ?? [])
         for (key, value) in info.fields {
             let name = key.lowercased()
+            // CoD2x getinfo uses the legacy discovery protocol even when getstatus
+            // identifies a 1.4 server with its actual join protocol.
+            if name == "protocol", value == "118", fields["protocol"] == "120", fields["shortversion"]?.hasPrefix("1.4.") == true { continue }
             if fields.contains(where: { $0.key.lowercased() == name && $0.value != value }) { conflicts.insert(name) }
             fields[key] = value
         }

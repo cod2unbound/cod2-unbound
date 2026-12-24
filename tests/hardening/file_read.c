@@ -83,6 +83,12 @@ int Com_sprintf(char *dest, int size, const char *fmt, ...)
     return length;
 }
 
+long unztell(unzFile file)
+{
+    (void)file;
+    return 0;
+}
+
 int unzReadCurrentFile(unzFile file, voidp buf, unsigned len)
 {
     (void)file;
