@@ -5,7 +5,7 @@ import re
 import secrets
 import socket
 import struct
-from collections import deque
+from collections import Counter, deque
 from contextlib import closing
 
 OOB = b'\xff' * 4
@@ -69,9 +69,12 @@ async def ipv4(host, port):
 # client details or arbitrary server variables.
 INFO_FIELDS = set(b'protocol hostname mapname clients sv_maxclients gametype pure minping maxping '
                   b'game sv_allowanonymous con_disabled pswrd ff kc hw mod voice pb'.split())
-INFO_LIFETIME = 15
-INFO_RATE = 30
-INFO_WINDOW = 1.01  # Leave 10 ms for timer and delivery jitter per 30 sends.
+# A pass over 1000 servers takes 17 seconds, and a server whose reply was lost
+# keeps its details until the pass after the next.
+INFO_LIFETIME = 45
+INFO_RATE = 60
+INFO_WINDOW = 1.01  # Leave 10 ms for timer and delivery jitter per 60 sends.
+INFO_SPACING = .1  # Between two questions to one address, which can run many servers.
 
 
 def _public_fields(raw, challenge):
@@ -148,6 +151,17 @@ class _GameInfoReplies(asyncio.DatagramProtocol):
                 del self.pending[peer]
 
 
+def spread(peers):
+    """Sort servers so that those at one address are far apart, each address evenly over the whole list."""
+    many = Counter(ip for ip, _ in peers)
+    seen = Counter()
+    placed = []
+    for ip, port in sorted(peers):
+        placed.append((seen[ip] / many[ip], ip, port))
+        seen[ip] += 1
+    return [(ip, port) for _, ip, port in sorted(placed)]
+
+
 class _PartialReply(set):
     """Addresses from packets of a list whose last packet did not arrive."""
 
@@ -186,7 +200,7 @@ class ServerDirectory:
         # and protocol listings so one address range cannot occupy every
         # early slot. Shared addresses form their own group. Only the
         # game's reply determines the edition.
-        peers = sorted(self.servers)
+        peers = spread(self.servers)
         if len(self.master_replies) < 2:
             yield from peers
             return
@@ -222,7 +236,7 @@ class ServerDirectory:
         limit = min(MAX_SERVERS, INFO_RATE * MASTER_TIMEOUT)
         if self._opening is None or len(self._early) >= limit:
             return
-        for peer in sorted(peers):
+        for peer in spread(peers):
             if peer not in self._early:
                 self._early.add(peer)
                 self._opening.put_nowait(peer)
@@ -290,24 +304,25 @@ class ServerDirectory:
     async def _sweep(self, transport, replies):
         loop = asyncio.get_running_loop()
         sent = deque(maxlen=INFO_RATE)
+        asked = {}
         next_send = loop.time()
         while True:
             started = loop.time()
-            # A long directory can take more than one refresh interval.
-            # Replies from its tail still have the full three seconds.
-            replies.pending = {addr: request for addr, request in replies.pending.items()
-                               if started - request[1] <= 3}
-            # Long lists take almost the whole cache lifetime. Only
-            # skip a player reply if it can cover the next pass.
-            reuse = max(0, INFO_LIFETIME - max(12, len(self.servers) * INFO_WINDOW / INFO_RATE) - 1)
+            # Only skip a recent reply if it can cover the next two
+            # passes, so that one lost packet empties no row.
+            crowd = max(Counter(ip for ip, _ in self.servers).values(), default=0)
+            lasts = max(12, len(self.servers) * INFO_WINDOW / INFO_RATE, crowd * INFO_SPACING)
+            reuse = max(0, INFO_LIFETIME - 2 * lasts - 4)
             async for peer in self._sweep_order():
-                if peer in replies.pending:
+                # Replies to the end of the last pass still have the full three seconds.
+                if (waiting := replies.pending.get(peer)) and loop.time() - waiting[1] <= 3:
                     continue
                 # Schedule against the clock so timer rounding does not
                 # accumulate across hundreds of servers. Also enforce
                 # the limit over every rolling second, even after stalls.
                 if len(sent) == INFO_RATE:
                     next_send = max(next_send, sent[0] + INFO_WINDOW)
+                next_send = max(next_send, asked.get(peer[0], 0) + INFO_SPACING)
                 if next_send > loop.time():
                     await asyncio.sleep(next_send - loop.time())
                 if peer not in self.servers and peer not in self._early:
@@ -320,7 +335,11 @@ class ServerDirectory:
                 replies.pending[peer] = (challenge, now)
                 transport.sendto(OOB + b'getinfo ' + challenge, peer)
                 sent.append(loop.time())
+                asked[peer[0]] = sent[-1]
                 next_send = max(next_send + 1 / INFO_RATE, now + 0.9 / INFO_RATE)
+            replies.pending = {addr: request for addr, request in replies.pending.items()
+                               if loop.time() - request[1] <= 3}
+            asked = {ip: at for ip, at in asked.items() if loop.time() - at < INFO_SPACING}
             await asyncio.sleep(max(0, started + 12 - loop.time()))
 
     async def query(self, master, protocol):

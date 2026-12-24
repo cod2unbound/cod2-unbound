@@ -1,13 +1,16 @@
 import asyncio
+import random
 import socket
 import struct
 import sys
 import unittest
 from unittest.mock import AsyncMock
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'web'))
-from server_directory import RESPONSE, ServerDirectory, _parse_reply, parse_servers
+import server_directory
+from server_directory import RESPONSE, ServerDirectory, _parse_reply, parse_servers, spread
 
 
 PACKET_RECORDS = 111
@@ -24,6 +27,106 @@ def master_list(servers):
     servers = list(servers)
     parts = [servers[i:i + PACKET_RECORDS] for i in range(0, len(servers), PACKET_RECORDS)] or [[]]
     return [master_response(*part, end=b'EOF' if part is parts[-1] else b'EOT') for part in parts]
+
+
+class QuickLoop(asyncio.SelectorEventLoop):
+    """Time passes only when everybody waits, and then at once."""
+
+    def __init__(self):
+        super().__init__()
+        self.now = 0
+        select = self._selector.select
+
+        def skip(timeout):
+            events = select(0)
+            if not events and timeout:
+                self.now += timeout
+            return events
+
+        self._selector.select = skip
+
+    def time(self):
+        return self.now
+
+
+def many_servers(count):
+    """As the real lists are: a third alone at its address, the others on hosts that run up to 60."""
+    servers, host = [], 0
+    sizes = [60, 45, 40, 33, 30, 24, 20, 16, 12, 10, 8, 6, 5, 4, 3, 2, 2]
+    while len(servers) < count:
+        size = min(sizes[host % 17] if host % 50 < 17 else 1, count - len(servers))
+        servers += [(f'192.0.{host >> 8}.{host & 255}', 28960 + i) for i in range(size)]
+        host += 1
+    return servers
+
+
+class SweepTests(unittest.TestCase):
+    def sweep(self, servers, seconds, lost=0):
+        """Run the relay's own questions for a while. Gives when each was asked, and how many rows were empty each second."""
+        asked, empty = [], []
+        directory = ServerDirectory([], [('127.0.0.1', 27950)])
+        directory.query = AsyncMock(side_effect=lambda master, protocol: set(servers) if protocol == 118 else set())
+        chance, missing = random.Random(4), set()
+
+        async def play():
+            loop = asyncio.get_running_loop()
+
+            async def endpoint(make, **_):
+                replies = make()
+
+                def sendto(data, peer):
+                    asked.append((loop.time(), peer))
+                    # Never two of one server in a row.
+                    if peer in missing or chance.random() >= lost:
+                        missing.discard(peer)
+                        info = (server_directory.OOB + b'infoResponse\n\\challenge\\' + data.split()[1] +
+                                br'\protocol\118\hostname\Cedar\mapname\mp_toujane\gametype\dm')
+                        loop.call_later(.08, replies.datagram_received, info, peer)
+                    else:
+                        missing.add(peer)
+
+                return unittest.mock.Mock(sendto=sendto), replies
+
+            with unittest.mock.patch.object(loop, 'create_datagram_endpoint', endpoint):
+                worker = asyncio.create_task(directory.keep_fresh())
+                for _ in range(seconds):
+                    await asyncio.sleep(1)
+                    empty.append(sum(len(row) == 2 for row in directory.rows(loop.time())))
+                worker.cancel()
+                await asyncio.gather(worker, return_exceptions=True)
+
+        with asyncio.Runner(loop_factory=QuickLoop) as runner:
+            runner.run(play())
+        return asked, empty
+
+    def test_every_row_keeps_its_details(self):
+        for count, full in ((560, 11), (1000, 19)):
+            for lost in (0, .05):
+                with self.subTest(count=count, lost=lost):
+                    servers = many_servers(count)
+                    self.assertEqual(len(set(servers)), count)
+                    asked, empty = self.sweep(servers, 200, lost)
+                    if not lost:
+                        self.assertEqual(set(empty[full:]), {0})
+                    # Some of the replies that never came belong to the first pass.
+                    self.assertEqual(set(empty[3 * full:]), {0})
+                    self.assertGreater(empty[0], 0)
+                    times = [at for at, _ in asked]
+                    self.assertGreater(min(b - a for a, b in zip(times, times[60:])), 1)
+                    last = {}
+                    for at, (ip, _) in asked:
+                        self.assertGreater(at - last.get(ip, -1), .0999, ip)
+                        last[ip] = at
+
+    def test_servers_of_one_address_are_far_apart(self):
+        servers = many_servers(560)
+        order = spread(servers)
+        self.assertEqual(order, spread(set(servers)))
+        self.assertCountEqual(order, servers)
+        # Whoever asks from the top, at any pace, asks no address in a row.
+        for start in range(0, 560, 60):
+            self.assertLessEqual(max(Counter(ip for ip, _ in order[start:start + 60]).values()), 9)
+        self.assertGreater(max(Counter(ip for ip, _ in sorted(servers)[:60]).values()), 50)
 
 
 class DirectoryTests(unittest.IsolatedAsyncioTestCase):
@@ -227,12 +330,12 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertCountEqual(order, peers)
         self.assertEqual(order[:8], [peers[i] for i in (0, 16, 20, 22, 1, 17, 21, 23)])
         self.assertEqual(rows[2], (*peers[20], 23, 'current'))
-        self.assertEqual(list(directory.rows(17)), order)
+        self.assertEqual(list(directory.rows(46)), order)
         directory.next_refresh = 0
         replies.clear()
         replies[a, 118] = set(peers[1:9])
         await directory.refresh()
-        self.assertEqual(list(directory.rows(18)), peers[1:9])
+        self.assertEqual(list(directory.rows(47)), peers[1:9])
 
     async def test_complete_status_only_supplies_a_temporary_launcher_preview(self):
         directory = ServerDirectory([], [])
@@ -260,7 +363,7 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
             'protocol': '118', 'hostname': 'Juniper', 'mapname': 'mp_toujane',
             'gametype': 'sd', 'sv_maxclients': '16', 'pb': '0', 'pswrd': '1',
             'mod': '1', 'pure': '1', 'shortversion': '1.4.6', 'game': 'testmod', 'clients': '2'})
-        self.assertEqual(list(directory.rows(20.031, launcher=True)), [peer])
+        self.assertEqual(list(directory.rows(50.031, launcher=True)), [peer])
         info = (b'\xff\xff\xff\xffinfoResponse\n' +
                 br'\challenge\xyz\protocol\118\hostname\Cedar\mapname\mp_toujane\gametype\dm')
         directory.record(peer, info, b'xyz', 6, 6.01)
@@ -278,14 +381,14 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         for bad in (packet.replace(b'xyz', b'abc'), packet+b'\\hostname\\duplicate',
                     packet.replace(b'118', b'999'), packet.replace(b'infoResponse', b'statusResponse')):
             directory.record(peer, bad, b'xyz', 1, 1.025)
-        self.assertEqual(list(directory.rows(2)), [peer, other])
+        self.assertCountEqual(directory.rows(2), [peer, other])
         directory.record(peer, packet, b'xyz', 1, 1.025)
-        first, second = directory.rows(2)
+        second, first = sorted(directory.rows(2), key=len)
         self.assertEqual(first[:3], (*peer, 25))
         self.assertEqual(first[3], r'\protocol\118\hostname\Juniper\mapname\mp_toujane\gametype\sd'
                                    r'\clients\3\sv_maxclients\12')
         self.assertEqual(second, other)
-        self.assertEqual(list(directory.rows(17)), [peer, other])
+        self.assertEqual(sorted(directory.rows(46.025)), [peer, other])
 
     async def test_cold_gateway_prepares_early_replies_without_publishing_a_partial_directory(self):
         loop = asyncio.get_running_loop()

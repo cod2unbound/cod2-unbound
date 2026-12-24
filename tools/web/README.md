@@ -77,10 +77,15 @@ A gateway operator can opt into `--warm-directory` to keep those replies
 ready before a player opens the server list. The gateway sends game info
 requests while it runs, even with no players connected. Leave it off for
 a player's local relay. It uses only the approved directory entries and
-keeps public info fields for 15 seconds. It never requests player rosters.
+keeps public info fields for 45 seconds. It never requests player rosters.
 The site's own start command leaves it off: the list is usable a second after
 a refresh without it, and other people's servers would be asked day and night
 with nobody there.
+
+A master sends its list as several packets of up to 111 servers. Each but the
+last ends with `\EOT`, which ends only the packet. `\EOF` ends the list. The
+gateway reads until then and a quarter of a second longer, because packets can
+overtake each other. A list without its end adds servers and withdraws none.
 
 The gateway refreshes the master list every 15 seconds independently
 of game info requests. During a lookup it can serve the previous nonempty
@@ -91,8 +96,9 @@ Only the merged list is published. The first lookup still has to finish
 before the list is available.
 
 The gateway starts another game info pass after 12 seconds or when the previous
-pass finishes, whichever is later. It sends at most 30 requests per
-second. A newly started gateway or a large directory can have partial
+pass finishes, whichever is later. It sends at most 60 requests per
+second and 10 to one address, and spreads servers of one address over the
+list. One lost reply empties no row of a list of 1000 servers. A newly started gateway or a large directory can have partial
 coverage. Missing or expired details follow the ordinary in-game ping
 path. Closing the gateway stops both tasks.
 
@@ -101,7 +107,7 @@ invitations. Once a full status reply arrives during a refresh, background
 rows try status first. A complete roster and zero reserved slots can
 supply the player count and public capacity directly. Private slots,
 missing fields or a delayed response trigger a separate info request.
-The launcher requests `/servers?details=1&launcher=1`. For 15 seconds the
+The launcher requests `/servers?details=1&launcher=1`. For 45 seconds the
 relay can reuse public details from a complete status reply with no reserved
 slots. It counts roster lines and discards their contents. Previews never
 enable Join. The in-game list still receives only actual info replies so
