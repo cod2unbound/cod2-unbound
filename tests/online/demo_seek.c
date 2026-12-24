@@ -84,6 +84,7 @@ static void take(void)
     if (lastTaken < 100 && clients[0].snap.messageNum >= 100 && clients[0].snap.messageNum < FIRST_PART) {
         CL_DemoRememberDvar("cg_objectiveText");
         strcpy(dvarValue, "changed by the server");
+        CL_DemoDvarChanged("cg_objectiveText");
     }
     lastTaken = clients[0].snap.messageNum;
 }
@@ -151,6 +152,10 @@ int FS_FTell(fileHandle_t f) { assert(f == 3); return file; }
 static const dvar_t known;
 const dvar_t *Dvar_FindVar(const char *name) { (void)name; return &known; }
 const char *Dvar_GetVariantString(const char *name) { (void)name; return dvarValue; }
+const char *Dvar_DisplayableLatchedValue(const dvar_t *dvar) { (void)dvar; return dvarValue; }
+Bool Dvar_HasLatchedValue(const dvar_t *dvar) { (void)dvar; return 0; }
+const dvar_t *Dvar_SetFromStringByNameFromSource(const char *name, const char *value, DvarSetSource source)
+{ (void)name, (void)value, (void)source; abort(); }
 void Dvar_SetFromStringByName(const char *name, const char *value)
 {
     assert(!strcmp(name, "cg_objectiveText"));
