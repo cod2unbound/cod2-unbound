@@ -26,6 +26,8 @@ CODES = [int(code, 16) for code in """
 """.split()]
 LONGEST = 11
 LARGEST = 0x20000
+# How the ID of a browser player starts.
+MARK = b'c0d2eb'
 
 
 def _by_first_bits():
@@ -109,7 +111,7 @@ def player_id(authorization):
     # Never change this text after the first release: every player would get another ID, and every
     # ban made by it would be void. src/web/cod2x_player_identity.c has the same.
     digest = hashlib.sha256(b'browser player identity 1\n' + request[1].upper()).hexdigest()
-    return b'c0d2eb' + digest[:26].encode('ascii')
+    return MARK + digest[:26].encode('ascii')
 
 
 def web_download(packet, challenge, file):

@@ -1799,6 +1799,39 @@ class MatchLimits(unittest.IsolatedAsyncioTestCase):
                     total += len(reply)
         self.assertLess(total, 10240 + 2048 * 10)
 
+    def test_a_joined_player_asks_no_more_than_a_stranger(self):
+        near, far, other = (self.HOME, 40000), ('8.8.8.8', 28960), (self.HOME, 40001)
+        self.match.accepts(relay.OOB + b'getchallenge', near, 0)
+        self.match.reply(relay.OOB + b'challengeResponse 5', near, 0)
+        self.match.accepts(relay.OOB + b'connect "\\challenge\\5"', near, 0)
+        self.assertTrue(self.match.peers[near].player)
+        self.player(far)
+        for player in (near, far):
+            asked = sum(self.match.accepts(relay.OOB + word, player, 10 + tick / 100)
+                        for tick in range(1000) for word in (b'getstatus x', b'getchallenge'))
+            self.assertLessEqual(asked, 20 + 10 * 10)
+            self.assertGreaterEqual(asked, 100)
+            # The match itself and the voice go on beside it.
+            self.assertTrue(self.match.accepts(b'\1\0\0\0x', player, 20))
+        # Somebody else behind this machine's address has an allowance of their own.
+        self.assertTrue(self.match.accepts(self.INFO, other, 19.99))
+
+    def test_only_players_of_this_machine_carry_the_browser_mark(self):
+        own, computer = b'c0d2eb' + b'5' * 26, b'0123456789abcdef' * 2
+        for now, (address, player, passes) in enumerate((
+                ((self.HOME, 40000), own, True), (('8.8.8.8', 28960), own, False),
+                (('8.8.4.4', 28960), computer, True), (('9.9.9.9', 28960), own.upper(), False))):
+            self.assertTrue(self.match.accepts(relay.OOB + b'getchallenge', address, now))
+            self.match.reply(relay.OOB + b'challengeResponse 5', address, now)
+            request = relay.OOB + b'connect "\\challenge\\5\\CL_hwid2\\%s\\name\\x"' % player
+            self.assertEqual(self.match.accepts(request, address, now), passes, address)
+            self.assertEqual(self.match.peers[address].joining, passes)
+        # Nor may somebody who already joined come back with it. A name is only a name.
+        self.player(('8.8.8.8', 28961), 4)
+        for text, passes in ((b'cl_hwid2\\' + own, False), (b'name\\' + own, True)):
+            request = relay.OOB + b'connect "\\challenge\\5\\%s"' % text
+            self.assertEqual(self.match.accepts(request, ('8.8.8.8', 28961), 5), passes)
+
     def test_a_browser_player_of_this_machine_needs_no_word(self):
         address = self.HOME, 40000
         self.match.accepts(relay.OOB + b'getchallenge', address, 0)
