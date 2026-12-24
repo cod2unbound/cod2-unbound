@@ -15,7 +15,14 @@
     "prerelease": true,
     "published_at": "2026-11-02T18:40:00Z",
     "html_url": "https://github.com/cod2unbound/cod2-unbound/releases/tag/v0.2.0-beta.1",
-    "body": "## Highlights\r\n\r\n- **Launcher redesign** with [Liquid Glass](https://developer.apple.com/design/) navigation.\r\n- Server browser favourites.\r\n\r\n## Install\r\nUnzip it."
+    "body": "## Highlights\r\n\r\n- **Launcher redesign** with [Liquid Glass](https://developer.apple.com/design/) navigation.\r\n- Server browser favourites.\r\n\r\n## Install\r\nUnzip it.",
+    "assets": [
+      {
+        "name": "CoD2-Unbound-0.2.0-beta.1-macos-arm64.zip",
+        "size": 1,
+        "browser_download_url": "https://github.com/cod2unbound/cod2-unbound/releases/download/v0.2.0-beta.1/CoD2-Unbound-0.2.0-beta.1-macos-arm64.zip"
+      }
+    ]
   },
   {
     "tag_name": "v0.1.1",
@@ -24,7 +31,14 @@
     "prerelease": false,
     "published_at": "2026-10-20T09:00:00Z",
     "html_url": "https://example.com/not-github",
-    "body": "Fixes `r_mode` on 6K displays and keeps raw mouse input on after alt-tab. This sentence is long enough to need trimming because it keeps going with more and more detail about every small change in the release, far beyond the dispatch length."
+    "body": "Fixes `r_mode` on 6K displays and keeps raw mouse input on after alt-tab. This sentence is long enough to need trimming because it keeps going with more and more detail about every small change in the release, far beyond the dispatch length.",
+    "assets": [
+      {
+        "name": "CoD2-Unbound-0.1.1-macos-arm64.zip",
+        "size": 1,
+        "browser_download_url": "https://github.com/cod2unbound/cod2-unbound/releases/download/v0.1.1/CoD2-Unbound-0.1.1-macos-arm64.zip"
+      }
+    ]
   },
   {
     "tag_name": "v0.1.0",
@@ -33,6 +47,13 @@
     "prerelease": false,
     "published_at": "2026-10-04T13:13:24Z",
     "html_url": "https://github.com/cod2unbound/cod2-unbound/releases/tag/v0.1.0",
-    "body": "**Call of Duty 2 multiplayer, native on Apple silicon. CoD2x 1.4 compatible.**\n\nFirst public release. Bring your own licensed copy of Call of Duty 2; no game content is included.\n\n### Install\n\n1. Download the zip."
+    "body": "**Call of Duty 2 multiplayer, native on Apple silicon. CoD2x 1.4 compatible.**\n\nFirst public release. Bring your own licensed copy of Call of Duty 2; no game content is included.\n\n### Install\n\n1. Download the zip.",
+    "assets": [
+      {
+        "name": "CoD2-Unbound-0.1.0-macos-arm64.zip",
+        "size": 1,
+        "browser_download_url": "https://github.com/cod2unbound/cod2-unbound/releases/download/v0.1.0/CoD2-Unbound-0.1.0-macos-arm64.zip"
+      }
+    ]
   }
 ]

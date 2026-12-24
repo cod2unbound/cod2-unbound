@@ -552,6 +552,17 @@ final class QuietApplication: NSApplication {
     @MainActor private static func updateWithHostedServer(feed: URL, game: URL) async throws {
         precondition(feed.scheme == "http" && feed.host == "127.0.0.1")
         let model = LauncherModel()
+        // Ten newer releases without a file for a Mac: no update and no error.
+        let others = (0..<10).map { #"{"tag_name":"v9.1.\#($0)","assets":[{"name":"CoD2-Unbound-9.1.\#($0)-windows-x64-setup.exe"}]}"# }
+        let list = Data(("[" + others.joined(separator: ",") + "]").utf8)
+        model.checkUpdates(automatic: false, using: { request in
+            (request.url == ReleaseNotes.url ? list : Data("{}".utf8),
+             HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        })
+        await model.updateTask?.value
+        precondition(model.updateWasChecked && !model.updateError && model.updateOffer == nil && model.availableVersion == nil
+            && model.lastUpdateCheck != nil && model.updateMessage.hasPrefix("You’re up to date"), model.updateMessage)
+        print("PASS: ten releases without a file for a Mac: no update, no error.")
         model.hosting.gameBundle = game
         let fixtureData = ProcessInfo.processInfo.environment["COD2_TEST_HOSTING_GAME_DATA"]
         let data = URL(fileURLWithPath: fixtureData ?? NSHomeDirectory() + "/hosting-test")

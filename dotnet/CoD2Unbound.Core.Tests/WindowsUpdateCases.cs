@@ -10,8 +10,10 @@ internal static partial class Program
     private const string UpdateVersion = "0.5.1";
     private const string SetupName = "CoD2-Unbound-0.5.1-windows-x64-setup.exe";
     private const string SumsName = "SHA256SUMS";
-    private const string GitHubRoot = "https://github.com/cod2unbound/cod2-unbound/releases/download/v0.5.1/";
-    private const string MirrorRoot = "https://cod2unbound.com/releases/v0.5.1/";
+    private const string GitHubDownloads = "https://github.com/cod2unbound/cod2-unbound/releases/download/";
+    private const string MirrorDownloads = "https://cod2unbound.com/releases/";
+    private const string GitHubRoot = GitHubDownloads + "v0.5.1/";
+    private const string MirrorRoot = MirrorDownloads + "v0.5.1/";
     private const string GitHubReleases = "https://api.github.com/repos/cod2unbound/cod2-unbound/releases?per_page=10";
     private const string MirrorReleases = "https://cod2unbound.com/update/releases.json";
     private const string GitHubNews = "https://raw.githubusercontent.com/cod2unbound/cod2-unbound/main/docs/news.json";
@@ -135,7 +137,7 @@ internal static partial class Program
         Check("Release check uses GitHub first and links the stable release even when a preview is listed first", () =>
         {
             string stable = UpdateRelease(GitHubRoot, GitHubNotes);
-            string withPreview = """[{"tag_name":"v0.5.2-rc","prerelease":true,"html_url":"https://github.com/preview"},""" + stable[1..];
+            string withPreview = """[{"tag_name":"v0.5.2-rc","prerelease":true,"html_url":"https://github.com/preview","assets":[{"name":"CoD2-Unbound-0.5.2-rc-windows-x64-setup.exe"}]},""" + stable[1..];
             using var http = new UpdateHttp(Reply(HttpStatusCode.OK, withPreview), Reply(HttpStatusCode.NotFound));
             var result = RunCheck(http.Download);
             Equal(UpdateVersion, result.State.Offer?.Version);
@@ -161,6 +163,43 @@ internal static partial class Program
                 Sequence(["application/vnd.github+json", "", ""], http.Accepts);
             });
 
+        // Neither the browser version's releases, which have no file, nor the ones with only a file for the Mac are offered
+        // or listed on Windows, whichever list answers. CoreTests.swift has the same lists the other way round.
+        (string Version, bool Mac, bool Windows)[] none =
+            [.. Enumerable.Range(0, 10).Select(index => ($"0.7.{9 - index}", index % 2 != 0, false))];
+        foreach (var (why, releases, listed) in new (string, (string Version, bool Mac, bool Windows)[], string[])[] {
+            ("a browser release in front", [("0.6.0", false, false), ("0.5.3", true, true), ("0.5.2", true, true)], ["0.5.3", "0.5.2"]),
+            ("a Mac release in front", [("0.5.4", true, false), ("0.5.3", true, true)], ["0.5.3"]),
+            ("nine of both kinds in front", [.. none[..9], ("0.5.3", false, true)], ["0.5.3"]),
+            ("ten releases without a file for Windows", none, []) })
+            foreach (bool github in new[] { true, false })
+                Check($"Only a release with a Setup is offered: {why}, from {(github ? "GitHub" : "the website")}", () =>
+                {
+                    string root = github ? GitHubDownloads : MirrorDownloads;
+                    var list = Reply(HttpStatusCode.OK, ReleaseList(root, releases));
+                    using var http = github ? new UpdateHttp(list, Reply(HttpStatusCode.NotFound))
+                        : new UpdateHttp(Reply(HttpStatusCode.InternalServerError), list, Reply(HttpStatusCode.NotFound));
+                    var cached = new ReleaseDispatch("NEW", "Cached", "", null, null, "0.5.0");
+                    var result = RunCheck(http.Download, new() { Dispatches = [cached] });
+                    http.AssertRequests(github ? [GitHubReleases, GitHubNews] : [GitHubReleases, MirrorReleases, GitHubNews]);
+                    Equal(UpdateIssue.None, result.State.Issue);
+                    Equal<UpdateFailureStage?>(null, result.State.FailedStage);
+                    Equal(true, result.State.CheckedAt is not null);
+                    if (listed.Length == 0)
+                    {
+                        Equal(UpdatePhase.Idle, result.State.Phase);
+                        Equal<string?>(null, result.State.AvailableVersion);
+                        Equal<ReleaseOffer?>(null, result.State.Offer);
+                        Equal(cached, result.Library.Dispatches.Single());
+                        return;
+                    }
+                    Equal(UpdatePhase.Offered, result.State.Phase);
+                    Equal(listed[0], result.State.AvailableVersion);
+                    Equal($"{root}v{listed[0]}/CoD2-Unbound-{listed[0]}-windows-x64-setup.exe", result.State.Offer?.Archive.Url.AbsoluteUri);
+                    Equal($"{listed[0]} is here", result.State.Notes.Single().Title);
+                    Sequence(listed, result.Library.Dispatches.Select(item => item.Version!));
+                });
+
         Check("Two unavailable release lists leave the check retryable", () =>
         {
             using var http = new UpdateHttp(Reply(HttpStatusCode.ServiceUnavailable), Reply(HttpStatusCode.ServiceUnavailable),
@@ -180,8 +219,9 @@ internal static partial class Program
 
         Check("Release check refuses bad asset metadata from a usable GitHub list", () =>
         {
-            using var http = new UpdateHttp(Reply(HttpStatusCode.OK, UpdateRelease(GitHubRoot + "bad/", GitHubNotes)),
-                Reply(HttpStatusCode.NotFound));
+            // It isn't passed over for the older release either.
+            using var http = new UpdateHttp(Reply(HttpStatusCode.OK, UpdateRelease(GitHubRoot + "bad/", GitHubNotes)[..^1] + "," +
+                ReleaseList(GitHubDownloads, [("0.5.0", true, true)])[1..]), Reply(HttpStatusCode.NotFound));
             var result = RunCheck(http.Download);
             Equal(UpdateIssue.Refused, result.State.Issue);
             Equal<ReleaseOffer?>(null, result.State.Offer);
@@ -414,6 +454,17 @@ internal static partial class Program
             {"name":"{{SetupName}}","size":{{SetupBytes.Length}},"browser_download_url":"{{root}}{{SetupName}}"},
             {"name":"{{SumsName}}","size":{{SetupSums.Length}},"browser_download_url":"{{root}}{{SumsName}}"}]}]
         """;
+
+    private static string ReleaseList(string root, (string Version, bool Mac, bool Windows)[] releases) =>
+        "[" + string.Join(",", releases.Select(release =>
+        {
+            string name = $"CoD2-Unbound-{release.Version}-";
+            string[] files = [.. release.Mac ? new[] { name + "macos-arm64.zip" } : [], .. release.Windows ? new[] { name + "windows-x64-setup.exe" } : [],
+                .. release.Mac || release.Windows ? new[] { SumsName } : []];
+            string assets = string.Join(",", files.Select(file =>
+                $$"""{"name":"{{file}}","size":9,"browser_download_url":"{{root}}v{{release.Version}}/{{file}}"}"""));
+            return $$"""{"tag_name":"v{{release.Version}}","body":"### New\n- {{release.Version}} is here.","assets":[{{assets}}]}""";
+        })) + "]";
 
     private static ReleaseOffer UpdateOffer(string root = GitHubRoot)
     {
