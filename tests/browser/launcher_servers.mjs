@@ -412,6 +412,8 @@ test('a server with its own mod or map says so before the join', async () => {
   assert.equal(customFiles({mod: '', map: ''}), '');
   assert.match(customFiles({mod: 'mods/northwind', map: 'mp_saltmarsh'}), /^Runs the mod northwind and the custom map Saltmarsh\. The game downloads/);
   assert.match(customFiles({mod: 'northwind', map: 'mp_Toujane'}), /^Runs the mod northwind\. /);
+  assert.match(customFiles({mod: 'Modified', map: 'mp_toujane'}), /^Runs files of its own\. /);
+  assert.match(customFiles({mod: 'Modified', map: 'mp_saltmarsh'}), /^Runs files of its own and the custom map Saltmarsh\. /);
   assert.match(customFiles({mod: '', map: 'mp_saltmarsh'}), /^Runs the custom map Saltmarsh\. /);
 });
 
@@ -464,7 +466,10 @@ test('server and roster colours survive discovery without changing plain names o
     assert.equal(unnamed.name,unnamed.address);
     assert.equal(unnamed.displayName,undefined);
     assert.deepEqual({...servers.readName('^\t2')},{name:''});
-    assert.deepEqual({...servers.readName('^1' + 'a'.repeat(100))},{name:'a'.repeat(96)});
+    assert.deepEqual({...servers.readName('a'.repeat(100))},{name:'a'.repeat(96)});
+    assert.deepEqual({...servers.readName('^1' + 'a'.repeat(100))},{name:'a'.repeat(96),displayName:'^1' + 'a'.repeat(96)});
+    // Forty-eight colours make a name of 48 letters longer than 96 characters; it keeps them all.
+    assert.deepEqual({...servers.readName('^1a^2b'.repeat(24))},{name:'ab'.repeat(24),displayName:'^1a^2b'.repeat(24)});
     assert.match(serverLabel(row),/^Maple Club, Toujane, Search & Destroy/);
     view.setFilter('search','maple club');
     assert.deepEqual(view.state.rows.map(r => r.address),[address]);
@@ -928,6 +933,12 @@ test('a partial directory preview cannot demote a confirmed CoD2x row during ref
   assert.equal(servers.servers.get(address).extended,false);
   assert.equal(servers.servers.get(address).mod,'');
   assert.equal(sent.length,6);
+
+  // Some servers call the game's own folder a mod.
+  await servers.refresh('/route');
+  reply(peer,sent[6].id,info);
+  reply(peer,sent[7].id,'\\shortversion\\1.3\\fs_game\\main','statusResponse');
+  assert.equal(servers.servers.get(address).mod,'');
   servers.stop();
 });
 

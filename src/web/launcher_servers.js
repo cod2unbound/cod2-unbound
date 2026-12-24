@@ -412,6 +412,8 @@ class LauncherServers {
       previous.editionUntil > now;
     if (lastKnownEdition) extended = previous.extended;
     if (extended && !this.extended) return;
+    // The game's own folder is no mod, whatever a server calls it.
+    const folder = this.clean(value('fs_game') || value('game')).replace(/^main$/i, '');
     const count = (key, fallback = 0) => /^\d{1,3}$/.test(value(key)) ? +value(key) : fallback;
     return {
       address, protocol, extended, pending, ping:query.ping, roster:query.roster ?? null,
@@ -420,7 +422,7 @@ class LauncherServers {
       editionUntil:lastKnownEdition ? previous.editionUntil : !pending && extended !== null ? now + 60000 : 0,
       map:this.clean(value('mapname')),
       mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
-      mod:this.clean(value('fs_game') || value('game')) || (value('mod') === '1' ? 'Modified' : ''),
+      mod:folder || (value('mod') === '1' ? 'Modified' : ''),
       players:count('clients', pending ? null : query.roster?.length),
       capacity:this.hasPrivateSlots(query) && !info?.has('sv_maxclients') ? null : count('sv_maxclients'),
       punkbuster:value('pb') === '1' || value('sv_punkbuster') === '1',
@@ -446,9 +448,10 @@ class LauncherServers {
   // Keep the plain name for search, recent servers and edition matching.
   // Only the visible list, details and roster need the game's colour codes.
   readName(text) {
-    const displayName = text.replace(/[\x00-\x1f\x7f]/g, '').trim();
+    // The limit counts what is seen, so that many colour changes don't cost a name its colours.
+    const [displayName] = /^(?:(?:\^[0-9])*[^]){0,96}/.exec(text.replace(/[\x00-\x1f\x7f]/g, '').trim());
     const name = this.clean(displayName);
-    return name && displayName.length <= 96 && displayName !== name ? {name, displayName} : {name};
+    return name && displayName !== name ? {name, displayName} : {name};
   }
 
   clean(text) {

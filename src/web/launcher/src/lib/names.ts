@@ -83,9 +83,9 @@ export function isFull({players, capacity}: {players: number | null; capacity: n
   return players !== null && capacity !== null && capacity > 0 && players >= capacity;
 }
 
-/** What a server runs that the game does not come with, or an empty text. */
+/** What a server runs that the game does not come with, or an empty text. "Modified" stands for a server that names no mod. */
 export function customFiles({mod, map}: {mod: string; map: string}) {
-  const parts = [mod && `the mod ${mod.replace(/^mods\//i, '')}`, map && !places.has(map.toLowerCase()) && `the custom map ${mapName(map)}`].filter(Boolean);
+  const parts = [mod && (mod === 'Modified' ? 'files of its own' : `the mod ${mod.replace(/^mods\//i, '')}`), map && !places.has(map.toLowerCase()) && `the custom map ${mapName(map)}`].filter(Boolean);
   return parts.length ? `Runs ${parts.join(' and ')}. The game downloads what you don’t have when you join, and keeps it in this browser.` : '';
 }
 

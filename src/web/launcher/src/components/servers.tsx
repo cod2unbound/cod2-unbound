@@ -170,7 +170,7 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
             <DropdownMenuRadioGroup value={state.mode} onValueChange={value => browser.setFilter("mode", value)}>
               <DropdownMenuLabel>Game mode</DropdownMenuLabel>
               <DropdownMenuRadioItem value="">Any mode</DropdownMenuRadioItem>
-              {state.modes.map(mode => (
+              {state.modes.toSorted((a, b) => modeName(a).localeCompare(modeName(b))).map(mode => (
                 <DropdownMenuRadioItem key={mode} value={mode}>{modeName(mode)}</DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
