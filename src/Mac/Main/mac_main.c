@@ -1,6 +1,4 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -160,14 +158,10 @@ void Sys_DirectXFatalError(void)
         extern void Com_Printf(const char *, ...);
         if (g_gfxV60DllActive) {
             static int n;
-#if defined(COD2_X64)
             ++n;
             COD2_NATIVE_TRACE_ONLY(
             Com_Printf("[v60] Sys_DirectXFatalError #%d (wined3d device-loss; continuing)\n", n);
             )
-#else
-            Com_Printf("[v60] Sys_DirectXFatalError #%d (wined3d device-loss; continuing)\n", ++n);
-#endif
             if (n < 1000)
                 return;
         }
@@ -400,13 +394,9 @@ static HINSTANCE g_hInstance;
 static void cr_atexit_diag(void)
 {
     extern void Com_Printf(const char *, ...);
-#if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
-#endif
     Com_Printf("[ATEXIT] process exiting via CRT exit()/return\n");
-#if defined(COD2_X64)
     )
-#endif
 }
 
 #if !COD2_SYSTEM_SDK

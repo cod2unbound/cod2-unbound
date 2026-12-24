@@ -59,7 +59,7 @@ static loadAnim_t *g_pLoadAnims;
 static int *g_piNumLoadAnims;
 static char input[100000];
 static qboolean bScriptFileLoaded;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern animStringItem_t weaponStrings[128];
 #else
 extern animStringItem_t weaponStrings[];
@@ -124,7 +124,7 @@ void BG_LoadWeaponStrings(void);
 
 void BG_InitWeaponStrings(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(weaponStrings, 0, sizeof(weaponStrings));
 #else
     memset(weaponStrings, 0, 0x400);
@@ -881,7 +881,7 @@ static void __attribute_regparm__(3) BG_RunLerpFrameRate(clientInfo_t *ci, lerpF
         if (bLegsAnim && (anim->flags & 0x40) != 0) {
 #endif
             if (XAnimIsLooped(pXAnims, animNum)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(1, "death animation '%s' is looping", anim->name);
 #else
                 Com_Error(1, "\025death animation '%s' is looping", anim->name);
@@ -1769,7 +1769,7 @@ static void __attribute_regparm__(3)
     g_pLoadAnims = pLoadAnims;
     g_piNumLoadAnims = piNumAnims;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(weaponStrings, 0, sizeof(weaponStrings));
 #else
     memset(weaponStrings, 0, 0x400);
@@ -1853,7 +1853,7 @@ static void __attribute_regparm__(3)
             defineStr[defineType][defineIndex].hash = BG_StringHash(defineName);
 
             token = Com_ParseOnLine(&text_p);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!token) {
 #else
             if (!token || !*token) {
@@ -1888,7 +1888,7 @@ static void __attribute_regparm__(3)
                     BG_AnimParseError("BG_AnimParseAnimScript: unexpected '%s'", token);
                     indentLevel = 0;
                 }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (indentLevel == 1)
                     currentScript = NULL;
 #endif
@@ -1907,7 +1907,7 @@ static void __attribute_regparm__(3)
                 }
 
                 token = Com_ParseOnLine(&text_p);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (!token) {
 #else
                 if (!token || !*token) {
@@ -1941,7 +1941,7 @@ static void __attribute_regparm__(3)
                 continue;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (indentLevel == 2 && indexes[2] < 0) {
 #else
             if (indentLevel == 2) {
@@ -2003,7 +2003,7 @@ static void __attribute_regparm__(3)
                     BG_AnimParseError("BG_AnimParseAnimScript: unexpected '%s'", token);
                     indentLevel = 0;
                 }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (indentLevel == 0)
                     currentScript = NULL;
 #endif
@@ -2026,7 +2026,7 @@ static void __attribute_regparm__(3)
                     }
 
                     token = Com_ParseOnLine(&text_p);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!token) {
 #else
                     if (!token || !*token) {
@@ -2036,7 +2036,7 @@ static void __attribute_regparm__(3)
                     fromState = BG_IndexForString(token, animStateStr, 0);
 
                     token = Com_ParseOnLine(&text_p);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!token) {
 #else
                     if (!token || !*token) {

@@ -387,6 +387,14 @@ The browser reserves the same 16 typed ping records as the native client. It sta
 
 The fallback for an empty directory message uses the engine patch version. Both editions passed the cache and sorting tests. The Mac arm64 and wasm32 list builders agreed on the results of all 8,640 combinations of ten filter settings for five test servers. Chrome on macOS showed the expected players, scores and pings for each server in both editions. A favourite saved from Internet remained selectable after a full browser restart and returned the same dedicated server details.
 
+## Browser server ports and settings without a number
+
+Two differences from the Mac's Original 1.3 are kept on purpose.
+
+`NET_AdrToString` in `net_chan_mp.c` writes a port above 32767 as it is. Original 1.3 writes it as a negative number, and so does the Mac outside the CoD2x edition. The page reads a server's address from this text before a join, and a favourite saved from the server list is kept in it. Neither can use a negative port.
+
+`dvar.c` does not take a value that is not a number, such as `nan` or `inf`. `Dvar_FloatInDomain` refuses it, as it does a value out of range. Where the game brings a value into range, `Dvar_ClampFloatToDomain` and `Dvar_ClampVectorToDomainWithReset` take the setting's reset value instead, or zero or the lowest allowed value when that is no number either. On the Mac `nan` passes the range check and stays.
+
 ## Browser multiplayer compass markers
 
 The browser reads teammates and packed compass positions from the next snapshot, as the native client does. A teammate action marker fades over the direction arrow. Free-for-all skips the teammate pass. The previous browser code read the older snapshot and kept the action marker opaque through the fade. The draw-call test in `tests/browser/compass_markers.c` checks both ways of receiving a position, the fade endpoints and midpoint, and filtering of local players and spectators.

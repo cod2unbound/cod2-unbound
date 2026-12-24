@@ -66,6 +66,14 @@ class TraceGuardTests(unittest.TestCase):
     def test_unknown_preprocessor_flags_are_conservative(self):
         self.check('#ifdef SOMETHING\nvoid f() { Com_Printf("[cnx] hi"); }\n#endif\n', 1)
 
+    def test_the_browser_build_is_checked_too(self):
+        code = ('void f() {\n#if defined(COD2_X64)\nCOD2_NATIVE_TRACE_ONLY(\n#endif\nCom_Printf("[cnx] hi");\n'
+                '#if defined(COD2_X64)\n)\n#endif\n}\n')
+        self.check(code, 0)
+        self.assertEqual(len(guards.scan_source(code, build=guards.BROWSER)), 1)
+        code = 'void f() { COD2_NATIVE_TRACE_ONLY(Com_Printf("[cnx] hi");) }'
+        self.assertEqual(guards.scan_source(code, build=guards.BROWSER), [])
+
 
 if __name__ == '__main__':
     unittest.main()
