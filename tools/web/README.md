@@ -98,9 +98,9 @@ before the list is available.
 The gateway starts another game info pass after 12 seconds or when the previous
 pass finishes, whichever is later. It sends at most 60 requests per
 second and 10 to one address, and spreads servers of one address over the
-list. One lost reply empties no row of a list of 1000 servers. A newly started gateway or a large directory can have partial
-coverage. Missing or expired details follow the ordinary in-game ping
-path. Closing the gateway stops both tasks.
+list. One lost reply empties no row of a list of 1000 servers. A newly
+started gateway can have partial coverage. Missing or expired details follow
+the ordinary in-game ping path. Closing the gateway stops both tasks.
 
 The launcher asks for info and status together on priority checks and
 invitations. Once a full status reply arrives during a refresh, background

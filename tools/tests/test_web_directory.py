@@ -145,6 +145,7 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(parse_servers(continuation + b'abc')), [])
         self.assertEqual(list(parse_servers(master_response(first, end=b'EOT'))), [first])
 
+    @unittest.skipUnless(FIXTURES.is_dir(), 'the recorded replies are not in this copy of the source')
     def test_recorded_replies_are_read_whole(self):
         found = {path.name: _parse_reply(path.read_bytes()) for path in sorted(FIXTURES.glob('*-1*.bin'))}
         self.assertEqual({name: (len(servers), ends) for name, (servers, ends) in found.items()}, {
