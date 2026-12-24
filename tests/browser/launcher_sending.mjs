@@ -77,6 +77,7 @@ test('only events and fields from the list can be recorded', () => {
   assert.deepEqual(usageFacts({app: 'my build', browser: 'Chrome/156 (me)', system: 'macOS 27 on a Mac', display_width: -4, display_height: NaN, language: 'en-GB'}),
     {app: 'unknown', browser: 'unknown', system: 'unknown', display_width: 0, display_height: 0, language: 'unknown'});
   assert.equal(usageFacts({app: '0.6.0+12.g9b86c940'}).app, '0.6.0');
+  assert.equal(usageFacts({browser: 'Brave 159'}).browser, 'Brave 159');
 });
 
 test('without a yes nothing is kept and no request is sent, whatever happens on the page', async () => {

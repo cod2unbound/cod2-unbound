@@ -9,23 +9,25 @@ export interface ReportFacts {
   readonly system: string
   readonly graphics: string
   readonly window: string
-  /** Only a saved report and usage data say it. */
+  /** Only a saved report says it, where the browser tells it. */
   readonly display: string
 }
 
 interface BrowserFacts {
   readonly userAgent: string
+  /** Only Brave has it. */
+  readonly brave?: object
 }
 
-/** The browser and its version, from what it says about itself. */
-export function browserName({ userAgent }: BrowserFacts): string {
+/** The browser and its version, from what it says about itself. Brave calls itself Chrome there, with Chrome's version. */
+export function browserName({ userAgent, brave }: BrowserFacts): string {
   const known: readonly (readonly [string, RegExp])[] = [
     ["Edge", /\bEdg\/(\d+)/], ["Opera", /\bOPR\/(\d+)/], ["Firefox", /\bFirefox\/(\d+)/],
     ["Chrome", /\bChrome\/(\d+)/], ["Safari", /\bVersion\/(\d+(?:\.\d+)?).*\bSafari\//],
   ]
   for (const [name, pattern] of known) {
     const version = pattern.exec(userAgent)?.[1]
-    if (version !== undefined) return `${name} ${version}`
+    if (version !== undefined) return `${name === "Chrome" && brave ? "Brave" : name} ${version}`
   }
   return "Unknown browser"
 }
@@ -81,6 +83,12 @@ export function writtenIssueAddress({ what, before, expected, facts }: Pick<Play
   return address.length <= longestAddress ? { address, whole: true } : { address: githubForm(details), whole: false }
 }
 
-/** The display in its own pixels. */
-export const displaySize = ({ screen, devicePixelRatio }: Pick<Window, "devicePixelRatio"> & { readonly screen: Pick<Screen, "width" | "height"> }) =>
-  ({ width: Math.round(screen.width * devicePixelRatio), height: Math.round(screen.height * devicePixelRatio) })
+interface DisplayFacts {
+  readonly devicePixelRatio: number
+  readonly screen: Pick<Screen, "width" | "height">
+  readonly navigator: BrowserFacts
+}
+
+/** The display in its own pixels, or null in Brave, which tells every site a made-up one. */
+export const displaySize = ({ screen, devicePixelRatio, navigator }: DisplayFacts) => navigator.brave ? null
+  : { width: Math.round(screen.width * devicePixelRatio), height: Math.round(screen.height * devicePixelRatio) }

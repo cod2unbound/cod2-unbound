@@ -18,7 +18,7 @@ const {lastMatch, matchSummaries, deleteSummaries} = await lib('last-match');
 const {jumpItems, settingsPanes, settingsRows} = await lib('jump');
 const {pages, hasPage} = await lib('pages');
 const {PlayerKey} = await lib('player-key');
-const {browserName, issueAddress, reportLines, systemName} = await lib('report');
+const {browserName, displaySize, issueAddress, reportLines, systemName} = await lib('report');
 const {canDraw, loadoutChoices} = await lib('loadouts');
 
 const now = new Date(2026, 11, 23, 12);
@@ -273,6 +273,11 @@ test('a report names the browser and never the player', () => {
     'Safari 27.1': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.1 Safari/605.1.15',
   };
   for (const [name, userAgent] of Object.entries(agents)) assert.equal(browserName({userAgent}), name);
+  // Brave calls itself Chrome, and tells every site a made-up screen.
+  const brave = {userAgent: agents['Chrome 156'], brave: {}}, screen = {width: 1440, height: 900};
+  assert.equal(browserName(brave), 'Brave 156');
+  assert.equal(displaySize({screen, devicePixelRatio: 2, navigator: brave}), null);
+  assert.deepEqual(displaySize({screen, devicePixelRatio: 2, navigator: {userAgent: agents['Chrome 156']}}), {width: 2880, height: 1800});
   assert.deepEqual(Object.values(agents).map(userAgent => systemName({userAgent})), ['macOS', 'Windows', 'Linux', 'macOS']);
   const facts = {version: '0.6.0', editions: ['CoD2x 1.4.6.8', 'Original 1.3'], browser: 'Chrome 156', system: 'macOS', graphics: 'Direct3D 9', window: '1440 × 900'};
   assert.deepEqual(reportLines(facts), ['CoD2 Unbound 0.6.0, in the browser', 'CoD2x 1.4.6.8 · Original 1.3', 'Chrome 156 · macOS', 'Graphics: Direct3D 9 · Window: 1440 × 900']);
