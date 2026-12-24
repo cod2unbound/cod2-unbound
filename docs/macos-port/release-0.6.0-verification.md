@@ -67,7 +67,11 @@ kicked player was refused and let in again after five minutes. In CoD2x two
 guests came in at the same second and played a kill and the next round. The Mac
 game joined a hosted match in both editions: each player saw the other, a hit
 counted on both sides, and the guest stayed over a new map. That Mac game was
-built from this version's source, not the published 0.5.3.
+built from this version's source. The published 0.5.3 for Mac then joined in
+both editions too, was listed in the match and stayed over a new map. In
+Original 1.3 each player saw the other and a hit counted on both sides; in CoD2x
+no shots were fired with it. Its game was started directly, not from the app,
+and everything ran on one Mac.
 
 **Recordings.** Eleven recordings gave the same rounds and kills as the
 desktop's own reader. Twelve of twelve openings with jumps went on, in both
@@ -123,8 +127,7 @@ somebody else's ID through the relay.
 - Edge and Safari, and any browser on a Windows or Linux computer.
 - On servers on the internet: other people, mods or files of the server's own,
   passwords, PunkBuster and a whole match.
-- A Windows or Linux game joining a match hosted in a tab, and one of the
-  published 0.5.3 for Mac.
+- A Windows or Linux game joining a match hosted in a tab.
 - A match with zPAM hosted in a tab.
 - A hosted match on the public server list.
 - How a server's ban on one browser player affects others. To a server that
