@@ -494,7 +494,7 @@ async function verifySoundRestart() {
 
   await openOptions(true);
   const original = await soundLabel(soundQuality);
-  await click(302,105); // Minimum volume
+  await click(291,105); // Minimum volume, left of the thumb’s travel
   await click(466,300); // Back
   await delay(700);
   await openOptions(false);
