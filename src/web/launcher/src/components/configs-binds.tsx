@@ -14,6 +14,7 @@ import { chainDraft } from "@/core/chain-draft"
 import type { ConfigCatalog } from "@/core/config-catalog"
 import type { ConfigProfileRead } from "@/core/profile"
 import type { ConfigSettingsList } from "@/core/settings-list"
+import { escapeNote } from "@/lib/browser-notes.ts"
 import type { Configs } from "@/lib/configs"
 import { actionGroups, actionRows, bindingsOf, changeKey, keyName, otherEntries, refusal, roleNames, sharedKeys } from "@/lib/configs-binds"
 import type { BindRules, KeyChange, KeyPlace } from "@/lib/configs-binds"
@@ -274,7 +275,7 @@ function List({ bindings, changer, running, mac, configs, view, catalog, words, 
           )}
         </div>
         <p role="status" className={cn("t-help m-0 min-h-4 shrink-0 px-1.5", changer.waiting && "text-brand")}>
-          {changer.waiting ? "Press a key or click a mouse button. Esc cancels." : "Choose a key to change it. In this tab, Esc also frees the mouse while you play."}
+          {changer.waiting ? "Press a key or click a mouse button. Esc cancels." : `Choose a key to change it. ${escapeNote(navigator)}`}
         </p>
       </section>
       {wide && editor("w-105 shrink-0 overflow-y-auto")}

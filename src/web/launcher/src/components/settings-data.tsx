@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { about, littleRoom, room, type Room } from "@/lib/attention.ts"
+import { clearsAfterWeek } from "@/lib/browser-notes.ts"
 import { downloadSize, persistence, reviewDownloads, trimDownloads, type DownloadReview, type ServerArchive } from "@/lib/game-data.ts"
 import { checkFiles, type FileStatus } from "@/lib/game-files"
 import { hasPage } from "@/lib/pages.ts"
@@ -146,7 +147,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           {!direct && (
             <Row
               title="Kept when space runs low"
-              detail={kept === "kept" ? "This browser agreed to keep this site’s files when the disk fills up. Some browsers still clear a site you don’t open for a while, so keep a copy with Save All." :
+              detail={kept === "kept" ? "This browser agreed to keep this site’s files. Without that, a browser may clear them when the disk fills up." :
                 kept === "not-kept" ? "This browser may clear the game files when the disk fills up, and setup would then ask for them again. Ask it to keep them." :
                   "This browser does not say whether it keeps this site’s files."}
             >
@@ -155,12 +156,20 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
               {kept === "not-kept" && <Button onClick={() => persistence(true).then(setKept)}>Ask to Keep</Button>}
             </Row>
           )}
+          {!direct && clearsAfterWeek(navigator) && (
+            <Row
+              title="When you stay away for a week"
+              detail="Safari can then remove what this site keeps, your game files and CD key included. The game files can be copied in again. Save All to Computer… below saves your loadouts, recordings and screenshots as files."
+            />
+          )}
           {space && (
             <Row
-              title="Room in this browser"
-              detail={`This site uses ${about(space.used)}. The browser can give it about ${about(space.left)} more.${low ? " Remove server downloads or the game files to make room." : ""}`}
+              title="Space this site uses"
+              detail={low
+                ? `About ${about(space.used)}, nearly all that this browser allows it. Remove server downloads or the game files to make room.`
+                : `About ${about(space.used)}. This page can’t see how much of your disk is free, but your computer’s storage settings show it.`}
             >
-              {low ? <Status tone="warn">Nearly full</Status> : <Status>Enough</Status>}
+              {low && <Status tone="warn">Nearly full</Status>}
             </Row>
           )}
           {!direct && files && files.folderBytes > 0 && (
