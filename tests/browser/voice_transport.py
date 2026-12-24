@@ -479,14 +479,25 @@ class ProxyRelay(LoopbackRelay):
                 master.recvfrom(100)
 
     async def test_a_public_match_reports_like_the_game(self):
-        with udp_socket() as original, udp_socket() as own:
-            masters = [('stock', original.getsockname()), ('stock', own.getsockname())]
+        await self.reports('stock')
+
+    # export-begin: codx
+    async def test_a_public_cod2x_match_reports_like_the_game(self):
+        # Only here. The relay itself opens none until one has been played between browsers.
+        with patch.object(relay, 'MATCH_EDITIONS', ('stock', 'cod2x')):
+            await self.reports('cod2x')
+    # export-end
+
+    async def reports(self, edition):
+        with udp_socket() as original, udp_socket() as own, udp_socket() as others:
+            masters = [(edition, original.getsockname()), (edition, own.getsockname()),
+                       ('cod2x' if edition == 'stock' else 'stock', others.getsockname())]
             heartbeat, flatline = engine_heartbeats()
             with patch.object(relay, 'HEARTBEAT_INTERVAL', .2), patch.object(relay, 'FAREWELLS', ()):
                 await self.start_matches(announce=masters)
                 told = [original, own]
                 async with AsyncExitStack() as stack:
-                    host, match = await self.open_match(stack, '?listed=1')
+                    host, match = await self.open_match(stack, '?listed=1&edition=' + edition)
                     for master in told:
                         self.assertEqual(await self.receive(master), (heartbeat, match))
                         frame = await host.receive_bytes(timeout=2)
@@ -502,6 +513,9 @@ class ProxyRelay(LoopbackRelay):
                         while last == heartbeat:
                             last, sender = await self.receive(master)
                         self.assertEqual((last, sender), (flatline, match))
+                    # The other edition has lists of its own.
+                    with self.assertRaises(BlockingIOError):
+                        others.recvfrom(100)
 
     async def test_an_unlisted_match_is_never_reported(self):
         with udp_socket() as master:

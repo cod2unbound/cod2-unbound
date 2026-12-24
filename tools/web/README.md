@@ -430,7 +430,8 @@ address do not wait at all. `python3 -B tests/browser/key_wait.py` checks these
 times against the Mac's.
 
 `--announce` names the masters that hear about a match when its host chose to
-list it. Without it no match is ever reported. The browser build has
+list it. Each edition has its own, and `--announce` can be repeated: a CoD2x
+server reports to CoD2x's master as well as to the game's. Without it no match is ever reported. The browser build has
 CoD2x's join checks, but no CoD2x match between browsers has been played
 yet. Until one has, the relay refuses CoD2x matches and the page greys out the
 choice (`MATCH_EDITIONS` and `CoD2GameHost.editions`). The relay sends the server's
