@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { overLine } from "@/core/host-notice"
 import { mapName, modeName } from "@/lib/names"
 
 /** `session` tells two players apart who had the same place one after the other. */
@@ -73,7 +74,7 @@ const problems = {
 /* The page's own words over the game: why a server is gone, or who can join the match in this tab. */
 export function HostPanel({ state, actions }: { state: HostState; actions: HostActions }) {
   if (state.ended) return <Ended ended={state.ended} actions={actions} />
-  return state.phase !== "none" || state.notice === "reloaded" ? <Bar state={state} actions={actions} /> : null
+  return state.phase !== "none" || overLine(state) ? <Bar state={state} actions={actions} /> : null
 }
 
 /* Over the game while its own menu is open: a bar that says who can join, and one sheet to open the match or to look
@@ -102,8 +103,8 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
     setSheet(false)
     actions.stop()
   }
-  const over = state.phase === "none"
-  const line = over ? `The match you shared ended when ${state.notice === "away" ? "you left this page" : "this page was reloaded"}. Its address no longer works.`
+  const over = overLine(state)
+  const line = over ? over
     : open
     ? ["Others can join", state.status && `${state.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
     : state.notice === "stopped" ? "Sharing stopped. Nobody else can join now."
