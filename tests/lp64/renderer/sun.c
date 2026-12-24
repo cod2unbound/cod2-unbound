@@ -183,7 +183,8 @@ static int D3DVTCC issue(void *q, int f)
 }
 static int D3DVTCC query_get(void *q, void *data, int size, int flags)
 {
-    assert(q == &query && size == 4 && flags == 1);
+    /* Asked without a wait where the answer comes later. */
+    assert(q == &query && size == 4 && (flags == 1 || (COD2_LATE_QUERY && flags == 0)));
     if (pending) {
         pending--;
         return 1;
@@ -191,6 +192,7 @@ static int D3DVTCC query_get(void *q, void *data, int size, int flags)
     *(unsigned *)data = sampleValue;
     return getResult;
 }
+int RB_SceneTarget_Samples(void) { return 1; } /* Metal: no anti-aliasing here */
 static void setup(void)
 {
     commands.indices = indices;
@@ -295,15 +297,44 @@ static void query_case(void)
     near(sunFlareArray[0].lastVisibility, .5f);
     assert(!sunFlareArray[0].error);
 }
+/* Something moves in front of the sun, and the card answers late. */
+static void covered_case(void)
+{
+#if COD2_LATE_QUERY
+    sunFlareArray[0].sunQuery[0] = (IDirect3DQuery9 *)&query;
+    deviceGlobals.sunSpriteSamples = 1;
+    view.axis[0][0] = -1;
+    RB_DrawSun(0);
+    assert(issueCount == 2 && sunFlareArray[0].sunQueryIssued[0]);
+    sampleValue = 1;
+    RB_DrawSun(0);
+    near(sunFlareArray[0].lastVisibility, 1);
+    assert(issueCount == 4);
+    /* Not in yet: the sun stays as it was, and the question is not asked over again. */
+    pending = 1;
+    sampleValue = 0;
+    RB_DrawSun(0);
+    near(sunFlareArray[0].lastVisibility, 1);
+    assert(issueCount == 4 && sleeps == 0 && !sunFlareArray[0].error);
+    RB_DrawSun(0);
+    near(sunFlareArray[0].lastVisibility, 0);
+    assert(issueCount == 6);
+#endif
+}
 static void samples_case(void)
 {
     assert(RB_CalcSunSpriteSamples() == 0);
     sunFlareArray[0].sunQuery[0] = (IDirect3DQuery9 *)&query;
     sampleValue = 384;
     pending = 1;
+#if COD2_HOSTED
+    /* A wait would never end there. The answer is only yes or no. */
+    assert(RB_CalcSunSpriteSamples() == 1 && pending == 1 && sleeps == 0);
+#else
     assert(RB_CalcSunSpriteSamples() == 384 && sleeps == 1 && begins == 0);
     getResult = -1;
     assert(RB_CalcSunSpriteSamples() == 256);
+#endif
 }
 static void flare_case(void)
 {
@@ -384,6 +415,8 @@ int main(int argc, char **argv)
         visibility_case();
     else if (!strcmp(argv[1], "query"))
         query_case();
+    else if (!strcmp(argv[1], "covered"))
+        covered_case();
     else if (!strcmp(argv[1], "samples"))
         samples_case();
     else if (!strcmp(argv[1], "flare"))

@@ -254,10 +254,16 @@ static void *ps_stub_vtbl[] = {
 static IDirect3DVertexShader9 *g_activeVertexShader = NULL;
 static IDirect3DVertexDeclaration9 *g_activeVertexDeclaration = NULL;
 
+#if COD2_HOSTED
+#include "CDirect3DDevice/26.inc"
+#endif
+/* The question how much of the sun is visible goes to the graphics card. */
+#define COD2_GL_QUERY (COD2_APPLE_SDK || COD2_HOSTED)
+
 typedef struct {
     void **vtable;
     ULONG refCount;
-#if COD2_APPLE_SDK
+#if COD2_GL_QUERY
     GLuint name;
     Bool active, issued;
 #endif
@@ -280,7 +286,7 @@ static ULONG Q_Release(const void *t)
     QueryStub *q = (QueryStub *)t;
     ULONG rc = --q->refCount;
     if (!rc) {
-#if COD2_APPLE_SDK
+#if COD2_GL_QUERY
         if (q->name) glDeleteQueriesARB(1, &q->name);
 #endif
         free(q);
@@ -296,7 +302,7 @@ static HRESULT Q_GetDevice(const void *t, void **d)
 static int Q_GetType(const void *t)
 {
     (void)t;
-#if COD2_APPLE_SDK
+#if COD2_GL_QUERY
     return 9; /* D3DQUERYTYPE_OCCLUSION */
 #else
     return 0;
@@ -305,7 +311,7 @@ static int Q_GetType(const void *t)
 static UINT Q_GetDataSize(const void *t)
 {
     (void)t;
-#if COD2_APPLE_SDK
+#if COD2_GL_QUERY
     return sizeof(DWORD);
 #else
     return 0;
@@ -313,7 +319,7 @@ static UINT Q_GetDataSize(const void *t)
 }
 static HRESULT Q_Issue(const void *t, DWORD f)
 {
-#if COD2_APPLE_SDK
+#if COD2_GL_QUERY
     QueryStub *q = (QueryStub *)t;
     if (f == 2 && !q->active) {
         glBeginQueryARB(GL_SAMPLES_PASSED_ARB, q->name);
@@ -333,7 +339,7 @@ static HRESULT Q_Issue(const void *t, DWORD f)
 }
 static HRESULT Q_GetData(const void *t, void *d, DWORD s, DWORD f)
 {
-#if COD2_APPLE_SDK
+#if COD2_GL_QUERY
     QueryStub *q = (QueryStub *)t;
     if ((d && s != sizeof(DWORD)) || (!d && s) || (f & ~1u))
         return (HRESULT)0x8876086c;
@@ -2245,7 +2251,7 @@ HRESULT CDirect3DDevice_CreateQuery(const CDirect3DDevice *_this, D3DQUERYTYPE T
 {
     QueryStub *q;
     (void)_this;
-#if COD2_APPLE_SDK
+#if COD2_GL_QUERY
     if (Type != 9) {
         if (ppQuery) *(void **)ppQuery = NULL;
         return (HRESULT)0x8876086a;
@@ -2256,7 +2262,7 @@ HRESULT CDirect3DDevice_CreateQuery(const CDirect3DDevice *_this, D3DQUERYTYPE T
         if (!q) return (HRESULT)0x8007000e;
         q->vtable = query_stub_vtbl;
         q->refCount = 1;
-#if COD2_APPLE_SDK
+#if COD2_GL_QUERY
         glGenQueriesARB(1, &q->name);
 #endif
         *(void **)ppQuery = (void *)q;
