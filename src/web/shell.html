@@ -579,7 +579,7 @@
     async function storageMessage(reason) {
       keepReason(reason);
       const left = await Promise.race([Cod2Fs.tryStorage(), new Promise(resolve => setTimeout(resolve, 3000))]).catch(() => null);
-      return left === 'room' ? 'There is no room left on this computer. Free some space, then launch again.' :
+      return left === 'room' ? 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.' :
         'This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
     }
     // The browser's own words are only for a problem report.

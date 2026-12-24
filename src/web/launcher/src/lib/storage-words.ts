@@ -3,7 +3,7 @@ import { pageEnv } from "./env.ts"
 // What the page says when this browser refuses to keep a file or a setting. The browser's own words, such as
 // "Permission denied", say nothing to a player: they go to the console and never into the page.
 
-const noRoom = "There is no room left on this computer. Free some space, then try again."
+const noRoom = "This browser has no room left for CoD2 Unbound. Free some space on this computer, then try again."
 const refused = "This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then try again."
 // A browser that is out of room can also leave the question open.
 const patience = 3000

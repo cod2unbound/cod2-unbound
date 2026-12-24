@@ -19,7 +19,7 @@ const {PlayerKey} = await lib('player-key');
 const {Setup} = await lib('setup');
 const {keyChecksum} = await lib('key');
 
-const noRoom = 'There is no room left on this computer. Free some space, then try again.';
+const noRoom = 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then try again.';
 const refused = 'This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then try again.';
 const raw = 'Permission denied';
 const denied = (name = 'NotAllowedError', words = raw) => new DOMException(words, name);

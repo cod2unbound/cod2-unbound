@@ -90,10 +90,10 @@ test('a Windows game folder’s CoD2x is taken, a folder without it is named', a
   assert.equal(await kept(), archive);
   assert.deepEqual(await lib.cod2xStatus(env), {installed: true, version: null}, 'only the pinned archive is called by its version');
   fillDisk(true);
-  try { await assert.rejects(lib.takeCod2xFiles([chosen('mss32.dll', bytes(dll))], env), {message: 'There is no room left on this computer. Free some space, then try again.'}); }
+  try { await assert.rejects(lib.takeCod2xFiles([chosen('mss32.dll', bytes(dll))], env), {message: 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then try again.'}); }
   finally { fillDisk(false); }
   // A browser with nothing left can also make no file at all, and call it something else.
-  for (const [name, message] of [['NotAllowedError', 'There is no room left on this computer. Free some space, then try again.'],
+  for (const [name, message] of [['NotAllowedError', 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then try again.'],
     ['UnknownError', 'This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then try again.']]) {
     refuseFiles(name);
     try { await assert.rejects(lib.takeCod2xFiles([chosen('mss32.dll', bytes(dll))], env), {message}); }

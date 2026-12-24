@@ -987,7 +987,7 @@ test('fatal startup offers a reload and distinguishes memory from permanent stor
 const startupMessageCode = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    // The browser made no file.'));
 test('a start that can keep no file says whether the disk is full, never the browser\u2019s own words', async () => {
   const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    const loadError'));
-  const full = 'There is no room left on this computer. Free some space, then launch again.';
+  const full = 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.';
   const other = 'This browser didn\u2019t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
   for (const [name, left, expected] of [['NotAllowedError', 'room', full], ['UnknownError', 'room', full],
       ['UnknownError', 'refused', other], ['NoModificationAllowedError', 'fine', other], ['UnknownError', 'never', other],
@@ -1018,7 +1018,7 @@ test('a chosen folder that is gone says so and where to choose it again, and a f
   for (const [reason, opens, left, expected, setup] of [
     [new DOMException('Permission denied', 'NotAllowedError'), false, 'fine', gone, true],
     [new DOMException('A requested file could not be found', 'NotFoundError'), false, 'fine', gone, true],
-    [new DOMException('Permission denied', 'NotAllowedError'), true, 'room', 'There is no room left on this computer. Free some space, then launch again.', false],
+    [new DOMException('Permission denied', 'NotAllowedError'), true, 'room', 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.', false],
     [new DOMException('A requested file could not be found', 'NotFoundError'), true, 'fine', files + 'Set up again to add them.', true],
     [new DOMException('Full', 'QuotaExceededError'), true, 'room', files + 'Browser storage is full. Free some space, then reload. Your profile will be kept.', false],
     [new Error('That folder does not look like a CoD2 install.'), true, 'fine', files + 'That folder does not look like a CoD2 install.', false],
