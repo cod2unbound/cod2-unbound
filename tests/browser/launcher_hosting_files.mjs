@@ -93,11 +93,14 @@ test('a problem stops there, says which file, and leaves what was there', async 
   where.quota = 1;
   await hosting.addFiles(mapSources([named('big.iwd', await mapPack('mp_big'))]), never);
   assert.match(hosting.state.filesProblem.title, /isn’t room in this browser for “big\.iwd”/);
+  assert.match(hosting.state.filesProblem.detail, /this browser has Zero KB left for this site\. Nothing was copied\.$/);
   where.quota = 1e9;
-  // The browser promised more room than it gives.
+  // The browser promised more room than there is: its figure would explain nothing.
   where.copying = async () => { throw new DOMException('full', 'QuotaExceededError'); };
   await hosting.addFiles(mapSources([named('big.iwd', await mapPack('mp_big'))]), never);
   assert.match(hosting.state.filesProblem.title, /isn’t room in this browser/);
+  assert.match(hosting.state.filesProblem.detail, /ran out during the copy\. Nothing of it was kept/);
+  assert.doesNotMatch(hosting.state.filesProblem.detail, /left for this site/);
   where.copying = async () => { throw new DOMException('gone', 'NotReadableError'); };
   await hosting.addFiles(mapSources([named('big.iwd', await mapPack('mp_big'))]), never);
   assert.match(hosting.state.filesProblem.title, /“big\.iwd” changed while it was being copied/);

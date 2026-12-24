@@ -22,9 +22,10 @@ export class HostingFileError extends Error {
   readonly title: string
   readonly detail: string
 
-  constructor(failure: HostingFileFailure, file: string, needed = 0, free = 0) {
+  /** `left` is what the browser still allows this site, which says nothing about the free space on the disk. */
+  constructor(failure: HostingFileFailure, file: string, needed = 0, left = 0) {
     const title = titles[failure](file)
-    const detail = failure === "room" ? `It needs ${fileSize(needed)} and ${fileSize(free)} is free. Nothing was copied.` : detailOf(failure, file)
+    const detail = failure === "room" ? roomDetail(needed, left) : detailOf(failure, file)
     super(`${title} ${detail}`)
     this.failure = failure
     this.title = title
@@ -46,6 +47,10 @@ const titles: Readonly<Record<HostingFileFailure, (name: string) => string>> = {
   inUse: name => `“${name}” is in use.`,
   changed: name => `“${name}” changed while it was being copied.`,
 }
+
+const roomDetail = (needed: number, left: number): string => needed > left
+  ? `It needs ${fileSize(needed)}, and this browser has ${fileSize(left)} left for this site. Nothing was copied.`
+  : `It needs ${fileSize(needed)}, and the space ran out during the copy. Nothing of it was kept. Free some space on this computer, then try again.`
 
 function detailOf(failure: Exclude<HostingFileFailure, "room">, name: string): string {
   switch (failure) {
