@@ -525,7 +525,7 @@ yy_find_action:
         g_sourcePos = p;
         int slen = yyleng;
         g_out_pos = p + slen;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         yylval.val.node = (intptr_t)SL_GetStringOfLen(yytext, 0, (unsigned int)(slen + 1), 0xd);
 #endif
         return 0x145;
@@ -589,7 +589,7 @@ yy_find_action:
         int slen = yyleng;
         g_out_pos = p + slen;
         yylval.val.node = (intptr_t)SL_GetStringOfLen(yytext, 0, (unsigned int)(slen + 1), 0xd);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         return 0x144;
 #else
         return 0x102;

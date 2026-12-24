@@ -220,7 +220,7 @@ static qboolean SEH_StringEd_SetLanguageStrings(int iLanguage)
         return 1;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Mac 1.3 (0x317f1) and Windows 1.3 (0x4ab4b0) stay quiet here when
      * localized files are being ignored; they do not look at developer. */
     {
@@ -310,7 +310,7 @@ void SEH_UpdateLanguageInfo(void)
 
 static int SEH_IsJapaneseDoubleByte(unsigned char lead, unsigned char follow)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned char)(lead + 0x50) <= 0x18) {
 #else
     if ((unsigned char)(lead + 0x50) <= 0x18 || (unsigned char)(lead + 0x20) <= 0x0F) {
@@ -354,14 +354,14 @@ static int SEH_IsChineseDoubleByte(unsigned char lead, unsigned char follow)
 
 static int SEH_IsThaiDoubleByte(unsigned char hi, unsigned char lo)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned char)(hi + 0x7F) > 0x7D) {
 #else
     if ((unsigned char)(hi + 0x5F) > 0x56) {
 #endif
         return 0;
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (lo <= 0x40) {
 #else
     if (lo <= 0xA0) {
@@ -424,7 +424,7 @@ unsigned int SEH_ReadCharFromString(const char **ppsText, qboolean *pbIsTrailing
             if (SEH_IsThaiDoubleByte((unsigned char)(uiLetter >> 8), (unsigned char)uiLetter)) {
                 *ppsText = p + 2;
                 if (pbIsTrailingPunctuation) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     *pbIsTrailingPunctuation = ((unsigned int)(uiLetter - 0x8141) <= 0x0C);
 #else
                     *pbIsTrailingPunctuation = ((unsigned int)(uiLetter - 0xA1A1) <= 0x0C);
@@ -579,7 +579,7 @@ const char *SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszM
                     pszTranslated = SE_GetString(szTokenBuf);
                 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (!pszTranslated && szTokenBuf[0] != '\0' && szTokenBuf[1] == '\0') {
                     pszTranslated = szTokenBuf;
                 }

@@ -3,7 +3,7 @@
 #if COD2_APPLE_SDK && COD2_WINDOWS_NATIVE
 #include "PC/universal/windows_number.h"
 #endif
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 #include <time.h>
 #endif
 #include "imports.h"
@@ -268,7 +268,7 @@ extern unsigned int GetVariableKeyObject(unsigned int id);
 extern VariableUnion *GetVariableValueAddress(unsigned int id);
 extern void Scr_ClearWaitTime(unsigned int startLocalId);
 extern void ClearVariableValue(unsigned int id);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern unsigned int GetObjectA(unsigned int id);
 #endif
 extern unsigned int GetVariable(unsigned int parentId, unsigned int name);
@@ -312,7 +312,7 @@ extern unsigned int Scr_GetEntityIdRef(unsigned int entId);
 #define VM_TIME_ARRAY(pub) pub->pauseArrayId
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static unsigned short VM_LoadU16(const void *address)
 {
     unsigned short value;
@@ -496,7 +496,7 @@ unsigned int Scr_GetNumScriptThreads(void)
     return 0;
 }
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 static unsigned int Scr_TimeoutMilliseconds(void)
 {
     struct timespec now;
@@ -515,7 +515,7 @@ static inline __attribute__((always_inline)) void Scr_ResetTimeout_core(void)
     __asm__ __volatile__("rdtsc" : "=a"(tsc_low_raw), "=d"(tsc_high_raw));
     tsc = (unsigned long long)tsc_low_raw;
     *(unsigned int *)(scrVmGlob + 24) = (unsigned int)(tsc >> 2);
-#elif COD2_APPLE_SDK
+#elif COD2_SYSTEM_SDK
     ((struct scrVmGlob_t *)scrVmGlob)->starttime = Scr_TimeoutMilliseconds();
 #else
     *(unsigned int *)(scrVmGlob + 24) = 0;
@@ -1456,13 +1456,13 @@ const char *Scr_GetNextCodepos(VariableValue *top, const char *pos, int opcode, 
             value = *top;
             AddRefToValue(value.type, value.u);
             Scr_CastBool(&value);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             jumpOffset = VM_LoadU16(next);
             next = pos + 3;
 #endif
             if (varPub->error_message)
                 goto clear_error_and_return_next;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             jumpOffset = *(const unsigned short *)next;
             next = pos + 3;
 #endif
@@ -1475,13 +1475,13 @@ const char *Scr_GetNextCodepos(VariableValue *top, const char *pos, int opcode, 
             value = *top;
             AddRefToValue(value.type, value.u);
             Scr_CastBool(&value);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             jumpOffset = VM_LoadU16(next);
             next = pos + 3;
 #endif
             if (varPub->error_message)
                 goto clear_error_and_return_next;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             jumpOffset = *(const unsigned short *)next;
             next = pos + 3;
 #endif
@@ -6471,7 +6471,7 @@ extern void Scr_CastVector(VariableValue *value);
 extern unsigned int Scr_GetEntityIdRef(unsigned int id);
 extern int GetVarType(unsigned int id);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static unsigned short VM_ReadU16(const char *volatile *pos)
 #else
 static unsigned short VM_ReadU16(const char **pos)
@@ -6487,7 +6487,7 @@ static unsigned short VM_ReadU16(const char **pos)
     return v;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int VM_ReadI32(const char *volatile *pos)
 #else
 static int VM_ReadI32(const char **pos)
@@ -6503,7 +6503,7 @@ static int VM_ReadI32(const char **pos)
     return v;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static float VM_ReadF32(const char *volatile *pos)
 #else
 static float VM_ReadF32(const char **pos)
@@ -6519,7 +6519,7 @@ static float VM_ReadF32(const char **pos)
     return v;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static VariableValue *VM_PushValue(VariableValue *volatile *top)
 #else
 static VariableValue *VM_PushValue(VariableValue **top)
@@ -6529,7 +6529,7 @@ static VariableValue *VM_PushValue(VariableValue **top)
     return *top;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_PushInt(VariableValue *volatile *top, int value)
 #else
 static void VM_PushInt(VariableValue **top, int value)
@@ -6540,7 +6540,7 @@ static void VM_PushInt(VariableValue **top, int value)
     out->type = VAR_INTEGER;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_PushObject(VariableValue *volatile *top, unsigned int objectId)
 #else
 static void VM_PushObject(VariableValue **top, unsigned int objectId)
@@ -6560,7 +6560,7 @@ static VariableValue VM_ValueFromPacked(unsigned long long packed)
     return value;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_PushPackedValue(VariableValue *volatile *top, unsigned long long packed)
 #else
 static void VM_PushPackedValue(VariableValue **top, unsigned long long packed)
@@ -6575,7 +6575,7 @@ static unsigned int VM_LocalVarCacheId(unsigned int slot)
     return scrVmPub.localVars[-(int)slot];
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_EvalArrayRefAndPop(volatile unsigned int *fieldValueId, VariableValue *volatile *top)
 #else
 static void VM_EvalArrayRefAndPop(unsigned int *fieldValueId, VariableValue **top)
@@ -6586,7 +6586,7 @@ static void VM_EvalArrayRefAndPop(unsigned int *fieldValueId, VariableValue **to
     --*top;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_EvalBinaryAndPop(VariableValue *volatile *top, void (*eval)(VariableValue *, VariableValue *))
 #else
 static void VM_EvalBinaryAndPop(VariableValue **top, void (*eval)(VariableValue *, VariableValue *))
@@ -6599,7 +6599,7 @@ static void VM_EvalBinaryAndPop(VariableValue **top, void (*eval)(VariableValue 
 static void VM_CandidateFieldObjectCheck(unsigned int objectId)
 {
     if (!IsFieldObject(objectId)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_SetErrorMessageAndJump(va("%s is not an object", ((const char *const *)imp_var_typename)[GetVarType(objectId)]));
 #else
         Com_Error(1, "VM_Execute C candidate expected field object");
@@ -6607,7 +6607,7 @@ static void VM_CandidateFieldObjectCheck(unsigned int objectId)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidatePushEntityObject(VariableValue *volatile *top, int classnum, int entnum)
 #else
 static void VM_CandidatePushEntityObject(VariableValue **top, int classnum, int entnum)
@@ -6620,7 +6620,7 @@ static void VM_CandidatePushEntityObject(VariableValue **top, int classnum, int 
         AddRefToObject(out->u.pointerValue);
     } else {
         out->type = VAR_UNDEFINED;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_SetErrorMessageAndJump("unknown object");
         /* Mac 0x851c5/0x852be also increments the in-bounds slot-0 free head. */
         out->type = VAR_POINTER;
@@ -6631,18 +6631,18 @@ static void VM_CandidatePushEntityObject(VariableValue **top, int classnum, int 
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static Bool VM_CandidateIncDecField(unsigned int fieldValueId, VariableValue *volatile *top, const char *volatile *pos, int delta)
 #else
 static void VM_CandidateIncDecField(unsigned int fieldValueId, VariableValue **top, int delta)
 #endif
 {
     VM_PushPackedValue(top, Scr_EvalVariableField(fieldValueId));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     scrVmPub.top = *top;
 #endif
     if ((*top)->type != VAR_INTEGER) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_SetErrorMessageAndJump(va("%s must be applied to an int (applied to %s)",
                                      delta > 0 ? "++" : "--",
                                      ((const char *const *)imp_var_typename)[(*top)->type]));
@@ -6661,12 +6661,12 @@ static void VM_CandidateIncDecField(unsigned int fieldValueId, VariableValue **t
 #else
     (*top)->u.intValue += delta;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ++*pos;
 #endif
     SetVariableFieldValue(fieldValueId, *top);
     --*top;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return 1;
 #endif
 }
@@ -6701,7 +6701,7 @@ static void VM_CandidateAbortNullBuiltin(unsigned int builtinIndex, const char *
     _exit(1);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateCompleteCall(const char *volatile *pos, VariableValue *volatile *top)
 #else
 static void VM_CandidateCompleteCall(const char **pos, VariableValue **top)
@@ -6731,7 +6731,7 @@ static void VM_CandidateCompleteCall(const char **pos, VariableValue **top)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateCallBuiltin(const char *volatile *pos, VariableValue *volatile *top, unsigned int paramCount)
 #else
 static void VM_CandidateCallBuiltin(const char **pos, VariableValue **top, unsigned int paramCount)
@@ -6763,7 +6763,7 @@ static void VM_CandidateCallBuiltin(const char **pos, VariableValue **top, unsig
     VM_CandidateCompleteCall(pos, top);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 typedef enum VM_BuiltinMethodContinuation_e {
     VM_BUILTIN_METHOD_COMPLETE,
     VM_BUILTIN_METHOD_WAIT,
@@ -6788,7 +6788,7 @@ static void VM_CandidateCallBuiltinMethod(const char **pos, VariableValue **top,
     scr_entref_t entref;
     BuiltinMethod method;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     unsigned int receiverType = (*top)->type;
     VM_BuiltinMethodResult result = { VM_BUILTIN_METHOD_COMPLETE, receiverType };
     Bool preserveCount = fixedZeroCount && receiverType < 24u &&
@@ -6810,7 +6810,7 @@ static void VM_CandidateCallBuiltinMethod(const char **pos, VariableValue **top,
     if ((*top)->type != VAR_POINTER) {
         RemoveRefToValue((*top)->type, (*top)->u);
         ((struct scrVarPub_t *)imp_scrVarPub)->error_index = (unsigned int)-1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_SetErrorMessageAndJump(va("%s is not an entity", ((const char *const *)imp_var_typename)[receiverType]));
         if (receiverType < 24u) {
             result.continuation = consumedReference ? VM_BUILTIN_METHOD_WAIT_CONSUMED : VM_BUILTIN_METHOD_WAIT;
@@ -6826,7 +6826,7 @@ static void VM_CandidateCallBuiltinMethod(const char **pos, VariableValue **top,
         int objectType = GetVarType(objectId);
         RemoveRefToObject(objectId);
         ((struct scrVarPub_t *)imp_scrVarPub)->error_index = (unsigned int)-1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_SetErrorMessageAndJump(va("%s is not an entity", ((const char *const *)imp_var_typename)[objectType]));
         if (receiverType == VAR_POINTER) {
             /* Approved native ownership adaptation: the receiver was already
@@ -6842,7 +6842,7 @@ static void VM_CandidateCallBuiltinMethod(const char **pos, VariableValue **top,
 #endif
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (preserveCount)
         scrVmPub.outparamcount = paramCount;
 #endif
@@ -6860,7 +6860,7 @@ static void VM_CandidateCallBuiltinMethod(const char **pos, VariableValue **top,
     ((void (*)(scr_entref_t))method)(entref);
     COD2_DEBUG_ONLY({ extern void dbg_check439(void); dbg_check439(); })
     VM_CandidateCompleteCall(pos, top);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return result;
 #endif
 }
@@ -6872,7 +6872,7 @@ static unsigned int VM_CandidateFinishOutermost(VariableValue *startTop, unsigne
     return localId;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateRestoreCaller(unsigned int parentLocalId, const char *volatile *pos,
                                       volatile unsigned int *localId, volatile unsigned int *localVarCount)
 #else
@@ -6889,7 +6889,7 @@ static void VM_CandidateRestoreCaller(unsigned int parentLocalId, const char **p
     *localId = parentLocalId ? parentLocalId : frame->fs.localId;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidatePopToFrameSentinel(VariableValue *volatile *top)
 #else
 static void VM_CandidatePopToFrameSentinel(VariableValue **top)
@@ -6901,7 +6901,7 @@ static void VM_CandidatePopToFrameSentinel(VariableValue **top)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int VM_CandidateThreadSuspendReturn(const char *volatile *pos, volatile unsigned int *localId,
                                            volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                            VariableValue *volatile *startTop, unsigned int *resultLocalId,
@@ -6939,7 +6939,7 @@ static int VM_CandidateThreadReturn(const char *volatile *pos, volatile unsigned
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int VM_CandidateHandleEnd(const char *volatile *pos, volatile unsigned int *localId,
                                  volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                  VariableValue *volatile *startTop, unsigned int *resultLocalId,
@@ -6977,7 +6977,7 @@ static int VM_CandidateHandleEnd(const char **pos, unsigned int *localId,
     return 0;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int VM_CandidateHandleReturn(const char *volatile *pos, volatile unsigned int *localId,
                                     volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                     VariableValue *volatile *startTop, unsigned int *resultLocalId,
@@ -7017,7 +7017,7 @@ static int VM_CandidateHandleReturn(const char **pos, unsigned int *localId,
     return 0;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static VariableStackBuffer *VM_CandidateSuspendCurrentStack(const char *archivePos,
 #else
 static unsigned int VM_CandidateSuspendCurrentStack(const char *archivePos,
@@ -7025,14 +7025,14 @@ static unsigned int VM_CandidateSuspendCurrentStack(const char *archivePos,
                                                     unsigned int localVarCount,
                                                     VariableValue *top,
                                                     VariableValue *startTop,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                                     volatile unsigned int *localId)
 #else
                                                     unsigned int *localId)
 #endif
 {
     int stackSize = (int)(top - startTop);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     unsigned int archiveLocalId = *localId;
     VariableStackBuffer *stackValue = VM_ArchiveStack(stackSize, archivePos, top, localVarCount, &archiveLocalId);
     /* VM_ArchiveStack writes the ID only after its final call, so a jump from
@@ -7051,7 +7051,7 @@ static unsigned int VM_CandidateFinishSuspend(VariableValue *startTop, unsigned 
     return localId;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int VM_CandidateThreadSuspendReturn(const char *volatile *pos, volatile unsigned int *localId,
                                            volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                            VariableValue *volatile *startTop, unsigned int *resultLocalId,
@@ -7064,7 +7064,7 @@ static int VM_CandidateThreadSuspendReturn(const char **pos, unsigned int *local
 #endif
 {
     ((*startTop) + 1)->type = VAR_UNDEFINED;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return VM_CandidateThreadReturn(pos, localId, localVarCount, top,
                                    startTop, resultLocalId, threadCount);
 #else
@@ -7088,8 +7088,8 @@ static int VM_CandidateThreadSuspendReturn(const char **pos, unsigned int *local
 #endif
 }
 
-#if COD2_APPLE_SDK
-#if defined(COD2_X64)
+#if COD2_SYSTEM_SDK
+#if COD2_RECONCILED
 static int VM_CandidateHandleJumpBack(const char *volatile *pos, volatile unsigned int *localId,
                                       volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                       VariableValue *volatile *startTop, unsigned int *resultLocalId,
@@ -7104,7 +7104,13 @@ static int VM_CandidateHandleJumpBack(const char **pos, unsigned int *localId,
     scrVmGlob_t *glob = (scrVmGlob_t *)scrVmGlob;
 
     /* The Mac reference uses 2500 ms. Unsigned elapsed time handles wrap. */
+#if defined(COD2_X64)
     if (Scr_TimeoutMilliseconds() - glob->starttime >= 2500u) {
+#else
+    /* Asking the page for the time costs more than most loops' whole turn. */
+    static unsigned int turns;
+    if ((++turns & 63) == 0 && Scr_TimeoutMilliseconds() - glob->starttime >= 2500u) {
+#endif
         if (glob->loading) {
             Com_Printf("script runtime warning: potential infinite loop in script.\n");
             Scr_PrintPrevCodePos((print_msg_type_t)0, *pos, 0);
@@ -7147,14 +7153,14 @@ static int VM_CandidateHandleJumpBack(const char **pos, unsigned int *localId,
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static unsigned int VM_CandidateWaitTimeFromValue(VariableValue *value, unsigned int previousWaitTime,
                                                   int capturedReceiverType, Bool *negativeErrorReturned)
 #else
 static unsigned int VM_CandidateWaitTimeFromValue(VariableValue *value)
 #endif
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     *negativeErrorReturned = 0;
     if (capturedReceiverType >= 0 && capturedReceiverType < 24 &&
         capturedReceiverType != VAR_FLOAT && capturedReceiverType != VAR_INTEGER) {
@@ -7171,7 +7177,7 @@ static unsigned int VM_CandidateWaitTimeFromValue(VariableValue *value)
 
         if (seconds < 0.0f) {
             Scr_SetErrorMessageAndJump("negative wait is not allowed");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             *negativeErrorReturned = 1;
             return previousWaitTime;
 #else
@@ -7214,7 +7220,7 @@ static unsigned int VM_CandidateWaitTimeFromValue(VariableValue *value)
 
     ((struct scrVarPub_t *)imp_scrVarPub)->error_index = 2;
     Scr_SetErrorMessageAndJump(va("type %s is not a float", ((const char *const *)imp_var_typename)[value->type]));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x859c7 reloads the interpreter's defined persistent wait scratch. */
     return previousWaitTime;
 #else
@@ -7222,7 +7228,7 @@ static unsigned int VM_CandidateWaitTimeFromValue(VariableValue *value)
 #endif
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateClearConsumedWaitOperand(VariableValue *value)
 {
     memset(&value->u, 0, sizeof(value->u));
@@ -7247,7 +7253,7 @@ static int VM_CandidateHandleWait(const char **pos, unsigned int *localVarCount,
 #endif
 {
     struct scrVarPub_t *varPub = (struct scrVarPub_t *)imp_scrVarPub;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Bool negativeErrorReturned;
     unsigned int waitTime = VM_CandidateWaitTimeFromValue(*top, *waitTimeScratch,
                                                          capturedReceiverType, &negativeErrorReturned);
@@ -7260,7 +7266,7 @@ static int VM_CandidateHandleWait(const char **pos, unsigned int *localVarCount,
     unsigned int stackId;
     const char *archivePos = *pos;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     *waitTimeScratch = waitTime;
     if (negativeErrorReturned) {
         /* Mac 0x83cee returns into frame-end wait without popping its operand. */
@@ -7272,7 +7278,7 @@ static int VM_CandidateHandleWait(const char **pos, unsigned int *localVarCount,
 #endif
     if (waitTime > 0x00fffffeu) {
         ((struct scrVarPub_t *)imp_scrVarPub)->error_index = 2;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_SetErrorMessageAndJump((int)waitTime < 0 ? "negative wait is not allowed" : "wait is too long");
         /* Only after returned policies, prevent the archive from acquiring
          * a reference whose ownership the builtin check already consumed. */
@@ -7290,12 +7296,12 @@ static int VM_CandidateHandleWait(const char **pos, unsigned int *localVarCount,
     }
 
     waitTime = (waitTime + (unsigned int)varPub->time) & 0x00ffffffu;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     *waitTimeScratch = waitTime;
 #endif
     --*top;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     stackValue =
 #else
     stackValue = (VariableStackBuffer *)(uintptr_t)
@@ -7313,7 +7319,7 @@ static int VM_CandidateHandleWait(const char **pos, unsigned int *localVarCount,
                                            startTop, resultLocalId, threadCount);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int VM_CandidateHandleWaitTillFrameEnd(const char *volatile *pos, volatile unsigned int *localVarCount,
                                               VariableValue *volatile *top, VariableValue *volatile *startTop,
                                               volatile unsigned int *localId, unsigned int *resultLocalId,
@@ -7332,7 +7338,7 @@ static int VM_CandidateHandleWaitTillFrameEnd(const char **pos, unsigned int *lo
     unsigned int stackId;
     const char *archivePos = *pos;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     stackValue =
 #else
     stackValue = (VariableStackBuffer *)(uintptr_t)
@@ -7350,7 +7356,7 @@ static int VM_CandidateHandleWaitTillFrameEnd(const char **pos, unsigned int *lo
                                            startTop, resultLocalId, threadCount);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateEventObjectError(VariableValue *owner, unsigned int errorIndex)
 {
     int type = owner->type == VAR_POINTER ? GetVarType(owner->u.pointerValue) : owner->type;
@@ -7411,7 +7417,7 @@ static int VM_CandidateHandleWaitTill(const char **pos, unsigned int *localVarCo
     unsigned int selfVarId;
 
     if ((*top)->type != VAR_POINTER || !IsFieldObject((*top)->u.pointerValue)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         VM_CandidateEventObjectError(*top, 2);
         VM_CandidateRecoverEventError(pos, top, opcode);
         return 0;
@@ -7423,7 +7429,7 @@ static int VM_CandidateHandleWaitTill(const char **pos, unsigned int *localVarCo
     --*top;
 
     if ((*top)->type != VAR_STRING) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ++*top;
         varPub->error_index = 3;
         Scr_SetErrorMessageAndJump("first parameter of waittill must evaluate to a string");
@@ -7438,7 +7444,7 @@ static int VM_CandidateHandleWaitTill(const char **pos, unsigned int *localVarCo
     stringValue = (*top)->u.stringValue;
     --*top;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     stackValue =
 #else
     stackValue = (VariableStackBuffer *)(uintptr_t)
@@ -7484,7 +7490,7 @@ static int VM_CandidateHandleWaitTill(const char **pos, unsigned int *localVarCo
                                            startTop, resultLocalId, threadCount);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateHandleNotifyCall(const char *volatile *pos, VariableValue *volatile *top)
 #else
 static void VM_CandidateHandleNotifyCall(VariableValue **top)
@@ -7494,7 +7500,7 @@ static void VM_CandidateHandleNotifyCall(VariableValue **top)
     unsigned int stringValue;
 
     if ((*top)->type != VAR_POINTER || !IsFieldObject((*top)->u.pointerValue)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         VM_CandidateEventObjectError(*top, 2);
         VM_CandidateRecoverEventError(pos, top, VMOP_NotifyCall);
         return;
@@ -7506,7 +7512,7 @@ static void VM_CandidateHandleNotifyCall(VariableValue **top)
     --*top;
 
     if ((*top)->type != VAR_STRING) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ++*top;
         ((struct scrVarPub_t *)imp_scrVarPub)->error_index = 1;
         Scr_SetErrorMessageAndJump("first parameter of notify must evaluate to a string");
@@ -7520,7 +7526,7 @@ static void VM_CandidateHandleNotifyCall(VariableValue **top)
     stringValue = (*top)->u.stringValue;
     --*top;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     scrVmPub.function_frame->fs.pos = *pos;
     VM_Notify(notifyListOwnerId, stringValue, *top);
     *pos = scrVmPub.function_frame->fs.pos;
@@ -7537,7 +7543,7 @@ static void VM_CandidateHandleNotifyCall(VariableValue **top)
     --*top;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateHandleEndOnCallback(const char *volatile *pos, unsigned int localId, VariableValue *volatile *top)
 #else
 static void VM_CandidateHandleEndOnCallback(unsigned int localId, VariableValue **top)
@@ -7555,7 +7561,7 @@ static void VM_CandidateHandleEndOnCallback(unsigned int localId, VariableValue 
     VariableValue tempValue;
 
     if ((*top)->type != VAR_POINTER || !IsFieldObject((*top)->u.pointerValue)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         VM_CandidateEventObjectError(*top, 1);
         VM_CandidateRecoverEventError(pos, top, VMOP_EndOnCallback);
         return;
@@ -7566,7 +7572,7 @@ static void VM_CandidateHandleEndOnCallback(unsigned int localId, VariableValue 
     notifyListOwnerId = (*top)->u.pointerValue;
 
     if ((*top - 1)->type != VAR_STRING) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_SetErrorMessageAndJump("first parameter of endon must evaluate to a string");
         VM_CandidateEventObjectError(*top, 1);
         VM_CandidateRecoverEventError(pos, top, VMOP_EndOnCallback);
@@ -7596,7 +7602,7 @@ static void VM_CandidateHandleEndOnCallback(unsigned int localId, VariableValue 
     *top -= 2;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateHandleSwitch(const char *volatile *pos, VariableValue *volatile *top,
                                       volatile unsigned int *caseValueScratch,
                                       volatile unsigned int *caseCountScratch,
@@ -7619,19 +7625,19 @@ static void VM_CandidateHandleSwitch(const char **pos, VariableValue **top)
 
     *pos = tablePos;
     caseCount = VM_ReadU16(pos);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     *caseCountScratch = caseCount;
 #endif
 
     if ((*top)->type == VAR_STRING) {
         caseValue = (*top)->u.stringValue;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         *caseValueScratch = caseValue;
 #endif
         SL_RemoveRefToString(caseValue);
     } else if ((*top)->type == VAR_INTEGER) {
         if (!IsValidArrayIndex((unsigned int)(*top)->u.intValue)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Scr_SetErrorMessageAndJump(va("switch index %d out of range", (*top)->u.intValue));
             /* Keep Mac's raw key, but do not release an invalid integer as a
              * string ID, including aliases into valid string storage. */
@@ -7640,7 +7646,7 @@ static void VM_CandidateHandleSwitch(const char **pos, VariableValue **top)
             Scr_SetErrorMessageAndJump("switch index out of range");
 #endif
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         else {
             caseValue = GetInternalVariableIndex((unsigned int)(*top)->u.intValue);
         }
@@ -7650,7 +7656,7 @@ static void VM_CandidateHandleSwitch(const char **pos, VariableValue **top)
 #endif
     } else {
         Scr_SetErrorMessageAndJump(va("cannot switch on %s", ((const char *const *)imp_var_typename)[(*top)->type]));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         caseValue = *caseValueScratch;
 #else
         caseValue = 0;
@@ -7673,7 +7679,7 @@ static void VM_CandidateHandleSwitch(const char **pos, VariableValue **top)
         const char *currentCodePos = *(const char *const *)(*pos + 4);
 #    endif
         *pos += 8;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         *currentCaseValueScratch = currentCaseValue;
         *currentCodePosScratch = currentCodePos;
 #endif
@@ -7683,7 +7689,7 @@ static void VM_CandidateHandleSwitch(const char **pos, VariableValue **top)
             --*top;
             return;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         --*caseCountScratch;
         if (!currentCaseValue && i + 1 == caseCount) {
 #else
@@ -7717,7 +7723,7 @@ static void VM_CandidateSaveCallerFrame(const char *returnPos, unsigned int loca
     frame->fs.localVarCount = localVarCount;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateEnterScriptFrame(const char *volatile *pos, volatile unsigned int *localId,
                                          volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                          VariableValue *volatile *startTop, const char *targetPos,
@@ -7751,7 +7757,7 @@ static void VM_CandidateCheckFrameDepth(void)
         Scr_SetErrorMessageAndJump("script stack overflow (too many embedded function calls)");
     }
 }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 typedef enum VM_CallErrorContinuation_e {
     VM_CALL_NO_RECOVERY,
     VM_CALL_UNWIND,
@@ -7930,7 +7936,7 @@ static VM_CallErrorContinuation VM_CandidateCheckScriptCall(unsigned int opcode,
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static const char *VM_CandidateReadScriptCallTarget(const char *volatile *pos)
 #else
 static const char *VM_CandidateReadScriptCallTarget(const char **pos)
@@ -7949,7 +7955,7 @@ static const char *VM_CandidateReadScriptCallTarget(const char **pos)
     return target;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateEnterCallNeighbor(unsigned int opcode, const char *volatile *pos,
                                            volatile unsigned int *localId,
                                            volatile unsigned int *localVarCount,
@@ -8004,7 +8010,7 @@ static void VM_CandidateEnterCallNeighbor(unsigned int opcode, const char *volat
 }
 
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static const char *VM_CandidatePopCodepos(VariableValue *volatile *top, int popBadValue)
 #else
 static const char *VM_CandidatePopCodepos(VariableValue **top)
@@ -8014,7 +8020,7 @@ static const char *VM_CandidatePopCodepos(VariableValue **top)
 
     if ((*top)->type != 9) {
         unsigned int badType = (*top)->type;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (popBadValue) {
             RemoveRefToValue((*top)->type, (*top)->u);
             --*top;
@@ -8031,7 +8037,7 @@ static const char *VM_CandidatePopCodepos(VariableValue **top)
     return target;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static unsigned int VM_CandidatePopObjectForCall(VariableValue *volatile *top, unsigned int errorIndex)
 #else
 static unsigned int VM_CandidatePopObjectForCall(VariableValue **top, unsigned int errorIndex)
@@ -8041,7 +8047,7 @@ static unsigned int VM_CandidatePopObjectForCall(VariableValue **top, unsigned i
 
     if ((*top)->type != VAR_POINTER) {
         unsigned int badType = (*top)->type;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         RemoveRefToValue((*top)->type, (*top)->u);
 #endif
         ((struct scrVarPub_t *)imp_scrVarPub)->error_index = errorIndex;
@@ -8053,7 +8059,7 @@ static unsigned int VM_CandidatePopObjectForCall(VariableValue **top, unsigned i
     return objectId;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateEnterFunctionCall(const char *volatile *pos, volatile unsigned int *localId,
                                           volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                           VariableValue *volatile *startTop, const char *targetPos,
@@ -8075,7 +8081,7 @@ static void VM_CandidateEnterFunctionCall(const char **pos, unsigned int *localI
     VM_CandidateEnterScriptFrame(pos, localId, localVarCount, top, startTop, targetPos, newLocalId, returnPos);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateEnterMethodCall(const char *volatile *pos, volatile unsigned int *localId,
                                         volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                         VariableValue *volatile *startTop, const char *targetPos,
@@ -8112,7 +8118,7 @@ static void VM_CandidatePrepareThreadCallerFrame(const char *returnPos,
     frame->topType = threadStartTop->type;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateEnterFunctionThreadCall(const char *volatile *pos, volatile unsigned int *localId,
                                                 volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                                 VariableValue *volatile *startTop, const char *targetPos,
@@ -8139,7 +8145,7 @@ static void VM_CandidateEnterFunctionThreadCall(const char **pos, unsigned int *
     VM_CandidateEnterScriptFrame(pos, localId, localVarCount, top, startTop, targetPos, newLocalId, returnPos);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void VM_CandidateEnterMethodThreadCall(const char *volatile *pos, volatile unsigned int *localId,
                                               volatile unsigned int *localVarCount, VariableValue *volatile *top,
                                               VariableValue *volatile *startTop, const char *targetPos,
@@ -8156,7 +8162,7 @@ static void VM_CandidateEnterMethodThreadCall(const char **pos, unsigned int *lo
     VariableValue *callerStartTop = *startTop;
 
     VM_CandidateCheckFrameDepth();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     objectId = VM_CandidatePopObjectForCall(top, 2);
 #else
     objectId = VM_CandidatePopObjectForCall(top, 1);
@@ -8169,15 +8175,11 @@ static void VM_CandidateEnterMethodThreadCall(const char **pos, unsigned int *lo
     VM_CandidateEnterScriptFrame(pos, localId, localVarCount, top, startTop, targetPos, newLocalId, returnPos);
 }
 
-#if COD2_HOSTED && !defined(COD2_X64)
-#include "web/seams/scr_vm/condition.inc"
-#endif
-
 static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 {
     struct scrVarPub_t *varPub = (struct scrVarPub_t *)imp_scrVarPub;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     volatile unsigned int fieldValueId = 0;
     volatile unsigned int objectId = 0;
     volatile unsigned int waitTime = 0;
@@ -8209,12 +8211,10 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
     VariableValue *startTop = fs.startTop;
 #endif
     unsigned int resultLocalId = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     volatile unsigned int activeOpcode = 0;
     VariableValue *volatile incErrorTop = NULL;
     const char *volatile incErrorPos = NULL;
-#elif COD2_HOSTED
-    volatile HostCondition condition = {0};
 #endif
 
     (void)waitTime;
@@ -8226,7 +8226,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 
     g_script_error_level++;
     if (setjmp(g_script_error[g_script_error_level])) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
         /* Windows 1.3 VM_Execute 0x47d708..0x47db10. Diagnostic candidate. */
         switch (activeOpcode) {
@@ -8373,7 +8373,12 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             while (caseCount) {
                 currentCaseValue = (unsigned int)VM_ReadI32(&pos);
                 unsigned int codeOffset = (unsigned int)VM_ReadI32(&pos);
+#if defined(COD2_X64)
                 currentCodePos = SCR_CODEPOS_PTR(codeOffset);
+#else
+                /* A 32-bit case table holds the instruction pointer itself. */
+                currentCodePos = (const char *)(uintptr_t)codeOffset;
+#endif
                 --caseCount;
             }
             if (!currentCaseValue) pos = currentCodePos;
@@ -8411,19 +8416,11 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             break;
         }
 #else
-#if COD2_HOSTED
-        if (condition.frame.pos)
-            pos = condition.frame.pos;
-#endif
         RuntimeError(pos, varPub->error_index, varPub->error_message,
                      ((struct scrVmGlob_t *)scrVmGlob)->dialog_error_message);
         varPub->error_message = NULL;
         ((struct scrVmGlob_t *)scrVmGlob)->dialog_error_message = NULL;
         varPub->error_index = 0;
-#if COD2_HOSTED
-        if (condition.frame.pos)
-            Host_ResumeCondition(&condition, &pos, &top, &startTop, &localId, &localVarCount, &thread_count);
-#endif
 #endif
     }
 
@@ -8450,7 +8447,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
         }
 #    endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         activeOpcode = opcode;
         if (opcode == VMOP_Inc || opcode == VMOP_Dec) {
             incErrorTop = top;
@@ -8483,11 +8480,6 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
                 VM_CandidateRecoverScriptCall(continuation, &pos, &top);
                 continue;
             }
-        }
-#elif COD2_HOSTED
-        if (Host_InvalidCondition(opcode, top)) {
-            Host_FailCondition(&condition, &pos, &top, startTop, localId, localVarCount, thread_count);
-            continue;
         }
 #endif
         switch ((ScrVmOpcode)opcode) {
@@ -8681,7 +8673,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 
         case VMOP_IsDefinedSelfField:
             objectId = Scr_GetSelf(localId);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!IsFieldObject(objectId)) {
                 Scr_SetErrorMessageAndJump(va("%s is not an object", ((const char *const *)imp_var_typename)[GetVarType(objectId)]));
                 /* Mac 0x86269/0x86695 retains the opcode when this error
@@ -8711,7 +8703,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 
         case VMOP_EvalSelfFieldVariable:
             objectId = Scr_GetSelf(localId);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!IsFieldObject(objectId)) {
                 /* Mac 0x867ab advances both live fields before raising the
                  * error; a returned error reaches 0x86652/0x866eb. */
@@ -8730,7 +8722,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 #else
             VM_CandidateFieldObjectCheck(objectId);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             {
                 unsigned int name = VM_ReadU16(&pos);
                 ++top;
@@ -8742,7 +8734,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             break;
 
         case VMOP_EvalFieldVariable:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             {
                 unsigned int name = VM_ReadU16(&pos);
                 ++top;
@@ -8825,7 +8817,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 
         case VMOP_EndOn:
             if (top->type != 8) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Scr_SetErrorMessageAndJump("function called with too many parameters");
                 /* Mac 0x84542 keeps the supplied top unchanged when the
                  * direct error policy returns. */
@@ -8918,7 +8910,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 
         case VMOP_ScriptFunctionCallExpr: {
             const char *returnPos = pos;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const char *targetPos = VM_CandidatePopCodepos(&top, 0);
 #else
             const char *targetPos = VM_CandidatePopCodepos(&top);
@@ -8937,7 +8929,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 
         case VMOP_ScriptMethodCallExpr: {
             const char *returnPos = pos;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const char *targetPos = VM_CandidatePopCodepos(&top, 1);
 #else
             const char *targetPos = VM_CandidatePopCodepos(&top);
@@ -8957,7 +8949,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
         }
 
         case VMOP_ScriptThreadCallExpr: {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const char *targetPos = VM_CandidatePopCodepos(&top, 0);
 #else
             const char *targetPos = VM_CandidatePopCodepos(&top);
@@ -8979,7 +8971,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
         }
 
         case VMOP_ScriptMethodThreadCallExpr: {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const char *targetPos = VM_CandidatePopCodepos(&top, 1);
 #else
             const char *targetPos = VM_CandidatePopCodepos(&top);
@@ -9002,7 +8994,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             break;
 
         case VMOP_EvalLocalVariableObjectCached:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             objectId = Scr_EvalVariableObject(VM_LocalVarCacheId(*(const unsigned char *)pos));
             ++pos;
 #else
@@ -9011,7 +9003,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             break;
 
         case VMOP_Wait:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (VM_CandidateHandleWait(&pos, &localVarCount, &top, &startTop, &localId,
                                        &resultLocalId, &thread_count, &waitTime, -1, 0))
 #else
@@ -9050,7 +9042,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
         case VMOP_CallBuiltinMethod3:
         case VMOP_CallBuiltinMethod4:
         case VMOP_CallBuiltinMethod5:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             {
                 VM_BuiltinMethodResult methodResult =
                     VM_CandidateCallBuiltinMethod(&pos, &top, opcode - VMOP_CallBuiltinMethod0,
@@ -9069,7 +9061,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 
         case VMOP_CallBuiltinMethod: {
             unsigned int paramCount = *(const unsigned char *)pos++;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             VM_BuiltinMethodResult methodResult = VM_CandidateCallBuiltinMethod(&pos, &top, paramCount, 0);
             if (methodResult.continuation != VM_BUILTIN_METHOD_COMPLETE) {
                 if (VM_CandidateHandleWait(&pos, &localVarCount, &top, &startTop, &localId,
@@ -9148,7 +9140,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
         }
 
         case VMOP_JumpBack: {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
             if (VM_CandidateHandleJumpBack(&pos, &localId, &localVarCount, &top,
                                            &startTop, &resultLocalId, &thread_count)) {
                 return resultLocalId;
@@ -9163,7 +9155,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
         }
 
         case VMOP_Inc:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             VM_CandidateIncDecField(fieldValueId, &top, &pos, 1);
 #else
             VM_CandidateIncDecField(fieldValueId, &top, 1);
@@ -9172,7 +9164,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             break;
 
         case VMOP_Dec:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             VM_CandidateIncDecField(fieldValueId, &top, &pos, -1);
 #else
             VM_CandidateIncDecField(fieldValueId, &top, -1);
@@ -9250,7 +9242,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
 
         case VMOP_WaitTillMatch:
         case VMOP_WaitTill:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (VM_CandidateHandleWaitTill(opcode, &pos, &localVarCount, &top, &startTop, &localId, &resultLocalId, &thread_count))
 #else
             if (VM_CandidateHandleWaitTill(&pos, &localVarCount, &top, &startTop, &localId, &resultLocalId, &thread_count))
@@ -9259,7 +9251,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             break;
 
         case VMOP_NotifyCall:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             VM_CandidateHandleNotifyCall(&pos, &top);
 #else
             VM_CandidateHandleNotifyCall(&top);
@@ -9267,7 +9259,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             break;
 
         case VMOP_EndOnCallback:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             VM_CandidateHandleEndOnCallback(&pos, localId, &top);
 #else
             VM_CandidateHandleEndOnCallback(localId, &top);
@@ -9275,7 +9267,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             break;
 
         case VMOP_Switch:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             VM_CandidateHandleSwitch(&pos, &top, &caseValue, &caseCount, &currentCaseValue, &currentCodePos);
 #else
             VM_CandidateHandleSwitch(&pos, &top);
@@ -9289,7 +9281,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             break;
 
         case VMOP_Object: {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int classnum = VM_ReadI32(&pos);
             int entnum = VM_ReadI32(&pos);
 #else
@@ -9311,7 +9303,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
         case VMOP_EvalAnimFieldVariableRef:
             fieldValueId = FindVariable(localId, VM_ReadU16(&pos));
             if (!fieldValueId) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Scr_SetErrorMessageAndJump("cannot create a new local variable in the debugger");
                 /* Mac 0x858f1/0x84268 skips one byte after this error returns. */
                 ++pos;
@@ -9331,7 +9323,7 @@ static unsigned int VM_Execute_CXX_Candidate_Pass66(struct function_stack_t fs)
             return 0;
 
         default:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 0x839e1/0x84227 continues unknown opcodes as a thread-frame
              * boundary without consuming a target. Preserve its stores while
              * another frame fits; malformed frame-table exhaustion stays fatal. */
@@ -9645,7 +9637,8 @@ __attribute__((noinline)) unsigned int __attribute_regparm__(3)
     if (scrVmPub.function_count > 29) {
         Scr_KillThread(threadId);
         scrVmPub.inparamcount = oldInParamCount + 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+        /* Mac 1.3 0x8709f releases this many values too, not paramcount. */
         for (unsigned int i = 0; i < oldInParamCount; ++i) {
             RemoveRefToValue(scrVmPub.top->type, scrVmPub.top->u);
             --scrVmPub.top;
@@ -9801,7 +9794,7 @@ const char *Scr_GetIString(unsigned int index)
     }
     if (value->type != VAR_LOCALIZED_STRING) {
         Scr_ParamTypeError(index, "type %s is not a localized string", value->type);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0x8734a repeats the missing-parameter policy if type error returns. */
         Scr_SetErrorMessageAndJump(va("parameter %d does not exist", index + 1));
 #endif

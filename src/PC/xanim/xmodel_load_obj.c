@@ -86,7 +86,7 @@ int XModelGetStaticBounds(const XModel *model, vec3_t *axis, vec_t *mins, vec_t 
     return 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* The original believed every count in a model's files, which a map or a mod can
    bring along: it read past the end of a short file and wrote past its own
    blocks. These walk a file as the loader does, before anything is taken from
@@ -300,7 +300,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
 
     u.s = *(short *)pos;
     if (u.s != 0x14) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("^1ERROR: xmodel '%s' out of date (version %d, expecting %d).\n", name, (int)(signed short)u.s, 0x14);
 #else
         Com_Printf("^1ERROR: xmodel '%s' out of date (version %d, expecting %d).", name, (int)(signed short)u.s, 0x14);
@@ -343,7 +343,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
             cur = nameEnd + 1;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (bufEnd - cur < 8) /* the count of collision parts follows */
 #else
         if (bufEnd - cur < 4)
@@ -367,7 +367,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
             memcpy(&numCS, cur, 4);
             cur += 4;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Disk records have a triangle count followed by 36 bytes of
              * bounds, bone index, contents and flags; no native pointer. */
             if (numCS < 0 ||
@@ -395,7 +395,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                         XModelCollSurf *surf = &model->collSurfs[i];
                         int numTris;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         /* Each remaining surface needs its count and metadata,
                          * even when previous surfaces consumed triangle data. */
                         if (cur > bufEnd || (size_t)(bufEnd - cur) < 40) {
@@ -408,7 +408,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                         memcpy(&numTris, cur, 4);
                         cur += 4;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         if (numTris < 0 ||
                             (size_t)numTris > (size_t)0x7fffffff / sizeof(XModelCollTri) ||
                             (size_t)numTris > ((size_t)(bufEnd - cur) - 36) / 48) {
@@ -498,7 +498,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!XModelFile_LodsFit(&config, cur, bufEnd))
             goto truncated_config;
 #endif
@@ -569,7 +569,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                     goto have_parts;
                 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (*(const short *)partsBuf == 0x14 &&
                     !XModelFile_PartsFit((const byte *)partsBuf, (const byte *)partsBuf + i)) {
                     Com_Printf("^1ERROR: xmodelparts '%s' is damaged\n", partsName);
@@ -584,7 +584,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                     memcpy(&ver, partsPos, 2);
                     if (ver != 0x14) {
                         FS_FreeFile(partsBuf);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Printf("^1ERROR: xmodelparts '%s' out of date (version %d, expecting %d).\n", partsName, (int)ver, 0x14);
 #else
                         Com_Printf("^1ERROR: xmodelparts '%s' out of date (version %d, expecting %d).", partsName, (int)ver, 0x14);
@@ -700,7 +700,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                         }
 
                         memcpy(modelParts->partClassification, filePos, (int)(signed short)totalBones);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         /* The hit tables have HITLOC_NUM entries. */
                         for (i = 0; i < (int)(signed short)totalBones; i++) {
                             if (modelParts->partClassification[i] >= HITLOC_NUM) {
@@ -819,7 +819,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
             goto done;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         {
             int bones = modelParts->numBones;
             qboolean fits = bufEnd - cur >= bones * 24;
@@ -934,7 +934,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                         goto have_surfs;
                     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (i < 4) {
                         Com_Printf("^1ERROR: xmodelsurfs '%s' is damaged\n", lodName);
                         FS_FreeFile(buf);
@@ -950,7 +950,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
 
                         if (surfsVer != 0x14) {
                             FS_FreeFile(buf);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             Com_Printf("^1ERROR: xmodelsurfs '%s' out of date (version %d, expecting %d).\n", lodName, (int)(signed short)surfsVer, 0x14);
 #else
                             Com_Printf("^1ERROR: xmodelsurfs '%s' out of date (version %d, expecting %d).", lodName, (int)(signed short)surfsVer, 0x14);
@@ -965,7 +965,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
 
                             if (modelNumSurfs != fileNumSurfs) {
                                 FS_FreeFile(buf);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                 Com_Printf("^1ERROR: File conflict (between non-iwd and iwd file) on xmodelsurfs '%s' for xmodel '%s'.\nRename the export file to fix.\n", lodName, modelName);
 #else
                                 Com_Printf("^1ERROR: File conflict (between non-iwd and iwd file) on xmo", lodName, modelName);
@@ -973,7 +973,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                                 goto cannot_find_surfs;
                             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             if (!XModelFile_SurfsFit(surfsPos, (const byte *)buf + i, modelNumSurfs)) {
                                 Com_Printf("^1ERROR: xmodelsurfs '%s' is damaged\n", lodName);
                                 FS_FreeFile(buf);
@@ -988,7 +988,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                                 int surfsAllocSize = (int)sizeof(XModelSurfs) + (int)(signed short)modelNumSurfs * (int)sizeof(XSurface *);
                                 XSurface **surfPtrs;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                 /* One null entry more, for XModelSurfs_Has. */
                                 modelSurfs = (XModelSurfs *)Alloc(surfsAllocSize + (int)sizeof(XSurface *));
 #else
@@ -1014,7 +1014,7 @@ XModel *XModelLoad(const char *name, Alloc_t Alloc, Alloc_t AllocColl)
                 }
 
             have_surfs:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (modelSurfs && (!XModelSurfs_Has(modelSurfs, modelNumSurfs) ||
                                    XModelSurfs_HighestBone(modelSurfs) >= modelParts->numBones)) {
                     Com_Printf("^1ERROR: xmodelsurfs '%s' does not fit xmodel '%s'\n", lodName, name);

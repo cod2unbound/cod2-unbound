@@ -308,7 +308,7 @@ static void ConnectScriptToAnim(unsigned int names, int index, unsigned int file
 
 struct XAnim_s *Scr_GetAnims(int index)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return scrAnimPub.xanim_lookup[1][index].anims;
 #else
     return *(struct XAnim_s **)(0x114e22c + index * 4);
@@ -400,7 +400,7 @@ static void Scr_CheckAnimsDefined(unsigned int names, unsigned int filename)
 #endif
             continue;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15%s", msg);
 #else
         Com_Error(1, "%s", msg);

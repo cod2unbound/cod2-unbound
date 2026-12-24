@@ -37,7 +37,6 @@
 1 src/PC/qcommon/crash_handler.c
 2 src/PC/qcommon/net_chan_mp.c
 1 src/PC/qcommon/port_debug.h
-1 src/PC/script/scr_vm.c
 4 src/PC/server_mp/sv_client_mp.c
 1 src/PC/server_mp/sv_init_mp.c
 1 src/PC/server_mp/sv_main_mp.c
