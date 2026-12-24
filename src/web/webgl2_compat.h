@@ -36,6 +36,7 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
 void webgl2_set_gaussian_pass(int count, const float *taps);
 enum { WEBGL2_MULTIPLY_CURRENT_ALPHA = 3 };
 void webgl2_set_material_pass(int multiply, int detail, int eyeOffset, int opaqueLighting);
+void webgl2_set_texture_alpha(int texture_only);
 int webgl2_uses_multiply_fog(void);
 int webgl2_scene_antialiased(void);
 void webgl2_set_coverage_pass(int wanted);

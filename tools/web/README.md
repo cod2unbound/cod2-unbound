@@ -169,7 +169,10 @@ directly. This works only if the server offers game downloads.
 If the server does not start the first file or a later file within 15
 seconds, the browser reconnects once. It keeps completed files. A second
 unanswered request returns you to the menu with the file name. This timer
-does not interrupt a file already transferring or a web redirect.
+does not interrupt a file already transferring or a web redirect. When the
+web address fails and the game server never sends the file itself either,
+the browser waits the same 15 seconds, reconnects once and then ends the
+join.
 If a round restarts during a transfer and the server keeps sending fresh
 game updates without acknowledging the next file request, the browser
 reconnects after three seconds. The first file keeps the normal timeout.
@@ -739,6 +742,20 @@ mkdir -p build/web/model-check
 emcc -O2 -flto -Isrc/web tests/browser/browser_model_frame.c src/web/webgl2_compat.c \
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
 ```
+
+Check the programs of rarer game shaders: a flag that is solid near its pole
+and lit from both sides, the opacity of DX7 flags, and the saved screen of a
+concussion. Open the generated page over HTTP; it ends with `PASS`.
+
+```sh
+mkdir -p build/web/game-programs
+emcc -O2 -flto -Isrc/web tests/browser/browser_game_programs.c src/web/webgl2_compat.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/game-programs/check.html
+```
+
+A game shader without a program in the browser is drawn as a plain picture.
+Configure a build with `-DCOD2_WEB_NAME_SHADERS=ON` and the browser console
+names each such shader once, `[shader] no program for ...`.
 
 The model check also verifies that shadows attenuate direct sunlight on models
 and world geometry and that disabling them restores the original brightness.

@@ -835,7 +835,7 @@ void CL_SetupForNewServerMap(const char *pszMapName, const char *pszGametype)
     SCR_UpdateScreenInternal();
 }
 
-#if COD2_IS_PATCH_13 && !COD2_HOSTED
+#if COD2_IS_PATCH_13
 /* A required file asked for over the game connection, by itself or after its web
    address failed. A server that never answers the request but keeps sending
    leaves the client on the connecting screen for good, as above. The client
@@ -866,6 +866,13 @@ static void CL_WatchFileRequest(const clientConnection_t *conn)
         cl_fileRequest.waiting = 0;
         return;
     }
+#if COD2_HOSTED
+    /* The browser times the request itself until a web address takes its place. */
+    if (waitingForNextDownload) {
+        cl_fileRequest.waiting = 0;
+        return;
+    }
+#endif
     if (!cl_fileRequest.waiting || cl_fileRequest.requestTime != requestTime) {
         cl_fileRequest.waiting = 1;
         cl_fileRequest.requestTime = requestTime;
@@ -888,6 +895,12 @@ static void CL_WatchFileRequest(const clientConnection_t *conn)
         I_strncpyz(cl_fileRequest.file, conn->downloadName, sizeof(cl_fileRequest.file));
         Com_Printf("The server did not answer the request for '%s' in 15 seconds, reconnecting\n",
                    cl_fileRequest.file);
+#if COD2_HOSTED
+        /* Keep the files that are already complete. */
+        cls.downloadList[0] = 0;
+        FS_Restart(conn->checksumFeed);
+        CL_ClearStaticDownload();
+#endif
         Cbuf_AddText("reconnect\n");
         return;
     }
@@ -3121,7 +3134,7 @@ Ltail:
             }
         }
     }
-#if COD2_IS_PATCH_13 && !COD2_HOSTED
+#if COD2_IS_PATCH_13
     CL_WatchFileRequest(clc_p);
 #endif
     CL_SendCmd();
