@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
         if '-DCOD2_CODX=1' in flags and name == 'www_download_begin':
             names = ['CL_Cod2xDirectDownload', *names]
         if name == 'mantle':
-            source = source[:source.index('extern const dvar_t *Dvar_RegisterBool')]
+            source = source[:source.index('#if COD2_HOSTED\n#include "bg_mantle/01.inc"')]
         functions = [] if names else [source]
         if name == 'lan_query':
             # The whole network file, then the client's refresh that uses it.
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory(prefix='ws14-online-') as tmp:
         if name == 'scheduled_fx':
             functions.append('#include "PC/EffectsCore/fx_memory.h"')
             # Keep the production native link accessor and its layout assertion.
-            functions.append(source[source.index('#if defined(COD2_X64)'):
+            functions.append(source[source.index('#if COD2_RECONCILED\n/* Scheduled effects'):
                                     source.index('extern int irand')])
         if '-DCOD2_CODX=1' in flags and name in ('cdkey_hash', 'challenge_resend'):
             identity = (root / 'src/PC/qcommon/cod2x_identity.c').read_text()
