@@ -1581,6 +1581,9 @@ void CL_SendCmdInternal(void)
 #else
     if (clc->serverAddress.type == NA_LOOPBACK || Sys_IsLANAddress(clc->serverAddress)) {
 #endif
+#if COD2_HOSTED
+#include "cl_input/02.inc"
+#endif
         CL_WritePacket();
         return;
     }

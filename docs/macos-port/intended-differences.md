@@ -546,6 +546,10 @@ The browser pumps input and network events on every animation callback. A capped
 
 The game reads a clock that only goes forward (`MacWin32.c`). A change of the computer's time during a match no longer moves the game's time.
 
+## Browser packets to a server on the local network
+
+The game sends a server on the local network one packet for every frame and leaves `cl_maxpackets` out. In a browser those packets pass the relay, which takes 400 a second from each player and drops the rest until the second is over. With 600 frames a second the server heard nothing for up to 450 ms, again and again. The browser build now leaves 4 ms between two such packets, so at most 250 go out in a second, and no move is lost: the next packet carries all since the last. A server in the same page has no relay and still gets one for every frame. Servers on the Internet follow `cl_maxpackets` as before. `tests/browser/local_packets.c` counts the packets of the engine's own code at 30 to 1,000 frames a second.
+
 ## Browser GPU and memory detection for recommended settings
 
 The retail table reads the WebGL renderer description before creating the game window. On the same Mac, Chrome and Edge identified the Apple M6, Firefox returned a generalized Apple M1 description and Safari returned “Apple GPU.” A controlled GeForce FX 5900 description selected the retail DX7, 800×600, four-sample row in both browser editions. A masked renderer selected the wildcard row. A worker check in all four browsers verified bounded output, the unknown-GPU fallback, and the engine’s existing SIMD capability return value.
