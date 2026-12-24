@@ -636,6 +636,10 @@ The check also builds each edition once more in a temporary folder, with the
 same settings and one object file for each source. The linker then names every
 call that does not fit its function. The release build would put a trap there
 without a word, and the page would stop in the middle of a game.
+It runs `tests/browser/call_types.py` for the narrower types that this linker
+does not compare, and `tests/browser/start_values.py`, which names every value
+that starts with something in the Mac's data files and with nothing in the
+browser's.
 
 ```sh
 python3 tools/web/check_release_input.py --stock build/web/release --cod2x build/web/cod2x-release

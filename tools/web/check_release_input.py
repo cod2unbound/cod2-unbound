@@ -377,5 +377,8 @@ if __name__ == "__main__":
         for edition, build in vars(options).items():
             check(build, edition)
             check_signatures(build, edition)
+        # Both read the sources, once for both editions.
+        for test in ("start_values.py", "call_types.py"):
+            subprocess.run([sys.executable, "-B", str(Path(__file__).resolve().parents[2] / "tests/browser" / test)], check=True)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
