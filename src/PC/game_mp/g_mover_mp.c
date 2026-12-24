@@ -1,6 +1,4 @@
-#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include "common_types.h"
 #include "imports.h"
 extern level_locals_t level;
