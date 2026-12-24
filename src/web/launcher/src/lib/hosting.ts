@@ -62,7 +62,7 @@ export interface HostedStart {
 }
 
 /** Why a server can't be started as it is. */
-export type Blocker = 'edition' | 'password' | 'lost' | 'mod' | 'zpam' | 'second' | 'elsewhere' | 'room';
+export type Blocker = 'edition' | 'password' | 'lost' | 'mod' | 'zpam' | 'second' | 'elsewhere' | 'game' | 'room';
 
 export interface HostingState {
   open: boolean;
@@ -129,6 +129,8 @@ interface Options {
   notify: (message: string) => void;
   /** Opens the game with a server that the encrypted store holds under this name. */
   play?: (handed: string) => void;
+  /** Whether the game runs in another tab. The two would write to the same player files, so a server here has to wait. */
+  gameTab?: {readonly state: {readonly running: boolean}; subscribe(listener: () => void): unknown};
 }
 
 const empty: HostedContent = [];
@@ -176,6 +178,7 @@ export class Hosting {
   readonly key;
   readonly notify;
   readonly play;
+  private readonly gameTab: Options['gameTab'];
   readonly listeners = new Set<() => void>();
   state: HostingState = {
     open: false, servers: [], selection: null, draft: null, editing: null, phases: {}, contents: {},
@@ -202,10 +205,12 @@ export class Hosting {
   private zpamArchives = new Map<ZpamLine, string[]>();
   private download: AbortController | null = null;
 
-  constructor({env = pageEnv, notify, play}: Options) {
+  constructor({env = pageEnv, notify, play, gameTab}: Options) {
     this.env = env;
     this.notify = notify;
     this.play = play;
+    this.gameTab = gameTab;
+    gameTab?.subscribe(() => this.show());
     this.key = env.GameLaunch.scope + 'hosting';
     this.files = new HostedFiles(env);
     this.saved = this.stored() ?? [];
@@ -399,6 +404,7 @@ export class Hosting {
     const running = this.running();
     if (running && running.id !== server.id) return 'second';
     if (this.phase(server.id).at === 'elsewhere') return 'elsewhere';
+    if (this.gameTab?.state.running) return 'game';
     if (!hostEngines.includes(server.engine)) return 'edition';
     if (this.state.lost.includes(server.id)) return 'lost';
     if (!passwordFits(server.joinPassword) || !passwordFits(server.adminPassword)) return 'password';

@@ -329,6 +329,21 @@ test('what keeps a server from starting', async () => {
   assert.equal(hosting.blocker(hosting.state.servers[0]), 'elsewhere');
 });
 
+test('a server waits while the game runs in another tab, because the two would write to the same player files', async () => {
+  const listeners = [], gameTab = {state: {running: false}, subscribe: listener => { listeners.push(listener); }}, played = [];
+  const {hosting} = await saved(browser(), {}, {gameTab, play: handed => played.push(handed)}), shown = [];
+  hosting.subscribe(() => shown.push(hosting.blocker(hosting.current())));
+  const tell = running => { gameTab.state = {running}; for (const listener of listeners) listener(); };
+  tell(true);
+  assert.equal(shown.at(-1), 'game');
+  await hosting.start();
+  assert.deepEqual(played, []);
+  tell(false);
+  assert.equal(shown.at(-1), null);
+  await hosting.start();
+  assert.deepEqual(played, ['start']);
+});
+
 test('the original game has room for a few custom archives, and one too many is refused before the match opens', async () => {
   const {archiveRoom, browserRate} = await import(new URL('src/web/launcher/src/lib/hosting-list.ts', root));
   const {downloadAddressDetail, runningLine} = await import(new URL('src/web/launcher/src/core/hosted-content.ts', root));

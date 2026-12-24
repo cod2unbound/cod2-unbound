@@ -134,6 +134,7 @@ export function createLauncher() {
   const gameTab = new GameTab()
   const playerKey = new PlayerKey()
   const hosting = new Hosting({
+    gameTab,
     notify: notice => page.set({ notice }),
     // A server without the original game's page would start another edition than it says.
     ...((paired || !extended) && {
