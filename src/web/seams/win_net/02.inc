@@ -2,6 +2,7 @@
 #include <emscripten.h>
 
 #include <stdatomic.h>
+#include "web/goodbye.h"
 
 static atomic_int webPacketsReady;
 #ifdef __EMSCRIPTEN_PTHREADS__
@@ -74,4 +75,13 @@ static int Web_SendPeerDatagram(const void *data, int length, const byte *ip, co
     return MAIN_THREAD_EM_ASM_INT({
         return Module['gameTransport']?.sendDatagram(HEAPU8, $0, $1, $2, $3) ? 1 : 0;
     }, data, length, ip, port);
+}
+
+/* The relay keeps this one. Nobody has the address, so no server and no older
+ * relay ever gets it. */
+int Web_LeaveGoodbye(const void *data, int length)
+{
+    static const byte ip[4] = {192, 0, 2, 4};
+    static const unsigned short port = 0x0100;
+    return Web_SendPeerDatagram(data, length, ip, &port);
 }

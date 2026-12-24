@@ -370,6 +370,8 @@ def remember_status(data, pending, address, now):
 
 HOST_AUTHORITY = ('cod2master.activision.com', 20700)
 HOST_AUTH_ADDRESS = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
+# The game leaves its own goodbye here, for when its page can't send it any more. Nobody has this address.
+GOODBYE_KEEPER = '192.0.2.4', 1
 # A browser player learns from the close code of its route why a match ended.
 # The host's page closes with 1000 when it stops sharing and 4001 when its
 # match ends. Anything else means that it went away.
@@ -1443,6 +1445,8 @@ async def run(args, *, stop=None):
             udp.setblocking(False)
             contacted = set()
             joining = match = download = nameless = None
+            # The server this player was let in by, and the game's own goodbye to it.
+            server = goodbye = None
             # The server this player asks to be let in by, until it is known how that ended.
             trying = None
 
@@ -1463,7 +1467,7 @@ async def run(args, *, stop=None):
             pending_status = {}
 
             async def receive():
-                nonlocal match
+                nonlocal match, server
                 while True:
                     data, sender = await loop.sock_recvfrom(udp, 65535)
                     # A full scoreboard and up to 40 voice frames can each
@@ -1479,6 +1483,7 @@ async def run(args, *, stop=None):
                         elif sender == trying and data.startswith(OOB + b'error'):
                             ended(refusal(data))
                         if sender == joining and data.startswith(OOB + b'connectResponse'):
+                            server = sender
                             if public_files:
                                 joined.add(ws)
                             if matches and matches.owns(sender):
@@ -1493,15 +1498,22 @@ async def run(args, *, stop=None):
                         await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
 
             async def transmit():
-                nonlocal joining, download, nameless
+                nonlocal joining, download, nameless, server, goodbye
                 budget = GamePacketBudget()
                 async for msg in ws:
                     if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 6 + GAME_PAYLOAD:
                         return
                     addr = socket.inet_ntoa(msg.data[:4]), struct.unpack_from('!H', msg.data, 4)[0]
                     data = msg.data[6:]
-                    if (not budget.accepts(data, loop.time()) or not person.sends(data, loop.time()) or
+                    leaves_goodbye = addr == GOODBYE_KEEPER
+                    if leaves_goodbye:
+                        addr = server
+                    if (not addr or not budget.accepts(data, loop.time()) or not person.sends(data, loop.time()) or
                             not allowed(addr)):
+                        continue
+                    if leaves_goodbye:
+                        # A single byte takes it back: the game has said goodbye itself.
+                        goodbye = data if len(data) > 1 and not data.startswith(OOB) else None
                         continue
                     if data.startswith(OOB + b'getinfo '):
                         challenge = data[12:].rstrip(b'\x00\r\n')
@@ -1523,7 +1535,9 @@ async def run(args, *, stop=None):
                             await ws.send_bytes(msg.data[:6] + OOB + NO_KEY)
                         continue
                     if data.startswith(OOB + b'connect '):
-                        nameless = None
+                        nameless = goodbye = None
+                        if addr != server:
+                            server = None
                         if addr != joining:
                             tries(addr)
                         joined.discard(ws)
@@ -1548,6 +1562,12 @@ async def run(args, *, stop=None):
                 for task in done:
                     task.result()
             finally:
+                # Closed, crashed, or the line is gone. The game itself sends this three times too.
+                # The port of a match that is over can already be another's.
+                if goodbye and not (match and match.address == server and match.ended):
+                    for _ in range(3):
+                        with suppress(OSError):
+                            udp.sendto(goodbye, server)
                 ended('unanswered')
                 joined.discard(ws)
                 person.joining.discard(download)

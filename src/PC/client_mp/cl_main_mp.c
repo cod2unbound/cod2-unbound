@@ -3331,6 +3331,9 @@ void CL_Disconnect(void)
             CL_WritePacket();
         }
     }
+#if COD2_HOSTED
+    Web_ForgetGoodbye();
+#endif
 
     oldState = conn->state;
     CL_ClearState();
