@@ -21,7 +21,7 @@ typedef struct serverStatic_t serverStatic_t;
 #if COD2_CODX
 #define EDITION "cod2x"
 enum { STOCK = 0 };
-#elif COD2_X64
+#elif MAC_RULES /* key_wait.py says so */
 #define EDITION "mac"
 enum { STOCK = 1 };
 #define COD2_NATIVE_TRACE_ONLY(statement)
