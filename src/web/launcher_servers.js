@@ -156,6 +156,8 @@ class LauncherServers {
     } catch { return {result:'offline'}; }
     const {result, address, peer} = reply;
     if (result !== 'listed' && result !== 'answered') return {result, address};
+    // The server has three seconds to answer. Opening the connection takes none of them.
+    try { await this.transport.ensureRoute(); } catch { return {result:'offline'}; }
     const server = await new Promise(resolve => {
       let query = this.waiting.get(address);
       if (!query) {
@@ -277,6 +279,9 @@ class LauncherServers {
         }
         this.changed();
       }
+      // Each server has three seconds to answer. Opening the connection takes none of them.
+      if (addresses.size) await this.transport.ensureRoute();
+      if (run !== this.run) return;
       const queue = addresses;
       const remaining = this.discoveryOrder(queue);
       const discover = () => {
