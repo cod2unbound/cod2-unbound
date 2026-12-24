@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as temp:
                     function = re.sub(r'#else\nvoid SV_AuthorizeRequest\(struct netadr_t from, int challenge\)\n#endif\n',
                                       '', function)
                 stream.write(function)
-    for edition, flags in (('mac', ['-DCOD2_X64=1']), ('stock', ['-D__EMSCRIPTEN__=1', '-DNDEBUG']),
+    for edition, flags in (('mac', ['-DCOD2_X64=1', '-DMAC_RULES=1']), ('stock', ['-D__EMSCRIPTEN__=1', '-DNDEBUG']),
                            ('cod2x', ['-D__EMSCRIPTEN__=1', '-DNDEBUG', '-DCOD2_CODX=1'])):
         exe = Path(temp) / edition
         # The challenge's number is meant to lose its upper bits in a shift.
