@@ -1,11 +1,13 @@
 """Build and run the browser's C tests that have no script of their own.
 
   python3 -B tests/browser/run_c.py                    build everything, run what runs in Node
+  python3 -B tests/browser/run_c.py --game FOLDER      the same with music_stream, which plays the menu music
   python3 -B tests/browser/run_c.py --pages CHROME     run the pages an earlier call has built
   python3 -B tests/browser/run_c.py --list             the table, without a compiler
 
-It needs Emscripten 4.0.16 with SDL2 in its cache, and no network and no game files. Every C file in
-this folder is in TABLE, or in BUILT_BY with the script that builds it. One in neither is a failure.
+It needs Emscripten 4.0.16 with SDL2 in its cache, and no network. Only music_stream needs the game's
+files: FOLDER is the one that holds the game's main folder, and nothing in it is changed. Every C file
+in this folder is in TABLE, or in BUILT_BY with the script that builds it. One in neither is a failure.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +21,7 @@ import sys
 import tempfile
 import threading
 import time
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -29,20 +32,20 @@ FLAGS = '''-O2 -flto -UNDEBUG -w -fno-strict-aliasing -fwrapv
     -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration
     -Wno-error=implicit-int -Wno-error=int-conversion -Wno-error=return-mismatch
     -Isrc -Isrc/headers -Isrc/PC/qcommon -Isrc/PC/speex -Isrc/PC/zlib -Isrc/web -Isrc/web/seams -I.
-    -sEXIT_RUNTIME=1'''.split()
+    -sEXIT_RUNTIME=1 -sSTACK_SIZE=5242880 -sALLOW_MEMORY_GROWTH=1 -sASSERTIONS=1'''.split()
 PLAIN, CODX = 'plain', 'cod2x'
 EDITIONS = {PLAIN: [], CODX: ['-DCOD2_CODX=1', '-DCOD2_FEATURE_SCRIPT_NET=1']}
 BOTH = (PLAIN, CODX)
 # A test that includes a whole engine file and answers only the calls it reaches. One it does not
 # answer still ends the program when it is made.
 LOOSE = '-fno-lto -Wl,--unresolved-symbols=ignore-all -sERROR_ON_UNDEFINED_SYMBOLS=0 '
-SMALL = '-sINITIAL_MEMORY=128MB -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=4MB '
 GL = 'src/web/webgl2_compat.c '
 D3D = 'src/PC/gfx_d3d/'
 MAC = 'src/Mac/DirectX_9/'
 
-# How a program runs: in Node, as a WebGL page, through archive_resume.py, or with a file of the player's.
+# How a program runs: in Node, as a WebGL page, through archive_resume.py, or with the game's menu music.
 NODE, PAGE, RESUME, MUSIC = 'node', 'page', 'archive_resume.py', 'music'
+MENU_MUSIC = 'sound/music/menu_GRTEMP.mp3'
 TABLE = {
     # name: (editions, how it runs, more sources and flags)
     'ammo_hud': (BOTH, NODE, ''),
@@ -52,7 +55,7 @@ TABLE = {
                        '-fno-lto -DCOD2_FEATURE_WWW_DOWNLOAD=1 -DWEB_WASMFS src/web/web_download.c '
                        'tools/shadergen/sha256.c src/PC/qcommon/net_hardening.c --js-library src/web/opfs_read.js '
                        '-sEXIT_RUNTIME=0 -sINITIAL_MEMORY=67108864 -sWASMFS -pthread -sPTHREAD_POOL_SIZE=3 '
-                       '-sPROXY_TO_PTHREAD=1 -sASSERTIONS=1'),
+                       '-sPROXY_TO_PTHREAD=1'),
     'browser_debug_normals': ((PLAIN,), PAGE, GL),
     'browser_draw_states': ((PLAIN,), PAGE, GL),
     'browser_dx7_normals': (BOTH, NODE, ''),
@@ -96,17 +99,17 @@ TABLE = {
                                 'src/PC/qcommon/msg_mp.c src/PC/qcommon/huffman.c'),
     'health_hud': (BOTH, NODE, ''),
     'hosted_server': ((PLAIN,), NODE, '-sNODERAWFS=1'),
-    'hunk': (BOTH, NODE, '-pthread -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sASSERTIONS=1'),
+    'hunk': (BOTH, NODE, '-pthread -sINITIAL_MEMORY=64MB'),
     'lighting_cubes': (BOTH, NODE, 'src/PC/universal/com_math.c ' + D3D + 'r_utils.c'),
     'material_alias': (BOTH, NODE, D3D + 'r_material.c'),
     'mouse_motion': ((PLAIN,), NODE, '-sUSE_SDL=2'),
     'music_stream': ((PLAIN,), MUSIC, '-fno-lto -DWEB_WASMFS -pthread -sUSE_SDL=2 -sNODERAWFS=1 '
-                                      '-sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456'),
+                                      '-sINITIAL_MEMORY=256MB'),
     'polygon_offset': (BOTH, NODE, ''),
     'radar_placement': ((CODX,), NODE, ''),
     'recording_menu': (BOTH, NODE, LOOSE),
-    'recording_player': (BOTH, NODE, LOOSE + SMALL),
-    'recording_state': (BOTH, NODE, LOOSE + SMALL),
+    'recording_player': (BOTH, NODE, LOOSE + '-sINITIAL_MEMORY=128MB'),
+    'recording_state': (BOTH, NODE, LOOSE + '-sINITIAL_MEMORY=128MB'),
     'render_scale_commands': (BOTH, NODE, LOOSE),
     'render_scale_size': (BOTH, NODE, ''),
     'renderer_commands': (BOTH, NODE, D3D + 'r_cmds.c'),
@@ -115,7 +118,7 @@ TABLE = {
     'shadow_sampler': (BOTH, NODE, ''),
     'sprite_command': (BOTH, NODE, ''),
     'static_dxt': ((PLAIN,), PAGE, MAC + 'CDirect3DSurface.c ' + MAC + 'MacOpenGLUtils.c ' + GL),
-    'system_memory': ((PLAIN,), NODE, '-sALLOW_MEMORY_GROWTH=1'),
+    'system_memory': ((PLAIN,), NODE, ''),
     'texture_memory': (BOTH, NODE, ''),
     'texture_state': ((PLAIN,), NODE, ''),
     'uniform_cache': ((PLAIN,), NODE, ''),
@@ -223,7 +226,18 @@ def last_words(log):
     return (errors or lines or ['it wrote nothing'])[0][:300]
 
 
-def build_and_run(out, mp3, job):
+def menu_music(game, folder):
+    """The menu music, taken out of the game's archives into a folder that is deleted after the run."""
+    for archive in sorted((game / 'main').glob('*.iwd')):
+        with zipfile.ZipFile(archive) as files:
+            if MENU_MUSIC in files.namelist():
+                music = Path(folder, 'menu.mp3')
+                music.write_bytes(files.read(MENU_MUSIC))
+                return [str(music)]
+    return []
+
+
+def build_and_run(out, game, job):
     name, edition = job
     how = TABLE[name][1]
     log = out / f'{name}-{edition}.log'
@@ -231,11 +245,13 @@ def build_and_run(out, mp3, job):
         return job, 'failed', 'not built: ' + last_words(log)
     if how in (PAGE, RESUME):
         return job, 'left out', 'a page, built: run it with --pages'
-    if how == MUSIC and not mp3:
-        return job, 'left out', "needs the menu music of the player's game: --mp3"
+    if how == MUSIC and not game:
+        return job, 'left out', "plays the game's menu music: --game"
     with tempfile.TemporaryDirectory() as folder:
-        ended = run(['node', str(output(out, name, edition)), *([mp3] if how == MUSIC else [])], log,
-                    cwd=folder, timeout=300)
+        music = menu_music(game, folder) if how == MUSIC else []
+        if how == MUSIC and not music:
+            return job, 'failed', f'no archive in {game / "main"} holds {MENU_MUSIC}'
+        ended = run(['node', str(output(out, name, edition)), *music], log, cwd=folder, timeout=300)
     return job, 'failed' if ended else 'ran', last_words(log) if ended else ''
 
 
@@ -300,7 +316,8 @@ def main():
     parser.add_argument('--only', nargs='+', metavar='NAME', choices=sorted(TABLE), help='these programs alone')
     parser.add_argument('--jobs', type=int, default=3)
     parser.add_argument('--pages', metavar='BROWSER', help='run the pages in this Chrome or Chromium, build nothing')
-    parser.add_argument('--mp3', type=lambda path: str(Path(path).resolve()), help="the menu music, for music_stream")
+    parser.add_argument('--game', type=Path, metavar='FOLDER',
+                        help="the folder with the game's main folder, for music_stream")
     parser.add_argument('--list', action='store_true')
     args = parser.parse_args()
 
@@ -318,7 +335,7 @@ def main():
             jobs = [job for job in jobs if TABLE[job[0]][1] in (PAGE, RESUME)]
             work, workers = functools.partial(run_page, args.pages, out), 1
         else:
-            work, workers = functools.partial(build_and_run, out, args.mp3), args.jobs
+            work, workers = functools.partial(build_and_run, out, args.game and args.game.resolve()), args.jobs
         with ThreadPoolExecutor(workers) as pool:
             began = time.monotonic()
             for (name, edition), result, reason in pool.map(work, jobs):

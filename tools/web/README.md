@@ -1261,12 +1261,16 @@ shader pass.
 
 Most C files in `tests/browser` have no script of their own. One call builds
 all of these, for each edition they belong to, and runs them in Node. It needs
-Emscripten 4.0.16 with SDL2 in its cache, and no game files.
+Emscripten 4.0.16 with SDL2 in its cache.
 
 ```sh
-python3 -B tests/browser/run_c.py
+python3 -B tests/browser/run_c.py --game "$GAME"
 python3 -B tests/browser/run_c.py --pages "$CHROME"
 ```
+
+`$GAME` is the folder that holds the game's `main` folder. Only `music_stream`
+needs it, for the menu music, and nothing in it is changed. Without `--game`
+that one program is left out.
 
 The second call opens the built WebGL pages in Chrome or Chromium. Both end
 with the numbers found, run, failed and left out, and name every program that
