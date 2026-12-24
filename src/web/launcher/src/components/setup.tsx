@@ -207,6 +207,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               <span role="status" className="t-help text-center">
                 {state.ready || state.status || "It’s the folder that contains “main”. A Windows or a Mac copy both work."}
               </span>
+              {state.problem && <span role="alert" className="t-help text-center text-negative">{state.problem}</span>}
               {!state.hosted && (
                 <Button size="md" className="mbs-1.5" disabled={state.busy} onClick={pick}>
                   {state.ready ? "Choose Another Folder…" : "Choose Folder…"}
@@ -440,7 +441,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           </>
         )}
 
-        {(state.problem && group !== "yours") && <span role="alert" className="t-help text-negative">{state.problem}</span>}
+        {(state.problem && group !== "yours" && view !== "data") && <span role="alert" className="t-help text-negative">{state.problem}</span>}
       </div>
 
       <div className="glass relative z-10 mbs-1.5 mbe-5.5 flex h-14 w-215 max-w-dialog shrink-0 self-center items-center gap-2 rounded-capsule px-2">
