@@ -1,7 +1,7 @@
 // The game page reports startup state to the embedded launcher.
 interface Window {
   cod2Start?: {
-    update(patch: Partial<import("./components/start-card").StartState>): void
+    update(patch: Partial<import("./lib/start-card.ts").StartState>): void
   }
   cod2Host?: {
     connect(actions: import("./components/host-panel").HostActions): void

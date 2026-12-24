@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client"
 import { App } from "@/app"
 import { createLauncher } from "@/app-state"
 import { HostPanel, type HostActions, type HostState } from "@/components/host-panel"
-import type { StartState } from "@/components/start-card"
+import type { StartState } from "@/lib/start-card.ts"
 
 // A failed classic script can still be loading when the module runs.
 // The page reports any permanent failure after the last retry finishes.

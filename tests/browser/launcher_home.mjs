@@ -168,6 +168,21 @@ test('Jump to finds servers, loadouts, settings and actions by their visible nam
   assert.equal(new Set(jumpItems(source({servers}), 'e').map(({id}) => id)).size, jumpItems(source({servers}), 'e').length, 'every row has its own id');
 });
 
+test('on the starting card the gold button leads to what helps, and home only where nothing does', async () => {
+  const {startButtons} = await lib('start-card');
+  // From left to right; the last one has the focus.
+  const card = state => startButtons({progress: 0.5, ...state}).map(({act, label, gold}) => `${act}: ${label}${gold ? ' (gold)' : ''}`);
+  const failed = 'Why it failed.';
+  for (const [state, buttons] of [
+    [{}, ['back: Cancel']],
+    [{offerSetup: 'key'}, ['help: Replace CD Key…', 'back: Cancel']],
+    [{failed}, ['back: Back to Home (gold)']],
+    [{failed, offerSetup: false}, ['back: Back to Home (gold)']],
+    [{failed, offerSetup: true}, ['back: Back to Home', 'help: Set Up Again… (gold)']],
+    [{failed, offerSetup: 'key'}, ['back: Back to Home', 'help: Enter CD Key… (gold)']],
+  ]) assert.deepEqual(card(state), buttons);
+});
+
 test('every row Jump to knows is in the pane it names', () => {
   const screens = ['settings', 'settings-data', 'settings-privacy', 'settings-advanced', 'settings-cod2x', 'name-field']
     .map(name => readFileSync(new URL(`launcher/src/components/${name}.tsx`, root), 'utf8')).join('\n');
