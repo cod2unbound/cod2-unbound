@@ -1292,8 +1292,9 @@ that one program is left out.
 The second call opens the built WebGL pages in Chrome or Chromium. Both end
 with the numbers found, run, failed and left out, and name every program that
 failed or was left out. A C file that is neither in the script's table nor
-built by another script is a failure, so add a new one there. The recipes in
-this file build one program at a time.
+built by another script is a failure, so add a new one there. A copy of the
+source without the CoD2x layer leaves the programs of that edition out by
+name. The recipes in this file build one program at a time.
 
 ### Local CoD2x multiplayer on macOS
 
