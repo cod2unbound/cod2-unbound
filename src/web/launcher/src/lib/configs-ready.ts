@@ -10,6 +10,7 @@ import type { ConfigsData } from "./configs-data.ts"
 import type { ConfigsFiles } from "./configs.ts"
 import type { JoinChoice } from "./join-choice.ts"
 import type { ServerClaims } from "./server-state.ts"
+import { wordsOf } from "./storage-words.ts"
 
 // The ready check beside a server: whether the loadout in use fits the rules the server says it runs, and what can be
 // changed for that server alone. A server's word is a claim, so anything odd in it ends in "unknown", never in "ready".
@@ -167,7 +168,7 @@ export class ReadyCheck {
       const next = await this.#check(target)
       if (turn === this.#turn) this.#show(next)
     } catch (error) {
-      if (turn === this.#turn) this.#show({ ...nothing, address: target.address, problem: error instanceof Error ? error.message : "Your loadout can’t be read." })
+      if (turn === this.#turn) this.#show({ ...nothing, address: target.address, problem: wordsOf(error, "Your loadout can’t be read.") })
     }
   }
 
@@ -189,7 +190,7 @@ export class ReadyCheck {
     try {
       apply()
     } catch (error) {
-      return this.#show({ ...this.state, problem: error instanceof Error ? error.message : "That didn’t work. Try again." })
+      return this.#show({ ...this.state, problem: wordsOf(error, "That didn’t work. Try again.") })
     }
     await this.look(this.#target)
   }

@@ -116,7 +116,7 @@ export class ConfigProfileStore implements ConfigImportStore {
           result.push({ ...listing, displayName })
         } catch (error) {
           if (!(error instanceof Error)) throw error
-          result.push({ ...listing, problem: error.message })
+          result.push({ ...listing, problem: error instanceof DOMException ? "This loadout can’t be read." : error.message })
         }
       }
       return result

@@ -13,6 +13,7 @@ import type { SavedFiles } from "../core/saved-files.ts"
 import { ConfigProfileError } from "../core/profile.ts"
 import { ReaderUnavailable } from "./recording-reader.ts"
 import type { NoReader } from "./recording-reader.ts"
+import { StorageError } from "./storage-words.ts"
 
 // The recordings, screenshots and match summaries that the game saved in this browser, and the recording that is open.
 
@@ -97,7 +98,8 @@ async function sameContent(left: Blob, right: Blob): Promise<boolean> {
 }
 
 const whyNot = (error: unknown): string =>
-  error instanceof ConfigProfileError && error.failure === "gameRunning" ? "Close the game in the other tab, then try again." : "Try again."
+  error instanceof ConfigProfileError && error.failure === "gameRunning" ? "Close the game in the other tab, then try again."
+    : error instanceof StorageError ? error.message : "Try again."
 
 /** "a, b and c"; more than three are only counted. */
 const listed = (names: readonly string[]): string =>
@@ -276,14 +278,13 @@ export class Library {
           name = `${base}-${index}.dm_1`
         }
         const room = await this.#room()
-        const needs = `${shown} wasn’t added. It needs ${mediaSize(file.size)}, and this browser has`
-        if (room !== null && file.size > room) return refused(`${needs} ${room > 0 ? mediaSize(room) : "no room"} left for this site.`)
+        if (room !== null && file.size > room)
+          return refused(`${shown} wasn’t added. It needs ${mediaSize(file.size)}, and this browser has ${room > 0 ? mediaSize(room) : "no room"} left for this site.`)
         try {
           await files.write(`${mediaFolders.demo}/${name}`, file)
         } catch (error) {
           // What a copy that failed leaves behind would look like a recording.
           if (!files.gameIsRunning) await files.remove(`${mediaFolders.demo}/${name}`)
-          if (error instanceof DOMException && error.name === "QuotaExceededError") return refused(`${needs} no room left for this site.`)
           throw error
         }
         return { name }

@@ -5,9 +5,10 @@ import {archiveFromDll, cod2xArchiveSha256, cod2xRelease, dllFromRelease, dllLim
 import {pageEnv} from './env.ts';
 import type {ReleaseRequest} from './release-files.ts';
 import {getReleaseFile} from './release-files.ts';
+import {savingWords, type StorageEnvironment} from './storage-words.ts';
 
 interface Environment {
-  readonly Cod2Fs: {readonly cod2xFiles: typeof Cod2Fs['cod2xFiles']};
+  readonly Cod2Fs: Pick<typeof Cod2Fs, 'cod2xFiles'> & StorageEnvironment['Cod2Fs'];
   readonly location: Pick<Location, 'href'>;
   readonly fetch: typeof fetch;
 }
@@ -45,9 +46,9 @@ export async function takeCod2xFiles(files: Iterable<File>, env: Environment = p
   await keep(archive, env);
 }
 
-async function keep(archive: Uint8Array<ArrayBuffer>, {Cod2Fs}: Environment) {
-  try { await Cod2Fs.cod2xFiles.keep(new Blob([archive])); }
-  catch { throw Error('Couldn’t save the files in this browser. Check that it has room, then try again.'); }
+async function keep(archive: Uint8Array<ArrayBuffer>, env: Environment) {
+  try { await env.Cod2Fs.cod2xFiles.keep(new Blob([archive])); }
+  catch (error) { throw Error(await savingWords(error, 'Couldn’t save the files in this browser. Check that it has room, then try again.', env)); }
 }
 
 export async function removeCod2xFiles({Cod2Fs}: Environment = pageEnv) {

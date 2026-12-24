@@ -9,6 +9,7 @@ import {FolderFaultsError, requireArchives, type FolderFaults} from './game-arch
 import {bytes} from './game-data.ts';
 import {normalizeKey, validKey} from './key.ts';
 import {loadoutChoices, unnamed} from './loadouts.ts';
+import {savingWords, wordsOf} from './storage-words.ts';
 
 export const stepNames = {
   welcome: 'Welcome', data: 'Game files', key: 'CD key', yours: 'Make it yours', crash: 'Crash reports', usage: 'Usage data', ready: 'Ready',
@@ -459,7 +460,7 @@ export class Setup {
         this.set({status: this.state.ready || '', missing: {folder: folder || 'That folder', missing: error.missing, damaged: error.damaged}});
       } else if (/does not look like|No game archives|No nonempty/.test(error.message)) {
         this.set({status: this.state.ready || '', missing: {folder: folder || 'That folder', missing: [], damaged: []}});
-      } else this.set({status: this.state.ready || '', problem: error.message});
+      } else this.set({status: this.state.ready || '', problem: wordsOf(error, 'This browser didn’t let CoD2 Unbound read that folder. Choose it again.')});
     } finally {
       this.copying = null;
       this.set({busy: false, view: 'data', progress: null});
@@ -481,8 +482,8 @@ export class Setup {
       await this.keys.save(key);
       this.set({key: '', keyStored: key.slice(-4), replacing: false});
       this.forward();
-    } catch {
-      this.set({keyProblem: 'This browser could not store the key. Enter it in the game instead.'});
+    } catch (error) {
+      this.set({keyProblem: await savingWords(error, 'This browser could not store the key. Enter it in the game instead.', this.env, true)});
     } finally { this.set({busy: false}); }
   }
   replaceKey() { this.set({replacing: true, key: ''}); }
@@ -544,12 +545,12 @@ export class Setup {
     this.dropConfig();
     this.set({own: null, ...this.savedYours()});
   }
-  saveYours() {
+  async saveYours() {
     const {name, display} = this.state;
     try {
       this.settings.save({...this.settings.preferences, name: name.trim(), display}, this.takesOwn() ? null : undefined);
       this.forward();
-    } catch (error) { this.set({problem: error instanceof Error ? error.message : String(error)}); }
+    } catch (error) { this.set({problem: await savingWords(error, 'Couldn’t save your name and settings.', this.env)}); }
   }
   /* The name of the next game, and what it starts with. A name left out here can still be in the loadout. One read from
      the player's own config never is: that name goes into the field above, where the player left it out. */

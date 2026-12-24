@@ -10,6 +10,7 @@ import { ConfigImportSessionError, platformNotes } from "../core/import-session.
 import type { ConfigImportRow, ConfigImportSession } from "../core/import-session.ts"
 import { ConfigProfileError } from "../core/profile.ts"
 import { keyName } from "./configs-binds.ts"
+import { wordsOf } from "./storage-words.ts"
 
 // How the lines of an import read on screen. What a line may do and whether it can be taken is decided in core.
 
@@ -221,7 +222,7 @@ export function importProblem(error: unknown): string {
   if (error instanceof ConfigDirectoryError && (error.failure === "profileMismatch" || error.failure === "identityMismatch"))
     return "The downloaded setup doesn’t match its signed catalogue entry, so it wasn’t opened."
   if (isSilence(error)) return isOffline() ? "You’re offline. Connect to the internet and try again." : "The server didn’t answer. Try again in a moment."
-  return error instanceof Error && error.message !== "" ? error.message : "This config can’t be read."
+  return wordsOf(error, "This config can’t be read.")
 }
 
 /** No answer that the page may read: no connection, or a server that keeps other web pages out. A browser doesn't say which. */

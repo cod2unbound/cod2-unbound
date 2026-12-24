@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { cod2xRelease } from "@/core/cod2x-files"
 import { cod2xStatus, getCod2xFiles, removeCod2xFiles, takeCod2xFiles, type Cod2xStatus } from "@/lib/cod2x-files"
 import { useStore } from "@/lib/use-store"
+import { wordsOf } from "@/lib/storage-words.ts"
 
 const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1)
 
@@ -33,7 +34,7 @@ export function Cod2xFilesRow({ launcher }: { launcher: Launcher }) {
       await action(signal)
       launcher.usage.record("setting changed", { setting: "CoD2x menus and icons" })
     } catch (error) {
-      setSaid(signal.aborted ? "Download cancelled. You can try again whenever you’re ready." : error instanceof Error ? error.message : "That didn’t work. Try again.")
+      setSaid(signal.aborted ? "Download cancelled. You can try again whenever you’re ready." : wordsOf(error, "That didn’t work. Try again."))
     }
     setStatus(await cod2xStatus().catch(() => ({ installed: false, version: null })))
     setWork("")

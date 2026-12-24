@@ -18,6 +18,7 @@ export class PrivateFolder {
     const found = this.children.get(name);
     if (found?.kind === 'directory') throw new DOMException('A folder.', 'TypeMismatchError');
     if (!found && !create) throw missing();
+    if (create && PrivateFile.refusal) throw new DOMException('Permission denied', PrivateFile.refusal);
     if (!found) this.children.set(name, new PrivateFile(name));
     return this.children.get(name);
   }
@@ -46,6 +47,12 @@ class PrivateFile {
   }
 }
 export const fillDisk = full => { PrivateFile.full = full; };
+/** From now on the browser makes and opens no file to write, and calls it by this name. Without a name it does again. */
+export const refuseFiles = name => { PrivateFile.refusal = name; };
+/** The two questions about a refused file, as src/web/cod2_fs.js answers them. `left` is the answer to the second. */
+export const refusals = (left = () => 'fine') => ({
+  refusedStorage: error => ['NotAllowedError', 'UnknownError', 'NoModificationAllowedError'].includes(error?.name), tryStorage: async () => left(),
+});
 
 // Exclusive locks with the options the launcher uses.
 export class Locks {
@@ -74,9 +81,11 @@ export class Locks {
 export function browser() {
   const root = new PrivateFolder('');
   const locks = new Locks();
-  return {
+  const page = {
     root, locks,
-    env: {navigator: {locks, storage: {getDirectory: async () => root}}, Cod2Fs: {opfsHomeDir: create => root.getDirectoryHandle('home', {create})}},
+    /* What a small file says about the disk: 'fine', 'room' or 'refused'. */
+    left: 'fine',
+    env: {navigator: {locks, storage: {getDirectory: async () => root}}, Cod2Fs: {opfsHomeDir: create => root.getDirectoryHandle('home', {create}), ...refusals(() => page.left)}},
     // A game that runs until the function this returns is called.
     async play() {
       const {promise, resolve} = Promise.withResolvers();
@@ -86,6 +95,7 @@ export function browser() {
       return async () => { resolve(); await over; };
     },
   };
+  return page;
 }
 
 export class ConfigsMemory extends MemoryFiles {
