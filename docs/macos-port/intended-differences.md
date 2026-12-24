@@ -351,7 +351,7 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "b531118eecbb45fb5b18adde7a37bee0c1ecca36",
+  "reviewed": "e3096799b8fbc638fe91c5ec05618c316695e98c",
   "native_entries": [
     {
       "id": "Mac OpenGL decal depth bias",
