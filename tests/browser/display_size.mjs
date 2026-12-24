@@ -9,12 +9,14 @@ const code = source.match(/MAIN_THREAD_EM_ASM\(\{([\s\S]+?)\}, width, height/)[1
 
 function nativeSize({fullscreen = true, enabled = true, granted = false,
     screen = {width:3008, height:1692}, scale = 2} = {}) {
-  const size = new Int32Array(2);
+  const size = new Int32Array(2), Module = {};
   runInNewContext(code, {
     window:{innerWidth:1280, innerHeight:748, devicePixelRatio:scale, screen},
     document:{fullscreenEnabled:enabled, fullscreenElement:granted ? {} : null},
-    HEAP32:size, $0:0, $1:4, $2:Number(fullscreen),
+    HEAP32:size, Module, $0:0, $1:4, $2:Number(fullscreen),
   });
+  // Only the screen's own word is handed to the page, which checks it once full screen is real.
+  assert.deepEqual([Module.toldWidth, Module.toldHeight], fullscreen && enabled && !granted && screen?.width && screen.height ? [...size] : [0, 0]);
   return [...size];
 }
 

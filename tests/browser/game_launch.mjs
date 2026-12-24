@@ -1152,10 +1152,11 @@ test('a saved server that the game came up without says so on the starting card,
     const cards = [], ends = [], lines = [], stored = new Map(), overlay = {style:{display:'grid'}}, timers = [], leaving = [];
     const saved = {idle, missing:server.map, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }};
     let asked = 0;
+    const module = {gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }, _Sys_WebFrame() { ++asked; }};
     const page = runInNewContext(failure + '\n({startupError, ...{' + frame + state + '}})', {
       inputEvents:{abort() {}}, voiceInput:{reset() {}}, overlay, hostedHostRelay:'', enableBackgroundHost() {}, transport:{}, canvas:{focus() {}},
       failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => ({})}, showBar() {}, setMsg() {}, console:{error() {}},
-      Module:{gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }, _Sys_WebFrame() { ++asked; }}, GameLaunch:{},
+      Module:module, GameLaunch:{},
       setTimeout(fn, ms) { assert.equal(ms, 500); timers.push(fn); }, window:{addEventListener(type, fn) { assert.equal(type, 'beforeunload'); leaving.push(fn); }},
       retryDisconnectFrame:false, backgroundClock:null, started:true, gameLaunch:{home:'https://play.invalid/', scope:'app:'}, sessionStorage:{setItem:(k, v) => stored.set(k, v)},
       gameCommand:line => lines.push(line), location:{}, refreshHiddenCursor() {},
@@ -1169,7 +1170,7 @@ test('a saved server that the game came up without says so on the starting card,
       timers.splice(0).forEach(fn => fn());
       if (answers && asked > before) page.backgroundFrameComplete();
     };
-    return {page, cards, ends, lines, stored, overlay, saved, report, tick, leave:() => leaving.forEach(fn => fn())};
+    return {page, cards, ends, lines, stored, overlay, saved, report, tick, lookAt:fn => { module.lookAtScreen = fn; }, leave:() => leaving.forEach(fn => fn())};
   };
   const told = {called:'LAN night', log:'one\ntwo\n'};
 
@@ -1184,6 +1185,8 @@ test('a saved server that the game came up without says so on the starting card,
 
   // Its settings wait. The map loads for longer than five seconds, and nothing is said meanwhile.
   const late = start();
+  let looks = 0;
+  late.lookAt(() => { ++looks; });
   late.report(0);
   late.report(1);
   for (let half = 0; half < 4; half++) late.tick();
@@ -1192,6 +1195,7 @@ test('a saved server that the game came up without says so on the starting card,
   late.saved.idle = false;
   late.page.backgroundFrameComplete();
   late.report(8);
+  assert.equal(looks, 3, 'each report is a moment for the true screen (fullscreen.mjs)');
   for (let half = 0; half < 12; half++) late.tick();
   assert.deepEqual([late.cards, late.lines, late.overlay.style.display], [['closed'], [], 'none']);
 
