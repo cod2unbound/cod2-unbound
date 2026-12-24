@@ -255,7 +255,8 @@ test('only Safari is said to clear a site after a week, and Esc leaves full scre
   const holds = {userAgent: chrome, keyboard: {lock() {}}};
   assert.match(escapeNote(holds), /^In this tab, /);
   assert.match(fullScreenNote(holds), /more of your keys/);
-  for (const env of [{userAgent: safari}, {userAgent: firefox}, {userAgent: chrome, keyboard: {}}]) {
+  // Brave has the name and null behind it.
+  for (const env of [{userAgent: safari}, {userAgent: firefox}, {userAgent: chrome, keyboard: {}}, {userAgent: chrome, keyboard: null}]) {
     assert.match(escapeNote(env), /leaves full screen/);
     assert.doesNotMatch(fullScreenNote(env), /more of your keys/);
   }
