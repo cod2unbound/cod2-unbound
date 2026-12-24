@@ -169,7 +169,10 @@ directly. This works only if the server offers game downloads.
 If the server does not start the first file or a later file within 15
 seconds, the browser reconnects once. It keeps completed files. A second
 unanswered request returns you to the menu with the file name. This timer
-does not interrupt a file already transferring or a web redirect.
+does not interrupt a file already transferring or a web redirect. When the
+web address fails and the game server never sends the file itself either,
+the browser waits the same 15 seconds, reconnects once and then ends the
+join.
 If a round restarts during a transfer and the server keeps sending fresh
 game updates without acknowledging the next file request, the browser
 reconnects after three seconds. The first file keeps the normal timeout.
