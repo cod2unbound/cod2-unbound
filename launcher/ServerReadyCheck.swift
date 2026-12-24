@@ -111,7 +111,7 @@ struct ReadyCheckPresentation {
             let actionable = lines.filter { $0.tone == .caution }.count
             if actionable == 0 {
                 kind = .serverSets; title = "This server sets some of your settings"
-                message = "Your loadout doesn’t need to change. Some of them can stay that way after you leave."
+                message = "Your loadout doesn’t need to change. Some of these settings can stay that way after you leave."
             } else {
                 kind = .needsChange
                 title = "Your “\(loadout)” loadout needs \(actionable == 1 ? "one change" : "\(actionable) changes") here"
