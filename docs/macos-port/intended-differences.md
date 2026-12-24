@@ -873,6 +873,8 @@ Not shared: the rule that sends only zPAM's own files to the web when a host's d
 
 In both editions a player who joins a match hosted in a browser is told only about the archives beside the game's own (`hosted_server.c`). The host plays too, so nearly all of the game's own archives were named as well, and three custom archives filled the room the game has for these lists. The lists that a player's files are checked against still name every archive.
 
+Players in other browsers reach such a match from the relay's one address. The rule that an address has one unfinished connection (Server client input) leaves that address out, or the second of two players who join in the same moment would be sent back to the menu (`Web_FromMatchAddress`). The relay limits each of them instead, to eight connections. Players on a computer keep the rule.
+
 ## Browser recording player
 
 A page plays recordings with the desktop's player: the bar with marks for rounds and kills, jumps, speed, pause, single pictures, the three cameras, the scoreboard, the keys, starting at a time and the box at the end. The files are the desktop's own. `src/web/recording_player.c` gives them the browser's keys, mouse and first click. These parts differ on purpose:

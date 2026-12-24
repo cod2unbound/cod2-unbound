@@ -12,7 +12,7 @@ const settle = async () => { for (let i=0; i<20; ++i) await Promise.resolve(); }
 function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, origin = 'https://game.example/cod2.html',
                   rotation = true, opening, notice, start} = {}) {
   t.mock.timers.enable({apis:['setTimeout']});
-  const lines = [], kicks = [], closed = [], states = [], rooms = [];
+  const lines = [], kicks = [], closed = [], states = [], rooms = [], places = [];
   let asked = 0;
   let fields, answering = true, roster = ['0 0 1 5 0 ^2Host', '1 71 0 10 48 Blue'];
   const transport = {
@@ -34,14 +34,14 @@ function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, 
   });
   const control = new Host({transport, edition, notice, start, link:address => 'https://game.example/index.html#join=' + address,
     command:line => { lines.push(line); Promise.resolve().then(() => { if (roster) control.reported(rotation, latin1(roster.map(row => row + '\n').join(''))); }); },
-    kickPlayer:(...player) => kicks.push(player),
+    kickPlayer:(...player) => kicks.push(player), matchAddress:(...ip) => places.push([control.state.phase, ...ip]),
     changed:state => states.push(state)});
-  return {control, transport, lines, kicks, answer:value => { answering = value; }, closed, asked:() => asked, password:() => { fields = '\\sv_maxclients\\12\\pswrd\\1'; }, states, rooms, requests, Host, players:rows => { roster = rows; },
+  return {control, transport, lines, kicks, places, answer:value => { answering = value; }, closed, asked:() => asked, password:() => { fields = '\\sv_maxclients\\12\\pswrd\\1'; }, states, rooms, requests, Host, players:rows => { roster = rows; },
     tick: async ms => { t.mock.timers.tick(ms); await settle(); }};
 }
 
 test('a server that starts in the tab can be opened, and nothing is opened by itself', async t => {
-  const {control, rooms, requests, lines} = host(t);
+  const {control, rooms, requests, lines, places} = host(t);
   await control.serverRunning(true);
   assert.deepEqual(requests, [['https://game.example/match', 'HEAD']]);
   assert.equal(control.state.phase, 'closed');
@@ -53,6 +53,8 @@ test('a server that starts in the tab can be opened, and nothing is opened by it
   const {phase, address, link, listed, rotation} = control.state;
   assert.deepEqual({phase, address, link, listed, rotation}, {phase:'open', address:'198.51.100.1:28961',
     link:'https://game.example/index.html#join=198.51.100.1:28961', listed:true, rotation:true});
+  // The game knows where players in other browsers come from before anybody can join.
+  assert.deepEqual(places, [['opening', 198, 51, 100, 1]]);
   // A map change reports the server again. The match stays as it is.
   await control.serverRunning(true);
   assert.equal(requests.length, 1);
@@ -464,7 +466,8 @@ function gamePage({origin = 'https://game.example/', home = 'https://game.exampl
   const told = [];
   const context = {URL, gameLaunch:home && {home, scope:'app:', reloaded}, hostedHostRelay:relay, location:place,
     cod2HostedServer:saved, CoD2HostedServer:{told:scope => told.push(scope)},
-    Module:{_cod2_web_command() {}, _cod2_web_kick:(...player) => lines.push(['kick', ...player]), ccall:(name, _type, _types, args) => lines.push([name, ...args]),
+    Module:{_cod2_web_command() {}, _cod2_web_kick:(...player) => lines.push(['kick', ...player]),
+      _cod2_web_match_address:(...ip) => lines.push(['address', ...ip]), ccall:(name, _type, _types, args) => lines.push([name, ...args]),
       ...(cod2x ? {_cod2_set_local_identity() {}} : {})}, transport:{}, canvas:{focus() {}},
     sessionStorage:{getItem:key => notes.get(key) ?? null, setItem:(key, value) => notes.set(key, value), removeItem:key => notes.delete(key)},
     enableBackgroundHost() {}, connectionState:8, gameWantsMouse:false, acceptsGameInput:() => true, leavingPage:false, leavingFor:undefined,
@@ -481,7 +484,8 @@ test('the game page hands its server lines to the game and links to the address'
   const first = gamePage();
   first.made[0].command('map_rotate');
   first.made[0].kickPlayer(3, -71);
-  assert.deepEqual(first.lines, [['cod2_web_command', 'map_rotate'], ['kick', 3, -71]]);
+  first.made[0].matchAddress(198, 51, 100, 1);
+  assert.deepEqual(first.lines, [['cod2_web_command', 'map_rotate'], ['kick', 3, -71], ['address', 198, 51, 100, 1]]);
   assert.equal(first.made[0].edition ?? 'stock', 'stock');
   // export-begin: codx
   assert.equal(gamePage({cod2x:true}).made[0].edition, 'cod2x');
