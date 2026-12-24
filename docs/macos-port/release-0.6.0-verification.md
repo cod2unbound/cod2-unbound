@@ -60,6 +60,11 @@ match was played to its end with zPAM 3.36 and with 4.13: ready-up, timeout,
 half time, overtime and scores were compared with what zPAM's scripts say. The
 other players were bots. The end of the overtime and a few texts were not seen.
 
+**zPAM hosted in a tab.** In a container, a CoD2x match with zPAM 4.13 was
+hosted from the page. A guest in a second browser got both files, both players
+readied up, and one whole round was played with shots from both. A kill, a
+planted bomb and half time were not shown.
+
 **Host a match from the tab.** A second browser joined a hosted match by link
 and by address. A wrong password was refused and the right one accepted; a mod
 and a custom map came from the host's tab; Next Map kept the guests, and a
@@ -113,6 +118,15 @@ game's own limit.
 guest downloaded 3, 6, 8 and 9 files and stayed over a new map. With 10 the
 match does not open.
 
+**A black screen on the first zPAM join.** zPAM opens a menu when a player comes
+in and gives the player's game three seconds to answer. In the container, where
+the picture is drawn in software, a new browser was too late two times out of
+two, although it had the files; the same browser was in time five times out of
+five later. Reconnecting was tried once and helped. With a small mod of our own
+that opens a menu the same way, Chrome on this Mac answered after 0.3 to 0.35
+seconds in a new browser and 0.05 seconds in a used one. The black screen was
+seen only with software drawing. Windows was not measured.
+
 **Servers on your own network.** A private address was refused with a message
 that says so, ten times out of ten.
 
@@ -128,7 +142,6 @@ somebody else's ID through the relay.
 - On servers on the internet: other people, mods or files of the server's own,
   passwords, PunkBuster and a whole match.
 - A Windows or Linux game joining a match hosted in a tab.
-- A match with zPAM hosted in a tab.
 - A hosted match on the public server list.
 - How a server's ban on one browser player affects others. To a server that
   isn't hosted in a browser, all of them come from the relay's address.

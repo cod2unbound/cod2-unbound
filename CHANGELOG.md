@@ -48,7 +48,7 @@ Windows programs stay at 0.5.3 and need no update.
   with zPAM 3.36 and 4.13.
 - Host a match from the tab. Others join with a link or the address, from a
   browser or with the Mac game. You can set a password, use your own maps and
-  mods, change to the next map and kick players.
+  mods or zPAM's rules, change to the next map and kick players.
 - Watch recordings. Library shows the rounds and kills of a recording; play it
   in the game and jump forward or back.
 - Use your config. Import a config file and look at every line before anything
@@ -67,6 +67,8 @@ Windows programs stay at 0.5.3 and need no update.
   megabyte.
 - With Original 1.3, a server you host can offer up to nine map or mod files,
   fewer with long names.
+- On a slow computer, the first join on a zPAM server from a new browser can end
+  on a black screen that asks you to download zPAM. Reconnect once.
 - You can't join servers on your own network from a browser. Use the app for Mac
   or Windows for those.
 - CoD2x servers know a browser player by an ID made from the CD key. A server

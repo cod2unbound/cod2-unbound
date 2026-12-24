@@ -122,6 +122,8 @@ What is different in a browser:
 - Maps and mods that players get from your tab are slow: about a minute for each
   megabyte. With the original 1.3, a server can offer up to nine map or mod
   files, fewer with long names.
+- On a slow computer, the first join on a zPAM server from a new browser can end
+  on a black screen that asks you to download zPAM. Reconnect once.
 - Servers on your own network can't be joined. Use the app for those.
 - CoD2x servers know you by an ID made from your CD key. A server that isn't
   hosted in a browser can't tell a copied ID from yours, so somebody with a
