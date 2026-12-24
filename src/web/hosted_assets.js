@@ -55,7 +55,8 @@ const HostedAssets = (() => {
           workerError = new Error(event.message || 'Archive worker failed.');
           reject(workerError);
         };
-        worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(data);
+        worker.onmessage = ({data}) => data.error ?
+          reject(Object.assign(new Error(data.error), data.name && {name:data.name})) : resolve(data);
         if (workerError) reject(workerError);
         else worker.postMessage({operation, ...payload}, transfer);
       });

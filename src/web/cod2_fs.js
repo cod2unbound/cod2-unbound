@@ -252,9 +252,11 @@
           const step = 4 * 1024 * 1024;
           for (let at = 0; at < file.size; at += step) {
             const block = await file.slice(at, at + step).arrayBuffer();
-            if (block.byteLength !== Math.min(step, file.size - at) ||
-                access.write(block, {at}) !== block.byteLength)
+            if (block.byteLength !== Math.min(step, file.size - at))
               throw new DOMException('Incomplete folder import.', 'NotReadableError');
+            // On a full disk a browser may store part of the block instead of raising an error.
+            if (access.write(block, {at}) !== block.byteLength)
+              throw new DOMException('No space left for the folder import.', 'QuotaExceededError');
           }
           access.flush();
         } finally {
