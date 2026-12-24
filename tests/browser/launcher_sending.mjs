@@ -355,6 +355,8 @@ test('the contact list says what this build does, and what the relay really keep
   const hours = seconds('KEYS') * seconds('KEY_RENEWAL') / 3600;
   assert.match(all, /cod2unbound\.com, for reports .*keeps a checksum of the text, so that the same report isn’t posted twice\. Both go a day after the last report\./);
   assert(contacts({crash: false, usage: false}).some(({when}) => when.includes(`works out an ID from your CD key to check it, and keeps that ID in memory for up to ${hours} hours after you last play.`)));
+  assert.match(relay, /^GOODBYE_KEEPER = /m);
+  assert(contacts({crash: false, usage: false}).some(({when}) => when.includes('While you play, it also holds your game’s goodbye in memory, and sends it to the server if this page closes.')));
 });
 
 test('one event of each kind reads as the service expects', () => {
