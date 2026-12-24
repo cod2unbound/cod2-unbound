@@ -17,3 +17,4 @@ exempt tools/tests/test_verification.py   runs small Python stand-ins in place o
 exempt tools/wine/play-cod2x.sh           starts the original Windows game under Wine for a person, not this engine
 exempt tests/launcher/hosted_update_fixture.py puts itself in place of the dedicated server
 exempt tests/launcher/lifecycle.py        starts the launcher with a probe in place of both engines
+exempt tests/browser/voice_transport.py   sends "+exec" to the relay as a text it must refuse; starts no engine
