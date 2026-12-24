@@ -9,6 +9,7 @@ cg_t cgArray[1];
 static dvar_t range, angle;
 const dvar_t *cg_thirdPersonRange = &range, *cg_thirdPersonAngle = &angle;
 static int setting, traces;
+int Cod2x_GameVersion(void) { return 6; }
 int Cod2x_ThirdPersonMode(void) { return setting; }
 void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up)
 {

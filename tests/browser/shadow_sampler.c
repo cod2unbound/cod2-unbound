@@ -18,6 +18,9 @@ void webgl2_set_gaussian_pass(int count, const float *taps) { assert(0); }
 void webgl2_set_point_pass(unsigned image, int blend) { assert(0); }
 void webgl2_set_caster_mvp(const float *m) { assert(0); }
 void webgl2_set_feather_pass(unsigned a, unsigned b, float c, unsigned d, const float *m, float e, int f) { assert(0); }
+void webgl2_set_cloud_pass(unsigned a, const float *m) { assert(0); }
+void webgl2_set_water_pass(unsigned a, unsigned b, const float *c) { assert(0); }
+void webgl2_set_dx7_water_pass(unsigned a, unsigned b) { assert(0); }
 void webgl2_set_shadow_pass(unsigned texture, const float *matrix) { channel = texture; }
 unsigned Web_GetImageTexture(GfxImage *image) { assert(image == &shadows); return 42; }
 
@@ -36,7 +39,10 @@ static void apply(const MaterialPassDx9 *pass, int present)
     int isDx7 = 0, detailSampler = 0, techType = 0;
     r_backEndGlobals_t *backEnd = &backend;
     requested = 0;
+    /* One turn of the engine's loop over a material's passes, which the file may leave early. */
+    do {
 #include "rb_shade/05.inc"
+    } while (0);
     if (requested != present || channel != (present && enabled ? 42 : 0)) {
         fprintf(stderr, "%s requested %u mask %u, expected %d request(s)\n",
                 pass->pixelShader->name, requested, channel, present);

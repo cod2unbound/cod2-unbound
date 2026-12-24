@@ -897,7 +897,7 @@ for edition in 0 1; do
   emcc -O2 -flto -fno-strict-aliasing -DCOD2_CODX=$edition -DCOD2_PORT_DEBUG=0 \
     -Wno-error=incompatible-pointer-types -Isrc -Isrc/headers -Isrc/web/seams \
     tests/browser/render_scale_commands.c -sERROR_ON_UNDEFINED_SYMBOLS=0 \
-    -Wl,--unresolved-symbols=ignore-all -sENVIRONMENT=node -o build/web/render-scale-check/commands.js
+    -sENVIRONMENT=node -o build/web/render-scale-check/commands.js
   node build/web/render-scale-check/commands.js
 done
 ```
@@ -924,7 +924,7 @@ match and while a map loads. Add `-DCOD2_CODX=1` for CoD2x.
 mkdir -p build/web/flat-check
 check="-O2 -fno-strict-aliasing -DCOD2_PORT_DEBUG=0 -Isrc -Isrc/headers -Isrc/web/seams \
   -Wno-error=incompatible-pointer-types -Wno-error=int-conversion -Wno-error=implicit-function-declaration \
-  -sERROR_ON_UNDEFINED_SYMBOLS=0 -Wl,--unresolved-symbols=ignore-all -sENVIRONMENT=node"
+  -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node"
 emcc $check tests/browser/flat_to_world.c src/PC/gfx_d3d/rb_state.c src/PC/universal/com_math.c \
   src/Mac/DirectX_9/MacOpenGLUtils.c -o build/web/flat-check/flat.js
 node build/web/flat-check/flat.js
@@ -1192,7 +1192,7 @@ for t in controls debug_bullets third_person mounted_gun commands model_cache pl
   emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_CODX=1 -DCOD2_FEATURE_SCRIPT_NET=1 \
     -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
     -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/cod2x_$t.c -DCOD2_PORT_DEBUG=0 \
-    -Wl,--unresolved-symbols=ignore-all -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
     -o build/web/cod2x-client/$t.js && node build/web/cod2x-client/$t.js || break
 done
 ```
@@ -1206,7 +1206,7 @@ mkdir -p build/web/recording
 for t in state player; do
   emcc -O2 -UNDEBUG -w -DWEB_BUILD=1 -DCOD2_FEATURE_NET_HARDENING=1 -Isrc -Isrc/headers \
     -Isrc/PC/qcommon -Isrc/web/seams -I. tests/browser/recording_$t.c -DCOD2_PORT_DEBUG=0 \
-    -Wl,--unresolved-symbols=ignore-all -sERROR_ON_UNDEFINED_SYMBOLS=0 -sINITIAL_MEMORY=128MB -sALLOW_MEMORY_GROWTH=1 \
+    -sERROR_ON_UNDEFINED_SYMBOLS=0 -sINITIAL_MEMORY=128MB -sALLOW_MEMORY_GROWTH=1 \
     -sSTACK_SIZE=4MB -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
     -o build/web/recording/$t.js && node build/web/recording/$t.js || break
 done
@@ -1261,6 +1261,27 @@ can supply the native identity instead.
 Both renderer modes apply the archived CoD2x `r_filmTweak*` controls to the
 scene before drawing the HUD. Identity settings skip the framebuffer copy and
 shader pass.
+
+### Run the C tests
+
+Most C files in `tests/browser` have no script of their own. One call builds
+all of these, for each edition they belong to, and runs them in Node. It needs
+Emscripten 4.0.16 with SDL2 in its cache.
+
+```sh
+python3 -B tests/browser/run_c.py --game "$GAME"
+python3 -B tests/browser/run_c.py --pages "$CHROME"
+```
+
+`$GAME` is the folder that holds the game's `main` folder. Only `music_stream`
+needs it, for the menu music, and nothing in it is changed. Without `--game`
+that one program is left out.
+
+The second call opens the built WebGL pages in Chrome or Chromium. Both end
+with the numbers found, run, failed and left out, and name every program that
+failed or was left out. A C file that is neither in the script's table nor
+built by another script is a failure, so add a new one there. The recipes in
+this file build one program at a time.
 
 ### Local CoD2x multiplayer on macOS
 

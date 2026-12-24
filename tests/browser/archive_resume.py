@@ -2,23 +2,33 @@
 import argparse
 import functools
 from http.server import ThreadingHTTPServer
+import io
 from pathlib import Path
 import queue
 import subprocess
 import sys
 import tempfile
 import threading
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 from check_browser import LoopbackSite, stop
+
+
+def archive(marker):
+    """An archive with one stored file, 262144 bytes in all, as write_archive() in archive_resume.c."""
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, 'w') as file:
+        file.writestr(zipfile.ZipInfo('a'), bytes((i + marker) % 251 for i in range(31, 262144 - 69)))
+    assert len(data.getvalue()) == 262144
+    return data.getvalue()
 
 
 def check(browser, build, ignore_range=False, omit_tag=False, fallback=False, split_range=False, streamed=False):
     result = queue.Queue()
     requests = []
     finished = threading.Event()
-    archives = {name: b'PK' + bytes((i+marker) % 251 for i in range(2, 262144))
-                for marker, name in enumerate(('/a/map.iwd', '/b/map.iwd'))}
+    archives = {name: archive(marker) for marker, name in enumerate(('/a/map.iwd', '/b/map.iwd'))}
 
     class Site(LoopbackSite):
         def do_POST(self):

@@ -11,6 +11,15 @@
 static gentity_t entities[2];
 void *imp_g_entities = entities;
 static gclient_t client;
+/* What the rest of the file reads. */
+level_locals_t level;
+scr_const_t scr_const;
+entityHandler_t entityHandlers[20];
+static dvar_t zero;
+const dvar_t *player_dmgtimer_timePerPoint = &zero, *player_dmgtimer_maxTime = &zero, *g_knockback = &zero,
+             *g_clonePlayerMaxVelocity = &zero, *g_voiceChatTalkingDuration = &zero;
+scr_data_t g_scr_data;
+bgs_t level_bgs;
 static playerState_t player;
 static char result[128];
 static vec3_t vector;

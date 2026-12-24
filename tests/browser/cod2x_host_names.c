@@ -12,6 +12,17 @@
 static char result[1024];
 static gentity_t entity;
 static gclient_t client;
+/* What the rest of the file reads. */
+gentity_t g_entities[1024];
+level_locals_t level;
+scr_const_t scr_const;
+static dvar_t zero;
+const dvar_t *g_NoScriptSpam = &zero;
+const dvar_t *g_maxclients = &zero;
+struct scr_data_t g_scr_data;
+vec3_t playerMins, playerMaxs;
+static vec3_t no_origin;
+void *imp_vec3_origin = &no_origin, *imp_level = &level;
 
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 static const char *texts[8] = {"^1Al^^22ice$5"};

@@ -61,7 +61,7 @@ int Com_HashKey(char *text, int size)
     for (int i = 0; i < size && text[i]; ++i) hash += text[i] * (119 + i);
     return hash ^ (hash >> 10) ^ (hash >> 20);
 }
-char I_CleanChar(char c) { return c; }
+int I_CleanChar(char c) { return c; }
 Bool PM_IsBinocularsADS(const playerState_t *state) { (void)state; return 0; }
 void SV_Cod2xShowPacket(void) {}
 qboolean Sys_IsLANAddress(netadr_t address) { (void)address; return 0; }

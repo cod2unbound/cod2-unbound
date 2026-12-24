@@ -19,7 +19,14 @@ void *clc_ptr = &client;
 static LegacyHacks ui;
 LegacyHacks *legacyHacks = &ui;
 
+int fs_numServerReferencedIwds, fs_serverReferencedIwds[1024];
+char *fs_serverReferencedIwdNames[1024];
 qboolean FS_CreatePath(char *path) { return 0; }
+unsigned int Com_BlockChecksum(const void *data, int size) { return size; }
+FILE *FS_FileOpen(const char *path, const char *mode) { return fopen(path, mode); }
+int FS_FileSeek(FILE *f, long off, int whence) { return fseek(f, off, whence); }
+int FS_FileClose(FILE *f) { return fclose(f); }
+size_t FS_FileRead(void *p, size_t size, size_t n, FILE *f) { return fread(p, size, n, f); }
 
 /* When B installs map.iwd before A, FS_CompareIwds gives A a new local
  * name with its checksum. A still requests the original remote map.iwd. */
@@ -73,12 +80,44 @@ static void low_space(void)
     });
 }
 
+/* An archive with one stored file, whose bytes tell where in the archive they are and which server it is from. */
+enum { TOTAL = 262144, BODY = 31, BODY_END = TOTAL - 69 };
+
+static void write_archive(const char *path)
+{
+    unsigned int crc = ~0u;
+    const unsigned int size = BODY_END - BODY;
+    for (int i = BODY; i < BODY_END; ++i) {
+        crc ^= i % 251;
+        for (int bit = 0; bit < 8; ++bit) crc = (crc >> 1) ^ (0xedb88320u & (0u - (crc & 1)));
+    }
+    crc = ~crc;
+    const unsigned short made = 10, entry[13] = {10, 0, 0, 0, 0x21, crc, crc >> 16, size, size >> 16, size, size >> 16, 1};
+    const unsigned short rest[7] = {0}, end[9] = {0, 0, 1, 1, 47, 0, (unsigned short)BODY_END, BODY_END >> 16};
+    FILE *f = fopen(path, "wb");
+    assert(f);
+    fwrite("PK\3\4", 4, 1, f);
+    fwrite(entry, sizeof(entry), 1, f);
+    fputc('a', f);
+    for (int i = BODY; i < BODY_END; ++i) fputc(i % 251, f);
+    fwrite("PK\1\2", 4, 1, f);
+    fwrite(&made, sizeof(made), 1, f);
+    fwrite(entry, sizeof(entry), 1, f);
+    fwrite(rest, sizeof(rest), 1, f);
+    fputc('a', f);
+    fwrite("PK\5\6", 4, 1, f);
+    fwrite(end, sizeof(end), 1, f);
+    assert(ftell(f) == TOTAL && !ferror(f) && !fclose(f));
+}
+
 static void verify(const char *path, int marker)
 {
     FILE *f = fopen(path, "rb");
     assert(f);
-    for (int i = 0; i < 262144; ++i)
-        assert(fgetc(f) == (i == 0 ? 'P' : i == 1 ? 'K' : (i + marker) % 251));
+    for (int i = 0; i < TOTAL; ++i) {
+        int byte = fgetc(f);
+        assert(byte != EOF && (i < BODY || i >= BODY_END || byte == (i + marker) % 251));
+    }
     assert(fgetc(f) == EOF && !ferror(f));
     fclose(f);
 }
@@ -92,11 +131,7 @@ static void inspect(void)
         /* After wwwdl fail the game clears the HTTP state before the
          * game connection supplies the complete file under the same name. */
         DL_CancelDownload();
-        FILE *f = fopen(file, "wb");
-        assert(f);
-        for (int i = 0; i < 262144; ++i)
-            assert(fputc(i == 0 ? 'P' : i == 1 ? 'K' : i % 251, f) != EOF);
-        assert(!fclose(f));
+        write_archive(file);
         assert(!DL_InstallArchive(file, normal)); /* existing, different contents */
         assert(Part_Read(&source));
         connection.serverAddress.port++;
