@@ -1,6 +1,7 @@
 import { pageEnv } from "./env.ts"
 import type { WatchedRecording } from "./env.ts"
 import type { LaunchPreferences } from "./server-state.ts"
+import { wordsOf } from "./storage-words.ts"
 
 // What a join plays with when the player chose something else for one server: other values, or another loadout. The
 // ready check of Configs makes that choice; it is large, so the page knows only this much of it.
@@ -65,7 +66,7 @@ export class JoinChoices {
       told.started()
     }).catch((error: unknown) => {
       this.starting = false
-      told.failed(error instanceof Error ? error.message : "Couldn’t start the game with this choice. Try again.")
+      told.failed(wordsOf(error, "Couldn’t start the game with this choice. Try again."))
     })
   }
 

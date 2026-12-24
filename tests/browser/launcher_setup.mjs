@@ -31,14 +31,15 @@ function page({paired = false, storage = 'cache', hash = '', old = {}, sessionSt
     removeItem: k => state.delete(k)};
   const location = new URL('https://site.test/play/' + hash);
   const shared = runInNewContext(load('game_launch.js') + '\n' + load('game_config.js') + '\n;({GameLaunch,GameConfig})',
-    {URL, URLSearchParams, location, sessionStorage, localStorage, crypto, history: {replaceState() {}}});
+    {URL, URLSearchParams, Error, location, sessionStorage, localStorage, crypto, history: {replaceState() {}}});
   const stored = {key: keys};
   const env = {
     ...shared, location, localStorage, sessionStorage,
     document: {body: {dataset: {storage}}, baseURI: 'https://site.test/play/'},
     navigator: {storage: {persisted: async () => persisted, estimate: async () => ({quota: 3e9, usage: 1e9})}},
     HostedAssets: {manifest},
-    Cod2Fs: {hasFsAccess: () => false, hasOpfs: () => true, getCacheMeta: async () => null, ...fs},
+    Cod2Fs: {hasFsAccess: () => false, hasOpfs: () => true, getCacheMeta: async () => null,
+      refusedStorage: error => error.name === 'NotAllowedError', tryStorage: async () => 'fine', ...fs},
     PlayerKeyStore: class {
       async load() { return stored.key; }
       async save(key) { stored.key = key; }
@@ -166,7 +167,7 @@ test('make it yours: a config fills an empty name, and becomes the loadout Main 
   assert.deepEqual([s().own.phase, s().own.source, s().own.into, s().own.settings, s().own.binds], ['ready', 'config_mp.cfg', 'Main', 1, 1]);
   assert.equal(s().own.left, 2, 'the name and the password');
   setup.setName('bad;name');
-  setup.saveYours();
+  await setup.saveYours();
   assert.match(s().problem, /31 characters/);
   assert(!state.has(key));
   setup.setName('^2Pilot');
@@ -478,6 +479,21 @@ test('folder errors stay on the file step and a rejected replacement keeps the c
     setup.back();
     assert.equal(s().view, 'data');
     assert.equal(s().ready, ready);
+  }
+});
+
+test('a browser that makes no file on a full disk shows how much room the game needs', async () => {
+  for (const [left, short, problem] of [['room', {need: 0, room: 0}, undefined], 
+    ['fine', undefined, 'This browser didn’t let CoD2 Unbound read that folder. Choose it again.']]) {
+    const {setup, s} = page({fs: {
+      ingestHandle: async () => { throw new DOMException('Permission denied', 'NotAllowedError'); }, tryStorage: async () => left,
+    }});
+    setup.open();
+    await setup.next();
+    await setup.selectFolder(async () => ({handle: {kind: 'directory'}}));
+    assert.deepEqual(s().short || undefined, short);
+    assert.equal(s().problem || undefined, problem);
+    assert(!s().busy && !s().ready);
   }
 });
 

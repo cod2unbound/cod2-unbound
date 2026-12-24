@@ -224,7 +224,7 @@ test('a recording that has no room is not added, and leaves nothing behind', asy
   fillDisk(true);
   await library.add([new File(['four'], 'b.dm_1')]);
   fillDisk(false);
-  assert.match(notes(library)[0], /has no room left for this site/);
+  assert.deepEqual(notes(library), ['bad: b.dm_1 wasn’t added. This browser has no room left for CoD2 Unbound. Free some space on this computer, then try again.']);
   assert.deepEqual([...(await folder('main/demos')).children.keys()], ['a.dm_1']);
 });
 

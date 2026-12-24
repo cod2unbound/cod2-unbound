@@ -20,6 +20,7 @@ import { RuleBook, rulesetTitle, setSetting, settingState } from "@/lib/configs-
 import type { Change } from "@/lib/configs-settings"
 import type { ConfigsView } from "@/lib/configs-view"
 import { useStore } from "@/lib/use-store"
+import { wordsOf } from "@/lib/storage-words.ts"
 
 /* A loadout's settings. Guided has the few that matter, in plain words. Expert has all of them, with the rules to check
    against, another loadout to compare with, and the whole loadout as text. */
@@ -203,7 +204,7 @@ function Expert({ configs, view, data, list, current, running, rules, changed, o
       const read = await configs.peek(id)
       view.set({ compare: { id, name: read.metadata.displayName, document: read.document } })
     } catch (error) {
-      configs.tell(error instanceof Error ? error.message : "This loadout can’t be read.")
+      configs.tell(wordsOf(error, "This loadout can’t be read."))
     }
   }
 

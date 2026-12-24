@@ -17,6 +17,7 @@ import type { Question } from "@/lib/setup.ts"
 import { crashesKept } from "@/lib/session-log.ts"
 import { privacyAddress } from "@/lib/sites.ts"
 import { useStore } from "@/lib/use-store"
+import { savingWords } from "@/lib/storage-words.ts"
 
 export function Privacy({ launcher }: { launcher: Launcher }) {
   const { settings, playerKey, usage, crashes } = launcher
@@ -33,7 +34,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
   const attempt = async (failed: string, change: () => void | Promise<void>) => {
     setProblem("")
     try { await change() }
-    catch (error) { setProblem(error instanceof Error && error.message ? error.message : failed) }
+    catch (error) { setProblem(await savingWords(error, failed)) }
   }
   const forget = async () => {
     if (!await confirm({ title: "Forget your CD key?", body: "It’s removed from this browser. The game asks for it again before you play online.", action: "Forget Key", danger: true })) return

@@ -20,6 +20,7 @@ import type {HostingSource, StoredFiles} from './hosting-files.ts';
 import type {HostActions, HostState} from '../components/host-panel.tsx';
 import {findZpam, getZpam} from './hosting-zpam.ts';
 import {ReleaseReplaced} from './release-files.ts';
+import {StorageError, saving, wordsOf} from './storage-words.ts';
 
 /** The games a browser can host for others. CoD2x joins when its host checks who joins, as the relay requires. */
 export const hostEngines: readonly GameEdition[] = ['original'];
@@ -116,7 +117,7 @@ interface Environment {
   GameLaunch: Pick<typeof GameLaunch, 'scope'>;
   HostedPasswords: new () => Pick<HostedPasswords, 'load' | 'save' | 'forget'>;
   ServerPasswords: new () => Pick<ServerPasswords, 'hand'>;
-  Cod2Fs: Pick<typeof Cod2Fs, 'hosted'>;
+  Cod2Fs: Pick<typeof Cod2Fs, 'hosted' | 'refusedStorage' | 'tryStorage'>;
   localStorage: Pick<Storage, 'getItem' | 'setItem'>;
   sessionStorage: Pick<Storage, 'getItem' | 'removeItem'>;
   location: Pick<Location, 'hash' | 'href'>;
@@ -141,7 +142,6 @@ const stopped: HostPhase = {at: 'stopped'};
 const runLock = 'cod2-hosting:';
 /** zPAM 4 is made for CoD2x, 3 for the original game. */
 const zpamLine = (server: HostedServer): ZpamLine => server.engine === 'cod2x' ? 4 : 3;
-const said = (error: unknown, otherwise: string) => error instanceof Error && error.message ? error.message : otherwise;
 
 /* One saved server, or null when it is not one. A value this version doesn't know becomes the default. */
 function readServer(value: unknown): SavedServer | null {
@@ -507,7 +507,7 @@ export class Hosting {
       }
     } catch (error) {
       this.show({filesProblem: error instanceof HostingFileError ? {title: error.title, detail: error.detail}
-        : {title: `“${name}” couldn’t be copied.`, detail: 'This browser didn’t take the file. Try again, or free some space first.'}});
+        : {title: `“${name}” couldn’t be copied.`, detail: error instanceof StorageError ? error.message : 'This browser didn’t take the file. Try again, or free some space first.'}});
     } finally { this.show({copying: false}); }
   }
   /** Delete this browser's copy of a file, with what only it brought: its maps, its game types, the mod itself. */
@@ -519,7 +519,10 @@ export class Hosting {
       const content = await this.files.remove(server, file);
       const now = this.server(server.id);
       if (now) this.filesChanged(withoutFile(now, [...content, file], file).server, content);
-    } catch { this.show({filesProblem: {title: `“${file.name}” couldn’t be removed.`, detail: 'Nothing was changed. Try again.'}}); }
+    } catch (error) {
+      const why = error instanceof StorageError ? error.message : 'Try again.';
+      this.show({filesProblem: {title: `“${file.name}” couldn’t be removed.`, detail: 'Nothing was changed. ' + why}});
+    }
     finally { this.show({copying: false}); }
   }
   clearFilesProblem() { if (this.state.filesProblem) this.show({filesProblem: null}); }
@@ -563,7 +566,7 @@ export class Hosting {
     } catch (error) {
       // An answer that failed is asked for again the next time.
       this.asked.delete(line);
-      if (!kept) this.setZpam(line, {at: 'missing', problem: said(error, '')});
+      if (!kept) this.setZpam(line, {at: 'missing', problem: wordsOf(error, '')});
     }
   }
   async getZpam(server: HostedServer) {
@@ -588,7 +591,7 @@ export class Hosting {
     } catch (error) {
       // The next click asks which version there is.
       if (error instanceof ReleaseReplaced) { this.releases.delete(line); this.asked.delete(line); }
-      const problem = signal.aborted ? {} : {problem: said(error, 'zPAM couldn’t be downloaded. Try again.')};
+      const problem = signal.aborted ? {} : {problem: wordsOf(error, 'zPAM couldn’t be downloaded. Try again.')};
       this.setZpam(line, before.at === 'ready' ? {...before, newer: version, ...problem} : {at: 'missing', version, bytes, ...problem});
     }
   }
@@ -623,8 +626,8 @@ export class Hosting {
     if (content.length) {
       this.fileChanges++;
       this.show({copying: true, contents: {...this.state.contents, [copy.id]: content}});
-      this.files.duplicate(id, copy.id).catch(() => {
-        this.notify('The custom files couldn’t be copied. Add them again.');
+      this.files.duplicate(id, copy.id).catch((error: unknown) => {
+        this.notify('The custom files couldn’t be copied. ' + (error instanceof StorageError ? error.message : 'Add them again.'));
         this.show({contents: {...this.state.contents, [copy.id]: []}});
       }).finally(() => this.show({copying: false}));
     }
@@ -709,14 +712,16 @@ export class Hosting {
     this.setPhase(saved.id, {at: 'starting'});
     if (!await this.siteHosts()) return this.setPhase(saved.id, {at: 'failed', why: 'offline'});
     try {
-      const handed = await new this.env.ServerPasswords().hand(JSON.stringify(await this.handoff(saved)));
+      const start = JSON.stringify(await this.handoff(saved));
+      // It holds the password to join, so only the name of an error may be logged.
+      const handed = await saving(() => new this.env.ServerPasswords().hand(start), this.env, true);
       // The page is left now. Its last changes come first.
       await this.saving;
       if (!this.play) throw Error('This site can’t start a server for the original 1.3.');
       this.play(handed);
     } catch (error) {
       this.setPhase(saved.id, stopped);
-      this.notify(said(error, 'Allow site storage in this browser to start a server.'));
+      this.notify(wordsOf(error, 'Allow site storage in this browser to start a server.'));
     }
   }
 }

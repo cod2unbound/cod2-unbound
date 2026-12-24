@@ -28,6 +28,7 @@ import { renderScales, scaleName } from "@/lib/render-scale.ts"
 import { reportLines } from "@/lib/report.ts"
 import { helpAddress, newsPageAddress, releaseNotesAddress } from "@/lib/sites.ts"
 import { useStore } from "@/lib/use-store"
+import { savingWords } from "@/lib/storage-words.ts"
 
 const icons = {
   general: SettingsIcon, display: MonitorIcon, data: FolderIcon, privacy: LockIcon, updates: DownloadIcon, advanced: SlidersHorizontalIcon, about: InfoIcon,
@@ -99,7 +100,7 @@ function useSave({ settings }: Launcher) {
         settings.save({ ...settings.preferences, ...patch }, undefined, { ...settings.page, ...page })
         setProblem("")
       } catch (error) {
-        setProblem(error instanceof Error && error.message ? error.message : "Couldn’t save this setting.")
+        void savingWords(error, "Couldn’t save this setting.").then(setProblem)
       }
     },
   }

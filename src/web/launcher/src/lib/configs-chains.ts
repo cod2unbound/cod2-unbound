@@ -19,6 +19,7 @@ import type { ConfigSettingsList } from "../core/settings-list.ts"
 import { keyName } from "./configs-binds.ts"
 import type { ConfigEdit } from "./configs.ts"
 import type { Change } from "./configs-settings.ts"
+import { wordsOf } from "./storage-words.ts"
 
 // Advanced binds: one key that does more than one thing. This is what the page says about them, and the changes it makes.
 
@@ -51,7 +52,7 @@ export function chainProblem(error: unknown, dialect: ConfigDialect): string {
       ? "The original game drops quote marks when it loads a bind, so text with spaces or quote marks can’t be saved here. Use single words, or play with CoD2x."
       : "A step has quote marks inside it, which the game would read differently. Remove them."
   if (error instanceof ConfigChainError) return refusals[error.failure] ?? error.message
-  return error instanceof Error ? error.message : "This bind can’t be saved."
+  return wordsOf(error, "This bind can’t be saved.")
 }
 
 /** A loadout's advanced binds, or why they can't be changed here. */

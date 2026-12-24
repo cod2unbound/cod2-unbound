@@ -1,5 +1,6 @@
 import { pageEnv } from "./env.ts"
 import { normalizeKey, validKey } from "./key.ts"
+import { savingWords, type StorageEnvironment } from "./storage-words.ts"
 
 // The CD key in this browser, as the page may show it: its last four characters. The key itself stays in the encrypted
 // store, which the game page reads it from.
@@ -15,12 +16,18 @@ interface KeyStore {
   forget(): Promise<void>
 }
 
+interface KeyEnvironment extends StorageEnvironment {
+  readonly PlayerKeyStore?: new () => KeyStore
+}
+
 export class PlayerKey {
+  readonly #env: KeyEnvironment
   readonly #store: KeyStore | null
   readonly #listeners = new Set<() => void>()
   state: PlayerKeyState = { lastFour: null }
 
-  constructor(env: { readonly PlayerKeyStore?: new () => KeyStore } = pageEnv) {
+  constructor(env: KeyEnvironment = pageEnv) {
+    this.#env = env
     this.#store = env.PlayerKeyStore ? new env.PlayerKeyStore() : null
   }
 
@@ -39,7 +46,10 @@ export class PlayerKey {
     const key = normalizeKey(typed)
     if (!validKey(key)) throw Error("That isn’t a valid Call of Duty 2 key. Check each character and try again.")
     if (!this.#store) throw Error("This browser can’t store the key.")
-    await this.#store.save(key).catch(() => { throw Error("This browser couldn’t store the key. Your old one is still there.") })
+    await this.#store.save(key).catch(async (error: unknown) => {
+      const why = await savingWords(error, "This browser couldn’t store the key.", this.#env, true)
+      throw Error(this.state.lastFour ? `${why} Your old key is still there.` : why)
+    })
     this.#set(key.slice(-4))
   }
 

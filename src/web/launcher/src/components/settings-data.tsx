@@ -18,6 +18,7 @@ import { hasPage } from "@/lib/pages.ts"
 import { storedItems } from "@/lib/remove-all.ts"
 import { saveAll } from "@/lib/save-files.ts"
 import { downloadLimits, limitName } from "@/lib/settings.ts"
+import { wordsOf } from "@/lib/storage-words.ts"
 
 /* Sizes as the boards write them: decimal megabytes and gigabytes. */
 export const size = (count: number) => (count >= 1e9 ? (count / 1e9).toFixed(2) + " GB" : Math.max(1, Math.round(count / 1e6)) + " MB")
@@ -119,7 +120,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
     setSaving(true)
     setProblem("")
     try { await saveAll(["loadouts", "media"]) }
-    catch (error) { setProblem(error instanceof Error ? error.message : "Couldn’t save your files.") }
+    catch (error) { setProblem(wordsOf(error, "Couldn’t save your files.")) }
     finally { setSaving(false) }
   }
   const setUpAgain = async () => {

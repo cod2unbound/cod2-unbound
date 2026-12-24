@@ -10,6 +10,7 @@ import { ConfigProfileError, encodeMetadata, sameVersion } from "../core/profile
 import type { ConfigHistoryEntry, ConfigHistorySource, ConfigMetadata, ConfigProfileRead, ConfigProfileVersion } from "../core/profile.ts"
 import type { SavedFolders } from "../core/saved-files.ts"
 import type { CountConfigs } from "./usage-events.ts"
+import { wordsOf } from "./storage-words.ts"
 
 // The loadouts as the Configs page shows them. Every change goes through one queue: the page shows it at once, and it
 // is applied again to the saved files when its turn comes.
@@ -58,8 +59,7 @@ type Undo =
   | { readonly kind: "removed"; readonly profile: RemovedProfile; readonly name: string }
 
 const undoLimit = 50
-const messageOf = (error: unknown): string =>
-  error instanceof Error && error.message !== "" ? error.message : "Something went wrong. Try again."
+const messageOf = (error: unknown): string => wordsOf(error, "Something went wrong. Try again.")
 
 export class Configs {
   readonly #files: ConfigsFiles

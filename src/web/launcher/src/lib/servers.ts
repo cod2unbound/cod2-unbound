@@ -5,6 +5,7 @@ import {canonicalAddress, defaultPort, parseServer, passwordProblem} from '../co
 import {pageEnv, type WatchedRecording} from './env.ts';
 import {customFiles, editionName, rosterCount, hasRoom, isFull, mapName, mapPlace, modeName, plainName, requirements, version} from './names.ts';
 import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
+import {wordsOf} from './storage-words.ts';
 
 const pageSize = 512;
 
@@ -204,7 +205,7 @@ export class ServerBrowser {
   }
   private launch(address: Address, options: LaunchPreferences, folder: string, password?: string, recording?: WatchedRecording) {
     try { this.launchGame(address, options, folder, this.listedRelay, password, recording); }
-    catch (error) { this.notify(error instanceof Error ? error.message : 'Could not launch the game.'); }
+    catch (error) { this.notify(wordsOf(error, 'Could not launch the game.')); }
   }
   /* The password goes to the game page through the encrypted store. The launch request only names it. */
   private async launchLocked(address: Address, options: LaunchPreferences, folder: string, password: string, keep: boolean, id: number) {
