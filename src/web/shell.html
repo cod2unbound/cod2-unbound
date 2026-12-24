@@ -17,7 +17,7 @@
   </svg>
   <canvas id="canvas" tabindex="-1"></canvas>
 
-  <button type="button" id="enterFullscreen" hidden>Enter fullscreen</button>
+  <button type="button" id="enterFullscreen" hidden>Full Screen</button>
   <a id="openGameLink" target="_blank" rel="noopener noreferrer" hidden>Open game link</a>
   <aside id="keyPrivacy" hidden>
     <p id="keyRecipients"></p>
@@ -1666,10 +1666,21 @@
       if (toldScreen && document.fullscreenElement) screenTimer = setTimeout(trueScreen, 500);
     }
     window.addEventListener('resize', lookAtScreen, {signal:inputEvents.signal});
+    // The game asks for full screen until the player accepts. Once the player has left it, with Esc in most browsers,
+    // the button is there whenever the mouse is free, until the game's own Options turn full screen on or off.
+    let fullscreenWanted = false, fullscreenLeft = false;
+    function offerFullscreen() {
+      fullscreenButton.hidden = failed || inputEvents.signal.aborted || !document.fullscreenEnabled || !!document.fullscreenElement ||
+        !(fullscreenWanted || fullscreenLeft && !document.pointerLockElement);
+    }
+    document.addEventListener('pointerlockchange', offerFullscreen, {signal:inputEvents.signal});
+    // The renderer calls this whenever it starts. Without full screen that is no answer to a player who left it.
     function configureFullscreen(wanted) {
       toldScreen = navigator.brave && Module.toldWidth ? {width:Module.toldWidth, height:Module.toldHeight} : null;
       Module.toldWidth = 0;
-      fullscreenButton.hidden = failed || !wanted || !document.fullscreenEnabled || !!document.fullscreenElement;
+      fullscreenWanted = wanted;
+      if (wanted || document.fullscreenElement) fullscreenLeft = false;
+      offerFullscreen();
       if (!wanted && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     }
     // A runtime abort can show Reload without ever reaching gameQuit.
@@ -1685,17 +1696,24 @@
           if (document.fullscreenElement) await document.exitFullscreen();
           return;
         }
-        fullscreenButton.hidden = true;
+        fullscreenWanted = true;
+        fullscreenLeft = false;
+        fullscreenButton.textContent = 'Full Screen';
+        offerFullscreen();
+        Module._cod2_web_enter_fullscreen?.();
         canvas.focus();
         await navigator.keyboard?.lock?.(['Escape']).catch(() => {});
       } catch {
-        fullscreenButton.textContent = 'Retry fullscreen';
+        fullscreenButton.textContent = 'Try Full Screen Again';
       }
     };
     document.addEventListener('fullscreenchange', () => {
       lookAtScreen();
       if (document.fullscreenElement) return;
       navigator.keyboard?.unlock?.();
+      fullscreenLeft ||= fullscreenWanted;
+      fullscreenWanted = false;
+      offerFullscreen();
       // Quit exits fullscreen asynchronously after the worker stops.
       if (!failed) Module._cod2_web_exit_fullscreen?.();
       if (!acceptsGameInput() || document.hidden || document.pointerLockElement) return;
