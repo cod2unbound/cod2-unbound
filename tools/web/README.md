@@ -353,6 +353,11 @@ kept or logged. Its ID, kept with the key's hash, is good for 15 minutes after t
 key, and the relay forgets it at most twelve hours after that, whether or not
 anybody else comes. It looks once a minute (`FORGET_INTERVAL`). One address can show six
 keys, then one more every two hours; a key shown before does not count again.
+The check goes by address, so somebody in the same home can join with the ID of
+another player there. And it holds only for players who come through this relay.
+On a server outside the browser, a changed game on a computer can send a browser
+player's ID, mark included, and a ban for it hits that player. In a match hosted
+here the relay takes an ID with the mark from nowhere else.
 The key server answers the game server and not the relay, so the relay cannot
 see a made-up key. Without this limit somebody could type new ones all day and
 be a new player each time. A relay on `127.0.0.1` does not check.
@@ -434,10 +439,10 @@ times against the Mac's.
 
 `--announce` names the masters that hear about a match when its host chose to
 list it. Each edition has its own, and `--announce` can be repeated: a CoD2x
-server reports to CoD2x's master as well as to the game's. Without it no match is ever reported. The browser build has
-CoD2x's join checks, but no CoD2x match between browsers has been played
-yet. Until one has, the relay refuses CoD2x matches and the page greys out the
-choice (`MATCH_EDITIONS` and `CoD2GameHost.editions`). The relay sends the server's
+server reports to CoD2x's master as well as to the game's. Without it no match is ever reported.
+Both editions can host. The relay, the game page and the launcher keep the same
+list of them (`MATCH_EDITIONS`, `CoD2GameHost.editions` and `hostEngines`), and
+the launcher starts each server with its own edition (`hostedGames`). The relay sends the server's
 own heartbeat every three minutes from the match's port, asks the host's game
 for its status every ten, and reports the end. `HEAD /match` returns the
 editions that can be listed in `X-CoD2-Listing`. A host opens

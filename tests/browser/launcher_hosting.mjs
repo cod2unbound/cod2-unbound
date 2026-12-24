@@ -235,6 +235,30 @@ test('Start on a new server saves it and hands it over with its passwords', asyn
   assert.equal(hosting.phase(id).at, 'stopped');
 });
 
+test('a server starts as the game it is set to, and is counted as that game', async () => {
+  const started = [];
+  for (const engine of ['cod2x', 'original']) {
+    const {hosting} = await saved(browser(), {engine}, {play: (name, game) => started.push(game)});
+    await hosting.start();
+  }
+  assert.deepEqual(started, [
+    {edition: 'cod2x', name: 'CoD2x', extended: true}, {edition: 'stock', name: 'Original 1.3', extended: false},
+  ]);
+  // The page passes all of it on: the game to open, the name for a hosted server, and the game that was started.
+  const page = readFileSync(new URL('src/web/launcher/src/app-state.ts', root), 'utf8');
+  const play = /play: \(handed, game\) => \{([\s\S]*?)\n {4}\},/.exec(page)[1];
+  assert.match(play, /launch\(null, settings\.preferences, paired \? game\.edition : "", .*, handed\)/);
+  assert.match(play, /record\("hosting started", \{ reach, game: game\.name \}\)/);
+  assert.match(play, /recordStart\(usage, \{ extended: game\.extended,/);
+  // A site with one game starts no server of the other, and makes new ones for its own.
+  const alone = browser().tab({games: ['cod2x'], play: () => assert.fail('started')}).hosting;
+  alone.create();
+  assert.equal(alone.state.draft.engine, 'cod2x');
+  assert.equal(alone.blocker(alone.state.draft), null);
+  alone.update(alone.state.draft.id, {engine: 'original'});
+  assert.equal(alone.blocker(alone.state.draft), 'edition');
+});
+
 test('a site that gives no addresses starts nothing and says so', async () => {
   const where = browser(), started = [], {hosting, id, notices} = await saved(where, {}, {play: name => started.push(name)});
   for (const answer of [() => { throw TypeError('offline'); }, () => new Response(null, {status: 404}), () => new Response(null, {status: 204})]) {
@@ -320,7 +344,10 @@ test('what keeps a server from starting', async () => {
   assert.equal(why({rules: 'zpam'}), 'zpam');
   hosting.state.zpam = {3: {at: 'ready', version: '3.36'}};
   assert.equal(why({}), null);
-  assert.equal(why({engine: 'cod2x'}), 'edition');
+  // CoD2x has a zPAM of its own.
+  assert.equal(why({engine: 'cod2x'}), 'zpam');
+  hosting.state.zpam = {3: {at: 'ready', version: '3.36'}, 4: {at: 'ready', version: '4.01'}};
+  assert.equal(why({}), null);
   hosting.update(id, {engine: 'original'});
   hosting.duplicate(id);
   hosting.state.phases[id] = {at: 'running'};

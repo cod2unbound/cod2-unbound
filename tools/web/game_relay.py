@@ -379,9 +379,9 @@ MATCH_ENDINGS = {1000: 4000, 4001: 4001}
 HOST_GONE = 4002
 # Seconds that players have to answer when the relay stops.
 GOODBYE = 2
-# The browser build of CoD2x checks neither the version nor the identity of
-# who joins. Until it does, no match of it opens, whatever a page asks for.
-MATCH_EDITIONS = ('stock',)
+# The editions whose server side is complete in a browser. No match of another
+# one opens, whatever a page asks for.
+MATCH_EDITIONS = ('stock', 'cod2x')
 BROWSER_ID = b'\\cl_hwid2\\' + game_messages.MARK
 # Two matches cover one that is ending while the next opens, or two tabs.
 MATCHES_PER_HOST = 2

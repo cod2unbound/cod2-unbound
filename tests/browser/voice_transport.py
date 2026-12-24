@@ -464,16 +464,16 @@ class ProxyRelay(LoopbackRelay):
             await self.match_socket('join')
         self.assertEqual(refused.exception.status, 404)
 
-    async def test_a_cod2x_match_is_refused_whatever_the_page_asks(self):
+    async def test_an_unknown_edition_is_refused_whatever_the_page_asks(self):
         with udp_socket() as master:
             await self.start_matches(announce=[('cod2x', master.getsockname())])
-            for options in ('?edition=cod2x', '?edition=cod2x&listed=1', '?edition=other'):
+            for options in ('?edition=other', '?edition=other&listed=1', '?edition=CoD2x', '?edition='):
                 with self.assertRaises(WSServerHandshakeError) as refused:
                     await self.match_socket('match' + options)
                 self.assertEqual(refused.exception.status, 400)
             async with self.http.head('http://localhost/match', headers={'X-Real-IP': '192.0.2.1'}) as reply:
                 self.assertEqual(reply.status, 204)
-                self.assertEqual(reply.headers['X-CoD2-Listing'], '')
+                self.assertEqual(reply.headers['X-CoD2-Listing'], 'cod2x')
             await asyncio.sleep(.05)
             with self.assertRaises(BlockingIOError):
                 master.recvfrom(100)
@@ -483,9 +483,7 @@ class ProxyRelay(LoopbackRelay):
 
     # export-begin: codx
     async def test_a_public_cod2x_match_reports_like_the_game(self):
-        # Only here. The relay itself opens none until one has been played between browsers.
-        with patch.object(relay, 'MATCH_EDITIONS', ('stock', 'cod2x')):
-            await self.reports('cod2x')
+        await self.reports('cod2x')
     # export-end
 
     async def reports(self, edition):

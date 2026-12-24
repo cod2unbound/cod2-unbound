@@ -877,7 +877,7 @@ Scripts can use `getHWID`, `getIp`, `getCDKeyHash`, `getAuthorizationStatus`, `g
 
 Not shared: the rule that sends only zPAM's own files to the web when a host's downloads are off. It belongs to the desktop's built-in zPAM, which the page does not have.
 
-`tests/browser/cod2x_host.c`, `cod2x_host_script.c`, `cod2x_host_names.c`, `cod2x_host_players.c`, `cod2x_leg_timer.c` and `cod2x_wallbang.c` run this code as wasm32. No match between two browsers has been played with it, so the relay and the page still offer only Original 1.3 matches.
+`tests/browser/cod2x_host.c`, `cod2x_host_script.c`, `cod2x_host_names.c`, `cod2x_host_players.c`, `cod2x_leg_timer.c` and `cod2x_wallbang.c` run this code as wasm32. Two players in other browsers have played such a match: they joined in the same second, one shot the other, the round ended and the next began, a kick kept a player out for five minutes, and joins without an ID, with another player's ID or with another version were refused. The relay and the page offer matches of both editions.
 
 In both editions a player who joins a match hosted in a browser is told only about the archives beside the game's own (`hosted_server.c`). The host plays too, so nearly all of the game's own archives were named as well, and three custom archives filled the room the game has for these lists. The lists that a player's files are checked against still name every archive.
 

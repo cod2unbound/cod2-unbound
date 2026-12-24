@@ -110,7 +110,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
     : state.notice === "stopped" ? "Sharing stopped. Nobody else can join now."
       : state.notice === "lost" ? "Connection lost, so the others left. Your match goes on."
         : state.available ? "Only you can play in this match."
-          : "Only you can play in this match. Others can’t join a CoD2x match in a browser yet."
+          : "Only you can play in this match. Others can’t join this version of the game in a browser."
   return (
     <>
       <div ref={bar} className={cn("mx-auto w-max p-4", wide && "invisible")}>
