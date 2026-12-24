@@ -1975,6 +1975,9 @@ static void FS_AddIwdFilesForGameDirectory(const char *path, const char *pszGame
         for (i = 0; i < numfiles; ++i) {
             int reason = Cod2x_IwdAllowed(pszGameFolder, iwdfiles[i], (const char *const *)iwdfiles,
                                           numfiles, &selection);
+#if COD2_HOSTED
+#include "com_files/04.inc"
+#endif
 #ifndef DEDICATED
             if (!reason && useReferenced && FS_NonPureReferencedIwd(path, pszGameFolder, iwdfiles[i])) {
                 reason = COD2X_IWD_REFERENCED;

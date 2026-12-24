@@ -25,6 +25,59 @@ int Web_HostsSavedServer(void)
            !strcmp(fs_basepath->current.string, "/server");
 }
 
+#if defined(COD2_CODX) && COD2_CODX
+#include <stdlib.h>
+#include <strings.h>
+
+static int serverRan, serverLoaded;
+
+/* Whether the archives in this folder are read for the saved server. The first map is looked for before the server
+ * runs, so its folder counts from the start. Once it has run and ended, or the player leaves it or joins another
+ * one, its archives are chosen like any others. */
+int Web_LoadsForServer(const char *path, int state)
+{
+    if (strcmp(path, "/server"))
+        return 0;
+    if (Web_HostsSavedServer())
+        serverRan = 1;
+    serverLoaded = serverRan ? Web_HostsSavedServer() && state != CA_DISCONNECTED : state < CA_CONNECTING;
+    return serverLoaded;
+}
+
+/* Whether the saved server is over and its archives are still loaded. "disconnect" reads the folders again by itself;
+ * an error or "killserver" doesn't. The engine's own restart of a long match goes on with the same map. */
+int Web_LeftServerFiles(const char *reason)
+{
+    return serverRan && serverLoaded && !com_sv_running->current.enabled &&
+           strncmp(reason, "EXE_SERVERRESTART", 17);
+}
+
+/* The number in a name like zpam410.iwd, or -1. */
+static long Web_ZpamVersion(const char *file, const char *kind)
+{
+    size_t length = strlen(kind), digits;
+    if (strncasecmp(file, kind, length))
+        return -1;
+    digits = strspn(file + length, "0123456789");
+    return digits && !strcasecmp(file + length + digits, ".iwd") ? strtol(file + length, NULL, 10) : -1;
+}
+
+/* A server loads all its archives, but only the newest zPAM and the newest of its map packs. */
+int Web_ServerIwd(const char *folder, const char *file, const char *const *files, int count)
+{
+    static const char *const kinds[] = {"zpam", "zpam_maps_v"};
+    if (strcasecmp(folder, "main"))
+        return 1;
+    for (int kind = 0; kind < 2; ++kind) {
+        long version = Web_ZpamVersion(file, kinds[kind]);
+        for (int i = 0; version >= 0 && i < count; ++i)
+            if (Web_ZpamVersion(files[i], kinds[kind]) > version)
+                return 0;
+    }
+    return 1;
+}
+#endif
+
 /* A download for a player. The original looks in the player's own folder first,
  * where a file of the same name can be another one. */
 int Web_OpenServerDownload(const char *filename, fileHandle_t *fp)
