@@ -319,15 +319,23 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
       this.note({});
     } else this.end();
   }
+  // The game was started for this server and shows something else.
+  get idle() { return !!this.claimed && !this.ran && !this.over; }
   // The page is going away, and a browser can keep it with its lock.
   leave() {
     if (!this.over) this.save();
     this.release?.();
   }
-  failed() {
-    if (this.over || !this.claimed) return;
+  // What the launcher's words need when the game never ran it. Before the game itself started, the page knows why.
+  // The engine's last words can be on their way still, so its reason goes into the log here.
+  failed(reason) {
+    if (this.over || !this.claimed) return null;
+    const {missing} = this, start = !this.ran && this.launched ?
+      {start:true, ...missing && {map:missing, name:this.server.names[missing.toLowerCase()]}} : null;
+    if (start && reason) this.add(reason);
     this.end();
-    if (this.ran) this.note({error:true});
+    if (this.ran || start) this.note({error:true, ...start});
+    return start;
   }
   end() {
     this.over = true;
@@ -342,6 +350,7 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     if (this.over) return;
     let text = String(line).replace(/\^[0-9]/g, '');
     for (const secret of this.server.secrets) text = text.replaceAll(secret, '•••');
+    if (!this.ran) this.missing ||= /Can't find map maps\/mp\/([^\s"]+)\.\w+/.exec(text)?.[1];
     this.log.push(text);
     if (this.log.length > CoD2HostedServer.lines) this.log.shift();
     this.timer ??= setTimeout(() => this.save(), CoD2HostedServer.pause);

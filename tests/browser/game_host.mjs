@@ -726,6 +726,36 @@ test('the launcher learns how a server ended, and its log has no password', asyn
   reloaded.kind.told('app:');
   assert.equal(reloaded.notes.size, 0);
 
+  // The game came up without it. Before the game itself started, the page has its own words and the log is empty.
+  const line = "Can't find map maps/mp/mp_Old_Mill.d3dbsp";
+  for (const [launched, said, names, note] of [
+    [false, [], {}, null], [true, ['Loading the map'], {}, {}], [true, [line], {}, {map:'mp_Old_Mill'}],
+    [true, [line, "Can't find map maps/mp/mp_second.d3dbsp"], {mp_old_mill:'Old Mill'}, {map:'mp_Old_Mill', name:'Old Mill'}]]) {
+    const {server, notes} = Hosted({saved:{names}});
+    assert.equal(server.idle, false);
+    await server.claim();
+    server.launched = launched;
+    said.forEach(text => server.add(text));
+    assert.equal(server.idle, true);
+    assert.deepEqual(JSON.parse(JSON.stringify(server.failed())), note && {start:true, ...note});
+    assert.deepEqual(JSON.parse(notes.get('app:hosting-ended') ?? 'null'), note && {id:'a1', error:true, start:true, ...note});
+    assert.deepEqual([server.idle, server.failed()], [false, null]);
+  }
+  const damaged = Hosted();
+  await damaged.server.claim();
+  damaged.server.launched = true;
+  damaged.server.failed('Error during initialization:\nA damaged map, mapletree7');
+  assert.deepEqual(damaged.logs, [['a1', 'Error during initialization:\nA damaged map, •••\n']]);
+  // A map that is missing later, and a server that its player ended.
+  const played = Hosted();
+  await played.server.claim();
+  played.server.launched = true;
+  played.server.running(true);
+  assert.equal(played.server.idle, false);
+  played.server.add(line);
+  played.server.running(false);
+  assert.deepEqual([played.server.idle, played.server.failed(), played.notes.size], [false, null, 0]);
+
   const left = Hosted();
   await left.server.claim();
   left.server.running(true);

@@ -582,7 +582,7 @@ test('launcher reuses cached files while a direct visit still checks the install
 test('the game page shows the starting card only for a launcher start, and fails on it in plain words', () => {
   const shell = load('shell.html');
   assert.match(shell, /cod2StartCard\?\.open\(GameLaunch\.prepare\(\)\?\.home\)/);
-  assert.match(shell, /this\.send\(\{failed: String\(message\), offerSetup\}\)/);
+  assert.match(shell, /this\.send\(\{failed: String\(message\), offerSetup, server\}\)/);
   assert.match(shell, /cod2StartCard\?\.fail\('Your game files aren’t in this browser\. Set up again to add them\.', true\)/);
   assert.match(shell, /overlay\.style\.display = 'none';\n\s*globalThis\.cod2StartCard\?\.close\(\);/);
 });

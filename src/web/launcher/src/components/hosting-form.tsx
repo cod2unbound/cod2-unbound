@@ -28,6 +28,7 @@ import { activeMod, contentSummary, fileSize, hostedFileTitle, modDetail, modNam
 import type { HostedReach, HostedServer } from "@/core/hosted-server"
 import { gameTypes, matchModes, tidyName } from "@/core/hosted-server"
 import { saveFile } from "@/lib/save-file"
+import { serverStartTitle, serverStartWords } from "@/lib/server-start.ts"
 import { hostStart, nameLength, passwordFits, passwordLength, playerCounts, type Hosting } from "@/lib/hosting"
 import { useStore } from "@/lib/use-store"
 
@@ -125,8 +126,9 @@ export function HostingForm({ hosting, server, onDelete, onFiles }: { hosting: H
       {phase.at === "failed" && (
         <Banner tone="bad" role="alert" icon={<TriangleAlertIcon aria-hidden />} className="items-center">
           <div className="flex items-center gap-3">
-            <Told title={failures[phase.why][0]} text={failures[phase.why][1]} />
-            {phase.why === "error" ? (
+            {phase.why === "start" ? <Told title={serverStartTitle + "."} text={serverStartWords(phase)} />
+              : <Told title={failures[phase.why][0]} text={failures[phase.why][1]} />}
+            {phase.why === "error" || phase.why === "start" ? (
               <Button onClick={async () => {
                 const log = await hosting.log(server)
                 if (log) saveFile(log)

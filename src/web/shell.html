@@ -256,12 +256,13 @@
       showSilence(keysSilent) {
         if (keysSilent !== this.keysSilent) this.send({keysSilent: this.keysSilent = keysSilent});
       },
-      fail(message, offerSetup = false) {
+      // `server` is there for a saved server that didn't start, and the card has its own words for that.
+      fail(message, offerSetup = false, server = undefined) {
         if (!this.frame) return;
         clearTimeout(this.keyTimer);
         this.wait = null;
         console.error('[startup]', message);
-        this.send({failed: String(message), offerSetup});
+        this.send({failed: String(message), offerSetup, server});
       },
       // The card is a frame of its own and hears only the keys pressed in it. With the focus on this page Escape
       // has to reach it too, and must not reach the game that is starting behind it.
@@ -616,17 +617,23 @@
       return [opens ? files + 'Set up again to add them.' :
         'CoD2 Unbound can’t open your Call of Duty 2 folder any more. Choose it again in Settings › Game Data › Set Up Again, then launch again.', true];
     }
-    function startupError(reason, noKey = false) {
+    // The game runs, and the server it was started for doesn't: the card says so, and the game closes behind it.
+    function serverMissing() {
+      startupError('The server did not start.', false, true);
+      gameCommand('quit');
+    }
+    function startupError(reason, noKey = false, running = false) {
       inputEvents.abort();
       voiceInput?.reset();
       if (failed) return;
       failed = true;
       globalThis.cod2HostPanel?.remove();
-      globalThis.cod2HostedServer?.failed();
+      const saved = globalThis.cod2HostedServer, server = saved?.failed(String(reason?.message || reason));
       const needsKey = noKey === true || String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
       // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
       // One that only lacks a CD key did not crash.
-      if (started && gameLaunch) {
+      if (running) Module.gameClosed?.();
+      else if (started && gameLaunch) {
         try { sessionStorage.setItem(gameLaunch.scope + 'stopped', needsKey ? 'key' : '1'); } catch { /* Only the notice on Home is lost. */ }
         if (needsKey) Module.gameClosed?.();
         else Module.gameStopped?.(reason);
@@ -641,7 +648,9 @@
         setMsg(message, true);
         globalThis.cod2StartCard?.fail(needsKey
           ? 'No CD key. The game needs one to join servers.'
-          : message, needsKey && 'key');
+          // The page's own words about memory or storage help more than the server's log.
+          : message, needsKey && 'key', !needsKey && server && message === String(reason?.message || reason)
+            ? {...server, called:saved.server.name, log:saved.log.join('\n') + '\n'} : undefined);
         const retry = document.getElementById('retry');
         retry.textContent = 'Reload';
         retry.hidden = false;
@@ -823,6 +832,7 @@
         }
         watchDisplayRate();
         gameLaunch?.commit();
+        if (globalThis.cod2HostedServer) cod2HostedServer.launched = true;
         Module.callMain(GAME_ARGS);
       } catch (error) {
         if (error !== 'unwind') {
@@ -1868,6 +1878,8 @@
           }
           return;
         }
+        // The start commands have run by the first of these, and the game's own menu would say nothing.
+        if (state < 3 && globalThis.cod2HostedServer?.idle && !hostedHostRelay) return serverMissing();
         const revealingGame = overlay.style.display !== 'none';
         overlay.style.display = 'none';
         globalThis.cod2StartCard?.close();

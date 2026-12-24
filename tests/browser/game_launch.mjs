@@ -1070,7 +1070,7 @@ test('a start that can keep no file says whether the disk is full, never the bro
     const reason = new DOMException('Permission denied', name);
     runInNewContext(startupMessageCode + code + '\nstartupError(reason)', {
       reason, inputEvents:{abort() {}}, voiceInput:null, failed:false, overlay:{style:{}}, console:{error() {}},
-      cod2StartCard:{fail(...card) { cards.push(card); }}, Module:{gameWrote:line => record.push(line)},
+      cod2StartCard:{fail(text, setup, server) { cards.push([text, setup]); assert.equal(server, undefined); }}, Module:{gameWrote:line => record.push(line)},
       Cod2Fs:{refusedStorage:() => true, tryStorage:() => left === 'never' ? new Promise(() => {}) : Promise.resolve(left)},
       document:{getElementById:() => retry}, showBar() {}, setMsg:text => said.push(text), location:{},
       started:false, gameLaunch:null, setTimeout(fn, ms) { assert.equal(ms, 3000); due = fn; },
@@ -1141,6 +1141,51 @@ test('a game that only lacks a CD key says so to Home, and is no crash', () => {
       sessionStorage:{setItem:(k, v) => stored.set(k, v)},
     });
     assert.deepEqual([[...stored], ends], [[['cod2:/:stopped', mark]], [end]]);
+  }
+});
+
+test('a saved server that the game came up without says so on the starting card, and the player who ended one hears nothing', () => {
+  const failure = shell.slice(shell.indexOf('    function startupMessage('), shell.indexOf('    const loadError'));
+  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  const start = ({server = {start:true}, idle = true} = {}) => {
+    const cards = [], ends = [], lines = [], stored = new Map(), overlay = {style:{display:'grid'}};
+    const page = runInNewContext(failure + '\n({startupError, isFailed:() => failed, ...{' + state + '}})', {
+      inputEvents:{abort() {}}, voiceInput:{reset() {}}, overlay, hostedHostRelay:'', enableBackgroundHost() {}, transport:{}, canvas:{focus() {}},
+      failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => ({})}, showBar() {}, setMsg() {}, console:{error() {}},
+      Module:{gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }}, GameLaunch:{},
+      started:true, gameLaunch:{home:'https://play.invalid/', scope:'app:'}, sessionStorage:{setItem:(k, v) => stored.set(k, v)},
+      gameCommand:line => lines.push(line), location:{}, refreshHiddenCursor() {},
+      cod2StartCard:{fail(...card) { cards.push(JSON.parse(JSON.stringify(card))); }, close() { cards.push('closed'); }},
+      cod2HostedServer:{idle, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }},
+    });
+    return {page, cards, ends, lines, stored, overlay};
+  };
+  const told = {called:'LAN night', log:'one\ntwo\n'};
+
+  // The map is missing: the game would show its own menu. It is no crash.
+  const missing = start({server:{start:true, map:'mp_old_mill', name:'Old Mill'}});
+  missing.page.clientState(0, null, false, false, null, null, false, false);
+  assert.deepEqual(missing.cards, [['The server did not start.', false, {start:true, map:'mp_old_mill', name:'Old Mill', ...told}]]);
+  assert.deepEqual([missing.lines, missing.ends, missing.stored.size, missing.overlay.style.display], [['quit'], ['closed'], 0, 'grid']);
+  missing.page.clientState(1, null, false, false, null, null, false, false);
+  assert.equal(missing.cards.length, 1);
+
+  // The map is damaged: the engine ends the start with an error of its own.
+  const damaged = start();
+  damaged.page.startupError('Error during initialization:\nA sentence\n');
+  assert.deepEqual(damaged.cards[0].slice(1), [false, {start:true, ...told}]);
+  assert.deepEqual([damaged.lines, damaged.ends], [[], ['stopped']]);
+  // The page knows better than the server's log.
+  const memory = start();
+  memory.page.startupError('Aborted(Cannot enlarge memory arrays)');
+  assert.match(memory.cards[0][0], /out of memory/);
+  assert.equal(memory.cards[0][2], null);
+
+  // It runs, or it did and the player ended it.
+  for (const connection of [4, 8, 0]) {
+    const played = start({idle:connection === 4});
+    played.page.clientState(connection, null, false, false, null, null, false, false);
+    assert.deepEqual([played.cards, played.lines], [['closed'], []]);
   }
 });
 

@@ -7,6 +7,7 @@ import {activeMod, customMaps, hostedFileId, hostedMapName, missingModMessage, s
 import type {HostedContent, HostedFile} from '../core/hosted-content.ts';
 import {gameTypes, matchModes, newHostedServer, randomPassword} from '../core/hosted-server.ts';
 import type {HostedServer} from '../core/hosted-server.ts';
+import type {ServerStart} from './server-start.ts';
 import {exportName, exportServer, isMapName, safePassword, safeValue, serverConfig} from '../core/hosting-config.ts';
 import {HostingFileError, replaceQuestion, withFile, withMod, withoutFile} from '../core/hosting-files.ts';
 import {passwordProblem} from '../core/server-address.ts';
@@ -40,6 +41,8 @@ export type HostPhase =
   | {at: 'stopped' | 'starting' | 'running'}
   /** The site refused or didn't answer, or the server ended with an error. */
   | {at: 'failed'; why: 'busy' | 'limit' | 'offline' | 'error'}
+  /** The game started without it. */
+  | {at: 'failed'; why: 'start'} & ServerStart
   /** The page was reloaded while it ran. */
   | {at: 'reloaded'}
   /** It runs in another tab of this browser. */
@@ -328,9 +331,10 @@ export class Hosting {
       const note = this.env.sessionStorage.getItem(key);
       if (!note) return;
       this.env.sessionStorage.removeItem(key);
-      const {id, error}: {id?: unknown; error?: unknown} = JSON.parse(note);
+      const {id, error, start, map, name}: Record<string, unknown> = JSON.parse(note);
+      const text = (value: unknown) => typeof value === 'string' && value ? value : undefined;
       if (typeof id !== 'string' || !this.saved.some(server => server.id === id)) return;
-      this.setPhase(id, error ? {at: 'failed', why: 'error'} : {at: 'reloaded'});
+      this.setPhase(id, start ? {at: 'failed', why: 'start', map: text(map), name: text(name)} : error ? {at: 'failed', why: 'error'} : {at: 'reloaded'});
       this.select(id);
     } catch { /* Only the note is lost. */ }
   }

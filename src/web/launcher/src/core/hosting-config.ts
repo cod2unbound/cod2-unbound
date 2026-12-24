@@ -152,7 +152,7 @@ function filledTemplate(template: string, lines: readonly ConfigLine[]): string 
 }
 
 /** The name of an exported folder, from the server's name. */
-export const exportName = (server: HostedServer): string =>
+export const exportName = (server: Pick<HostedServer, "name">): string =>
   server.name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("-").slice(0, 48) || "cod2-server"
 
 export interface ExportOptions {
