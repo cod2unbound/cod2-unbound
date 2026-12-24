@@ -38,7 +38,9 @@ Run `python3 tests/fixes13/legacy.py --base main` to check for new
 inactive-branch differences. It reports exact restorations at their upstream
 positions. Run the same command with `--base 410342a` to check the record
 against upstream. It reports intended differences and fails on unlisted or
-stale ones.
+stale ones. It also fails on every source the browser alone changes, in lines
+that end in `wasm 0` or `wasm 1`. The record reviews those against the last
+release, so only the first command accepts them. Any other line is a finding.
 
 That check compares text without its `#include` lines.
 `python3 tools/ci/check-32bit-compile.py` asks clang whether the original's
