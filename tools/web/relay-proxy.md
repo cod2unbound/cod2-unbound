@@ -91,6 +91,10 @@ the site off. With `--dry-run` each says its steps and does nothing.
 
 * A main file that does not read `caddy_sites` yet gets one `import` line at its end, and the folder if it is missing. `off` takes both away again, unless other sites have moved in there since.
 * A step that fails undoes the ones before. Caddy's settings are saved, tested and compared: when any other site would change, they are not loaded.
+* The site listens on `address` alone (`bind`), so nothing else that Caddy serves is there. A site that listens on every address, a private one for instance, stays off it.
+* The firewall opens last, and only in ufw: TCP 80 and 443 and the match ports, for `address` alone. Before that, and again in `check`, the script asks at `address` for every other name in Caddy's settings, on 443 and 80. Anything beyond Caddy's empty answer for an unknown name stops the install and undoes it. The certificate of such a name is still shown there, because Caddy keeps one store of them; it holds only the public name. A name that the server's owner bound to `address` is only listed. Ports that are open already stay as they are.
+* `off` closes the web ports first and then takes the site away, because a listener on every address would otherwise answer there. It closes only what this script opened. `back` refuses a version without a listener of its own.
+* Caddy asks for the certificate when it reads the settings, before the ports are open, and again by itself some minutes later.
 * A game stays on the version it began with. A version that nobody uses ends at the next install.
 * The relay has to be one process. The key check, the hosted matches and the limits of each player are in its memory only.
 * It runs under an account of its own, writes no file and reaches no private network.
