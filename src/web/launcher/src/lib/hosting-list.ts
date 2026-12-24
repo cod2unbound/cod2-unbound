@@ -3,11 +3,12 @@ import type {HostedContent} from '../core/hosted-content.ts';
 import type {HostedServer} from '../core/hosted-server.ts';
 
 /* The original game tells everybody who joins which archives a server has, with a checksum for each, in one text of at
-   most 1024 characters. What doesn't fit is left out without a word, and then nobody can join. CoD2x has room for 8192. */
-const limit = 1024;
-/* What the game's own archives and settings take of it, as measured on all fifteen maps while the host plays too: up to
-   841 characters. Three settings that come last may be left out, because players have the same values. */
-const game = 841;
+   most 1023 characters. What doesn't fit is left out without a word, and then nobody can join. CoD2x has room for 8192. */
+const limit = 1023;
+/* What the game's own archives and settings take of it on any map: 476 characters as measured with nine archives, and 492
+   with a setting that some hosts have and a map number of three digits. Three settings that come last may be left
+   out, because players have the same values. */
+const game = 492;
 /** A checksum with its sign, and the space after it. */
 const sum = 12;
 
