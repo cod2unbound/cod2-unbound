@@ -115,6 +115,8 @@ deletes what the browser keeps; removing your CD key is a separate choice there.
 What is different in a browser:
 
 - Esc also leaves full screen in Brave and Firefox.
+- In Brave, a match you host keeps the picture size it started with in full
+  screen until it ends.
 - A server you host ends when you close its tab. Others join it with a link or
   the address, from a browser or with the Mac game.
 - Maps and mods that players get from your tab are slow: about a minute for each

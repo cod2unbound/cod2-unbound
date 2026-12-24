@@ -6,6 +6,25 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+### For Mac and Windows
+
+These fixes are in the source code but in no Mac or Windows program yet. They
+come with the next Mac and Windows release.
+
+- Watching a recording leaves your own settings alone. A server can change a
+  setting of your game, and a recording made there changed it again each time
+  you watched it.
+- A ban holds on a server you start in the game and play on yourself. A player
+  banned with `banUser` could come straight back in, and `unbanUser` did
+  nothing.
+- The check beside a server says that some of the settings a server changes can
+  stay that way after you leave. It used to say that they apply only while you
+  play there.
+- The log of a server you host from the launcher no longer shows needless lines
+  such as `Unknown command "empty"`.
+- The launcher offers an update, and lists it in What's New, only when the
+  release has a file for your system.
+
 ## [0.6.0] - DATE
 
 Call of Duty 2 multiplayer in a browser tab, with nothing to install. You need
@@ -40,6 +59,9 @@ Windows programs stay at 0.5.3 and need no update.
 ### Known limitations
 
 - In Brave and Firefox, Esc also leaves full screen.
+- In Brave, a match you host keeps the picture size it started with in full
+  screen until it ends, because Brave doesn't tell the page the real size of the
+  screen.
 - A server you host ends when you close its tab.
 - Maps and mods that players get from your tab are slow: about a minute for each
   megabyte.

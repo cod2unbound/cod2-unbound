@@ -91,6 +91,12 @@ pressed on a real screen. Full screen itself was tried in Brave with a stand-in
 for the screen: the picture took the screen's own size, and the player stayed in
 the match.
 
+**The picture of a match hosted in Brave.** Brave tells a page a made-up screen
+size. In the menu and in a match on somebody else's server, the game took the
+true size once full screen was on. It can't do that while it runs a server, so
+it waits for the end of the match. A test of the page covers that wait; no match
+was hosted in full screen in Brave.
+
 **A server ends with its tab.** The guests read "The host is gone" 0.2 to 0.3
 seconds after the page was left.
 
