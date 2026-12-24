@@ -259,7 +259,9 @@ test('a guest learns that the game\u2019s key server is silent, only from the re
     assert.equal(shown.keysSilent, true);
     // The relay can't be asked, so the page doesn't know. Then it is silent again, and answers late.
     for (const silent of [false, true, false, true]) {
-      await tick(5000);
+      await tick(1999);
+      assert.equal(shown.keysSilent, !silent);
+      await tick(1);
       assert.equal(shown.keysSilent, silent);
     }
     card.waiting('Requesting a server slot\u2026');
@@ -272,7 +274,7 @@ test('a guest learns that the game\u2019s key server is silent, only from the re
     const {card, shown} = open();
     let asked = 0;
     card.waiting(waiting, false, async () => { ++asked; return null; });
-    for (let i=0; i<12; ++i) await tick(5000);
+    for (let i=0; i<30; ++i) await tick(2000);
     assert.deepEqual([asked, shown], [1, {detail:waiting, offerSetup:false}]);
   }
   for (const end of ['fail', 'close', 'waiting']) {

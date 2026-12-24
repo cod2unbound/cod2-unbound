@@ -460,8 +460,8 @@ questions of the host's game and the missing answers: `POST /servers?keys` with 
 match's address in the body returns `{"keyServer": "silent"}` or
 `{"keyServer": "answers"}`, and `{}` for a CoD2x match, for any other server and
 where the relay passes no key questions on. It contacts nobody. A guest's page
-asks after ten seconds without an answer from the server and says why on the
-starting card. The host's page asks every twelve seconds and says it in the panel.
+asks after ten seconds without an answer from the server, then every two, and
+says why on the starting card. The host's page asks every twelve seconds and says it in the panel.
 
 | Limit | Why |
 | --- | --- |

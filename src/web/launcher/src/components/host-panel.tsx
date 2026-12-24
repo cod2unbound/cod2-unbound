@@ -10,7 +10,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { overLine } from "@/core/host-notice"
-import { keysSilentWords } from "@/lib/key-silence.ts"
+import { keysSilentWords, whoCanJoin } from "@/lib/key-silence.ts"
 import { mapName, modeName } from "@/lib/names"
 
 /** `session` tells two players apart who had the same place one after the other. */
@@ -109,7 +109,7 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
   const over = overLine(state)
   const line = over ? over
     : open
-    ? [state.keysSilent ? "Nobody new can join right now" : "Others can join", state.status && `${state.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
+    ? [whoCanJoin(state.keysSilent).bar, state.status && `${state.players.length} of ${state.status.limit} players`].filter(Boolean).join(" · ")
     : state.notice === "stopped" ? "Sharing stopped. Nobody else can join now."
       : state.notice === "lost" ? "Connection lost, so the others left. Your match goes on."
         : state.available ? "Only you can play in this match."
@@ -286,7 +286,7 @@ function Manage({ state, actions, onStop }: { state: HostState; actions: HostAct
       : "Not in the public server list. Anyone who has the address can try to join."
   return (
     <>
-      <Head title="Others can join this match">{[match, reach, state.locked && "They need the password."].filter(Boolean).join(" ")}</Head>
+      <Head title={whoCanJoin(state.keysSilent).title}>{[match, reach, state.locked && "They need the password."].filter(Boolean).join(" ")}</Head>
       {state.keysSilent && <Banner role="status" icon={<TriangleAlertIcon aria-hidden />}>{keysSilentWords}</Banner>}
       <Group inGlass className="shrink-0">
         <Row tight title="Address" detail={<span className="font-mono select-text">{state.address}</span>}>
