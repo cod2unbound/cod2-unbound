@@ -185,7 +185,8 @@ test('rejects command separators and malformed destinations before navigating', 
 test('Join shows the connection stage on the starting card until play begins', () => {
   const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
   const details = [], messages = [];
-  const card = {active:true, send(patch) { details.push(patch.detail); }, close() { this.active = false; }};
+  const asked = [];
+  const card = {active:true, waiting(detail, forKey) { details.push(detail); if (forKey) asked.push(detail); }, close() { this.active = false; }};
   const client = runInNewContext('({' + state + '})', {Module:{}, gameLaunch:null, joinedServer:null, failed:false,
     cod2StartCard:card, setMsg:text => messages.push(text), enableBackgroundHost() {}, transport:{workerRoute:{}},
     voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'none'}}});
@@ -196,11 +197,44 @@ test('Join shows the connection stage on the starting card until play begins', (
   assert.deepEqual(details, ['Waiting for the server to respond…', 'Waiting for CD key authorization…',
     'Requesting a server slot…', 'Receiving game state…', 'Loading the map…', 'Waiting for the first game update…']);
   assert.deepEqual(messages, details);
+  assert.deepEqual(asked, ['Waiting for CD key authorization…']);
   assert.equal(card.active, true);
   client.clientState(8, null, false);
   assert.equal(card.active, false);
   client.clientState(3, null, false);
   assert.equal(details.length, 6);
+});
+
+test('a server that goes on asking for the CD key leads to another key after 20 seconds, and to nothing once it goes on', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
+  const open = () => {
+    const shown = {};
+    const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console:{error() {}},
+      document:{documentElement:{classList:{remove() {}}}}});
+    Object.assign(card, {frame:{remove() {}}, target:{update:patch => Object.assign(shown, patch)}});
+    return {card, shown};
+  };
+  const refused = {detail:'The server hasn’t accepted your CD key yet.', offerSetup:'key'};
+  const {card, shown} = open();
+  card.waiting('Waiting for CD key authorization…', true);
+  t.mock.timers.tick(19999);
+  assert.deepEqual(shown, {detail:'Waiting for CD key authorization…', offerSetup:false});
+  t.mock.timers.tick(1);
+  assert.deepEqual(shown, refused);
+  // The server took the key after all: the offer goes with the next stage.
+  card.waiting('Requesting a server slot…');
+  assert.deepEqual(shown, {detail:'Requesting a server slot…', offerSetup:false});
+  t.mock.timers.tick(60000);
+  assert.equal(shown.offerSetup, false);
+  for (const end of ['fail', 'close']) {
+    const {card, shown} = open();
+    card.waiting('Waiting for CD key authorization…', true);
+    card[end]('Checksum mismatch');
+    t.mock.timers.tick(60000);
+    assert.notEqual(shown.detail, refused.detail);
+    assert.notEqual(shown.offerSetup, 'key');
+  }
 });
 
 test('only active matches contribute to a bounded, per-edition recent list', () => {
