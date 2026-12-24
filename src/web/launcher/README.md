@@ -20,6 +20,11 @@ Remove Everything works through: a new store has to be added there. Screens
 that wait for something the game or the page doesn't do yet are switched off in
 `src/lib/features.ts`, and the pages in the bar are listed in `src/lib/pages.ts`.
 
+The browser version has a number of its own, in `src/web/RELEASE_VERSION`.
+`assets.cmake` puts it into the page, and About, problem reports, crash
+reports, usage data and a shared loadout take it from there.
+`RELEASE_VERSION` at the top of the repository is the desktop launchers'.
+
 After changing anything under `src/`, `index.html` or `design-tokens.json`:
 
 ```sh
