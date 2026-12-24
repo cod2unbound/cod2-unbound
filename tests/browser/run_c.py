@@ -160,13 +160,20 @@ BUILT_BY = {
     'usercmds.py': 'usercmds',
     'voice_playback.py': 'voice_playback voice_render',
 }
-# The page sends what the program wrote and how it ended to the server of this script.
-SHELL = '''<!DOCTYPE html><meta charset="utf-8"><title>C test</title><canvas id="canvas"></canvas><script>
+# The page sends the name of what drew on its canvas, what the program wrote and how it ended to the
+# server of this script.
+SHELL = '''<!DOCTYPE html><meta charset="utf-8"><title>C test</title><link rel="icon" href="data:,">
+<canvas id="canvas"></canvas><script>
 let text = '', told = false;
 const tell = code => {
   if (told) return;
   told = true;
-  fetch('/ended?' + code, {method: 'POST', body: text});
+  let chip = 'nothing';
+  try {
+    const gl = Module.canvas.getContext('webgl2');
+    chip = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL);
+  } catch (error) { chip = String(error); }
+  fetch('/ended?' + code, {method: 'POST', body: 'drawn by ' + chip + '\\n' + text});
 };
 addEventListener('error', event => { text += event.message + '\\n'; tell(1); });
 addEventListener('unhandledrejection', event => { text += event.reason + '\\n'; tell(1); });
@@ -213,6 +220,11 @@ def run(command, log, **more):
             return 1
 
 
+def told(log):
+    """What a log holds after the command in its first line."""
+    return last_words(log.read_text(errors='replace').partition('\n')[2])
+
+
 def build(out, name, edition, log):
     _, how, more = TABLE[name]
     target = output(out, name, edition)
@@ -230,8 +242,8 @@ def build(out, name, edition, log):
     return run(command, log, cwd=ROOT, timeout=600)
 
 
-def last_words(log):
-    lines = [line for line in log.read_text(errors='replace').splitlines()[1:] if line.strip()]
+def last_words(text):
+    lines = [line for line in text.splitlines() if line.strip()]
     errors = [line for line in lines if re.search(r'error|assert|abort|fail|missing function', line, re.I)]
     return (errors or lines or ['it wrote nothing'])[0][:300]
 
@@ -252,7 +264,7 @@ def build_and_run(out, game, job):
     how = TABLE[name][1]
     log = out / f'{name}-{edition}.log'
     if build(out, name, edition, log):
-        return job, 'failed', 'not built: ' + last_words(log)
+        return job, 'failed', 'not built: ' + told(log)
     if how in (PAGE, RESUME):
         return job, 'left out', 'a page, built: run it with --pages'
     if how == MUSIC and not game:
@@ -262,7 +274,7 @@ def build_and_run(out, game, job):
         if how == MUSIC and not music:
             return job, 'failed', f'no archive in {game / "main"} holds {MENU_MUSIC}'
         ended = run(['node', str(output(out, name, edition)), *music], log, cwd=folder, timeout=300)
-    return job, 'failed' if ended else 'ran', last_words(log) if ended else ''
+    return job, 'failed' if ended else 'ran', told(log) if ended else ''
 
 
 def open_page(browser, out, name, edition):
@@ -292,14 +304,15 @@ def open_page(browser, out, name, edition):
         try:
             code, text = words.get(timeout=120)
         except queue.Empty:
-            code, text = '1', 'the page said nothing for two minutes\n'
+            code, text = '1', 'drawn by nothing known\nthe page said nothing for two minutes\n'
         finally:
             process.terminate()
             process.wait()
             server.shutdown()
     with log.open('a') as stream:
         stream.write(text)
-    return int(code != '0'), log
+    drawn, _, said = text.partition('\n')
+    return int(code != '0'), drawn, said
 
 
 def run_page(browser, out, job):
@@ -308,15 +321,15 @@ def run_page(browser, out, job):
     if not page.is_file():
         return job, 'failed', 'not built'
     if TABLE[name][1] == PAGE:
-        ended, log = open_page(browser, out, name, edition)
-        return job, 'failed' if ended else 'ran', last_words(log) if ended else ''
+        ended, drawn, said = open_page(browser, out, name, edition)
+        return job, 'failed' if ended else 'ran', f'{last_words(said)}; {drawn}' if ended else drawn
     log = out / f'{name}-{edition}.page.log'
     log.write_text(f'{page.name}\n')
     (page.parent / 'archive_resume.html').write_bytes((HERE / 'archive_resume.html').read_bytes())
     for mode in ([], ['--ignore-range'], ['--omit-tag'], ['--split-range'], ['--fallback']):
         if run([sys.executable, '-B', str(HERE / 'archive_resume.py'), browser, str(page.parent), *mode],
                log, timeout=180):
-            return job, 'failed', ' '.join([*mode, last_words(log)])
+            return job, 'failed', ' '.join([*mode, told(log)])
     return job, 'ran', ''
 
 
