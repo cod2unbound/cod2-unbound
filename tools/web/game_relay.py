@@ -11,6 +11,7 @@ import signal
 import socket
 import struct
 import time
+import weakref
 import zlib
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
@@ -18,7 +19,7 @@ from contextlib import closing, contextmanager, nullcontext, suppress
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
-from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSMsgType, web
+from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, TCPConnector, WSCloseCode, WSMsgType, web
 from yarl import URL
 
 import game_messages
@@ -374,6 +375,8 @@ HOST_AUTH_ADDRESS = socket.inet_aton('192.0.2.2') + struct.pack('!H', 20700)
 # match ends. Anything else means that it went away.
 MATCH_ENDINGS = {1000: 4000, 4001: 4001}
 HOST_GONE = 4002
+# Seconds that players have to answer when the relay stops.
+GOODBYE = 2
 # The browser build of CoD2x checks neither the version nor the identity of
 # who joins. Until it does, no match of it opens, whatever a page asks for.
 MATCH_EDITIONS = ('stock',)
@@ -1088,6 +1091,8 @@ class BrowserMatches:
         self.open = {}
         self.hosts = {}
         self.closing = set()
+        # The relay stops: whatever a host's page answers, its match did not end by its own wish.
+        self.stopping = False
 
     def owns(self, address):
         return address in self.open
@@ -1203,7 +1208,8 @@ class BrowserMatches:
             for master in masters:
                 match.transport.sendto(OOB + b'heartbeat flatline\n', master)
             # A task of its own. This request can be cut off as soon as the host's connection is gone.
-            ending = asyncio.create_task(self.finish(match, port, MATCH_ENDINGS.get(ws.close_code, HOST_GONE)))
+            code = HOST_GONE if self.stopping else MATCH_ENDINGS.get(ws.close_code, HOST_GONE)
+            ending = asyncio.create_task(self.finish(match, port, code))
             self.closing.add(ending)
             ending.add_done_callback(self.closing.discard)
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -1771,6 +1777,32 @@ async def run(args, *, stop=None):
         worker.cancel()
 
     app.cleanup_ctx.append(watch_workload)
+
+    # Without a word from here, the players' connections stay until the service is ended by force.
+    open_sockets = weakref.WeakKeyDictionary()
+
+    async def opened(request, response):
+        if isinstance(response, web.WebSocketResponse):
+            open_sockets[response] = request
+
+    async def say_goodbye(app):
+        # The hosts first: their guests learn from the ending of the match that the host is gone.
+        hosts = set()
+        if matches:
+            matches.stopping = True
+            hosts = {match.host for match in matches.open.values()}
+        for some in (hosts, set(open_sockets) - hosts):
+            if some:
+                await asyncio.wait([asyncio.create_task(ws.close(code=WSCloseCode.GOING_AWAY)) for ws in some],
+                                   timeout=GOODBYE)
+            if matches and matches.closing:
+                await asyncio.wait(list(matches.closing), timeout=GOODBYE)
+        for request in list(open_sockets.values()):
+            if request.transport:
+                request.transport.abort()  # No answer: this one is gone or asleep.
+
+    app.on_response_prepare.append(opened)
+    app.on_shutdown.append(say_goodbye)
 
     async def forget_people(app):
         worker = asyncio.create_task(forget_regularly([table for table in (people, open_servers, matches) if table], counts))

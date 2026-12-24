@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from aiohttp import ClientSession, UnixConnector, WSServerHandshakeError, web
+from aiohttp import ClientSession, UnixConnector, WSMsgType, WSServerHandshakeError, web
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 import game_relay as relay
@@ -60,6 +60,12 @@ def engine_heartbeats():
 
 
 class LoopbackRelay(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        # Test players that are gone need no time to answer.
+        waits = patch.object(relay, 'GOODBYE', .1)
+        waits.start()
+        self.addCleanup(waits.stop)
+
     async def start_relay(self, helper=None):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.bind((LOCAL, 0))
@@ -82,7 +88,8 @@ class LoopbackRelay(unittest.IsolatedAsyncioTestCase):
             ready.set_result(site.name)
 
         with patch.object(site_type, 'start', report):
-            self.task = asyncio.create_task(relay.run(args))
+            self.stopping = asyncio.Event()
+            self.task = asyncio.create_task(relay.run(args, stop=self.stopping))
             self.addAsyncCleanup(self.stop)
             done, _ = await asyncio.wait([ready, self.task], timeout=3,
                                          return_when=asyncio.FIRST_COMPLETED)
@@ -500,6 +507,34 @@ class ProxyRelay(LoopbackRelay):
 
     async def test_browser_players_learn_why_the_match_closed(self):
         await self.why_the_match_closed()
+
+    async def test_a_relay_that_stops_says_so_at_once(self):
+        self.args.server_downloads = True
+        await self.start_matches()
+        async with AsyncExitStack() as stack:
+            host, match = await self.open_match(stack)
+            guest = await self.join_match(stack, host, match)
+            other = await stack.enter_async_context(self.connect('192.0.2.30'))
+
+            async def last(ws):
+                while (await ws.receive()).type in (WSMsgType.BINARY, WSMsgType.TEXT):
+                    pass
+                return ws.close_code
+
+            told = asyncio.gather(*map(last, (host, guest, other)))
+            await asyncio.sleep(.1)
+            self.stopping.set()
+            self.assertEqual(await asyncio.wait_for(told, 3), [1001, 4002, 1001])
+            await asyncio.wait_for(asyncio.shield(self.task), 3)
+            self.assertFalse(self.path.exists())
+
+    async def test_a_player_who_never_answers_does_not_hold_up_the_end(self):
+        await self.start_matches()
+        async with AsyncExitStack() as stack:
+            silent = await stack.enter_async_context(self.connect('192.0.2.30'))
+            silent._response.connection.transport.pause_reading()
+            self.stopping.set()
+            await asyncio.wait_for(asyncio.shield(self.task), 8)
 
     async def test_browser_players_learn_it_from_a_relay_that_passes_on_maps(self):
         # Such a relay stops a request as soon as its connection is gone.
