@@ -265,6 +265,18 @@ test('a start hands over what the server loads, and only that', async () => {
   assert.match(config, /sets sv_allowDownload "1"/);
 });
 
+test('with player downloads off a start sends the files to nobody, as Settings › Privacy says', async () => {
+  for (const downloadAddress of ['', 'https://files.example.net/cod2']) {
+    const {hosting, handed} = await server({allowDownload: false, downloadAddress});
+    await hosting.addFiles(mapSources([named('one.iwd', await mapPack('mp_one'))]), never);
+    hosting.addMap('mp_one');
+    await hosting.start();
+    assert.match(handed[0].config, /sets sv_allowDownload "0"/);
+    assert.match(handed[0].config, /sv_wwwDownload "0"/);
+    assert.doesNotMatch(handed[0].config, /sv_wwwBaseURL/);
+  }
+});
+
 test('the files come back in one .zip, a mod’s own settings only for the host', async () => {
   const {hosting, id, notices} = await server({name: 'LAN night'});
   const pack = await mapPack('mp_one');
