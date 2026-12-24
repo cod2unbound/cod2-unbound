@@ -104,7 +104,7 @@ typedef struct {
     GLuint ibo;
     GLuint vao[3];
     GLuint position_vao[2];
-    GLuint depth_sampler, lookup_sampler;
+    GLuint depth_sampler, lookup_sampler, wave_sampler;
     GLuint material_samplers[64];
     int material_anisotropy[64];
     GLuint bound_material_samplers[3];
@@ -145,6 +145,8 @@ typedef struct {
 } WebGL2CompatState;
 
 static WebGL2CompatState gl2;
+/* Only the water samples these two. A page may use 32 units, 16 of them in one program. */
+enum { WAVES_UNIT = 16, REFLECTION_UNIT = 17 };
 
 void webgl2_set_view_origin(const float origin[3])
 {
@@ -225,6 +227,7 @@ static GLuint bound_vertex, bound_fragment;
 static int fragment_enabled, arb_error = -1;
 typedef struct {
     GLuint name;
+    GLint seconds, spread, tint, factor, water_color, reflects, rough, light, light_color;
     GLint linked, feather, tap_count, taps, glow_params, near_plane, sample_step, debug_weights, probe_colors;
     WebIntUniform receive_shadows, depth_mode, directional, multiply, alpha_source;
     WebIntUniform cached_probe, volume_probe, cube_probe, probe, tangent_frame;
@@ -237,7 +240,9 @@ typedef struct {
 } CompatProgram;
 enum SurfaceProgramKind { PROGRAM_SURFACE, PROGRAM_SKY, PROGRAM_EYE_OFFSET, PROGRAM_GAUSSIAN, PROGRAM_GLOW_SETUP, PROGRAM_GLOW_BLOOM, PROGRAM_GLOW_SKY, PROGRAM_FLOAT_Z, PROGRAM_FEATHER, PROGRAM_DEBUG_NORMALS,
     PROGRAM_CASTER, PROGRAM_RECEIVER, PROGRAM_COOKIE_BLUR, PROGRAM_COOKIE_DISPLAY, PROGRAM_NULL, PROGRAM_POINT, PROGRAM_OPAQUE_WORLD,
-    PROGRAM_FLAG, PROGRAM_SHELL_SHOCK, PROGRAM_COUNT };
+    PROGRAM_FLAG, PROGRAM_SHELL_SHOCK, PROGRAM_POINT_FLAG, PROGRAM_PARTICLE_CLOUD, PROGRAM_OBJECTIVE, PROGRAM_WATER,
+    PROGRAM_WATER_DX7,
+    PROGRAM_COUNT };
 static CompatProgram surface_programs[PROGRAM_COUNT];
 
 static struct {
@@ -268,7 +273,9 @@ static int gaussian_count;
 static enum SurfaceProgramKind pixel_program;
 enum FloatDepthMode { DEPTH_OPAQUE, DEPTH_CLEAR, DEPTH_CUTOUT };
 static enum FloatDepthMode depth_mode;
-static float depth_scroll;
+static float depth_scroll, texture_scroll;
+static int water_program(void) { return pixel_program == PROGRAM_WATER || pixel_program == PROGRAM_WATER_DX7; }
+static float constant_color[4]; /* below zero in the fourth: none */
 
 static GLuint shadow_texture;
 static const float *shadow_matrix;
@@ -332,11 +339,11 @@ static int shader_known(const char *name)
     static const char *const known[] = {
         "null", "sky", "textured_simple", "transform_only", "debug_normals", "vertcol_simple", "vertcol_shaded",
         "vertcol_notexalpha", "vertcol_eyeofs", "lmap", "lprobe", "l_point", "mul", "zfeather", "distortion",
-        "shell_shock", "floatz_build", "floatz_build_atest", "floatz_build_atest_scroll", "floatz_clear",
+        "shell_shock", "objective_base", "particle_cloud", "water_l_sun", "floatz_build", "floatz_build_atest", "floatz_clear",
         "glow_setup", "glow_apply_bloom", "glow_apply_sky_bleed", "shadowcookie_blur", "shadowcookie_caster",
         "shadowcookie_display", "shadowcookie_receiver"};
     static const char *const variants[] = {"a", "s", "sm", "smc", "amb", "dtl", "flag", "blend", "outdoor", "floatz",
-                                           "pfog", "lfog", "efog"};
+                                           "scroll", "pfog", "lfog", "efog"};
     if (!strncmp(name, "filter_symmetric_", 17)) return 1;
     size_t length = strcspn(name, ".");
     for (unsigned i = 0; i < sizeof(known) / sizeof(*known); ++i) {
@@ -392,12 +399,19 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
     plain_vertcol_pass = shader_named(vertex, "vertcol_simple") && shader_named(shader, "vertcol_simple");
     vertex_alpha_pass = shader_named(shader, "vertcol_notexalpha");
     texture_alpha_pass = 0;
-    flag_pass = shader && !strncmp(shader, "lprobe_flag_", 12);
+    flag_pass = vertex && strstr(vertex, "_flag") != NULL;
+    /* The time's fraction of a second: a tread or a belt moves by whole pictures each second. */
+    texture_scroll = constants && vertex && strstr(vertex, "_scroll") ? constants[2][2] : 0.0f;
 #if COD2_NAME_SHADERS
     name_unknown_shader("vertex", vertex);
     name_unknown_shader("pixel", shader);
 #endif
     if (!shader) return;
+    constant_color[3] = -1.0f;
+    if (shader_named(shader, "objective_base") && constants) {
+        pixel_program = PROGRAM_OBJECTIVE;
+        return;
+    }
     if (shader_named(shader, "shell_shock")) {
         pixel_program = PROGRAM_SHELL_SHOCK;
         return;
@@ -442,6 +456,49 @@ void webgl2_set_material_shaders(const char *vertex, const char *shader, const f
     if (len == 5 && !strncmp(name, "setup", len)) pixel_program = PROGRAM_GLOW_SETUP;
     else if (len == 11 && !strncmp(name, "apply_bloom", len)) pixel_program = PROGRAM_GLOW_BLOOM;
     else if (len == 15 && !strncmp(name, "apply_sky_bleed", len)) pixel_program = PROGRAM_GLOW_SKY;
+}
+
+static struct {
+    GLuint outdoor;
+    const float *matrix;
+} particle_cloud;
+
+/* Falling snow: one static cloud of flakes for each effect, drawn with material_constants 48 and 49. */
+void webgl2_set_cloud_pass(unsigned outdoor, const float *matrix)
+{
+    particle_cloud.outdoor = matrix ? outdoor : 0;
+    particle_cloud.matrix = matrix;
+    pixel_program = PROGRAM_PARTICLE_CLOUD;
+}
+
+static struct {
+    GLuint waves, reflection;
+    float color[3];
+} water;
+
+void webgl2_set_water_pass(unsigned waves, unsigned reflection, const float *color)
+{
+    water.waves = waves;
+    water.reflection = reflection;
+    for (int i = 0; i < 3; ++i) water.color[i] = color ? color[i] : 0.0f;
+    pixel_program = PROGRAM_WATER;
+}
+
+/* DX7 draws the sea twice, both times with a cube looked up along the view: the light of the sun on
+ * the waves, then the water's color over it. The second pass has no waves. */
+void webgl2_set_dx7_water_pass(unsigned waves, unsigned around)
+{
+    water.waves = waves;
+    water.reflection = around;
+    pixel_program = PROGRAM_WATER_DX7;
+}
+
+/* A DX7 stage that multiplies the picture by a constant: the glow of an objective. */
+void webgl2_set_constant_color(unsigned argb)
+{
+    for (int i = 0; i < 3; ++i) constant_color[i] = ((argb >> (16 - 8 * i)) & 255) / 255.0f;
+    constant_color[3] = 1.0f;
+    pixel_program = PROGRAM_OBJECTIVE;
 }
 
 /* A DX7 pass whose only alpha stage selects the picture leaves the vertex opacity out. */
@@ -656,7 +713,28 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "out vec4 v_color;\n"
         "out vec2 v_tex0;\n"
         "out vec2 v_tex1;\n"
+        "#ifdef FLAG\n"
+        /* Three waves run along the cloth: length, direction, turns in a second and height. */
+        "uniform highp float u_seconds;\n"
+        "const float TURN = 6.2831853;\n"
+        "const vec4 WAVES[3] = vec4[3](vec4(1.73,0.06981317,0.9,1.5), vec4(0.75,-0.17453293,1.5,0.6),"
+        " vec4(0.31,0.26179939,1.2,0.34));\n"
+        "#endif\n"
         "void main() {\n"
+        "#ifdef FLAG\n"
+        "  float lift = 0.0; vec2 slope = vec2(0.0);\n"
+        "  for (int i = 0; i < 3; ++i) {\n"
+        "    vec2 run = TURN/WAVES[i].x*vec2(cos(WAVES[i].y),sin(WAVES[i].y));\n"
+        "    float phase = dot(run,1.0-a_tex0) + TURN*fract(WAVES[i].z*u_seconds);\n"
+        "    lift += WAVES[i].w*sin(phase); slope += WAVES[i].w*cos(phase)*run;\n"
+        "  }\n"
+        /* The stored opacity says how loose the cloth is. The normal leans with the waves. */
+        "  vec2 lean = a_color.a*atan(slope/TURN);\n"
+        "  vec4 waving = vec4(a_pos.xyz + 5.0*a_color.a*lift*a_normal, a_pos.w);\n"
+        "  vec3 leaning = lean.x*a_tangent + lean.y*a_binormal + sqrt(abs(1.0-dot(lean,lean)))*a_normal;\n"
+        "#define a_pos waving\n"
+        "#define a_normal leaning\n"
+        "#endif\n"
         "  gl_Position = " COMPAT_POSITION ";\n"
         "#ifdef EYE_OFFSET\n"
         "    float w = gl_Position.w;\n"
@@ -678,9 +756,8 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "    v_binormal = mat3(u_probe_matrix)*a_binormal;\n"
         "  }\n"
         "  v_color = a_color;\n"
-        /* The opacity stored in a flag is the distance from its pole, never what is seen. */
         "#ifdef FLAG\n"
-        "  v_color.a = 1.0;\n"
+        "  v_color = vec4(a_color.rbg,1.0);\n"
         "#endif\n"
         "  v_volume_base=u_cached_probe ? vec3(a_tex1*(1.0/32768.0),0.5) : u_volume_base;\n"
         "  v_ambient_sun=clamp(a_color.rgb*u_sun_color.rgb,0.0,1.0);\n"
@@ -850,6 +927,61 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         "precision highp float; in vec4 v_color; in vec2 v_tex0; uniform sampler2D u_tex0; out vec4 fragColor;\n"
         "void main() { vec3 seen = v_color.rgb*texture(u_tex0,v_tex0).rgb;\n"
         "  float gray = dot(seen, vec3(0.299,0.587,0.114)); fragColor = vec4(0.75*seen + 0.25*gray, v_color.a); }\n";
+    static const char *cloud_vs =
+        "layout(location=0) in vec4 a_pos; layout(location=2) in vec2 a_tex0;\n"
+        "uniform mat4 u_mvp, u_outdoor_matrix; uniform vec4 u_spread[2]; out vec2 v_uv; out vec3 v_outdoor;\n"
+        /* The four corners of a flake share one point and spread across the view from it. */
+        "void main() { vec2 corner = a_tex0 - 0.5; v_uv = a_tex0; v_outdoor = (u_outdoor_matrix*a_pos).xyz;\n"
+        "  gl_Position = u_mvp*a_pos + corner.x*u_spread[0] + corner.y*u_spread[1]; }\n";
+    static const char *cloud_fs =
+        "precision highp float; in vec2 v_uv; in vec3 v_outdoor; uniform sampler2D u_tex0, u_outdoor;\n"
+        "uniform vec4 u_tint; uniform vec4 u_feather; out vec4 fragColor;\n"
+        "void main() { fragColor = u_tint*texture(u_tex0,v_uv);\n"
+        /* No snow below the height at which the sky ends: indoors and under roofs. */
+        "  if (u_feather.z != 0.0 && v_outdoor.z < texture(u_outdoor,v_outdoor.xy).r) fragColor.a = 0.0; }\n";
+    static const char *objective_vs =
+        "invariant gl_Position;\n"
+        "layout(location=0) in vec4 a_pos; layout(location=1) in vec4 a_color; layout(location=2) in vec2 a_tex0;\n"
+        "layout(location=4) in vec3 a_normal; uniform mat4 u_mvp, u_view; out vec2 v_uv; out vec3 v_facing; out float v_alpha;\n"
+        "void main() { gl_Position = " COMPAT_POSITION "; v_uv = a_tex0; v_alpha = a_color.a;"
+        " v_facing = mat3(u_view)*a_normal; }\n";
+    /* The planted bomb glows from brown to yellow once a second, and the glow runs over its curves. */
+    static const char *objective_fs =
+        "precision highp float; in vec2 v_uv; in vec3 v_facing; in float v_alpha; uniform sampler2D u_tex0;\n"
+        "uniform vec4 u_factor; uniform highp float u_seconds; out vec4 fragColor;\n"
+        "void main() { vec4 paint = texture(u_tex0,v_uv);\n"
+        "  if (u_factor.a >= 0.0) { fragColor = vec4(paint.rgb*u_factor.rgb, paint.a*v_alpha); return; }\n"
+        "  float facing = v_facing.z*inversesqrt(max(dot(v_facing,v_facing),1e-12));\n"
+        "  float beat = 0.5 - 0.5*sin(6.2831853*(0.5*facing + u_seconds));\n"
+        "  vec3 glow = vec3(0.25 + 0.75*beat, 0.15 + 0.85*beat, 0.5*beat);\n"
+        "  fragColor = vec4(glow*(0.5 + 0.333*(paint.r + paint.g + paint.b)), paint.a); }\n";
+    static const char *water_fs =
+        "precision highp float; in vec4 v_color; in vec2 v_tex0; in vec3 v_world; in float v_visibility;\n"
+        "uniform sampler2D u_waves; uniform samplerCube u_reflection; uniform bool u_reflects;\n"
+        "uniform vec3 u_view_origin, u_water_color, u_light, u_light_color, u_fog_color; out vec4 fragColor;\n"
+        /* The wave picture at three sizes, each 3.7 times finer and 0.6 times as high. */
+        "float height(vec2 at) { return texture(u_waves,at).r + 0.6*texture(u_waves,3.7*at).r"
+        " + 0.36*texture(u_waves,13.69*at).r; }\n"
+        "void main() {\n"
+        "  vec3 ray = normalize(v_world - u_view_origin);\n"
+        /* A crest hides the water behind it: look up the waves a little along the view. */
+        "  vec2 at = v_tex0 + (0.5 - texture(u_waves,0.5*v_tex0).r)*0.0234375*ray.xy;\n"
+        "  float here = height(at);\n"
+        "  vec3 up = normalize(vec3(height(at + vec2(0.00390625,0.0)) - here,"
+        " height(at + vec2(0.0,0.00390625)) - here, 1.0));\n"
+        "  vec3 bounce = reflect(ray,up);\n"
+        "  float glint = pow(max(dot(bounce,u_light),0.0),64.0);\n"
+        /* A flat picture in place of a cube reads as opaque black, as in the original game. */
+        "  vec4 seen = u_reflects ? texture(u_reflection,vec3(bounce.xy,abs(bounce.z))) : vec4(0.0,0.0,0.0,1.0);\n"
+        "  vec3 c = mix(up.z*u_water_color,seen.rgb,seen.a) + glint*u_light_color;\n"
+        "  fragColor = vec4(mix(u_fog_color,c,clamp(v_visibility,0.0,1.0)), v_color.a);\n"
+        "}\n";
+    static const char *dx7_water_fs =
+        "precision highp float; in vec2 v_tex0; in vec3 v_world; in float v_visibility; uniform sampler2D u_waves;\n"
+        "uniform samplerCube u_reflection; uniform bool u_rough; uniform vec3 u_view_origin, u_fog_color; out vec4 fragColor;\n"
+        "void main() { vec4 c = texture(u_reflection,v_world - u_view_origin);\n"
+        "  if (u_rough) c = vec4(clamp(4.0*dot(texture(u_waves,v_tex0).rgb - 0.5, c.rgb - 0.5),0.0,1.0));\n"
+        "  fragColor = vec4(mix(u_fog_color,c.rgb,clamp(v_visibility,0.0,1.0)), c.a); }\n";
     static const char *point_fs =
         "precision highp float; in vec4 v_color; in vec2 v_tex0; in vec3 v_world; in float v_visibility;\n"
         "in vec3 v_probe_normal, v_tangent, v_binormal; uniform bool u_tangent_frame;\n"
@@ -987,7 +1119,17 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
         fragment_source = null_fs;
     } else if (kind == PROGRAM_SHELL_SHOCK) {
         fragment_source = shell_shock_fs;
-    } else if (kind == PROGRAM_POINT) {
+    } else if (kind == PROGRAM_PARTICLE_CLOUD) {
+        vertex_source = cloud_vs;
+        fragment_source = cloud_fs;
+    } else if (kind == PROGRAM_OBJECTIVE) {
+        vertex_source = objective_vs;
+        fragment_source = objective_fs;
+    } else if (kind == PROGRAM_WATER) {
+        fragment_source = water_fs;
+    } else if (kind == PROGRAM_WATER_DX7) {
+        fragment_source = dx7_water_fs;
+    } else if (kind == PROGRAM_POINT || kind == PROGRAM_POINT_FLAG) {
         fragment_source = point_fs;
     } else if (kind == PROGRAM_DEBUG_NORMALS) {
         fragment_source = debug_normals_fs;
@@ -1010,7 +1152,7 @@ static PendingProgram submit_program(enum SurfaceProgramKind kind)
     }
     GLuint vert = compile_shader(GL_VERTEX_SHADER, vertex_source,
                                  kind == PROGRAM_EYE_OFFSET ? "#define EYE_OFFSET\n" :
-                                 kind == PROGRAM_FLAG ? "#define FLAG\n" : "");
+                                 kind == PROGRAM_FLAG || kind == PROGRAM_POINT_FLAG ? "#define FLAG\n" : "");
     GLuint frag = compile_shader(GL_FRAGMENT_SHADER, fragment_source,
                                  kind == PROGRAM_OPAQUE_WORLD ? "#define OPAQUE_WORLD\n" :
                                  kind == PROGRAM_FLAG ? "#define FLAG\n" :
@@ -1029,7 +1171,7 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
     GLint ok = 0;
     glGetProgramiv(program->name, GL_LINK_STATUS, &ok);
     program->linked = ok;
-    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display", "alpha clear", "point light", "opaque lightmap", "flag", "shell shock"][$0], !!$1, $2); }, kind, ok, PROGRAM_COUNT);
+    MAIN_THREAD_EM_ASM({ Module['gpuProgramResult']?.(["surface", "sky", "eye-offset effects", "Gaussian filter", "glow setup", "bloom", "sky bleed", "scene depth", "soft particles", "debug normals", "shadow caster", "shadow receiver", "shadow blur", "shadow display", "alpha clear", "point light", "opaque lightmap", "flag", "shell shock", "point light on a flag", "snow", "objective", "water", "DX7 water"][$0], !!$1, $2); }, kind, ok, PROGRAM_COUNT);
     if (!ok) {
         char log[1024];
         GLsizei len = 0;
@@ -1046,6 +1188,15 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
     program->shadow_fade.location = glGetUniformLocation(program->name, "u_shadow_fade");
     program->receive_shadows.location = glGetUniformLocation(program->name, "u_receive_shadows");
     program->debug_weights = glGetUniformLocation(program->name, "u_debug_weights");
+    program->seconds = glGetUniformLocation(program->name, "u_seconds");
+    program->spread = glGetUniformLocation(program->name, "u_spread[0]");
+    program->tint = glGetUniformLocation(program->name, "u_tint");
+    program->factor = glGetUniformLocation(program->name, "u_factor");
+    program->water_color = glGetUniformLocation(program->name, "u_water_color");
+    program->reflects = glGetUniformLocation(program->name, "u_reflects");
+    program->rough = glGetUniformLocation(program->name, "u_rough");
+    program->light = glGetUniformLocation(program->name, "u_light");
+    program->light_color = glGetUniformLocation(program->name, "u_light_color");
     program->feather = glGetUniformLocation(program->name, "u_feather");
     program->outdoor_matrix.location = glGetUniformLocation(program->name, "u_outdoor_matrix");
     program->depth_mode.location = glGetUniformLocation(program->name, "u_depth_mode");
@@ -1107,6 +1258,11 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
         glBindSampler(14, gl2.lookup_sampler);
         glBindSampler(8, gl2.lookup_sampler);
         glBindSampler(9, gl2.lookup_sampler);
+        /* The wave picture repeats and uses its nearest smaller copy, whatever a stage last set on it. */
+        glGenSamplers(1, &gl2.wave_sampler);
+        glSamplerParameteri(gl2.wave_sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
+        glSamplerParameteri(gl2.wave_sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glBindSampler(WAVES_UNIT, gl2.wave_sampler);
         glGenVertexArrays(3, gl2.vao);
         glGenBuffers(1, &gl2.vbo);
         glGenBuffers(1, &gl2.ibo);
@@ -1146,6 +1302,8 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
     glUniform1i(glGetUniformLocation(program->name, "u_shadow"), 14);
     glUniform1i(glGetUniformLocation(program->name, "u_attenuation"), 14);
     glUniform1i(glGetUniformLocation(program->name, "u_particle_color"), 15);
+    glUniform1i(glGetUniformLocation(program->name, "u_waves"), WAVES_UNIT);
+    glUniform1i(glGetUniformLocation(program->name, "u_reflection"), REFLECTION_UNIT);
     glUniform1i(glGetUniformLocation(program->name, "u_tex0"), 0);
     glUniform1i(glGetUniformLocation(program->name, "u_tex1"), 1);
     glUniform1i(glGetUniformLocation(program->name, "u_normal"), 2);
@@ -1741,8 +1899,9 @@ static int tangent_frame_enabled(void)
     if (!vertex_frame.normals || !vertex_frame.tangents || !vertex_frame.binormals)
         return 0;
     if (pixel_program == PROGRAM_DEBUG_NORMALS || pixel_program == PROGRAM_POINT) return 1;
+    if (water_program()) return 0;
     if (model_probe.active)
-        return world_material.maps[0] != 0;
+        return world_material.maps[0] != 0 || flag_pass;
     /* Only directional lightmaps consume the world vertex frame. */
     const unsigned *maps = world_material.maps;
     return maps[3] && maps[4] && maps[5] && maps[6];
@@ -1758,6 +1917,7 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     if (flag_pass) kind = PROGRAM_FLAG;
     if (gaussian_count) kind = PROGRAM_GAUSSIAN;
     if (pixel_program) kind = pixel_program;
+    if (kind == PROGRAM_POINT && flag_pass) kind = PROGRAM_POINT_FLAG;
     const unsigned *lightmaps = world_material.maps;
     int directional = use_tex1 && lightmaps[3] && lightmaps[4] && lightmaps[5] && lightmaps[6];
     if (kind == PROGRAM_SURFACE && directional && tangent_frame && !model_probe.active && !gl2.alpha_test)
@@ -1771,12 +1931,65 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         transform = mvp;
     }
     glUseProgram(program->name);
-    Web_SetTextureMatrices(&program->texture_matrix, gl2.texture_matrix);
+    if (texture_scroll != 0.0f) {
+        float moved[2][16];
+        memcpy(moved, gl2.texture_matrix, sizeof(moved));
+        moved[0][13] -= texture_scroll;
+        Web_SetTextureMatrices(&program->texture_matrix, moved);
+    } else {
+        Web_SetTextureMatrices(&program->texture_matrix, gl2.texture_matrix);
+    }
     Web_SetMatrix(&program->mvp, transform);
     /* The compatibility shader consumes the sampler stages that the D3D
      * material actually bound. Some model techniques share the same ARB
      * approximation while sourcing their color from different stages. */
     if (pixel_program == PROGRAM_NULL || pixel_program == PROGRAM_SHELL_SHOCK) return;
+    if (flag_pass && program->seconds >= 0)
+        glUniform1f(program->seconds, material_constants ? material_constants[2][3] : 0.0f);
+    if (pixel_program == PROGRAM_PARTICLE_CLOUD) {
+        const float *axes = material_constants[49], *p = gl2.projection;
+        float spread[2][4];
+        for (int i = 0; i < 2; ++i)
+            for (int c = 0; c < 4; ++c) spread[i][c] = axes[2 * i] * p[c] + axes[2 * i + 1] * p[4 + c];
+        glUniform4fv(program->spread, 2, spread[0]);
+        glUniform4fv(program->tint, 1, material_constants[48]);
+        glUniform4f(program->feather, 0, 0, particle_cloud.outdoor != 0, 0);
+        if (particle_cloud.outdoor) {
+            bind_lookup(particle_cloud.outdoor);
+            Web_SetMatrix(&program->outdoor_matrix, particle_cloud.matrix);
+        }
+        return;
+    }
+    if (pixel_program == PROGRAM_OBJECTIVE) {
+        glUniform4fv(program->factor, 1, constant_color);
+        if (constant_color[3] < 0.0f) glUniform1f(program->seconds, material_constants[2][2]);
+        Web_SetMatrix(&program->view, gl2.modelview);
+        return;
+    }
+    if (water_program()) {
+        glActiveTexture(GL_TEXTURE0 + WAVES_UNIT);
+        glBindTexture(GL_TEXTURE_2D, water.waves);
+        if (water.reflection) {
+            glActiveTexture(GL_TEXTURE0 + REFLECTION_UNIT);
+            glBindTexture(GL_TEXTURE_CUBE_MAP, water.reflection);
+        }
+        glActiveTexture(GL_TEXTURE0);
+        if (pixel_program == PROGRAM_WATER) {
+            glUniform1i(program->reflects, water.reflection != 0);
+            glUniform3fv(program->water_color, 1, water.color);
+            glUniform3fv(program->light, 1, material_constants[3]);
+            glUniform3fv(program->light_color, 1, material_constants[5]);
+        } else {
+            glUniform1i(program->rough, water.waves != 0);
+        }
+        Web_SetVec3(&program->view_origin, gl2.view_origin);
+        Web_SetInt(&program->probe, 0);
+        Web_SetInt(&program->tangent_frame, 0);
+        Web_SetMatrix(&program->view, gl2.modelview);
+        Web_SetVec4(&program->fog, world_material.fog);
+        Web_SetVec3(&program->fog_color, world_material.fog_color);
+        return;
+    }
     if (pixel_program == PROGRAM_POINT) {
         const unsigned *maps = world_material.maps;
         bind_lookup(point_attenuation);
@@ -1952,8 +2165,58 @@ static struct {
     WorldLayoutSet sets[WORLD_LAYOUT_SETS];
 } world_buffer;
 
+/* The renderer makes one cloud of 1024 flakes and never changes it. Keep it with the graphics card. */
+static struct {
+    const void *vertices, *indices;
+    int count;
+    GLuint vao, buffers[2];
+} cloud_buffer;
+
+static void forget_cloud(void)
+{
+    if (cloud_buffer.vao) glDeleteVertexArrays(1, &cloud_buffer.vao);
+    if (cloud_buffer.buffers[0]) glDeleteBuffers(2, cloud_buffer.buffers);
+    memset(&cloud_buffer, 0, sizeof(cloud_buffer));
+}
+
+static int draw_cloud(GLenum mode, int count, GLenum type, const void *indices)
+{
+    const WebGL2ClientArray *position = &gl2.vertex_array, *corner = &gl2.texcoord_array[0];
+    if (mode != GL_TRIANGLES || type != GL_UNSIGNED_SHORT || position->type != GL_FLOAT || position->size != 3 ||
+        !corner->enabled || corner->type != GL_FLOAT || corner->stride != position->stride ||
+        corner->pointer != position->pointer + 3 * sizeof(float))
+        return 0;
+    if (cloud_buffer.vertices != position->pointer || cloud_buffer.indices != indices || cloud_buffer.count != count) {
+        const uint16_t *index = indices;
+        unsigned last = 0;
+        for (int i = 0; i < count; ++i)
+            if (index[i] > last) last = index[i];
+        forget_cloud();
+        glGenVertexArrays(1, &cloud_buffer.vao);
+        glGenBuffers(2, cloud_buffer.buffers);
+        glBindVertexArray(cloud_buffer.vao);
+        glBindBuffer(GL_ARRAY_BUFFER, cloud_buffer.buffers[0]);
+        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(last + 1) * position->stride, position->pointer, GL_STATIC_DRAW);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, cloud_buffer.buffers[1]);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, count * sizeof(uint16_t), indices, GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, position->stride, NULL);
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, position->stride, (void *)(3 * sizeof(float)));
+        glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(2);
+        cloud_buffer.vertices = position->pointer;
+        cloud_buffer.indices = indices;
+        cloud_buffer.count = count;
+    }
+    bind_compat_program(1, 0, 0);
+    glBindVertexArray(cloud_buffer.vao);
+    glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, 0);
+    glBindVertexArray(0);
+    return 1;
+}
+
 void Host_ForgetVertexBuffer(const void *data)
 {
+    if (data && data == cloud_buffer.vertices) forget_cloud();
     if (!data || data != world_buffer.data) return;
     for (unsigned i = 0; i < WORLD_LAYOUT_SETS; ++i) {
         for (unsigned j = 0; j < WORLD_LAYOUT_WAYS; ++j) {
@@ -2356,6 +2619,7 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
         return;
     }
 
+    if (pixel_program == PROGRAM_PARTICLE_CLOUD && draw_cloud(mode, count, type, indices)) return;
     use_tex0 = gl2.texture_2d_enabled[0] && gl2.texcoord_array[0].enabled;
     use_tex1 = gl2.texture_2d_enabled[1] && gl2.texcoord_array[1].enabled;
     int tangent_frame = tangent_frame_enabled();

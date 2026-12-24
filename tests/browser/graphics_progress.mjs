@@ -13,20 +13,20 @@ test('loading reports the renderer total, including retries and failures', async
   const scope = {document:{getElementById:id => elements[id]}};
   const notify = runInNewContext(html.slice(start, end+6)+'\ngpuProgramResult', scope);
   const evaluate = expression => runInNewContext(expression, scope);
-  notify('surface', true, 19);
-  notify('surface', true, 19);
-  assert.equal(elements.gpuProgress.max, 19);
+  notify('surface', true, 24);
+  notify('surface', true, 24);
+  assert.equal(elements.gpuProgress.max, 24);
   assert.equal(elements.gpuProgress.value, 1);
-  assert.equal(elements.gpuStatus.textContent, '1/19 linked · surface');
+  assert.equal(elements.gpuStatus.textContent, '1/24 linked · surface');
   for (const name of ['sky', 'eye-offset effects', 'Gaussian filter', 'glow setup', 'bloom',
                       'sky bleed', 'scene depth', 'soft particles', 'debug normals', 'shadow caster',
                       'shadow receiver', 'shadow blur', 'alpha clear', 'point light', 'opaque lightmap',
-                      'flag', 'shell shock']) notify(name, true, 19);
-  notify('shadow display', false, 19);
-  assert.equal(elements.gpuProgress.value, 18);
+                      'flag', 'shell shock', 'point light on a flag', 'snow', 'objective', 'water', 'DX7 water']) notify(name, true, 24);
+  notify('shadow display', false, 24);
+  assert.equal(elements.gpuProgress.value, 23);
   assert.match(elements.gpuStatus.textContent, /shadow display failed/);
   await assert.rejects(checkGraphicsPrograms(evaluate));
-  notify('shadow display', true, 19);
+  notify('shadow display', true, 24);
   await checkGraphicsPrograms(evaluate);
 });
 

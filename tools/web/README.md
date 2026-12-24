@@ -743,9 +743,12 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_model_frame.c src/web/webgl2_comp
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
 ```
 
-Check the programs of rarer game shaders: a flag that is solid near its pole
-and lit from both sides, the opacity of DX7 flags, and the saved screen of a
-concussion. Open the generated page over HTTP; it ends with `PASS`.
+Check the programs of rarer game shaders: a flag that waves, is solid near its
+pole and lit from both sides, the saved screen of a concussion, falling snow
+with and without a roof over it, the glow of a planted bomb, moving treads and
+the sea with its waves, reflection, sun and fog, with the DX7 forms of the
+flag, the bomb and the sea. The page works the expected colors out a second
+time in C and needs no game files. Open it over HTTP; it ends with `PASS`.
 
 ```sh
 mkdir -p build/web/game-programs
