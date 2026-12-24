@@ -529,6 +529,15 @@
     return handle.requestPermission({ mode: 'read' });
   }
 
+  // Whether the folder that the player chose is still there and may be read.
+  async function folderOpens(handle) {
+    try {
+      if (await queryPerm(handle) !== 'granted') return false;
+      await handle.values().next();
+      return true;
+    } catch { return false; }
+  }
+
   async function inspectInstall(handle) {
     var entries = await scanInstall(handle);
     if (!looksLikeInstall(entries)) {
@@ -683,6 +692,7 @@
 
     queryHandlePermission: queryPerm,
     requestHandlePermission: requestPerm,
+    folderOpens: folderOpens,
 
     async pickDirectory() {
       if (!hasFsAccess()) {

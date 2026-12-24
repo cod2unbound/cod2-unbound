@@ -542,8 +542,9 @@
         await bootFromCache(meta);
       } catch (err) {
         setBusy(false);
-        setMsg((err && err.message) ? err.message : String(err), true);
-        globalThis.cod2StartCard?.fail('Your game files could not be read. ' + startupMessage(err));
+        const [message, offerSetup] = await folderMessage(err, handle);
+        setMsg(message, true);
+        globalThis.cod2StartCard?.fail(message, offerSetup);
       }
     }
 
@@ -576,14 +577,26 @@
     }
     // The browser made no file. Its own words say nothing to a player, so find out whether the disk is full.
     async function storageMessage(reason) {
+      keepReason(reason);
+      const left = await Promise.race([Cod2Fs.tryStorage(), new Promise(resolve => setTimeout(resolve, 3000))]).catch(() => null);
+      return left === 'room' ? 'There is no room left on this computer. Free some space, then launch again.' :
+        'This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
+    }
+    // The browser's own words are only for a problem report.
+    function keepReason(reason) {
       const words = reason.name + ': ' + reason.message;
       console.error('[startup]', words);
       Module.gameWrote?.('The game could not start. ' + words);
-      const left = await Promise.race([Cod2Fs.tryStorage(), new Promise(resolve => setTimeout(resolve, 3000))]).catch(() => null);
-      // With files kept as usual, a refusal can only be about the folder that the player chose.
-      if (left === 'fine' && reason.name === 'NotAllowedError') return reason.message;
-      return left === 'room' ? 'There is no room left on this computer. Free some space, then launch again.' :
-        'This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
+    }
+    // Why the folder that the player chose gave no game, and whether choosing it again puts that right.
+    async function folderMessage(reason, handle) {
+      const files = 'Your game files could not be read. ', message = startupMessage(reason);
+      if (!(reason instanceof DOMException) || message !== reason.message) return [files + message, false];
+      const opens = await Cod2Fs.folderOpens(handle);
+      if (opens && Cod2Fs.refusedStorage(reason)) return [await storageMessage(reason), false];
+      keepReason(reason);
+      return [opens ? files + 'Set up again to add them.' :
+        'CoD2 Unbound can’t open your Call of Duty 2 folder any more. Choose it again in Settings › Game Data › Set Up Again, then launch again.', true];
     }
     function startupError(reason, noKey = false) {
       inputEvents.abort();

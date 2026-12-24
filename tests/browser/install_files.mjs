@@ -464,6 +464,15 @@ test('a cancelled copy takes back what it wrote and keeps the install from befor
   assert.deepEqual((await api.getCacheMeta()).files, first.files);
 });
 
+test('a chosen folder opens only while it is there and may be read', async () => {
+  const api = fixture(null, {}), gone = new DOMException('Not there', 'NotFoundError');
+  const folder = (permission, next) => ({queryPermission: async () => permission, values: () => ({next})});
+  assert.equal(await api.folderOpens(folder('granted', async () => ({done: true}))), true);
+  assert.equal(await api.folderOpens(folder('prompt', () => assert.fail('read'))), false);
+  assert.equal(await api.folderOpens(folder('granted', async () => { throw gone; })), false);
+  assert.equal(await api.folderOpens(undefined), false);
+});
+
 test('a refused file is a full disk only when a small file cannot be kept either', async () => {
   const refusal = name => { throw new DOMException('Permission denied', name); };
   // What each step answers, as measured in Firefox on a disk with nothing left, after such a disk, and beside another tab.

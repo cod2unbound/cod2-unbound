@@ -991,8 +991,7 @@ test('a start that can keep no file says whether the disk is full, never the bro
   const other = 'This browser didn\u2019t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
   for (const [name, left, expected] of [['NotAllowedError', 'room', full], ['UnknownError', 'room', full],
       ['UnknownError', 'refused', other], ['NoModificationAllowedError', 'fine', other], ['UnknownError', 'never', other],
-      // Files are kept as usual, so the refusal was about the folder that the player chose.
-      ['NotAllowedError', 'fine', 'Permission denied']]) {
+      ['NotAllowedError', 'fine', other]]) {
     const said = [], cards = [], record = [], retry = {hidden:true};
     let due;
     const reason = new DOMException('Permission denied', name);
@@ -1010,6 +1009,32 @@ test('a start that can keep no file says whether the disk is full, never the bro
     assert.equal(retry.hidden, false);
     assert.deepEqual(record, [`The game could not start. ${name}: Permission denied`]);
   }
+});
+
+test('a chosen folder that is gone says so and where to choose it again, and a full disk is not blamed on it', async () => {
+  const code = shell.slice(shell.indexOf('    // The browser made no file.'), shell.indexOf('    function startupError('));
+  const gone = 'CoD2 Unbound can\u2019t open your Call of Duty 2 folder any more. Choose it again in Settings \u203a Game Data \u203a Set Up Again, then launch again.';
+  const files = 'Your game files could not be read. ';
+  for (const [reason, opens, left, expected, setup] of [
+    [new DOMException('Permission denied', 'NotAllowedError'), false, 'fine', gone, true],
+    [new DOMException('A requested file could not be found', 'NotFoundError'), false, 'fine', gone, true],
+    [new DOMException('Permission denied', 'NotAllowedError'), true, 'room', 'There is no room left on this computer. Free some space, then launch again.', false],
+    [new DOMException('A requested file could not be found', 'NotFoundError'), true, 'fine', files + 'Set up again to add them.', true],
+    [new DOMException('Full', 'QuotaExceededError'), true, 'room', files + 'Browser storage is full. Free some space, then reload. Your profile will be kept.', false],
+    [new Error('That folder does not look like a CoD2 install.'), true, 'fine', files + 'That folder does not look like a CoD2 install.', false],
+  ]) {
+    const record = [];
+    const told = await runInNewContext(startupMessageCode + code + '\nfolderMessage(reason, {})', {
+      reason, DOMException, console:{error() {}}, setTimeout, Module:{gameWrote:line => record.push(line)}, crossOriginIsolated:true,
+      Cod2Fs:{refusedStorage:({name}) => name === 'NotAllowedError', tryStorage:async () => left, folderOpens:async () => opens},
+    });
+    assert.deepEqual([...told], [expected, setup]);
+    assert(record.length === 0 || record[0] === `The game could not start. ${reason.name}: ${reason.message}`);
+    assert.equal(record.length, [gone, files + 'Set up again to add them.'].includes(expected) || left === 'room' && reason.name === 'NotAllowedError' ? 1 : 0);
+  }
+  // The place that the words name.
+  const settings = name => readFileSync(new URL('../../src/web/launcher/src/' + name, import.meta.url), 'utf8');
+  assert(settings('lib/jump.ts').includes('label: "Game Data"') && settings('components/settings-data.tsx').includes('>Set Up Again\u2026</Button>'));
 });
 
 test('a game that stops after it started leaves the flag Home reads, once, and a failed start does not', () => {
