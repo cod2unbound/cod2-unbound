@@ -85,9 +85,10 @@ addToLibrary({
   _wasmfs_opfs_write_access: function(accessID, bufPtr, len, pos) {
     try {
       var written = wasmfsOPFSAccessHandles.get(accessID).write(HEAPU8.subarray(bufPtr, bufPtr + len), {at: pos});
-      // On a full disk a browser may store nothing without raising an error.
-      // The C library repeats such a write forever and the game stands still.
-      return len > 0 && written === 0 ? -{{{ cDefs.EIO }}} : written;
+      // On a full disk a browser may store less than asked without raising an
+      // error. Firefox even counts one byte that it did not store. The C
+      // library asks again for the rest, so it would go on byte by byte.
+      return written < len ? -{{{ cDefs.EIO }}} : written;
     } catch (error) {
       return error.name === 'TypeError' ? -{{{ cDefs.EINVAL }}} : -{{{ cDefs.EIO }}};
     }

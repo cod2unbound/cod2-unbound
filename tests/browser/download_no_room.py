@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as temp:
     with (Path(temp) / 'no_room_source.h').open('w') as stream:
         stream.write(web[web.index('enum { DL_NO_ROOM'):].split('\n', 1)[0] + '\n')
         for signature in (
-                'int DL_CanRetryFromServer(void)', 'int DL_OutOfRoom(void)',
+                'int DL_CanRetryFromServer(void)', 'int DL_CannotStore(void)',
                 'static void Web_DropStage(int keep_partial)', 'static void Web_CannotStore(void)',
                 'EMSCRIPTEN_KEEPALIVE int Web_WriteArchiveChunk(int size)',
                 'EMSCRIPTEN_KEEPALIVE void Web_ReportArchiveProgress(int percent)',
@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as temp:
                 'static int Web_ArchiveHeader(FILE *file)',
                 'EMSCRIPTEN_KEEPALIVE void Web_FinishArchive(int result)'):
             stream.write(function(web, signature))
-        stream.write('static int copy_did_not_fit;\n')
+        stream.write('static int install_error;\n')
         for signature in (
                 'static int Web_InstallFile(const char *source, const char *destination)',
                 'int DL_InstallArchive(const char *source, const char *destination)',

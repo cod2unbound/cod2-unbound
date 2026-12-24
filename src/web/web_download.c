@@ -27,7 +27,7 @@ static char download_path[1024];
 static const char *stage;
 static dlStatus_t download_status = DL_STATUS_IDLE;
 static int archive_error;
-enum { DL_NO_ROOM = -2, DL_NOT_INSTALLED = -3 };
+enum { DL_NO_ROOM = -2, DL_NOT_INSTALLED = -3, DL_CANNOT_STORE = -9 };
 
 int DL_CanRetryFromServer(void)
 {
@@ -41,11 +41,13 @@ int DL_CanRetryFromServer(void)
     }
 }
 
-/* The last download ended because this computer has no room for it. The
- * game server's own transfer would fill what is left, block by block. */
-int DL_OutOfRoom(void)
+/* The last download ended because this browser cannot store it: -2 with no
+ * room left, -9 when it makes no new file. The game server's own transfer
+ * would end the same way, after filling what is left block by block. */
+int DL_CannotStore(void)
 {
-    return download_status == DL_STATUS_FAILED && archive_error == DL_NO_ROOM;
+    return download_status == DL_STATUS_FAILED &&
+           (archive_error == DL_NO_ROOM || archive_error == DL_CANNOT_STORE) ? archive_error : 0;
 }
 
 /* The network connection and loading UI belong to the page. The game
@@ -80,12 +82,13 @@ static void Web_DropStage(int keep_partial)
 }
 
 /* A file of this name is in use when another page holds it (EACCES).
- * Storage that is full reports a plain I/O error. */
+ * Anything else can be a full disk or a browser that stores nothing more
+ * until it is restarted: both report a plain I/O error. */
 static void Web_CannotStore(void)
 {
-    archive_error = errno == EACCES ? DL_NOT_INSTALLED : DL_NO_ROOM;
+    archive_error = errno == EACCES ? DL_NOT_INSTALLED : DL_CANNOT_STORE;
     download_status = DL_STATUS_FAILED;
-    if (archive_error == DL_NO_ROOM) Web_DropStage(0);
+    if (archive_error == DL_CANNOT_STORE) Web_DropStage(0);
     Web_ArchiveProgress(download_path, archive_error);
 }
 
@@ -569,10 +572,10 @@ int DL_DownloadBlock(int wire, int expected)
 
 /* Some OPFS backends cannot move a file. Copy only into a new destination.
  * A completed prior installation may be reused if its bytes match. */
-static int copy_did_not_fit;
+static int install_error;
 static int Web_InstallFile(const char *source, const char *destination)
 {
-    copy_did_not_fit = 0;
+    install_error = DL_NOT_INSTALLED;
     if (access(destination, F_OK) != 0 && errno == ENOENT && rename(source, destination) == 0) return 1;
     FILE *input = fopen(source, "rb");
     if (!input) return 0;
@@ -580,7 +583,7 @@ static int Web_InstallFile(const char *source, const char *destination)
     int created = output != NULL;
     if (!output && errno == EEXIST) output = fopen(destination, "rb");
     int ok = output != NULL;
-    if (!output) copy_did_not_fit = errno == EIO;
+    if (!output && errno == EIO) install_error = DL_CANNOT_STORE;
     unsigned char existing[4096];
     while (ok) {
         size_t count = fread(chunk, 1, sizeof(existing), input);
@@ -589,13 +592,16 @@ static int Web_InstallFile(const char *source, const char *destination)
             if (!created) ok = ok && fgetc(output) == EOF && !ferror(output);
             break;
         }
-        if (created) copy_did_not_fit = !(ok = fwrite(chunk, 1, count, output) == count);
+        if (created) {
+            ok = fwrite(chunk, 1, count, output) == count;
+            if (!ok) install_error = DL_NO_ROOM;
+        }
         else ok = fread(existing, 1, count, output) == count && !memcmp(chunk, existing, count);
     }
     fclose(input);
     if (output && fclose(output) != 0) {
         ok = 0;
-        copy_did_not_fit = created;
+        if (created) install_error = DL_NO_ROOM;
     }
     if (ok) remove(source);
     else if (created) remove(destination);
@@ -631,10 +637,10 @@ int DL_InstallArchive(const char *source, const char *destination)
     if (current) {
         if (!ok) {
             download_status = DL_STATUS_FAILED;
-            archive_error = copy_did_not_fit ? DL_NO_ROOM : DL_NOT_INSTALLED;
+            archive_error = install_error;
             Web_ArchiveProgress(download_path, archive_error);
         }
-        if (ok || copy_did_not_fit) Web_DropStage(0);
+        if (ok || install_error != DL_NOT_INSTALLED) Web_DropStage(0);
     }
 #ifdef WEB_WASMFS
     /* A failed redirect can leave a resumable prefix. Once the game
@@ -696,6 +702,7 @@ int DL_BeginDownload(const char *path, const char *url, int debug)
         tag = part.info.tag;
     }
 #endif
+    errno = 0;
     if (FS_CreatePath(download_path) || !(archive = fopen(stage, saved ? "ab" : "wb"))) {
         Web_CannotStore();
         return 0;
