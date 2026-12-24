@@ -17,11 +17,12 @@ class LauncherServers {
     transport.onPacket = () => {
       while (transport.incoming.length) this.receive(transport.incoming.shift());
     };
-    transport.onDisconnect = () => this.stop('Relay disconnected. Refresh to try again.');
+    transport.onDisconnect = () => this.lose('Relay disconnected. Refresh to try again.');
   }
 
   end() {
     this.run = null;
+    this.linked = false;
     this.finish = null;
     this.unresolved.clear();
     this.preferred = null;
@@ -44,22 +45,68 @@ class LauncherServers {
   stop(message = '', keepRows = false) {
     this.end();
     this.unanswered.clear();
-    if (keepRows) {
-      // Preserve the visible list while resolving the relay. No previous
-      // reply may enable Join or supply a player roster for this refresh.
-      for (const [address, server] of this.servers) {
-        if (!server.pending) this.servers.set(address, {...server, pending:true, roster:null});
-      }
-    } else this.servers.clear();
+    // Preserve the visible list while resolving the relay.
+    if (keepRows) this.age();
+    else this.servers.clear();
     this.changed(message);
   }
 
-  // End a refresh where it is. Servers that answered keep their row and can be
-  // joined; whatever was still waited for is not on the list.
+  // No previous reply may enable Join or supply a player roster. Its row is
+  // `kept`: worth showing until the server answers again.
+  age() {
+    for (const [address, server] of this.servers) {
+      if (!server.pending) this.servers.set(address, {...server, pending:true, kept:true, roster:null});
+    }
+  }
+
+  // End a refresh where it is. Servers that answered can be joined, and a
+  // server that wasn't reached keeps the row it had. One that never answered
+  // is not on the list.
   halt(message) {
     this.end();
-    for (const [address, server] of this.servers) if (server.pending) this.servers.delete(address);
+    this.dropUnanswered();
     this.changed(message);
+  }
+
+  dropUnanswered() {
+    for (const [address, server] of this.servers) if (server.pending && !server.kept) this.servers.delete(address);
+  }
+
+  // The relay is gone. The list stays to look at, unless it was a link's own server.
+  lose(message) {
+    if (this.linked) return this.stop(message);
+    this.end();
+    this.unanswered.clear();
+    this.age();
+    this.dropUnanswered();
+    this.changed(message);
+  }
+
+  // The list as a later visit shows it until the next refresh: each server's
+  // reply in the game's own format, without its players.
+  saved() {
+    return [...this.servers.values()].filter(server => !server.pending).map(server => {
+      const info = Object.entries({
+        protocol:server.protocol, hostname:server.displayName || server.name,
+        mapname:server.map, gametype:server.mode, fs_game:server.mod,
+        shortversion:server.extended === null ? '' : server.extended ? '1.4' : '1.3',
+        clients:server.players ?? '', sv_maxclients:server.capacity ?? '',
+        pswrd:+server.locked, sv_punkbuster:+server.punkbuster,
+      }).filter(([, value]) => value !== '').map(([key, value]) => `\\${key}\\${value}`).join('');
+      return {address:server.address, ping:server.ping, info};
+    });
+  }
+
+  // Show such a list again and ask nobody. It goes through the same checks as
+  // a reply, and like any older row it can't be joined before a fresh one.
+  recall(list) {
+    for (const {address, ping, info} of list) {
+      const [, ip, port] = /^([\d.]{7,15}):(\d{1,5})$/.exec(address) ?? [];
+      const bytes = Uint8Array.of(...(ip ?? '').split('.').map(Number), port >> 8, port & 255);
+      if (!+port || bytes.length !== 6 || this.address(bytes) !== address || !(ping >= 0 && ping <= 32767)) continue;
+      const row = this.row(address, {info:this.fields(info), ping:Math.round(ping)}, true);
+      if (row) this.servers.set(address, {...row, kept:true, checkingEdition:false, claims:undefined});
+    }
   }
 
   prioritize(address) {
@@ -189,6 +236,7 @@ class LauncherServers {
 
   async refresh(endpoint, invite, first = [], saved = []) {
     this.stop('Refreshing…', !invite);
+    this.linked = !!invite;
     this.preferList(first);
     const run = this.run = crypto.randomUUID();
     try {
@@ -293,7 +341,7 @@ class LauncherServers {
       else if (!this.asking) this.changed('No servers are listed.');
       if (this.asking) await this.askSaved(run, unlisted, queue, sendNext, done);
     } catch {
-      if (run === this.run) this.stop('Server list unavailable. Check the relay and refresh.');
+      if (run === this.run) this.lose('Server list unavailable. Check the relay and refresh.');
     }
   }
 
@@ -412,6 +460,8 @@ class LauncherServers {
       previous.editionUntil > now;
     if (lastKnownEdition) extended = previous.extended;
     if (extended && !this.extended) return;
+    // The game's own folder is no mod, whatever a server calls it.
+    const folder = this.clean(value('fs_game') || value('game')).replace(/^main$/i, '');
     const count = (key, fallback = 0) => /^\d{1,3}$/.test(value(key)) ? +value(key) : fallback;
     return {
       address, protocol, extended, pending, ping:query.ping, roster:query.roster ?? null,
@@ -420,7 +470,7 @@ class LauncherServers {
       editionUntil:lastKnownEdition ? previous.editionUntil : !pending && extended !== null ? now + 60000 : 0,
       map:this.clean(value('mapname')),
       mode:this.clean(value('g_gametype') || value('gametype')).toLowerCase(),
-      mod:this.clean(value('fs_game') || value('game')) || (value('mod') === '1' ? 'Modified' : ''),
+      mod:folder || (value('mod') === '1' ? 'Modified' : ''),
       players:count('clients', pending ? null : query.roster?.length),
       capacity:this.hasPrivateSlots(query) && !info?.has('sv_maxclients') ? null : count('sv_maxclients'),
       punkbuster:value('pb') === '1' || value('sv_punkbuster') === '1',
@@ -446,9 +496,10 @@ class LauncherServers {
   // Keep the plain name for search, recent servers and edition matching.
   // Only the visible list, details and roster need the game's colour codes.
   readName(text) {
-    const displayName = text.replace(/[\x00-\x1f\x7f]/g, '').trim();
+    // The limit counts what is seen, so that many colour changes don't cost a name its colours.
+    const [displayName] = /^(?:(?:\^[0-9])*[^]){0,96}/.exec(text.replace(/[\x00-\x1f\x7f]/g, '').trim());
     const name = this.clean(displayName);
-    return name && displayName.length <= 96 && displayName !== name ? {name, displayName} : {name};
+    return name && displayName !== name ? {name, displayName} : {name};
   }
 
   clean(text) {

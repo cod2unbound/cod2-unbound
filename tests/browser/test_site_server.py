@@ -408,6 +408,8 @@ class SiteServer(unittest.TestCase):
         self.assertLessEqual(options, known)
         for option in ('--any-server', '--server-downloads', '--forward-authorization', '--browser-matches', '--busy-at'):
             self.assertIn(option, options)
+        # Servers are asked only when a player refreshes the list.
+        self.assertNotIn('--warm-directory', options)
         self.assertIn('StandardError=null', unit)
         # Only what the relay says itself reaches the journal, and it says nothing but places in its code.
         self.assertIn('StandardOutput=journal', unit)

@@ -5,6 +5,7 @@ import { graphicsName } from "./report.ts"
 import type { PaneName } from "./jump.ts"
 import type { PageName } from "./pages.ts"
 import type { LaunchPreferences } from "./server-state.ts"
+import { listLost } from "./servers.ts"
 import type { LauncherSettings, PageSettings } from "./settings.ts"
 import type { Setup, Step } from "./setup.ts"
 import type { UsageData } from "./usage-data.ts"
@@ -118,7 +119,7 @@ export function watchUsage({ usage, settings, page, setup, servers, hosting }: {
   servers.subscribe(() => {
     const { state } = servers
     if (state.refreshing && !refreshing && state.page !== null && !state.invite) usage.record("server list refreshed", { list: lists[state.page] })
-    if (!state.refreshing && refreshing && /^(?:Relay disconnected|Server list unavailable|No relay)/.test(state.status))
+    if (!state.refreshing && refreshing && listLost(state.status))
       usage.record("error shown", { kind: "the server list could not be refreshed" })
     if (state.linkProblem !== "" && linkProblem === "") usage.record("error shown", { kind: "the server could not be joined" });
     ({ refreshing, linkProblem } = state)

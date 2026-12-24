@@ -78,6 +78,9 @@ ready before a player opens the server list. The gateway sends game info
 requests while it runs, even with no players connected. Leave it off for
 a player's local relay. It uses only the approved directory entries and
 keeps public info fields for 15 seconds. It never requests player rosters.
+The site's own start command leaves it off: the list is usable a second after
+a refresh without it, and other people's servers would be asked day and night
+with nobody there.
 
 The gateway refreshes the master list every 15 seconds independently
 of game info requests. During a lookup it can serve the previous nonempty

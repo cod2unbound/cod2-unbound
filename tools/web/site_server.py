@@ -126,7 +126,7 @@ def relay_command(values, revision):
                '--origin', f'https://{values["host"]}', '--proxy-socket', socket_path(revision)]
     for master in values['masters']:
         command += ['--master', master]
-    command += ['--warm-directory', '--any-server', '--server-downloads', '--forward-authorization',
+    command += ['--any-server', '--server-downloads', '--forward-authorization',
                 '--browser-matches', values['address'], '--match-ports', values['match_ports']]
     for master in values['announce']:
         command += ['--announce', master]

@@ -25,11 +25,12 @@ export function savedServers({ recent, favorites, list, env }: Saved, which: "re
   const info = recentInfo(env)
   return (which === "recent" ? recent : [...favorites]).map(address => {
     const live = list.servers.get(address)
-    const known = live && !live.pending ? live : info[address]
+    // An older list says how full a server was. What was heard from it since then names it better.
+    const known = live && !live.pending ? live : info[address] ?? (live?.kept ? live : undefined)
     const silent = list.unanswered.has(address)
     const describe = (mode: (key: string) => string) => silent ? "Didn’t answer"
       : known ? [mapName(known.map), mode(known.mode), known.extended === null ? "" : editionName(known.extended)].filter(Boolean).join(" · ") || address : "Not checked yet"
-    const seats = live && !live.pending && live.players !== null && live.capacity ? `${live.players} / ${live.capacity}` : ""
+    const seats = live && (!live.pending || live.kept) && live.players !== null && live.capacity ? `${live.players} / ${live.capacity}` : ""
     return {
       address, name: known?.name ?? "", map: known?.map ?? "", silent, favorite: favorites.has(address),
       meta: describe(modeName), brief: describe(shortMode),

@@ -323,6 +323,11 @@ test('Jump back in keeps what a server last said, favorites included', async () 
   assert.deepEqual(savedServers(browser, 'favorites').map(({meta, when}) => [meta, when]), [
     ['Toujane · Team Deathmatch · Original 1.3', '18 / 24'], ['Toujane · Team Deathmatch · CoD2x', ''],
   ]);
+  // The list of the last visit says how full a server was. What was heard since then names it.
+  for (const address of [north, south]) browser.list.servers.set(address, answered(address, {map: 'mp_burgundy', pending: true, kept: true}));
+  assert.deepEqual(savedServers(browser, 'favorites').map(({meta, when}) => [meta, when]), [
+    ['Burgundy · Team Deathmatch · CoD2x', '18 / 24'], ['Toujane · Team Deathmatch · CoD2x', '18 / 24'],
+  ]);
 });
 
 test('files are saved to the computer as one ZIP that others can open', async t => {

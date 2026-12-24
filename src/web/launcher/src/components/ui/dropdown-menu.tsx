@@ -34,7 +34,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "glass z-50 flex bg-glass-solid max-h-(--available-height) min-w-58 origin-(--transform-origin) flex-col overflow-y-auto rounded-banner p-[5px] text-[13px] text-foreground outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2",
+            "glass z-50 flex bg-glass-solid max-h-(--available-height) min-w-58 origin-(--transform-origin) flex-col *:shrink-0 overflow-y-auto rounded-banner p-[5px] text-[13px] text-foreground outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2",
             className
           )}
           {...props}
