@@ -14,6 +14,7 @@ CMakePresets.json
 [exclude]
 # This project's app, packaging and names
 src/web/launcher/
+src/web/RELEASE_VERSION
 tools/web/pair_site.py
 tests/browser/pair_site.py
 tests/browser/core_cases.mjs

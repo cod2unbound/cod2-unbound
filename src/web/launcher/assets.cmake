@@ -8,7 +8,13 @@ set(WEB_STORAGE "cache")
 if(COD2_WEB_WORKERFS)
   set(WEB_STORAGE "direct")
 endif()
-file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../../../RELEASE_VERSION" WEB_VERSION LIMIT_COUNT 1)
+# The browser version has a number of its own. RELEASE_VERSION at the top belongs to the desktop launchers.
+set(WEB_VERSION_FILE "${CMAKE_CURRENT_LIST_DIR}/../RELEASE_VERSION")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${WEB_VERSION_FILE}")
+file(STRINGS "${WEB_VERSION_FILE}" WEB_VERSION LIMIT_COUNT 1)
+if(NOT WEB_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+  message(FATAL_ERROR "src/web/RELEASE_VERSION must be N.N.N")
+endif()
 # Where crash reports and usage data go, from the environment of the build as for the desktop launchers. Without
 # them the page has nowhere to send to, so it asks nothing and sends nothing. The values are never shown.
 set(WEB_CRASH_REPORTS "$ENV{COD2_SENTRY_DSN}")
