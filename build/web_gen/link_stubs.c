@@ -615,7 +615,7 @@ char LSCopyItemInfoForRef[64] __attribute__((aligned(4))) = { 0 };
 char MediaSetSoundBalance[64] __attribute__((aligned(4))) = { 0 };
 
 char MoviesTask[64] __attribute__((aligned(4))) = { 0 };
-char name[64] __attribute__((aligned(4))) = { 0 };
+/* wasm duplicate omitted: name */
 
 char NewControlEditTextValidationUPP[64] __attribute__((aligned(4))) = { 0 };
 char NewControlKeyFilterUPP[64] __attribute__((aligned(4))) = { 0 };
