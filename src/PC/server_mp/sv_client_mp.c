@@ -17,6 +17,9 @@
 #if defined(COD2_X64)
 #include <stdlib.h>
 #endif
+#if COD2_RECONCILED
+#include <stdio.h>
+#endif
 extern const dvar_t *sv_maxclients;
 
 #if defined(COD2_X64) && COD2_IS_PATCH_13
@@ -499,6 +502,49 @@ void SV_AuthorizeRequest(struct netadr_t from, int challenge)
     NET_OutOfBandPrint( (netsrc_t)(1), svs.authorizeAddress, s);
 }
 
+#if COD2_RECONCILED
+extern int fs_loadStack;
+extern const dvar_t *fs_homepath;
+extern char fs_gamedir[256];
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern FILE *FS_FileOpen(const char *path, const char *mode);
+extern int FS_FileClose(FILE *stream);
+extern void *Hunk_AllocateTempMemoryInternal(int size);
+
+/* The ban list, as FS_ReadFile returns it: its length or -1, with a buffer for FS_FreeFile.
+ * On a pure server the game that hosts and plays has the server's archive list too, and
+ * then opens no loose .txt file. The list was written and never found again. So when the
+ * search finds nothing, read it where SV_BanClient writes it. */
+static int SV_ReadBanList(void **buffer)
+{
+    int size = FS_ReadFile("ban.txt", buffer);
+    char path[256];
+    FILE *file;
+
+    if (size >= 0)
+        return size;
+
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, "ban.txt", path);
+    file = FS_FileOpen(path, "rb");
+    if (!file)
+        return -1;
+
+    if (fseek(file, 0, SEEK_END) || (size = (int)ftell(file)) < 0 || fseek(file, 0, SEEK_SET)) {
+        FS_FileClose(file);
+        return -1;
+    }
+
+    ++fs_loadStack;
+    *buffer = Hunk_AllocateTempMemoryInternal(size + 1);
+    size = (int)fread(*buffer, 1, size, file);
+    ((char *)*buffer)[size] = '\0';
+    FS_FileClose(file);
+    return size;
+}
+#else
+#define SV_ReadBanList(buffer) FS_ReadFile("ban.txt", buffer)
+#endif
+
 static qboolean __attribute_regparm__(1) SV_IsBannedGuid(int guid)
 {
     void *file;
@@ -509,7 +555,7 @@ static qboolean __attribute_regparm__(1) SV_IsBannedGuid(int guid)
         return 0;
     }
 
-    if (FS_ReadFile("ban.txt", &file) < 0) {
+    if (SV_ReadBanList(&file) < 0) {
         return 0;
     }
 
@@ -569,7 +615,7 @@ void SV_UnbanClient(const char *name)
     int nameLen;
     int found;
 
-    fileSize = FS_ReadFile("ban.txt", &file);
+    fileSize = SV_ReadBanList(&file);
     if (fileSize < 0) {
         return;
     }
