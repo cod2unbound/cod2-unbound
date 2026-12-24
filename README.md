@@ -309,7 +309,9 @@ all of it before you post.
   Mac. A server can point the game at another address for map and mod
   downloads or, with CoD2x, for an upload of the match recording.
 - **In a browser,** the game's traffic goes through the CoD2 Unbound relay,
-  because a web page can't send it by itself. Your game files are not uploaded.
+  because a web page can't send it by itself. The files of your own Call of
+  Duty 2 are not uploaded. If you host with maps or mods you added, players who
+  join can download those from you.
 - **With CoD2x on,** the game's update check uses HTTPS and can fall back to
   plain UDP. It sends the CoD2x version, a hash of your CD key, CoD2x's
   hardware-derived IDs, the macOS version and build, the country from the

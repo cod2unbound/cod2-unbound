@@ -26,11 +26,12 @@ copied from a game folder and Home said that everything was ready. Firefox kept
 the whole game over a restart. A folder of an older version is refused with the
 reason.
 
-**The files are not uploaded.** In Chrome everything that left the browser was
+**The original game's files are not uploaded.** In Chrome everything that left the browser was
 counted while the whole game was set up: 51 requests, none with a body, about 48
 KB in all. The same counters saw a test upload of 5,000,000 bytes. A match
 hosted afterwards sent about 32 KB of game packets and three questions of 18
-bytes to the relay.
+bytes to the relay. Maps and mods that a host adds are different: players who
+join download them from the host's tab, on purpose.
 
 **You need your CD key to join.** Without one, a join stopped with "No CD key.
 The game needs one to join servers." After the key was typed in, the next join
