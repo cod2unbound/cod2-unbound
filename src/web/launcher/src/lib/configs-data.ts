@@ -25,13 +25,13 @@ async function read<Data>(name: string, env: DataEnvironment): Promise<Data> {
   return data
 }
 
-/** The list describes the desktop game. In a browser the game starts without a cap, because the browser sets the pace. */
+/** The list describes the desktop game. In a browser the game starts without a cap, because the display sets the pace. */
 export function forBrowser(data: ConfigCatalogData): ConfigCatalogData {
   const uncapped = (variant: ConfigSettingVariant | undefined): ConfigSettingVariant | undefined =>
     variant && { ...variant, sites: variant.sites.map(site => ({ ...site, default: { status: "literal", value: 0 } })) }
   const own = (setting: ConfigCatalogSetting): ConfigCatalogSetting => {
     const { stock, cod2x } = setting.variants
-    return { ...setting, summary: `${setting.summary} 0 means no cap.`, variants: { stock: uncapped(stock), cod2x: uncapped(cod2x) } }
+    return { ...setting, summary: `${setting.summary} 0 follows your display.`, variants: { stock: uncapped(stock), cod2x: uncapped(cod2x) } }
   }
   return { ...data, settings: data.settings.map(setting => setting.name === "com_maxfps" ? own(setting) : setting) }
 }

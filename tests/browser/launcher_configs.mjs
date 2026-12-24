@@ -27,6 +27,7 @@ test('the frame rate cap starts as the game in a browser starts it', () => {
   const data = resource('ConfigCatalog');
   assert.deepEqual(cap(forBrowser(data)), [starts, starts]);
   assert.deepEqual(cap(data), ['85', '85'], 'the list itself stays the desktop game’s');
+  assert.match(new ConfigCatalog(forBrowser(data)).setting('com_maxfps').summary, / 0 follows your display\.$/);
 });
 
 test('loadouts live in the folder the game reads', async () => {

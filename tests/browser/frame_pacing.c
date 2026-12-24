@@ -25,7 +25,7 @@ static void check_display_changes(void)
 {
     WebRefreshClock clock = {0};
     double time = 0.0;
-    assert(Web_ExceedsRefresh(&clock, 0));
+    assert(!Web_ExceedsRefresh(&clock, 0));
     assert(!Web_ExceedsRefresh(&clock, 85));
     const double rates[] = {59.94, 144.0, 30.0};
     const int caps[] = {60, 144, 30};
@@ -36,12 +36,14 @@ static void check_display_changes(void)
         }
         assert(!Web_ExceedsRefresh(&clock, caps[i]));
         assert(Web_ExceedsRefresh(&clock, caps[i] + 10));
+        assert(!Web_ExceedsRefresh(&clock, 0));
         time += 1000.0;
         Web_SampleRefresh(&clock, time);
         assert(!Web_ExceedsRefresh(&clock, caps[i]));
     }
     clock.interval = -1.0;
     assert(Web_ExceedsRefresh(&clock, 30));
+    assert(!Web_ExceedsRefresh(&clock, 0));
 }
 
 static void check_rounded_refresh(void)

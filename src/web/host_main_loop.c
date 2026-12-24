@@ -128,9 +128,10 @@ EM_JS(void, Web_DeferFrameTimer, (), {
     MainLoop.scheduler = timer.enqueue;
 });
 
-/* An uncapped worker can submit several frames before the GPU completes
- * the first one. Keep one frame rendering and one queued. Poll only after
- * Com_EventLoop, so a busy GPU cannot prevent input and packet processing. */
+/* A worker drawing above the display's rate can submit several frames before
+ * the GPU completes the first one. Keep one frame rendering and one queued.
+ * Poll only after Com_EventLoop, so a busy GPU cannot prevent input and packet
+ * processing. */
 static bool trackGameFrame;
 
 EM_JS(int, Web_GameFrameReady, (int active), {
@@ -165,8 +166,8 @@ int Sys_WebFrameDue(int frameCap, int rawMsec)
     static WebFrameClock clock;
     extern const dvar_t *r_swapInterval;
     int interval = -1;
-    /* Keep capped frames on the display clock when it can meet the requested
-     * rate. Timers introduce visible jitter at e.g. 30 FPS on a 60 Hz screen. */
+    /* Without a cap the display sets the pace. Keep capped frames on its clock
+     * too when it can meet the requested rate. Timers introduce visible jitter at e.g. 30 FPS on a 60 Hz screen. */
     int timer = Web_ExceedsRefresh(&webRefresh, frameCap) && r_swapInterval &&
                 !r_swapInterval->current.enabled && !Host_PageHidden();
     /* A timer-driven frame can fall between display refreshes. */
