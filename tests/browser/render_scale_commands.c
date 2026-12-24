@@ -10,7 +10,7 @@ DxState dxState;
 DxGlobals dx;
 vidConfig_t vidConfig = {.width = 1920, .height = 1080};
 r_global_permanent_t rgp;
-int alwaysfails;
+int alwaysfails, rb_wholeViewportBatch;
 refimport_t ri;
 void *imp_vidConfig = &vidConfig, *imp_dx = &dx, *imp_rgp = &rgp;
 
@@ -18,7 +18,7 @@ static Material picture;
 static GfxImage target[16];
 static dvar_t renderer, glow, zero;
 dvar_t *r_rendererInUse = &renderer;
-const dvar_t *r_glow = &glow, *r_fullbright = &zero, *r_showFbColorDebug = &zero, *r_blur = &zero,
+const dvar_t *r_glow = &glow, *r_fullbright = &zero, *r_showFbColorDebug = &zero, *r_blur = &zero, *sc_showDebug = &zero,
              *r_glowBloomCutoff = &zero, *r_glowBloomDesaturation = &zero;
 static const dvar_t *two[2] = {&zero, &zero};
 void *imp_r_glowBloomIntensity = two, *imp_r_glowSkyBleedIntensity = two, *imp_r_glowRadius = two;
@@ -141,7 +141,9 @@ static void draw_picture(void)
 
 int main(void)
 {
+    static r_index_t indices[64];
     static void *methods[64];
+    tess.indices = indices;
     static void **device = methods;
     methods[0x88 / 4] = (void *)stretch;
     dx.device = (void *)&device;

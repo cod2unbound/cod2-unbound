@@ -28,9 +28,13 @@ _Alignas(cgs_t) unsigned char cgsArray[sizeof(cgs_t)];
 static clientActive_t *client = clients;
 static clientConnection_t *connection = clientConnections;
 void *imp_cl = &client, *imp_clc = &connection;
+static LegacyHacks legacy;
+static LegacyHacks *legacyPointer = &legacy;
+void *imp_legacyHacks = &legacyPointer;
 static dvar_t nothing_running;
 static const dvar_t *no_server = &nothing_running;
-void *imp_com_sv_running = &no_server;
+void *imp_com_sv_running = &no_server, *imp_sv_disableClientConsole = &no_server,
+     *imp_nextdemo = &no_server;
 const dvar_t *com_sv_running = &nothing_running;
 void *imp_cl_bypassMouseInput = &no_server;
 static qkey_t key_states[256];

@@ -37,10 +37,13 @@ PLAIN, CODX = 'plain', 'cod2x'
 EDITIONS = {PLAIN: [], CODX: ['-DCOD2_CODX=1', '-DCOD2_FEATURE_SCRIPT_NET=1']}
 BOTH = (PLAIN, CODX)
 # A test that includes a whole engine file and answers only the calls it reaches. One it does not
-# answer still ends the program when it is made.
+# answer still ends the program when it is made. A variable it does not have stands at address zero.
 LOOSE = '-fno-lto -Wl,--unresolved-symbols=ignore-all -sERROR_ON_UNDEFINED_SYMBOLS=0 '
 GL = 'src/web/webgl2_compat.c '
 D3D = 'src/PC/gfx_d3d/'
+MATH = 'src/PC/universal/com_math.c '
+UNZIP = ' '.join(f'src/PC/zlib/{name}.c' for name in ('adler32', 'infblock', 'infcodes', 'inffast', 'inflate',
+                 'inftrees', 'infutil', 'zutil', 'unzip')) + ' '
 MAC = 'src/Mac/DirectX_9/'
 
 # How a program runs: in Node, as a WebGL page, through archive_resume.py, or with the game's menu music.
@@ -50,15 +53,15 @@ TABLE = {
     # name: (editions, how it runs, more sources and flags)
     'ammo_hud': (BOTH, NODE, ''),
     'archive_install': ((PLAIN,), NODE,
-                        '-fno-lto -DCOD2_FEATURE_WWW_DOWNLOAD=1 src/web/web_download.c -Wl,--wrap=rename'),
+                        UNZIP + '-fno-lto -DCOD2_FEATURE_WWW_DOWNLOAD=1 src/web/web_download.c -Wl,--wrap=rename'),
     'archive_resume': ((PLAIN,), RESUME,
-                       '-fno-lto -DCOD2_FEATURE_WWW_DOWNLOAD=1 -DWEB_WASMFS src/web/web_download.c '
+                       UNZIP + '-fno-lto -DCOD2_FEATURE_WWW_DOWNLOAD=1 -DWEB_WASMFS src/web/web_download.c '
                        'tools/shadergen/sha256.c src/PC/qcommon/net_hardening.c --js-library src/web/opfs_read.js '
                        '-sEXIT_RUNTIME=0 -sINITIAL_MEMORY=67108864 -sWASMFS -pthread -sPTHREAD_POOL_SIZE=3 '
                        '-sPROXY_TO_PTHREAD=1'),
     'browser_debug_normals': ((PLAIN,), PAGE, GL),
     'browser_draw_states': ((PLAIN,), PAGE, GL),
-    'browser_dx7_normals': (BOTH, NODE, ''),
+    'browser_dx7_normals': (BOTH, NODE, MATH),
     'browser_filter_targets': ((PLAIN,), PAGE, GL),
     'browser_float_depth': ((PLAIN,), PAGE, GL),
     'browser_game_programs': ((PLAIN,), PAGE, GL),
@@ -90,7 +93,7 @@ TABLE = {
     'decal_depth': ((PLAIN,), NODE, ''),
     'display_aspect': ((PLAIN,), NODE, ''),
     'draw_timing': (BOTH, NODE, ''),
-    'flat_to_world': (BOTH, NODE, LOOSE + D3D + 'rb_state.c src/PC/universal/com_math.c ' + MAC + 'MacOpenGLUtils.c'),
+    'flat_to_world': (BOTH, NODE, LOOSE + MATH + D3D + 'rb_state.c ' + MAC + 'MacOpenGLUtils.c'),
     'frame_pacing': ((PLAIN,), NODE, ''),
     'fx_migration': (BOTH, NODE, 'src/PC/EffectsCore/FxChannel.c src/PC/EffectsCore/FxCurve_load_obj.c '
                                  'src/PC/EffectsCore/FxTemplate.c'),
@@ -100,7 +103,7 @@ TABLE = {
     'health_hud': (BOTH, NODE, ''),
     'hosted_server': ((PLAIN,), NODE, '-sNODERAWFS=1'),
     'hunk': (BOTH, NODE, '-pthread -sINITIAL_MEMORY=64MB'),
-    'lighting_cubes': (BOTH, NODE, 'src/PC/universal/com_math.c ' + D3D + 'r_utils.c'),
+    'lighting_cubes': (BOTH, NODE, MATH + D3D + 'r_utils.c'),
     'material_alias': (BOTH, NODE, D3D + 'r_material.c'),
     'mouse_motion': ((PLAIN,), NODE, '-sUSE_SDL=2'),
     'music_stream': ((PLAIN,), MUSIC, '-fno-lto -DWEB_WASMFS -pthread -sUSE_SDL=2 -sNODERAWFS=1 '

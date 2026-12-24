@@ -140,6 +140,15 @@ char *ClientConnect(int client, int id)
     ++joined;
     return NULL;
 }
+/* A player who comes back takes the old place, which is cleared first. */
+Bool SV_Loaded(void) { return 1; }
+void ClientDisconnect(int client) {}
+int Cod2x_CrtRand(void) { return rand() & 0x7fff; }
+void SV_SetUserinfo(int client, const char *text)
+{
+    snprintf(clients[client].userinfo, sizeof(clients[client].userinfo), "%s", text);
+}
+void SV_FreeClientScriptId(client_t *client) {}
 void SV_Heartbeat_f(void) {}
 void ClientUserinfoChanged(int client) {}
 
