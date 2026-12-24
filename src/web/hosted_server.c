@@ -12,6 +12,9 @@ extern FILE *FS_FileOpen(const char *filename, const char *mode);
 extern int FS_filelength(fileHandle_t f);
 extern fileHandle_t FS_HandleForFile(int flags);
 extern int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp);
+extern int FS_iwIwd(char *iwd, char *base);
+extern const char *FS_ReferencedIwdChecksums(void);
+extern const char *FS_ReferencedIwdNames(void);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 
 /* While it runs, the archives the player downloaded elsewhere stay out: they
@@ -44,3 +47,40 @@ int Web_OpenServerDownload(const char *filename, fileHandle_t *fp)
     *fp = handle;
     return FS_filelength(handle);
 }
+
+/* The archives a match needs, as its players are told: one list of names, one
+ * of checksums. The host of a match in a browser plays it too, so nearly all
+ * of the game's own archives are in them, and the original game leaves out a
+ * whole list when its text gets too long. Then nobody can join. Every player
+ * has the game's own archives and passes over them here, so they stay out. The
+ * lists that a player's files are checked against (sv_iwds) keep them. */
+static const char *Web_GuestIwds(int names)
+{
+    static char lists[2][8192];
+    char *list = lists[names];
+    size_t used = 0;
+    const char *sum = FS_ReferencedIwdChecksums(), *name = FS_ReferencedIwdNames();
+    *list = 0;
+    for (;;) {
+        name += strspn(name, " ");
+        sum += strspn(sum, " ");
+        size_t length = strcspn(name, " "), digits = strcspn(sum, " ");
+        if (!length || !digits)
+            return list;
+        char iwd[512];
+        snprintf(iwd, sizeof(iwd), "%.*s", (int)length, name);
+        if (!FS_iwIwd(iwd, "main")) {
+            int written = snprintf(list + used, sizeof(lists[0]) - used, "%s%.*s", used ? " " : "",
+                                   (int)(names ? length : digits), names ? name : sum);
+            if (written < 0 || (size_t)written >= sizeof(lists[0]) - used) {
+                list[used] = 0;
+                return list;
+            }
+            used += (size_t)written;
+        }
+        name += length;
+        sum += digits;
+    }
+}
+const char *Web_GuestIwdChecksums(void) { return Web_GuestIwds(0); }
+const char *Web_GuestIwdNames(void) { return Web_GuestIwds(1); }

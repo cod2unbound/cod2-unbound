@@ -30,6 +30,14 @@ int FS_filelength(fileHandle_t f)
 }
 fileHandle_t FS_HandleForFile(int flags) { (void)flags; return 7; }
 int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp) { (void)filename; ++fallback; *fp = 3; return 33; }
+static const char *names, *sums;
+const char *FS_ReferencedIwdNames(void) { return names; }
+const char *FS_ReferencedIwdChecksums(void) { return sums; }
+int FS_iwIwd(char *iwd, char *folder)
+{
+    assert(!strcmp(folder, "main"));
+    return !strncmp(iwd, "main/iw_", 8) || !strncmp(iwd, "main/localized_", 15);
+}
 void I_strncpyz(char *dest, const char *src, int size) { snprintf(dest, size, "%s", src); }
 
 static int loads(const char *path)
@@ -89,5 +97,17 @@ int main(void)
 
     assert(!unlink("server/main/map.iwd") && !unlink("home/main/map.iwd") && !unlink("home/main/mine.iwd"));
     assert(!rmdir("server/main") && !rmdir("server") && !rmdir("home/main") && !rmdir("home"));
+
+    /* The game's own archives stay out of what players are told, and each name keeps its checksum. */
+    names = "proofmod/proofmod main/map main/iw_15 main/iw_00 main/localized_english_iw10 main/last";
+    sums = "16 -13 18 -14 -58 7 ";
+    assert(!strcmp(Web_GuestIwdNames(), "proofmod/proofmod main/map main/last"));
+    assert(!strcmp(Web_GuestIwdChecksums(), "16 -13 7"));
+    names = "main/iw_15 main/iw_00";
+    sums = "18 -14 ";
+    assert(!*Web_GuestIwdNames() && !*Web_GuestIwdChecksums());
+    names = sums = "";
+    assert(!*Web_GuestIwdNames() && !*Web_GuestIwdChecksums());
+
     puts("PASS a saved server loads and sends its own files only, and the player's come back after it");
 }
