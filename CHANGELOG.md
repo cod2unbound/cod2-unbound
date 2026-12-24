@@ -6,6 +6,13 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+### For players
+
+#### Fixed
+
+- Going to another place in a recording no longer closes the game when a new
+  weapon came into the match in between, as with some mods.
+
 ## [0.5.3] - 2026-12-24
 
 Uninstall with a choice for your files, a Kick that works for every player, and

@@ -3,6 +3,9 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "PC/cgame_mp/cg_demo_bar.h"
+#if defined(COD2_X64)
+#include "PC/client_mp/cl_demo_seek.h"
+#endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_demo.h"
 #endif
@@ -592,6 +595,12 @@ void SCR_UpdateScreen(void)
 #endif
     if (g_cginit_loading || updateScreenCalled)
         return;
+#if defined(COD2_X64)
+    /* A jump in a recording runs the game module outside of this function. A frame drawn from inside it, when a
+     * weapon is loaded, would end by clearing bgs, which the module still needs. */
+    if (cl_demoSeekStepping)
+        return;
+#endif
 
     clientConnection_t *clc_tmp = *(clientConnection_t **)clc_ptr_195ee8c;
     if (clc_tmp->state == 6) {

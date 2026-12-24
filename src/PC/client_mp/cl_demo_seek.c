@@ -568,9 +568,11 @@ static int CL_DemoSeekQuietly(int until)
         cg->time = cg->bgs.time = cl->snap.serverTime;
         cg->demoType = DEMO_TYPE_CLIENT;
         cl->serverTime = cl->oldServerTime = cg->time;
+        cl_demoSeekStepping = 1;
         *(void **)imp_bgs = &cg->bgs;
         CG_ProcessSnapshots();
         *(void **)imp_bgs = 0;
+        cl_demoSeekStepping = 0;
         seek.skipped = 1;
         if (!cl_demoControl.seeking)
             return -1;
