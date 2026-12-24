@@ -33,6 +33,21 @@ static int Host_RetryDetachedDownload(void)
     return 1;
 }
 
+/* With no room left on this computer the game server's transfer would run
+ * into the same end, slowly. Leave the server and say what to do instead. */
+extern int DL_OutOfRoom(void);
+
+void Host_EndDownloadWithoutRoom(void)
+{
+    char file[sizeof(cls.originalDownloadName)];
+
+    if (!DL_OutOfRoom()) return;
+    I_strncpyz(file, cls.originalDownloadName, sizeof(file));
+    cls.downloadList[0] = 0;
+    CL_ClearStaticDownload();
+    Com_Error(1, "\x15" "Not enough room for %s. Free some space on this computer, then join again.", file);
+}
+
 static int Host_ReportRedirectFailure(void)
 {
     if (!redirectRetry.pending) return 0;

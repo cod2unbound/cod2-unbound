@@ -7,10 +7,10 @@ import {runInNewContext} from 'node:vm';
 const source = readFileSync(new URL('../../src/web/web_download.c',import.meta.url),'utf8');
 const body = source.slice(source.indexOf('    const controller ='),source.indexOf('\n});',source.indexOf('EM_JS(void, Web_FetchArchive')));
 
-async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=()=>0, advertised=0, url='https://game.example/map.iwd') {
+async function transfer(responses, quota=100, prefix='', wrote=true, reclaim=()=>0, advertised=0, url='https://game.example/map.iwd') {
   const calls = [], writes = [...Buffer.from(prefix)], progress = [];
   const heap = new Uint8Array(2);
-  let finish, keepPartial, watchdog, now = 0, expectedIwd;
+  let finish, watchdog, now = 0, expectedIwd;
   const done = new Promise(resolve => {finish=resolve;});
   runInNewContext(body,{
     advertised, saved:prefix.length, expected:prefix ? 4 : 0, etag:prefix ? '"one"' : '', stringToUTF8() {},
@@ -41,11 +41,11 @@ async function transfer(responses, quota=100, prefix='', writeOK=true, reclaim=(
     _Web_CompleteIwd() { return expectedIwd === String.fromCharCode(...writes); },
     _Web_ReclaimDownloadSpace:reclaim,
     _Web_ResetArchive() { writes.length=0; return 1; },
-    _Web_WriteArchiveChunk(n) { if (!writeOK) return 0; writes.push(...heap.slice(0,n)); return 1; },
+    _Web_WriteArchiveChunk(n) { if (wrote <= 0) return wrote; writes.push(...heap.slice(0,n)); return 1; },
     _Web_ReportArchiveProgress(n) { progress.push(n); },
-    _Web_FinishArchive(result, keep) { keepPartial = keep; finish(result); },
+    _Web_FinishArchive(result) { finish(result); },
   });
-  return {result:await done, keepPartial, calls, bytes:String.fromCharCode(...writes), progress};
+  return {result:await done, calls, bytes:String.fromCharCode(...writes), progress};
 }
 
 test('a compressed IWD is written in decoded bytes, never resumed at an encoded offset', async () => {
@@ -158,7 +158,6 @@ test('two incomplete bodies leave the validated prefix for game server recovery'
     const short = await transfer([{data:'PK'}, {...part,data}]);
     assert.deepEqual(short.calls,[{}, {Range:'bytes=2-', 'If-Range':'"one"'}]);
     assert.equal(short.bytes,typeof data === 'string' ? 'PKa' : 'PK');
-    assert.equal(short.keepPartial,1);
     assert.equal(short.result,-7);
   }
   const recovered = await transfer([{data:'PK'},{...part,data:'ab'}]);
@@ -184,7 +183,6 @@ test('a cross-origin host can allow full downloads but reject If-Range', async (
   const failure = await direct(['offline','offline']);
   assert.deepEqual(failure.calls,[request,{}]);
   assert.equal(failure.result,-4);
-  assert.equal(failure.keepPartial,1);
   assert.equal(failure.bytes,'PK');
   const unsolicited = await direct(['offline',{status:206, data:'ab', length:2, range:'bytes 2-3/4'}]);
   assert.notEqual(unsolicited.result,1);
@@ -267,7 +265,6 @@ test('a failed error body does not cancel the one retry for a map or a saved pre
   assert.deepEqual(failed.calls,[request,request]);
   assert.equal(failed.result,-503);
   assert.equal(failed.bytes,'PK');
-  assert.equal(failed.keepPartial,1);
 });
 
 test('one retry for a temporary outage, no retry for a missing file or full storage', async () => {
@@ -327,15 +324,16 @@ test('a resumed map can reclaim just its missing space from other partials', asy
   assert.deepEqual(calls,[2]);
 });
 
-test('low space before a resumed transfer preserves the prefix, a failed write discards it', async () => {
+test('low space ends a resumed transfer before it writes, a full disk while it writes', async () => {
   const part = {status:206, data:'ab', length:2, range:'bytes 2-3/4'};
   const refused = await transfer([part],1,'PK');
   assert.equal(refused.result,-2);
   assert.equal(refused.bytes,'PK');
-  assert.equal(refused.keepPartial,1);
-  const failed = await transfer([part],2,'PK',false);
+  const failed = await transfer([part],2,'PK',0);
   assert.equal(failed.result,-2);
-  assert.equal(failed.keepPartial,0);
+  // Older partial files that could not be tidied are no sign of a full computer.
+  const untidy = await transfer([part],2,'PK',-1);
+  assert.equal(untidy.result,-1);
   const resumed = await transfer([part],2,refused.bytes);
   assert.deepEqual(resumed.calls,[{Range:'bytes=2-', 'If-Range':'"one"'}]);
   assert.equal(resumed.bytes,'PKab');
@@ -345,7 +343,6 @@ test('a host ignoring Range cannot erase a matching partial map or charge for it
   const full = {data:'PKab'};
   const refused = await transfer([full], 1, 'PK');
   assert.equal(refused.result, -2);
-  assert.equal(refused.keepPartial, 1);
   assert.equal(refused.bytes, 'PK');
 
   const request = {Range:'bytes=2-', 'If-Range':'"one"'};
@@ -500,14 +497,12 @@ test('download failures remain visible after joining from inside the game', asyn
   const unavailable = await transfer(['offline','offline'],2,'PK');
   assert.deepEqual(unavailable.calls,[request,request]);
   assert.equal(unavailable.bytes,'PK');
-  assert.equal(unavailable.keepPartial,1);
   report(unavailable.result);
   elapse(1000);
   assert.match(notice.textContent,/map-test[.]iwd.*reach the file host/);
   const stalled = await transfer(['stalled'],2,'PK');
   assert.deepEqual(stalled.calls,[request]);
   assert.equal(stalled.bytes,'PK');
-  assert.equal(stalled.keepPartial,1);
   report(stalled.result);
   elapse(1000);
   assert.match(notice.textContent,/map-test[.]iwd.*30 seconds/);
@@ -535,10 +530,11 @@ test('download failures remain visible after joining from inside the game', asyn
   assert.equal(notice.hidden,false);
   report(0);
   assert.equal(notice.hidden,true);
+  // With no room the game's own message box says so. The page keeps the words for its log.
   report(-2);
-  assert.match(notice.textContent,/storage/);
-  Module.clientState(8);
   assert.equal(notice.hidden,true);
+  assert.equal(timers.size,0);
+  assert.equal(messages.at(-1),'Not enough room for map-test.iwd. Free some space on this computer, then join again.');
   report(-3);
   assert.match(notice.textContent,/install/);
   Module.clientState(3);

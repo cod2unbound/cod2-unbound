@@ -974,6 +974,16 @@ that one takes.
 python3 tests/browser/archive_check.py
 ```
 
+When a server's file does not fit, the join ends with a message box, nothing of
+the file stays, and the server is not asked to send it over the game connection.
+`tests/browser/download_no_room.py` runs the production code of both editions on
+this computer with a limit on the size of a file, so that a real write falls
+short. It then joins again and expects the download to work.
+
+```sh
+python3 tests/browser/download_no_room.py
+```
+
 The browser fixture interrupts a transfer, installs another server’s
 same-named file, then reloads and resumes the first transfer with a
 checksum-suffixed destination. It checks the first progress percentage

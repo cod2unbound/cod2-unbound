@@ -382,7 +382,8 @@ static void check_mirror_response(void)
 {
     download_status = DL_STATUS_FAILED;
     archive_error = Web_ArchiveHeader(NULL);
-    assert(archive_error == -2 && !DL_CanRetryFromServer());
+    /* What cannot be read back is not kept, and is no sign of a full computer. */
+    assert(archive_error == -3 && !DL_CanRetryFromServer() && !DL_OutOfRoom());
     const char *bodies[] = {"", "P", "<html>Map moved</html>", "PK"};
     for (int i = 0; i < 4; ++i) {
         FILE *file = tmpfile();
