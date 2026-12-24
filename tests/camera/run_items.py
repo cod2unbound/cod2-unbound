@@ -39,8 +39,7 @@ end = source.index('\nvoid CG_Missile(', start)
 (output / 'item_source.h').write_text(source[start:end])
 # Select the actual architecture's generated definitions, preserving the named
 # import target. Other unrelated blob objects need not be linked into this test.
-scalar = output / 'item_data.c'
-definition = []
+native = []
 for filename, symbol in [('literals_native.c', 'bg_numItems'),
                          ('import_pointers_native.c', 'imp_bg_numItems')]:
     text = subprocess.check_output([flags[0], '-E', '-P',
@@ -50,14 +49,24 @@ for filename, symbol in [('literals_native.c', 'bg_numItems'),
                and '"' + symbol + '"' in line]
     if len(matches) != 1:
         raise ValueError(f'{symbol}: expected exactly one generated definition')
-    definition.append(matches[0])
-scalar.write_text('#include "typed_types.h"\n' + '\n'.join(definition) + '\n')
+    native.append(matches[0])
+# The browser build has files of its own. The bound is no less there: with an
+# empty one the first dropped weapon ends the game.
+browser = re.findall(r'^(?:int bg_numItems\b|void \* const imp_bg_numItems\b).*$',
+                     (ROOT / 'build/web_gen/import_pointers.c').read_text(), re.M)
+if len(browser) != 2:
+    raise ValueError('browser: expected one count and one pointer to it')
 sanitize = ['-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
             '-fno-omit-frame-pointer']
-subprocess.run([*flags, '-I' + str(ROOT / 'build/lp64_gen'), *sanitize,
-                '-c', str(scalar), '-o', str(output / 'item_data.o')], check=True)
-subprocess.run([*flags, *sanitize, '-I' + str(output),
-                str(ROOT / 'tests/camera/items.c'), str(output / 'item_data.o'),
-                '-o', str(output / 'items')], cwd=ROOT, check=True)
 os.environ.setdefault('UBSAN_OPTIONS', 'halt_on_error=1')
-subprocess.run([str(output / 'items')], cwd=output, check=True)
+for name, header, definition in [('native', 'typed_types.h', native), ('browser', 'stdint.h', browser)]:
+    scalar = output / f'item_data_{name}.c'
+    scalar.write_text(f'#include "{header}"\n' + '\n'.join(definition) + '\n')
+    data = scalar.with_suffix('.o')
+    subprocess.run([*flags, '-I' + str(ROOT / 'build/lp64_gen'), *sanitize,
+                    '-c', str(scalar), '-o', str(data)], check=True)
+    subprocess.run([*flags, *sanitize, '-I' + str(output),
+                    str(ROOT / 'tests/camera/items.c'), str(data),
+                    '-o', str(output / f'items_{name}')], cwd=ROOT, check=True)
+    print(name, end=': ', flush=True)
+    subprocess.run([str(output / f'items_{name}')], cwd=output, check=True)

@@ -293,7 +293,7 @@ extern unsigned char bg_foliagesnd_slowinterval[];
 extern unsigned char bg_iNumWeapons[];
 extern unsigned char bg_itemlist[];
 extern unsigned char bg_ladder_yawcap[];
-int bg_numItems;
+int bg_numItems = 131; /* The original's fixed number of items, as in build/lp64_gen. tests/camera/run_items.py runs with both. */
 extern unsigned char bg_prone_yawcap[];
 extern unsigned char bg_swingSpeed[];
 extern unsigned char bgs[];
