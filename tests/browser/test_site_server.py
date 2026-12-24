@@ -332,6 +332,44 @@ class SiteServer(unittest.TestCase):
             self.do('check', first)
         self.assertNotIn('192.0.2.77', str(found.exception))
 
+    def test_only_a_question_for_this_site_names_its_visitor(self):
+        def request(host, logger='http.log.access.log0', **more):
+            return {'level': 'info', 'logger': logger, 'msg': 'handled request', 'request': {
+                'remote_ip': '192.0.2.77', 'remote_port': '50000', 'client_ip': '192.0.2.77', 'proto': 'HTTP/1.1', 'method': 'GET',
+                'host': host, 'uri': '/', 'headers': {}, 'tls': {'resumed': False, 'version': 772, 'server_name': HOST}} | more,
+                'bytes_read': 0, 'status': 200}
+
+        def without(message, *keys):
+            return {**message, 'request': {key: value for key, value in message['request'].items() if key not in keys}}
+
+        def other(message, **more):
+            return {'level': 'info', 'logger': 'tls', 'msg': message, **more}
+
+        remote = {'remote': '192.0.2.77:50000'}
+        for line, names in (
+                (request('other.example.org'), False), (request(HOST), True), (request(HOST + ':443'), True),
+                (request(HOST.upper() + '.'), True), (request('x' + HOST), False), (request(HOST + '.example.org'), False),
+                (request('other.example.org', 'http.log.error.cod2_web'), True), (request('192.0.2.10'), False),
+                (without(request(HOST), 'remote_ip'), True), (without(request(HOST), 'client_ip'), True),
+                (without(request(HOST), 'remote_ip', 'client_ip'), False),
+                (other('served key authentication certificate', server_name=HOST, challenge='tls-alpn-01', **remote), False),
+                (other('served key authentication', identifier=HOST, challenge='http-01', **remote), False),
+                (other('something else', server_name=HOST, **remote), True),
+                (other('something else', server_name='other.example.org', **remote), False),
+                (other('certificate obtained successfully', identifier=HOST), False),
+                (f'text {HOST} "remote_ip" 192.0.2.77', True), (f'text {HOST}', False), ('[1]', False), ('', False)):
+            with self.subTest(line=line):
+                self.assertEqual(site.names_visitor(line if isinstance(line, str) else json.dumps(line), HOST), names)
+        # All of it as check reads it, after its own question.
+        first = self.prepare(FIRST)
+        self.do('install', first)
+        self.world['journal'] = json.dumps(request('other.example.org')) + '\n'
+        self.assertIn('ok     the web server\'s messages of the last day name no visitor', self.do('check', first))
+        self.do('install', self.prepare(SECOND))
+        self.world['journal'] += json.dumps(request(HOST)) + '\n'
+        with self.assertRaisesRegex(site.Stop, 'wrong'):
+            self.do('check', first)
+
     def test_the_owner_may_leave_the_main_settings_alone(self):
         first = self.prepare(FIRST, quiet_proxy_errors=False)
         main = self.root / 'etc/caddy/Caddyfile'

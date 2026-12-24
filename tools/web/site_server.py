@@ -1031,8 +1031,33 @@ def findings(server):
     written = server.run('journalctl', '-u', values['caddy_service'], '--since', '-1day', '-o', 'cat', '--no-pager', check=False)
     # Counted here and never shown.
     yield 'the web server\'s messages of the last day name no visitor of this site', not any(
-        values['host'] in line and ('"remote_ip"' in line or '"client_ip"' in line) for line in written.split('\n'))
+        names_visitor(line, values['host']) for line in written.split('\n'))
     yield from outside(server, revision)
+
+
+# Caddy writes these while a certificate is made. Whoever asks is the certificate office or somebody who plays one: no page
+# of the site leads there, so no player does.
+CERTIFICATE = ('served key authentication', 'served key authentication certificate', 'looking up info for HTTP challenge')
+
+
+def names_visitor(line, host):
+    """Whether a message of the web server holds the address of somebody who asked for this site."""
+    try:
+        said = json.loads(line)
+    except ValueError:
+        said = None
+    if not isinstance(said, dict):
+        return host in line and ('"remote_ip"' in line or '"client_ip"' in line)
+    request = said.get('request')
+    if isinstance(request, dict):
+        # What was asked for counts. A question for another site inside this one's connection has this name in it as well, and
+        # "check" itself asks that way.
+        asked = str(request.get('host') or '').lower()
+        ours = re.sub(r'\.?(:[0-9]*)?$', '', asked) == host or str(said.get('logger') or '').endswith(f'.{LOG}')
+        return ours and any(each.get(key) for each in (request, said) for key in ('remote_ip', 'client_ip'))
+    # Without a request the name can stand anywhere, and the address has more names.
+    return host in line.lower() and said.get('msg') not in CERTIFICATE and \
+        any(said.get(key) for key in ('remote_ip', 'client_ip', 'remote', 'remote_addr'))
 
 
 def outside(server, revision):
