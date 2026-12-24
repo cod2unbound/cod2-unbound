@@ -369,15 +369,21 @@ struct Uninstaller: Sendable {
 enum UninstallCleanup {
     /// Arguments: the process, the `defaults` and `trash` tools, how many identifiers and those, then pairs of
     /// a path and the inode it had. A path that has its old inode was put back by the player and stays.
+    /// macOS ends what an app leaves running about a second after it: clear at once, then once more for what macOS writes late.
     static let script = """
-    pid=$1; defaults=$2; trash=$3; count=$4; shift 4
-    while /bin/kill -0 "$pid" 2>/dev/null; do /bin/sleep 0.2; done
+    pid=$1; defaults=$2; trash=$3; shift 3
+    clear() {
+        count=$1; shift
+        while [ "$count" -gt 0 ]; do "$defaults" delete "$1" >/dev/null 2>&1; shift; count=$((count - 1)); done
+        while [ "$#" -ge 2 ]; do
+            if [ -e "$1" ] && [ ! -L "$1" ] && [ "$(/usr/bin/stat -f %i "$1")" != "$2" ]; then "$trash" "$1" >/dev/null 2>&1; fi
+            shift 2
+        done
+    }
+    while /bin/kill -0 "$pid" 2>/dev/null; do /bin/sleep 0.05; done
+    clear "$@"
     /bin/sleep 1
-    while [ "$count" -gt 0 ]; do "$defaults" delete "$1" >/dev/null 2>&1; shift; count=$((count - 1)); done
-    while [ "$#" -ge 2 ]; do
-        if [ -e "$1" ] && [ ! -L "$1" ] && [ "$(/usr/bin/stat -f %i "$1")" != "$2" ]; then "$trash" "$1" >/dev/null 2>&1; fi
-        shift 2
-    done
+    clear "$@"
     """
     /// Taken before anything moves: the places that can come back, and which folder each one was.
     static func watched(_ places: UninstallPlaces, choice: UninstallChoice) -> [String] {
