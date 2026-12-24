@@ -914,7 +914,7 @@ Scr_CalcLocalVarsMergeBranchChildBlocks(scr_block_t *block, scr_block_t **childB
         }
 
         if (child == childCount) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (block->localVarsCount > 63) {
                 Com_Error(1, "LOCAL_VAR_STACK_SIZE exceeded");
             }
