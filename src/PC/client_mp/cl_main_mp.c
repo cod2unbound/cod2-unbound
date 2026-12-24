@@ -3332,7 +3332,7 @@ void CL_Disconnect(void)
         }
     }
 #if COD2_HOSTED
-    Web_ForgetGoodbye();
+#include "cl_main_mp/04.inc"
 #endif
 
     oldState = conn->state;
