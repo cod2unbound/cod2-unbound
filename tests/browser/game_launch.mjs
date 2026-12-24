@@ -237,6 +237,31 @@ test('a server that goes on asking for the CD key leads to another key after 20 
   }
 });
 
+test('a key pressed in the game page reaches the starting card, and the game only gets what the card leaves', () => {
+  const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
+  const card = runInNewContext(source + '\nstartCard', {setTimeout, clearTimeout, console,
+    document:{documentElement:{classList:{remove() {}}}}});
+  assert.match(shell, /window\.addEventListener\('keydown', event => startCard\.press\(event\), \{capture:true/);
+  const press = key => {
+    const done = [];
+    card.press({key, preventDefault() { done.push('prevented'); }, stopImmediatePropagation() { done.push('stopped'); }});
+    return done;
+  };
+  const heard = [];
+  assert.deepEqual(press('Escape'), [], 'no card yet');
+  Object.assign(card, {frame:{remove() {}}, target:{update() {}, press({key}) { heard.push(key); return key === 'Escape'; }}});
+  assert.deepEqual(press('w'), []);
+  assert.deepEqual(press('Escape'), ['prevented', 'stopped']);
+  assert.deepEqual(heard, ['w', 'Escape']);
+  card.target.press = () => { throw Error('the frame is gone'); };
+  assert.deepEqual(press('Escape'), []);
+  // The game draws: from here on Escape is the game's own.
+  card.target.press = ({key}) => { heard.push(key); return true; };
+  card.close();
+  assert.deepEqual(press('Escape'), []);
+  assert.deepEqual(heard, ['w', 'Escape']);
+});
+
 test('only active matches contribute to a bounded, per-edition recent list', () => {
   const {page} = tab();
   const GameLaunch = page();

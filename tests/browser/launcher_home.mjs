@@ -202,6 +202,18 @@ test('on the starting card the gold button leads to what helps, and home only wh
   ]) assert.deepEqual(card(state), buttons);
 });
 
+test('Escape cancels a start, and a start that failed keeps its card', async () => {
+  const {escapeCancels} = await lib('start-card');
+  const cancels = (event = {}, state = {}) => escapeCancels({progress: 0.5, ...state}, {key: 'Escape', ...event});
+  assert.equal(cancels(), true);
+  assert.equal(cancels({}, {offerSetup: 'key'}), true);
+  for (const event of [{key: 'Enter'}, {key: ' '}, {repeat: true}, {isComposing: true}, {defaultPrevented: true},
+    {altKey: true}, {ctrlKey: true}, {metaKey: true}, {shiftKey: true}])
+    assert.equal(cancels(event), false, JSON.stringify(event));
+  for (const offerSetup of [false, true, 'key'])
+    assert.equal(cancels({}, {failed: 'Why it failed.', offerSetup}), false);
+});
+
 test('every row Jump to knows is in the pane it names', () => {
   const screens = ['settings', 'settings-data', 'settings-privacy', 'settings-advanced', 'settings-cod2x', 'name-field']
     .map(name => readFileSync(new URL(`launcher/src/components/${name}.tsx`, root), 'utf8')).join('\n');

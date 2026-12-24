@@ -246,6 +246,15 @@
         console.error('[startup]', message);
         this.send({failed: String(message), offerSetup});
       },
+      // The card is a frame of its own and hears only the keys pressed in it. With the focus on this page Escape
+      // has to reach it too, and must not reach the game that is starting behind it.
+      press(event) {
+        let taken = false;
+        try { taken = !!this.target?.press(event); } catch { /* The card is gone. */ }
+        if (!taken) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
       close() {
         if (!this.frame) return;
         clearTimeout(this.keyTimer);
@@ -1403,6 +1412,8 @@
       if (usedPointerLock && gameWantsMouse && event.target === canvas && document.pointerLockElement !== canvas)
         event.stopPropagation();
     }, {capture:true, passive:true, signal:inputEvents.signal});
+
+    window.addEventListener('keydown', event => startCard.press(event), {capture:true, signal:inputEvents.signal});
 
     let hadPointerLock = false;
     let escapePressed = false;
