@@ -75,6 +75,7 @@ tools/release-content.py
 tools/release-content-rules.json
 tools/release_components.py
 tools/build-version.py
+tools/tests/test_32bit_compile.py
 tools/tests/test_bench_state.py
 tools/tests/test_browser_source_review.py
 tools/tests/test_config_directory_sign.py

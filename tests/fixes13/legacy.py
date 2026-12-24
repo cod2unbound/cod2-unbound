@@ -77,7 +77,11 @@ def browser_parts(ref, path):
 
 
 def changed_parts(ref, path):
-    return [part for part in browser_parts(ref, path) if not matches_review(ref, part)]
+    """What the review of path at ref did not see: its browser files that differ now, and new ones."""
+    parts = set(browser_parts(ref, path))
+    if (ROOT / path).is_file():
+        parts.update(browser_parts(None, path))
+    return sorted(part for part in parts if part not in source_files(ref) or not matches_review(ref, part))
 
 
 def matches_review(ref, path, *, base=None):
@@ -123,7 +127,8 @@ def projections(sources, preserve_literals, configurations, wasm_sources=None):
             target = wasm_sources
         for patch in (0, 1):
             definitions = defines + [f'COD2_IS_PATCH_13={patch}', 'COD2_PORT_DEBUG=1',
-                'COD2_DEBUG_ENV(name)=getenv(name)', 'COD2_DEBUG_ONLY(...)=__VA_ARGS__']
+                'COD2_DEBUG_ENV(name)=getenv(name)', 'COD2_DEBUG_ONLY(...)=__VA_ARGS__',
+                'COD2_NATIVE_TRACE_ENABLED()=1', 'COD2_NATIVE_TRACE_ONLY(...)=__VA_ARGS__']
             bodies = {source: guards.body(source, definitions, preserve_literals=preserve_literals)
                       for source in dict.fromkeys(target) if source is not None}
             yield name, patch, [bodies.get(source) for source in target]
