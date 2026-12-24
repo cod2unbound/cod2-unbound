@@ -792,6 +792,16 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_filter_targets.c src/web/webgl2_c
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/filter-check/filter.html
 ```
 
+Check the edges of alpha-tested pictures with anti-aliasing (`r_aaAlpha`) and
+the blend operations a material can ask for. Open the generated page over HTTP;
+it prints the measured colors and ends with `PASS`.
+
+```sh
+mkdir -p build/web/draw-states-check
+emcc -O2 -flto -Isrc/web tests/browser/browser_draw_states.c src/web/webgl2_compat.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/draw-states-check/states.html
+```
+
 Check the render scale: a 3D scene smaller than the canvas, how it is stretched,
 that what follows keeps the canvas's own pixels, the copies glow and the saved
 screen take, and CoD2x's film pass. Open the generated page over HTTP; it draws

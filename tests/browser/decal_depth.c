@@ -1,15 +1,16 @@
-/* Check browser capabilities used by decals and cubemap uploads. */
+/* Check browser capabilities used by decals, cubemap uploads, blending and smooth edges. */
 #include <stdio.h>
 
 typedef struct { struct { int integer; } current; } dvar_t;
 static dvar_t samples;
 const dvar_t *r_aaSamples = &samples;
-static struct { int hasSeparateAlphaBlend, slopeScaleDepthBias, canMipCubemaps, maxAnisotropy; } dx;
-static struct { int maxTextureMaps; } vidConfig;
+static struct { int hasSeparateAlphaBlend, slopeScaleDepthBias, canMipCubemaps, maxAnisotropy, hasBlendOp, hasTransparencyMsaa; } dx;
+static struct { int maxTextureMaps, maxTextureSize; } vidConfig;
 #define EM_ASM_INT(...) 1
 
 void webgl2_set_samples(int count, int width, int height, int dx9) {}
 int webgl2_scene_has_alpha(void) { return 1; }
+int webgl2_scene_antialiased(void) { return samples.current.integer > 1; }
 
 static int check(int renderer, int count)
 {
@@ -20,6 +21,10 @@ static int check(int renderer, int count)
 #include "../../src/web/seams/r_init/06.inc"
     if (!dx.canMipCubemaps) {
         fprintf(stderr, "Missing cubemap mipmaps with renderer %d, AA %d\n", renderer, count);
+        return 1;
+    }
+    if (!dx.hasBlendOp || dx.hasTransparencyMsaa != (count > 1)) {
+        fprintf(stderr, "Blend operations %d, smooth edges %d with AA %d\n", dx.hasBlendOp, dx.hasTransparencyMsaa, count);
         return 1;
     }
     if (dx.slopeScaleDepthBias)

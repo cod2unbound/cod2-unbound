@@ -2,3 +2,6 @@
     case D3DRS_NORMALIZENORMALS:
         webNormalizeNormals = Value;
         break;
+    case 181: /* D3DRS_ADAPTIVETESS_Y */
+        webAlphaAA = Value;
+        break;
