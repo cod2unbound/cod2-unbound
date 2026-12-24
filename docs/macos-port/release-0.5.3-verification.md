@@ -23,9 +23,11 @@ builds named below. The signed Setup is checked by itself.
 your CD key.** On the Mac, a copy of the app with its own identifier removed
 itself in a private home with "Keep my files": the app went to the Trash, and
 the loadout, the recording, the server list, the key and the game folder were
-still there. "Move my files to the Trash" and the separate choice for the key
-were run by a test of the whole flow with real folders, and pictured in light
-and dark; nobody pressed them in the running app. In the virtual machine the
+still there. With "Move my files to the Trash too" and the key's own switch,
+such copies removed themselves to the end on a test disk: the app, its files,
+its caches and the key were in that disk's Trash, and the game folder and other
+files in the home were as before. No server password was saved in those homes,
+so clearing them has only its test. In the virtual machine the
 finished Setup went through 20 checks with 31 uninstalls: files kept, files in
 the Recycle Bin, the key kept and removed, a game folder inside the launcher's
 own folder left alone, and a bin that is too small or switched off. The
@@ -48,6 +50,16 @@ on made archives and on 206,150 changed copies of a good one. It failed before
 and passes now. The archives of an installed game give the same names, lengths,
 checksums and contents as before. No damaged archive was put into the running
 game, and the test ran on the Mac; Windows uses the same code.
+
+**Watching a recording from a round or a kill no longer closes the game when a new
+weapon came in during the match.** Two recordings, one from each edition, were
+made on a private server that adds a weapon in its second round, and opened at
+moments after it, on the Mac with Metal and with OpenGL. Before the change the
+game closed in 12 of 16 openings; after it in none of 16, also when jumping back
+and forward from there. The same match without the added weapon went on in all of
+six openings. On Windows a recording of this kind closed both editions too, before
+the change. The code is the same there; the changed game had not been run on
+Windows when this was written.
 
 **When an update is offered, What's New lists what it brings.** Tests in both
 launchers read the notes of 0.4.9 to 0.5.2. In the virtual machine 0.5.3 was
@@ -76,12 +88,12 @@ Check-up then offered three suggestions. Tests in both launchers give up on
 such a loadout before the change and judge it after, in both places. It was not
 looked at in the Windows launcher's window.
 
-**After the first game with a loadout, History no longer lists what the game only
-wrote down.** A loadout the game had written was compared by the launchers' own
-code: 253 rows before, 229 of them the same on both sides, and 24 real ones
-after. On the Mac, after one real CoD2x game quit at its menu, History listed 11
-changes in the launcher's window, none of them the same on both sides. Tests
-cover both launchers; the Windows page was not looked at.
+**After the first game with a loadout, History no longer lists settings and keys
+the game only wrote down unchanged.** A loadout the game had written was compared
+by the launchers' own code: 253 rows before, 229 of them the same on both sides,
+and 24 real ones after. On the Mac, after one real CoD2x game quit at its menu,
+History listed 11 changes in the launcher's window, none of them the same on both
+sides. Tests cover both launchers; the Windows page was not looked at.
 
 **The check before you join a server no longer counts settings that the server
 sets itself.** The Windows launcher's code was given the answer of a dedicated
@@ -105,9 +117,10 @@ OK.
 
 ### On Mac
 
-**A server you host keeps its address, player list, Kick and Next Map when
-you change its port or admin password while it runs.** A test of the
-launcher's code. It was not seen in the window.
+**Kick and Next Map keep working on a server you host when you change its admin
+password while it runs.** A test of the launcher's code. In the launcher's window
+the password of a running CoD2x server was changed on its Edit page, and its
+address, player list, Kick and Next Map went on working.
 
 **The check before you join judges your loadout for CoD2x servers with zPAM
 4.08.** The launcher's code asked seven dedicated servers on the same Mac. The
@@ -147,6 +160,11 @@ that failed, and 0.3 seconds after the game was quit.
 
 **Installed for all users, uninstalling always keeps your files.** Seen in the
 virtual machine, with windows and silent.
+
+**An Original 1.3 server can offer about seven custom map or mod files.** Servers
+hosted from the Mac launcher on the same Mac, with archives made for this whose
+names have 14 letters: with up to 7 of them a game without them downloaded all and
+joined, from 8 on it couldn't. A CoD2x server was joined with 32.
 
 ## Technical
 

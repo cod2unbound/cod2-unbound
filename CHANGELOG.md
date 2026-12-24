@@ -26,29 +26,31 @@ fixes for Mac and Windows.
 - Team mates' flags, objective letters, glow and blur show at every screen size.
   With Direct3D 9 they were missing at some, for example on a 16-inch MacBook
   Pro. A light line at the bottom of the picture is gone there too.
-- When an update is offered, What's New lists what it brings. Before, the button
-  was missing.
 - Kick on a server you host works for every player. The list of players also
   says when they can join again: after 5 minutes, or at once in Original 1.3 on
   your own network.
 - Check-up judges your loadout again after you have played, and so does the
   check before you join a server. Before, one of the game's own keys made both
   give up.
-- After the first game with a loadout, History no longer lists the settings and
-  keys that the game only wrote down as they were.
-- A menu file with mistakes, from a mod or a server, no longer crashes the game.
-- A damaged map or mod archive no longer freezes or closes the game.
-- The game checks the size of its tables when a mod brings unusually many
-  entries.
+- A damaged map or mod archive, or a menu file with mistakes, no longer freezes
+  or closes the game.
+- Watching a recording from a round or a kill no longer closes the game when a
+  new weapon came in during the match.
+
+#### Also fixed
+
 - When the game can't start or join, for example because no CD key is stored, a
   message says why. Before, the Windows game closed without a word, and the Mac
   game showed only an error code.
+- When an update is offered, What's New lists what it brings. Before, the button
+  was missing.
+- After the first game with a loadout, History no longer lists settings and keys
+  the game only wrote down unchanged.
 
 **On Mac**
 
-- A server you host keeps its address, its player list, Kick and Next Map when
-  you change its port or admin password while it runs. The change applies the
-  next time it starts.
+- Kick and Next Map keep working on a server you host when you change its admin
+  password while it runs. The change applies the next time the server starts.
 - The check before you join judges your loadout for CoD2x servers with zPAM
   4.08. Before, it never gave an answer there.
 - The launcher always returns to the recording's page after you watch it.
@@ -72,9 +74,14 @@ fixes for Mac and Windows.
 
 - If CoD2 Unbound was installed for all users of a Windows PC, uninstalling
   always keeps your files.
+- An Original 1.3 server can offer about seven custom map or mod files, fewer
+  with long names. With more, players who don't have them can't join. CoD2x
+  servers can offer many more.
 
 ### Technical
 
+- The game checks the size of its tables when a mod brings unusually many
+  entries.
 - Mac and Windows packages are built from the same release commit.
 
 ## [0.5.2] - 2026-12-23
