@@ -1,5 +1,5 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
+#if defined(COD2_X64)
 #if !defined(DEDICATED)
 #include "match_summary.h"
 #endif
@@ -3251,13 +3251,9 @@ void Com_Init(char *commandLine)
 #if COD2_RECONCILED
     com_runningStartCommands = 0; /* one of them ended in an error */
 #endif
-#if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
-#endif
     Com_Printf("[REALERROR] %s\n", com_errorMessage);
-#if defined(COD2_X64)
     )
-#endif
     Sys_Error("Error during initialization:\n%s\n", Com_FatalErrorText());
 }
 

@@ -3191,7 +3191,7 @@ int BG_SetupWeaponDef(WeaponDef *weapDef, void (*regWeap)(int))
     BG_SetupClipIndexes(weapIndex);
     BG_SetupWeaponItem(weapIndex, weapDef);
 
-#if !defined(COD2_X64) || !COD2_X64
+#if !COD2_RECONCILED
     if (weapDef->offhandClass != OFFHAND_CLASS_NONE && weapDef->weapType != WEAPTYPE_GRENADE) {
         Com_Printf("[%s] Only grenades are currently supported for off hand use\n", weapDef->szInternalName);
     } else if (weapDef->weapType == WEAPTYPE_GRENADE && weapDef->offhandClass == OFFHAND_CLASS_NONE) {

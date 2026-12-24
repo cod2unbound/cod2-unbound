@@ -1,10 +1,13 @@
 /* Run by key_wait.py. A player asks for a challenge again and again, as the game does, while the key
  * server says nothing. */
+#include "PC/qcommon/port_debug.h" /* the developers' lines, as this build has them */
+#undef NDEBUG
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <strings.h>
+#include "com_random.h"
 #include "cod2_platform.h" /* which build this is, and so which code of the server's files it takes */
 
 typedef unsigned char byte, Bool;
@@ -21,10 +24,10 @@ typedef struct serverStatic_t serverStatic_t;
 #if COD2_CODX
 #define EDITION "cod2x"
 enum { STOCK = 0 };
-#elif COD2_X64
+#elif !COD2_HOSTED
 #define EDITION "mac"
 enum { STOCK = 1 };
-#define COD2_NATIVE_TRACE_ONLY(statement)
+int cod2_native_trace_enabled;
 #else
 #define EDITION "stock"
 enum { STOCK = 1 };
@@ -39,7 +42,7 @@ void *imp_net_lanauthorize = &offPointer, *imp_sv_kickBanTime = &kickPointer;
 const dvar_t *com_dedicated = &off, *sv_packet_info = &off;
 static const netadr_t guest = {NA_IP, {8, 7, 6, 5}, 100}, second = {NA_IP, {9, 9, 9, 9}, 7},
                       home = {NA_IP, {192, 168, 1, 6}, 100};
-static int inReach = 1, asked, argc;
+static int inReach = 1, asked, argc, lines;
 static char words[8][64], said[4096]; /* the last line a player got */
 
 int Web_KeyServerInReach(void) { return inReach; }
@@ -88,8 +91,7 @@ int Com_sprintf(char *out, int size, const char *format, ...)
     va_end(args);
     return used;
 }
-void Com_Printf(const char *format, ...) {}
-int Com_CrtRand(void) { return rand(); }
+void Com_Printf(const char *format, ...) { ++lines; }
 void Com_DPrintf(const char *format, ...) {}
 void I_strncpyz(char *out, const char *text, int size) { snprintf(out, size, "%s", text); }
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
@@ -175,8 +177,32 @@ static void is(const char *what, int got, int wanted)
     }
 }
 
+/* Anyone can send packets, and a match keeps its log for its host. */
+static void flood(void)
+{
+    start(1);
+    lines = 0;
+    for (int i = 0; i < 1000; ++i)
+        receive(guest, "nonsense from a stranger");
+    printf("%s: 1000 packets, %d lines in the log\n", EDITION, lines);
+    assert(!lines);
+}
+/* The number a player gets comes from the game's own random numbers. */
+static void number(void)
+{
+    start(1);
+    Com_CrtSrand(1);
+    receive(home, "getchallenge 0 digest");
+    unsigned seed = 1, high = (seed = seed * 214013 + 2531011) >> 16 & 32767,
+             low = (seed = seed * 214013 + 2531011) >> 16 & 32767;
+    assert((unsigned)svs.challenges[0].challenge == (high << 16 ^ low ^ 1000));
+}
+
 int main(void)
 {
+    flood();
+    number();
+
     /* CoD2x lets a player in after five seconds everywhere. The plain game waits. */
     int five = 5500;
 

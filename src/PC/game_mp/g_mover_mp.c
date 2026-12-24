@@ -390,16 +390,12 @@ void G_MoverTeam(gentity_t *ent)
     pushed_p = pushed;
 
 #if !defined(__EMSCRIPTEN__) || COD2_PORT_DEBUG
-#if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
-#endif
     { extern const char *SL_ConvertToString(unsigned int); extern void Com_Printf(const char *, ...);
       Com_Printf("[mover] num=%d eType=%d posTr=%d aposTr=%d class=%s\n",
                  _ENT(ent)->s.number, _ENT(ent)->s.eType, _ENT(ent)->s.pos.trType, _ENT(ent)->s.apos.trType,
                  SL_ConvertToString((unsigned int)_ENT(ent)->classname)); }
-#if defined(COD2_X64)
       )
-#endif
 #endif
     BG_EvaluateTrajectory((&_ENT(ent)->s.pos), LEVEL_TIME, origin);
     BG_EvaluateTrajectory((&_ENT(ent)->s.apos), LEVEL_TIME, angles);
