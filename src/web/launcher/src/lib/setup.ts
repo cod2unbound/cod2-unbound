@@ -142,13 +142,15 @@ export function browserCheck(env: SetupEnvironment = pageEnv) {
       'The game draws with WebGL 2. It is turned off or missing in this browser.', ok: webgl, state: webgl ? 'Found' : 'Missing'},
     {t: 'Keyboard and mouse', d: 'A mouse the page can capture, so looking around works as in the game.',
       ok: pointer, state: pointer ? 'Found' : 'Missing'},
-    {t: 'Room for the game', d: storage ? 'The game needs about 3.7 GB of this browser’s storage on this computer.' :
+    {t: 'Room for the game', d: storage ? 'The game needs about 3.7 GB of free space on this computer. This page can’t see how much is free.' :
       'The game needs about 3.7 GB, and this browser gives a site no place to keep it.',
       ok: storage, state: storage ? 'Not measured' : 'Missing'},
   ];
 }
 
-/* The same rows with the room this browser really offers. A browser that won't say leaves the row as it is. */
+/* The same rows, with too little room said where the browser names it. What a browser reports is what it allows a
+ * site: a fixed figure, or a share of the disk's size. More than the game needs therefore proves nothing about the
+ * disk, and only less than that is worth a word. */
 export async function measureRoom<Row extends {t: string; d: string; ok: boolean; state: string}>(rows: Row[], env: SetupEnvironment = pageEnv) {
   const last = rows.at(-1);
   if (!last?.ok) return rows;
@@ -156,13 +158,16 @@ export async function measureRoom<Row extends {t: string; d: string; ok: boolean
   try { estimate = await env.navigator.storage.estimate(); } catch { /* Not every browser says. */ }
   const {quota, usage = 0} = estimate;
   if (quota === undefined) return rows;
-  const left = Math.max(0, quota - usage), ok = left >= gameSize;
-  const size = roomWords(left);
-  return [...rows.slice(0, -1), {...last, ok, state: ok ? 'Enough' : 'Too little',
-    d: `The game needs about 3.7 GB. This browser can give this site about ${size}.`}];
+  const left = Math.max(0, quota - usage);
+  if (left >= gameSize) return rows;
+  return [...rows.slice(0, -1), {...last, ok: false, state: 'Too little',
+    d: `The game needs about 3.7 GB. This browser allows this site only about ${bytes(left)}.`}];
 }
 
-export const roomWords = (left: number) => left >= 1e10 ? Math.floor(left / 1e9) + ' GB' : bytes(left);
+/** What the file step says about room, with the browser's limit only where the game doesn't fit in it. */
+export const roomNeeded = (allowed: number | null) => allowed !== null && allowed < gameSize
+  ? `About 3.7 GB, but this browser allows this site only about ${bytes(allowed)}. Your own folder is left as it is.`
+  : 'About 3.7 GB of free space. Your computer shows how much it has; this page can’t. Your own folder is left as it is.';
 
 /* A phone or tablet: touch only, no fine pointer and no hover. */
 export function phone(env: SetupEnvironment = pageEnv) {
@@ -442,11 +447,8 @@ export class Setup {
                'need' in error && typeof error.need === 'number' && 'room' in error && typeof error.room === 'number') {
         this.set({status: this.state.ready || '', short: {need: error.need, room: error.room}});
       } else if (error.name === 'QuotaExceededError') {
-        let estimate: StorageEstimate = {};
-        try { estimate = await env.navigator.storage.estimate(); } catch { /* Shown without numbers. */ }
-        const {quota, usage} = estimate;
-        const room = quota === undefined || usage === undefined ? 0 : Math.max(0, quota - usage);
-        this.set({status: this.state.ready || '', short: {need: this.state.progress?.total || 0, room}});
+        // The disk was full before the browser's own limit was reached, so that limit is no answer here.
+        this.set({status: this.state.ready || '', short: {need: this.state.progress?.total || 0, room: 0}});
       } else if (error instanceof FolderFaultsError) {
         this.set({status: this.state.ready || '', missing: {folder: folder || 'That folder', missing: error.missing, damaged: error.damaged}});
       } else if (/does not look like|No game archives|No nonempty/.test(error.message)) {

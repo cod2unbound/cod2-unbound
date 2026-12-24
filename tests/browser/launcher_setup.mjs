@@ -9,7 +9,7 @@ import {core, resource, text as bytesOf} from './core_cases.mjs';
 const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
 const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.ts', root));
-const {browserCheck, measureRoom} = await import(new URL('launcher/src/lib/setup.ts', root));
+const {browserCheck, measureRoom, roomNeeded} = await import(new URL('launcher/src/lib/setup.ts', root));
 const {SetupImport} = await import(new URL('launcher/src/lib/setup-import.ts', root));
 const {FolderFaultsError, refusedRow, refusedTitle, requireArchives} = await import(new URL('launcher/src/lib/game-archives.ts', root));
 const {zipFile} = await core('zip');
@@ -385,7 +385,7 @@ test('picker cancellation, too little room, a folder that isn’t the game and a
   await pick();
   assert(!s().ready && !s().problem && !s().short);
   await pick();
-  assert.deepEqual(s().short, {need: 3_700_000_000, room: 2e9});
+  assert.deepEqual(s().short, {need: 3_700_000_000, room: 0});
   assert.equal(s().view, 'data');
   await pick();
   assert.deepEqual(s().missing, {folder: 'cod2-backup', missing: [], damaged: []});
@@ -607,7 +607,7 @@ test('Home and the starting card retry each failed script once without restartin
   assert.match(launcher.textContent, /reload/);
 });
 
-test('the room for the game is called enough only after it was measured', async () => {
+test('the room for the game is never called enough, only too little where the browser says so', async () => {
   const page = (storage) => ({
     document: {createElement: () => ({getContext: () => null}), body: {dataset: {}, requestPointerLock() {}}},
     navigator: {storage},
@@ -620,12 +620,15 @@ test('the room for the game is called enough only after it was measured', async 
     assert.deepEqual(after.slice(0, -1), rows.slice(0, -1));
     return after.at(-1);
   };
-  const large = await measured(async () => ({quota: 42.5e9, usage: 1e9}));
-  assert.deepEqual([large.ok, large.state], [true, 'Enough']);
-  assert.match(large.d, /this site about 41 GB\.$/);
+  // A fixed figure in one browser and half the disk's size in another: neither is the free space.
+  const large = await measured(async () => ({quota: 251e9, usage: 3.7e9}));
+  assert.deepEqual([large.ok, large.state], [true, 'Not measured']);
+  assert.match(large.d, /can’t see how much is free/);
+  assert.doesNotMatch(large.d + roomNeeded(247.3e9) + roomNeeded(null), /247|allows/);
   const small = await measured(async () => ({quota: 5e9, usage: 3e9}));
   assert.deepEqual([small.ok, small.state], [false, 'Too little']);
-  assert.match(small.d, /this site about 2\.00 GB\.$/);
+  assert.match(small.d, /allows this site only about 2\.00 GB\.$/);
+  assert.match(roomNeeded(2e9), /but this browser allows this site only about 2\.00 GB\./);
   assert.equal((await measured(async () => ({}))).state, 'Not measured');
   assert.equal((await measured(async () => { throw Error('private'); })).state, 'Not measured');
   const none = page({});

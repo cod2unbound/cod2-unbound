@@ -32,13 +32,13 @@ import type { Launcher } from "@/app-state"
 import { QuestionRows, questionWords, SeeWhatsSent } from "@/components/questions"
 import { Badge } from "@/components/ui/badge"
 import { loadPart } from "@/lib/load-part.ts"
-import { measureRoom, roomWords, stepNames, type OwnConfig, type ProfileOffer, type Setup } from "@/lib/setup.ts"
+import { measureRoom, roomNeeded, stepNames, type OwnConfig, type ProfileOffer, type Setup } from "@/lib/setup.ts"
 import { useStore } from "@/lib/use-store"
 
 const heads: Record<string, [string, string]> = {
   data: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
   copying: ["Copying your game files", "From your folder into this browser’s storage on this computer. Nothing is uploaded."],
-  dataFull: ["Not enough room in this browser", "The files are copied into this browser’s storage on this computer, and it is short of space."],
+  dataFull: ["Not enough room for the game", "The files are copied into this browser’s storage on this computer."],
   key: ["Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers."],
   yours: ["Make it yours", "Your own config if you have one, and the name other players see. Skip this and you start with the game’s defaults."],
   crash: ["Send crash reports?", "If the game crashes, CoD2 Unbound can send this project a report of what went wrong. It is how problems in browsers like yours get found and fixed. The choice is yours."],
@@ -220,7 +220,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
             <Group inGlass>
               {[
                 ["Where they go", "Into this browser’s storage on this computer. Nothing is uploaded."],
-                ["Room needed", `About 3.7 GB.${state.room === null ? "" : ` This browser can give this site about ${roomWords(state.room)}.`} Your own folder is left as it is.`],
+                ["Room needed", roomNeeded(state.ready ? null : state.room)],
                 ["Once per browser", "Another browser, another profile or a private window starts setup again."],
               ].map(([k, v]) => (
                 <div key={k} className="flex min-h-11 items-center gap-3.5 px-4 py-2.25">
@@ -275,12 +275,16 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           <div className={panel}>
             <Group inGlass>
               <Row tight title="The game needs"><span className="text-subhead font-panel text-heading tabular-nums">{state.short.need ? bytes(state.short.need) : "About 3.7 GB"}</span></Row>
-              <Row tight title="This browser can give this site" detail="Browsers allow a site a share of the free space on the disk.">
-                <span className="text-subhead font-panel text-negative tabular-nums">{state.short.room ? bytes(state.short.room) : "Not enough"}</span>
-              </Row>
+              {state.short.room > 0 && (
+                <Row tight title="This browser allows this site" detail="Every browser limits what one site can keep.">
+                  <span className="text-subhead font-panel text-negative tabular-nums">{bytes(state.short.room)}</span>
+                </Row>
+              )}
             </Group>
             <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
-              There isn’t enough room. Nothing was copied. Free some space on this computer, then try again.
+              {state.short.room > 0
+                ? "Nothing was copied. Try again, and if this browser asks whether this site can keep its files, allow it: it may then give more room. Another browser may too."
+                : "This computer ran out of free space, so nothing of the copy was kept. Free some space, then try again. Your own folder is unchanged."}
             </Banner>
             <div className="flex items-center gap-2">
               <Button size="md" onClick={pick}>Try Again</Button>
@@ -641,7 +645,7 @@ export function CantRun({ checks: found, light }: { checks: { t: string; d: stri
           <Group inGlass>
             {checks.map(check => (
               <Row tight key={check.t} strong title={check.t} detail={check.d}>
-                <Status tone={check.ok ? "ok" : "bad"}>{check.state}</Status>
+                <Status tone={!check.ok ? "bad" : check.state === "Not measured" ? "none" : "ok"} icon={check.state !== "Not measured"}>{check.state}</Status>
               </Row>
             ))}
           </Group>

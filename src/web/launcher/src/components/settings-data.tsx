@@ -157,10 +157,12 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
           )}
           {space && (
             <Row
-              title="Room in this browser"
-              detail={`This site uses ${about(space.used)}. The browser can give it about ${about(space.left)} more.${low ? " Remove server downloads or the game files to make room." : ""}`}
+              title="Space this site uses"
+              detail={low
+                ? `About ${about(space.used)}, nearly all that this browser allows it. Remove server downloads or the game files to make room.`
+                : `About ${about(space.used)}. This page can’t see how much of your disk is free, but your computer’s storage settings show it.`}
             >
-              {low ? <Status tone="warn">Nearly full</Status> : <Status>Enough</Status>}
+              {low && <Status tone="warn">Nearly full</Status>}
             </Row>
           )}
           {!direct && files && files.folderBytes > 0 && (
