@@ -11,6 +11,7 @@ from entity_events import ROOT, compile_object, link
 DRAW = 'src/PC/cgame_mp/cg_draw_mp.c'
 PLACEMENT = 'src/PC/client_mp/screen_placement_mp.c'
 UI = 'src/PC/ui_mp/ui_main_mp.c'
+TEXT = 'src/PC/qcommon/cod2x_text.c'
 
 
 def check_messages(database, out):
@@ -72,7 +73,11 @@ int main(void)
 """)
     cmd = compile_object(database, DRAW, source, out / 'spectator.o')
     compile_object(database, PLACEMENT, ROOT / PLACEMENT, out / 'placement.o')
-    link(cmd, out, 'spectator.js', 'spectator.o', 'placement.o')
+    objects = ['spectator.o', 'placement.o']
+    if any(Path(row['file']).resolve() == ROOT / TEXT for row in database):
+        compile_object(database, TEXT, ROOT / TEXT, out / 'text.o')
+        objects.append('text.o')
+    link(cmd, out, 'spectator.js', *objects)
     subprocess.run(['node', 'spectator.js'], cwd=out, check=True)
     print('PASS spectator instructions, bindings and layout')
 

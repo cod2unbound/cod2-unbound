@@ -5,10 +5,14 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int channelCount, faces, uploads, fileSize, hunkDepth;
 static byte *file, *padded;
 static size_t stageSize;
+static vidConfig_t vidConfig = {.maxTextureSize = 2048};
+void *imp_vidConfig = &vidConfig;
+void Image_GetPicmip(const GfxImage *image, Picmip *picmip) { memset(picmip, 0, sizeof(*picmip)); }
 
 int FS_ReadFile(const char *path, void **out)
 {
@@ -49,7 +53,7 @@ void *Hunk_AllocateTempMemoryInternal(int size)
     byte *data = malloc(size);
     memset(data, 0x55, size);
     if (!hunkDepth++) {
-        assert(size == fileSize + 6);
+        assert(size == fileSize + IMAGE_FILL + IMAGE_LOOKAHEAD);
         padded = data;
     }
     return data;
@@ -76,7 +80,7 @@ void Image_Setup(GfxImage *image, int w, int h, int d, int flags, int usage, int
 {
     assert(w == 1 && h == (faces == 6 ? 1 : 2) && d == 1 && !usage);
     assert(padded && !memcmp(file, padded, fileSize));
-    for (int i = 0; i < 6; ++i) assert(!padded[fileSize + i]);
+    for (int i = 0; i < IMAGE_FILL + IMAGE_LOOKAHEAD; ++i) assert(!padded[fileSize + i]);
     image->mapType = flags & 4 ? 5 : 3;
 }
 
