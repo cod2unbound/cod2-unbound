@@ -5,6 +5,7 @@ static const byte *webLitNormals;
 static const float *webWorldMatrix;
 static float webNormalMatrix[3][3];
 static DWORD webNormalizeNormals;
+static DWORD webAlphaAA; /* D3DRS_ADAPTIVETESS_Y, as r_aaAlpha sets it */
 
 extern void Vec3Cross(const float *, const float *, float *);
 

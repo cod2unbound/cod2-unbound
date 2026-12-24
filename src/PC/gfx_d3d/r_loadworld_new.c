@@ -290,6 +290,12 @@ GfxWorld *R_LoadWorldInternal(const char *name)
         highCount = wideCount;
     }
 #endif
+#if COD2_HOSTED
+    /* 4 MB of the game's memory for each lightmap joined, while the map loads. Two by two as on
+     * the Mac: 16 MB, not 64, of the 160 MB that Original has. */
+    if (wideCount > 2)
+        wideCount = highCount = 2;
+#endif
 
     int newLmapCount;
     int usedCount;
