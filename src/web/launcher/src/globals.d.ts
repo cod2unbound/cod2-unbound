@@ -2,6 +2,8 @@
 interface Window {
   cod2Start?: {
     update(patch: Partial<import("./lib/start-card.ts").StartState>): void
+    /** A key pressed in the game page, outside the card's own frame. True when the card took it. */
+    press(event: import("./lib/start-card.ts").PressedKey): boolean
   }
   cod2Host?: {
     connect(actions: import("./components/host-panel").HostActions): void

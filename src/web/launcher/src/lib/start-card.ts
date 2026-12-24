@@ -3,6 +3,15 @@ export type StartState = { progress: number; detail?: string; failed?: string; o
 
 export type StartButton = { act: "back" | "help"; label: string; gold: boolean }
 
+/** What decides whether a key is a plain press of Escape. */
+export type PressedKey = Pick<KeyboardEvent, "key" | "repeat" | "isComposing" | "defaultPrevented" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">
+
+/** Escape does what Cancel does while the game starts. A start that failed keeps its card until a button is chosen,
+ * so that a press meant for Cancel can't take the reason away unread. */
+export const escapeCancels = ({ failed }: StartState, event: PressedKey): boolean =>
+  !failed && event.key === "Escape" && !event.repeat && !event.isComposing && !event.defaultPrevented &&
+  !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+
 /** The starting card's buttons, from left to right. The last one has the focus. A start that failed offers the way
  * to put it right there, in gold, and leads home only where nothing helps. While the game still starts, that place
  * is Cancel's. */

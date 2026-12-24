@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client"
 import { App } from "@/app"
 import { createLauncher } from "@/app-state"
 import { HostPanel, type HostActions, type HostState } from "@/components/host-panel"
-import type { StartState } from "@/lib/start-card.ts"
+import { escapeCancels, type StartState } from "@/lib/start-card.ts"
 
 // A failed classic script can still be loading when the module runs.
 // The page reports any permanent failure after the last retry finishes.
@@ -57,8 +57,17 @@ function mount() {
         state = { ...state, ...patch, progress: Math.max(state.progress, Math.min(1, patch.progress ?? state.progress)) }
         for (const listener of listeners) listener()
       },
+      press(event) {
+        if (!escapeCancels(state, event)) return false
+        leave()
+        return true
+      },
     }
+    // The first way out counts. A second one would find the launch request gone and forget where it began.
+    let left = false
     function leave(setup: StartState["offerSetup"] = false) {
+      if (left) return
+      left = true
       const back = GameLaunch.cancelStart(window.parent.location.href)
       // A start that failed offers Home by name. One that was canceled goes back to where it began.
       const home = setup || state.failed ? back.split("#", 1)[0] : back

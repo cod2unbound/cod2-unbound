@@ -1,7 +1,9 @@
+import { useEffect, useEffectEvent } from "react"
+
 import { Mark } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { startButtons, type StartState } from "@/lib/start-card.ts"
+import { escapeCancels, startButtons, type StartState } from "@/lib/start-card.ts"
 
 /* The one card a player sees between Launch and the game: Home dimmed behind it, one bar for the whole start, and
    Cancel. A start that fails says why on the same card, with the way to put it right. File names, counts and graphics
@@ -9,6 +11,16 @@ import { startButtons, type StartState } from "@/lib/start-card.ts"
 export function StartCard({ state, onCancel, onSetup }: { state: StartState; onCancel: () => void; onSetup?: () => void }) {
   const failed = !!state.failed
   const buttons = startButtons(state)
+  // On the whole page: a click beside the card takes the focus from Cancel, and Escape still has to work.
+  const press = useEffectEvent((event: KeyboardEvent) => {
+    if (!escapeCancels(state, event)) return
+    event.preventDefault()
+    onCancel()
+  })
+  useEffect(() => {
+    addEventListener("keydown", press)
+    return () => removeEventListener("keydown", press)
+  }, [])
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-start-scrim">
       <div
