@@ -1187,6 +1187,53 @@ test('invites accept one game server and an optional validated player name', () 
     assert.throws(() => api.invitation('#join='+target));
 });
 
+// Cancel on the starting card: before the game has taken its request, and after, while it waits for the server.
+function giveUp(from, start, taken, change) {
+  const {page, location, history, sessionStorage} = tab();
+  history.replaceState = (state, _, url) => { history.state = state; location.replace(url); };
+  location.href = home + from;
+  start(page());
+  const key = page().scope + 'pending';
+  if (change) sessionStorage.setItem(key, JSON.stringify({...JSON.parse(sessionStorage.getItem(key)), ...change}));
+  if (taken) {
+    const game = page().prepare();
+    game.commit();
+    assert.equal(sessionStorage.getItem(key), null);
+  }
+  const parent = {location:new URL(location.href), history};
+  const card = runInNewContext(load('game_launch.js') + '\nGameLaunch', {URL, URLSearchParams, crypto, history:{}, sessionStorage, parent,
+    location:new URL('index.html?start', home)});
+  return card.cancelStart(parent.location.href);
+}
+
+test('a start that is given up goes back to where it began, before and after the game has taken it', () => {
+  const join = edition => launcher => launcher.launch('192.0.2.2:28960', {}, edition);
+  const hosted = '0a1b2c3d-0000-4000-8000-0123456789ab';
+  for (const taken of [false, true]) {
+    for (const edition of ['', 'cod2x']) {
+      for (const list of ['#servers', '#favorites', '#recent']) assert.equal(giveUp(list, join(edition), taken), home + list);
+      // An invitation or a sheet must not open again, also not from a changed request.
+      for (const other of ['', '#home', '#join=192.0.2.2', '#setup', '#key']) {
+        assert.equal(giveUp(other, join(edition), taken), home);
+        assert.equal(giveUp('', join(edition), taken, {from:other}), home);
+      }
+    }
+    assert.equal(giveUp('#servers', launcher => launcher.launch(null), taken), home, 'the menu is no join');
+    assert.equal(giveUp('#hosting', launcher => launcher.launch(null, {}, '', undefined, undefined, undefined, hosted), taken), home + '#hosting');
+    // export-begin: app
+    assert.equal(giveUp('#library', launcher => launcher.launch(null, {}, '', null, undefined, {name:'one.dm_1'}), taken),
+      home + '#library/demos/one.dm_1');
+    // export-end
+  }
+});
+
+test('Quit after a join goes to Home as before', () => {
+  const {page, location} = tab();
+  location.href = home + '#servers';
+  page().launch('192.0.2.2:28960');
+  assert.equal(page().prepare().home, home);
+});
+
 test('a late launch cannot clear a newer selection in the same tab', () => {
   const {page,location} = tab();
   page().launch(null,{renderer:'dx7'});
