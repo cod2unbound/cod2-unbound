@@ -406,7 +406,7 @@ test('the game puts an old choice back first, runs the advanced binds and stops 
     const start = runInNewContext(block + '\nstartGame', {
       started:false, transport:{}, GameConfig:{pending:() => null}, gameLaunch:page().prepare(), document:{getElementById:() => ({})},
       canvas:{style:{}}, fileLine:{}, showBar() {}, setMsg() {}, requestAnimationFrame:cb => cb(), console:{error() {}},
-      Cod2Fs:{settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
+      Cod2Fs:{settleConnection:async (_, keep) => { order.push(['settle',keep]); return stands; }, settleWatched:async (_, keep) => !!keep, advancedBinds:async () => { order.push('binds'); return 'cs_ab.cfg'; }},
       opfsHome:{}, hasActiveProfile:async () => { order.push('profile'); return true; }, placeCod2xFiles:async () => {}, watchDisplayRate() {}, watchCanvasSize() {}, playerKeys:{load:async () => null},
       startupError:error => errors.push(error.message),
       GAME_ARGS:[], FS:{chdir() {}}, FS_BASEPATH:'/cod2', Module:{callMain:args => order.push([...args])},
@@ -1278,6 +1278,24 @@ test('a recording starts in the chosen version from the chosen time, and Quit an
     {name:'a.dm_1', time:-1}, {name:'a.dm_1', time:1.5}, {name:'a.dm_1', time:'5'}, {name:'a.dm_1', time:1e12}];
   for (const recording of refused) assert.throws(() => page().launch(null, {}, '', null, undefined, recording), /Invalid launch request/);
   assert.throws(() => page().launch('192.0.2.1:28960', {}, '', null, undefined, {name:'a.dm_1', time:0}), /Invalid launch request/);
+});
+
+test('a recording the game can’t be given by name plays from the one copy, and its own name leads back to it', () => {
+  const {page, location} = tab();
+  for (const name of ['Scout_2v2_tj#69_r1.dm_1', 'sunday evening.dm_1', 'Überfall größer.dm_1', '.a.dm_1', 'a+quit.dm_1']) {
+    location.href = home;
+    page().launch(null, {}, '', null, undefined, {name, time:92000, copied:true});
+    const game = page().consume();
+    assert.deepEqual([...game.args], ['+demo', '.watching/recording.dm_1', '92000']);
+    assert.equal(game.copied, true);
+    assert.equal(game.home, home + '#library/demos/' + encodeURIComponent(name));
+  }
+  location.href = home;
+  page().launch(null, {}, '', null, undefined, {name:'toujane_sd.dm_1', time:0, copied:false});
+  assert.equal(page().prepare().copied, false);
+  for (const name of ['../a.dm_1', 'a\\b.dm_1', 'a\nb.dm_1', 'a b.cfg', '.dm_1'])
+    assert.throws(() => page().launch(null, {}, '', null, undefined, {name, time:0, copied:true}), /Invalid launch request/);
+  assert.throws(() => page().launch(null, {}, '', null, undefined, {name:'a.dm_1', time:0, copied:'yes'}), /Invalid launch request/);
 });
 
 test('a loadout chosen for one server travels with a join and never with a plain start', () => {

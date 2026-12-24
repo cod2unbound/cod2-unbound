@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
 import {browser, fillDisk} from './configs_files.mjs';
 import {core, repository, resource, text} from './core_cases.mjs';
 
@@ -10,6 +11,12 @@ const {Library, stamp, totalSize} = await lib('library');
 const {ReaderUnavailable, RecordingReader} = await lib('recording-reader');
 const {isLibraryHash} = await lib('library-door');
 const {libraryRoute, recordingHash, tabHash} = await lib('library-route');
+const {settleJoin} = await lib('join-choice');
+const {Cod2Fs} = (() => {
+  const window = {};
+  runInNewContext(readFileSync(new URL('../../src/web/cod2_fs.js', import.meta.url), 'utf8'), {window, navigator: {}, document: {currentScript: {src: 'cod2_fs.js'}}});
+  return window;
+})();
 const {weaponNames} = await core('recording-page');
 
 const sample = name => readFileSync(new URL('tests/launcher/fixtures/recordings/' + name, repository));
@@ -256,6 +263,56 @@ test('renaming keeps the game’s rules, takes no other recording’s name, and 
   await quit();
   assert.equal(await library.remove([one(), ...library.state.screenshots]), true);
   assert.deepEqual(names(library), ['two.dm_1']);
+});
+
+test('a recording the game can’t be given by name is watched from one copy that Library never shows', async () => {
+  const odd = ['Scout_2v2_tj#69_r1.dm_1', 'sunday evening.dm_1', 'Überfall größer.dm_1'];
+  const saved = Object.fromEntries([...odd, 'plain.dm_1'].map((name, index) => ['main/demos/' + name, text('x'.repeat(index + 1))]));
+  let room = 1000;
+  const {library, page, folder, asked} = await home(saved, {estimate: async () => ({quota: 5000, usage: 5000 - room})});
+  Object.assign(page.env.Cod2Fs, {settleConnection: async () => false, settleWatched: Cod2Fs.settleWatched});
+  const demo = name => library.state.demos.find(item => item.name === name);
+  const copy = async () => (await (await (await folder('main/demos/.watching')).getFileHandle('recording.dm_1')).getFile()).text();
+  const folders = async () => [...(await folder('main/demos')).children.keys()].filter(name => name.startsWith('.'));
+  await library.load();
+  assert.deepEqual(await library.prepare(demo('plain.dm_1'), 5), {name: 'plain.dm_1', time: 5, copied: false});
+  assert.deepEqual(await folders(), [], 'a plain name needs no copy');
+  for (const name of odd) {
+    assert.equal(libraryRoute(recordingHash(name)).recording, name);
+    assert.deepEqual(await library.prepare(demo(name), 92000), {name, time: 92000, copied: true});
+    assert.equal(await copy(), await demo(name).file.text(), 'one copy, of the last one asked for');
+  }
+  const [before, size] = [library.state.demos.map(({name}) => name), totalSize(library.state.demos)];
+  await library.load();
+  await settled();
+  assert.deepEqual(library.state.demos.map(({name}) => name), before);
+  assert.equal(totalSize(library.state.demos), size);
+  assert.ok(!asked.some(([name]) => name === 'recording.dm_1'), 'the rows don’t read it');
+
+  const playing = await page.root.getDirectoryHandle('home');
+  assert.equal(await Cod2Fs.settleWatched(playing, true), true, 'the game that starts with it keeps it');
+  const quit = await page.play();
+  await settleJoin(page.env);
+  assert.equal((await folders()).length, 1, 'it stays while the game runs');
+  assert.equal(await library.prepare(demo(odd[0]), 0), null);
+  assert.deepEqual(notes(library), ['bad: This recording couldn’t be prepared for the game. Close the game in the other tab, then try again.']);
+  await quit();
+  await settleJoin(page.env);
+  assert.deepEqual(await folders(), [], 'it goes when the game is over');
+  assert.equal(await Cod2Fs.settleWatched(playing, true), false, 'a start without it is told so');
+
+  room = 1;
+  assert.equal(await library.prepare(demo(odd[1]), 0), null);
+  assert.deepEqual(notes(library), ['bad: This recording can’t be watched. The game needs a copy of 2 B, and this browser has 1 B left for this site.']);
+  room = 1000;
+  fillDisk(true);
+  try { assert.equal(await library.prepare(demo(odd[1]), 0), null); } finally { fillDisk(false); }
+  assert.match(notes(library)[0], /^bad: This recording couldn’t be prepared for the game\. /);
+  await library.prepare(demo(odd[1]), 0);
+  (await folder('main/demos/.watching')).children.set('mine.txt', {kind: 'file'});
+  await Cod2Fs.settleWatched(playing);
+  assert.deepEqual([...(await folder('main/demos/.watching')).children.keys()], ['mine.txt'], 'nothing else in there is removed');
+  assert.deepEqual(library.state.demos.map(({name}) => name), before, 'the recordings are untouched');
 });
 
 test('every place in the Library has an address', () => {

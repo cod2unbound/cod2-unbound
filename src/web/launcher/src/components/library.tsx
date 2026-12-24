@@ -28,7 +28,7 @@ import { checkupHash } from "@/lib/configs-door"
 import { ProfileFiles } from "@/lib/configs-files"
 import { features } from "@/lib/features.ts"
 import { deleteSummaries } from "@/lib/last-match"
-import { isNearlyFull, isPlayable, Library, stamp, totalSize } from "@/lib/library"
+import { isNearlyFull, Library, stamp, totalSize } from "@/lib/library"
 import type { LibraryItem } from "@/lib/library"
 import { takeSent } from "@/lib/library-door"
 import { libraryRoute, recordingHash, tabHash } from "@/lib/library-route"
@@ -138,9 +138,12 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
       else setViewing(name)
     },
     watch: async (item, time = 0) => {
-      if (await library.gameRuns()) library.note("Close the game before watching a recording.")
-      else if (!isPlayable(item)) library.note("Rename this recording using letters, numbers, dots, underscores or hyphens before playback.")
-      else onWatch({ name: item.name, time })
+      if (await library.gameRuns()) {
+        library.note("Close the game before watching a recording.")
+        return
+      }
+      const recording = await library.prepare(item, time)
+      if (recording) onWatch(recording)
     },
     rename: setRenaming,
     remove: async removed => {

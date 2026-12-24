@@ -1,5 +1,5 @@
 import { isPlayableName, playableAlias } from "../core/file-name.ts"
-import { mapInName, mediaFolders, isMedia, mediaSize, renamedMedia } from "../core/media.ts"
+import { mapInName, mediaFolders, isMedia, mediaSize, renamedMedia, watchedCopy } from "../core/media.ts"
 import { readMatches } from "../core/matches.ts"
 import type { MatchSummary } from "../core/matches.ts"
 import { readRecording } from "../core/recording-facts.ts"
@@ -13,6 +13,7 @@ import type { SavedFiles } from "../core/saved-files.ts"
 import { ConfigProfileError } from "../core/profile.ts"
 import { ReaderUnavailable } from "./recording-reader.ts"
 import type { NoReader } from "./recording-reader.ts"
+import type { WatchedRecording } from "./env.ts"
 import { StorageError } from "./storage-words.ts"
 
 // The recordings, screenshots and match summaries that the game saved in this browser, and the recording that is open.
@@ -109,8 +110,8 @@ const listed = (names: readonly string[]): string =>
 const littleRoom = 50_000_000
 export const isNearlyFull = (room: number | null): room is number => room !== null && room < littleRoom
 
-/** Whether the game can be told to play this file. */
-export const isPlayable = ({ name }: Pick<LibraryItem, "name">): boolean => isPlayableName(name)
+/** Whether the game can be told to play this file by its own name. */
+const isPlayable = (name: string): boolean => isPlayableName(name) && !name.startsWith(".") && name.length <= 245
 
 /** "10 Nov 21:14" */
 export function stamp(time: number): string {
@@ -230,6 +231,35 @@ export class Library {
     const { files } = this.#options
     await files.exclusive(async () => {})
     return files.gameIsRunning
+  }
+
+  /**
+   * Makes a recording ready for the game. One whose name the game can't be given is watched from a copy in a place of
+   * its own, which goes when the game is over. Answers what to start, or null when it can't be, and says why.
+   */
+  async prepare({ name, file }: LibraryItem, time: number): Promise<WatchedRecording | null> {
+    if (isPlayable(name)) return { name, time, copied: false }
+    const { files } = this.#options
+    try {
+      const problem = await files.exclusive(async () => {
+        await files.remove(watchedCopy)
+        const room = await this.#room()
+        if (room !== null && file.size > room)
+          return `This recording can’t be watched. The game needs a copy of ${mediaSize(file.size)}, and this browser has ${room > 0 ? mediaSize(room) : "no room"} left for this site.`
+        try {
+          await files.write(watchedCopy, file)
+        } catch (error) {
+          if (!files.gameIsRunning) await files.remove(watchedCopy)
+          throw error
+        }
+        return null
+      })
+      if (problem === null) return { name, time, copied: true }
+      this.note(problem)
+    } catch (error) {
+      this.note(`This recording couldn’t be prepared for the game. ${whyNot(error)}`)
+    }
+    return null
   }
 
   dismiss(): void {

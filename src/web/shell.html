@@ -783,6 +783,8 @@
         }
         if (opfsHome && !await Cod2Fs.settleConnection(opfsHome, gameLaunch?.loadout) && gameLaunch?.loadout)
           throw Error('The loadout chosen for this server is gone. Join again from the launcher.');
+        if (opfsHome && !await Cod2Fs.settleWatched(opfsHome, gameLaunch?.copied).catch(() => false) && gameLaunch?.copied)
+          throw Error('The copy of this recording is gone. Watch it again from Library.');
         // export-begin: codx
         await placeCod2xFiles();
         // export-end

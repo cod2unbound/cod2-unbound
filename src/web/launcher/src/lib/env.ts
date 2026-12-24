@@ -5,8 +5,11 @@ import type {LaunchPreferences, ServerState} from './server-state.ts';
 import type {Directory} from './servers.ts';
 import type {CopyOptions, ImportFile, OnCopy} from './setup.ts';
 
-/** A recording to watch, from a time in milliseconds after its start. */
-export interface WatchedRecording { readonly name: string; readonly time: number }
+/**
+ * A recording to watch, from a time in milliseconds after its start. `copied`: the game can't be given its name and
+ * plays the copy that Library made.
+ */
+export interface WatchedRecording { readonly name: string; readonly time: number; readonly copied: boolean }
 type Install = {files: FileEntry[]};
 type Manifest = {files: (FileEntry & {sha256: string})[]; relay?: string};
 
@@ -46,6 +49,8 @@ declare global {
     opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle>;
     /** Puts the player's own loadout back after a join that chose another. Only with the game's lock. */
     settleConnection(home: FileSystemDirectoryHandle, keep?: string): Promise<boolean>;
+    /** Removes the copy a recording was watched from, unless the game that starts now needs it. Only with the game's lock. */
+    settleWatched(home: FileSystemDirectoryHandle, keep?: boolean): Promise<boolean>;
     getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>;
     queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>;
     inspectInstall(handle: FileSystemDirectoryHandle): Promise<{files: (FileEntry & {file: File})[]}>;

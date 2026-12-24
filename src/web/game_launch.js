@@ -128,13 +128,15 @@ const GameLaunch = (() => {
   const handed = id => typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id);
 
   // A recording in the player's own folder, and where on its time line to begin. The name becomes an engine
-  // argument, so it holds nothing that the game could read as another command.
+  // argument, so it holds nothing that the game could read as another command. A recording with any other name
+  // is watched from the one copy that Library made of it, and its own name only leads back to its page.
   function recordingOf(value) {
     if (value === undefined) return null;
-    const {name, time = 0} = value ?? {};
-    if (typeof name !== 'string' || !/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,240}\.dm_1$/i.test(name) ||
+    const {name, time = 0, copied = false} = value ?? {};
+    if (typeof name !== 'string' || typeof copied !== 'boolean' ||
+        !(copied ? /^[^/\\\p{Cc}]{1,250}\.dm_1$/iu : /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,240}\.dm_1$/i).test(name) ||
         !Number.isInteger(time) || time < 0 || time > 1209600000) throw Error('Invalid launch request.');
-    return {name, time};
+    return {name, time, copied};
   }
 
   // The lists of servers a join can begin from. Home is the launcher's plain address.
@@ -275,7 +277,7 @@ const GameLaunch = (() => {
       args.push('+set', option, '"' + value + '"');
     }
     if (data.address) args.push('+connect', data.address);
-    if (recording) args.push('+demo', recording.name, ...(recording.time ? [String(recording.time)] : []));
+    if (recording) args.push('+demo', recording.copied ? '.watching/recording.dm_1' : recording.name, ...(recording.time ? [String(recording.time)] : []));
     // A recording needs no relay. Naming one spares it the timing requests, and the game's own server list still finds it.
     const relay = data.address && relays.includes(data.relay) ? data.relay : recording ? relays[0] || null : null;
     // Archive and profile preparation can fail before the engine runs. Leave
@@ -290,7 +292,7 @@ const GameLaunch = (() => {
       // A server link can start a game before the first visit to Home.
       try { sessionStorage.setItem(homeScope+'launched','1'); } catch { /* Optional hint. */ }
     }
-    return {args, home:homeOf(home, recording, data.hosted).href, scope:homeScope, relay, address:data.address, password:data.password, hosted:data.hosted, loadout:data.loadout, commit};
+    return {args, home:homeOf(home, recording, data.hosted).href, scope:homeScope, relay, address:data.address, password:data.password, hosted:data.hosted, loadout:data.loadout, copied:!!recording?.copied, commit};
   }
 
   // Older game pages consume the launch in one step.
