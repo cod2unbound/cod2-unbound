@@ -1,0 +1,127 @@
+# CoD2 Unbound 0.6.0 verification
+
+Recorded on 23 and 24 December 2026. See the [release
+notes](../../CHANGELOG.md#060---date). This is a release for the browser only:
+it has no Mac or Windows program, and 0.5.3 stays the current version there.
+
+The browsers ran without a window on one Apple silicon Mac: Chrome for Testing,
+Brave 159 and Firefox 161, each with a profile made for the test. Unless a point
+says otherwise, the games joined our own servers on the same Mac, through a
+relay on the same Mac, with made-up names and keys and a stand-in for the key
+server. So nothing here says how the game plays over a long line, or what a
+loudspeaker, a real keyboard and mouse or a real screen would show. The checks
+ran while faults were being fixed, on several builds; the release build itself
+and the public address are not in this record yet.
+
+## What you need
+
+**Chrome, Brave and Firefox.** Chrome played every game below that names no
+other browser. In Brave a match was played in each edition, and a map was
+downloaded from a match hosted in Chrome. In Firefox both editions were joined
+and played, with sound, mouse and keys, and a CoD2x match was hosted, though
+nobody joined that one.
+
+**Setup copies about 3.7 GB.** In Brave, 28 files with 3,685,129,248 bytes were
+copied from a game folder and Home said that everything was ready. Firefox kept
+the whole game over a restart. A folder of an older version is refused with the
+reason.
+
+**The files are not uploaded.** In Chrome everything that left the browser was
+counted while the whole game was set up: 51 requests, none with a body, about 48
+KB in all. The same counters saw a test upload of 5,000,000 bytes. A match
+hosted afterwards sent about 32 KB of game packets and three questions of 18
+bytes to the relay.
+
+**You need your CD key to join.** Without one, a join stopped with "No CD key.
+The game needs one to join servers." After the key was typed in, the next join
+played.
+
+## New
+
+**Join Original 1.3 and CoD2x servers on the internet.** In Brave, three servers
+that are not ours were joined: the Original game on an Original 1.3 server, and
+the CoD2x game on an Original 1.3 and on a CoD2x server. The player was in after
+6.6 to 8.8 seconds, spawned and fired, and stayed between one and three and a
+half minutes without being removed. This run used a real CD key. All three were
+empty, without a mod and without a password. Whether the key server had answered
+yes could not be seen. The list had 280 servers.
+
+**From the list, by address or from a link.** All three ways were used to join
+our own servers and play. In the launcher alone, a link opened in a new profile
+went on to the game ten times out of ten.
+
+**The game downloads a server's own map or mod.** On our own servers, a mod and
+a custom map that the player lacked were downloaded and played. With 1 packet in
+20 thrown away on purpose, a mod of 1 MB still arrived whole in both editions.
+
+**zPAM.** On our own CoD2x servers in a Linux container, a Search and Destroy
+match was played to its end with zPAM 3.36 and with 4.13: ready-up, timeout,
+half time, overtime and scores were compared with what zPAM's scripts say. The
+other players were bots. The end of the overtime and a few texts were not seen.
+
+**Host a match from the tab.** A second browser joined a hosted match by link
+and by address. A wrong password was refused and the right one accepted; a mod
+and a custom map came from the host's tab; Next Map kept the guests, and a
+kicked player was refused and let in again after five minutes. In CoD2x two
+guests came in at the same second and played a kill and the next round. The Mac
+game joined a hosted match in both editions: each player saw the other, a hit
+counted on both sides, and the guest stayed over a new map. That Mac game was
+built from this version's source, not the published 0.5.3.
+
+**Recordings.** Eleven recordings gave the same rounds and kills as the
+desktop's own reader. Twelve of twelve openings with jumps went on, in both
+editions, with a weapon that came in during the match among them. In Firefox a
+recording was jumped forward and back, also over a change of map.
+
+**Your config.** A loadout made in the page was what the game loaded, and
+changes made in the game came back into the loadout and History. Check-up judged
+it. The import and its review were looked at in the page, without a game.
+
+**Remove everything.** Looked at in the page, without a game: with the CD key
+kept and with it removed.
+
+**The maps.** All 15 maps of the game were loaded one after the other in
+Original 1.3 and looked at in two or three places each.
+
+## Known limitations
+
+**Esc leaves full screen in Brave and Firefox.** Brave was measured to lack the
+function that keeps the key in the game; for Firefox this was read. Esc was not
+pressed on a real screen. Full screen itself was tried in Brave with a stand-in
+for the screen: the picture took the screen's own size, and the player stayed in
+the match.
+
+**A server ends with its tab.** The guests read "The host is gone" 0.2 to 0.3
+seconds after the page was left.
+
+**Downloads from a tab are slow.** 18 KB a second from a host's tab. An ordinary
+server sent 1 MB in 51 seconds over the game's own connection; that is the
+game's own limit.
+
+**Up to nine map or mod files with Original 1.3.** With names of 14 letters, a
+guest downloaded 3, 6, 8 and 9 files and stayed over a new map. With 10 the
+match does not open.
+
+**Servers on your own network.** A private address was refused with a message
+that says so, ten times out of ten.
+
+**A copied ID on CoD2x servers.** An ordinary CoD2x server lets in, and bans,
+whoever sends the ID. A match hosted in a browser refused a player who sent
+somebody else's ID through the relay.
+
+## Not tested
+
+- The public address, and the release build itself.
+- The ordinary Chrome; the checks used Google's build of it for testing.
+- Edge and Safari, and any browser on a Windows or Linux computer.
+- On servers on the internet: other people, mods or files of the server's own,
+  passwords, PunkBuster and a whole match.
+- A Windows or Linux game joining a match hosted in a tab, and one of the
+  published 0.5.3 for Mac.
+- A match with zPAM hosted in a tab.
+- A hosted match on the public server list.
+- How a server's ban on one browser player affects others. To a server that
+  isn't hosted in a browser, all of them come from the relay's address.
+- The game with a window on a real screen, a loudspeaker, a microphone and a
+  screen reader.
+- Korean, Chinese and Japanese text typed into the game.

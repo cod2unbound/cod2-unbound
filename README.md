@@ -8,15 +8,15 @@
 
 # CoD2 Unbound
 
-**Call of Duty 2 multiplayer, native on Apple silicon Macs and on Windows PCs. CoD2x 1.4 compatible.**
+**Call of Duty 2 multiplayer, native on Apple silicon Macs and on Windows PCs, and in a browser tab. CoD2x 1.4 compatible.**
 
 CoD2 Unbound ports the reconstructed [opencod2](https://github.com/opencod2/opencod2)
 engine to native macOS arm64. It runs directly on Apple silicon, with raw mouse
 input, native audio and a Metal renderer. Bring a licensed copy of Call of
 Duty 2: no game content is included. Since 0.5 it also runs on x64 PCs with
 Windows 10 (22H2) or Windows 11, with the same launcher and both editions.
-The browser and Linux are on the [roadmap](docs/ROADMAP.md), which is where
-the name comes from.
+Since 0.6 it also runs in a browser, with nothing to install. Linux is next on
+the [roadmap](docs/ROADMAP.md).
 Until 0.3.6 the app was called CoD2 Silicon.
 
 **To play on Mac:** download the disk image from
@@ -28,7 +28,14 @@ does the rest. A Windows 1.3 install's folder works as it is.
 **To play on Windows:** download `CoD2-Unbound-0.5.3-windows-x64-setup.exe`
 from the same places, run it, and point Setup at your Call of Duty 2 folder.
 
+**To play in a browser:** open [web.cod2unbound.com](https://web.cod2unbound.com)
+in Chrome, Brave or Firefox on a computer, and choose your Call of Duty 2 folder.
+[More about the browser version](#in-a-browser).
+
 ## Status
+
+The current version is `0.5.3` on Mac and Windows and `0.6.0` in the browser.
+0.6.0 is a release for the browser only.
 
 Version `0.5.3` is playable on original 1.3 and CoD2x 1.4 servers, with a
 native launcher, server browser and Config Studio, on Mac and on Windows. Movement, firing, grenades, mounted
@@ -89,6 +96,36 @@ get them. It downloads and builds the pinned SDL release and the Metal library i
 compiles the client and installs `~/Applications/CoD2 Unbound.app`. No original
 game binary is needed to build. A locally built app is not quarantined, so
 Gatekeeper does not block it.
+
+## In a browser
+
+Open [web.cod2unbound.com](https://web.cod2unbound.com). You need:
+
+- **Chrome, Brave or Firefox** on a computer with a keyboard and a mouse. These
+  three were tested, on a Mac.
+- **Your own Call of Duty 2, version 1.3.** Setup copies the files it needs from
+  your folder into the browser, about 3.7 GB. They are not uploaded.
+- **Your CD key**, to join servers.
+
+The launcher has the same pages as on Mac and Windows. Join Original 1.3 and
+CoD2x servers from the list, by address or from a link, host a match, watch your
+recordings and import your config. Settings › Advanced › **Remove Everything…**
+deletes what the browser keeps; removing your CD key is a separate choice there.
+
+What is different in a browser:
+
+- Esc also leaves full screen in Brave and Firefox.
+- A server you host ends when you close its tab. Others join it with a link or
+  the address, from a browser or with the Mac game.
+- Maps and mods that players get from your tab are slow: about a minute for each
+  megabyte. With the original 1.3, a server can offer up to nine map or mod
+  files, fewer with long names.
+- Servers on your own network can't be joined. Use the app for those.
+- CoD2x servers know you by an ID made from your CD key. A server that isn't
+  hosted in a browser can't tell a copied ID from yours, so somebody with a
+  changed game could get it banned.
+
+[What was tested for 0.6.0, and what was not](docs/macos-port/release-0.6.0-verification.md)
 
 ## First run and playing
 
@@ -232,6 +269,10 @@ you uninstall CoD2x itself.
 
 Your Call of Duty 2 game folder isn't touched on either system.
 
+**In a browser** there is nothing to uninstall. Settings → Advanced →
+**Remove Everything…** deletes what the page keeps there and asks separately
+about your CD key.
+
 ## Reporting a problem
 
 **Settings → About → Report a Problem** opens a new issue on GitHub in your
@@ -265,6 +306,8 @@ all of it before you post.
   including any chat you send. CoD2x also sends the server its IDs for this
   Mac. A server can point the game at another address for map and mod
   downloads or, with CoD2x, for an upload of the match recording.
+- **In a browser,** the game's traffic goes through the CoD2 Unbound relay,
+  because a web page can't send it by itself. Your game files are not uploaded.
 - **With CoD2x on,** the game's update check uses HTTPS and can fall back to
   plain UDP. It sends the CoD2x version, a hash of your CD key, CoD2x's
   hardware-derived IDs, the macOS version and build, the country from the
@@ -424,6 +467,8 @@ new performance claims for every release. Verified development results include:
   servers you host. [What was tested for 0.5.2](docs/macos-port/release-0.5.2-verification.md)
 - 0.5.3 adds an uninstaller that asks about your files, and a Kick that works
   for every player. [What was tested for 0.5.3](docs/macos-port/release-0.5.3-verification.md)
+- 0.6.0 brings CoD2 Unbound to the browser and changes nothing on Mac or Windows.
+  [What was tested for 0.6.0](docs/macos-port/release-0.6.0-verification.md)
 - 0.4.9 finds complete game copies in the standard CrossOver and Wine folders.
   [What's new in 0.4.9](CHANGELOG.md#049---2026-12-11)
 - 0.4.0 moves the game from OpenGL to Metal and adds a render scale.

@@ -6,6 +6,56 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+## [0.6.0] - DATE
+
+Call of Duty 2 multiplayer in a browser tab, with nothing to install. You need
+your own copy of the game. This release is for the browser only: the Mac and
+Windows programs stay at 0.5.3 and need no update.
+
+### For players
+
+#### New
+
+- Play in a browser at [web.cod2unbound.com](https://web.cod2unbound.com), on a
+  computer with a keyboard and a mouse. Chrome, Brave and Firefox were tested,
+  on a Mac.
+- Setup copies the files it needs from the folder of your own Call of Duty 2,
+  version 1.3, into the browser: about 3.7 GB. They are not uploaded. To join
+  servers you need your CD key.
+- Join Original 1.3 and CoD2x servers on the internet, from the list, by address
+  or from a link. When a server uses its own map or mod, the game downloads it
+  as you join; so far that was tried on our own servers.
+- Play zPAM matches. Search and Destroy was played to the end on our own servers
+  with zPAM 3.36 and 4.13.
+- Host a match from the tab. Others join with a link or the address, from a
+  browser or with the Mac game. You can set a password, use your own maps and
+  mods, change to the next map and kick players.
+- Watch recordings. Library shows the rounds and kills of a recording; play it
+  in the game and jump forward or back.
+- Use your config. Import a config file and look at every line before anything
+  changes. Check-up and History are there too.
+- Remove everything again. Settings › Advanced lists what this browser keeps,
+  with its size, and deletes it. Removing your CD key is a separate choice.
+
+### Known limitations
+
+- In Brave and Firefox, Esc also leaves full screen.
+- A server you host ends when you close its tab.
+- Maps and mods that players get from your tab are slow: about a minute for each
+  megabyte.
+- With Original 1.3, a server you host can offer up to nine map or mod files,
+  fewer with long names.
+- You can't join servers on your own network from a browser. Use the app for Mac
+  or Windows for those.
+- CoD2x servers know a browser player by an ID made from the CD key. A server
+  that isn't hosted in a browser can't tell a copied ID from yours, so somebody
+  with a changed game could get it banned.
+
+### Technical
+
+- Game traffic goes through the CoD2 Unbound relay, because a web page can't
+  send it by itself.
+
 ## [0.5.3] - 2026-12-24
 
 Uninstall with a choice for your files, a Kick that works for every player, and
