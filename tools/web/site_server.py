@@ -19,6 +19,10 @@ A step that fails undoes the ones before it. The web server's settings are
 saved first and tested before they are loaded. They are not loaded when any
 other site would change. A game in progress stays on the version it started
 with, so an update interrupts nobody.
+
+The site listens on its own public address only. The firewall opens for that
+address, after every other site of the web server was asked there and gave
+nothing.
 """
 import argparse
 import hashlib
@@ -28,6 +32,8 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
+import shlex
 import shutil
 import socket
 import ssl
@@ -71,7 +77,7 @@ def values_from(path):
     if not re.fullmatch(r'[a-z0-9-]+(\.[a-z0-9-]+)+', values.get('host', '')):
         raise ValueError('host: the name of the site, such as play.example.org')
     ip = ipaddress.IPv4Address(values.get('address', ''))
-    if not ip.is_global or ip.is_multicast:
+    if not is_public(ip):
         raise ValueError('address: the public IPv4 address of the server')
     for key in ('folder', 'state', 'caddyfile', 'caddy_sites', 'python'):
         if not re.fullmatch(r'(/[A-Za-z0-9._-]+)+', values[key]):
@@ -98,11 +104,28 @@ def values_from(path):
     return values
 
 
+def is_public(ip):
+    return ip.is_global and not ip.is_multicast
+
+
 def match_ports(values):
     found = re.fullmatch(r'([0-9]{4,5})-([0-9]{4,5})', values['match_ports'])
     if not found:
         raise ValueError('match_ports: FIRST-LAST')
     return int(found[1]), int(found[2])
+
+
+def web_rule(values):
+    """What ufw is told, without its first word."""
+    return f'proto tcp to {values["address"]} port 80,443'
+
+
+def match_rule(values):
+    return f'proto udp to {values["address"]} port {values["match_ports"].replace("-", ":")}'
+
+
+def own_listener(values):
+    return f'\tbind {values["address"]}\n'
 
 
 def service_name(revision):
@@ -235,6 +258,8 @@ def caddy_site(values, revision, policies):
     pages = '\n'.join('\t\t' + line for line in policies.split('\n'))
     return f'''# Made by site_server.py. Change the values and prepare a new version instead.
 {values['host']} {{
+	# A listener of its own, for https and for the way there from http. Sites on every other address stay off it.
+	bind {values['address']}
 	# No visit is recorded.{f' The name also lets the settings in {NAME}-log.caddy leave the player out of errors.' if values['quiet_proxy_errors'] else ''}
 	log {LOG} {{
 		output discard
@@ -394,8 +419,11 @@ Folders
   if {values['caddyfile']} does not read that folder yet, one line at its end does, and goes with the site
 
 Open to the internet
-  TCP 80 and 443   the web server, open already
-  UDP {first} to {last}   one for each match that a browser hosts, {last - first + 1} at once
+  TCP 80 and 443 of {values['address']}   this site and nothing else, once every other site was asked there and gave nothing
+  UDP {first} to {last} of {values['address']}   one for each match that a browser hosts, {last - first + 1} at once
+  In ufw, unless the ports are open already:
+    ufw allow {web_rule(values)}
+    ufw allow {match_rule(values)}
 
 Limits
   {values['connections']} connections, and nobody new while the relay uses {values['busy_at']} percent of one processor
@@ -476,22 +504,26 @@ class Server:
                        f'{(done.stderr or done.stdout).strip()[-600:]}')
         return done.stdout
 
-    def step(self, text, do, undo=None):
+    def step(self, text, do, undo=None, holds=False):
+        """`holds`: the steps before are safe only while this one can be undone."""
         print(('would: ' if self.dry else '- ') + text, flush=True)
         if self.dry:
             return
         # Noted first: a step can fail half way.
         if undo:
-            self.undo.append((text, undo))
+            self.undo.append((text, undo, holds))
         do()
 
     def undone(self):
-        for text, undo in reversed(self.undo):
+        for text, undo, holds in reversed(self.undo):
             print('  undo: ' + text, flush=True)
             try:
                 undo()
             except (Stop, OSError) as error:
                 print(f'  NOT undone, please look at it: {error}', flush=True)
+                if holds:
+                    print('  The steps before it stay as well. Without them another site could be on the web', flush=True)
+                    break
         self.undo = []
 
     def write(self, name, text):
@@ -614,6 +646,9 @@ class Server:
 
         def strip(value):
             if isinstance(value, dict):
+                # Caddy numbers the listeners too, and this site has one of its own. What each listens on tells them apart.
+                value = {' '.join(each['listen']) if re.fullmatch(r'srv[0-9]+', key) and isinstance(each, dict) and
+                         each.get('listen') else key: each for key, each in value.items()}
                 kept = {key: groups.setdefault(each, len(groups)) if key == 'group' and 'handle' in value else strip(each)
                         for key, each in value.items() if key not in (host, 'skip_hosts')}
                 if 'listen' in kept and not kept.get('routes'):
@@ -621,7 +656,8 @@ class Server:
                 return {key: each for key, each in kept.items() if each not in ({}, [])}
             if isinstance(value, list):
                 kept = [strip(each) for each in value if each != host and not (
-                    isinstance(each, dict) and any(match.get('host') == [host] for match in each.get('match') or []))]
+                    isinstance(each, dict) and (each.get('subjects') == [host] or
+                                                any(match.get('host') == [host] for match in each.get('match') or [])))]
                 return [each for each in kept if each != {}]
             return value
 
@@ -679,9 +715,115 @@ class Server:
             return False
         return 'Status: active' in self.run('ufw', 'status', check=False)
 
-    def ports(self, change, ports):
-        rule = ('allow', ports.replace('-', ':') + '/udp')
-        self.run('ufw', *(rule if change == 'open' else ('delete', *rule)))
+    def rule(self, change, rule):
+        self.run('ufw', *(['allow'] if change == 'open' else ['delete', 'allow']), *rule.split())
+
+    def is_open(self, rule):
+        """Whether the owner's rules or this script's let everybody in there already."""
+        want = dict(zip(rule.split()[::2], rule.split()[1::2]))
+        first_last = [[int(port) for port in part.split(':')] for part in want['port'].split(',')]
+        wanted = {port for part in first_last for port in range(part[0], part[-1] + 1)}
+        for line in self.run('ufw', 'show', 'added', check=False).split('\n'):
+            try:
+                words = shlex.split(line)
+            except ValueError:
+                continue
+            if words[:2] != ['ufw', 'allow']:
+                continue
+            words = words[2:words.index('comment')] if 'comment' in words else words[2:]
+            if words[:1] == ['in'] and words[1:2] != ['on']:
+                words = words[1:]
+            if len(words) == 1 and (short := re.fullmatch(r'([0-9:,]+)(?:/(tcp|udp))?', words[0])):
+                given = {'port': short[1], 'proto': short[2] or want['proto']}
+            elif len(words) % 2:
+                continue  # A rule for one network card, or the name of a program.
+            else:
+                given = dict(zip(words[::2], words[1::2]))
+            if set(given) - {'from', 'to', 'port', 'proto'} or given.get('from', 'any') not in ('any', '0.0.0.0/0') or \
+                    given.get('to', 'any') not in ('any', '0.0.0.0/0', want['to']) or \
+                    given.get('proto', want['proto']) != want['proto'] or not re.fullmatch('[0-9:,]+', given.get('port', '')):
+                continue
+            for part in given['port'].split(','):
+                ends = [int(port) for port in part.split(':')]
+                wanted -= set(range(ends[0], ends[-1] + 1))
+        return not wanted
+
+    # Who answers at the site's own address
+
+    def listeners(self):
+        """Every listener in Caddy's own reading: its address, its ports, and the names it serves."""
+        for each in ((self.adapted().get('apps') or {}).get('http', {}).get('servers') or {}).values():
+            names = {name for route in each.get('routes') or [] for match in route.get('match') or []
+                     for name in match.get('host') or []}
+            for listen in each.get('listen') or []:
+                # Anything else is a file on this server that no visitor reaches.
+                if found := re.fullmatch(r'(?:[a-z0-9]+/)?(.*):([0-9]+)(?:-([0-9]+))?', listen):
+                    yield found[1], range(int(found[2]), int(found[3] or found[2]) + 1), names
+
+    def strangers(self):
+        """Each other name with the ports to ask it on, and the names somebody put on this address on purpose."""
+        names, chosen = set(), {}
+        for address, ports, served_names in self.listeners():
+            others = served_names - {self.values['host']}
+            names |= others
+            if address == self.values['address']:
+                for name in others:
+                    chosen.setdefault(name, set()).update(ports)
+        ask = {}
+        for name in sorted(names):
+            on = chosen.get(name, set())
+            # Who chose 443 has the way there from 80 as well.
+            if ports := [port for port in (443, 80) if port not in on and 443 not in on]:
+                ask[name] = ports
+        return ask, chosen
+
+    def listens(self, port):
+        """Whether the web server has a listener on this address itself, beside any on all addresses."""
+        return any(line.split()[3:4] == [f'{self.values["address"]}:{port}']
+                   for line in self.run('ss', '-ltnH', check=False).split('\n'))
+
+    def ask(self, name, port, shown=None):
+        return ask_at(self.values['address'], port, name, (shown or name) if port == 443 else None)
+
+    def leaks(self):
+        """What other sites answer at this address, in words. Nobody has the name that is asked for comparison.
+
+        Caddy keeps one store of certificates, so it shows the other site's there too. That holds only its public name.
+        """
+        nobody = f'{secrets.token_hex(8)}.invalid'
+        for name, ports in self.strangers()[0].items():
+            asked = name.replace('*', 'cod2-web-check', 1)
+            # Also inside this site's own connection: a browser that has one may ask for another name there.
+            if any(reply is not None and not nothing(reply) and reply != self.ask(nobody, port, shown)
+                   for port in ports for shown in ((None, self.values['host']) if port == 443 else (None,))
+                   for reply in [self.ask(asked, port, shown)]):
+                yield name
+
+
+def ask_at(address, port, name, shown):
+    """The reply to a name, with the name taken out, or None. `shown` is the name for the certificate, None for http."""
+    with socket.create_connection((address, port), 5) as link:
+        try:
+            if shown:
+                trust = ssl.create_default_context()
+                trust.check_hostname, trust.verify_mode = False, ssl.CERT_NONE
+                link = trust.wrap_socket(link, server_hostname=shown)
+            link.sendall(f'GET / HTTP/1.1\r\nHost: {name}\r\nConnection: close\r\n\r\n'.encode())
+            reply = http.client.HTTPResponse(link)
+            reply.begin()
+            body = reply.read(65536)
+        except (ssl.SSLError, ConnectionResetError, BrokenPipeError, http.client.HTTPException):
+            return None  # It took the connection and refused the name.
+        finally:
+            link.close()
+    headers = sorted((key.lower(), value.replace(name, 'NAME')) for key, value in reply.getheaders() if key.lower() != 'date')
+    return reply.status, headers, body.replace(name.encode(), b'NAME')
+
+
+def nothing(reply):
+    """How Caddy answers a name that it has no site for."""
+    status, headers, body = reply
+    return status == 200 and not body and {key for key, _ in headers} <= {'server', 'content-length', 'alt-svc', 'connection'}
 
 
 def package_values(folder):
@@ -754,11 +896,12 @@ def install(server, folder, revision):
     server.step(f'copy the version to {server.release(revision)}', copy, lambda: shutil.rmtree(target))
     server.step(f'start the relay {service_name(revision)} and wait for its answer', lambda: server.start(revision),
                 lambda: server.end(service_name(revision)))
-    ports, wanted = state['ports'], server.values['match_ports']
-    if wanted not in ports and server.firewall():
-        server.step(f'open UDP {wanted} in ufw', lambda: server.ports('open', wanted),
-                    lambda: server.ports('close', wanted))
-        ports = [*ports, wanted]
+    opened, web = state.get('opened', []), web_rule(server.values)
+    for rule in [rule for rule in opened if rule.startswith('proto tcp') and rule != web]:
+        # The address changed. Without this site's listener another site could answer at the old one.
+        server.step(f'close the address before: ufw delete allow {rule}', lambda rule=rule: server.rule('close', rule),
+                    lambda rule=rule: server.rule('open', rule))
+        opened = [each for each in opened if each != rule]
     stamp = time.strftime('%Y%m%d-%H%M%S')
     server.step(f'save the web server\'s settings to {server.values["state"]}/saved-{stamp}.json',
                 lambda: server.write(f'{server.values["state"]}/saved-{stamp}.json', json.dumps(before, indent=2) + '\n'))
@@ -770,15 +913,43 @@ def install(server, folder, revision):
     if added:
         print(f'  {server.values["caddyfile"]} does not read that folder. The next step puts this at its end: {added.strip()}')
     server.step('add the site to the web server: compare all other sites, test, then load',
-                lambda: server.show(server.settings(revision)), lambda: server.put_back(before))
+                lambda: server.show(server.settings(revision)), lambda: server.put_back(before), holds=True)
+    ask_others(server)
+    if server.firewall():
+        for what, rule in (('TCP 80 and 443', web), (f'UDP {server.values["match_ports"]}', match_rule(server.values))):
+            if server.is_open(rule):
+                if rule not in opened:
+                    print(f'- {what} of {server.values["address"]} are open already and stay as they are')
+                continue
+            server.step(f'open {what} of this address only: ufw allow {rule}', lambda rule=rule: server.rule('open', rule),
+                        lambda rule=rule: server.rule('close', rule), holds=rule == web)
+            opened = [*(each for each in opened if each != rule), rule]
+    else:
+        print('- ufw is not in use here, so the firewall stays as it is')
     server.step('note which version is on',
-                lambda: server.keep({'current': revision, 'before': state['current'], 'ports': ports,
+                lambda: server.keep({'current': revision, 'before': state['current'], 'ports': state['ports'], 'opened': opened,
                                      'added': added or state.get('added', ''), 'folder_made': folder_made}),
                 lambda: server.keep(state))
     server.step('look at the result', lambda: must_be_right(server))
     server.undo = []
     retire(server, (revision, state['current']))
-    print('Nothing was changed.' if server.dry else 'The site is on.')
+    print('Nothing was changed.' if server.dry else 'The site is on. The web server asks for its certificate again by itself, '
+          'some minutes after the ports opened. "check" says when it is there.')
+
+
+def ask_others(server):
+    """Before the ports open: is there anything but this site at its address?"""
+    asked, chosen = server.strangers()
+    for name in sorted(chosen):
+        print(f'- {name} is bound to {server.values["address"]} by the owner of the server, and stays there')
+
+    def ask():
+        wrong = [text for text, right in address_findings(server) if right is False]
+        if wrong:
+            raise Stop(f'Not right at {server.values["address"]}: ' + '; '.join(wrong))
+
+    server.step(f'ask at {server.values["address"]}, on ports 443 and 80, for every other site of the web server: '
+                f'{", ".join(asked) or "there is none"}. None may answer more than a name that nobody has', ask)
 
 
 def back(server):
@@ -786,10 +957,14 @@ def back(server):
     if not state['before']:
         raise Stop('There is no version before this one. "off" takes the site off')
     revision = state['before']
+    if own_listener(server.values) not in (server.read(server.release(revision) + '/server/site.caddy') or ''):
+        raise Stop(f'The version before does not listen on {server.values["address"]} alone, so going back could put other sites '
+                   'there. "off" takes the site off')
     server.step(f'start the relay of the version before, {service_name(revision)}, if it is not running',
                 lambda: server.start(revision))
     server.step('show that version: compare all other sites, test, then load',
                 lambda: server.show(server.settings(revision)), lambda: server.put_back(before))
+    ask_others(server)
     server.step('note which version is on', lambda: server.keep({**state, 'current': revision, 'before': state['current']}),
                 lambda: server.keep(state))
     server.undo = []
@@ -798,8 +973,13 @@ def back(server):
 
 def off(server):
     state, before = server.state(), server.saved()
+    opened = state.get('opened', [])
+    # First of all: once the site's own listener is gone, one on all addresses would answer there.
+    for rule in [rule for rule in opened if rule.startswith('proto tcp')]:
+        server.step(f'close the web ports: ufw delete allow {rule}', lambda rule=rule: server.rule('close', rule),
+                    lambda rule=rule: server.rule('open', rule))
     server.step('take the site out of the web server: compare all other sites, test, then load',
-                lambda: server.show(server.settings(None)), lambda: server.put_back(before))
+                lambda: server.show(server.settings(None)), lambda: server.put_back(before), holds=True)
     server.undo = []
     if server.neighbours():
         if state.get('added'):
@@ -809,9 +989,11 @@ def off(server):
         server.step(f'delete the empty folder {server.values["caddy_sites"]}', lambda: server.site_folder().rmdir())
     for service in server.services():
         server.step(f'end {service}, with every game on it', lambda service=service: server.end(service))
-    for ports in state['ports']:
-        server.step(f'close UDP {ports} in ufw', lambda ports=ports: server.ports('close', ports))
-    server.step('note that the site is off', lambda: server.keep({'current': None, 'before': None, 'ports': []}))
+    # The first versions of this script opened the match ports of every address and noted only their numbers.
+    for rule in [f'{ports.replace("-", ":")}/udp' for ports in state['ports']] + \
+            [rule for rule in opened if not rule.startswith('proto tcp')]:
+        server.step(f'close the match ports: ufw delete allow {rule}', lambda rule=rule: server.rule('close', rule))
+    server.step('note that the site is off', lambda: server.keep({'current': None, 'before': None, 'ports': [], 'opened': []}))
     print('Nothing was changed.' if server.dry else 'The site is off. Its files are still there.')
 
 
@@ -841,7 +1023,7 @@ def findings(server):
     yield 'no visit is recorded', logs.get(LOG, {}).get('writer', {}).get('output') == 'discard'
     if server.read(server.release(revision) + '/server/log.caddy') is None:
         yield 'by choice, an interrupted download leaves the visitor and the file in the web server\'s log', None
-        yield from served(server, revision)
+        yield from outside(server, revision)
         return
     yield 'errors leave out who was visiting', all(
         name in (logs.get('default', {}).get('exclude') or []) for name in ('http.handlers.reverse_proxy', named)) and \
@@ -850,7 +1032,42 @@ def findings(server):
     # Counted here and never shown.
     yield 'the web server\'s messages of the last day name no visitor of this site', not any(
         values['host'] in line and ('"remote_ip"' in line or '"client_ip"' in line) for line in written.split('\n'))
+    yield from outside(server, revision)
+
+
+def outside(server, revision):
+    yield from address_findings(server)
+    for name in sorted(server.strangers()[1]):
+        yield f'{name} is there too, bound to this address by the owner of the server', None
+    yield from firewall_findings(server)
     yield from served(server, revision)
+
+
+def address_findings(server):
+    """This site has its address to itself. True before the firewall opens, and at every check after."""
+    address, host = server.values['address'], server.values['host']
+    mine = [(at, list(ports)) for at, ports, names in server.listeners() if host in names]
+    yield f'the site is set to listen on {address} alone', mine == [(address, [443])]
+    # Caddy makes the listener for http by itself when it starts, so its settings cannot show that one.
+    for port in (443, 80):
+        yield f'the web server listens on {address} itself, port {port}', server.listens(port)
+    try:
+        reply = server.ask(host, 80)
+        yield 'http leads to https', reply is not None and reply[0] in (301, 302, 307, 308) and \
+            any(key == 'location' and value.startswith('https://NAME') for key, value in reply[1])
+        found = list(server.leaks())
+        yield f'no other site answers there ({len(server.strangers()[0])} asked)' + \
+            (f': {", ".join(found)}' if found else ''), not found
+    except OSError as error:
+        yield f'the other sites could be asked there ({type(error).__name__})', False
+
+
+def firewall_findings(server):
+    if server.firewall():
+        for what, rule in (('web', web_rule(server.values)), ('match', match_rule(server.values))):
+            yield f'the firewall lets players in at the {what} ports', server.is_open(rule)
+    else:
+        yield 'ufw is not in use here, so the ports were not looked at', None
 
 
 def served(server, revision):
