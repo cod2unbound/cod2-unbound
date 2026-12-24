@@ -234,14 +234,14 @@ enum HostingConfig {
         var lines: [(String, String, String)] = [
             ("sv_hostname", safe(server.name, limit: 64), "The name players see in the server list"),
             ("sv_maxclients", String(min(64, max(2, server.players))), "How many players can be on the server at once"),
-            ("g_password", join, "Password to join; empty for an open server"),
-            ("rcon_password", admin, "Admin password, for controlling the server from inside the game; empty turns that off"),
+            ("g_password", join, "Password to join, empty for an open server"),
+            ("rcon_password", admin, "Admin password, for controlling the server from inside the game. Empty turns that off"),
             ("g_gametype", type, "Game type: \(HostingCatalog.gameTypeTitle(type))"),
         ]
         if server.rules == .zpam {
             lines.append(("pam_mode", pamMode(server), "zPAM’s match format: \(HostingCatalog.matchModeTitle(server.matchMode))"))
             lines.append(("sv_wwwDownload", "1", "Players’ games fetch zPAM and its maps over the web"))
-            lines.append(("sv_wwwBaseURL", "http://cod2x.me/zpam", "Where they fetch them from; zPAM’s own default"))
+            lines.append(("sv_wwwBaseURL", "http://cod2x.me/zpam", "Where they fetch them from, zPAM’s own default"))
             // The host's own files: a player's game asks zPAM's address first, then falls back to this server.
             if !content.isEmpty {
                 lines.append(("sv_allowDownload", server.allowDownload ? "1" : "0",
@@ -256,7 +256,7 @@ enum HostingConfig {
                 lines.append(("sv_allowDownload", "1", "Players who lack this server’s custom files download them from it"))
                 if let address = HostingDownloads.check(server.downloadAddress).address {
                     lines.append(("sv_wwwDownload", "1", "Players’ games fetch the custom files from a web address"))
-                    lines.append(("sv_wwwBaseURL", address, "The address; each file is under it in its own folder, as main/name.iwd"))
+                    lines.append(("sv_wwwBaseURL", address, "The address. Each file is under it in its own folder, as main/name.iwd"))
                 } else {
                     lines.append(("sv_wwwDownload", "0", "The server sends the custom files itself"))
                 }

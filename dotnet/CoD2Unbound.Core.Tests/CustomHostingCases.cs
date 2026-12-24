@@ -47,6 +47,7 @@ internal static partial class Program
                     Equal((server.Mod, server.AllowDownload, server.DownloadAddress), (saved.Mod, saved.AllowDownload, saved.DownloadAddress));
                     string? template = row.String("template");
                     Equal(row.String("config"), HostingConfig.Render(server, template, content: content));
+                    Equal(null, SecondCommand(HostingConfig.Render(server, template, content: content)));
                     HostingExportEqual(row.GetProperty("export"),
                         HostingConfig.Export(server, template, release, passwords: false, matchSettings: true, content));
                     var form = new HostedContentPresentation(server, content);

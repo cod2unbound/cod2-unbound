@@ -6,6 +6,14 @@ namespace CoD2Unbound.Core.Tests;
 
 internal static partial class Program
 {
+    /// <summary>The first line that leaves a quote open or has a semicolon outside quotes. The game ends a command at one,
+    /// in a comment as well, and runs what follows.</summary>
+    private static string? SecondCommand(string config) => config.Split('\n').FirstOrDefault(line =>
+    {
+        string[] parts = line.Split('"');
+        return parts.Length % 2 == 0 || parts.Where((part, at) => at % 2 == 0 && part.Contains(';')).Any();
+    });
+
     private static void HostingCases()
     {
         using var fixture = Fixtures("hosting");
@@ -29,11 +37,18 @@ internal static partial class Program
                 Equal(row.String("fileName"), HostingConfig.FileName(server));
                 Equal(row.Int("otherPort"), HostingConfig.OtherPort(server, port => port != 28961));
                 Equal(row.String("config"), HostingConfig.Render(server, template));
+                Equal(null, SecondCommand(HostingConfig.Render(server, template)));
+                Equal(null, SecondCommand(HostingConfig.Render(server, template, passwords: false)));
                 HostingExportEqual(row.GetProperty("export"), HostingConfig.Export(server, template, release, passwords: false, matchSettings: true));
                 HostingExportEqual(row.GetProperty("publicExport"), HostingConfig.Export(server, template, release, passwords: true, matchSettings: false));
             });
         }
 
+        Check("a semicolon in a config's comment counts as a second command, a quoted one does not", () =>
+        {
+            Equal("// Password; quit", SecondCommand("map_rotate\n// Password; quit\n"));
+            Equal(null, SecondCommand("set a \"b;c\"  // d\n"));
+        });
         Check("both launchers write and run the same config file name", () => Equal(root.String("configName"), HostingConfig.ConfigName));
         CustomHostingParity(root.GetProperty("custom"), release);
         CustomHostingCases();
