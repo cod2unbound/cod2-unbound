@@ -1571,7 +1571,7 @@ static int CL_ConsolePrint_AddLine(print_msg_type_t type, const char *txt, int d
             const char *word = buf;
             unsigned int ch = SEH_ReadCharFromString(&word, NULL);
             int charWidth;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || COD2_HOSTED) && defined(COD2_CODX) && COD2_CODX
             {
                 /* CoD2x text.cpp: CoD2x codes become the colour byte too. */
                 int length = Cod2x_ConsoleCode(buf, &color);
@@ -1653,7 +1653,7 @@ static int CL_ConsolePrint_AddLine(print_msg_type_t type, const char *txt, int d
         while (*buf) {
             unsigned char c = (unsigned char)*buf;
             int wordLen = 0;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || COD2_HOSTED) && defined(COD2_CODX) && COD2_CODX
             {
                 /* CoD2x text.cpp: CoD2x codes become the colour byte too. */
                 int length = Cod2x_ConsoleCode(buf, &color);
@@ -2210,7 +2210,7 @@ static BM_NOINLINE void Con_DrawInput(void)
     if (!Sys_IsMainThread())
         return;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || COD2_HOSTED) && defined(COD2_CODX) && COD2_CODX
     prompt = va("%s: %s> ", "CoD2x MP", COD2X_RELEASE);
 #else
     prompt = va("%s: %s> ", "CoD2 MP", COD2_VERSION_SHORT);
