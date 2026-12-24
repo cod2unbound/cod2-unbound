@@ -262,6 +262,7 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
         resolve(!!lock);
         if (!lock) return;
         this.claimed = true;
+        this.kept = this.storage.keepLog(this.server.id);
         this.tell();
         return new Promise(done => { this.release = done; });
       }).then(() => this.tell(), reject);
@@ -320,7 +321,7 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
   }
   // The page is going away, and a browser can keep it with its lock.
   leave() {
-    this.save();
+    if (!this.over) this.save();
     this.release?.();
   }
   failed() {
@@ -333,6 +334,7 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     this.note(null);
     this.release?.();
     this.save();
+    this.kept?.close();
   }
 
   // The server's log for the player: without color codes, and never with a password in it.
@@ -347,7 +349,7 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
   save() {
     clearTimeout(this.timer);
     this.timer = null;
-    if (this.log.length) this.storage.saveLog(this.server.id, this.log.join('\n') + '\n').catch(() => {});
+    if (this.log.length) this.kept?.write(this.log.join('\n') + '\n').catch(() => {});
   }
 };
 

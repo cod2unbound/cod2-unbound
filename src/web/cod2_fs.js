@@ -56,6 +56,39 @@
     }
   }
 
+  // Keeps one value up to date for as long as this page lives. The last write can come while the page is going away:
+  // then there is no time left to open the database, and Chrome drops a change that is not committed at once. So the
+  // database stays open from the start.
+  function keepValue(key) {
+    let db, opening, latest;
+    const open = () => opening ??= openDb().then(found => {
+      const lost = () => { if (db === found) db = opening = undefined; };
+      found.onclose = lost;
+      // Another page needs a newer version of it. The next write opens it again.
+      found.onversionchange = () => { lost(); found.close(); };
+      return db = found;
+    }).catch(error => { opening = undefined; throw error; });
+    const put = found => new Promise((resolve, reject) => {
+      const tx = found.transaction(IDB_STORE, 'readwrite');
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+      tx.objectStore(IDB_STORE).put(latest, key);
+      tx.commit?.();
+    });
+    open().catch(() => {});
+    return {
+      write(value) {
+        latest = value;
+        return db ? put(db) : open().then(put);
+      },
+      // What was written before is still stored.
+      close() {
+        opening?.then(found => found.close(), () => {});
+        db = opening = undefined;
+      },
+    };
+  }
+
   function hasFsAccess() { return typeof global.showDirectoryPicker === 'function'; }
   function hasOpfs() {
     return !!(global.navigator && navigator.storage &&
@@ -734,7 +767,7 @@
         return (await (await opfsDir(await opfsRoot(), HOSTED, false)).getFileHandle(name)).getFile();
       },
       log: id => idbGet(HOSTED_LOG + id),
-      saveLog: (id, text) => idbWrite(store => store.put(text, HOSTED_LOG + id)),
+      keepLog: id => keepValue(HOSTED_LOG + id),
     },
 
     // export-begin: codx
