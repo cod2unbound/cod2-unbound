@@ -80,4 +80,16 @@ addToLibrary({
     {{{ makeSetValue('result', 0, 'count', 'i32') }}};
     wasmfsOPFSProxyFinish(ctx);
   },
+  _wasmfs_opfs_write_access__i53abi: true,
+  _wasmfs_opfs_write_access__deps: ['$wasmfsOPFSAccessHandles'],
+  _wasmfs_opfs_write_access: function(accessID, bufPtr, len, pos) {
+    try {
+      var written = wasmfsOPFSAccessHandles.get(accessID).write(HEAPU8.subarray(bufPtr, bufPtr + len), {at: pos});
+      // On a full disk a browser may store nothing without raising an error.
+      // The C library repeats such a write forever and the game stands still.
+      return len > 0 && written === 0 ? -{{{ cDefs.EIO }}} : written;
+    } catch (error) {
+      return error.name === 'TypeError' ? -{{{ cDefs.EINVAL }}} : -{{{ cDefs.EIO }}};
+    }
+  },
 });

@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 
 const source = readFileSync(new URL('../../src/web/opfs_read.js', import.meta.url), 'utf8')
   .replaceAll('{{{ cDefs.EFAULT }}}', '21').replaceAll('{{{ cDefs.EIO }}}', '29')
-  .replaceAll('{{{ cDefs.EACCES }}}', '2')
+  .replaceAll('{{{ cDefs.EACCES }}}', '2').replaceAll('{{{ cDefs.EINVAL }}}', '28')
   .replace("{{{ makeSetValue('idPtr', 0, 'id', 'i32') }}}", 'idPtr.id = id')
   .replace("{{{ makeSetValue('result', 0, 'count', 'i32') }}}", 'result.count = count');
 
@@ -158,4 +158,27 @@ test('A denied or failed open returns the WasmFS error without allocating a file
     assert.equal(await mount({async getFile() { throw {name}; }}), code);
     assert.equal(files.size, 0);
   }
+});
+
+test('A write that stores nothing on a full disk is an error, never a zero to be repeated', () => {
+  const {scope} = fixture(false);
+  let room = 6;
+  const stored = [];
+  scope.wasmfsOPFSAccessHandles = new Map([[3, {write(data, {at}) {
+    if (at < 0) throw new TypeError('at');
+    if (at > 1000) throw new DOMException('full', 'QuotaExceededError');
+    const taken = data.slice(0, room);
+    room -= taken.length;
+    if (taken.length) stored.push([at, ...taken]);
+    return taken.length;
+  }}]]);
+  scope.HEAPU8.set([1, 2, 3, 4], 16);
+  const write = (length, at) => scope.lib._wasmfs_opfs_write_access(3, 16, length, at);
+  assert.equal(write(4, 0), 4);
+  assert.equal(write(4, 4), 2, 'what still fitted counts');
+  assert.equal(write(4, 6), -29);
+  assert.equal(write(0, 6), 0, 'nothing asked for is no error');
+  assert.equal(write(4, 2000), -29);
+  assert.equal(write(4, -1), -28);
+  assert.deepEqual(stored, [[0, 1, 2, 3, 4], [4, 1, 2]]);
 });
