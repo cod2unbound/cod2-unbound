@@ -85,7 +85,7 @@ struct ReadyCheckPresentation {
             let names = Array(Set(serverSet)).sorted().map { $0.lowercased() }
             let shown = names.count > 3 ? Array(names.prefix(2)) + ["\(names.count - 2) other settings"] : names
             let list = shown.count == 1 ? shown[0] : shown.dropLast().joined(separator: ", ") + " and " + shown.last!
-            lines.append(.init(id: "server", tone: .information, text: "The server sets your \(list) while you play here."))
+            lines.append(.init(id: "server", tone: .information, text: "The server sets your \(list) when you join."))
         }
         let titles = report.rulesetIDs.map { id in rules?.ruleset(id: id)?.title ?? id }
         var exact: [String] = []
@@ -111,7 +111,7 @@ struct ReadyCheckPresentation {
             let actionable = lines.filter { $0.tone == .caution }.count
             if actionable == 0 {
                 kind = .serverSets; title = "This server sets some of your settings"
-                message = "Your loadout doesn’t need to change. They apply only while you play here."
+                message = "Your loadout doesn’t need to change. Some of them can stay that way after you leave."
             } else {
                 kind = .needsChange
                 title = "Your “\(loadout)” loadout needs \(actionable == 1 ? "one change" : "\(actionable) changes") here"

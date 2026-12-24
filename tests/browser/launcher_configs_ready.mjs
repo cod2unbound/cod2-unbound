@@ -76,6 +76,8 @@ test('a loadout that fits is ready, and the button keeps its word', async () => 
   const {check, target, choice} = await player({Scrim: config(250)});
   await check.look(target());
   assert.equal(check.state.finding.kind, 'ready');
+  // The game saves what a server sets, so nothing here may promise that the loadout stays as it is.
+  assert.equal(check.state.finding.note, 'This server sets some of your settings when you join. Some of them can stay that way after you leave.');
   assert.equal(choice().label, null);
 });
 
