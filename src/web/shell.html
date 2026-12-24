@@ -1243,11 +1243,12 @@
     window.addEventListener('pagehide', event => {
       if (leavingPage) return;
       leavingPage = true;
+      // First, because Firefox can stop this function before its end.
+      globalThis.cod2HostedServer?.leave();
       // Safari can freeze both the worker and our timeout in its back/forward
       // cache. Give the local relay its own deadline for this match only.
       if (event?.persisted) transport.workerHost?.leave();
       voiceInput.reset();
-      globalThis.cod2HostedServer?.leave();
       stopBackgroundClock();
       transport.suspended = true;
       if (disconnectPending) { /* Its last packets are on their way. */ }

@@ -488,6 +488,23 @@ test('page exit keeps the same socket through the disconnect frame and forbids a
   transport.close();
 });
 
+test('a hosted server saves its log before anything else when the page goes', () => {
+  for (const persisted of [false, true]) {
+    const steps = [];
+    // Firefox can stop the page's code in any call after the first.
+    const {transport, events} = lifecycle(false, setTimeout, {
+      cod2HostedServer:{leave() { steps.push('saved'); }},
+      voiceInput:{reset() { steps.push('stopped'); throw Error('stopped'); }},
+    });
+    transport.workerHost = {stop() {}, leave() { steps.push('relay'); }};
+    assert.throws(() => events.pagehide({persisted}), /stopped/);
+    assert.deepEqual(steps, persisted ? ['saved', 'relay', 'stopped'] : ['saved', 'stopped']);
+    events.pagehide({persisted});
+    assert.equal(steps.filter(step => step === 'saved').length, 1);
+    transport.close();
+  }
+});
+
 test('socket loss wakes a hidden client and late datagrams are dropped during recovery', async () => {
   const {transport, events, Module, requests, frames} = lifecycle(true);
   const opened = transport.ensureRoute();
