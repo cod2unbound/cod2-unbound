@@ -26,7 +26,7 @@ EM_JS(void, observe_programs, (), {
     Module['gpuProgramResult'] = (name, ok, count) => {
         if (ok && count === links) ready.add(name);
     };
-    Module['checkPrograms'] = () => firstCheck === 17 && links === 17 && ready.size === 17;
+    Module['checkPrograms'] = () => firstCheck === 19 && links === 19 && ready.size === 19;
 });
 
 static int check_shadow_edges(int expected)

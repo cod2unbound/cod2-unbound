@@ -743,6 +743,20 @@ emcc -O2 -flto -Isrc/web tests/browser/browser_model_frame.c src/web/webgl2_comp
   -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/model-check/model.html
 ```
 
+Check the programs of rarer game shaders: a flag that is solid near its pole
+and lit from both sides, the opacity of DX7 flags, and the saved screen of a
+concussion. Open the generated page over HTTP; it ends with `PASS`.
+
+```sh
+mkdir -p build/web/game-programs
+emcc -O2 -flto -Isrc/web tests/browser/browser_game_programs.c src/web/webgl2_compat.c \
+  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -o build/web/game-programs/check.html
+```
+
+A game shader without a program in the browser is drawn as a plain picture.
+Configure a build with `-DCOD2_WEB_NAME_SHADERS=ON` and the browser console
+names each such shader once, `[shader] no program for ...`.
+
 The model check also verifies that shadows attenuate direct sunlight on models
 and world geometry and that disabling them restores the original brightness.
 Run the shadow check over HTTP to verify caster depth, the four blur taps,

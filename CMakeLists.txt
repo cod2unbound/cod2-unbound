@@ -201,6 +201,10 @@ if(COD2_WEB_DRAW_TIMING)
   set_property(SOURCE src/web/draw_timing.c src/PC/gfx_d3d/rb_shade.c src/PC/gfx_d3d/r_rendercmds.c
     APPEND PROPERTY COMPILE_DEFINITIONS COD2_DRAW_TIMING=1)
 endif()
+option(COD2_WEB_NAME_SHADERS "Name each game shader the browser has no program for, once" OFF)
+if(COD2_WEB_NAME_SHADERS)
+  target_compile_definitions(cod2 PRIVATE COD2_NAME_SHADERS=1)
+endif()
 # Keep the native network reader bounds in both wasm32 editions.
 target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H COD2_FEATURE_NET_HARDENING=1)
 # src/web/seams: the browser's blocks of shared files, which include them at
