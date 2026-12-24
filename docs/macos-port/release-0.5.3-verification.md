@@ -11,9 +11,9 @@ code, with no window.
 
 The Windows checks ran on three states while faults were being fixed. After the
 last one came the picture at odd screen sizes, the limits of the game's lists,
-Check-up, History, the check before joining and the sentence about joining again
-after a kick. For Windows those have only the tests and builds named below. The
-signed Setup is checked by itself.
+damaged archives, Check-up, History, the check before joining and the sentence
+about joining again after a kick. For Windows those have only the tests and
+builds named below. The signed Setup is checked by itself.
 
 ## For players
 
@@ -41,6 +41,13 @@ Metal the icons, glow and blur were missing before and are there after; with
 Metal and with OpenGL the light line at the bottom is gone. At 1280 x 720 the
 picture in Original 1.3 is the same as before, byte for byte. It was not run on
 a 16-inch MacBook Pro or on Windows, which uses the same code.
+
+**A damaged map or mod archive no longer freezes or closes the game.** A test
+runs the game's own archive code, in both editions and under a memory checker,
+on made archives and on 206,150 changed copies of a good one. It failed before
+and passes now. The archives of an installed game give the same names, lengths,
+checksums and contents as before. No damaged archive was put into the running
+game, and the test ran on the Mac; Windows uses the same code.
 
 **When an update is offered, What's New lists what it brings.** Tests in both
 launchers read the notes of 0.4.9 to 0.5.2. In the virtual machine 0.5.3 was
