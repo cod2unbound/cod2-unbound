@@ -38,7 +38,7 @@ GfxLightDef *R_RegisterLightDef(const char *name)
 
         if (lightGlob.defCount == 64) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ri.Printf(0, "Loaded light defs:\n");
 #else
             ri.Printf(0, "Exceeded %i light defs. Currently loaded light defs:\n");
@@ -59,14 +59,14 @@ GfxLightDef *R_RegisterLightDef(const char *name)
             return result;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (stricmp(name, "light_dynamic") == 0) {
 #else
         if (stricmp(name, "default") == 0) {
 #endif
             R_Error(1, "Can't load the default light def '%s'", name);
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         name = "light_dynamic";
 #else
         name = "default";
@@ -98,7 +98,7 @@ static void R_SelectClosestLights(const GfxLight **lights, int totalCount, int w
         pivotLight = lights[0];
         i = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     scan_front:
 #endif
         for (;;) {
@@ -115,7 +115,7 @@ static void R_SelectClosestLights(const GfxLight **lights, int totalCount, int w
             score_a = cutoff_a * cutoff_a * dist_b;
             score_b = cutoff_b * cutoff_b * dist_a;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!(score_a >= score_b)) {
 #else
             if (score_a < score_b) {
@@ -136,7 +136,7 @@ static void R_SelectClosestLights(const GfxLight **lights, int totalCount, int w
             score_a = cutoff_a * cutoff_a * dist_b;
             score_b = cutoff_b * cutoff_b * dist_a;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!(score_a >= score_b)) {
 #else
             if (score_a < score_b) {
@@ -146,7 +146,7 @@ static void R_SelectClosestLights(const GfxLight **lights, int totalCount, int w
                 lights[i] = lights[j];
                 lights[j] = tmp;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 goto scan_front;
 #else
                 for (;;) {
@@ -224,7 +224,7 @@ static void R_AddDrawSurfsForLight(const GfxLight *light, const GfxDrawSurf *dra
         bounds = R_BoundsForDrawSurf(surf);
         if (bounds != NULL) {
             distSq = PointToBoxDistSq(origin, bounds, bounds + 3);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!(distSq > cutoffDistSq)) {
 #else
             if (distSq <= cutoffDistSq) {

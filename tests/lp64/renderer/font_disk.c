@@ -37,7 +37,7 @@ int main(void)
     Font *font = R_LoadFont("test", 6);
     assert(font && font->pixelHeight == 18 && font->glyphCount == 1);
     assert(!strcmp(font->name, "font") && font->material == &material);
-    assert(font->glyphs[0].letter == 'A' && (uintptr_t)font->glyphs > UINT32_MAX);
+    assert(font->glyphs[0].letter == 'A' && (sizeof(void *) == 4 || (uintptr_t)font->glyphs > UINT32_MAX));
     release();
     write32(0, UINT32_MAX); assert(!R_LoadFont("test", 6)); release();
     write32(0, 16 + sizeof(Glyph)); write32(8, INT_MAX);

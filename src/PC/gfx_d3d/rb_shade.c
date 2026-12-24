@@ -161,7 +161,7 @@ static int RB_MaterialNameContains(const Material *material, const char *needle)
 static void RB_X64TraceEndSurface(const char *stage, const Material *material,
                                   const MaterialTechnique *technique, const materialCommands_t *mc)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED())
         return;
 #endif
@@ -226,7 +226,7 @@ static void RB_X64TraceEndSurface(const char *stage, const Material *material,
 static void RB_X64TraceSampler(const char *stage, const Material *material, int argType, int dest,
                                const char *sourceName, int codeTexture, GfxImage *image, int samplerState)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED())
         return;
 #endif
@@ -589,7 +589,7 @@ static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samp
         *samplerState = 0x32;
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int mode = r_lightMap->current.integer;
 #else
             int mode = *(int *)((char *)*(void **)imp_r_lightMap + 8);
@@ -1513,7 +1513,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
                     if (!matched) {
                         const Material *mat2 = ((materialCommands_t *)RB_TessBase())->material;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         R_Error(0, "No rule in stateMap '%s' rule set %i matched the current material state for material '%s'",
                                 *(char **)stateMap, rsi, mat2->info.name);
 #else
@@ -1635,7 +1635,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                 float t;
                 {
                     float frac = phase - floorf(phase);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     float angle = (float)((double)frac * 6.283185307179586);
 #else
                     float angle = frac * 6.283185307179586f;
@@ -1795,7 +1795,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
                     if (!matched) {
                         const Material *mat4 = ((materialCommands_t *)RB_TessBase())->material;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         R_Error(0, "No rule in stateMap '%s' rule set %i matched the current material state for material '%s'",
                                 *(char **)stateMap, rsi, mat4->info.name);
 #else
@@ -2147,7 +2147,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                                 MaterialTextureDef *texDef = &textures[ti];
                                 if (texDef->name == textureName || strcmp(texDef->name, textureName) == 0) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                     image = RB_PrepareMaterialTexture(texDef, &samplerState);
 #else
                                     byte semantic = texDef->semantic;
@@ -2192,7 +2192,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (isDx7 && ((MaterialPassDx7 *)pass)->projectToInfinity)
             RB_SetViewMatrixForWDx7(0.0f);
 #endif
@@ -2220,7 +2220,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
         { extern volatile int g_rigid_step; g_rigid_step = 15; }
 
         if (isDx7) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (((MaterialPassDx7 *)pass)->projectToInfinity)
                 RB_SetViewMatrixForWDx7(1.0f);
 #else
@@ -2467,11 +2467,11 @@ void RB_EndSurface(void)
         if (!lockSlot) {
             static int lockslot_warn = 0;
             if (lockslot_warn++ < 5)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 COD2_NATIVE_TRACE_ONLY(
 #endif
                 fprintf(stderr, "[EndSurf] lockSlot NULL at dx->dynamicVertexBuffer, skipping draw\n");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 )
 #endif
             goto cleanup;

@@ -4,7 +4,7 @@
 
 /* Mac 1.3's text for these errors starts with \x15, which shows the message as
  * written instead of looking it up as a localized string. */
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define LOADMAP_FUNNY_LUMP_OFFSET "\x15LoadMap: funny lump offset in %s"
 #define LOADMAP_FUNNY_LUMP_SIZE "\x15LoadMap: funny lump size in %s"
 #define LOADMAP_LUMP_PAST_END "\x15LoadMap: lump extends past end of file in %s"
@@ -100,7 +100,7 @@ static int R_ValidateLump(const GfxBspLoad *load, int lumpOfs, int elemSize, con
 
     if (lumpFileOfs + lumpSize > load->fileSize)
         R_Error(1, LOADMAP_LUMP_PAST_END, s_world.name);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (lumpFileOfs <= 3)
         R_Error(1, LOADMAP_FUNNY_LUMP_OFFSET, s_world.name);
 #else
@@ -116,7 +116,7 @@ static int R_ValidateLump(const GfxBspLoad *load, int lumpOfs, int elemSize, con
 
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     count = lumpSize / elemSize;
     if (lumpSize < 0 || count * elemSize != lumpSize)
         R_Error(1, LOADMAP_FUNNY_LUMP_SIZE, s_world.name);
@@ -321,7 +321,7 @@ void R_InterpretSunLightParseParamsIntoLights(SunLightParseParams *sunParse, Gfx
     diffG = scale * ((SunLightParseParams *)sp)->sunColor[1];
     diffB = scale * ((SunLightParseParams *)sp)->sunColor[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (sunLight) {
         sunLight->position[0] = sunDirection[0];
         sunLight->position[1] = sunDirection[1];
@@ -885,7 +885,7 @@ static void R_LoadPortals_impl(const GfxBspLoad *load)
 
         (*(int *)&((GfxPortal *)d)->plane.coeffs[3]) = *(int *)&plane[3] ^ 0x80000000;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ((GfxPortal *)d)->plane.side[0] = (*(const int *)&plane[0] > 0) ? 0x0c : 0x00;
         ((GfxPortal *)d)->plane.side[1] = (*(const int *)&plane[1] > 0) ? 0x10 : 0x04;
         ((GfxPortal *)d)->plane.side[2] = (*(const int *)&plane[2] > 0) ? 0x14 : 0x08;
@@ -1087,7 +1087,7 @@ static void R_LoadOccluders_impl(const GfxBspLoad *load)
     rgl.occluders = (GfxOccluder *)occluders;
     byte *vertBase = (byte *)rgl.portalVerts;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (i = 0; i < occluderCount; i++) {
         GfxOccluder *out = &rgl.occluders[i];
         int firstPlane = *(int *)diskOcc;

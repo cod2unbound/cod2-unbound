@@ -782,7 +782,7 @@ void CG_Missile(centity_t *cent)
         FxBoltInfo bolt;
 
         bolt.dobjHandle = s1->number;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         bolt.boneIndex = FX_GetBoneIndex(s1->number, scr_const.tag_origin);
 #else
         bolt.boneIndex = FX_GetBoneIndex(s1->number, scr_const.tag_flash);

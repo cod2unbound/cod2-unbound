@@ -13,14 +13,14 @@ static struct DxGlobals * const dx_g = &dx;
 #define MATERIAL_REGPARM2_ABI COD2_REGPARM(2)
 #define MATERIAL_REGPARM3_ABI COD2_REGPARM(3)
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern struct { int cachedShaderCount; GfxCachedShaderText *cachedShaderText; } mtlLoadGlob;
 #else
 extern unsigned char mtlLoadGlob[];
 #endif
 extern dvar_t *r_rendererInUse;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #    define MTLGLOB_COUNT (mtlLoadGlob.cachedShaderCount)
 #    define MTLGLOB_PTR(T) ((T *)mtlLoadGlob.cachedShaderText)
 #    define MTLGLOB_SET_PTR(p) (mtlLoadGlob.cachedShaderText = (p))
@@ -191,7 +191,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_ValidatePassArguments_impl(const Mate
                 }
             }
             if (!found) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Printf("material '%s' using technique '%s' from techniqueSet '%s' doesn't expose a '%s' constant\n",
 #else
                 Com_Printf("material '%s' using technique '%s' from techniqueSet '%s' doesn't have constant '%s'\n",
@@ -211,7 +211,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_ValidatePassArguments_impl(const Mate
                 }
             }
             if (!found) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Printf("material '%s' using technique '%s' from techniqueSet '%s' doesn't expose a '%s' texture\n",
 #else
                 Com_Printf("material '%s' using technique '%s' from techniqueSet '%s' doesn't have texture '%s'\n",
@@ -616,7 +616,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_LoadPassTextureStateDx7_impl(const ch
 
     if (!Com_MatchToken(text, "stage", 1))
         return 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!Com_MatchToken(text, "[", 1))
         return 0;
     {
@@ -666,7 +666,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_LoadPassTextureStateDx7_impl(const ch
     }
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         const byte *entry = (const byte *)&s_textureFuncsDx7[fnIndex];
 #else
         const byte *entry = (const byte *)s_textureFuncsDx7 + fnIndex * 16;
@@ -678,7 +678,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_LoadPassTextureStateDx7_impl(const ch
 #endif
         if (!(validTest & funcValidMask)) {
             const char *desc = (validTest == 1) ? "alpha" : "color";
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_ScriptWarning("%s is only valid for %s", token, desc);
 #else
             Com_ScriptWarning("%s is only valid for %s\n", token, desc);
@@ -740,7 +740,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_LoadPassTextureStateDx7_impl(const ch
             texArg |= 5;
         } else if (strcmp(token, "stage") == 0) {
             if (samplerIndex == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_ScriptWarning("'stage' is not valid for the first texture.  Use 'vertex.color' instead.\n");
 #else
                 Com_ScriptWarning("first stage cannot reference the previous stage\n");
@@ -914,13 +914,13 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
     constantTable = (const byte *)((void *(D3DVTCC *)(void *))((*(void ***)constants)[3]))(constants);   /* was (int**)[3]/(int(*)) -- truncated vtable ptr + return on x64 */
 #endif
     constantCount = *(const unsigned int *)(constantTable + 0xC);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (constantCount > sizeof(usedConstant)) {
         Com_ScriptWarning("Shader has more than 256 constants\n");
         goto fail;
     }
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     *argCount = (byte)constantCount;
     /* Mac tests the low byte before allocating or visiting CTAB records. */
     if (constantCount == 256) {
@@ -1086,7 +1086,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_SetPassShaderArguments_impl(const cha
                 }
                 const char *next = Com_Parse(text);
                 if (next[0] == ']') {
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                     firstRow = 0;
 #endif
                     rowCount = 1;
@@ -1427,7 +1427,7 @@ static Bool MATERIAL_REGPARM3_ABI Material_ParseRuleSet_impl(const char **text, 
                 if (r2 == MTL_PARSE_SUCCESS)
                     goto parse_operator;
                 if (r2 == MTL_PARSE_NO_MATCH) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_ScriptWarning("failed parsing conditional after '&&'\n");
 #else
                     Com_ScriptWarning("can't use '==' for multiple conditions\n");
@@ -1572,7 +1572,7 @@ static Bool MATERIAL_REGPARM2_ABI Material_LoadPassStateMap_impl(const char **te
 
     token = Com_Parse(text);
     if (token[0] == '\0' || token[0] == ';') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_ScriptWarning("missing stateMap filename\n");
 #else
         Com_ScriptWarning("missing stateMap name\n");
@@ -1596,7 +1596,7 @@ static Bool MATERIAL_REGPARM2_ABI Material_LoadPassStateMap_impl(const char **te
             memcpy((void *)(sm + 1), token, nameLen);
 
             Com_BeginParseSession(filename);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_SetScriptWarningPrefix("^1ERROR: ");
 #else
             Com_SetScriptWarningPrefix("");
@@ -1624,7 +1624,7 @@ static Bool MATERIAL_REGPARM2_ABI Material_LoadPassStateMap_impl(const char **te
                 for (i = 0; i < rc; i++, rule += 0x20) {
                     unsigned int v1c = ((MaterialStateMapRule *)rule)->stateBitsClear[1];
                     if (((v1c >> 8) & 7) != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         /* The cursor includes the rule-count word: Mac +0x14. */
                         MaterialStateMapRule *nativeRule = &((MaterialStateMapRuleSet *)rule)->rules[0];
                         unsigned int v14 = nativeRule->stateBitsSet[0];
@@ -1633,7 +1633,7 @@ static Bool MATERIAL_REGPARM2_ABI Material_LoadPassStateMap_impl(const char **te
 #endif
                         if ((v14 & 0x700) > 0x100) {
                             ((MaterialStateMapRule *)rule)->stateBitsClear[1] = v1c | 0x7ff;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             nativeRule->stateBitsSet[0] = (v14 & 0xfffff800) | 0x111;
 #else
                             ((MaterialStateMapRule *)rule)->stateBitsValue[1] = (v14 & 0xfffff800) | 0x111;
@@ -1677,7 +1677,7 @@ static Bool MATERIAL_REGPARM2_ABI Material_LoadPassStateMap_impl(const char **te
                     for (i = 0; i < rc; i++, rule += 0x20) {
                         unsigned int v1c = ((MaterialStateMapRule *)rule)->stateBitsClear[1];
                         if ((v1c & 0x7000000) != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             MaterialStateMapRule *nativeRule = &((MaterialStateMapRuleSet *)rule)->rules[0];
                             unsigned int v14 = nativeRule->stateBitsSet[0];
 #else
@@ -1685,7 +1685,7 @@ static Bool MATERIAL_REGPARM2_ABI Material_LoadPassStateMap_impl(const char **te
 #endif
                             if ((v14 & 0x7000000) > 0x1000000) {
                                 ((MaterialStateMapRule *)rule)->stateBitsClear[1] = v1c | 0x7ff0000;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                 nativeRule->stateBitsSet[0] = (v14 & 0xf800ffff) | 0x01110000;
 #else
                                 ((MaterialStateMapRule *)rule)->stateBitsValue[1] = (v14 & 0xf800ffff) | 0x01110000;
@@ -1788,7 +1788,7 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
 
     fversion = Com_ParseFloat(text);
     version = (int)floorf(fversion * 10.0f + 0.5f);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (version < 20)
         version = 20;
 #else
@@ -2003,7 +2003,7 @@ static MaterialShader *MATERIAL_REGPARM2_ABI COD2_FORCE_ALIGN_ARG_POINTER Materi
                 mtlShader->name = (const char *)(mtl + hdr + shaderSize);
                 memcpy(mtl + hdr + shaderSize, filename, nameLen);
                 memcpy(mtl + hdr, shaderDataPtr, shaderSize);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 mtlShader->programLen = (unsigned short)shaderSize >> 2;
 #else
                 mtlShader->programLen = (unsigned short)(shaderSize >> 2);   /* was *(u16*)(mtl+8) */
@@ -2068,7 +2068,7 @@ extern const byte s_techniqueTypeNames[];
  * can share the (layout-neutral, text-parsed) techset loader. */
 static Bool Material_ResolveTechniqueSet(Material *mtlx, const char *tsName, int imageTrack);
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 static Bool MATERIAL_REGPARM2_ABI Material_FinishLoadingInstance_impl(MaterialObj *material, int imageTrack)
 {
     byte *mtl = (byte *)material;
@@ -2250,7 +2250,7 @@ static Bool Material_ResolveTechniqueSet(Material *mtlx, const char *tsName, int
                             unsigned short ltf = 0;
                             int pi2 = 0;
                             unsigned short lpc = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             MaterialPassDx9 nativePasses[4] = {0};
                             byte *lpd = (byte *)nativePasses;
 #else
@@ -2505,7 +2505,7 @@ static Bool Material_ResolveTechniqueSet(Material *mtlx, const char *tsName, int
                             Com_SetSpaceDelimited(0);
                             int dpi = 0;
                             unsigned short dpc = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             MaterialPassDx7 nativePasses[4] = {0};
                             byte *dpd = (byte *)nativePasses;
 #else
@@ -2531,7 +2531,7 @@ static Bool Material_ResolveTechniqueSet(Material *mtlx, const char *tsName, int
                                     int oi;
                                     for (oi = 0; oi < 5; oi++) {
                                         byte *sp = (byte *)&s_passOptionsDx7[oi];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                         ((MaterialPassDx7 *)dcp)->gridLighting = 0;
                                         ((MaterialPassDx7 *)dcp)->projectToInfinity = 0;
                                         ((MaterialPassDx7 *)dcp)->ambientLighting = 0;
@@ -2562,7 +2562,7 @@ static Bool Material_ResolveTechniqueSet(Material *mtlx, const char *tsName, int
                                         }
                                         {
                                             byte *sp = (byte *)&s_passOptionsDx7[oi];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                             Bool *optionFields[] = {
                                                 &((MaterialPassDx7 *)dcp)->gridLighting,
                                                 &((MaterialPassDx7 *)dcp)->projectToInfinity,
@@ -2690,7 +2690,7 @@ static Bool Material_ResolveTechniqueSet(Material *mtlx, const char *tsName, int
                                     if ((unsigned short)texturesParsed <= 1) {
                                         int fi;
                                         for (fi = texturesParsed; fi < 2; fi++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                             ((MaterialPassDx7 *)dcp)->samplers[fi].type = 3;
 #else
                                             *(unsigned short *)(dcp + 0x0c + fi * 8) = 3;
@@ -2889,7 +2889,7 @@ static Bool Material_ResolveTechniqueSet(Material *mtlx, const char *tsName, int
                     continue;
                 isDx7 = (r_rendererInUse->current.integer == 2);
                 if (isDx7) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     MaterialPassDx7 *passes = (MaterialPassDx7 *)&tech->passArray;
                     for (int pi = 0; pi < passCount; ++pi)
                         if (!Material_ValidatePassArguments_impl(mtlx, tsNameStr, tech->name,
@@ -2920,7 +2920,7 @@ static Bool Material_ResolveTechniqueSet(Material *mtlx, const char *tsName, int
     }
 }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 static Bool MATERIAL_REGPARM2_ABI Material_FinishLoadingInstance(MaterialObj *material, int imageTrack)
 {
     return Material_FinishLoadingInstance_impl(material, imageTrack);
@@ -2992,7 +2992,7 @@ Material *Material_Load(const char *name, int imageTrack)
     int fileSize = Material_LoadFile(name, &fileHandle);
 
     if (fileSize < 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (name[0] != '$')
 #else
         if (Material_ShouldPrintMissingMaterial(name))
@@ -3008,7 +3008,7 @@ Material *Material_Load(const char *name, int imageTrack)
     }
 
     void *mtlData = Material_Alloc(fileSize);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (FS_Read(mtlData, fileSize, fileHandle) != fileSize) {
         FS_FCloseFile(fileHandle);
         Com_Printf("^1ERROR: Short read of material '%s'\n", name);
@@ -3019,7 +3019,7 @@ Material *Material_Load(const char *name, int imageTrack)
 #endif
     FS_FCloseFile(fileHandle);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         Material *m = Material_Marshal32To64((const byte *)mtlData, fileSize, imageTrack);
         if (!m) {

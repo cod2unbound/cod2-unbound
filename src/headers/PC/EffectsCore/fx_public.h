@@ -28,7 +28,7 @@ typedef union TMediaElement TMediaElement;
 typedef struct PrimitiveTemplate PrimitiveTemplate;
 typedef struct TextPool TextPool;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 struct Cylinder {
     int _placeholder;
 };
@@ -61,7 +61,7 @@ struct Emitter {
 
 };
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 struct Flash {
     int _placeholder;
 };
@@ -87,7 +87,7 @@ struct FxBoltFrame {
 
 struct Line {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     union {
         struct Particle base;
         char _base[sizeof(struct Particle)];
@@ -109,7 +109,7 @@ struct Light {
 
 };
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 struct Flash {
     struct Light base;
 };
@@ -117,7 +117,7 @@ struct Flash {
 
 struct OrientedParticle {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     union {
         struct Particle base;
         char _base[sizeof(struct Particle)];
@@ -152,7 +152,7 @@ struct Tail {
 
 };
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 struct Cylinder {
     struct Tail base;
 };
@@ -172,7 +172,11 @@ COD2_ASSERT_FIELD(struct Emitter, _tail, 0x298);
 COD2_ASSERT_FIELD(struct FxBoltFrame, refCount, 0x00);
 COD2_ASSERT_FIELD(struct FxBoltFrame, orientation, 0x08);
 COD2_ASSERT_FIELD(struct Line, _base, 0x000);
+#if COD2_RECONCILED
+COD2_ASSERT_FIELD(struct Line, endpoint, 0x24c);
+#else
 COD2_ASSERT_FIELD(struct Line, endpoint, 0x1C4);
+#endif
 COD2_ASSERT_FIELD(struct Light, base, 0x00);
 COD2_ASSERT_FIELD(struct Light, colorBlendFactor, 0xc4);
 COD2_ASSERT_FIELD(struct Light, sizeBlendFactor, 0xc8);
@@ -181,7 +185,11 @@ COD2_ASSERT_FIELD(struct Light, colorRandChannelInstance, 0xd8);
 COD2_ASSERT_FIELD(struct Light, sizeChannelInstance, 0xe4);
 COD2_ASSERT_FIELD(struct Light, sizeRandChannelInstance, 0xf0);
 COD2_ASSERT_FIELD(struct OrientedParticle, _base, 0x000);
+#if COD2_RECONCILED
+COD2_ASSERT_FIELD(struct OrientedParticle, normal, 0x24c);
+#else
 COD2_ASSERT_FIELD(struct OrientedParticle, normal, 0x1C4);
+#endif
 COD2_ASSERT_FIELD(struct Cloud, base, 0x000);
 COD2_ASSERT_FIELD(struct Cloud, _gap, 0x258);
 COD2_ASSERT_FIELD(struct Cloud, _pad, 0x25d);
@@ -274,7 +282,7 @@ struct ScheduledEffect {
     vec3_t mAxis[3];
     int mSeed;
     int mIndexInBatch;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ScheduledEffect *mScheduledNext;
 #else
     int mScheduledNext;

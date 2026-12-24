@@ -249,7 +249,7 @@ void Image_CreateCubeTexture(GfxImage *image, int edgeLen, int mipmapCount, DWOR
         R_Error(1, "CreateCubeTexture ( %s, %i, %i, %i ) failed: %08x = %s",
                 image->name,
                 (int)image->width,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 actualMipCount, (int)imageFormat, (int)hr, R_ErrorDescription(hr));
 #else
                 mipmapCount, (int)imageFormat, (int)hr, R_ErrorDescription(hr));
@@ -782,7 +782,7 @@ GfxImage *Image_Alloc(const char *name, int category, int semantic, int imageTra
 extern int I_stricmp(const char *, const char *);
 void R_ImageList_f(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     typedef HRESULT(D3DVTCC *GetDescFunc)(void *, UINT, void *);
     ImageList list;
     int imageTrack[20] = {0};
@@ -1480,7 +1480,7 @@ void ZSt16__introsort_loopIPP8GfxImageiPFiS1_S1_EEvT_S5_T0_T1_(
             hi = last;
 
             for (;;) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 while (comp(*lo, pivot))
                     lo++;
                 hi--;

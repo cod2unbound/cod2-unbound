@@ -5,9 +5,7 @@
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "cg_demo_camera.h"
 #include <math.h>
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #include "PC/qcommon/cod2x.h"
@@ -292,7 +290,7 @@ void CG_OffsetThirdPersonView(float height, int clientNum, int chase)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (focusAngles[0] > 45.0f)
         focusAngles[0] = 45.0f;
 #else
@@ -384,7 +382,7 @@ void CG_OffsetThirdPersonView(float height, int clientNum, int chase)
             dist2d = 1.0;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #if defined(COD2_CODX) && COD2_CODX
         if (Cod2x_GameVersion() >= 3)
             angle = atan2((double)dz, (double)dist2d);
@@ -420,7 +418,7 @@ static void CG_CalcViewValues(int detachedCamera)
         cg->refdef.y = 0;
         cg->refdef.width = size + 2;
         cg->refdef.height = cg->refdef.width;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cg->refdef.fov_x = (float)(atan2((double)(float)cg->refdef.width,
                                                (double)(float)size) * 114.59155902616465);
 #else
@@ -613,7 +611,7 @@ static void CG_CalcViewValues(int detachedCamera)
     if (cg->renderingThirdPerson)
         goto do_third_person;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cg->nextSnap->ps.pm_type == 5)
         goto post_lean;
 #endif
@@ -655,7 +653,7 @@ static void CG_CalcViewValues(int detachedCamera)
         {
             float vbob = BG_GetVerticalBobFactor(ps, bobCycle, speed, bobMax);
             cg->refdef.vieworg[2] += vbob;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (COD2_NATIVE_TRACE_ENABLED())
                 Com_Printf("[move-view] time=%d msec=%d xyspeed=%.6f bob=%d cycle=%.9f applied=%.9f max=%.6f\n",
                            cg->time, cg->frametime, (double)speed, ps->bobCycle, (double)bobCycle, (double)vbob, (double)bobMax);
@@ -679,7 +677,7 @@ static void CG_CalcViewValues(int detachedCamera)
         }
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float delta = (float)(cg->time - cg->landTime);
             if (delta < 0.0f)
                 cg->landTime = cg->time - 450;

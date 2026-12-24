@@ -11,7 +11,7 @@ extern float floorf(float x);
 
 extern MarkPoly cg_markPolys[1024];
 extern MarkPoly *cg_freeMarkPolys;
-#if COD2_X64
+#if COD2_RECONCILED
 /* The reconstructed MarkVertAssemblyBuffer typedef is only an int. */
 static GfxWorldVertex nativeMarkVerts[1024];
 #else
@@ -33,10 +33,10 @@ extern void Com_Error(errorParm_t code, const char *fmt, ...);
 
 static inline __attribute__((always_inline)) unsigned char ColorFloatToByte(float f)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x17c1aa: CVTTSS2SI gives INT_MIN for NaN and out-of-range input,
      * and the wrapping subtraction at 0x17c1b4 then selects 255. */
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     float rounded = __builtin_rintf(f * 255.0f);
 #else
     float rounded = floorf(f * 255.0f + 0.5f);
@@ -121,7 +121,7 @@ void CG_AddMarks(void)
 
 void CG_ImpactMark(MaterialHandle markMaterial, const vec_t *origin, const vec_t *dir, float orientation, const vec_t *color, float radius)
 {
-#if COD2_X64
+#if COD2_RECONCILED
     vec3_t axis[3];
     vec_t *axisDir = axis[0];
     vec_t *axisCross = axis[1];
@@ -168,14 +168,14 @@ void CG_ImpactMark(MaterialHandle markMaterial, const vec_t *origin, const vec_t
     fragmentCount = CL_MarkFragments(
         originalPoints,
         origin,
-#if COD2_X64
+#if COD2_RECONCILED
         axis,
 #else
         (const vec3_t *)axisDir,
 #endif
         radius,
         1024,
-#if COD2_X64
+#if COD2_RECONCILED
         nativeMarkVerts,
 #else
         (GfxWorldVertex *)&markVerts,
@@ -194,7 +194,7 @@ void CG_ImpactMark(MaterialHandle markMaterial, const vec_t *origin, const vec_t
 
     for (fragmentIndex = 0; fragmentIndex < fragmentCount; fragmentIndex++) {
         GfxMarkFragment *frag = &markFragments[fragmentIndex];
-#if COD2_X64
+#if COD2_RECONCILED
         GfxWorldVertex *verts = &nativeMarkVerts[frag->firstPoint];
 #else
         GfxWorldVertex *verts = (GfxWorldVertex *)((char *)&markVerts + frag->firstPoint * (int)sizeof(GfxWorldVertex));
@@ -223,7 +223,7 @@ void CG_ImpactMark(MaterialHandle markMaterial, const vec_t *origin, const vec_t
             }
 
             if (oldest->prevMark == NULL) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "CG_FreeLocalEntity: not active");
 #else
                 Com_Error(ERR_DROP, "CG_FreeLocalEntity: not active");

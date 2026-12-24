@@ -39,4 +39,11 @@ static inline int COD2_NativeTraceEnabled(void)
 #define COD2_DEBUG_ONLY(...)
 #endif
 
+/* The browser has no startup switch for the native trace lines: its developer builds always write
+ * them, its release builds leave them out. The empty form stays a statement, for an if before it. */
+#ifndef COD2_NATIVE_TRACE_ONLY
+#define COD2_NATIVE_TRACE_ENABLED() COD2_PORT_DEBUG
+#define COD2_NATIVE_TRACE_ONLY(...) do { COD2_DEBUG_ONLY(__VA_ARGS__) } while (0);
+#endif
+
 #endif

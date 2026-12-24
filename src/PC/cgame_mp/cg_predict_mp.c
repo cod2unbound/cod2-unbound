@@ -245,7 +245,7 @@ void CG_PredictPlayerState(void)
         usercmd_t oldestCmd;
         if (!CL_GetUserCmd(oldest, &oldestCmd)) {
             if (dvar_get_int_safe(dvar_developer) != 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Printf("exceeded PACKET_BACKUP on commands\n");
 #else
                 Com_Printf("CG_PredictPlayerState: CMD_BACKUP exceeded\n");
@@ -312,7 +312,7 @@ void CG_PredictPlayerState(void)
                            oldOrig[1] == oldOrigin[1] &&
                            oldOrig[2] == oldOrigin[2]);
                 if (!isMatch) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Printf("prediction error\n");
 #else
                     Com_Printf("CG_PredictPlayerState: prediction not matched\n");
@@ -377,7 +377,7 @@ void CG_PredictPlayerState(void)
 
             if (pm_type <= 5) {
                 int inDeadState = (pm_type == 4);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if ((unsigned int)pm_type <= 1 || inDeadState) {
 #else
                 if (pm_type <= 1 || inDeadState) {
@@ -442,7 +442,7 @@ postPredict:
     } else {
 
         if (dvar_get_int_safe(dvar_developer) != 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("no prediction run\n");
 #else
             Com_Printf("not moved\n");
@@ -525,7 +525,7 @@ static void Trace_CalcBounds(const vec_t *start, const vec_t *mins, const vec_t 
     hit1 = start[1] + (end[1] - start[1]) * fraction;
     hit2 = start[2] + (end[2] - start[2]) * fraction;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     bounds[0][0] = (hit0 - start[0] < 0.0f ? hit0 : start[0]) + mins[0];
     bounds[0][1] = (hit1 - start[1] < 0.0f ? hit1 : start[1]) + mins[1];
     bounds[0][2] = (hit2 - start[2] < 0.0f ? hit2 : start[2]) + mins[2];

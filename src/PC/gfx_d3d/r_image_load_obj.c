@@ -9,7 +9,7 @@ extern r_global_permanent_t rgp;
 
 extern void Image_Setup(GfxImage *image, int width, int height, int depth, int semantic, int flags, int imageFormat);
 extern int Image_CubemapFace(int face);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Image_GetPicmip(const GfxImage *image, Picmip *picmip);
 #endif
 extern void Image_UploadData(GfxImage *image, int imageFormat, int face, int mipLevel, byte *pixels);
@@ -303,7 +303,7 @@ static void __attribute_regparm__(3) Image_LoadWavelet(GfxImage *image, const by
     decode.bpp = pixelStride;
     decode.mipLevel = startLevel;
     decode.dataInitialized = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     decode.end = NULL; /* Image_PackedFits has read the whole file before */
 #endif
 
@@ -586,7 +586,7 @@ extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 #if COD2_HOSTED
 #include "r_image_load_obj/03.inc"
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* A picture that lacks no more than this is still drawn, with zeroes there. */
 #define IMAGE_FILL 16
 /* What the reader of a packed file looks at past the end: two bytes it is
@@ -760,23 +760,8 @@ Bool Image_LoadFromFile(GfxImage *image)
 
 #if COD2_HOSTED
 #include "r_image_load_obj/04.inc"
-    if (fileData[4] >= 6 && fileData[4] <= 10) {
-        /* The wavelet reservoir refills four bytes beyond its two-byte lead.
-           FS_ReadFile promises only one trailing NUL, not this lookahead. */
-        if (fileLen > 0x7ffffff9) {
-            FS_FreeFile(imageFile);
-            return 0;
-        }
-        byte *padded = Hunk_AllocateTempMemoryInternal(fileLen + 6);
-        memcpy(padded, fileData, fileLen);
-        memset(padded + fileLen, 0, 6);
-        Image_LoadFromData(image, (GfxImageFileHeader *)padded, padded + sizeof(GfxImageFileHeader));
-        Hunk_FreeTempMemory(padded);
-    } else
-        Image_LoadFromData(image, (GfxImageFileHeader *)fileData, fileData + sizeof(GfxImageFileHeader));
-    FS_FreeFile(imageFile);
-    return 1;
-#elif defined(COD2_X64)
+#endif
+#if COD2_RECONCILED
     /* Nothing is created before the file is known to hold what its header says. */
     {
         int packed = fileData[4] >= 6 && fileData[4] <= 10;
@@ -1092,7 +1077,7 @@ static GfxImage *Image_CreateSolidColor(const char *name, int semantic, int imag
     return image;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Exact built-in image names; fixed-length memcmp read past shorter names. */
 #define IMAGE_NAME_IS(name, lit, len) (strcmp(name, lit) == 0)
 #else

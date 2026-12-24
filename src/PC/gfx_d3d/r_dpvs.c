@@ -108,7 +108,7 @@ static inline int R_CullByFrustumPlanes(DpvsPlane *planes, int planeCount, int s
 #endif
             continue;
         planes[i].u.frontal = 0xFF;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(R_DpvsPlaneBoundsTest(&planes[i], bounds) > 0.0f))
 #else
         if (R_DpvsPlaneBoundsTest(&planes[i], bounds) <= 0.0f)
@@ -234,7 +234,7 @@ void R_ClearDpvsScene(void)
 
 void R_SetCullDist(float dist)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac cmpnless keeps unordered inputs and clears nonpositive distances. */
     *(float *)&dpvsConfig = dist <= 0.0f ? 0.0f : dist;
 #else
@@ -295,7 +295,7 @@ static int R_DPVS_REGPARM3_ABI R_FilterEntityIntoCells_r_impl(mnode_t *node, int
     GfxCell *cell = &cells[cellIndex];
 
     if (dpvsScene.modelRefCount >= 4096) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ri.Printf(1, "^1Max xmodel refs (%i) exceeded\n", 4096);
 #else
         R_Error(1, "^1Max xmodel refs (%i) exceeded\n", 4096);
@@ -580,7 +580,7 @@ void R_FrustumClipPlanes(const D3DMATRIX *viewProjMtx, vec4_t *sidePlanes, int s
         fp[2] *= invLen;
         fp[3] *= invLen;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         R_DpvsPlaneSetSideBytes(&frustumPlanes[planeIndex]);
 #else
         frustumPlanes[planeIndex].side[0] = (fp[0] > 0.0f) ? 0x0C : 0x00;
@@ -610,7 +610,7 @@ static void R_DPVS_REGPARM3_ABI R_AddWorldSurfaceWithCull_impl(int surfIndex, co
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((r_portalFineCull)->current.enabled) {
 #else
     if (planeCount > 0 && (r_portalFineCull)->current.enabled) {
@@ -732,7 +732,7 @@ static void R_DPVS_REGPARM3_ABI R_AddAabbTreeSurfaces_r_impl(GfxAabbTree *tree, 
             if ((unsigned char)p->u.frontal > (unsigned)stackLevel)
 #endif
                 continue;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!(R_DpvsPlaneFarBoundsTest(p, tree) < 0.0f))
 #else
             if (R_DpvsPlaneFarBoundsTest(p, tree) >= 0.0f)
@@ -1051,7 +1051,7 @@ static void R_DPVS_REGPARM3_ABI R_AddVisibleSurfacesInCell_impl(const GfxCell *c
                     if (!R_CullByOccluders(0, bounds))
                         goto next_modelref;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                     if ((r_showPortals)->current.integer & 1) {
                         DebugGlobals *debugGlobals = &frontEndDataOut->debugGlobals;
                         R_AddDebugBox(debugGlobals, (float *)modelRef->mins, (float *)modelRef->maxs, (const float *)imp_colorLtYellow);
@@ -1095,7 +1095,7 @@ static void R_DPVS_REGPARM3_ABI R_AddVisibleSurfacesInCell_impl(const GfxCell *c
                 int surfStart = cg->startSurfIndex;
                 int surfCount = cg->surfaceCount;
                 int j;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 for (j = 0; j < surfCount; j++) {
                     int surfIndex = surfStart + j;
                     ((int *)rg.surfaces)[surfIndex] = viewCount;
@@ -1158,7 +1158,7 @@ static inline void R_ComputeOccluderEdgePlane(const vec3_t *v0, const vec3_t *v1
     outPlane->coeffs[2] = cross_result[2];
     Vec3Normalize(outPlane->coeffs);
     float dot = outPlane->coeffs[0] * (*v0)[0] + outPlane->coeffs[1] * (*v0)[1] + outPlane->coeffs[2] * (*v0)[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     outPlane->coeffs[3] = 0.0f - dot;
 #else
     outPlane->coeffs[3] = -dot;
@@ -1320,7 +1320,7 @@ static void R_DPVS_REGPARM3_ABI R_VisitPortalsForCell_impl(const GfxCell *cell, 
             continue;
 
         if (dpvsG.occluderCount == 0x400) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             R_Error(1, "\x15Too many active occluder brushes");
 #else
             R_Error(1, "More than %i active occluders", 0x400);
@@ -1346,7 +1346,7 @@ static void R_DPVS_REGPARM3_ABI R_VisitPortalsForCell_impl(const GfxCell *cell, 
 
             float *eye = dpvsG.eyePos;
             float dot = srcPlane->coeffs[0] * eye[0] + srcPlane->coeffs[1] * eye[1] + srcPlane->coeffs[2] * eye[2] + srcPlane->coeffs[3] * dpvsG.eyeW;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!(dot > 0.0f))
 #else
             if (dot <= 0.0f)
@@ -1356,7 +1356,7 @@ static void R_DPVS_REGPARM3_ABI R_VisitPortalsForCell_impl(const GfxCell *cell, 
             srcPlane->u.frontal = 1;
 
             if (dpvsG.viewPlaneCount == 0x1800) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 R_Error(1, "\x15Too many active occluder faces");
 #else
                 R_Error(1, "More than %i occluder planes", 0x1800);
@@ -1540,7 +1540,7 @@ static void R_DPVS_REGPARM3_ABI R_VisitPortalsForCell_impl(const GfxCell *cell, 
                         vec2_t hullResult[64];
                         int hullCount = Com_ConvexHull(portal->hullPoints, 64, hullResult);
                         if (hullCount >= 64) {
-                            #if defined(COD2_X64)
+                            #if COD2_RECONCILED
                             R_Error(1, "More than %i points on a clipped portal's convex hull\n", 64);
 #else
                             R_Error(1, "More than %i points on a clipped portal's convex hull", 64);
@@ -1719,7 +1719,7 @@ static void R_VisitPortals_impl(const GfxCell *cell, const DpvsPlane *parentPlan
         if ((r_showPortals)->current.integer) {
             if (!((r_portalBevelsOnly)->current.enabled)) {
                 DebugGlobals *debugGlobals = &frontEndDataOut->debugGlobals;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 static const vec4_t color = { 0.0f, 1.0f, 1.0f, 0.25f };
                 R_AddDebugPolygon(debugGlobals, color, hullPointCount, portalVerts);
 #else
@@ -2022,7 +2022,7 @@ static inline int R_CullBoundsAgainstFrustumAndOccluders(const float *bounds, co
     for (i = 0; i < frustumPlaneCount; i++) {
         DpvsPlane *plane = (DpvsPlane *)&frustumPlanes[i];
         plane->u.frontal = 0xFF;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(R_DpvsPlaneBoundsTest(plane, bounds) > 0.0f))
 #else
         if (R_DpvsPlaneBoundsTest(plane, bounds) <= 0.0f)
@@ -2136,7 +2136,7 @@ static void R_AddWorldSurfacesDpvs_impl(const GfxViewParms *viewParms, int camer
         dpvsG.clipPlanes = &dpvsG.eyePlane;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (projW == 0.0f) {
         float farPlaneDist = (r_zfar)->current.value;
         if (farPlaneDist == 0.0f) {

@@ -29,7 +29,7 @@ static void CG_FreeLocalEntity(localEntity_t *le)
     localEntity_t *next_ent = le->next;
 
     if (!prev_ent) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "CG_FreeLocalEntity: not active");
 #else
         Com_Error(1, "CG_FreeLocalEntity: not active");
@@ -77,7 +77,7 @@ void CG_AddMovingTracer(localEntity_t *le)
     dist = le->tracerClipDist - dot;
     {
         float tracerLen = (cg_tracerLength)->current.value;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         dist = dist < tracerLen ? dist : tracerLen;
 #else
         if (dist > tracerLen) {

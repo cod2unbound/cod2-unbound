@@ -24,7 +24,7 @@ static const vec3_t gridBasisDirs[8] = {
 #else
 static vec3_t gridBasisDirs[8];
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void *s_vc_log;
 #else
 static int s_vc_log;
@@ -40,7 +40,7 @@ extern const float colorRed[];
 extern const float colorGreen[];
 extern const float colorYellow[];
 extern const float colorWhite[];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const float colorBlue[];
 #endif
 extern const float vec3_origin[];
@@ -72,7 +72,7 @@ static inline __attribute__((always_inline)) void BuildGridFilename(const char *
     Com_StripExtension(baseName, filename);
     len = strlen(filename) + 5;
     if (len > 63) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15light grid log filename '%s.grid' is too long\n", filename);
 #else
         Com_Error(1, "light grid log filename '%s.grid' is too long\n", filename);
@@ -410,7 +410,7 @@ fallback:
                 newError += dot * dot;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (errorTotal - newError < 0.020000001415610313f) {
 #else
             if (errorTotal - newError < 0.02f) {
@@ -429,7 +429,7 @@ fallback:
 
         {
             float lenSq = errorDirAvg[0] * errorDirAvg[0] + errorDirAvg[1] * errorDirAvg[1] + errorDirAvg[2] * errorDirAvg[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (lenSq < 1.0000001111620804e-06f) {
 #else
             if (lenSq < 0.000001f) {
@@ -561,7 +561,7 @@ void RB_ShowLightVisCachePoints(const vec_t *viewOrigin, const DpvsPlane *clipPl
                 if ((unsigned int)dz <= 1) {
                     debugColor = colorGreen;
                 } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     debugColor = colorYellow;
 #else
                     debugColor = colorRed;
@@ -651,7 +651,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         float fy = samplePos[1] + 131072.0f;
         float fz = samplePos[2] + 131072.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         x0 = ((int)fx) >> 5;
 #else
         x0 = ((int)floorf(fx)) >> 5;
@@ -659,7 +659,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         wx1 = fx * 0.03125f - (float)x0;
         wx0 = 1.0f - wx1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         y0 = ((int)fy) >> 5;
 #else
         y0 = ((int)floorf(fy)) >> 5;
@@ -667,7 +667,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         wy1 = fy * 0.03125f - (float)y0;
         wy0 = 1.0f - wy1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         z0 = ((int)fz) >> 6;
 #else
         z0 = ((int)floorf(fz)) >> 6;
@@ -698,7 +698,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         sampleBoxMaxs[0] = samplePos[0] + 0.5f;
         sampleBoxMaxs[1] = samplePos[1] + 0.5f;
         sampleBoxMaxs[2] = samplePos[2] + 0.5f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         R_AddDebugBox(debugGlobals, sampleBoxMins, sampleBoxMaxs, colorBlue);
 #else
         R_AddDebugBox(debugGlobals, sampleBoxMins, sampleBoxMaxs, colorYellow);
@@ -821,7 +821,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
                 bmax[0] = gridPosX + 1.0f;
                 bmax[1] = gridPosY + 1.0f;
                 bmax[2] = gridPosZ + 1.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 R_AddDebugBox(&backEndData->debugGlobals, bmin, bmax, colorYellow);
 #else
                 R_AddDebugBox(&backEndData->debugGlobals, bmin, bmax, colorRed);
@@ -858,7 +858,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!(maxWeight < 0.98f))
 #else
     if (maxWeight >= 0.98f)

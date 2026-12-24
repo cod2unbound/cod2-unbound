@@ -54,7 +54,7 @@ void FxArchive_BeginReading(const FxArchive *_this, MemoryFile *memFile)
     ((FxArchive *)_this)->zeroCount = 0;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Fatal MemoryFile readers leave through Com_Error. A nonfatal reader leaves
  * memoryOverflow set and supplies zeroes for the unread remainder. */
 static inline __attribute__((always_inline)) void FxArchive_ReadData_core(const FxArchive *_this, void *p, int byteCount)
@@ -163,7 +163,7 @@ void FxArchive_ReadData(const FxArchive *_this, void *p, int byteCount)
     FxArchive_ReadData_core(_this, p, byteCount);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac 0xa9f0e: literal runs have a 0xc0 control; the other controls
  * encode one, two or four literals followed by up to 64 zeroes. */
 void FxArchive_WriteData(const FxArchive *_this, const void *p, int byteCount)
@@ -421,7 +421,7 @@ void FxArchive_ArchiveFxBoltInfo(const FxArchive *_this, FxBoltInfo *bolt)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void FxArchive_ArchiveFxGfxEntity(const FxArchive *_this, FxGfxEntity *entity)
 {
     /* The material token is process-local and is replaced by ArchiveMaterial

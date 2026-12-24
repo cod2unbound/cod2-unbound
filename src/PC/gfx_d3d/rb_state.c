@@ -682,7 +682,7 @@ void RB_ChangeGenTexCoords(int samplerIndex, int genTexCoords)
         break;
     case 2:
         MatrixIdentity44(transform.m);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         transform._32 = -backEnd.texScrollAmountDx7;
 #else
         transform._32 = -backEnd.viewParms->depthHackNearClip;
@@ -1259,7 +1259,7 @@ void RB_UpdateViewportConstants(void)
 #endif
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     halfViewportWidth = (invRenderTargetWidth * (float)viewport.width) * 0.5f;
     halfViewportHeight = (invRenderTargetHeight * (float)viewport.height) * 0.5f;
 #else
@@ -1742,28 +1742,28 @@ void COD2_FORCE_ALIGN_ARG_POINTER RB_SetInitialState(void)
     D3DMATERIAL9 material;
     int stageIndex;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); extern int g_disableRendering; Com_Printf("[dr] SIS entry=%d sizeof(dxState)=%d\n", g_disableRendering, (int)sizeof(dxState)); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
     memset(&dxState, 0, sizeof(dxState));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); extern int g_disableRendering; Com_Printf("[dr] SIS after memset=%d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
     RB_DecideDefaultSamplerState_core();
     RB_SetAnisotropy_core();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); extern int g_disableRendering; Com_Printf("[dr] SIS after sampler=%d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 
@@ -1788,11 +1788,11 @@ void COD2_FORCE_ALIGN_ARG_POINTER RB_SetInitialState(void)
 
     dxState.renderTargetId = R_RENDERTARGET_NONE;
     RB_SetRenderTarget(R_RENDERTARGET_FRAME_BUFFER);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); extern int g_disableRendering; Com_Printf("[dr] SIS after setrendertarget=%d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
     dxState.viewportIsNull = 0;

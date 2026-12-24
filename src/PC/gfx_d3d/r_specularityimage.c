@@ -22,7 +22,7 @@ void Image_BuildSpecularityMap(float shift, byte *pic)
             double normalized = (double)((float)power / 30.0f + shift);
             double logInput;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac's upper-bound jbe also retains unordered values. */
             if (normalized < 0.0)
                 logInput = -0.0;
@@ -39,7 +39,7 @@ void Image_BuildSpecularityMap(float shift, byte *pic)
                 logInput = -175.0;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             exponent = log((double)0.1f) / log(cos((logInput + 180.0) * (M_PI / 720.0)));
 #else
             exponent = log(0.1) / log(cos((logInput + 180.0) * (M_PI / 720.0)));
@@ -51,7 +51,7 @@ void Image_BuildSpecularityMap(float shift, byte *pic)
         for (level = 0; level < 256; level++) {
             double intensity = (double)((float)level * (1.0f / 255.0f));
             double value = pow(intensity, exponent) * 255.0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac's invalid cvttss2si result has a zero low byte. */
             *dst = value != value ? 0 : (byte)(int)floorf((float)value + 0.5f);
 #else

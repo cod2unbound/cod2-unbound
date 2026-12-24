@@ -231,7 +231,7 @@ void UI_LoadArenas(void)
                                 sharedUiInfo.mapList[off / 41].typeBits |= (1 << j);
 #endif
                             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             /* Mac keeps scanning for other matching entries. */
 #else
                             break;

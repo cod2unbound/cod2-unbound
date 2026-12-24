@@ -21,7 +21,7 @@ extern float MacOpenGLUtils_SquareRootLowPrecision(float fp0);
 
 void RB_UploadWaterTexture(GfxImage *image, water_t *water);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int R_WaterTruncateFloat(float value)
 {
     /* Mac cvttss2si returns INT_MIN for unordered or out-of-range input. */
@@ -58,7 +58,7 @@ void RB_UploadWaterTexture(GfxImage *image, water_t *water)
 
     water->writable.frameCount = currentFrame;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((*(const dvar_t **)imp_r_drawWater)->current.enabled == 0) {
 #else
     if ((*(dvar_t **)(g_unknown_195f230))->current.enabled == 0) {
@@ -75,7 +75,7 @@ void RB_UploadWaterTexture(GfxImage *image, water_t *water)
     for (n = -N / 2; n < N / 2; n++) {
         for (m = -M / 2; m < M / 2; m++) {
             float w = water->wTerm[vecKIndex];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
             if (w == 0.0f) {
                 waterData[vecKIndex].real = 0.0f;
@@ -90,7 +90,7 @@ void RB_UploadWaterTexture(GfxImage *image, water_t *water)
             float phaseFloat;
 
             phaseFloat = (float)((double)(w * t) * 162.97466172610083);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             phase = R_WaterTruncateFloat(floorf(phaseFloat + 0.5f)) & 0x3ff;
 #else
             phase = (int)floorf(phaseFloat + 0.5f) & 0x3ff;
@@ -175,7 +175,7 @@ void RB_UploadWaterTexture(GfxImage *image, water_t *water)
                 sqrtMag = __builtin_sqrtf(mag);
                 val = sqrtMag / dz;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* Mac's jbe saturates unordered heights as well. */
                 if (!(val - 1.0f < 0.0f)) {
 #else
@@ -186,7 +186,7 @@ void RB_UploadWaterTexture(GfxImage *image, water_t *water)
                     val = val * 255.0f;
                 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 *dst = (byte)R_WaterTruncateFloat(floorf(val + 0.5f));
 #else
                 *dst = (byte)(int)floorf(val + 0.5f);
@@ -217,7 +217,7 @@ normalmap_path:
                 float real = ptr->real;
                 float imag = ptr->imag;
                 float mag = real * real + imag * imag;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ptr->real = sqrtf(mag);
 #else
                 ptr->real = MacOpenGLUtils_SquareRootLowPrecision(mag);
@@ -234,7 +234,7 @@ normalmap_path:
             int y;
             int ixy_base;
             int ixm1y_base;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int prevYm1 = ymask;
 #endif
 
@@ -249,7 +249,7 @@ normalmap_path:
                     int x;
                     int ixm1y_idx = ixm1y;
                     int ixy_idx = ixy_base;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                     int prevYm1 = ymask;
 #endif
 
@@ -262,14 +262,14 @@ normalmap_path:
                         float dy = h_ixm1y - waterData[ixy_idx].real;
 
                         float lenSq = dx * dx + dy * dy + dz_sqrd_val;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         float len = sqrtf(lenSq);
 #else
                         float len = MacOpenGLUtils_SquareRootLowPrecision(lenSq);
 #endif
                         float invLen = 127.5f / len;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         pixels[0] = (byte)R_WaterTruncateFloat(floorf(dz_val * invLen + 127.5f + 0.5f));
                         pixels[1] = (byte)R_WaterTruncateFloat(floorf(dy * invLen + 127.5f + 0.5f));
                         pixels[2] = (byte)R_WaterTruncateFloat(floorf(dx * invLen + 127.5f + 0.5f));
@@ -295,7 +295,7 @@ normalmap_path:
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         uploadFlag = (byte *)imp_g_WarmOff;
 #else
         uploadFlag = *(byte **)g_unknown_195f22c;
@@ -312,7 +312,7 @@ upload_heightmap:
         int srcWidth, srcHeight, mipIndex;
         byte *uploadFlagPtr;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         uploadFlagPtr = (byte *)imp_g_WarmOff;
 #else
         uploadFlagPtr = *(byte **)g_unknown_195f22c;

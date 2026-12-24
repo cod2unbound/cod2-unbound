@@ -174,7 +174,7 @@ static Bool __attribute_regparm__(2) UI_ParseMenuInternal(const char *menuFile, 
 MenuList *UI_LoadMenus(const char *menuFile, int imageTrack);
 MenuList *UI_LoadMenu(const char *menuFile, int imageTrack);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* g_load's x86 hand-packed layout (loadAssets@0, MenuList@56, itemDef_t*[256]@64,
  * menuDef_t*[128]@1088, packed into a 0x640 blob) relies on 4-byte pointers and
  * overflows/overlaps with 8-byte pointers on x64. Use separate typed storage. */
@@ -937,7 +937,7 @@ static Bool __attribute_regparm__(2) Menu_New(int handle, int imageTrack)
         memset(&token, 0, sizeof(token));
 
         if (!PC_ReadTokenHandle(handle, &token)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             PC_SourceError(handle, "end of file inside menu\n");
 #else
             PC_SourceError(handle, "end of file inside menu");
@@ -973,7 +973,7 @@ static Bool __attribute_regparm__(2) Menu_New(int handle, int imageTrack)
     if (menuList->menuCount > 0x7f) {
         /* The error leaves this function, and only 64 files can be open at a time. */
         PC_FreeSourceHandle(handle);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\025Menu_New: \024EXE_ERR_OUT_OF_MEMORY");
 #else
         Com_Error(ERR_DROP, "too many menus");
@@ -997,7 +997,7 @@ qboolean Item_Parse(int handle, const char (*item)[4])
         memset(&token, 0, sizeof(token));
 
         if (!PC_ReadTokenHandle(handle, &token)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             PC_SourceError(handle, "end of file inside menu item\n");
 #else
             PC_SourceError(handle, "end of file inside menu item");
@@ -1647,7 +1647,7 @@ qboolean ItemParse_columns(const char (*item)[4], int handle)
     listPtr->numColumns = num;
 
     for (i = 0; i < num; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int pos;
         int width;
         int maxChars;
@@ -2026,7 +2026,7 @@ MenuList *UI_LoadMenus(const char *menuFile, int imageTrack)
         Com_Printf("^3WARNING: menu file not found: %s\n", menuFile);
         len = FS_FOpenFileByMode("ui/default.menu", &f, FS_READ);
         if (!f)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\025default.menu file not found. This is a default menu that you should have.\n");
 #else
             Com_Error(ERR_DROP, "default menu file not found");
@@ -2035,7 +2035,7 @@ MenuList *UI_LoadMenus(const char *menuFile, int imageTrack)
 
     if (len > 0x7fff) {
         FS_FCloseFile(f);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\025^1menu file too large: %s is %i, max allowed is %i",
                   menuFile, len, 0x8000);
 #else
@@ -2088,7 +2088,7 @@ MenuList *UI_LoadMenu(const char *menuFile, int imageTrack)
     if (!UI_ParseMenuInternal(menuFile, imageTrack)) {
         Com_Printf("^3WARNING: menu file not found: %s\n", menuFile);
         if (!UI_ParseMenuInternal("ui/default.menu", imageTrack))
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\025default.menu file not found. This is a default menu that you should have.\n");
 #else
             Com_Error(ERR_DROP, "default menu file not found");

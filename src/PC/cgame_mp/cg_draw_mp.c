@@ -9,7 +9,7 @@
 #include <stdlib.h>
 extern void Com_Printf(const char *, ...);
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -56,7 +56,7 @@ extern const dvar_t *cg_synchronousClients;
 extern weaponInfo_t cg_weaponsArray[];
 extern const dvar_t *cg_descriptiveText;
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 extern void Com_Printf(const char *, ...);
 #endif
 
@@ -246,7 +246,7 @@ static inline __attribute__((always_inline)) qboolean CG_UpdateCameraShakeStreng
 
 void CG_StartShakeCamera(float scale, int duration, const vec_t *src, float radius)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cameraShake_t temp = { 0 };
 #else
     cameraShake_t temp;
@@ -558,7 +558,7 @@ unsigned int CG_DrawCrosshairNames(void)
     end[0] = start[0] + cg->refdef.viewaxis[0][0] * 8192.0f;
     end[1] = start[1] + cg->refdef.viewaxis[0][1] * 8192.0f;
     end[2] = start[2] + cg->refdef.viewaxis[0][2] * 8192.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     CG_TraceCapsule(&trace, start, traceMins, traceMaxs, end, cg->nextSnap->ps.clientNum, 0x2000001);
 #else
     CG_TraceCapsule(&trace, start, traceMins, traceMaxs, end, cg->snap->ps.clientNum, 0x2000001);
@@ -582,7 +582,7 @@ unsigned int CG_DrawCrosshairNames(void)
         return 0;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     localClientInfo = &cg->bgs.clientinfo[cg->nextSnap->ps.clientNum];
 #else
     localClientInfo = &cg->bgs.clientinfo[cg->snap->ps.clientNum];
@@ -604,7 +604,7 @@ unsigned int CG_DrawCrosshairNames(void)
     if (!name || !name[0]) {
         return 0;
     }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x text.cpp: every code goes, so a double "^^11" no longer colours the name. */
     if (Cod2x_TextEnabled())
         SV_Cod2xStripTextCodes(name, name, strlen(name) + 1);
@@ -695,7 +695,7 @@ unsigned int CG_CheckTimedMenus(void)
 
             CG_MenuShowNotify(1);
             hasChange = 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             buttonBits = curCmd.buttons;
             goto after_weapon_buttons;
         }
@@ -722,7 +722,7 @@ unsigned int CG_CheckTimedMenus(void)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 after_weapon_buttons:
     if (buttonBits & 0x30000) {
 #else
@@ -759,7 +759,7 @@ after_buttons:
     health = CG_CalcPlayerHealth();
     {
         float threshold = hud_health_startpulse_injured->current.value;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (threshold > health) {
             CG_MenuShowNotify(0);
             goto after_health_fade;
@@ -793,7 +793,7 @@ after_buttons:
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 after_health_fade:
     if (CG_CheckPlayerForLowAmmo() || CG_CheckPlayerForLowClip()) {
 #else
@@ -1024,7 +1024,7 @@ unsigned int CG_ShakeCamera(void)
     }
 
     if (bestSize <= 0.0f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cg->cameraShakePhase = (float)((double)crandom() * 3.141592653589793);
 #else
         cg->cameraShakePhase = crandom() * 3.14159265358979323846f;
@@ -1037,17 +1037,17 @@ unsigned int CG_ShakeCamera(void)
     }
 
     phase = cg->cameraShakePhase;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cg->refdefViewAngles[0] += (float)sin((double)sx * 25.132741228718345 + (double)phase) * bestRumble * 18.0f * bestSize;
 #else
     cg->refdefViewAngles[0] += (float)sin((double)(sx * 25.132741228718345f + phase)) * bestRumble * 18.0f * bestSize;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cg->refdefViewAngles[1] += (float)sin((double)sx * 47.12388980384689 + (double)phase) * bestRumble * 16.0f * bestSize;
 #else
     cg->refdefViewAngles[1] += (float)sin((double)(sx * 47.12388980384689f + phase)) * bestRumble * 16.0f * bestSize;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cg->refdefViewAngles[2] += (float)sin((double)sx * 37.69911184307752 + (double)phase) * bestRumble * 10.0f * bestSize;
 #else
     cg->refdefViewAngles[2] += (float)sin((double)(sx * 37.69911184307752f + phase)) * bestRumble * 10.0f * bestSize;
@@ -1090,7 +1090,7 @@ qboolean CG_DrawFollow(void)
     } else {
         clientName = "?";
     }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_TextEnabled()) {
         /* CoD2x text.cpp: the followed player's name without codes. */
         static char cleanName[64];
@@ -1353,7 +1353,7 @@ unsigned int CG_DrawChatMessages(void)
             alphaPercent = 1.0f;
             backgroundAlpha = 0.60000002f;
         } else {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             alphaPercent = timeRemaining * 0.005f;
 #else
             alphaPercent = timeRemaining / 200.0f;
@@ -1366,7 +1366,7 @@ unsigned int CG_DrawChatMessages(void)
         }
 
         msg = cgs->teamChatMsgs[index];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         {
             /* CoD2x text.cpp: the background takes the colour of the line's first colour code. */
             char code;
@@ -1535,7 +1535,7 @@ static inline int CG_RoundFPS(float value)
     __asm fistp result
 
     return result;
-#elif COD2_APPLE_SDK
+#elif COD2_RECONCILED
     return (int)__builtin_rintf(value);
 #else
     return (int)floorf(value + 0.5f);
@@ -2325,7 +2325,7 @@ unsigned int CG_Draw2D(void)
 
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cg_drawLagometer->current.enabled && !cgs->localServer) {
         float prev;
         int i;
@@ -2456,7 +2456,7 @@ unsigned int CG_Draw2D(void)
 
     CG_DrawDisconnect();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         int now = Sys_Milliseconds();
         const statmonitor_t *statsArray;
@@ -2483,7 +2483,7 @@ unsigned int CG_Draw2D(void)
             float y = 200.0f;
             int i;
             for (i = 0; i < statsCount; ++i) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 const statmonitor_t *entry = &((const statmonitor_t *)statsArray)[i];
                 if (now <= entry->endtime)
                     UI_DrawHandlePic(2.0f, y, 0.0f, 0.0f, 1, 0, 0, entry->material);
@@ -2634,7 +2634,7 @@ unsigned int CG_Draw2D(void)
         CG_Draw2D_DrawBottomOverlays(cg);
         return 0;
     } else {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         float notifyY = __builtin_rintf(cgs->compassY -
                                (cg_hudCompassSize->current.value - 1.0f) * cgs->compassHeight + 12.0f);
 #else
@@ -2646,7 +2646,7 @@ unsigned int CG_Draw2D(void)
             alpha = 1.0f;
         } else {
             float *fade = CG_FadeColor(cg->scoreFadeTime, 100, 100);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (fade == 0) {
 #else
             if (cg->scoreFadeTime == 0 || fade == 0) {

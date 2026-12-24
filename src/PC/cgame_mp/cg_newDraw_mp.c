@@ -31,7 +31,7 @@ extern const dvar_t *hud_health_startpulse_critical;
 extern const dvar_t *hud_health_pulserate_injured;
 extern const dvar_t *hud_health_pulserate_critical;
 extern const dvar_t *hud_deathQuoteFadeTime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static vec4_t color = { 1.0f, 1.0f, 1.0f, 1.0f };
 #else
 static vec4_t color;
@@ -120,7 +120,7 @@ enum {
     CG_GAME_TYPE = 39,
     CG_KILLER = 50,
     CG_SPECTATORS = 60,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     CG_CAPFRAGLIMIT = 67,
     CG_1STPLACE = 68,
 #else
@@ -836,7 +836,7 @@ void CG_DrawHoldBreathHint(const rectDef_t *rect, struct Font_s *font, float fon
 
     text = UI_ReplaceConversionString(UI_SafeTranslateString("PLATFORM_HOLD_BREATH"), binding);
     textWidth = UI_TextWidth(text, 0, font, fontscale);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     textOffset = (int)__builtin_rintf(textWidth * 0.5f);
 #else
     textOffset = (int)(textWidth * 0.5f + 0.5f);
@@ -970,7 +970,7 @@ void CG_DrawPlayerCompassBack(const rectDef_t *rect, MaterialHandle material, ve
     float sizeScale;
     float height;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     duration = (int)__builtin_rintf(1000.0f * hud_fade_compass->current.value);
 #else
     duration = (int)floorf(1000.0f * hud_fade_compass->current.value + 0.5f);
@@ -1020,7 +1020,7 @@ static inline __attribute__((always_inline)) int CG_FadeDurationMsec(const dvar_
     if (!fadeDvar) {
         return 0;
     }
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     return (int)__builtin_rintf(fadeDvar->current.value * 1000.0f);
 #else
     return (int)floorf(fadeDvar->current.value * 1000.0f + 0.5f);
@@ -1097,7 +1097,7 @@ static inline __attribute__((always_inline)) void CG_DrawHudPic(const rectDef_t 
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     CL_DrawStretchPic(rect->x, rect->y, rect->w, rect->h, rect->horzAlign, rect->vertAlign,
                       0.0f, 0.0f, 1.0f, 1.0f, color, material);
 #else
@@ -1116,7 +1116,7 @@ static inline __attribute__((always_inline)) int CG_RoundStanceFadeDuration(floa
     __asm fistp result
 
     return result;
-#elif COD2_APPLE_SDK
+#elif COD2_RECONCILED
     return (int)__builtin_rintf(value);
 #else
     return (int)floorf(value + 0.5f);
@@ -1511,7 +1511,7 @@ static void CG_DrawPlayerAmmoValue(const rectDef_t *rect, struct Font_s *font, f
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerAmmoBackdrop(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     vec_t drawColor[4];
@@ -1574,7 +1574,7 @@ static inline __attribute__((always_inline)) const char *CG_GetWeaponDisplayText
     return weapInfo->pszTranslatedDisplayName;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) float CG_WeaponSelectFadeAlpha(const cg_t *cg)
 {
     float *fadeColor = CG_FadeColor(cg->weaponSelectTime, 1800, 700);
@@ -1743,7 +1743,7 @@ static void CG_DrawPlayerWeaponNameBack(const rectDef_t *rect, struct Font_s *fo
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerWeaponModeIcon(const rectDef_t *rect, MaterialHandle fallbackMaterial, vec_t *color)
 {
     weaponInfo_t *weapInfo;
@@ -1903,7 +1903,7 @@ static void CG_DrawPlayerHealthBack(const rectDef_t *rect, MaterialHandle materi
         pulseRate = hud_health_pulserate_injured;
     else
         return;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     duration = (int)__builtin_rintf(1000.0f * pulseRate->current.value);
 #else
     duration = (int)floorf(1000.0f * pulseRate->current.value + 0.5f);
@@ -2020,7 +2020,7 @@ static inline __attribute__((always_inline)) void CG_DrawLowHealthOverlay(const 
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) void CG_DrawPlayerCompass(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     rectDef_t compassRect;
@@ -2077,7 +2077,7 @@ static inline __attribute__((always_inline)) void CG_DrawPlayerCompass(const rec
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) void CG_DrawPlayerCompassFriendliesOwnerdraw(rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     CG_DrawCompassFriendlies(rect, material, color);
@@ -2252,7 +2252,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     if (CG_DemoCameraDetached() && CG_IsPlayerHudOwnerDraw(ownerDraw))
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     (void)text_x;
     (void)text_y;
     rect.x = x;
@@ -2285,7 +2285,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     case CG_RED_SCORE:
         CG_DrawScore(0, &rect, font, scale, color, material, textStyle);
         break;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     case CG_PLAYER_LOCATION:
         if (cg->nextSnap && (unsigned int)cg->nextSnap->ps.clientNum < 64) {
             const clientInfo_t *clientInfo = &cg->bgs.clientinfo[cg->nextSnap->ps.clientNum];
@@ -2407,7 +2407,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         CG_DrawLowHealthOverlay(&rect, material, color);
         break;
     case CG_TEAM_COLOR:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (cg->nextSnap && (unsigned int)cg->nextSnap->ps.clientNum < 64) {
             const clientInfo_t *clientInfo = &cg->bgs.clientinfo[cg->nextSnap->ps.clientNum];
             if (clientInfo->infoValid)

@@ -16,7 +16,7 @@ extern void Com_Error(int level, const char *fmt, ...);
 extern void Z_FreeInternal(void *ptr);
 extern void *Z_MallocInternal(int size);
 extern int FS_FOpenFileRead(const char *filename, fileHandle_t *f, qboolean uniqueFILE);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int FS_FOpenFileByMode(const char *filename, fileHandle_t *f, fsMode_t mode);
 #endif
 extern int FS_Read(void *buffer, int len, int f);
@@ -126,7 +126,7 @@ static Bool BM_NOINLINE FX_ParseEffectFile(const char *name, GenericParser2 *par
     char *bufParse;
 
     Com_sprintf(fileName, sizeof(fileName), "fx/%s.efx", name);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     fileLength = FS_FOpenFileByMode(fileName, &fileHandle, FS_READ);
 #else
     fileLength = FS_FOpenFileRead(fileName, &fileHandle, 0);

@@ -11,7 +11,7 @@ extern dvar_t *r_rendererInUse;
 #include "imports.h"
 /* dvar globals */
 extern const dvar_t *r_fog;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const dvar_t *r_zfar;
 #endif
 extern int alwaysfails;
@@ -132,13 +132,13 @@ void RB_SetIteratorFog(void)
     be->codeConsts[29][2] = fg;
     be->codeConsts[29][3] = fa;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float fogEnd = r_zfar->current.value;
 #else
     float *viewInfo = *(float **)g_viewInfo;
     float fogEnd = viewInfo[2];
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* r_zfar at the fog's start leaves no range to divide by: keep the map's own end. */
     if (fogEnd == 0.0f || fogEnd == fog->fogStart) {
 #else

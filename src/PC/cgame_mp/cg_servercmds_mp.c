@@ -1,7 +1,7 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "PC/client_mp/cl_demo_seek.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "PC/universal/windows_number.h"
 #endif
 #include "imports.h"
@@ -199,7 +199,7 @@ void CG_ParseCodinfo(void)
     }
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* CoD2x text.cpp: when a chat message is split, the next line starts with the
    colour, bar, rainbow and font still in effect, not only the last "^N"; codes
    take no room in the 90 characters of a line. Colours are kept as the codes
@@ -703,7 +703,7 @@ void CG_ParseFog(void)
     transitionTime = atoi(token);
 
     CL_SetFog(1, start, (float)halfDist_d,
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
               (int)(unsigned char)(int)Q_WindowsScaleDoubleToInt(val4_d, 255),
               (int)(unsigned char)(int)Q_WindowsScaleDoubleToInt(val5_d, 255),
               (int)(unsigned char)(int)Q_WindowsScaleDoubleToInt(val6_d, 255),
@@ -975,7 +975,7 @@ static void CG_ServerCommandChat(const char *context, qboolean addToTeamChat)
     CG_CopyCleanChatString(message, sizeof(message), message);
 
     if (addToTeamChat) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         /* CoD2x text.cpp: the name in the chat shows in its team colour, without its own codes. */
         char line[sizeof(message)];
         I_strncpyz(line, message, sizeof(line));
@@ -1002,7 +1002,7 @@ static void CG_ParseScores(void)
     if (scoreCount > 64) {
         scoreCount = 64;
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cg->numScores = scoreCount;
 #else
     if (scoreCount < 0) {
@@ -1029,7 +1029,7 @@ static void CG_ParseScores(void)
         argBase = 4 + i * 5;
         score = &cg->scores[i];
         client = atoi(CG_Argv(argBase));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         score->client = client;
 #else
         if (client < 0 || client > 63) {
@@ -1047,7 +1047,7 @@ static void CG_ParseScores(void)
             score->hStatusIcon = CL_RegisterMaterialNoMip(CL_GetConfigString(iconIndex + 0x16), 7);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((unsigned int)client > 63) {
             client = 0;
             score->client = 0;
@@ -1088,7 +1088,7 @@ static void CG_SetVoteStringFromConfigString(const char *configString)
     inPos = 0;
     outPos = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac limits consumed input, including a map name with an empty display name.
      * Keep the native output bound instead of reproducing its stack overflow. */
     while (configString && inPos <= 255 && outPos < (int)sizeof(converted) - 1) {
@@ -1225,7 +1225,7 @@ static void CG_ConfigStringModified(int index)
 static void CG_ReverbCmd(void)
 {
     int argc;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int priority;
     float drylevel, wetlevel;
     int fadeTime;
@@ -1238,7 +1238,7 @@ static void CG_ReverbCmd(void)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     priority = atoi(CG_Argv(1));
     drylevel = (float)atof(CG_Argv(3));
     wetlevel = (float)atof(CG_Argv(4));
@@ -1281,7 +1281,7 @@ void CG_ServerCommand(void)
 {
     const char *cmd;
     int value;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     WeaponDef *offhand;
 #endif
 
@@ -1298,7 +1298,7 @@ void CG_ServerCommand(void)
         value = atoi(CG_Argv(1));
         if (!CG_CommandNumberFits("weapon", value, 0, BG_GetNumWeapons()))
             return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!value || ((offhand = BG_GetWeaponDef(value)) && offhand->offhandClass)) {
 #else
         if (!value || BG_GetWeaponDef(value)) {
@@ -1382,7 +1382,7 @@ void CG_ServerCommand(void)
         return;
     case 'q':
         if (CG_PlaySoundOnFirstClient()) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int fadeTime = atoi(CG_Argv(2));
             float volume = (float)atof(CG_Argv(1));
             SND_FadeAllSounds(volume, fadeTime);
@@ -1410,7 +1410,7 @@ void CG_ServerCommand(void)
     case 'v': {
         char dvarName[150];
         I_strncpyz(dvarName, CG_Argv(1), sizeof(dvarName));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (COD2_NATIVE_TRACE_ENABLED())
 #endif
         if (strncmp(dvarName, "ui_allow_join", 13) == 0) {

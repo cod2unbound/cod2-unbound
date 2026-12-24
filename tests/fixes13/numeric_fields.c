@@ -1,8 +1,6 @@
 #include "common_types.h"
 #include <assert.h>
-#if defined(COD2_X64)
 #include <math.h>
-#endif
 #include <stdio.h>
 #include <string.h>
 static dvar_t language, variable;
