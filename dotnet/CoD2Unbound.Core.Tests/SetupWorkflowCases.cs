@@ -344,6 +344,28 @@ internal static partial class Program
                 LaunchRecovery.Classify(overLimit, false, true, "Choose a complete game data folder before launching."));
         });
 
+        Check("Setup refuses a game inside the launcher's own folder and keeps one that is in use there", () =>
+        {
+            var files = new ArchiveFiles();
+            var storage = new MemoryPlatform("C:/home");
+            foreach (string archive in GameArchives.Required)
+                foreach (string root in new[] { "C:/games", "C:/home/games", "C:/home/new" })
+                    files.Present.Add((root, archive));
+            SetupSession Session(string initial, bool remembered) => new(files, storage, storage, initial, false, step: SetupStep.Data,
+                initialDataIsRemembered: remembered, inOwnFolder: path => path.StartsWith("C:/home/", StringComparison.Ordinal));
+            var setup = Session("C:/games", remembered: false);
+            var refused = setup.ChooseData("C:/home/games", picked: true);
+            Equal((SetupDataState.InOwnFolder, SetupSession.OwnFolderMessage), (refused.State, refused.Problem));
+            Equal("C:/games", setup.DataPath);
+            Equal(false, Sync(setup.ContinueAsync()));
+            Equal(SetupDataState.InOwnFolder, Session("C:/home/games", remembered: false).Data.State);
+            Equal(SetupDataState.Damaged, setup.ChooseData("C:/home/empty").State);
+            var used = Session("C:/home/games", remembered: true);
+            Equal((SetupDataState.Found, SetupDataState.InOwnFolder, SetupDataState.Found),
+                (used.Data.State, used.ChooseData("C:/home/new").State, used.ChooseData("C:/home/games").State));
+            Equal(true, Sync(used.ContinueAsync()));
+        });
+
         Check("A complete remembered Steam folder stays ready after setup", () =>
         {
             var files = new MemoryPlatform("C:/game");

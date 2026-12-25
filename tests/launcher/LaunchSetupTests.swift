@@ -894,9 +894,22 @@ final class QuietApplication: NSApplication {
         let afterRefusal = try Data(contentsOf: saved)
         precondition(afterRefusal == expected, "Settings must keep the previous folder on disk")
 
+        // Inside the launcher's own folder: refused with the reason in Setup and Settings, for a download too.
+        let inside = model.home.appendingPathComponent("Games/CoD2")
+        try files.createDirectory(at: inside.appendingPathComponent("main"), withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: model.home.appendingPathComponent("Games")) }
+        for archive in GameArchives.names { try ArchiveFixture.archive().write(to: inside.appendingPathComponent("main/" + archive)) }
+        model.useGameData(inside)
+        precondition(model.dataChangeError == OwnFolder.message && model.dataPath == limit.path)
+        model.setupStep = .data
+        precondition(!model.chooseData(inside) && model.dataError == OwnFolder.message && !model.setupCanContinue && model.dataPath == limit.path)
+        precondition(model.chooseData(limit))
+
         model.setupStep = .data
         model.offerSteam()
         let destination = model.steam.folder
+        model.chooseSteamFolder(model.home.appendingPathComponent("Games/New"))
+        precondition(model.steam.folder == destination && model.setupError == OwnFolder.downloadMessage)
         model.chooseSteamFolder(over)
         precondition(model.steam.folder == destination && model.setupError == message)
 
@@ -909,6 +922,10 @@ final class QuietApplication: NSApplication {
                      && installed.engine == nil, "Launch must offer to replace a legacy long path before starting the game")
         installed.useGameData(limit)
         precondition(installed.dataPath == limit.path && installed.dataChangeError == nil)
+        // A game that was put there with an older version goes on working.
+        try Data((inside.path + "\n").utf8).write(to: saved)
+        let older = LauncherModel()
+        precondition(older.dataPath == inside.path && older.gameFolderProblem(inside.path) == nil && older.currentGameData() == inside.path)
         print("PASS: Setup and Settings enforce the 160-byte game folder limit and Launch offers to replace an older long path.")
     }
 

@@ -22,7 +22,7 @@ extension Snapshots {
         "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation",
         "settings-updates-updated", "settings-update-stop-failed", "settings-update-stop-failed-two",
         "settings-advanced", "settings-reset",
-        "settings-uninstall", "settings-uninstall-all", "settings-uninstall-older", "settings-uninstall-reading", "settings-uninstall-unclear",
+        "settings-uninstall", "settings-uninstall-all", "settings-uninstall-older", "settings-uninstall-copy", "settings-uninstall-copy-done", "settings-uninstall-reading", "settings-uninstall-unclear",
         "settings-uninstall-game", "settings-uninstall-server", "settings-uninstall-server-confirm", "settings-uninstall-working",
         "settings-uninstall-failed", "settings-uninstall-app-stayed", "settings-uninstall-done", "settings-uninstall-done-all",
         "about", "about-footer", "about-update", "settings-sheet-report", "settings-sheet-acknowledgement",

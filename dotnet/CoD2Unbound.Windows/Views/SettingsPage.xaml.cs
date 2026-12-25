@@ -201,6 +201,7 @@ public sealed partial class SettingsPage : Page
             SetupDataState.Found => "Found",
             SetupDataState.Damaged or SetupDataState.UnfinishedSteam => "Incomplete",
             SetupDataState.PathTooLong => "Path too long",
+            SetupDataState.InOwnFolder => "Can’t be used",
             _ => "Not found"
         };
         dataActions.Children.Insert(0, SettingStatus(dataStatus, found));

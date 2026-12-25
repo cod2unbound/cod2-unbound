@@ -157,11 +157,25 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         attemptedDataPath = dataPath
         _ = refuseIncompleteData(dataPath)
     }
-    func showLongGameDataPath(_ path: String) {
+    /// Why a folder can't be chosen for the game. The one in use stays accepted wherever it lies.
+    func gameFolderProblem(_ path: String) -> String? {
+        if let problem = GameDataFolder.pathProblem(path) { return problem }
+        if path == confirmedDataPath, FileManager.default.fileExists(atPath: setupCompletionFile.path) { return nil }
+        return inOwnFolder(path) ? OwnFolder.message : nil
+    }
+    /// The launcher's folder, those of its older versions and the app: what an uninstall moves.
+    func inOwnFolder(_ path: String) -> Bool {
+        let user = URL(fileURLWithPath: NSHomeDirectory())
+        let support = ([UninstallPlaces.supportFolder] + UninstallPlaces.olderFolders).map { user.appendingPathComponent($0) }
+        let app = Bundle.main.bundleURL
+        return OwnFolder.holds(path, [home] + support + (app.pathExtension == "app" ? [app] : []))
+    }
+    func showLongGameDataPath(_ path: String) { showRefusedGameFolder(path, GameDataFolder.pathTooLongMessage) }
+    private func showRefusedGameFolder(_ path: String, _ problem: String) {
         dataLook = nil
         attemptedDataPath = path
         dataArchivesFound = GameArchives.names.count
-        dataError = GameDataFolder.pathTooLongMessage
+        dataError = problem
     }
     func pickData() {
         guard !shaderBusy, let window = launcherWindow ?? NSApp.keyWindow, window.attachedSheet == nil else { return }
@@ -184,8 +198,8 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
             return false
         }
         if let valid = LauncherFindData(url.path) {
-            if GameDataFolder.pathProblem(valid) != nil {
-                showLongGameDataPath(valid)
+            if let problem = gameFolderProblem(valid) {
+                showRefusedGameFolder(valid, problem)
                 recordUsage(.errorShown(.badGameData))
                 return false
             }
@@ -267,7 +281,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
             case .welcome: lookAtFoundData(); setupStep = .data
             case .data where steam.phase == .offer: startSteam()
             case .data:
-                if GameDataFolder.pathProblem(dataPath) != nil { showLongGameDataPath(dataPath); return }
+                if !snapshot, let problem = gameFolderProblem(dataPath) { showRefusedGameFolder(dataPath, problem); return }
                 guard snapshot || currentGameData() != nil else {
                     _ = chooseData(URL(fileURLWithPath: dataPath)); return
                 }

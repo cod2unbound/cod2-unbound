@@ -146,6 +146,10 @@ struct UninstallSheetState: Equatable {
                                                               hosting: 22_000_000, hostedServers: 2, rest: 41_000_000, passwords: 1), keyEnding: "7K2D")
         switch screen {
         case "settings-uninstall-all": state.choice = .init(files: true, cdKey: true)
+        case "settings-uninstall-copy", "settings-uninstall-copy-done":
+            state.choice.files = true
+            state.sizes?.otherGames = [NSHomeDirectory() + "/" + UninstallPlaces.supportFolder + "/Games/Call of Duty 2"]
+            if screen.hasSuffix("-done") { state.phase = .done }
         case "settings-uninstall-older": state.choice.files = true; state.sizes?.older = 12_000_000
         case "settings-uninstall-reading": state.sizes = nil
         case "settings-uninstall-unclear": state.sizes?.gameUnclear = true

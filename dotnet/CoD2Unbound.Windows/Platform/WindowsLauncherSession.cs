@@ -681,7 +681,14 @@ internal sealed partial class WindowsLauncherSession
             hasReportService: Reports.CrashAvailable && (review || (!Settings.Working.CrashReportsAsked && !SetupComplete)),
             hasUsageService: review ? Reports.Usage.Available : Reports.Usage.ShouldAsk && !SetupComplete,
             unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished, deferWrites: wizard, initialDataIsRemembered: reuseRemembered,
-            look: wizard ? LookAtFiles : null);
+            look: wizard ? LookAtFiles : null, inOwnFolder: InOwnFolder);
+    }
+
+    /// <summary>In what an uninstall or an update moves: the launcher's folder for the player's files and the installed program.</summary>
+    private bool InOwnFolder(string path)
+    {
+        string program = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), install = Path.GetFullPath(Path.Join(program, ".."));
+        return Uninstall.Leads(path, [HomePath, File.Exists(Path.Join(install, "unins000.exe")) ? install : program], WindowsFiles.RealPath);
     }
 
     /// <summary>Setup's quick look; null when the folder can't be read.</summary>

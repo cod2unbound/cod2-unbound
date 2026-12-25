@@ -204,10 +204,13 @@ struct SteamWork {
             self?.chooseSteamFolder(url)
         }
     }
+    private func steamFolderProblem(_ path: String) -> String? {
+        GameDataFolder.pathProblem(path) ?? (inOwnFolder(path) ? OwnFolder.downloadMessage : nil)
+    }
     /// A folder that already holds other things gets a “Call of Duty 2” folder inside it.
     func chooseSteamFolder(_ url: URL) {
         let folder = Self.steamFolderUsable(url) ? url : url.appendingPathComponent("Call of Duty 2")
-        if let problem = GameDataFolder.pathProblem(folder.path) {
+        if let problem = steamFolderProblem(folder.path) {
             setupError = problem
             return
         }
@@ -224,7 +227,7 @@ struct SteamWork {
     /// Continue on the offer, Resume, Try Again and Use Another Account all start here.
     func startSteam() {
         guard [.offer, .stopped, .notOwned].contains(steam.phase), steamWork.run == nil, steamWork.task == nil else { return }
-        if let problem = GameDataFolder.pathProblem(steam.folder) {
+        if let problem = snapshot ? nil : steamFolderProblem(steam.folder) {
             steam.phase = .offer
             setupError = problem
             return
