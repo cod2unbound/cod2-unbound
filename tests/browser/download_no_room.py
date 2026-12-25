@@ -46,10 +46,16 @@ with tempfile.TemporaryDirectory() as temp:
         stream.write((root / 'src/web/seams/cl_parse_mp/01.inc').read_text())
         stream.write(function(parser, 'void CL_ParseWWWDownload(msg_t *msg)'))
         stream.write(function(parser, 'void CL_WWWDownload(void)'))
+        # export-begin: codx
         stream.write('#ifdef COD2_CODX\n')
         stream.write(function(main, 'static int CL_Cod2xDirectDownload(const char *localName, const char *remoteName)'))
         stream.write('#endif\n')
-    for edition in ([], ['-DCOD2_CODX=1']):
+        # export-end
+    editions = [[]]
+    # export-begin: codx
+    editions.append(['-DCOD2_CODX=1'])
+    # export-end
+    for edition in editions:
         exe = Path(temp) / 'no_room'
         subprocess.run(['cc', '-std=c11', '-O1', '-Wall', '-Wno-unused', '-fsanitize=undefined',
                         '-fno-sanitize-recover=all', *edition, '-I', temp, '-I', str(root),

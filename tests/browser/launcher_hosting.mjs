@@ -314,9 +314,10 @@ test('how the last server ended is told once', async () => {
   const {id: other} = await saved(where, {name: 'Two'});
   for (const [note, phase, front] of [
     [{id: other}, {at: 'reloaded'}, other], [{id: other, error: true}, {at: 'failed', why: 'error'}, other], [{id: 'gone'}, {at: 'stopped'}, id],
-    [{id: other, error: true, start: true}, {at: 'failed', why: 'start', map: undefined, name: undefined}, other],
-    [{id: other, error: true, start: true, map: 'mp_old_mill', name: 'Old Mill'}, {at: 'failed', why: 'start', map: 'mp_old_mill', name: 'Old Mill'}, other],
-    [{id: other, error: true, start: true, map: 7}, {at: 'failed', why: 'start', map: undefined, name: undefined}, other], [7, {at: 'stopped'}, id],
+    [{id: other, error: true, start: true}, {at: 'failed', why: 'start', map: undefined, name: undefined, damaged: false}, other],
+    [{id: other, error: true, start: true, map: 'mp_old_mill', name: 'Old Mill'}, {at: 'failed', why: 'start', map: 'mp_old_mill', name: 'Old Mill', damaged: false}, other],
+    [{id: other, error: true, map: 'mp_old_mill', damaged: true}, {at: 'failed', why: 'map', map: 'mp_old_mill', name: undefined, damaged: true}, other],
+    [{id: other, error: true, start: true, map: 7}, {at: 'failed', why: 'start', map: undefined, name: undefined, damaged: false}, other], [7, {at: 'stopped'}, id],
   ]) {
     where.session.set(key + '-ended', JSON.stringify(note));
     const {hosting} = where.tab();
@@ -337,6 +338,7 @@ test('a server that did not start says which map the game missed', async () => {
   const map = name => `The game couldn’t find the map “${name}”. Check the server’s map list and its custom files, then start it again.`;
   assert.equal(serverStartWords({map: 'mp_old_mill', name: 'Old Mill'}), map('Old Mill'));
   assert.equal(serverStartWords({map: 'mp_toujane'}), map('Toujane'));
+  assert.equal(serverStartWords({map: 'mp_toujane', damaged: true}), 'The game couldn’t load the map “Toujane”. The server’s log says why.');
   assert.equal(serverStartWords({}), 'The server stopped while starting. Its log says why.');
 });
 
@@ -412,8 +414,10 @@ test('the original game has room for a few custom archives, and one too many is 
   assert.deepEqual(archiveRoom(server(), maps.slice(0, 8), zpam), {files: 8, fit: 7});
   assert.deepEqual(archiveRoom(server(), [map('ZPAM_maps_v5.iwd')], zpam), {files: 1, fit: 1});
   hosting.update(id, {rules: 'public'});
-  assert.match(downloadAddressDetail(server(), [map('a.iwd', 30e6)], browserRate), /each player waits at least 30 minutes: a game server sends no more than 18 KB a second\./);
-  assert.match(runningLine(server(), [map('a.iwd', 30e6)], browserRate), /from this server, at least 30 minutes each\.$/);
+  assert.match(downloadAddressDetail(server(), [map('a.iwd', 30e6)], browserRate), /they come from here while the server runs: about 1 minute for each player on an ordinary home connection\.$/);
+  // The Mac and Windows launchers' own words, where the game sends the files itself.
+  assert.match(downloadAddressDetail(server(), [map('a.iwd', 30e6)]), /each player waits at least 20 minutes: a game server sends no more than 25 KB a second\./);
+  assert.match(runningLine(server(), [map('a.iwd', 30e6)], browserRate), /from this server, at least 1 minute each\.$/);
 });
 
 test('the rotation keeps its order, holds a map once and is never empty', async () => {

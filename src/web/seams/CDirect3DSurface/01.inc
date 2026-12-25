@@ -14,3 +14,10 @@ HRESULT CDirect3DSurface_CopyBackBuffer(const void *source, void *destination, i
     surface->isDirty = 0;
     return 0;
 }
+
+void Web_SetSurfaceSize(void *surface, int width, int height)
+{
+    CDirect3DSurfaceImpl *back = surface;
+    back->width = width;
+    back->height = height;
+}

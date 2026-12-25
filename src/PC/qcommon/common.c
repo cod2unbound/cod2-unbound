@@ -1285,6 +1285,9 @@ void Com_SetRecommended(qboolean restart)
     checksum &= 0x0fffffffu;
     FS_FreeFile(csv);
     Sys_ArchiveInfo((int)checksum + 1);
+#if COD2_HOSTED
+#include "common/12.inc"
+#endif
     if (restart && Dvar_AnyLatchedValues())
         Cbuf_AddText("snd_restart\n");
 }
@@ -1869,8 +1872,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     SEH_UpdateLanguageInfo();
     strcpy(szUnlocedMsg, com_errorMessage);
 #if COD2_HOSTED
-    if (!com_fullyInitialized)
-        MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, szUnlocedMsg);
+#include "common/13.inc"
 #endif
 
     if (errorcode == 3) {

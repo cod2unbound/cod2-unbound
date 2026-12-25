@@ -183,6 +183,8 @@ export function downloadAddressDetail(server: HostedServer, content: HostedConte
   if (checkDownloadAddress(server.downloadAddress).address !== null)
     return "Players download from here, as fast as this address sends. Keep the same files there, in the same folders."
   const { words, underAMinute } = downloadWait(bytes, rate)
+  if (rate > serverRate)
+    return `Without one, they come from here while the server runs: ${underAMinute ? "" : "about "}${words} for each player on an ordinary home connection.`
   return `Without one, each player waits ${underAMinute ? "" : "at least "}${words}: a game server sends no more than ${rate / 1000} KB a second. ` +
     "Put the same files on a web server, in the same folders."
 }

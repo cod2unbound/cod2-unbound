@@ -1185,14 +1185,14 @@ test('a saved server that the game came up without says so on the starting card,
     const saved = {idle, missing:server.map, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }};
     let asked = 0;
     const module = {gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }, _Sys_WebFrame() { ++asked; }};
-    const page = runInNewContext(failure + '\n({startupError, ...{' + frame + state + '}})', {
+    const page = runInNewContext(failure + '\n({startupError, serverStuck, ...{' + frame + state + '}})', {
       inputEvents:{abort() {}}, voiceInput:{reset() {}}, overlay, hostedHostRelay:'', enableBackgroundHost() {}, transport:{}, canvas:{focus() {}},
       failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => ({})}, showBar() {}, setMsg() {}, console:{error() {}},
       Module:module, GameLaunch:{},
       setTimeout(fn, ms) { assert.equal(ms, 500); timers.push(fn); }, window:{addEventListener(type, fn) { assert.equal(type, 'beforeunload'); leaving.push(fn); }},
       retryDisconnectFrame:false, backgroundClock:null, started:true, gameLaunch:{home:'https://play.invalid/', scope:'app:'}, sessionStorage:{setItem:(k, v) => stored.set(k, v)},
       gameCommand:line => lines.push(line), location:{}, refreshHiddenCursor() {},
-      cod2StartCard:{fail(...card) { cards.push(JSON.parse(JSON.stringify(card))); }, close() { cards.push('closed'); }},
+      cod2StartCard:{fail(...card) { cards.push(JSON.parse(JSON.stringify(card))); }, close() { cards.push('closed'); }, open(home) { cards.push('open ' + home); }},
       cod2HostedServer:saved,
     });
     const report = state => page.clientState(state, null, false, false, null, null, false, false);
@@ -1202,7 +1202,7 @@ test('a saved server that the game came up without says so on the starting card,
       timers.splice(0).forEach(fn => fn());
       if (answers && asked > before) page.backgroundFrameComplete();
     };
-    return {page, cards, ends, lines, stored, overlay, saved, report, tick, lookAt:fn => { module.lookAtScreen = fn; }, leave:() => leaving.forEach(fn => fn())};
+    return {page, cards, ends, lines, stored, overlay, saved, report, tick, leave:() => leaving.forEach(fn => fn())};
   };
   const told = {called:'LAN night', log:'one\ntwo\n'};
 
@@ -1217,8 +1217,6 @@ test('a saved server that the game came up without says so on the starting card,
 
   // Its settings wait. The map loads for longer than five seconds, and nothing is said meanwhile.
   const late = start();
-  let looks = 0;
-  late.lookAt(() => { ++looks; });
   late.report(0);
   late.report(1);
   for (let half = 0; half < 4; half++) late.tick();
@@ -1227,7 +1225,6 @@ test('a saved server that the game came up without says so on the starting card,
   late.saved.idle = false;
   late.page.backgroundFrameComplete();
   late.report(8);
-  assert.equal(looks, 3, 'each report is a moment for the true screen (fullscreen.mjs)');
   for (let half = 0; half < 12; half++) late.tick();
   assert.deepEqual([late.cards, late.lines, late.overlay.style.display], [['closed'], [], 'none']);
 
@@ -1268,6 +1265,16 @@ test('a saved server that the game came up without says so on the starting card,
   damaged.page.startupError('Error during initialization:\nA sentence\n');
   assert.deepEqual(damaged.cards[0].slice(1), [false, {start:true, ...told}]);
   assert.deepEqual([damaged.lines, damaged.ends], [[], ['stopped']]);
+  // The engine itself gave up on the map. That is no crash.
+  const gave = start({server:{start:true, map:'mp_old_mill', damaged:true}});
+  gave.saved.broken = {map:'mp_old_mill'};
+  gave.page.startupError('Error during initialization:\nA sentence\n');
+  assert.deepEqual([gave.ends, gave.stored.size], [['closed'], 0]);
+  // A later map, after the card is long gone: it comes back with the reason, and the game closes behind it.
+  const stuck = start({server:{map:'mp_old_mill', damaged:true}, idle:false});
+  stuck.page.serverStuck();
+  assert.deepEqual(stuck.cards, ['open https://play.invalid/', ['The server stopped with an error.', false, {map:'mp_old_mill', damaged:true, ...told}]]);
+  assert.deepEqual([stuck.lines, stuck.ends, stuck.stored.size, stuck.overlay.style.display], [['quit'], ['closed'], 0, 'grid']);
   // The page knows better than the server's log.
   const memory = start();
   memory.page.startupError('Aborted(Cannot enlarge memory arrays)');

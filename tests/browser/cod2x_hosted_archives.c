@@ -203,13 +203,15 @@ static void server_folder(int there)
 
 int main(void)
 {
-    const char *folders[] = {"/install", "/install/main", "/server", "/server/main", "/server/proofmod", "/home", "/home/main"};
-    for (int i = 0; i < 7; ++i)
+    const char *folders[] = {"/install", "/install/main", "/server", "/server/main", "/server/proofmod", "/home", "/home/main", "/home/proofmod"};
+    for (int i = 0; i < 8; ++i)
         mkdir(folders[i], 0700);
     archive("/install/main/iw_00.iwd", "maps/mp/mp_toujane.d3dbsp");
     archive("/install/main/somebodys.iwd", "maps/mp/mp_other.d3dbsp");
     archive("/home/main/downloaded.iwd", "maps/mp/mp_downloaded.d3dbsp");
     archive("/home/main/zz_wanted.0000002a.iwd", "maps/mp/mp_wanted.d3dbsp");
+    /* Another server's mod of the same name, which the player downloaded. */
+    archive("/home/proofmod/z_mod.iwd", "maps/mp/mp_another.d3dbsp");
     archive("/server/main/zz_rigonce.iwd", "maps/mp/mp_rigonce.d3dbsp");
     archive("/server/main/zpam410.iwd", "new");
     archive("/server/main/zpam409.iwd", "old");
@@ -233,6 +235,10 @@ int main(void)
     cd.current.string = "/install";
     running.current.enabled = 0;
     clc = NULL;
+    game.current.string = "proofmod";
+    read_folders();
+    assert(loaded("/server/proofmod/z_mod.iwd") && !loaded("/home/proofmod/z_mod.iwd"));
+    game.current.string = "";
     read_folders();
     server_folder(1);
     clc = &connection;
@@ -258,6 +264,7 @@ int main(void)
     game.current.string = "proofmod";
     state(1, CA_ACTIVE);
     server_folder(1);
+    assert(!loaded("/home/proofmod/z_mod.iwd"));
     assert(loaded("/server/proofmod/z_mod.iwd") && strstr(Web_GuestIwdNames(), "proofmod/z_mod"));
 
     /* An error or "killserver" ends it without that: the engine is told to read its folders again, once. Not when it
@@ -293,6 +300,10 @@ int main(void)
     cd.current.string = "";
     state(0, CA_CONNECTED);
     assert(loaded("/home/main/zz_rigonce.iwd") && !loaded("/home/main/zz_wanted.0000002a.iwd"));
+
+    /* zPAM's site has zPAM's own packs and nothing else of the server's. */
+    assert(Web_ZpamHasFile("main/zpam336.iwd") && Web_ZpamHasFile("main/ZPAM_maps_v5.iwd"));
+    assert(!Web_ZpamHasFile("main/zpam.iwd") && !Web_ZpamHasFile("main/zpam336_x.iwd") && !Web_ZpamHasFile("mod/zpam336.iwd"));
 
     puts("PASS a saved CoD2x server loads its own archives while it is the server, and nothing else changes");
 }

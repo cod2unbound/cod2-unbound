@@ -206,6 +206,13 @@ static int webHostGeneration;
  * The page still owns the tab lifecycle and the separate authorization socket. */
 static int webRouteGeneration;
 static atomic_int webRouteCommand;
+/* The relay's word for the player's place, for the page (leavePlace in game_transport.js). */
+static char webRoutePlace[33];
+
+EMSCRIPTEN_KEEPALIVE char *cod2_web_route_place(void)
+{
+    return webRoutePlace;
+}
 
 static void Web_CloseRoute(void *request)
 {
@@ -259,6 +266,7 @@ int Web_UseWorkerRoute(void)
             const route = Module['workerRoute'] = new globalThis.CoD2GameTransport();
             route.configureRuntime(UTF8ToString($0), Module);
             route.onPacket = Module._cod2_web_route_packet;
+            route.onPlace = word => stringToUTF8(word, Module._cod2_web_route_place(), 33);
             route.onRouteOpen = files => Module._cod2_web_route_event(id, files ? 2 : 1);
             route.onDisconnect = () => Module._cod2_web_route_event(id, route.endState);
         }, url, webRouteGeneration);
@@ -410,6 +418,8 @@ int Host_MenuFrameReady(void)
 
 static void WebGameFrame(void)
 {
+    extern void Web_FitDisplay(void);
+    Web_FitDisplay();
     if (atomic_load(&webDisplayRate) != appliedDisplayRate) Web_ApplyDisplayRate();
     drewMenu = false;
     trackGameFrame = false;

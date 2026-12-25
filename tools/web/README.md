@@ -148,11 +148,30 @@ time (`src/web/goodbye.c`) and leaves it with the relay under an address that
 nobody has: a new one every second, and at once after another command or a new
 map. The relay keeps the last one for each route. When the route ends, also
 because the relay itself stops, it sends that packet three times, unchanged, to
-the server that let this player in and to no other. It never writes or changes
-one. The game takes it back when it says goodbye itself; joining another server
+the server that let this player in and to no other. When the line only broke,
+the packet waits as described below. The relay never writes or changes one. The game takes it back when it says goodbye itself; joining another server
 or the end of a match on this relay ends it too. While the next map loads the
-game writes none, so a tab closed then still leaves its player behind. A line
-that breaks without a word is noticed after up to half a minute.
+game writes none, so a tab closed then still leaves its player behind.
+
+A line that breaks for a moment does not end the match. A player whom a server
+let in gets a secret word on the route, `{"place": word}`. When the connection
+ends without a close frame, the relay keeps the UDP port that the server knows
+for 30 seconds (`RETURN_TIME`). The page opens a new connection, sends
+`return word` first and plays on from the same port, so any server sees only a
+gap. It is the same for every server and for matches hosted here. A page that
+closes sends a close frame, and its player leaves at once. A browser can keep a
+page that is left with the Back button, stopped and with its connection open, so
+the page also says `leave word` in a `POST` to `/route` as it goes. A crashed tab and a
+line that stays away end after the 30 seconds.
+
+A browser can take half a minute to notice a dead line. So a page that has
+heard nothing for 2.5 seconds sends `here`, and the relay answers
+`{"here": true}`. Without an answer in the same time it comes back on a new
+connection. The old one is closed only afterwards. A word that is unknown or too
+late closes the route with 4003, and one for a match that has ended with the
+code that says why. At most 64 ports wait at a time, and two for one home. What
+the server sends meanwhile is thrown away. Nothing about a player is kept beyond
+that. `/counts` says how many places waited, came back and ran out.
 
 `tests/browser/goodbye.c` compares the packets of a match with and without it,
 byte for byte, and lets the engine's own server code read each goodbye. The
@@ -285,6 +304,34 @@ address and the game's name for its downloader, with no cookies and nothing
 about the player. A server whose message does not fit into one packet, or one
 that names no web address, sends its files over the game connection as before.
 
+#### Pass on the files of a match that a browser hosts
+
+With `--server-downloads` and `--browser-matches`, a match gets an address of its
+own on the site, `/match/files/` and a random word. The host's page names its
+archives and their sizes, and the host's game sends players there who lack one,
+as any server names its web host. For each download the relay asks the page for
+the file over a second connection (`/match/send`), in pieces of 8 KB, and hands
+every piece on. A player in a browser asks for it at `/archive` as for the files
+of any other server. When anything fails, the game takes the file from the match
+itself, as after any failed web download. `match_files.py` holds all of it.
+
+| Rule | Reason |
+| --- | --- |
+| Only while the match is open, and only for an address that is playing on it or on its way in | No file host for anybody else |
+| Only names on the page's list: one folder, a name ending in `.iwd`, up to 64 files of up to 512 MB | Nothing else of the host's computer |
+| Never `iw_NN.iwd`, `localized_*.iwd` or a file with the exact size of one of the game's own archives | Every player has them, and they are nobody's to hand on |
+| The first bytes are those of a ZIP archive, and the size is exactly the one named | No web page, no endless file |
+| Sent as a plain attachment that no browser opens and no other site can read. A request from a browser at that address is refused | A stranger's bytes leave from the site's address |
+| At most 1 MB a second for each match, 6 MB for all together and a quarter of that while the relay is busy | Game packets come first |
+| Eight at once for each match, two for each person, 16 in all, within a person's 4 GiB | As for other servers' files |
+
+The host's line carries the match too. The relay measures how long each piece
+takes from the question to its arrival. Four pieces in a row that take 20 ms
+longer than on an empty line mean that packets queue there, and the relay asks
+more slowly (`Line`). Every 20 seconds it looks afresh how long an empty line
+takes. The relay writes nothing down: no file, no name, only how many downloads
+ended in which way (`downloads` in `/counts`).
+
 WasmFS keeps incomplete HTTP downloads with a strong ETag and a known
 length in a private OPFS directory. The server address, port and original
 URL identify a partial file. Another server can install an archive with
@@ -370,11 +417,13 @@ browser player and turn them away.
 
 A public relay works the ID out itself, from the key in the player's own
 authorization packet, and holds back a connection request to a CoD2x server
-with another ID, two IDs or none. The player gets a sentence in the game. Requests
-of Original 1.3 players are not looked at. The key is read in memory and never
-kept or logged. Its ID, kept with the key's hash, is good for 15 minutes after the game last showed the
-key, and the relay forgets it at most twelve hours after that, whether or not
-anybody else comes. It looks once a minute (`FORGET_INTERVAL`). One address can show six
+with another ID, two IDs or none. The player gets a sentence in the game. The
+request of an Original 1.3 player has no such ID. There the
+[question before it](#the-original-game-knows-a-player-by-the-key) is checked
+instead. The key is read in memory and never kept or logged. Its ID, kept with
+the key's hash, is good for 15 minutes after the game last showed the key, and
+the relay forgets it at most twelve hours after that, whether or not anybody
+else comes. It looks once a minute (`FORGET_INTERVAL`). One address can show six
 keys, then one more every two hours; a key shown before does not count again.
 The check goes by address, so somebody in the same home can join with the ID of
 another player there. And it holds only for players who come through this relay.
@@ -385,16 +434,41 @@ The key server answers the game server and not the relay, so the relay cannot
 see a made-up key. Without this limit somebody could type new ones all day and
 be a new player each time. A relay on `127.0.0.1` does not check.
 
-A match of the original game bans by a number that the key server gives for an
-address, and every browser player has the relay's. One number would stand for
-all of them, so a ban for one would keep everybody out. In a match hosted here
-the relay puts a number of the player's own key in its place, when the key
-server says yes. Its no is never changed. The game names the key by a hash. The
-relay works that out itself from the key it saw, and holds back a browser
-player who asks a match with another hash or without one. While the key server
-is silent, nobody new is let in for up to 20 minutes after its last word. After
-that a player is let in without a number, as on the Mac, and a ban does not
-catch them.
+#### The original game knows a player by the key
+
+The original game asks a server to let it in with a hash of its CD key, and
+shows the key itself to the key server. The game server passes the hash on. The
+key server goes by the address and the hash together, and answers with a number
+that belongs to the key. Kicks and bans go by that number. All browser players
+have the relay's address, and still a ban meets one of them alone.
+
+That holds only while nobody asks as somebody else. Asked with another player's
+hash, or with none, the key server would give the number of another key that was
+shown from the relay's address. So a public relay passes such a question on only
+with the hash of a key that this person showed, to every server. It works the
+hash out itself, and a packet that shows a key by another key's hash goes
+nowhere. Whoever asks otherwise gets a sentence in the game. A relay on
+`127.0.0.1` does not check.
+
+The question waits until the key has gone out. The two travel on separate
+connections, and a question that came first would be refused: the game then
+waits two seconds before it tries again. It never waits for the key server's
+own answer.
+
+It is not known whether the key server keeps several keys of one address side by
+side, or only the last one. In the second case somebody who joins at the same
+moment could have a player refused who did nothing wrong. So the relay
+gives whoever was refused one more try during which no other key goes out, for
+one second at most. `key_turns` in the relay's numbers counts how those ended:
+`let_in` means that the key was good and another one had been in its way,
+`refused` that the key server does not want this key. Then nobody waits for it
+again.
+
+In a match hosted here the relay puts a number of its own for the player's key
+in the place of the key server's, when that says yes. Its no is never changed.
+While the key server is silent, nobody new is let in for up to 20 minutes after
+its last word. After that a player is let in without a number, as on the Mac,
+and a ban does not catch them.
 
 The relay knows a player by address. Give the site an IPv4 address only, or
 a browser could open one connection over IPv4 and the next over IPv6 and be
@@ -1802,9 +1876,9 @@ browser refused. Leaving doesn't change `r_fullscreen`, so to stay in the page a
 player chooses In This Tab in the launcher, or sets it to 0 in the game's
 console and applies it with `vid_restart`. The original menus have no row for
 it. Brave tells pages a made-up
-screen size, so with the native resolution the game restarts its video once
-when full screen shows the real one. A tab that hosts a match doesn't do that:
-it keeps the made-up size until the match ends.
+screen size, so with the native resolution the picture takes the real one when
+full screen shows it. The video doesn't restart for that, so it also works in a
+match and in a tab that hosts one (`src/web/fit_display.c`).
 
 ```sh
 node tools/web/check_player_settings.mjs --port 9222 --site http://127.0.0.1:18743/cod2.html \

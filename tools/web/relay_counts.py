@@ -20,6 +20,10 @@ NAMES = {
     'joins': ('worked', 'unanswered', 'site_full', 'too_many_from_one_address', 'no_key_seen',
               'server_full', 'password', 'version', 'key', 'banned', 'ping', 'other'),
     'keys': ('new', 'known', 'too_many', 'unreadable'),
+    # Somebody the key server refused at first, and how the second try went with no other key beside theirs.
+    'key_turns': ('let_in', 'refused', 'unanswered'),
+    # A player on a server whose line broke: the place waited, the page came back to it, or nobody did.
+    'places': ('kept', 'back', 'gone'),
     'match_keys': ('accepted', 'denied', 'other'),
     'downloads': ('whole', 'left', 'broken_off', 'refused', 'not_found', 'host_failed'),
     'releases': ('whole', 'left', 'broken_off', 'refused', 'not_found', 'host_failed'),
@@ -115,7 +119,7 @@ class Counts:
 
 
 def file_kind(request):
-    if request.method == 'GET' and request.path == '/archive':
+    if request.method == 'GET' and (request.path == '/archive' or request.path.startswith('/match/files/')):
         return 'downloads'
     # The question which release is offered is no download.
     return 'releases' if re.match(r'/release/(cod2x-files$|zpam[34]/)', request.path) else None

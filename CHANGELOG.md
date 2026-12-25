@@ -6,11 +6,23 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+### In the browser
+
+- The original game starts with the same picture settings as in the Mac app:
+  glow, distortion, the softer edges of smoke and the shadows of players are on. A
+  game you have set up already keeps its settings.
+- In Brave the picture fills the screen in full screen at once, also in a match
+  you host.
+- Of two posters that hang over each other, the same one is always on top. It
+  could change from one start of a map to the next.
+
 ### For Mac and Windows
 
 These fixes are in the source code but in no Mac or Windows program yet. They
 come with the next Mac and Windows release.
 
+- Of two posters that hang over each other, the same one is always on top. It
+  could change from one start of a map to the next.
 - Watching a recording leaves your own settings alone. A server can change a
   setting of your game, and a recording made there changed it again each time
   you watched it.
@@ -20,10 +32,38 @@ come with the next Mac and Windows release.
 - The check beside a server says that some of the settings a server changes can
   stay that way after you leave. It used to say that they apply only while you
   play there.
+- A kick or ban on an Original 1.3 server you host meets only that player. Until
+  now it could go by the network address, so it could also keep out others in
+  the same home, or others who play in a browser.
 - The log of a server you host from the launcher no longer shows needless lines
   such as `Unknown command "empty"`.
 - The launcher offers an update, and lists it in What's New, only when the
   release has a file for your system.
+
+### In the browser
+
+- A short break in your internet connection no longer throws you out of a match.
+  The game waits, connects again by itself and plays on in the same place, for
+  up to about half a minute.
+- Maps and mods of a match you host in the browser reach your players many times
+  faster: 20 MB in about a minute, where it took ten or more. The match comes first:
+  the download slows down when your connection is full. The files pass through
+  the site while a player gets them, and it keeps none.
+- When you leave the game's page with the Back button or another address, you
+  are off the server at once. Your player used to stand there for a minute and
+  more.
+- Joining an Original 1.3 server is up to two seconds faster.
+- Nobody can join an Original 1.3 server as another browser player with a
+  changed page. A kick or ban always meets the player it was meant for.
+- A server you host starts with its own files and the game's only. A map or mod
+  that you downloaded elsewhere could still take the place of a file with the
+  same name in its first moments.
+- When a later map of your server is missing or damaged, the game and Hosting
+  say which one. The match used to end, or to stand still, without a word.
+- The log of a server you host is saved every two seconds, and once more when
+  its page closes. Its last ten seconds could be missing.
+- Home no longer says that the game stopped when only a map of your server was
+  damaged.
 
 ## [0.6.0] - 2026-12-25
 
@@ -88,9 +128,11 @@ The page was online before this release. These faults were in it and are gone:
 - CoD2x servers know a browser player by an ID made from the CD key. A server
   that isn't hosted in a browser can't tell a copied ID from yours, so somebody
   with a changed game could get it banned.
-- On somebody else's Original 1.3 server, a kick or ban for one browser player
-  can keep other browser players out too, because all of them reach the server
-  from the same address.
+- On an Original 1.3 server hosted with the Mac or Windows version of CoD2
+  Unbound, up to 0.5.3, a kick or ban for one browser player can keep other
+  browser players out too. On other Original 1.3 servers it goes by each
+  player's own CD key. (Corrected after the release: this entry first said it
+  of every Original 1.3 server.)
 - After a game in the browser, your CD key can stay "in use" for the installed
   game for up to about a quarter of an hour.
 

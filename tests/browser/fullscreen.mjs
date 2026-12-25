@@ -65,7 +65,7 @@ function shell(keyboard, userActivation, brave) {
     overlay:{style:{display:'none'}}, started:true, failed:false,
     connectionState:8, hostGeneration:0, disconnectPending:false, stopBackgroundClock() {}, transport:{close() {}}, showBar() {}, setMsg() {},
   };
-  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, lookAtScreen, setGameMouseCapture, recordingCamera(on) { recordingCamera = on; }, onAbort:startupError, '+quit+'});', scope);
+  runInNewContext(input+failure+'\nObject.assign(Module, {configureFullscreen, setGameMouseCapture, recordingCamera(on) { recordingCamera = on; }, onAbort:startupError, '+quit+'});', scope);
   Module.configureFullscreen(true);
   return {button, document, calls, Module, voiceInput, window:scope.window, canvas, timers, click, release, keydown, keyup, frames, scope, elements};
 }
@@ -704,7 +704,7 @@ test('a runtime abort frees the pointer and keyboard for Reload without a subseq
   assert.deepEqual(calls, ['unlock']);
 });
 
-test('Brave gives the picture the true screen once, after full screen is granted, and no other browser starts it again', async () => {
+test('the picture takes the true size of the display once full screen is on, wherever the game is', async () => {
   const told = {width:1440, height:900}, real = {innerWidth:1728, innerHeight:1080, devicePixelRatio:2};
   // What the renderer does when it makes a picture: Native before full screen takes the screen's own word.
   const make = (page, native = true) => {
@@ -712,15 +712,17 @@ test('Brave gives the picture the true screen once, after full screen is granted
     page.Module.toldHeight = told.height * 2;
     page.Module.configureFullscreen(true);
   };
-  const open = ({brave = {}, size = real, native = true, state = 0} = {}) => {
+  const open = ({brave, size = real, native = true, state = 0, hosting = false} = {}) => {
     const page = shell(undefined, undefined, brave);
     Object.assign(page.window, size);
     let looks = [];
     page.scope.setTimeout = (fn, ms) => { looks.push({fn, ms}); return looks.at(-1); };
     page.scope.clearTimeout = timer => { looks = looks.filter(one => one !== timer); };
     page.scope.connectionState = state;
+    page.scope.localServerRunning = hosting;
+    page.Module._cod2_web_fit_display = () => page.calls.push('fit');
     make(page, native);
-    return {...page, starts:() => page.calls.filter(call => call === 'vid_restart').length, wait() {
+    return {...page, fits:() => page.calls.filter(call => call === 'fit').length, wait() {
       const due = looks.filter(({ms}) => ms === 500);
       looks = [];
       due.forEach(({fn}) => fn());
@@ -730,44 +732,29 @@ test('Brave gives the picture the true screen once, after full screen is granted
       page.document.dispatchEvent(new Event('fullscreenchange'));
     }};
   };
-  for (const state of [0, 8]) {
-    const page = open({state});
+  // The menu, on the way into a match, in one, and in one that this tab hosts. A start of the renderer is never asked for.
+  for (const where of [{state:0}, {state:6}, {state:8}, {state:8, hosting:true}, {state:8, brave:{}}]) {
+    const page = open(where);
     page.window.dispatchEvent(new Event('resize'));
     assert.equal(page.wait(), 0, 'nothing before full screen');
     await page.grant();
-    if (state === 0) page.window.dispatchEvent(new Event('resize'));
-    assert.equal(page.wait(), 1, 'one look, however often the page changes its size');
-    assert.equal(page.starts(), 1);
-    make(page);
     page.window.dispatchEvent(new Event('resize'));
-    page.Module.lookAtScreen();
+    assert.equal(page.wait(), 1, 'one look, however often the page changes its size');
+    assert.equal(page.fits(), 1);
+    page.window.dispatchEvent(new Event('resize'));
     page.wait();
     await page.document.exitFullscreen();
     page.wait();
-    assert.equal(page.starts(), 1, 'never twice, and not for leaving');
+    assert.equal(page.fits(), 1, 'never twice, and not for leaving');
+    assert(!page.calls.includes('vid_restart'));
   }
-  for (const [why, options] of Object.entries({'a true screen':{brave:null}, 'the word was right':{size:{innerWidth:1440, innerHeight:900, devicePixelRatio:2}},
+  for (const [why, options] of Object.entries({'the word was right':{size:{innerWidth:1440, innerHeight:900, devicePixelRatio:2}},
     'a size of the player\u2019s own':{native:false}})) {
     const page = open(options);
     await page.grant();
     page.wait();
-    assert.equal(page.starts(), 0, why);
+    assert.equal(page.fits(), 0, why);
   }
-  // Joining a match and running a server: it waits for the end of both.
-  const joining = open({state:6});
-  await joining.grant();
-  joining.wait();
-  assert.equal(joining.starts(), 0);
-  joining.scope.connectionState = 8;
-  joining.scope.localServerRunning = true;
-  joining.Module.lookAtScreen();
-  joining.wait();
-  assert.equal(joining.starts(), 0);
-  joining.scope.localServerRunning = false;
-  joining.scope.connectionState = 0;
-  joining.Module.lookAtScreen();
-  joining.wait();
-  assert.equal(joining.starts(), 1);
   // Full screen was left before the look, or the game closed.
   const left = open();
   await left.grant();
@@ -777,7 +764,7 @@ test('Brave gives the picture the true screen once, after full screen is granted
   await closed.grant();
   closed.Module.gameQuit();
   closed.wait();
-  assert.deepEqual([left.starts(), closed.starts()], [0, 0]);
+  assert.deepEqual([left.fits(), closed.fits()], [0, 0]);
 });
 
 // The browser's side of the mouse and of full screen, as the page hears it.

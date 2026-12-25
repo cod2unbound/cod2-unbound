@@ -146,9 +146,13 @@ def answer_with(answer, number):
 
 
 def shown_key(authorization):
-    """The CD key in a player's authorization packet, or None."""
-    request = re.fullmatch(OOB + br'getKeyAuthorize [01] ([0-9A-Za-z]{16}) PB [0-9A-Fa-f]{0,32}[\x00\r\n]*', authorization)
-    return request and request[1].upper()
+    """The CD key in a player's authorization packet, or None.
+
+    The packet names the key by its hash as well. With the hash of somebody else's key it is none of the game's own:
+    the key server would mix up the two players.
+    """
+    request = re.fullmatch(OOB + br'getKeyAuthorize [01] ([0-9A-Za-z]{16}) PB ([0-9a-f]{32})[\x00\r\n]*', authorization)
+    return request[1].upper() if request and request[2] == key_hash(request[1]) else None
 
 
 def player_id(authorization):

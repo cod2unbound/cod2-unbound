@@ -172,3 +172,13 @@ test('Join Server imports the source, connection, game type and ten visible filt
   }
   assert.throws(() => api.parse('seta ui_browserShowTourney 1'), /No supported/);
 });
+
+// export-begin: app
+test('a first start of the original game has the desktop\'s first picture', () => {
+  const pairs = text => [...text.matchAll(/["({]"?(\w+)", "([^"]*)"[)}]/g)].map(([,name,value]) => name + ' ' + value);
+  const desktop = readFileSync(new URL('../../launcher/Core.swift', import.meta.url), 'utf8')
+    .match(/static let firstRunPicture: \[\(String, String\)\] = \[([^\]]*)\]/)[1];
+  assert.equal(pairs(desktop).length, 8);
+  assert.deepEqual(pairs(load('seams/common/12.inc')), pairs(desktop));
+});
+// export-end

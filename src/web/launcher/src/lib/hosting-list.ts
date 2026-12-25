@@ -31,5 +31,6 @@ export function archiveRoom(server: HostedServer, content: HostedContent, zpam: 
   return {files: sizes.length, fit: fit < 0 ? sizes.length : fit};
 }
 
-/** What a server in a browser sends one player, in bytes a second, as measured. */
-export const browserRate = 18_000;
+/** What one player gets from a server in a browser, in bytes a second: measured with a full match on a line that sends
+ *  5 Mbit a second. The files go through the site and not with the game's packets. */
+export const browserRate = 400_000;
