@@ -568,6 +568,32 @@ enum PrivacyContacts {
     ]
 }
 
+/// The page where a player can leave a tip. While `address` is empty the launcher shows nothing about tips anywhere.
+/// The three launchers have the same address and words (tools/tests/test_tip_page.py).
+enum TipPage {
+    static let address = ""
+    static let link = page(address)
+    static let title = "Free, and staying free"
+    static let body = "If you like CoD2 Unbound, you can leave a tip. It buys nothing extra."
+    static let opens = "Opens Ko-fi in your browser."
+    static let action = "Leave a Tip"
+    static let contact = (who: "Ko-fi", when: "Only when you click to leave a tip, in Settings › About or What’s New. Your browser opens our tip page there. The launcher itself sends nothing.")
+    /// The address if it is one of Ko-fi's pages, nil for anything else.
+    static func page(_ address: String) -> URL? {
+        let start = "https://ko-fi.com/"
+        guard address.hasPrefix(start) else { return nil }
+        let name = address.dropFirst(start.count)
+        guard !name.isEmpty, name.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95 }) else { return nil }
+        return URL(string: address)
+    }
+    /// `body` with its words "leave a tip" as the link, for the line under What's New.
+    static func line(_ link: URL) -> AttributedString {
+        var text = AttributedString(body)
+        if let words = text.range(of: "leave a tip") { text[words].link = link }
+        return text
+    }
+}
+
 struct MediaFacts: Equatable {
     var modifiedAt: Date?
     var map: String?

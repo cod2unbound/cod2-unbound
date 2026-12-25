@@ -10,6 +10,15 @@ internal static partial class Program
     {
         using var file = Fixtures("settings");
         var root = file.RootElement;
+        Check("a tip page is taken only from Ko-fi, and none is shown without an address", () =>
+        {
+            Equal(null, TipPage.Page(""));
+            Equal("https://ko-fi.com/example", TipPage.Page("https://ko-fi.com/example")!.AbsoluteUri);
+            foreach (string wrong in new[] { "example", "http://ko-fi.com/example", "https://ko-fi.com/", "https://ko-fi.com.example.org/a",
+                "https://ko-fi.com/a?b", "https://ko-fi.com/a\n" })
+                Equal(null, TipPage.Page(wrong));
+            Equal(TipPage.Address.Length == 0, TipPage.Link is null);
+        });
         Check("fresh settings", () => SettingsEqual(root.GetProperty("fresh"), new()));
         foreach (var row in root.GetProperty("settings").EnumerateArray())
         {

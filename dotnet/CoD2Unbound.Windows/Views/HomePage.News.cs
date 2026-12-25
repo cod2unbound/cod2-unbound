@@ -2,6 +2,7 @@ using CoD2Unbound.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using static CoD2Unbound.Windows.Views.PagePresentation;
 using Size = global::Windows.Foundation.Size;
 
@@ -163,11 +164,22 @@ public sealed partial class HomePage
             Child = rows
         };
         rows.MaxHeight = 380;
-        dialog.Content = new StackPanel
+        var content = new StackPanel
         {
             Spacing = 14,
             Children = { new TextBlock { Text = model.NewsFoot, Style = StyleFor("SecondaryText") }, well }
         };
+        if (TipPage.Link is { } tip)
+        {
+            var words = Caption("");
+            var link = new Hyperlink { NavigateUri = tip };
+            link.Inlines.Add(new Run { Text = TipPage.LinkText });
+            words.Inlines.Add(new Run { Text = TipPage.BeforeLink });
+            words.Inlines.Add(link);
+            words.Inlines.Add(new Run { Text = TipPage.AfterLink });
+            content.Children.Add(words);
+        }
+        dialog.Content = content;
         var result = await shell.ShowShellSheetAsync(dialog);
         if (result == ContentDialogResult.Primary)
             await shell.ShowReleaseNotesAsync(session.Updates.State.AvailableVersion ?? session.Version);

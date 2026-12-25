@@ -1,6 +1,8 @@
 // Settings › Privacy: every address this page or the game talks to, and when. Each line is a promise. A part that
 // starts talking to someone new adds its line here, and one that stops takes it away.
 
+import { tips } from "./tips.ts"
+
 export interface Contact {
   readonly who: string
   readonly when: string
@@ -20,6 +22,7 @@ export const contacts = ({ crash, usage }: { readonly crash: boolean; readonly u
   { who: "cod2unbound.com, for reports", when: "When you open Report a Problem, to learn whether it takes reports, and when you send one: what you wrote and the details you left ticked, with keys, passwords and addresses blanked. It posts them as a public issue on GitHub. It counts reports under a scrambled code for your connection, by the hour and by the day, and doesn’t keep your network address. It also keeps a checksum of the text, so that the same report isn’t posted twice. Both go a day after the last report." },
   { who: "GitHub", when: "The list of player setups and the setup you look at, when you open Player Setups, Saved or a setup in Configs. In Report a Problem, only when you press a button: Look on GitHub asks it for issues with up to five words of what you wrote, and Open GitHub opens its own form in a new tab, with your report and the same details filled in. GitHub sees your network address." },
   { who: "An address you type", when: "Only when you import a config from a link in Configs. The server at that address is asked for the file and sees your network address." },
+  ...(tips.page === null ? [] : [tips.contact]),
   ...(crash ? [{ who: "Crash reports", when: "Only with the crash reports switch above on, when the game crashed. They go to Sentry, hosted in the EU." }] : []),
   ...(usage ? [{ who: "PostHog, in the EU", when: "While you use this page, only if usage data is on. What you open and use, never who you are." }] : []),
 ]

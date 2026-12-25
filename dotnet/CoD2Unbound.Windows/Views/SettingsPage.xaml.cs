@@ -354,6 +354,8 @@ public sealed partial class SettingsPage : Page
             PrivacyPresentation.AddContact(contacts, "Crash reports", "Only with the CoD2 Unbound crash reports switch on when you start the game and when it crashes. The launcher keeps track of reports Sentry has accepted to avoid sending them again.");
         PrivacyPresentation.AddContact(contacts, "CoD2x crash reports",
             "Only if the CoD2x crash reports switch was on when you started CoD2x. Error reports include the CoD2x version, what went wrong, where in CoD2x’s code, CoD2x’s install and hardware IDs for this PC, the system description, and recent CoD2x log text. Crash and freeze reports can also include the time, the game’s threads and samples of its memory, the program’s state, executable and folder paths, loaded modules and their paths, selected game settings including your player name, and a list of files and folders in the game’s main folder with file sizes when available. CoD2x tries sending reports waiting from earlier runs the next time it starts with the switch on.");
+        if (TipPage.Link is not null)
+            PrivacyPresentation.AddContact(contacts, TipPage.ContactName, TipPage.ContactText);
         if (reports.Usage.Available)
             PrivacyPresentation.AddContact(contacts, "PostHog, in the EU", "While you use the launcher, only if usage data is on. Usage events and a random install number.");
         Fields.Children.Add(PrivacyPresentation.GroupCard(contacts));

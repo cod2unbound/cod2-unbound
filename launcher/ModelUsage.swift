@@ -26,9 +26,9 @@ import Foundation
         get { usageConsent == .yes }
         set { setUsageConsent(send: newValue, source: .settings) }
     }
-    /// What CoD2 Unbound contacts, with PostHog's line in a build that can send usage data.
+    /// What CoD2 Unbound contacts, with Ko-fi's line once there is a tip page and PostHog's in a build that can send usage data.
     var privacyContacts: [(who: String, when: String)] {
-        PrivacyContacts.lines + (usageAvailable ? [UsageDataQuestion.contact] : [])
+        PrivacyContacts.lines + (TipPage.link == nil ? [] : [TipPage.contact]) + (usageAvailable ? [UsageDataQuestion.contact] : [])
     }
 
     @discardableResult func setUsageConsent(send: Bool, source: UsageConsentSource) -> Bool {
