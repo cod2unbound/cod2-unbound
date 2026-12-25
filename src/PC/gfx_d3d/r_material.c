@@ -270,8 +270,11 @@ static Bool Material_Compare(const Material *mtl0, const Material *mtl1)
 #else
     diff = (int)((unsigned int)mtl0->techniqueSet - (unsigned int)mtl1->techniqueSet);
 #endif
+    /* The sort is not stable and runs again after every frame that loaded something, so two materials that are equal
+     * here changed places from one start to the next: of two posters on a wall, either could be on top. The one that
+     * was loaded first is now drawn first, in the order the map names them. The hunk hands out memory downwards. */
     if (diff == 0)
-        return 0;
+        return mtl0 > mtl1;
     return (unsigned int)diff >> 31;
 }
 
