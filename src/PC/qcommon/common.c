@@ -1280,6 +1280,9 @@ void Com_SetRecommended(qboolean restart)
     checksum &= 0x0fffffffu;
     FS_FreeFile(csv);
     Sys_ArchiveInfo((int)checksum + 1);
+#if COD2_HOSTED
+#include "common/12.inc"
+#endif
     if (restart && Dvar_AnyLatchedValues())
         Cbuf_AddText("snd_restart\n");
 }
