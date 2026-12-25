@@ -34,7 +34,7 @@ come with the next Mac and Windows release.
   The game waits, connects again by itself and plays on in the same place, for
   up to about half a minute.
 - Maps and mods of a match you host in the browser reach your players many times
-  faster: 20 MB in about a minute, where it took twenty. The match comes first:
+  faster: 20 MB in about a minute, where it took ten or more. The match comes first:
   the download slows down when your connection is full. The files pass through
   the site while a player gets them, and it keeps none.
 - When you leave the game's page with the Back button or another address, you
