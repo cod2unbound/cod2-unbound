@@ -590,10 +590,17 @@ class LauncherServers {
       mod:folder || (value('mod') === '1' ? 'Modified' : ''),
       players:count('clients', pending ? null : query.roster?.length),
       capacity:this.hasPrivateSlots(query) && !info?.has('sv_maxclients') ? null : count('sv_maxclients'),
-      punkbuster:value('pb') === '1' || value('sv_punkbuster') === '1',
+      punkbuster:this.punkbusterIsOn(value('pb')) || this.punkbusterIsOn(value('sv_punkbuster')),
       locked:value('pswrd') === '1' || value('g_password') === '1',
       claims:this.claims(query),
     };
+  }
+
+  // The original server writes a one-byte setting as a whole number and leaves the other bytes as they
+  // were: 12962304 is off and 12962305 is on. The game's own menu reads the lowest byte too.
+  punkbusterIsOn(value) {
+    const number = /^[+-]?\d+$/.test(value) ? +value : NaN;
+    return number === (number | 0) && (number & 255) === 1;
   }
 
   // What the server said about itself, for the check of a loadout against its

@@ -247,7 +247,7 @@ struct ServerRow: View {
         if !server.hasReply {
             return [name, status].compactMap { $0 }.joined(separator: ", ") + starred
         }
-        return "\(name), \(MapCatalog.displayName(server.map)), \(GameModes.long(server.gametype)), \(ServerVersion.label(server))\(server.mod.isEmpty ? "" : ", \(server.mod)"), \(server.playerCount) of \(server.maxPlayers) players, \(server.ping) milliseconds\(server.password ? ", needs a password" : "")\(starred)"
+        return "\(name), \(MapCatalog.displayName(server.map)), \(GameModes.long(server.gametype)), \(ServerVersion.label(server))\(server.mod.isEmpty ? "" : ", \(server.mod)"), \(server.playerCount) of \(server.maxPlayers) players, \(server.ping) milliseconds\(server.password ? ", needs a password" : "")\(server.punkbuster ? ", needs PunkBuster" : "")\(starred)"
     }
 
     /// Players and ping without a reply: “—”, the launcher's mark for a value it doesn't know.
@@ -264,6 +264,7 @@ struct ServerRow: View {
     @ViewBuilder private var badges: some View {
         Badge(ServerVersion.label(server), tone: ServerFacts(server).isCoD2x ? .accent : .neutral, shortens: compact).layoutPriority(compact ? 1 : 0)
         if !server.mod.isEmpty { Badge(server.mod, shortens: compact) }
+        if server.punkbuster { Badge("PunkBuster") }
     }
     private func players(_ facts: ServerFacts, size: CGFloat, small: CGFloat) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {

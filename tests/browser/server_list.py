@@ -59,7 +59,7 @@ def main():
             ('src/PC/client_mp/cl_main_pc_mp.c', 'CL_SetServerInfo'),
             (ui, 'UI_GetMapDisplayName UI_GetGameTypesList' if args.wasm else 'UI_GetMapDisplayName'),
             ('src/PC/client_mp/cl_ui_mp.c',
-             'LAN_GetServerCount LAN_WaitServerResponse LAN_GetServerInfo LAN_GetServerPing '
+             'LAN_GetServerCount LAN_WaitServerResponse LAN_GetServerInfo LAN_GetServerPing LAN_GetServerPunkBuster '
              'LAN_MarkServerDirty LAN_ServerIsDirty LAN_CompareHostname LAN_CompareServers'),
             (ui, 'UI_ServersQsortCompare UI_InsertServerAtPosition UI_RemoveDuplicateFromFavorites '
              'UI_BinaryInsertServer UI_BuildServerDisplayList UI_AddServerStatusDvarRows UI_GetServerStatusInfo'),

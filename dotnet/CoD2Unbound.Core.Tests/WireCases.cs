@@ -64,6 +64,12 @@ internal static partial class Program
             });
         }
 
+        foreach (var row in root.GetProperty("punkbuster").EnumerateArray())
+        {
+            Check($"PunkBuster {row.String("key")} {row.GetProperty("value")}", () => Equal(row.GetProperty("on").GetBoolean(),
+                WireParser.Status(row.Bytes("packet"), "loopback.invalid:28960", 28, Observation).PunkBuster));
+        }
+
         foreach (var row in root.GetProperty("protocols").EnumerateArray())
         {
             Check($"status and info protocols, conflicts {row.GetProperty("conflicts")}", () => ServerEqual(row,

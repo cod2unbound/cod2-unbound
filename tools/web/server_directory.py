@@ -588,6 +588,10 @@ class ServerDirectory:
         # Then a server that left it stays for the grace time, which harms less than losing those that are still there.
         return _PartialReply(found)
 
+    async def names(self, address):
+        """Whether the operator named this server, for as long as the list was not read. From then on it is on the list."""
+        return not self.next_refresh and address in await asyncio.gather(*(ipv4(*seed) for seed in self.seeds), return_exceptions=True)
+
     async def refresh(self):
         # Only a running operator sweep can serve the last complete snapshot
         # during the next lookup. Cold starts and local relays wait as usual.

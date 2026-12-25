@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client"
 import { App } from "@/app"
 import { createLauncher } from "@/app-state"
 import { HostPanel, type HostActions, type HostState } from "@/components/host-panel"
-import { escapeCancels, type StartState } from "@/lib/start-card.ts"
+import { escapeCancels, serversPage, type StartState } from "@/lib/start-card.ts"
 
 // A failed classic script can still be loading when the module runs.
 // The page reports any permanent failure after the last retry finishes.
@@ -73,7 +73,8 @@ function mount() {
       left = true
       const back = GameLaunch.cancelStart(window.parent.location.href)
       // A start that failed offers Home by name, or Hosting. One that was canceled goes back to where it began.
-      const home = setup || (state.failed && !state.server) ? back.split("#", 1)[0] : back
+      const home = state.failed && state.punkbuster !== undefined ? serversPage(back)
+        : setup || (state.failed && !state.server) ? back.split("#", 1)[0] : back
       window.parent.location.replace(setup ? `${home}#${setup === "key" ? "key" : "setup"}` : home)
     }
 

@@ -145,15 +145,9 @@ public sealed partial class ServersPage
             focus = AddFinding(panel, words, alternative);
         }
 
-        bool contrast = shell.IsHighContrast;
-        DetailReady.Content = new Border
-        {
-            Background = ThemeBrush("FieldBrush", ActualTheme, contrast),
-            BorderBrush = ThemeBrush(tone ?? "ControlStrokeBrush", ActualTheme, contrast),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(10, 8, 10, 8),
-            Child = panel
-        };
+        var card = ReadyCard(tone);
+        card.Child = panel;
+        DetailReady.Content = card;
         if (restoreFocus == "Undo")
             focus?.Focus(FocusState.Programmatic);
         else if (restoreFocus == "Join")
@@ -162,6 +156,26 @@ public sealed partial class ServersPage
 
     private ServerReadyWords WordsFor(ConfigReadyReport? report, string loadout) =>
         ServerReadyWords.For(report, loadout, session.ServerCatalog, session.ServerRules, ReadyMode);
+
+    /// <summary>In place of the ready check: no loadout gets the player into this server.</summary>
+    private void RenderPunkBuster()
+    {
+        var card = ReadyCard(null);
+        card.Child = new StackPanel
+        {
+            Spacing = 4,
+            Children = { ReadyHeading("Needs PunkBuster"), Caption("This server lets nobody in without it, and CoD2 Unbound doesn’t include it.") }
+        };
+        DetailReady.Content = card;
+    }
+
+    private Border ReadyCard(string? tone) => new()
+    {
+        Background = ThemeBrush("FieldBrush", ActualTheme, shell.IsHighContrast),
+        BorderBrush = ThemeBrush(tone ?? "ControlStrokeBrush", ActualTheme, shell.IsHighContrast),
+        BorderThickness = new Thickness(1),
+        Padding = new Thickness(10, 8, 10, 8)
+    };
 
     /// What the check found, and what can be done about it. The button is the one that asks the server again.
     private Button? AddFinding(StackPanel panel, ServerReadyWords words, ConfigProfile? alternative)

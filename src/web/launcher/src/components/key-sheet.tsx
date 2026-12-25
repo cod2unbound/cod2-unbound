@@ -1,16 +1,23 @@
 import { cn } from "cn"
-import { KeyRoundIcon } from "lucide-react"
+import { KeyRoundIcon, PlayIcon } from "lucide-react"
 import { useState } from "react"
 
 import type { Launcher } from "@/app-state"
-import { Status } from "@/components/parts"
+import { KeyLooksRight } from "@/components/parts"
 import { Sheet, SheetButton } from "@/components/sheet"
 import { groupKey, normalizeKey, validKey } from "@/lib/key.ts"
 import { useStore } from "@/lib/use-store"
 import { wordsOf } from "@/lib/storage-words.ts"
 
-/* Replace your CD key, from the player card, Settings › Privacy and a game that lacked it. The key is only in this form until it is stored. */
-export function KeySheet({ launcher, onStored, onClose }: { launcher: Launcher; onStored: () => void; onClose: () => void }) {
+/* Replace your CD key, from the player card, Settings › Privacy and a game that lacked it, and the key that a join waits for. The key is
+   only in this form until it is stored. */
+export function KeySheet({ launcher, joining, onStored, onClose }: {
+  launcher: Launcher
+  /** The server that the game goes on to. */
+  joining?: string
+  onStored: () => void
+  onClose: () => void
+}) {
   const { lastFour } = useStore(launcher.playerKey)
   const [typed, setTyped] = useState("")
   const [problem, setProblem] = useState("")
@@ -24,7 +31,7 @@ export function KeySheet({ launcher, onStored, onClose }: { launcher: Launcher; 
     try {
       await launcher.playerKey.replace(typed)
       onStored()
-      onClose()
+      if (joining === undefined) onClose()
     } catch (error) {
       setProblem(wordsOf(error, "This browser couldn’t store the key."))
       setSaving(false)
@@ -36,13 +43,17 @@ export function KeySheet({ launcher, onStored, onClose }: { launcher: Launcher; 
       open
       onClose={onClose}
       icon={<KeyRoundIcon aria-hidden />}
-      title={replacing ? "Replace your CD key" : "Add your CD key"}
-      text={replacing ? "The key you have now keeps working until you press Replace." : "The 20-character key that came with your game. Official and CoD2x servers ask for it."}
+      title={joining !== undefined ? "Add your CD key to join" : replacing ? "Replace your CD key" : "Add your CD key"}
+      text={joining !== undefined
+        ? `Joining a server needs the 20-character key that came with your game. After this, the game goes on to ${joining}.`
+        : replacing ? "The key you have now keeps working until you press Replace." : "The 20-character key that came with your game. Official and CoD2x servers ask for it."}
       footer={
         <>
           <span className="t-help me-auto">Kept encrypted, in this browser only.</span>
           <SheetButton onClick={onClose}>Cancel</SheetButton>
-          <SheetButton variant="prominent" disabled={!good || saving} onClick={save}>{replacing ? "Replace Key" : "Add Key"}</SheetButton>
+          <SheetButton variant="prominent" disabled={!good || saving} onClick={save}>
+            {joining !== undefined ? <><PlayIcon aria-hidden fill="currentColor" className="size-3.25" />Save and Join</> : replacing ? "Replace Key" : "Add Key"}
+          </SheetButton>
         </>
       }
     >
@@ -61,9 +72,9 @@ export function KeySheet({ launcher, onStored, onClose }: { launcher: Launcher; 
             good ? "border-positive" : wrong ? "border-negative" : "border-input"
           )}
         />
-        {good && !problem ? <Status className="ps-2">Checksum verified.</Status>
+        {good && !problem ? <KeyLooksRight />
           : wrong ? <span role="alert" className="t-help ps-2 text-negative">{wrong}</span>
-            : <span className="t-help ps-2">Spaces and dashes are fine.</span>}
+            : <span className="t-help ps-2">Spaces and dashes are fine.{joining !== undefined && " Find it on the manual, the disc sleeve, or in Steam under Manage › CD keys."}</span>}
       </form>
     </Sheet>
   )

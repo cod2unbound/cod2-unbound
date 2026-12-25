@@ -689,8 +689,9 @@ class OpenServers:
     game servers and nothing else.
     """
 
-    def __init__(self, listed=lambda address: False):
+    def __init__(self, listed=lambda address: False, own=None):
         self.listed = listed
+        self.own = own  # Whether the operator named this server, also before the list was first read.
         self.answered = {}
         self.questions = {}
         self.targets = {}
@@ -728,7 +729,7 @@ class OpenServers:
         if self.listed(address):
             return 'listed', address
         if not public_server(ip) or own_address(ip):
-            return 'network', None
+            return ('listed', address) if self.own and await self.own(address) else ('network', None)
         if port < LOWEST_PORT:
             return 'port', None
         if not self.current(address):
@@ -1363,7 +1364,7 @@ async def run(args, *, stop=None):
     def listed(address):
         return address in directory.servers or bool(matches and matches.reserves(address))
 
-    open_servers = OpenServers(listed) if getattr(args, 'any_server', False) else None
+    open_servers = OpenServers(listed, directory.names) if getattr(args, 'any_server', False) else None
 
     def peer_address(request):
         return proxy_peer(request) if proxy is not None else request.remote

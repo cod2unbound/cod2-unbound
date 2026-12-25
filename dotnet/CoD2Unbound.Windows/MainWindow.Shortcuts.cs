@@ -379,7 +379,7 @@ public sealed partial class MainWindow
 
     private async Task JoinFromShellAsync(string address)
     {
-        var status = await JoinServerAsync(new(address, null), UsageJoin.List, lookupUnknown: true);
+        var status = await JoinServerAsync(new(address, null), UsageJoin.List);
         if (status is { Game: null } && !session.Game.State.Running)
             throw new IOException(status.Text);
         if (ContentFrame.Content is HomePage home)

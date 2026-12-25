@@ -151,8 +151,12 @@ public sealed partial class ConnectDialog : ContentDialog
             }
 
             string locked = result.PasswordRequired ? " · needs a password" : "";
-            ShowAnswer($"{QuakeColors.Plain(result.Name)} answered · {MapCatalog.DisplayName(result.Map)} · " +
-                $"{result.PlayerCount}/{result.MaxPlayers} · {result.Ping} ms{locked}", "PositiveBrush");
+            string answer = $"{QuakeColors.Plain(result.Name)} answered · {MapCatalog.DisplayName(result.Map)} · " +
+                $"{result.PlayerCount}/{result.MaxPlayers} · {result.Ping} ms{locked}";
+            if (result.PunkBuster)
+                ShowAnswer(answer + " · needs PunkBuster", "AddressBrush", "CoD2 Unbound doesn’t include it, and this server lets nobody in without it.");
+            else
+                ShowAnswer(answer, "PositiveBrush");
             if (result.PasswordRequired && !accepting)
                 PasswordInput.Focus(FocusState.Programmatic);
         }
@@ -181,16 +185,19 @@ public sealed partial class ConnectDialog : ContentDialog
         }
     }
 
-    private void ShowAnswer(string text, string color, bool asking = false)
+    private void ShowAnswer(string text, string color, string? note = null, bool asking = false)
     {
         bool changed = Answer.Text != text;
         LookupLine.Visibility = IsVisible(text.Length != 0);
         Asking.Visibility = IsVisible(asking);
         Asking.IsActive = asking;
         Answered.Visibility = IsVisible(color == "PositiveBrush" && text.Length > 0);
+        Cautioned.Visibility = IsVisible(note is not null);
         Answer.Foreground = ThemeBrush(color, ActualTheme, highContrast);
         Answer.Text = text;
+        AnswerNote.Text = note ?? "";
+        AnswerNote.Visibility = IsVisible(note is not null);
         if (changed && !asking && text.Length != 0)
-            Announce(AddressBox, text, "ConnectAddress");
+            Announce(AddressBox, note is null ? text : $"{text}. {note}", "ConnectAddress");
     }
 }

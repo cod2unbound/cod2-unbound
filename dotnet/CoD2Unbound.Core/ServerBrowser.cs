@@ -8,18 +8,19 @@ public enum ServerSort { Players, Name, Ping }
 public enum ServerEditionFilter { All, Cod2x, Stock }
 
 public sealed record ServerFilters(ServerEditionFilter Version = ServerEditionFilter.All, string? Mode = null,
-    int? MaxPing = null, bool HideEmpty = false, bool HideFull = false, bool HidePassworded = false)
+    int? MaxPing = null, bool HideEmpty = false, bool HideFull = false, bool HidePassworded = false, bool HidePunkbuster = false)
 {
     public static ImmutableArray<int> PingLimits { get; } = [50, 100, 150, 250];
     public int Count => new[] { Version != ServerEditionFilter.All, Mode is not null, MaxPing is not null,
-        HideEmpty, HideFull, HidePassworded }.Count(value => value);
+        HideEmpty, HideFull, HidePassworded, HidePunkbuster }.Count(value => value);
 
     public bool Admits(GameServer server) =>
         (server.HasReply || (Version == ServerEditionFilter.All && Mode is null && MaxPing is null)) &&
         (Version == ServerEditionFilter.All || (Version == ServerEditionFilter.Cod2x) == server.IsCod2x) &&
         (Mode is null || server.GameType.ToLowerInvariant() == Mode) &&
         (MaxPing is null || server.Ping < MaxPing) && (!HideEmpty || server.PlayerCount != 0) &&
-        (!HideFull || ServerFacts.From(server).Occupancy != ServerOccupancy.Full) && (!HidePassworded || !server.PasswordRequired);
+        (!HideFull || ServerFacts.From(server).Occupancy != ServerOccupancy.Full) && (!HidePassworded || !server.PasswordRequired) &&
+        (!HidePunkbuster || !server.PunkBuster);
 }
 
 public sealed record ServerRefreshState(ImmutableArray<GameServer> Servers, bool Refreshing, int Asked,
@@ -347,6 +348,9 @@ public sealed class ServerPasswordStore(ISecretStore secrets)
     private static string Slot(string address) => "server-password/" + LaunchLink.CanonicalAddress(address);
 }
 
+/// <summary>What would stop a join once the game has started, in the order it is asked.</summary>
+public enum JoinQuestion { None, PunkBuster, CdKey }
+
 public enum ServerAdmissionAction { Launch, LookUp, CheckInProgress, ConfirmVersion, MissingCod2x }
 public sealed record ServerAdmissionResult(ServerAdmissionAction Action, GameEdition Edition, string? Problem = null);
 
@@ -360,6 +364,12 @@ public sealed class ServerAdmission
 
     public GameEdition? MatchEdition => matchEdition;
     public void EndGame() { matchAddress = null; matchEdition = null; }
+
+    /// <summary>A server that needs PunkBuster sends this game away, and without a CD key the game joins nothing.
+    /// A server that hasn't answered is not called anything.</summary>
+    public static JoinQuestion Asks(GameServer? server, bool hasKey, bool tryAnyway = false) =>
+        server?.PunkBuster == true && !tryAnyway ? JoinQuestion.PunkBuster
+            : hasKey ? JoinQuestion.None : JoinQuestion.CdKey;
 
     public static GameEdition EditionFor(GameServer? server, GameEdition normal) =>
         server?.IsCod2x == true ? GameEdition.Cod2x : normal;

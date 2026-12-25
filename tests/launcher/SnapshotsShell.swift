@@ -307,7 +307,7 @@ extension Snapshots {
             try await type("sessions", into: again, in: window)
             await post(window, keyCode: 36, characters: "\r")
             let lockedAddress = model.servers.first { $0.password }?.address
-            if case .password(let address)? = model.sheet {
+            if case .password(let address, _)? = model.sheet {
                 try require(!model.jumpPresented && lockedAddress == address, "Return on a locked server asks for its password")
             } else {
                 throw Failure(message: "Return on a locked server did not open its password sheet")

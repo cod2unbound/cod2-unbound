@@ -167,12 +167,22 @@ static const struct {
     const char *name, *mode, *fields;
     int count, ping;
 } servers[] = {
-    {"Alpine", "dm",  "\\pure\\1\\hw\\2", 0, 110},
-    {"Beacon", "tdm", "\\pure\\1\\hw\\2\\ff\\1\\kc\\1\\voice\\1", 4, 75},
-    {"Cedar",  "ctf", "\\pure\\1\\hw\\2\\pswrd\\1\\pb\\1\\ff\\2", 2, 35},
+    {"Alpine", "dm",  "\\pure\\1\\hw\\2\\pb\\12962304", 0, 110},
+    {"Beacon", "tdm", "\\pure\\1\\hw\\2\\ff\\1\\kc\\1\\voice\\1\\pb\\0", 4, 75},
+    {"Cedar",  "ctf", "\\pure\\1\\hw\\2\\pswrd\\1\\pb\\12962305\\ff\\2", 2, 35},
     {"Dune",   "sd",  "\\pure\\1\\hw\\5\\mod\\1\\game\\testmod\\kc\\1\\ff\\3", 1, 150},
     {"Elm",    "hq",  "\\pure\\0\\hw\\2\\voice\\1\\pb\\1", 2, 55},
 };
+
+/* The original servers send the whole integer around a one-byte setting. Join stops at a 1 here. */
+static void check_punkbuster(int i)
+{
+    int on = servers[i].name[0] == 'C' || servers[i].name[0] == 'E';
+    char info[1024];
+    LAN_GetServerInfo(1, i, info, sizeof(info));
+    assert(LAN_GetServerPunkBuster(1, i) == on);
+    assert(atoi(Info_ValueForKey(info, "pb")) == on);
+}
 
 static void check_roster(int i)
 {
@@ -234,6 +244,7 @@ int main(void)
         snprintf(info, sizeof(info), "\\hostname\\%s\\gametype\\%s\\clients\\%d\\sv_maxclients\\4%s",
                  servers[i].name, servers[i].mode, servers[i].count, servers[i].fields);
         CL_SetServerInfo(&cls.globalServers[i], info, servers[i].ping);
+        check_punkbuster(i);
 #if COD2_HOSTED
         assert(!strcmp(sharedUiInfo.joinGameTypes[i + 1].gameType, servers[i].mode));
         assert(!strcmp(sharedUiInfo.joinGameTypes[i + 1].gameTypeName, servers[i].mode));

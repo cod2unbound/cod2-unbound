@@ -104,6 +104,7 @@ public sealed partial class ServersPage
             HideEmpty.IsOn = filters.HideEmpty;
             HideFull.IsOn = filters.HideFull;
             HidePassworded.IsOn = filters.HidePassworded;
+            HidePunkbuster.IsOn = filters.HidePunkbuster;
             UpdateClearFilters();
         }
         finally { loadingFilters = false; }
@@ -128,7 +129,7 @@ public sealed partial class ServersPage
             return;
         var filters = new ServerFilters((ServerEditionFilter)edition,
             (FilterMode.SelectedItem as ComboBoxItem)?.Tag as string, (FilterPing.SelectedItem as ComboBoxItem)?.Tag as int?,
-            HideEmpty.IsOn, HideFull.IsOn, HidePassworded.IsOn);
+            HideEmpty.IsOn, HideFull.IsOn, HidePassworded.IsOn, HidePunkbuster.IsOn);
         await SetLiveFiltersAsync(filters);
     }
 

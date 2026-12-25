@@ -844,6 +844,9 @@ test('the launcher shows the advertised PunkBuster requirement independently of 
     ['\\pb\\1', '', true],
     ['', '\\sv_punkbuster\\1', true],
     ['\\pb\\0', '', false],
+    // What the original servers send: only the lowest byte of the number is the setting.
+    ['\\pb\\12962305', '\\sv_punkbuster\\1', true],
+    ['\\pb\\12962304', '\\sv_punkbuster\\0', false],
     ['', '', false],
   ]) {
     const {servers,sent,reply} = fixture(true);
@@ -856,6 +859,49 @@ test('the launcher shows the advertised PunkBuster requirement independently of 
     servers.stop();
   }
 });
+
+// export-begin: app
+test('a server that needs PunkBuster is said to in the list, the details and Connect to Address, and can be hidden', async () => {
+  const {serverLabel} = await launcherLib('names.ts');
+  const {servers} = fixture();
+  const view = await browser(servers);
+  view.page = 'servers';
+  const base = {pending: false, name: 'Oak', map: 'mp_burgundy', mode: 'tdm', mod: '', ping: 20, players: 7, capacity: 22, locked: false, extended: false, roster: []};
+  servers.servers.set(address, {...base, address, punkbuster: true});
+  servers.servers.set('192.0.2.2:28960', {...base, address: '192.0.2.2:28960', name: 'Elm', punkbuster: false});
+  view.render();
+  view.choose(address);
+  assert.equal(view.state.details.punkbuster, true);
+  assert.equal(view.state.details.facts.find(([name]) => name === 'Access')[1], 'Open');
+  view.choose('192.0.2.2:28960');
+  assert.equal(view.state.details.punkbuster, false);
+  assert.match(serverLabel(servers.servers.get(address)), /, needs PunkBuster$/);
+  // A saved address that has not answered is not called anything.
+  assert.doesNotMatch(serverLabel({address, unresolved: true, pending: false, reason: 'No compatible reply'}), /PunkBuster/);
+  view.setFilter('noPunkbuster', true);
+  assert.deepEqual(view.state.rows.map(row => row.name), ['Elm']);
+  view.clearFilters();
+  assert.equal(view.state.rows.length, 2);
+  view.state.connect = {...view.state.connect, target: address, asked: address, check: 'ready', server: servers.servers.get(address)};
+  assert.deepEqual({...view.connectLine()}, {tone: 'warn', text: 'Oak answered · Burgundy · 7 of 22 players · 20 ms · needs PunkBuster',
+    help: 'CoD2 Unbound doesn’t include it, and this server lets nobody in without it.'});
+  view.stop();
+});
+// export-end
+
+// export-begin: app
+// The cases the Mac launcher writes for all the launchers.
+for (const {key, value, packet, on} of JSON.parse(readFileSync(
+  new URL('../launcher/fixtures/core-parity/wire.json', import.meta.url), 'utf8')).punkbuster) {
+  test(`PunkBuster is ${on ? 'on' : 'off'} for ${key} ${JSON.stringify(value)}`, () => {
+    const {servers} = fixture(true);
+    const [, info] = Buffer.from(packet, 'base64').toString('latin1').split('\n');
+    const fields = servers.fields(info);
+    const row = servers.row(address, key === 'pb' ? {info:fields} : {status:fields}, false);
+    assert.equal(row.punkbuster, on);
+  });
+}
+// export-end
 
 test('cold refresh checks a requested saved row first without sending to an unlisted address', async () => {
   const {servers,sent,run,reply,transport,timers} = fixture(true);
