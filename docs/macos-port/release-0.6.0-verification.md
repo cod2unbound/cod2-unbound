@@ -42,7 +42,7 @@ played.
 These runs used [web.cod2unbound.com](https://web.cod2unbound.com) itself, with
 its relay and the real server lists, on 24 December with an earlier build and on
 25 December with bfaf5a4d, the build that is live. Brave and Chrome ran without
-a window on the same Mac, each with a new profile.
+a window on the same Mac, each with a new profile. These runs used a real CD key.
 
 **Setup.** On 24 December the game was set up from its folder.
 
