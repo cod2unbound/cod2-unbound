@@ -63,6 +63,7 @@ Windows programs stay at 0.5.3 and need no update.
 - In Brave, a match you host keeps the picture size it started with in full
   screen until it ends, because Brave doesn't tell the page the real size of the
   screen.
+- Brave blocks crash reports, even if you allowed them.
 - A server you host ends when you close its tab.
 - Maps and mods that players get from your tab are slow: about a minute for each
   megabyte.

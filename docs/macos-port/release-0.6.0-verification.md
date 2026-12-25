@@ -11,7 +11,8 @@ relay on the same Mac, with made-up names and keys and a stand-in for the key
 server. So nothing here says how the game plays over a long line, or what a
 loudspeaker, a real keyboard and mouse or a real screen would show. The checks
 ran while faults were being fixed, on several builds; the release build itself
-and the public address are not in this record yet.
+and the public address are not in this record yet, except for the crash report
+in Brave.
 
 ## What you need
 
@@ -115,6 +116,11 @@ picture of 1366 x 768 on a screen of 1728 x 1117, with bars above and below, and
 took the true size when the match ended. With full screen on in the game's menu
 first, the hosted match had the true size from the start.
 
+**Brave blocks crash reports.** At the public address, with crash reports
+allowed, Brave stopped the report before it left the browser, and the page said
+"Report not sent". From Chrome the same report arrived. Usage data was not
+checked in Brave.
+
 **A server ends with its tab.** The guests read "The host is gone" 0.2 to 0.3
 seconds after the page was left.
 
@@ -144,7 +150,8 @@ somebody else's ID through the relay.
 
 ## Not tested
 
-- The public address, and the release build itself.
+- The public address and the release build itself, except for the crash report in
+  Brave and Chrome.
 - The ordinary Chrome; the checks used Google's build of it for testing.
 - Edge and Safari, and any browser on a Windows or Linux computer.
 - On servers on the internet: other people, mods or files of the server's own,

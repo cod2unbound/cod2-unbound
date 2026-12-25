@@ -118,6 +118,7 @@ What is different in a browser:
   brings it back.
 - In Brave, a match you host keeps the picture size it started with in full
   screen until it ends.
+- Brave blocks crash reports, even if you allowed them.
 - A server you host ends when you close its tab. Others join it with a link or
   the address, from a browser or with the Mac game.
 - Maps and mods that players get from your tab are slow: about a minute for each
