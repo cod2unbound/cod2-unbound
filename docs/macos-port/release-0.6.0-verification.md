@@ -40,30 +40,37 @@ played.
 ## At the public address
 
 These runs used [web.cod2unbound.com](https://web.cod2unbound.com) itself, with
-its relay and the real server lists, on 24 December with an earlier build and on
-25 December with bfaf5a4d, the build that is live. Brave and Chrome ran without
-a window on the same Mac, each with a new profile. These runs used a real CD key.
+its relay and the real server lists. bf9e746e is the build that is live, since
+the afternoon of 25 December. What was not repeated with it names its day: 24
+December stands for 917e0c0a, and the morning of 25 December for bfaf5a4d. Brave
+and Chrome ran without a window on the same Mac, each with a new profile. These
+runs used a real CD key.
 
-**Setup.** On 24 December the game was set up from its folder.
+**Setup.** With the live build the game was set up from its folder, and the step
+said that the files were ready when they had been copied.
 
-**The server list.** With the live build it had 561 servers, and about 460 of
-them answered. The first rows were there after 0.8 seconds and all of them after
-12.7. Somebody who opened the list right after another person had it in 1.1
-seconds. The build of 24 December had read only the first part of each list, 298
-of about 560 servers.
+**The server list.** With the live build it had 563 servers, and 458 of them
+answered. The first rows were there after 0.8 seconds and all of them after
+12.6. On the morning of 25 December, somebody who opened the list right after
+another person had it in 1.1 seconds. The build of 24 December had read only the
+first part of each list, 298 of about 560 servers.
 
-**Joining.** Two empty servers that are not ours were joined, one with Original
-1.3 and one with CoD2x, on both days. With the live build that took 7.3 and 12.2
-seconds.
+**Joining.** With the live build two empty servers that are not ours were
+joined, one with Original 1.3 after 7.3 seconds and one with CoD2x after 12.1.
+The CoD2x game asked the browser for raw mouse movement; how a real mouse feels
+was not checked.
 
-**Hosting.** On 24 December a match was hosted in Brave in each edition. A guest
-in Chrome came in by the link after 9 to 10 seconds, both were in the match
-together for 25 seconds, and the guest was told when it ended. The Original 1.3
-match was hosted again with the live build.
+**Hosting.** With the live build a match was hosted in Brave in each edition,
+and the CoD2x one ran after 2.6 seconds. A guest in Chrome who had not set up
+the game opened its link, went through setup and pressed Join Server at the end:
+19.0 seconds from opening the link to being in the match. The same guest was in
+the Original 1.3 match 8.9 seconds after opening its link. On 24 December host
+and guest stayed together for 25 seconds in each edition, and the guest was told
+when the match ended.
 
 **The public list.** On 24 December a public match answered a game program from
-outside, and Activision's list had it after 4 seconds. With the live build a
-public match was in the page's own list after 7 seconds.
+outside, and Activision's list had it after 4 seconds. On the morning of 25
+December a public match was in the page's own list after 7 seconds.
 
 ## New
 
@@ -143,10 +150,10 @@ picture of 1366 x 768 on a screen of 1728 x 1117, with bars above and below, and
 took the true size when the match ended. With full screen on in the game's menu
 first, the hosted match had the true size from the start.
 
-**Brave blocks crash reports.** At the public address, with crash reports
-allowed, Brave stopped the report before it left the browser, and the page said
-"Report not sent". From Chrome the same report arrived. Usage data was not
-checked in Brave.
+**Brave blocks crash reports.** At the public address on 24 December, with crash
+reports allowed, Brave stopped the report before it left the browser, and the
+page said "Report not sent". From Chrome the same report arrived. Usage data was
+not checked in Brave.
 
 **A server ends with its tab.** The guests read "The host is gone" 0.2 to 0.3
 seconds after the page was left.
