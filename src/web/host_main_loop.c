@@ -132,11 +132,14 @@ EM_JS(void, Web_DeferFrameTimer, (), {
  * Keep one frame rendering and one queued. Poll only after Com_EventLoop, so a
  * busy GPU cannot prevent input and packet processing. */
 static bool trackGameFrame;
+static WebFrameHold gameHold;
 
-EM_JS(int, Web_GameFrameReady, (int active), {
+/* How many frames the chip has finished since the last look, times 16, and how many it still has. */
+EM_JS(int, Web_LookAtGameFrames, (int active), {
     const gl = GLctx;
     const queue = gl?.cod2GameFrames;
-    if (!queue?.length) return 1;
+    if (!queue?.length) return 0;
+    let done = 0;
     const now = performance.now();
     while (queue.length) {
         const first = queue[0];
@@ -146,9 +149,22 @@ EM_JS(int, Web_GameFrameReady, (int active), {
             gl.clientWaitSync(first.sync, 0, 0) === gl.TIMEOUT_EXPIRED) break;
         gl.deleteSync(first.sync);
         queue.shift();
+        ++done;
     }
-    return queue.length < 2;
+    return done * 16 + queue.length;
 });
+
+static int Web_GameFrameReady(int limited)
+{
+    const int seen = Web_LookAtGameFrames(limited), waiting = seen % 16;
+    const double now = emscripten_get_now();
+    if (!limited) {
+        gameHold = (WebFrameHold){0};
+        return 1;
+    }
+    Web_HoldDone(&gameHold, seen / 16, now);
+    return waiting < 2 && Web_HoldOver(&gameHold, waiting, now);
+}
 
 EM_JS(int, Web_TrackGameFrame, (), {
     const gl = GLctx;
@@ -181,6 +197,7 @@ int Sys_WebFrameDue(int frameCap, int rawMsec)
     int ready = Web_GameFrameReady(limited);
     int due = Web_StepFrame(&clock, frameCap, now, timer, ready, rawMsec > 0, &interval);
     trackGameFrame = limited && due;
+    if (due) gameHold.started = emscripten_get_now();
     if (interval != webTimerInterval) {
         int result = interval < 0 ? emscripten_set_main_loop_timing(EM_TIMING_RAF, 1)
                                   : emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval);
@@ -416,7 +433,12 @@ static void WebGameFrame(void)
     trackGameFrame = false;
     Com_Frame();
     Web_KeepGoodbye();
-    if (trackGameFrame) Web_TrackGameFrame();
+    if (trackGameFrame) {
+        const int seen = Web_LookAtGameFrames(1);
+        const double now = emscripten_get_now();
+        Web_HoldDone(&gameHold, seen / 16, now);
+        if (Web_TrackGameFrame()) Web_HoldHanded(&gameHold, seen % 16, now);
+    }
     if (drewMenu) {
         EM_ASM({
             const gl = GLctx;

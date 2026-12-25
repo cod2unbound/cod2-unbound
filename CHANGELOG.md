@@ -17,6 +17,8 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   could change from one start of a map to the next.
 - The game does less work for each picture: trees, crates and the other things
   that stand in a map stay on the graphics card. The picture is the same.
+- With a slow graphics card, the view follows the mouse a little sooner in
+  Chrome and Brave.
 
 ### For Mac and Windows
 
