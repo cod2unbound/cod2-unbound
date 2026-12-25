@@ -54,7 +54,7 @@ internal sealed class ProblemReportDialog : ContentDialog
             Children = { well, file, note }
         };
 
-        var copyStyle = new Style(typeof(Button));
+        var copyStyle = new Style(typeof(Button)) { BasedOn = StyleFor("DefaultButtonStyle") };
         copyStyle.Setters.Add(new Setter(AutomationProperties.NameProperty, "Copy details"));
         copyStyle.Setters.Add(new Setter(AutomationProperties.AutomationIdProperty, "ProblemReportCopyDetails"));
         SecondaryButtonStyle = copyStyle;
