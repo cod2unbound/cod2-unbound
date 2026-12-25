@@ -91,8 +91,7 @@ The page was online before this release. These faults were in it and are gone:
   can keep other browser players out too, because all of them reach the server
   from the same address.
 - After a game in the browser, your CD key can stay "in use" for the installed
-  game for up to about a quarter of an hour, and the other way round, because the
-  key server sees two different addresses.
+  game for up to about a quarter of an hour.
 
 ### Technical
 

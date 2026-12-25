@@ -77,8 +77,9 @@ December a public match was in the page's own list after 7 seconds.
 ## On a Windows laptop
 
 On 25 December, on a Windows 10 laptop with two processor cores and Intel HD
-Graphics 5500. The way back to full screen in Brave and the shorter delay of the
-mouse came with test builds newer than bf9e746e.
+Graphics 5500. The way back to full screen in Brave and Firefox and the shorter
+delay of the mouse came with test builds newer than bf9e746e; in Firefox it was
+7a4bb5f6.
 
 **Setup.** Brave, Edge and Firefox were set up from the folder of a retail copy,
 3.72 GB. The copy took about a minute in Brave and in Edge, and two in Firefox.
@@ -96,7 +97,10 @@ list, still connecting, when the run was ended.
 **CoD2x's menus and icons.** Firefox downloaded and installed them in 11 seconds.
 
 **Full screen.** With a real Esc key, Edge keeps full screen. In Brave, Esc
-leaves it, and the next click or movement key brings it back.
+leaves it, and the next click or movement key brings it back. In Firefox, with
+real mouse clicks too, the first click filled the screen and took the mouse. Esc
+opened the game's menu and left full screen. After a second Esc, the next click
+brought both back, and so did the W key.
 
 **The mouse.** It felt heavy, because too many finished frames waited at the
 graphics chip. With fewer waiting, the delay on this laptop went from 77 to 55
@@ -161,9 +165,9 @@ Original 1.3 and looked at in two or three places each.
 ## Known limitations
 
 **Esc leaves full screen in Brave and Firefox.** The next click or key in the
-game brings it back. This was seen in Brave on the Windows laptop. In Firefox it
-was not seen yet. The page's Full Screen button now appears only when the browser
-has refused. On 24 December that button was still the way back: in both
+game brings it back. This was seen in both on the Windows laptop, with a real
+Esc key. The page's Full Screen button now appears only when the browser has
+refused. On 24 December that button was still the way back: in both
 browsers, without a window, in the game's menu and in a match, Esc left full
 screen and the button gave it again without restarting the picture.
 
@@ -212,15 +216,14 @@ What the real key server answers for two keys from one address was not measured.
 In matches hosted in a browser, a kicked player stayed out for five minutes and
 another browser player still got in.
 
-**A CD key that stays in use.** After a game in the browser, the key server can
-take the same key as "in use" for the installed game, and the other way round,
-because it sees two different addresses. Measured once: 14 minutes.
+**A CD key that stays in use.** After a game in the browser, the same key can
+stay "in use" for the installed game. Measured once: 14 minutes. The other way
+round was not measured.
 
 ## Not tested
 
 - At the public address: a Mac game joining a match hosted in a tab, and shots
   between a Windows game and a browser player.
-- Firefox: the way back to full screen by a click or a key.
 - The ordinary Chrome; the checks used Google's build of it for testing.
 - Safari, Edge on a Mac, and any browser on a Linux computer.
 - On servers on the internet: other people, passwords and a whole match. A

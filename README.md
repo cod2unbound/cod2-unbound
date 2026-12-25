@@ -136,7 +136,7 @@ What is different in a browser:
   can keep other browser players out too, because all of them reach the server
   from the same address.
 - After a game in the browser, your CD key can stay "in use" for the installed
-  game for up to about a quarter of an hour, and the other way round.
+  game for up to about a quarter of an hour.
 
 [What was tested for 0.6.0, and what was not](docs/macos-port/release-0.6.0-verification.md)
 
