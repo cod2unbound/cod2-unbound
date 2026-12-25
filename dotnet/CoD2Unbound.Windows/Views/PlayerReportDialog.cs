@@ -273,7 +273,12 @@ internal sealed class PlayerReportDialog : ContentDialog
                 Spacing = 6,
                 Children = { Heading(title), new Border { Style = StyleFor("FieldCard"), Padding = new Thickness(12, 10, 12, 10), Child = Selectable(text, "MonoCaption") } }
             });
-        Fit(Scroll(new Border { Style = StyleFor("GroupCard"), Padding = new Thickness(16), Margin = new Thickness(0, 0, 14, 0), Child = body }));
+        var view = Scroll(new Border { Style = StyleFor("GroupCard"), Padding = new Thickness(16), Margin = new Thickness(0, 0, 14, 0), Child = body });
+        Fit(view);
+        // The button that was pressed is gone. Here the arrow keys scroll; on Back the main button would lose its colour.
+        view.IsTabStop = true;
+        view.UpdateLayout();
+        view.Focus(FocusState.Programmatic);
 
         static TextBlock Selectable(string text, string style) =>
             new() { Text = text, Style = StyleFor(style), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
