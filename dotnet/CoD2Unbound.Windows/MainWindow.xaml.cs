@@ -650,6 +650,7 @@ public sealed partial class MainWindow : Window
                     if (!await CloseSettingsWindowAsync())
                         return;
                     await session.Reports.Usage.FlushAsync();
+                    await ReleaseClosedPagesAsync();
                     flushedForClose = true;
                     Close();
                 }
