@@ -38,7 +38,7 @@ internal sealed class GraphicsDetailsDialog : ContentDialog
         AutomationProperties.SetAutomationId(text, "GraphicsDetailsText");
         Content = text;
 
-        var copyStyle = new Style(typeof(Button)) { BasedOn = StyleFor("DefaultButtonStyle") };
+        var copyStyle = new Style(typeof(Button)) { BasedOn = PagePresentation.StyleFor("DefaultButtonStyle") };
         copyStyle.Setters.Add(new Setter(AutomationProperties.NameProperty, "Copy details"));
         copyStyle.Setters.Add(new Setter(AutomationProperties.AutomationIdProperty, "GraphicsDetailsCopy"));
         SecondaryButtonStyle = copyStyle;
