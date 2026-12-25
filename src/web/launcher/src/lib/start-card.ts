@@ -7,6 +7,10 @@ export type StartState = { punkbuster?: string; progress: number; detail?: strin
 
 export type StartButton = { act: "back" | "help" | "log"; label: string; gold: boolean }
 
+/** A server sent the player away for PunkBuster. Its own words advise a switch that this game doesn't have. */
+export const refusedTitle = "This server needs PunkBuster"
+export const refusedWords = "The server sent you away. CoD2 Unbound doesn’t include PunkBuster, and there is nothing you can turn on."
+
 /** Where Back to Servers leads: the list the game was started from, or the whole one. */
 export const serversPage = (back: string): string => {
   const [page = "", list = ""] = back.split("#", 2)
