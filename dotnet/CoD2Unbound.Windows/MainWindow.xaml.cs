@@ -728,6 +728,8 @@ public sealed partial class MainWindow : Window
             or ConfigDirectoryException or ConfigImportSessionException or ConfigBindingException or ConfigEditException)
         {
             ShowShellNotice(error.Message, InfoBarSeverity.Error);
+            if (error.Message == MediaRow.PlayBlocked && session.ClientIsRunning)
+                gameNotice = error.Message;
         }
     }
 

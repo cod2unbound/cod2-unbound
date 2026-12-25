@@ -9,6 +9,8 @@ public sealed partial class MainWindow
 {
     private const string ClosingGameNotice = "Closing Call of Duty 2…";
     private const string GameRunningNotice = "Call of Duty 2 is already running.";
+    /// The last notice about the game that runs. It goes when that game has closed.
+    private string? gameNotice;
     private const string ReturnGameNotice = "The game window couldn’t be brought forward. Switch to it from the taskbar.";
 
     internal void ReturnToGame()
@@ -22,7 +24,7 @@ public sealed partial class MainWindow
             MinimizeForGame();
         }
         else if (!session.Game.State.Quitting)
-            ShowShellNotice(ReturnGameNotice, InfoBarSeverity.Warning);
+            ShowGameNotice(ReturnGameNotice, InfoBarSeverity.Warning);
     }
 
     private void MinimizeForGame()
@@ -36,7 +38,7 @@ public sealed partial class MainWindow
     internal async Task RetryGraphicsAsync()
     {
         if (session.Game.State.Running)
-            ShowShellNotice(GameRunningNotice, InfoBarSeverity.Informational);
+            ShowGameNotice(GameRunningNotice, InfoBarSeverity.Informational);
         else
             await RunGameStartAsync(session.GraphicsRetryEdition,
                 async () => await session.RetryGraphicsAsync() ?? GameStartState.AlreadyRunning);
@@ -67,7 +69,7 @@ public sealed partial class MainWindow
             await RefreshGameViewsAsync(session.Game.State, DateTimeOffset.UtcNow);
         }
         if (!closed)
-            ShowShellNotice("The game didn't close. Switch to it and close it from its own menu.", InfoBarSeverity.Warning);
+            ShowGameNotice("The game didn't close. Switch to it and close it from its own menu.", InfoBarSeverity.Warning);
         return closed;
     }
 
@@ -92,8 +94,12 @@ public sealed partial class MainWindow
         }
         bool ended = !state.Running && state.LastExit is not null;
         lastGame = state;
-        if (!state.Running && Problem.Message == GameRunningNotice)
-            Problem.IsOpen = false;
+        if (!state.Running && gameNotice is { } about)
+        {
+            gameNotice = null;
+            if (Problem.Message == about)
+                Problem.IsOpen = false;
+        }
         RefreshShellGameActions();
         settingsWindow?.Page.RefreshDisplayRunning(state.Running);
         if (ended)
@@ -112,6 +118,15 @@ public sealed partial class MainWindow
             await servers.UpdateGameStateAsync();
         if (ContentFrame.Content is ConfigsPage configs)
             configs.UpdateGameState(ended);
+    }
+
+    /// A notice about the game that runs. One that arrives when that game has just closed isn't shown at all.
+    private void ShowGameNotice(string message, InfoBarSeverity severity)
+    {
+        if (!session.ClientIsRunning)
+            return;
+        gameNotice = message;
+        ShowShellNotice(message, severity);
     }
 
     internal void ShowShellNotice(string message, InfoBarSeverity severity)

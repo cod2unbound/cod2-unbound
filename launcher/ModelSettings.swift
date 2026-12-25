@@ -493,7 +493,7 @@ extension KeyStore {
     func refreshMatchCount() { if !snapshot { studio.checkup.refreshMatches(home: home) } }
     /// Settings › Privacy and Library › Matches: Delete Summaries…, behind its alert.
     func requestDeleteSummaries() {
-        guard !gameRunning else { notice = "Quit the game before deleting match summaries."; return }
+        guard !gameRunning else { noticeAboutGame("Quit the game before deleting match summaries."); return }
         refreshMatchCount()
         confirm(deleteSummariesRequest(count: matchSummaryCount))
     }
@@ -834,7 +834,7 @@ extension KeyStore {
     func showAcknowledgements() { present(.acknowledgements) }
     /// After Set Up Again's alert (the menu may call it directly): setup runs in the main window, so Settings closes first.
     func setUpAgain() {
-        guard !gameRunning else { notice = "Quit the game before running setup again."; return }
+        guard !gameRunning else { noticeAboutGame("Quit the game before running setup again."); return }
         settingsWindow?.orderOut(nil)
         showMainWindow()
         restartSetup()

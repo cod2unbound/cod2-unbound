@@ -95,6 +95,9 @@ struct MediaEntry: Identifiable {
     var uninstallActions = UninstallActions()
     /// The toast at the bottom of the main window (things that happened elsewhere).
     @Published var notice = ""
+    /// The last notice about the game that runs. It goes when that game has closed.
+    private var gameNotice = ""
+    func noticeAboutGame(_ text: String) { gameNotice = text; notice = text }
     @Published var crashReport: URL?
     /// The sheet over the main window and over the Settings window. Present with `present(_:)`.
     @Published var sheet: AppSheet?
@@ -154,15 +157,17 @@ struct MediaEntry: Identifiable {
     var connectionTask: Task<Void, Never>?
     var handOffTask: Task<Void, Never>?
     var gameStartedAt = Date()
+    /// How often a link asks whether the game has finished starting, 200 ms apart. The launcher tests ask less often.
+    var linkAttempts = 150
     var lastExitCode: Int32?
+    /// The game this launcher started, also after it has ended, and whether another one ran beside it.
+    private var ownGamePID: pid_t?
+    private var otherGamesSeen = false
     var reportTask: Task<Void, Never>?
     @Published var pendingLink: LaunchLink?
     @Published var fastPlay = false
     var booted = false
     var forwardedArguments: [String] = []
-    /// The game this launcher started, also after it has ended, and whether another one ran beside it.
-    private var ownGamePID: pid_t?
-    private var otherGamesSeen = false
     var exitAfterGame = false
     /// Creates the native export dialog; callers configure it before presentation.
     var makeExportPanel: @MainActor () -> NSSavePanel = { NSSavePanel() }
@@ -799,7 +804,7 @@ struct MediaEntry: Identifiable {
         sessionLog?.protect(password: link.password)
         connectionTask?.cancel()
         connectionTask = Task {
-            for _ in 0..<150 {
+            for _ in 0..<linkAttempts {
                 guard !Task.isCancelled, activeGamePID == pid else { return }
                 if NSRunningApplication(processIdentifier: pid)?.isFinishedLaunching == true {
                     do {
@@ -815,14 +820,14 @@ struct MediaEntry: Identifiable {
                         // A game closed at its first question took no link, and needs no message about it.
                         try? await Task.sleep(for: .seconds(1))
                         guard !Task.isCancelled, activeGamePID == pid else { return }
-                        notice = "Could not deliver the server link to the game. Try again after the menu appears."
+                        noticeAboutGame("Could not deliver the server link to the game. Try again after the menu appears.")
                         recordUsage(.errorShown(.serverLink))
                     }
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(200))
             }
-            notice = "The game hasn't finished starting. Open the server link again after the menu appears."
+            noticeAboutGame("The game hasn't finished starting. Open the server link again after the menu appears.")
             recordUsage(.errorShown(.serverLink))
         }
     }
@@ -870,12 +875,12 @@ struct MediaEntry: Identifiable {
         var pids = Set(attachedGames.keys)
         // Asked once, above: a game that ends in between is the next look's, with its exit code.
         if let engine { pids.insert(engine.processIdentifier) }
+        if attachedGames.keys.contains(where: { $0 != ownGamePID }) { otherGamesSeen = true }
         let wasRunning = gameRunning, isRunning = !pids.isEmpty
         if isRunning != wasRunning {
             if isRunning { gameStartedAt = Date() }
             gameRunning = isRunning
         }
-        if attachedGames.keys.contains(where: { $0 != ownGamePID }) { otherGamesSeen = true }
         do { try configStudio?.reconcileGames(pids) }
         catch {
             let message = error.localizedDescription
@@ -985,12 +990,12 @@ struct MediaEntry: Identifiable {
             }
             try PrivateFile.write(Data(try settings.launchConfig(migrated: configLaunch != nil).utf8), to: home.appendingPathComponent("main/launcher.cfg"))
             try process.run(); log.closeParentWriter(); engine = process; gameRunning = true; gameStartedAt = Date(); crashReport = nil; notice = ""
+            ownGamePID = process.processIdentifier; lastExitCode = nil; otherGamesSeen = false
             recordUsageGameStart(engine: gameEngine, renderer: renderer)
             configStudio?.gameLaunched(pid: process.processIdentifier)
             // The engine records the films as played as soon as it starts, even if the player quits during them.
             if plan.playsIntroFilms { settings.introFilmsPlayed = true; flushSettings() }
             if let error = configStudio?.migrationError ?? configStudio?.error { notice = error }
-            ownGamePID = process.processIdentifier; lastExitCode = nil; otherGamesSeen = false
             startGameMonitor()
             // --play and cold links launch once: a later setup completion must not start a second game.
             pendingLink = nil; fastPlay = false; serverConnection.clear()
@@ -1051,6 +1056,8 @@ struct MediaEntry: Identifiable {
     private func gameEnded(code: Int32?, others: Bool) {
         connectionTask?.cancel(); handOffTask?.cancel()
         engine = nil
+        if !gameNotice.isEmpty, notice == gameNotice { notice = "" }
+        gameNotice = ""
         DemoPlayback.clear(home: home)
         restoreRegularPolicy()
         bringBackWindow()

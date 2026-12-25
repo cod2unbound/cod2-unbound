@@ -370,7 +370,7 @@ public sealed partial class MainWindow
     private async Task LaunchFromShellAsync()
     {
         if (session.Game.State.Running)
-            ShowShellNotice(GameRunningNotice, InfoBarSeverity.Informational);
+            ShowGameNotice(GameRunningNotice, InfoBarSeverity.Informational);
         else
             await RunGameStartAsync(session.Settings.Working.Engine, () => session.LaunchAsync());
         if (ContentFrame.Content is HomePage home)

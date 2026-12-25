@@ -135,7 +135,7 @@ enum PlayerNameRules {
             self.quittingGame = false
             if self.notice == "Quitting Call of Duty 2…" { self.notice = "" }
             if !game.isTerminated && self.activeGamePID == pid {
-                self.notice = "The game didn’t quit. Switch to it and quit from its own menu."
+                self.noticeAboutGame("The game didn’t quit. Switch to it and quit from its own menu.")
             }
             completion?()
         }
@@ -264,7 +264,7 @@ enum PlayerNameRules {
     func openDemo(_ url: URL) {
         showMainWindow()
         guard !onboard else { notice = "Finish setup, then open the recording again."; return }
-        guard !gameRunning else { notice = "Close the game before watching a recording."; return }
+        guard !gameRunning else { noticeAboutGame("Close the game before watching a recording."); return }
         recordings.watched = nil
         let folder = home.appendingPathComponent("main/demos")
         if url.standardizedFileURL.deletingLastPathComponent().path == folder.standardizedFileURL.path {
@@ -291,7 +291,8 @@ enum PlayerNameRules {
     func openConfigFile(_ url: URL) {
         showMainWindow()
         guard canImport else {
-            notice = onboard ? "Finish setup, then open the config again." : gameRunning ? "Close the game, then open the config again." : "Finish the import that is open, then open this config."
+            if gameRunning && !onboard { noticeAboutGame("Close the game, then open the config again.") }
+            else { notice = onboard ? "Finish setup, then open the config again." : "Finish the import that is open, then open this config." }
             return
         }
         navigate(to: .configs)
