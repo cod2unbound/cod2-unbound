@@ -853,6 +853,7 @@
   "preferences" : [
     {
       "admits" : true,
+      "admitsPunkbuster" : true,
       "count" : 0,
       "launched" : {
 
@@ -862,6 +863,7 @@
     },
     {
       "admits" : false,
+      "admitsPunkbuster" : false,
       "count" : 6,
       "launched" : {
         "localhost:28960" : 123.5
@@ -871,6 +873,27 @@
     },
     {
       "admits" : true,
+      "admitsPunkbuster" : false,
+      "count" : 1,
+      "launched" : {
+
+      },
+      "raw" : "{\"filters\":{\"hidePunkbuster\":true}}",
+      "version" : "All"
+    },
+    {
+      "admits" : true,
+      "admitsPunkbuster" : true,
+      "count" : 0,
+      "launched" : {
+
+      },
+      "raw" : "{\"filters\":{\"hidePunkbuster\":\"yes\"}}",
+      "version" : "All"
+    },
+    {
+      "admits" : true,
+      "admitsPunkbuster" : true,
       "count" : 0,
       "launched" : {
 
@@ -887,7 +910,7 @@
     "restored" : "TWFpbg0KLy8gcmV0YWluZWQgc2VsZWN0aW9uDQo=",
     "temporary" : "T3RoZXI="
   },
-  "swiftRevision" : "bc4d1684cb29d8956d45b6a5b98ec5d93acc8539",
+  "swiftRevision" : "a0ecac1b2ad233ea0040ffd2c9df5102fad39f77",
   "values" : [
     {
       "choices" : [
