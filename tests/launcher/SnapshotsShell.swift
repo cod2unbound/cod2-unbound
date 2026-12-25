@@ -518,7 +518,7 @@ extension Snapshots {
         "home-jump": ["Jump to"],
         "home-quit-running": ["Quit Launcher Only", "Quit Both", "Cancel"],
         "sheet-game-could-not-start": ["Choose Folder…", "Show Log", "Save Problem Report…", "Cancel"],
-        "sheet-game-could-not-start-file": ["Check Again", "Choose Folder…", "Show Log", "Save Problem Report…", "Cancel"],
+        "sheet-game-could-not-start-file": ["Check Again", "Choose Folder…", "Save Problem Report…", "Cancel"],
         "sheet-game-could-not-start-other": ["Try Again", "Show Log", "Save Problem Report…", "Cancel"],
         "sheet-problem-report": ["Save a problem report", "What goes in", "Left out or blanked", "Cancel", "Save…"],
         "sheet-problem-report-saving": ["Saving the problem report…", "Blanking passwords and names in the logs · 3 of 5", "Cancel"],

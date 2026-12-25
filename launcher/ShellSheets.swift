@@ -95,7 +95,7 @@ struct GameCouldNotStartSheet: View {
     @State private var reporting = false
     var body: some View {
         let problem = model.launchProblem ?? .other(reason)
-        SheetScaffold(icon: .symbol("exclamationmark.triangle", negative: true), title: "The game couldn’t start", message: reason, width: 560,
+        SheetScaffold(icon: .symbol("exclamationmark.triangle", negative: true), title: "The game couldn’t start", message: reason, width: problem.offersFolder ? 620 : 560,
                       actions: [.cancel { model.dismissSheet(); model.launchProblem = nil }]
                           + (problem.offersFolder ? [SheetAction(title: "Choose Folder…") { model.fixLaunchProblem(choosingFolder: true) }] : [])
                           + [.primary(problem.fixTitle) { model.fixLaunchProblem() }]) {
@@ -104,7 +104,8 @@ struct GameCouldNotStartSheet: View {
                     .padding(.leading, 58).fixedSize(horizontal: false, vertical: true)
             }
         } note: {
-            Button("Show Log", action: model.showLogsInFinder).quietAction().help("Show the game’s logs in Finder")
+            // A missing file has nothing in the log, and its two ways out need the room.
+            if !problem.offersFolder { Button("Show Log", action: model.showLogsInFinder).quietAction().help("Show the game’s logs in Finder") }
             Button(ProblemReportWords.action) { reporting = true }.quietAction()
         }
         .sheet(isPresented: $reporting) { ProblemReportSheet(model: model) { reporting = false }.sheetShapeAudit() }
