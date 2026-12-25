@@ -166,6 +166,14 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       {page.sheet === "news" && <NewsSheet launcher={launcher} onClose={closeSheet} />}
       {page.sheet === "report" && <ReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
       {page.sheet === "key" && <KeySheet launcher={launcher} onStored={() => { if (stopped === "key") dismissStopped() }} onClose={closeSheet} />}
+      {servers.keyJoin && !start && (
+        <KeySheet
+          launcher={launcher}
+          joining={servers.keyJoin.fromLink ? servers.keyJoin.address : `“${servers.keyJoin.name || servers.keyJoin.address}”`}
+          onStored={() => launcher.servers.answerKey(true)}
+          onClose={() => launcher.servers.answerKey(false)}
+        />
+      )}
       {page.sheet === "saveReport" && <ProblemReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
       {page.sheet === "log" && <LogSheet overDialog={page.settingsOpen} onClose={closeSheet} onReport={() => launcher.page.set({ sheet: "saveReport" })} />}
       {page.sheet === "acknowledgements" && <AcknowledgementsSheet overDialog={page.settingsOpen} onClose={closeSheet} />}

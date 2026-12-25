@@ -5,8 +5,6 @@ export { mapName }
 
 const shortModes = new Map([['tdm', 'TDM'], ['sd', 'S&D'], ['hq', 'HQ'], ['ctf', 'CTF'], ['dm', 'DM']]);
 
-export const requirements = (server: Pick<ServerReply, "locked" | "punkbuster">) => [server.locked && 'Password', server.punkbuster && 'PunkBuster']
-  .filter(Boolean).join(' + ');
 export const editionName = (extended: boolean) => extended ? 'CoD2x' : 'Original 1.3';
 export function version(server: Pick<ServerReply, "extended" | "checkingEdition" | "lastKnownEdition">) {
   if (server.checkingEdition) return 'Checking version…';
@@ -46,7 +44,7 @@ export function serverLabel(server: ServerRow) {
     name, mapName(server.map), modeName(server.mode), version(server), server.mod,
     server.locked && 'Password required',
     (server.players ?? 'unknown') + ' of ' + (server.capacity || 'unknown') + ' players',
-    server.ping + ' milliseconds',
+    server.ping + ' milliseconds', server.punkbuster && 'needs PunkBuster',
   ].filter(Boolean).join(', ');
 }
 

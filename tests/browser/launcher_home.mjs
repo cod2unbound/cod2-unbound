@@ -191,7 +191,7 @@ test('Jump to finds servers, loadouts, settings and actions by their visible nam
 });
 
 test('on the starting card the gold button leads to what helps, and home only where nothing does', async () => {
-  const {startButtons} = await lib('start-card');
+  const {startButtons, serversPage} = await lib('start-card');
   // From left to right; the last one has the focus.
   const card = state => startButtons({progress: 0.5, ...state}).map(({act, label, gold}) => `${act}: ${label}${gold ? ' (gold)' : ''}`);
   const failed = 'Why it failed.';
@@ -204,7 +204,11 @@ test('on the starting card the gold button leads to what helps, and home only wh
     [{failed, offerSetup: 'key'}, ['back: Back to Home', 'help: Enter CD Key… (gold)']],
     [{failed, server: {map: 'mp_old_mill', called: 'LAN night', log: ''}}, ['back: Back to Hosting (gold)']],
     [{failed, server: {called: 'LAN night', log: 'one'}}, ['log: Download Log', 'back: Back to Hosting (gold)']],
+    [{failed, punkbuster: ''}, ['back: Back to Servers (gold)']],
   ]) assert.deepEqual(card(state), buttons);
+  // Back to the list the game was started from; a link or Home has none.
+  for (const [back, list] of [['', 'servers'], ['#home', 'servers'], ['#servers', 'servers'], ['#favorites', 'favorites'], ['#recent', 'recent']])
+    assert.equal(serversPage('https://example.invalid/site/index.html' + back), 'https://example.invalid/site/index.html#' + list);
 });
 
 test('Escape cancels a start, and a start that failed keeps its card', async () => {

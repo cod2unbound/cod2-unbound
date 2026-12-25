@@ -37,7 +37,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
     catch (error) { setProblem(await savingWords(error, failed)) }
   }
   const forget = async () => {
-    if (!await confirm({ title: "Forget your CD key?", body: "It’s removed from this browser. The game asks for it again before you play online.", action: "Forget Key", danger: true })) return
+    if (!await confirm({ title: "Forget your CD key?", body: "It’s removed from this browser. You’re asked for it again when you join a server.", action: "Forget Key", danger: true })) return
     try { await playerKey.forget() }
     catch { setProblem("Could not remove the key from this browser’s storage.") }
   }
