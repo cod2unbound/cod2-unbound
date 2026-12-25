@@ -924,7 +924,7 @@ async function verifyGameWheel() {
 
 async function enterFullscreen(main) {
   // The retail Graphics menu has no fullscreen row. Apply the video setting
-  // through the console, then use a trusted click on the browser control.
+  // through the console, then press a trusted key in the game.
   await key('`','Backquote',192);
   await verifyScreen('Console before fullscreen',main,false);
   for (const command of ['/r_fullscreen 1', '/vid_restart']) {
@@ -933,20 +933,9 @@ async function enterFullscreen(main) {
     await key('Enter','Enter',13,'\r');
     await delay(400);
   }
-  let point;
-  for (let i=0; i<100 && !point; ++i) {
-    await delay(200);
-    point = await evaluate(`(() => {
-      const button = document.getElementById('enterFullscreen');
-      const rect = button.getBoundingClientRect();
-      if (!button.hidden && rect.width && rect.height)
-        return {x:rect.x + rect.width/2, y:rect.y + rect.height/2};
-    })()`);
-  }
-  assert(point, 'Renderer restart did not offer fullscreen');
+  for (let i=0; i<100 && !await evaluate('fullscreenWanted'); ++i) await delay(200);
+  assert(await evaluate('fullscreenWanted'), 'Renderer restart did not ask for fullscreen');
   await delay(800);
-  await key('`','Backquote',192);
-  await delay(500);
   // Injected keys can reach the game even if the browser declined Keyboard Lock.
   await evaluate(`(() => {
     const keyboard = navigator.keyboard;
@@ -956,7 +945,8 @@ async function enterFullscreen(main) {
       return window.escapeLock = lock.call(this, keys).then(() => keys.includes('Escape'));
     };
   })()`);
-  await clickPixel(point);
+  // The key that closes the console is the game's, so it brings fullscreen.
+  await key('`','Backquote',192);
   for (let i=0; i<50 && !await evaluate('!!window.escapeLock'); ++i) await delay(100);
   assert(await evaluate('window.escapeLock'), 'Browser did not grant Escape lock');
   assert(await evaluate('!!document.fullscreenElement && document.activeElement === Module.canvas'));
@@ -1777,9 +1767,9 @@ async function runChecks() {
     if (values['check-demo']) await replayDemo(main);
     if (values['check-fullscreen']) {
       await evaluate('document.exitFullscreen()');
-      for (let i=0; i<40 && await savedFullscreen() !== '0'; ++i) await delay(100);
-      assert.equal(await savedFullscreen(), '0');
-      console.log('Leaving fullscreen restored the archived video setting');
+      await delay(4000);
+      assert.equal(await savedFullscreen(), '1');
+      console.log('Leaving fullscreen kept the archived video setting');
     }
   } else if (values['check-recommended']) {
     await verifyRecommended(main);

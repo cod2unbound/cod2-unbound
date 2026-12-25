@@ -262,6 +262,7 @@ test('only Safari is said to clear a site after a week, and Esc leaves full scre
   for (const env of [{userAgent: safari}, {userAgent: firefox}, {userAgent: chrome, keyboard: {}}, {userAgent: chrome, keyboard: null}]) {
     assert.match(escapeNote(env), /leaves full screen/);
     assert.doesNotMatch(fullScreenNote(env), /more of your keys/);
+    assert.match(fullScreenNote(env), /next click in the game brings it back/);
   }
 });
 

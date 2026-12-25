@@ -1536,10 +1536,10 @@ panels outside the highlighted rows. It exits without submitting a vote.
 
 Add `--check-fullscreen` with `--check-pointer-lock` and `--host-port` on a
 fresh English profile in a browser that grants Keyboard Lock. The check runs
-`r_fullscreen 1` and `vid_restart`, clicks Full Screen and verifies the
+`r_fullscreen 1` and `vid_restart`, closes the console with its key and verifies the
 Escape lock. A short press and a press with ten injected repeats must each
 pause once. The next press must resume play. On leaving fullscreen, the saved
-setting must return to zero. Check the browser's physical hold-to-exit gesture
+setting must stay 1. Check the browser's physical hold-to-exit gesture
 separately. Run `node --test tests/browser/fullscreen.mjs` for the shell
 checks without game data, including Quit and unavailable Keyboard Lock.
 
@@ -1793,11 +1793,15 @@ For a disk-backed build, launch Chrome with a fresh temporary user-data
 directory and pass `--use-test-profile` to exercise persistent OPFS storage
 in that profile across both launches.
 
-In most browsers Esc always leaves full screen. After that the page's Full
-Screen button is there whenever the mouse is free, until `r_fullscreen` is set
-in the game's console and `vid_restart` applies it. The original menus have no
-row for it. The button sets `r_fullscreen` back to 1 without a video restart;
-leaving sets it to 0. Brave tells pages a made-up
+With `r_fullscreen 1` the first click or key in the game asks for full screen,
+after it asked for the mouse, because full screen uses up the browser's gesture.
+In most browsers Esc always leaves full screen, and the next click or key in the
+game brings it back. The page's own buttons and panels, Esc, the F keys and
+shortcuts don't count. The page's Full Screen button is there only after the
+browser refused. Leaving doesn't change `r_fullscreen`, so to stay in the page a
+player chooses In This Tab in the launcher, or sets it to 0 in the game's
+console and applies it with `vid_restart`. The original menus have no row for
+it. Brave tells pages a made-up
 screen size, so with the native resolution the game restarts its video once
 when full screen shows the real one. A tab that hosts a match doesn't do that:
 it keeps the made-up size until the match ends.

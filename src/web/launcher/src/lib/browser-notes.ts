@@ -19,7 +19,7 @@ export const escapeNote = (env: BrowserEnvironment): string => holdsEscape(env)
 /** What full screen gives the game here. */
 export const fullScreenNote = (env: BrowserEnvironment): string => holdsEscape(env)
   ? "Gives the game the whole screen, and more of your keys."
-  : "Gives the game the whole screen. Esc leaves it."
+  : "Gives the game the whole screen. Esc leaves it, and your next click in the game brings it back."
 
 /** Safari removes what a site keeps when the player hasn't used the site for seven days. Whether a site it agreed to
  * keep is spared, Safari's makers don't promise, so the words are the same either way. No feature of the page tells of this rule, so it goes by the browser's name. */
