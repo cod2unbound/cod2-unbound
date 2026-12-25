@@ -2514,9 +2514,81 @@ static void fill_vertex_from_arrays(WebGL2Vertex *dst, unsigned int index)
     }
 }
 
+/* Nearly every draw has positions and texture coordinates as floats and colors as four bytes. Look
+ * the arrays up once and copy; the general way above asks for the type of every number. The bytes
+ * that go out are the same. Returns 0 for any other layout. */
+static int fill_usual_vertices(void *buffer, unsigned first, size_t count, int tangent_frame,
+                               const uint16_t *source)
+{
+    static float shares[256];
+    const WebGL2ClientArray position = gl2.vertex_array;
+    WebGL2ClientArray color = gl2.color_array, coords[2] = {gl2.texcoord_array[0], gl2.texcoord_array[1]};
+    if (!position.enabled || !position.pointer || position.type != GL_FLOAT ||
+        (position.size != 3 && position.size != 4)) return 0;
+    if (!color.enabled) color.pointer = NULL;
+    if (color.pointer && (color.type != GL_UNSIGNED_BYTE || !color.normalized || color.size != 4)) return 0;
+    for (int i = 0; i < 2; ++i) {
+        if (!coords[i].enabled) coords[i].pointer = NULL;
+        if (coords[i].pointer && (coords[i].type != GL_FLOAT || coords[i].size < 2)) return 0;
+    }
+    if (!shares[255])
+        for (int i = 0; i < 256; ++i) shares[i] = i / 255.0f;
+
+    const unsigned char *normals = vertex_frame.normals, *tangents = vertex_frame.tangents;
+    const unsigned char *binormals = vertex_frame.binormals;
+    const unsigned char *atlas = model_probe.active ? (const unsigned char *)model_probe.lighting.vertex_base : NULL;
+    const size_t frame_stride = vertex_frame.stride;
+    const int red = color.bgra ? 2 : 0;
+    float plain[4];
+    memcpy(plain, gl2.color, sizeof(plain));
+    unsigned char *out = buffer;
+    for (size_t i = 0; i < count; ++i) {
+        const size_t index = source ? source[i] : first + i;
+        const unsigned char *from = position.pointer + index * position.stride;
+        WebGL2Vertex *vertex = (WebGL2Vertex *)out;
+        memcpy(vertex->xyzw, from, 3 * sizeof(float));
+        vertex->xyzw[3] = 1.0f;
+        if (position.size == 4) memcpy(&vertex->xyzw[3], from + 3 * sizeof(float), sizeof(float));
+        if (normals) memcpy(vertex->normal, normals + index * frame_stride, sizeof(vertex->normal));
+        if (color.pointer) {
+            from = color.pointer + index * color.stride;
+            vertex->color[0] = shares[from[red]];
+            vertex->color[1] = shares[from[1]];
+            vertex->color[2] = shares[from[2 - red]];
+            vertex->color[3] = shares[from[3]];
+        } else {
+            memcpy(vertex->color, plain, sizeof(plain));
+        }
+        if (coords[0].pointer)
+            memcpy(vertex->tex0, coords[0].pointer + index * coords[0].stride, sizeof(vertex->tex0));
+        else
+            vertex->tex0[0] = vertex->tex0[1] = 0.0f;
+        if (atlas) {
+            unsigned short center[2];
+            memcpy(center, atlas + index * frame_stride, sizeof(center));
+            vertex->tex1[0] = center[0];
+            vertex->tex1[1] = center[1];
+        } else if (coords[1].pointer) {
+            memcpy(vertex->tex1, coords[1].pointer + index * coords[1].stride, sizeof(vertex->tex1));
+        } else {
+            vertex->tex1[0] = vertex->tex1[1] = 0.0f;
+        }
+        if (tangent_frame) {
+            WebGL2TangentVertex *framed = (WebGL2TangentVertex *)out;
+            memcpy(framed->tangent, tangents + index * frame_stride, sizeof(framed->tangent));
+            memcpy(framed->binormal, binormals + index * frame_stride, sizeof(framed->binormal));
+            out += sizeof(*framed);
+        } else {
+            out += sizeof(*vertex);
+        }
+    }
+    return 1;
+}
+
 static void fill_draw_vertices(void *buffer, unsigned first, size_t count, int tangent_frame,
                                const uint16_t *source)
 {
+    if (fill_usual_vertices(buffer, first, count, tangent_frame, source)) return;
     if (tangent_frame) {
         WebGL2TangentVertex *vertices = buffer;
         for (size_t i = 0; i < count; ++i) {
