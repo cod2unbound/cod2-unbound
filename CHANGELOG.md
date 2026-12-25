@@ -76,6 +76,9 @@ Windows programs stay at 0.5.3 and need no update.
 - CoD2x servers know a browser player by an ID made from the CD key. A server
   that isn't hosted in a browser can't tell a copied ID from yours, so somebody
   with a changed game could get it banned.
+- On somebody else's Original 1.3 server, a kick or ban for one browser player
+  can keep other browser players out too, because all of them reach the server
+  from the same address.
 
 ### Technical
 

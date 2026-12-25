@@ -130,6 +130,9 @@ What is different in a browser:
 - CoD2x servers know you by an ID made from your CD key. A server that isn't
   hosted in a browser can't tell a copied ID from yours, so somebody with a
   changed game could get it banned.
+- On somebody else's Original 1.3 server, a kick or ban for one browser player
+  can keep other browser players out too, because all of them reach the server
+  from the same address.
 
 [What was tested for 0.6.0, and what was not](docs/macos-port/release-0.6.0-verification.md)
 

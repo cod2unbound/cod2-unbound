@@ -182,6 +182,11 @@ that says so, ten times out of ten.
 whoever sends the ID. A match hosted in a browser refused a player who sent
 somebody else's ID through the relay.
 
+**A ban on somebody else's Original 1.3 server.** This is from reading the code.
+What the real key server answers for two keys from one address was not measured.
+In matches hosted in a browser, a kicked player stayed out for five minutes and
+another browser player still got in.
+
 ## Not tested
 
 - At the public address: Firefox, a Mac or Windows game joining a match hosted in
@@ -192,8 +197,8 @@ somebody else's ID through the relay.
   passwords and a whole match. A server with PunkBuster can't be joined, as on
   Mac and Windows; the game says at once that the server needs it.
 - A Windows or Linux game joining a match hosted in a tab.
-- How a server's ban on one browser player affects others. To a server that
-  isn't hosted in a browser, all of them come from the relay's address.
+- How a ban on somebody else's server affects other browser players, as said
+  above.
 - The game with a window on a real screen, a loudspeaker, a microphone and a
   screen reader.
 - Korean, Chinese and Japanese text typed into the game.
