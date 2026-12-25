@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from "react"
 import type * as React from "react"
 
 import { FolderWord } from "@/components/folder-word"
-import { Banner, GameName, Group, HeroScene, Mark, Row, Status } from "@/components/parts"
+import { Banner, GameName, Group, HeroScene, KeyLooksRight, Mark, Row, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -30,6 +30,7 @@ import { Progress } from "@/components/ui/progress"
 import { clearsAfterWeek, fullScreenNote } from "@/lib/browser-notes.ts"
 import { newestArchive, refusedRow, refusedTitle, type FolderFaults } from "@/lib/game-archives.ts"
 import { bytes } from "@/lib/game-data.ts"
+import { keyDecided, keyLooksRight } from "@/lib/key-words.ts"
 import { groupKey, maskKey, normalizeKey, validKey } from "@/lib/key.ts"
 import { colourRuns } from "@/lib/names"
 import type { Launcher } from "@/app-state"
@@ -333,11 +334,11 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           <div className={panel}>
             <Group inGlass>
               <Row tight icon={<KeyRoundIcon aria-hidden />} strong title="A CD key is already stored in this browser" detail={<span className="font-mono">{maskKey(state.keyStored)}</span>}>
-                <Status>Verified</Status>
+                <Status>{keyLooksRight}</Status>
                 <Button onClick={() => setup.replaceKey()}>Replace…</Button>
               </Row>
             </Group>
-            <span className="t-help ps-2">Continue keeps this key. You never have to type it again to move on.</span>
+            <span className="t-help ps-2">Continue keeps this key. You never have to type it again to move on. {keyDecided}</span>
           </div>
         ) : (
           <div className={panel}>
@@ -371,7 +372,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               </Button>
             </form>
             {keyOk ? (
-              <Status className="ps-2" circle>Checksum verified.</Status>
+              <KeyLooksRight />
             ) : state.keyProblem ? (
               <span role="alert" className="t-help ps-2 text-negative">{state.keyProblem}</span>
             ) : (
@@ -454,7 +455,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
                   {state.summary.filesDone ? <Status>Complete</Status> : <Status tone="none" icon={false}>At launch</Status>}
                 </Row>
                 <Row tight icon={<KeyRoundIcon aria-hidden />} strong title="CD key" detail={state.summary.key ? "Encrypted in this browser" : "Not entered. The game asks before online play."}>
-                  {state.summary.key ? <Status>Verified</Status> : <Status tone="none" icon={false}>Later</Status>}
+                  {state.summary.key ? <Status>{keyLooksRight}</Status> : <Status tone="none" icon={false}>Later</Status>}
                 </Row>
                 <Row tight icon={<UserIcon aria-hidden />} strong title={state.summary.name ? <GameName runs={colourRuns(state.summary.name)} /> : "No name yet"} detail={state.summary.config}>
                   {state.summary.name ? <Status>Set</Status> : <Status tone="none" icon={false}>Later</Status>}

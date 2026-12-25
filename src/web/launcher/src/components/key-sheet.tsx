@@ -3,7 +3,7 @@ import { KeyRoundIcon, PlayIcon } from "lucide-react"
 import { useState } from "react"
 
 import type { Launcher } from "@/app-state"
-import { Status } from "@/components/parts"
+import { KeyLooksRight } from "@/components/parts"
 import { Sheet, SheetButton } from "@/components/sheet"
 import { groupKey, normalizeKey, validKey } from "@/lib/key.ts"
 import { useStore } from "@/lib/use-store"
@@ -72,7 +72,7 @@ export function KeySheet({ launcher, joining, onStored, onClose }: {
             good ? "border-positive" : wrong ? "border-negative" : "border-input"
           )}
         />
-        {good && !problem ? <Status className="ps-2">Checksum verified.</Status>
+        {good && !problem ? <KeyLooksRight />
           : wrong ? <span role="alert" className="t-help ps-2 text-negative">{wrong}</span>
             : <span className="t-help ps-2">Spaces and dashes are fine.{joining !== undefined && " Find it on the manual, the disc sleeve, or in Steam under Manage › CD keys."}</span>}
       </form>

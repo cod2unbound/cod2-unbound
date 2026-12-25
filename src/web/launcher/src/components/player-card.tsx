@@ -7,6 +7,7 @@ import { NameInput, NameShown, usePlayerName } from "@/components/name-field"
 import { GameName, Group, Row, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { keyLooksRight } from "@/lib/key-words.ts"
 import { colourRuns, plainName } from "@/lib/names"
 import { useStore } from "@/lib/use-store"
 
@@ -54,7 +55,7 @@ function CardBody({ launcher }: { launcher: Launcher }) {
       </div>
       <Group inGlass>
         <Row tight title="CD key" detail={lastFour === "" ? "No key in this browser. The game asks for it before online play." : "Kept encrypted in this browser."}>
-          {lastFour && <Status>Verified</Status>}
+          {lastFour && <Status>{keyLooksRight}</Status>}
           <Button onClick={() => launcher.page.set({ sheet: "key" })}>{lastFour === "" ? "Add…" : "Replace…"}</Button>
         </Row>
         {loadouts.length > 0 && (
