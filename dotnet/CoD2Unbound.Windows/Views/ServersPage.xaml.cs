@@ -306,6 +306,7 @@ public sealed partial class ServersPage : Page
             Grid.SetRow(edition, LargeText ? 1 : 0);
             Grid.SetColumn(edition, LargeText ? 0 : 1);
             Grid.SetColumnSpan(edition, LargeText ? 2 : 1);
+            edition.Margin = new(LargeText ? 0 : 4, 0, 0, 0);
             Grid.SetRow(mod, LargeText ? 1 : 0);
             if (row.FindName("RowPunkbuster") is Border punkbuster)
                 Grid.SetRow(punkbuster, LargeText ? 1 : 0);

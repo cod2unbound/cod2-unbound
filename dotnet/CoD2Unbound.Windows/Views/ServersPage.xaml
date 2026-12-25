@@ -239,7 +239,7 @@
                                         <FontIcon Style="{StaticResource ServerPlateIcon}" FontSize="22" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
-                                        <Grid views:GlyphAlign.IsEnabled="True" ColumnSpacing="4">
+                                        <Grid views:GlyphAlign.IsEnabled="True" ColumnSpacing="4" HorizontalAlignment="Left">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
@@ -253,7 +253,8 @@
                                                       Foreground="{ThemeResource CaptionBrush}" Visibility="Collapsed"
                                                       AutomationProperties.Name="Needs PunkBuster" ToolTipService.ToolTip="Needs PunkBuster" />
                                         </Grid>
-                                        <Grid ColumnSpacing="4" HorizontalAlignment="Left">
+                                        <!-- The tags bring their own gaps: one that isn't shown leaves none. -->
+                                        <Grid HorizontalAlignment="Left">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
@@ -262,15 +263,15 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Style="{StaticResource CaptionTextBlockStyle}" x:Name="RowMapMode" Text="{Binding MapMode}"
                                                        MaxWidth="176" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                            <Border Grid.Column="1" x:Name="RowEdition" Style="{StaticResource EditionTag}">
+                                            <Border Grid.Column="1" x:Name="RowEdition" Margin="4,0,0,0" Style="{StaticResource EditionTag}">
                                                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}" x:Name="RowEditionText" Text="{Binding Edition}"
                                                            VerticalAlignment="Center" />
                                             </Border>
-                                            <Border Grid.Column="2" x:Name="RowMod" Style="{StaticResource EditionTag}" Visibility="{Binding ModVisibility}" MaxWidth="80">
+                                            <Border Grid.Column="2" x:Name="RowMod" Margin="4,0,0,0" Style="{StaticResource EditionTag}" Visibility="{Binding ModVisibility}" MaxWidth="80">
                                                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding Mod}" VerticalAlignment="Center"
                                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                             </Border>
-                                            <Border Grid.Column="3" x:Name="RowPunkbuster" Style="{StaticResource EditionTag}" Visibility="Collapsed">
+                                            <Border Grid.Column="3" x:Name="RowPunkbuster" Margin="4,0,0,0" Style="{StaticResource EditionTag}" Visibility="Collapsed">
                                                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}" x:Name="RowPunkbusterText" Text="PunkBuster" VerticalAlignment="Center" />
                                             </Border>
                                         </Grid>
