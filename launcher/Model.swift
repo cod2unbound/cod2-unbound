@@ -160,6 +160,9 @@ struct MediaEntry: Identifiable {
     @Published var fastPlay = false
     var booted = false
     var forwardedArguments: [String] = []
+    /// The game this launcher started, also after it has ended, and whether another one ran beside it.
+    private var ownGamePID: pid_t?
+    private var otherGamesSeen = false
     var exitAfterGame = false
     /// Creates the native export dialog; callers configure it before presentation.
     var makeExportPanel: @MainActor () -> NSSavePanel = { NSSavePanel() }
@@ -872,12 +875,17 @@ struct MediaEntry: Identifiable {
             if isRunning { gameStartedAt = Date() }
             gameRunning = isRunning
         }
+        if attachedGames.keys.contains(where: { $0 != ownGamePID }) { otherGamesSeen = true }
         do { try configStudio?.reconcileGames(pids) }
         catch {
             let message = error.localizedDescription
             if notice != message { notice = message }
         }
-        if wasRunning && !isRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
+        if wasRunning && !isRunning {
+            let code = lastExitCode, others = otherGamesSeen
+            lastExitCode = nil; ownGamePID = nil; otherGamesSeen = false
+            gameEnded(code: code, others: others)
+        }
     }
     /// demo: a recording to watch, from its beginning or from `time`, in milliseconds.
     func play(demo: URL? = nil, at time: Int? = nil, atMenu: Bool = false) {
@@ -982,6 +990,7 @@ struct MediaEntry: Identifiable {
             // The engine records the films as played as soon as it starts, even if the player quits during them.
             if plan.playsIntroFilms { settings.introFilmsPlayed = true; flushSettings() }
             if let error = configStudio?.migrationError ?? configStudio?.error { notice = error }
+            ownGamePID = process.processIdentifier; lastExitCode = nil; otherGamesSeen = false
             startGameMonitor()
             // --play and cold links launch once: a later setup completion must not start a second game.
             pendingLink = nil; fastPlay = false; serverConnection.clear()
@@ -1039,7 +1048,7 @@ struct MediaEntry: Identifiable {
             }
         }
     }
-    private func gameEnded(code: Int32?) {
+    private func gameEnded(code: Int32?, others: Bool) {
         connectionTask?.cancel(); handOffTask?.cancel()
         engine = nil
         DemoPlayback.clear(home: home)
@@ -1047,15 +1056,15 @@ struct MediaEntry: Identifiable {
         NSApp.windows.first?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         let closed = code == 0 || code == 1
         let started = gameStartedAt
-        let outcome = GameExit.outcome(code: code, sessionLog: { GameSessionLog.latest(home: home) },
+        let outcome = GameExit.outcome(code: code, others: others, sessionLog: { GameSessionLog.latest(home: home) },
                                        crashReport: { CrashReports.latest(in: home, since: started) })
-        let reports = closed ? [] : CrashReports.all(in: home, since: started)
+        let reports = closed && !others ? [] : CrashReports.all(in: home, since: started)
         if outcome.unexpected {
             recordUsage(.errorShown(.gameEndedUnexpectedly))
             crashReport = outcome.report
             notice = "The game closed unexpectedly. Your settings and loadouts are safe."
         }
-        if !closed { sendCrashReports(reports) }
+        if !reports.isEmpty { sendCrashReports(reports) }
         print("CoD2 Unbound: returned to launcher (game exit \(code.map(String.init) ?? "unavailable")).")
         fflush(stdout)
         readPlayerName()

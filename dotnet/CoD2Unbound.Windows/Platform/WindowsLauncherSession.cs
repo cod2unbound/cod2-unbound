@@ -406,8 +406,8 @@ internal sealed partial class WindowsLauncherSession
         if (state.Running || Game.State.Running || state.LastExit is not { } exit || launchedGame is not { } launched)
             return;
         launchedGame = null;
-        ObserveGraphics(state, exit, launched);
-        _ = Reports.Usage.RecordGameEndAsync(launched.UsageStart, exit.Unexpected,
+        ObserveGraphics(state, launched);
+        _ = Reports.Usage.RecordGameEndAsync(launched.UsageStart, state.OwnGameFailed,
             (int)(DateTimeOffset.UtcNow - launched.Started).TotalMinutes);
         if (exit.Unexpected)
         {
@@ -417,7 +417,7 @@ internal sealed partial class WindowsLauncherSession
         }
     }
 
-    private void ObserveGraphics(GameSessionState state, GameExit exit, LaunchedGame launched)
+    private void ObserveGraphics(GameSessionState state, LaunchedGame launched)
     {
         if (state.ExitedClient is not { } client || client.Process != launched.Process)
             return;
@@ -436,7 +436,7 @@ internal sealed partial class WindowsLauncherSession
         // The general launcher treats exit 1 as handled. Inside the graphics
         // startup window a matching record can still identify a fatal stage.
         ApplyGraphicsRecord(record, launched.Process, launched.Edition, launched.Mode, launched.PreviousMode, elapsed,
-            !state.Quitting && (exit.Unexpected || client.Code == 1), launched.GraphicsRetry, client.Code);
+            !state.Quitting && (state.OwnGameFailed || client.Code == 1), launched.GraphicsRetry, client.Code);
     }
 
     /// <summary>Classifies one game's graphics start record and chooses what Home says about it.</summary>

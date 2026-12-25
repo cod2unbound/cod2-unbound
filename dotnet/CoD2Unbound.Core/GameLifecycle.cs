@@ -14,6 +14,8 @@ public sealed record GameSessionState(DateTimeOffset? StartedAt, ImmutableArray<
 {
     public (GameProcessIdentity Process, DateTimeOffset ObservedAt, int Code)? ExitedClient { get; init; }
     public bool Running => !Games.IsEmpty;
+    /// <summary>How the launcher's own game ended. Another one that ran beside it can have crashed instead.</summary>
+    public bool OwnGameFailed => ExitedClient is { } client ? client.Code is not (0 or 1) : LastExit is { Unexpected: true };
     public GameProcessIdentity? ActiveGame => Activity?.Game ?? (Running ? Games[0] : null);
 
     /// <summary>The answer to a join as this session has it: about the running game, or none when that is already gone.</summary>
@@ -72,6 +74,8 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
     private IEngineProcess? owned;
     private GameProcessIdentity? ownedIdentity;
     private (GameProcessIdentity Process, DateTimeOffset ObservedAt, int Code)? exitedClient;
+    // A game the launcher only found running was open during this session.
+    private bool otherGames;
     // The first look clears what a launcher that was closed or crashed left behind.
     private bool copyMayRemain = playback is not null;
     private int quitting;
@@ -123,6 +127,7 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
                 owned = process;
                 ownedIdentity = identity;
                 exitedClient = null;
+                otherGames = false;
                 string? address = request.Link is { } target ? LaunchLink.CanonicalAddress(target.Address) : null;
                 Publish(new(clock.GetUtcNow(), [identity], null,
                     Activity: new(identity, address, demo)));
@@ -177,16 +182,18 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
         var previous = State;
         if (!ordered.IsEmpty)
         {
+            otherGames |= ordered.Any(game => game != ownedIdentity && game != exitedClient?.Process);
             var activity = previous.Activity is { } active && ordered.Contains(active.Game) ? active : null;
             Publish(new(previous.StartedAt ?? clock.GetUtcNow(), ordered, null, Activity: activity));
         }
         else if (previous.StartedAt is { } since)
         {
             int? status = exitedClient?.Code;
-            var reports = status is 0 or 1 ? (Log: (string?)null, Crash: (string?)null) : host.FindExitFiles(since);
-            Publish(new GameSessionState(null, [], GameExit.Classify(status, reports.Log, reports.Crash))
+            var reports = status is 0 or 1 && !otherGames ? (Log: (string?)null, Crash: (string?)null) : host.FindExitFiles(since);
+            Publish(new GameSessionState(null, [], GameExit.Classify(status, reports.Log, reports.Crash, otherGames))
                 { ExitedClient = exitedClient });
             exitedClient = null;
+            otherGames = false;
         }
     }
 

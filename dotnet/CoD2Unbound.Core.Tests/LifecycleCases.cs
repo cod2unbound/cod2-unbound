@@ -12,7 +12,7 @@ internal static partial class Program
             {
                 int? code = row.GetProperty("code").ValueKind == JsonValueKind.Null ? null : row.GetProperty("code").GetInt32();
                 var outcome = GameExit.Classify(code, row.GetProperty("hasLog").GetBoolean() ? "/session" : null,
-                    row.GetProperty("hasCrash").GetBoolean() ? "/crash" : null);
+                    row.GetProperty("hasCrash").GetBoolean() ? "/crash" : null, row.GetProperty("others").GetBoolean());
                 Equal(row.GetProperty("unexpected").GetBoolean(), outcome.Unexpected);
                 Equal(row.GetProperty("report").GetString(), outcome.Report);
             });

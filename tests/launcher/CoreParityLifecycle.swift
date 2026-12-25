@@ -2,14 +2,17 @@ import Foundation
 
 enum LifecycleParity {
     static func build(root: URL, scratch: URL) throws -> [String: Any] {
-        let cases: [(Int32?, Bool, Bool)] = [
-            (0, true, true), (1, true, true), (2, true, true), (-1, false, true),
-            (2, false, false), (nil, true, false), (nil, true, true), (nil, false, false)
+        // The last column: another game, which the launcher only found running, was open beside its own.
+        let cases: [(Int32?, Bool, Bool, Bool)] = [
+            (0, true, true, false), (1, true, true, false), (2, true, true, false), (-1, false, true, false),
+            (2, false, false, false), (nil, true, false, false), (nil, true, true, false), (nil, false, false, false),
+            (0, true, true, true), (1, true, true, true), (0, true, false, true), (2, true, true, true), (2, false, false, true),
+            (nil, true, true, true), (nil, true, false, true)
         ]
-        let outcomes = cases.map { code, hasLog, hasCrash -> [String: Any] in
-            let result = GameExit.outcome(code: code, sessionLog: { hasLog ? URL(fileURLWithPath: "/session") : nil },
+        let outcomes = cases.map { code, hasLog, hasCrash, others -> [String: Any] in
+            let result = GameExit.outcome(code: code, others: others, sessionLog: { hasLog ? URL(fileURLWithPath: "/session") : nil },
                                           crashReport: { hasCrash ? URL(fileURLWithPath: "/crash") : nil })
-            return ["code": code as Any? ?? NSNull(), "hasLog": hasLog, "hasCrash": hasCrash,
+            return ["code": code as Any? ?? NSNull(), "hasLog": hasLog, "hasCrash": hasCrash, "others": others,
                     "unexpected": result.unexpected, "report": result.report?.path as Any? ?? NSNull()]
         }
         let home = scratch.appendingPathComponent("parity-lifecycle")
