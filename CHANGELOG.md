@@ -6,6 +6,14 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+### In the browser
+
+- The original game starts with the same picture settings as in the Mac app:
+  glow, distortion, the softer edges of smoke and the shadows of players are on. A
+  game you have set up already keeps its settings.
+- In Brave the picture fills the screen in full screen at once, also in a match
+  you host.
+
 ### For Mac and Windows
 
 These fixes are in the source code but in no Mac or Windows program yet. They
