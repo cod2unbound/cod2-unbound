@@ -4,6 +4,7 @@
       "code" : 0,
       "hasCrash" : true,
       "hasLog" : true,
+      "others" : false,
       "report" : null,
       "unexpected" : false
     },
@@ -11,6 +12,7 @@
       "code" : 1,
       "hasCrash" : true,
       "hasLog" : true,
+      "others" : false,
       "report" : null,
       "unexpected" : false
     },
@@ -18,6 +20,7 @@
       "code" : 2,
       "hasCrash" : true,
       "hasLog" : true,
+      "others" : false,
       "report" : "/session",
       "unexpected" : true
     },
@@ -25,6 +28,7 @@
       "code" : -1,
       "hasCrash" : true,
       "hasLog" : false,
+      "others" : false,
       "report" : "/crash",
       "unexpected" : true
     },
@@ -32,6 +36,7 @@
       "code" : 2,
       "hasCrash" : false,
       "hasLog" : false,
+      "others" : false,
       "report" : null,
       "unexpected" : true
     },
@@ -39,6 +44,7 @@
       "code" : null,
       "hasCrash" : false,
       "hasLog" : true,
+      "others" : false,
       "report" : null,
       "unexpected" : false
     },
@@ -46,6 +52,7 @@
       "code" : null,
       "hasCrash" : true,
       "hasLog" : true,
+      "others" : false,
       "report" : "/crash",
       "unexpected" : true
     },
@@ -53,6 +60,63 @@
       "code" : null,
       "hasCrash" : false,
       "hasLog" : false,
+      "others" : false,
+      "report" : null,
+      "unexpected" : false
+    },
+    {
+      "code" : 0,
+      "hasCrash" : true,
+      "hasLog" : true,
+      "others" : true,
+      "report" : "/crash",
+      "unexpected" : true
+    },
+    {
+      "code" : 1,
+      "hasCrash" : true,
+      "hasLog" : true,
+      "others" : true,
+      "report" : "/crash",
+      "unexpected" : true
+    },
+    {
+      "code" : 0,
+      "hasCrash" : false,
+      "hasLog" : true,
+      "others" : true,
+      "report" : null,
+      "unexpected" : false
+    },
+    {
+      "code" : 2,
+      "hasCrash" : true,
+      "hasLog" : true,
+      "others" : true,
+      "report" : "/session",
+      "unexpected" : true
+    },
+    {
+      "code" : 2,
+      "hasCrash" : false,
+      "hasLog" : false,
+      "others" : true,
+      "report" : null,
+      "unexpected" : true
+    },
+    {
+      "code" : null,
+      "hasCrash" : true,
+      "hasLog" : true,
+      "others" : true,
+      "report" : "/crash",
+      "unexpected" : true
+    },
+    {
+      "code" : null,
+      "hasCrash" : false,
+      "hasLog" : true,
+      "others" : true,
       "report" : null,
       "unexpected" : false
     }
@@ -164,5 +228,5 @@
       "name" : "mixed"
     }
   ],
-  "swiftRevision" : "c5872cb6fd6637b6e663c86f2fd3c1581da8ee0c"
+  "swiftRevision" : "37f8ef29e02d71436b48529eef77bb0e8d758c0b"
 }
