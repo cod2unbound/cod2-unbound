@@ -125,7 +125,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
   }
   const setUpAgain = async () => {
     if (!await confirm({
-      title: "Run setup again?", body: "You’ll go through game files and CD key. Your loadouts, recordings and screenshots stay, and you can cancel at any step.", action: "Set Up Again",
+      title: "Run setup again?", body: "Your game files, loadouts, recordings and screenshots stay, and you can cancel at any step.", action: "Set Up Again",
     })) return
     onClose()
     launcher.setup.open()
@@ -219,7 +219,7 @@ export function GameData({ launcher, onClose }: { launcher: Launcher; onClose: (
       </Section>
       <Section foot="Clearing this site’s data in your browser’s own settings removes everything on this page, and the CD key.">
         <Group>
-          <Row title="Set up again" detail="Walks through game files and CD key once more. Your loadouts, recordings and screenshots stay. You can cancel at any step.">
+          <Row title="Set up again" detail="Walks through setup once more. Your game files, loadouts, recordings and screenshots stay. You can cancel at any step.">
             <Button onClick={setUpAgain}>Set Up Again…</Button>
           </Row>
         </Group>

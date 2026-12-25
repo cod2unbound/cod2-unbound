@@ -10,6 +10,7 @@ const root = new URL('../../src/web/', import.meta.url);
 const load = name => readFileSync(new URL(name, root), 'utf8');
 const {Setup, firstVisit, configuredName} = await import(new URL('launcher/src/lib/setup.ts', root));
 const {browserCheck, measureRoom, roomNeeded} = await import(new URL('launcher/src/lib/setup.ts', root));
+const {filesStage, readyWords} = await import(new URL('launcher/src/lib/setup-files.ts', root));
 const {canDropFolder, droppedFolder} = await import(new URL('launcher/src/lib/dropped-folder.ts', root));
 const {SetupImport} = await import(new URL('launcher/src/lib/setup-import.ts', root));
 const {FolderFaultsError, refusedRow, refusedTitle, requireArchives} = await import(new URL('launcher/src/lib/game-archives.ts', root));
@@ -38,7 +39,7 @@ function page({paired = false, storage = 'cache', hash = '', old = {}, sessionSt
     document: {body: {dataset: {storage}}, baseURI: 'https://site.test/play/'},
     navigator: {storage: {persisted: async () => persisted, estimate: async () => ({quota: 3e9, usage: 1e9})}},
     HostedAssets: {manifest},
-    Cod2Fs: {hasFsAccess: () => false, hasOpfs: () => true, getCacheMeta: async () => null,
+    Cod2Fs: {hasFsAccess: () => false, hasOpfs: () => true, getCacheMeta: async () => null, readCached: async file => ({size: file.size}),
       refusedStorage: error => error.name === 'NotAllowedError', tryStorage: async () => 'fine', ...fs},
     PlayerKeyStore: class {
       async load() { return stored.key; }
@@ -543,6 +544,108 @@ test('direct access, a folder input and an existing cache follow their own paths
   cached.setup.open();
   await cached.setup.next();
   assert(cached.s().ready);
+});
+
+const archives = Array.from({length: 16}, (_, i) => ({path: `main/iw_${String(i).padStart(2, '0')}.iwd`, size: 231e6}));
+const copied = {title: 'Your game files are ready', detail: 'They are in this browser’s storage on this computer. Nothing was uploaded.',
+  card: 'All 16 game files are here', note: '3.70 GB, copied from your own folder. That folder is unchanged.'};
+const stage = s => filesStage(s());
+
+test('the files step is done in its own words once the files are copied, and stays so after Back', async () => {
+  let finish;
+  const {setup, s} = page({fs: {
+    ingestHandle: (handle, report) => new Promise(done => {
+      report({phase: 'copy', bytesDone: 1, bytesTotal: 2, fileName: 'main/iw_00.iwd', fileIndex: 1, fileCount: 16});
+      finish = () => done({files: archives});
+    }),
+  }});
+  setup.open();
+  await setup.next();
+  assert.equal(stage(s), 'add');
+  const copy = setup.selectFolder(async () => ({handle: {kind: 'directory', name: 'cod2'}}));
+  await new Promise(done => setTimeout(done));
+  assert.equal(stage(s), 'copying');
+  finish();
+  await copy;
+  assert.equal(stage(s), 'done');
+  assert.deepEqual(readyWords(s().files), copied);
+  await setup.next();
+  setup.back();
+  assert.equal(stage(s), 'done');
+  // Choosing another folder and closing the picker leaves the step done.
+  await setup.selectFolder(async () => { throw new DOMException('cancelled', 'AbortError'); });
+  assert.equal(stage(s), 'done');
+});
+
+test('files that were there before make the step done, and the step never asks for them meanwhile', async () => {
+  let answer;
+  const {setup, s} = page({manifest: () => new Promise(done => { answer = done; }), fs: {getCacheMeta: async () => ({files: archives})}});
+  setup.open();
+  const step = setup.next();
+  assert.equal(stage(s), 'checking');
+  answer(null);
+  await step;
+  assert.equal(stage(s), 'done');
+  assert.deepEqual(readyWords(s().files), copied);
+});
+
+test('Welcome says when the game files are in this browser already', async () => {
+  const settled = () => new Promise(done => setTimeout(done));
+  for (const [fs, here] of [[{getCacheMeta: async () => ({files: archives})}, true], [{}, false],
+    [{getCacheMeta: async () => ({files: archives}), readCached: async () => { throw new DOMException('gone', 'NotFoundError'); }}, false],
+    [{getCacheMeta: async () => { throw Error('closed'); }}, false]]) {
+    const {setup, s} = page({fs});
+    setup.open();
+    assert.equal(s().filesHere, false);
+    await settled();
+    assert.equal(s().filesHere, here);
+  }
+  // An answer for a setup that was closed and opened again is not its own.
+  let answer;
+  const {setup, s} = page({fs: {getCacheMeta: () => new Promise(done => { answer ??= done; })}});
+  setup.open();
+  setup.cancel();
+  setup.open();
+  answer({files: archives});
+  await settled();
+  assert.equal(s().filesHere, false);
+});
+
+test('copied files that the browser has cleared or cut short are asked for again', async () => {
+  for (const [gone, words] of [[1, /^1 game file is missing from this browser\. Choose your folder again/], [3, /^3 game files are missing from this browser\. Choose/]]) {
+    const {setup, s} = page({fs: {getCacheMeta: async () => ({files: archives}), readCached: async ({path, size}) => {
+      const number = archives.findIndex(file => file.path === path);
+      if (number < gone) throw new DOMException('gone', 'NotFoundError');
+      return {size};
+    }}});
+    setup.open();
+    await setup.next();
+    assert.equal(stage(s), 'add');
+    assert.match(s().problem, words);
+    assert(!s().ready);
+  }
+});
+
+test('a finished step says no more than is known, for each place the files can be', async () => {
+  const part = page({fs: {getCacheMeta: async () => ({files: archives.slice(3)})}});
+  part.setup.open();
+  await part.setup.next();
+  assert.equal(readyWords(part.s().files).card, 'Your game files are here');
+  const direct = page({storage: 'direct', fs: {getSavedHandle: async () => ({}), enumerateInstall: async () => ({files: archives})}});
+  direct.setup.open();
+  await direct.setup.next();
+  assert.equal(stage(direct.s), 'done');
+  assert.match(readyWords(direct.s().files).note, /allow access/);
+  await direct.setup.selectFolder(async () => ({handle: {kind: 'directory'}}));
+  assert.equal(readyWords(direct.s().files).card, 'All 16 game files are in it');
+  assert.match(readyWords(direct.s().files).detail, /Nothing is copied or uploaded\.$/);
+  const site = page({paired: true, manifest: async () => ({})});
+  site.setup.open();
+  await site.setup.next();
+  assert.equal(stage(site.s), 'done');
+  assert.match(readyWords(site.s().files).detail, /nothing to choose/);
+  // The words before the copy ask for something, and none of these does.
+  for (const {s} of [part, direct, site]) assert.doesNotMatch(Object.values(readyWords(s().files)).join(' '), /\b(Add|Choose|Drag|Install|needed)\b/);
 });
 
 test('a late manifest response cannot change a newly reopened setup', async () => {

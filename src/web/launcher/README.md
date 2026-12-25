@@ -318,6 +318,8 @@ these steps, go to **Settings › Game Data › Set Up Again…**. Direct links 
 Home, Servers, Favorites and Recent open the requested page.
 
 On the files step, choose the installation directory or its `main` folder.
+Once the files are there, also from an earlier visit, the step says so in a
+screen of its own and offers only another folder and Continue.
 You can also defer selection to launch. A site provisioned with both editions
 checks each manifest during setup and loads the archives on launch. For a
 local folder, the launcher prepares the browser cache once. Launch and Join

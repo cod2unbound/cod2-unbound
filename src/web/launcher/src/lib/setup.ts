@@ -2,13 +2,14 @@
  * about reports and usage data in a build that can send them, ready.
  * The file checks and copying are moved from the hand-written setup.js with their rules unchanged; the key step
  * stores the key with the game page's own encrypted key store (player_key.js). The engine loads only on Launch. */
-import {room} from './attention.ts';
+import {missingFiles, room} from './attention.ts';
 import type {LauncherSettings} from './settings.ts';
 import {pageEnv} from './env.ts';
-import {FolderFaultsError, requireArchives, type FolderFaults} from './game-archives.ts';
+import {FolderFaultsError, hasArchives, requireArchives, type FolderFaults} from './game-archives.ts';
 import {bytes} from './game-data.ts';
 import {normalizeKey, validKey} from './key.ts';
 import {loadoutChoices, unnamed} from './loadouts.ts';
+import type {ReadyFiles} from './setup-files.ts';
 import {siteEstimate} from './storage-estimate.ts';
 import {savingWords, wordsOf} from './storage-words.ts';
 
@@ -57,7 +58,7 @@ export interface SetupConfigs {
   clear(): void;
   apply(): Promise<string | null>;
 }
-type FolderFiles = {files: {size: number}[]};
+type FolderFiles = {files: {path?: string; size: number}[]};
 export type ImportFile = {file: File; path: string};
 type Selection = {handle: FileSystemDirectoryHandle | FileSystemFileHandle | null} |
   {files: ArrayLike<File>};
@@ -76,7 +77,7 @@ interface SetupEnvironment {
   GameLaunch: Pick<typeof GameLaunch, 'scope'>;
   HostedAssets: Pick<typeof HostedAssets, 'manifest'>;
   Cod2Fs: Pick<typeof Cod2Fs, 'getSavedHandle' | 'hasOpfs' | 'getCacheMeta' | 'enumerateInstall' |
-    'ingestHandle' | 'folderFiles' | 'cacheFolderFiles' | 'opfsHomeDir' | 'refusedStorage' | 'tryStorage'>;
+    'readCached' | 'ingestHandle' | 'folderFiles' | 'cacheFolderFiles' | 'opfsHomeDir' | 'refusedStorage' | 'tryStorage'>;
   PlayerKeyStore?: typeof PlayerKeyStore;
   location: Pick<Location, 'hash'>;
   localStorage: Pick<Storage, 'getItem' | 'setItem'>;
@@ -90,7 +91,12 @@ interface SetupEnvironment {
 
 interface SetupState {
   open: boolean; steps: readonly Step[]; step: number; busy: boolean; view: Step | 'copying';
-  ready: string; hosted: boolean; inspected: boolean; problem: string; status: string;
+  ready: string;
+  /** What the step says once it is done. */
+  files: ReadyFiles | null;
+  /** The copy from an earlier visit is whole, which Welcome says. */
+  filesHere: boolean;
+  hosted: boolean; inspected: boolean; problem: string; status: string;
   /** `left` is about how many seconds the copy still takes, once that can be told. */
   progress: {done: number; total: number; file: string; index: number; count: number; left: number | null} | null;
   /** A folder that isn't the whole game. Without any fault named it has nothing of the game. */
@@ -197,6 +203,7 @@ export class Setup {
   skipped: ((step: Step) => void) | null = null;
   private copying: AbortController | null = null;
   private copyStart = 0;
+  private opened: object | null = null;
   private configs: SetupConfigs | null = null;
   private readonly loadConfigs: () => Promise<SetupConfigs>;
   private folder: GameFolder | null = null;
@@ -224,7 +231,7 @@ export class Setup {
   initial(): SetupState {
     const asked = this.questions.asked();
     return {
-      open: false, steps: steps.filter(step => (step !== 'crash' && step !== 'usage') || asked.includes(step)), step: 0, busy: false, view: 'welcome', ready: '', hosted: false, inspected: false,
+      open: false, steps: steps.filter(step => (step !== 'crash' && step !== 'usage') || asked.includes(step)), step: 0, busy: false, view: 'welcome', ready: '', files: null, filesHere: false, hosted: false, inspected: false,
       problem: '', status: '', progress: null, missing: null, short: null, room: null,
       key: '', keyStored: '', keyProblem: '', replacing: false,
       own: null, profiles: [], name: '', display: 'fullscreen',
@@ -250,7 +257,17 @@ export class Setup {
     this.dropConfig();
     this.set({...this.initial(), ...this.savedYours(), open: true});
     this.loadKey();
+    this.lookForCopy();
     room(this.env).then(found => { if (found) this.set({room: found.left}); });
+  }
+  private async lookForCopy() {
+    const opened = this.opened = {};
+    if (this.direct || !this.env.Cod2Fs.hasOpfs()) return;
+    try {
+      const meta = await this.env.Cod2Fs.getCacheMeta();
+      const filesHere = !!meta?.files.length && await missingFiles(this.env) === 0;
+      if (this.opened === opened) this.set({filesHere});
+    } catch { /* The files step looks again and says what is wrong. */ }
   }
   async loadKey() {
     if (!this.keys) return;
@@ -352,8 +369,11 @@ export class Setup {
     if (!yes) this.forward();
   }
 
-  dataReady(message: string, hosted = false) {
-    this.set({ready: message, hosted, status: message, missing: null, short: null});
+  dataReady(message: string, files: ReadyFiles) {
+    this.set({ready: message, files, hosted: files.place === 'site', status: '', missing: null, short: null});
+  }
+  private copied({files}: FolderFiles) {
+    this.dataReady(describe(files) + ' in this browser’s storage.', {place: 'browser', size: describe(files), whole: hasArchives(files)});
   }
 
   async filesStep() {
@@ -371,17 +391,23 @@ export class Setup {
         if (manifest) available.push(path);
       }
       if (available.length === folders.length) {
-        this.dataReady(this.paired ? 'File lists found for both editions.' : 'Multiplayer file list found.', true);
+        this.dataReady(this.paired ? 'File lists found for both editions.' : 'Multiplayer file list found.', {place: 'site', size: '', whole: true});
         return;
       }
       if (available.length) this.set({problem: 'Only one edition has a file list. Choose a folder for the other edition.'});
       this.set({status: ''});
       if (this.direct) {
         const handle = await env.Cod2Fs.getSavedHandle();
-        if (current === this.check && handle) this.dataReady('Folder remembered. You may need to allow access at launch.');
+        if (current === this.check && handle) this.dataReady('Folder remembered. You may need to allow access at launch.', {place: 'folder', size: '', whole: false});
       } else if (env.Cod2Fs.hasOpfs()) {
         const meta = await env.Cod2Fs.getCacheMeta();
-        if (current === this.check && meta?.files.length) this.dataReady(describe(meta.files) + ' in this browser’s storage.');
+        if (meta?.files.length) {
+          // The list can outlive files that the browser cleared.
+          const gone = await missingFiles(env);
+          if (current !== this.check) return;
+          if (gone === 0) this.copied(meta);
+          else this.set({problem: `${gone === 1 ? '1 game file is' : `${gone} game files are`} missing from this browser. Choose your folder again to copy ${gone === 1 ? 'it' : 'them'}.`});
+        }
       }
     } catch {
       if (this.check !== current) return;
@@ -425,7 +451,7 @@ export class Setup {
         chosen = {handle};
         if (this.direct) {
           const install = await fs.enumerateInstall(handle, {check: requireArchives});
-          this.dataReady(describe(install.files) + ' in the selected folder.');
+          this.dataReady(describe(install.files) + ' in the selected folder.', {place: 'folder', size: describe(install.files), whole: hasArchives(install.files)});
           this.folderChosen(chosen);
           return;
         }
@@ -440,28 +466,28 @@ export class Setup {
         // The field empties its own list as soon as it is cleared.
         chosen = {files: Array.from(selection.files)};
         if (!wanted.length) {
-          this.set({status: this.state.ready, missing: {folder: folder || 'That folder', missing: [], damaged: []}});
+          this.set({status: '', missing: {folder: folder || 'That folder', missing: [], damaged: []}});
           return;
         }
         this.copying = new AbortController();
         meta = await fs.cacheFolderFiles(wanted, progress, {check: requireArchives, signal: this.copying.signal});
       }
-      this.dataReady(describe(meta.files) + ' in this browser’s storage.');
+      this.copied(meta);
       this.folderChosen(chosen);
     } catch (cause) {
       const error = cause instanceof Error || cause instanceof DOMException ? cause : Error(String(cause));
-      if (error.name === 'AbortError') this.set({status: this.state.ready || ''});
+      if (error.name === 'AbortError') this.set({status: ''});
       else if (error.name === 'InstallSpaceError' &&
                'need' in error && typeof error.need === 'number' && 'room' in error && typeof error.room === 'number') {
-        this.set({status: this.state.ready || '', short: {need: error.need, room: error.room}});
+        this.set({status: '', short: {need: error.need, room: error.room}});
       } else if (error.name === 'QuotaExceededError' || (env.Cod2Fs.refusedStorage(error) && await env.Cod2Fs.tryStorage() === 'room')) {
         // The disk was full before the browser's own limit was reached, so that limit is no answer here.
-        this.set({status: this.state.ready || '', short: {need: this.state.progress?.total || 0, room: 0}});
+        this.set({status: '', short: {need: this.state.progress?.total || 0, room: 0}});
       } else if (error instanceof FolderFaultsError) {
-        this.set({status: this.state.ready || '', missing: {folder: folder || 'That folder', missing: error.missing, damaged: error.damaged}});
+        this.set({status: '', missing: {folder: folder || 'That folder', missing: error.missing, damaged: error.damaged}});
       } else if (/does not look like|No game archives|No nonempty/.test(error.message)) {
-        this.set({status: this.state.ready || '', missing: {folder: folder || 'That folder', missing: [], damaged: []}});
-      } else this.set({status: this.state.ready || '', problem: wordsOf(error, 'This browser didn’t let CoD2 Unbound read that folder. Choose it again.')});
+        this.set({status: '', missing: {folder: folder || 'That folder', missing: [], damaged: []}});
+      } else this.set({status: '', problem: wordsOf(error, 'This browser didn’t let CoD2 Unbound read that folder. Choose it again.')});
     } finally {
       this.copying = null;
       this.set({busy: false, view: 'data', progress: null});
