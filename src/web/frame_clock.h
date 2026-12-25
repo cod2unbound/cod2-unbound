@@ -111,6 +111,54 @@ static inline int Web_LimitsQueue(int hidden, int connection, int recording)
     return !hidden && connection == 8 /* CA_ACTIVE */ && !recording;
 }
 
+/* While the chip is the slow part, one frame is on it and the next one is ready long before it is wanted: the
+ * player's hand is read early and then waits. So the next frame starts later, as late as the last frames say it may:
+ * after the shortest time of the chip, less the longest work of the game's thread, less a margin. The chip must never
+ * be out of work. When it was, the margin grows at once, and it shrinks again slowly. */
+enum { WEB_HOLD_FRAMES = 12, WEB_HOLD_MARGIN = 4, WEB_HOLD_MOST = 24 };
+typedef struct {
+    double chip[WEB_HOLD_FRAMES], work[WEB_HOLD_FRAMES];
+    double lastDone, started, margin;
+    unsigned chips, works;
+    int behind; /* The newest frame was handed over while the chip had another one. */
+} WebFrameHold;
+
+/* Frames that the chip has finished since the last look, seen at now. */
+static inline void Web_HoldDone(WebFrameHold *hold, int frames, double now)
+{
+    if (frames <= 0) return;
+    /* Only from one end to the next with work in between is it the time of the chip. */
+    if (hold->lastDone > 0.0 && hold->behind)
+        hold->chip[hold->chips++ % WEB_HOLD_FRAMES] = (now - hold->lastDone) / frames;
+    hold->lastDone = now;
+}
+
+/* A frame has been handed over; left are the frames the chip still had before it. */
+static inline void Web_HoldHanded(WebFrameHold *hold, int left, double now)
+{
+    hold->work[hold->works++ % WEB_HOLD_FRAMES] = now - hold->started;
+    if (hold->margin < WEB_HOLD_MARGIN) hold->margin = WEB_HOLD_MARGIN;
+    if (!left) {
+        if (hold->behind && hold->margin < WEB_HOLD_MOST) hold->margin += 4.0;
+        hold->chips = 0;
+    } else if (hold->margin > WEB_HOLD_MARGIN) {
+        hold->margin -= 0.05;
+    }
+    hold->behind = left > 0;
+}
+
+/* Whether the next frame may start: waiting frames are on the chip or before it. */
+static inline int Web_HoldOver(const WebFrameHold *hold, int waiting, double now)
+{
+    if (waiting != 1 || !hold->behind || hold->chips < WEB_HOLD_FRAMES || hold->works < WEB_HOLD_FRAMES) return 1;
+    double chip = hold->chip[0], work = hold->work[0];
+    for (int i = 1; i < WEB_HOLD_FRAMES; ++i) {
+        if (hold->chip[i] < chip) chip = hold->chip[i];
+        if (hold->work[i] > work) work = hold->work[i];
+    }
+    return now - hold->lastDone >= chip - work - hold->margin;
+}
+
 /* One callback: whether a frame starts, and when to call again (-1: with the
  * display). A frame that waits for the chip keeps its place on a cap's clock. */
 static inline int Web_StepFrame(WebFrameClock *clock, int cap, double now, int timer, int ready, int moved, int *interval)
