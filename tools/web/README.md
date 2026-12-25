@@ -73,14 +73,31 @@ headers `X-CoD2-Directory-Ms` and `Access-Control-Expose-Headers` so clients
 can subtract time spent preparing the list. Older relays include that wait
 in the initial estimate. Live replies still use the full measured round trip.
 
-A gateway operator can opt into `--warm-directory` to keep those replies
+A relay with masters asks the listed servers once for everybody who has the
+launcher's server list open. `/servers?details=1&launcher=1` starts this, and
+it ends 60 seconds after the last such request. The page asks for the list only
+while somebody can see it. At most 60 questions go out in a second and 10 to
+one address. Each server gets `getstatus`, because only that reply names the
+edition. Those with reserved slots then get `getinfo` for their public places,
+and those that stayed silent a second try. A status reply also names the
+players. The relay only counts those lines: it keeps no name and no score and
+passes none on. It keeps the public fields for 45 seconds.
+
+The page asks again with `since=` and the last `X-CoD2-Directory-Mark` for the
+rows that are new. `X-CoD2-Directory-Left` has two numbers: servers that can
+still answer their first question, and rows that can still gain something. The
+refresh ends when the first is 0. With 560 servers that takes 11 seconds, and
+well under a second for the next person. The page itself asks only saved
+servers and the selected one, for their players. Join asks the server first. A
+relay that sends no such numbers leaves all questions to the page.
+
+A gateway operator can opt into `--warm-directory` to keep the short replies
 ready before a player opens the server list. The gateway sends game info
 requests while it runs, even with no players connected. Leave it off for
 a player's local relay. It uses only the approved directory entries and
-keeps public info fields for 45 seconds. It never requests player rosters.
-The site's own start command leaves it off: the list is usable a second after
-a refresh without it, and other people's servers would be asked day and night
-with nobody there.
+keeps public info fields for 45 seconds. This sweep requests no player rosters.
+It replaces the one for open lists. The site's own start command leaves it
+off: other people's servers would be asked day and night with nobody there.
 
 A master sends its list as several packets of up to 111 servers. Each but the
 last ends with `\EOT`, which ends only the packet. `\EOF` ends the list. The

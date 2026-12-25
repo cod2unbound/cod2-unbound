@@ -118,6 +118,136 @@ class SweepTests(unittest.TestCase):
                         self.assertGreater(at - last.get(ip, -1), .0999, ip)
                         last[ip] = at
 
+    def looks(self, servers, looks, seconds, *, silent=0, reserved=0, lost=()):
+        """Somebody looks at these times, until the list has all it can get. Gives the questions and what each one saw."""
+        asked, saw = [], []
+        directory = ServerDirectory([], [('127.0.0.1', 27950)])
+        directory.query = AsyncMock(side_effect=lambda master, protocol: set(servers) if protocol == 118 else set())
+        dead = set(servers[::silent]) if silent else set()
+        private = set(servers[1::reserved]) if reserved else set()
+        lost = list(lost)
+
+        async def play():
+            loop = asyncio.get_running_loop()
+
+            async def endpoint(make, **_):
+                replies = make()
+
+                def sendto(data, peer):
+                    command, word = data[4:].split()
+                    asked.append((loop.time(), peer, command))
+                    if peer in dead:
+                        return
+                    if peer in lost:
+                        lost.remove(peer)
+                        return
+                    if command == b'getinfo':
+                        reply = (b'infoResponse\n\\challenge\\' + word + br'\protocol\118\hostname\Cedar\mapname\mp_toujane'
+                                 br'\gametype\dm\clients\2\sv_maxclients\14')
+                    else:
+                        reply = (b'statusResponse\n\\challenge\\' + word + br'\protocol\118\shortversion\1.3\sv_hostname\Cedar'
+                                 br'\mapname\mp_toujane\g_gametype\dm\sv_maxclients\16\sv_privateClients' + b'\\' +
+                                 (b'4' if peer in private else b'0') + b'\\motd\\Juniper\n7 40 "Alder"\n-1 60 "^1Birch \\x"\n')
+                    loop.call_later(.08, replies.datagram_received, server_directory.OOB + reply, peer)
+
+                return unittest.mock.Mock(sendto=sendto), replies
+
+            async def person():
+                start, mark, rows = loop.time(), None, {}
+                full = ends = None
+                while True:
+                    await directory.refresh()
+                    directory.look()
+                    found = directory.rows(loop.time(), launcher=True) if mark is None else directory.rows_since(loop.time(), mark)
+                    rows.update({row[:2]: row for row in found if len(row) == 4})
+                    mark, (first, later) = directory.mark, directory.outstanding(loop.time())
+                    if full is None and len(rows) == len(servers) - len(dead):
+                        full = loop.time() - start
+                    if ends is None and not first:
+                        ends = loop.time() - start
+                    if not first and not later:
+                        saw.append((full, ends, loop.time() - start, rows))
+                        return
+                    await asyncio.sleep(.75)
+
+            with unittest.mock.patch.object(loop, 'create_datagram_endpoint', endpoint):
+                people = [loop.call_later(at, lambda: tasks.append(asyncio.create_task(person()))) for at in looks]
+                await asyncio.sleep(seconds)
+                self.assertEqual((len(people), all(task.done() for task in tasks)), (len(tasks), True))
+                for task in tasks:
+                    task.result()
+                over = directory.watch.done()
+                directory.watch.cancel()
+                await asyncio.gather(directory.watch, return_exceptions=True)
+                return directory, over
+
+        tasks = []
+        with asyncio.Runner(loop_factory=QuickLoop) as runner:
+            directory, over = runner.run(play())
+        return asked, saw, directory, over
+
+    def test_a_list_is_asked_for_while_somebody_looks_and_shared(self):
+        servers = many_servers(560)
+        asked, saw, directory, over = self.looks(servers, (0, 4, 50), 130, silent=10, reserved=3)
+        first, during, next_one = saw
+        self.assertLess(first[0], 12, 'every server that answers')
+        self.assertLess(first[1], 12, 'the end of the refresh')
+        self.assertLess(first[2], 18, 'the public places of all')
+        self.assertLess(during[1], 12)
+        self.assertLess(next_one[1], .1, 'somebody else looked in the last minute')
+        self.assertEqual(len(next_one[3]), 504)
+        for number, server in enumerate(servers):
+            if number % 10:
+                places = server_directory.text_row(first[3][server][3])['sv_maxclients']
+                self.assertEqual(places, '14' if number % 3 == 1 else '16', 'the public places, also with reserved ones')
+        for row in first[3].values():
+            fields = server_directory.text_row(row[3])
+            self.assertEqual((fields['shortversion'], fields['clients']), ('1.3', '2'))
+        # Nobody is asked before the first look, nor a minute after the last.
+        self.assertTrue(over)
+        times = [at for at, _, _ in asked]
+        self.assertLess(times[-1], 50 + first[2] + 61)
+        self.assertGreater(min(b - a for a, b in zip(times, times[60:])), 1)
+        last, count = {}, Counter(peer for _, peer, _ in asked)
+        for at, (ip, _), _ in asked:
+            self.assertGreater(at - last.get(ip, -1), .0999, ip)
+            last[ip] = at
+        self.assertGreaterEqual(min(count.values()), 4, 'the rows are renewed')
+        self.assertLessEqual(max(count.values()), 2 * 130 / server_directory.RENEW_SECONDS)
+        # The players' names came with every one of these replies.
+        kept = repr([directory.launcher_details, directory.details, saw])
+        for name in ('Alder', 'Birch', 'Juniper'):
+            self.assertNotIn(name, kept)
+        self.assertIn('Cedar', kept)
+
+    def test_one_look_ends_a_minute_later(self):
+        asked, saw, _, over = self.looks(many_servers(40), (3,), 90)
+        self.assertTrue(over)
+        self.assertGreaterEqual(asked[0][0], 3)
+        self.assertLess(asked[-1][0], 3 + saw[0][2] + 60)
+        self.assertGreater(asked[-1][0], 3 + 40)
+
+    def test_a_lost_reply_is_asked_for_again(self):
+        servers = many_servers(40)
+        _, saw, _, _ = self.looks(servers, (0,), 30, lost=servers[5:9])
+        full, ends, last, rows = saw[0]
+        self.assertEqual(len(rows), 40)
+        self.assertLess(last, 7)  # All at one address, so 4 s for the first question alone.
+
+    def test_a_status_reply_leaves_its_players_behind(self):
+        fields = (br'\challenge\xyz\protocol\120\sv_hostname\Cedar\mapname\mp_toujane\g_gametype\sd\shortversion\1.4.6'
+                  br'\sv_maxclients\20\sv_privateClients\2\pswrd\0\fs_game\main')
+        packet = server_directory.OOB + b'statusResponse\n' + fields + b'\n12 40 "Alder"\n-3 999 "Bi\xffrch"\n0 1 "7 7 \\x"\n'
+        row = server_directory.status_row(packet, b'xyz')
+        self.assertEqual(row, {'protocol': '120', 'hostname': 'Cedar', 'mapname': 'mp_toujane', 'gametype': 'sd', 'shortversion': '1.4.6',
+                               'pswrd': '0', 'game': 'main', 'clients': '3'})
+        self.assertEqual(server_directory.text_row(server_directory.row_text(row)), row)
+        self.assertEqual(server_directory.status_row(packet.replace(b'Clients\\2', b'Clients\\0'), b'xyz')['sv_maxclients'], '20')
+        self.assertIsNone(server_directory.status_row(packet, b'abc'))
+        self.assertIsNone(server_directory.status_row(packet.replace(b'statusResponse', b'infoResponse'), b'xyz'))
+        long = packet.replace(b'Cedar', b'C' * 900).replace(b'\\pswrd', b'\\x\\' + b'y' * 3000 + b'\\pswrd')
+        self.assertLess(len(server_directory.row_text(server_directory.status_row(long, b'xyz'))), 1024)
+
     def test_servers_of_one_address_are_far_apart(self):
         servers = many_servers(560)
         order = spread(servers)
@@ -368,7 +498,10 @@ class DirectoryTests(unittest.IsolatedAsyncioTestCase):
         info = (b'\xff\xff\xff\xffinfoResponse\n' +
                 br'\challenge\xyz\protocol\118\hostname\Cedar\mapname\mp_toujane\gametype\dm')
         directory.record(peer, info, b'xyz', 6, 6.01)
-        self.assertEqual(list(directory.rows(7, launcher=True)), list(directory.rows(7)))
+        # The short reply has the newer map and players, but not the edition.
+        row, = directory.rows(7, launcher=True)
+        self.assertEqual({key: server_directory.text_row(row[3])[key] for key in ('gametype', 'clients', 'shortversion', 'sv_maxclients')},
+                         {'gametype': 'dm', 'clients': '0', 'shortversion': '1.4.6', 'sv_maxclients': '16'})
         await directory.refresh()
         self.assertFalse(directory.launcher_details)
 

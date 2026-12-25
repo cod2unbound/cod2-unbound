@@ -75,10 +75,15 @@ INFO_LIFETIME = 45
 INFO_RATE = 60
 INFO_WINDOW = 1.01  # Leave 10 ms for timer and delivery jitter per 60 sends.
 INFO_SPACING = .1  # Between two questions to one address, which can run many servers.
+# The questions for the launcher's list go out only while somebody looks at it.
+LOOK_SECONDS = 60  # After the last look, so that the next person finds the answers there.
+RENEW_SECONDS = 20
+ANSWER_SECONDS = 1  # Then a server is asked a second time. A later answer still counts.
+VALUE_LIMIT = 200
 
 
-def _public_fields(raw, challenge):
-    if not raw.startswith(b'\\') or len(raw) >= 1024 or any(c < 32 or c == 127 for c in raw):
+def _public_fields(raw, challenge, limit=1024):
+    if not raw.startswith(b'\\') or len(raw) >= limit or any(c < 32 or c == 127 for c in raw):
         return None
     parts = raw[1:].split(b'\\')
     if len(parts) % 2:
@@ -138,6 +143,89 @@ def launcher_status(packet, challenge):
     return b''.join(b'\\' + k + b'\\' + v for k, v in preview.items()).decode('latin1')
 
 
+def status_row(packet, challenge):
+    """What the list shows of a server, from its status reply, or None.
+
+    That reply names every player. The lines are only counted here: no name and
+    no score is kept, handed on or written down.
+    """
+    if len(packet) >= len(OOB) + 16384:
+        return None
+    head, _, rest = packet.rstrip(b'\0').replace(b'\r\n', b'\n').partition(b'\n')
+    raw, _, players = rest.partition(b'\n')
+    if head != OOB + b'statusResponse':
+        return None
+    fields = _public_fields(raw, challenge, 8192)
+    if not fields or not all(fields.get(k) for k in (b'sv_hostname', b'mapname', b'g_gametype')):
+        return None
+    row = {name: fields[key][:VALUE_LIMIT] for name, key in (
+        ('protocol', b'protocol'), ('shortversion', b'shortversion'), ('hostname', b'sv_hostname'),
+        ('mapname', b'mapname'), ('gametype', b'g_gametype'), ('game', b'fs_game'), ('mod', b'mod'),
+        ('pswrd', b'pswrd'), ('pb', b'sv_punkbuster'), ('pure', b'sv_pure')) if fields.get(key)}
+    row['clients'] = str(len(re.findall(br'^-?\d+ +-?\d+ +"', players, re.M))).encode()
+    # Only the short reply says how many places the public has when some are reserved.
+    if fields.get(b'sv_privateclients', b'0') == b'0':
+        row['sv_maxclients'] = fields.get(b'sv_maxclients', b'')[:3]
+    return {name: value.decode('latin1') for name, value in row.items() if value}
+
+
+def row_text(row):
+    return ''.join(f'\\{name}\\{value}' for name, value in row.items())
+
+
+def text_row(text):
+    parts = text[1:].split('\\')
+    return dict(zip(parts[::2], parts[1::2]))
+
+
+class _Pace:
+    """When the next question may go out: not too many in any second, and few to one address."""
+
+    def __init__(self):
+        self.loop = asyncio.get_running_loop()
+        self.sent = deque(maxlen=INFO_RATE)
+        self.asked = {}
+        self.next = self.loop.time()
+
+    async def turn(self, ip):
+        # Schedule against the clock so timer rounding does not accumulate
+        # across hundreds of servers. Also enforce the limit over every
+        # rolling second, even after stalls.
+        if len(self.sent) == INFO_RATE:
+            self.next = max(self.next, self.sent[0] + INFO_WINDOW)
+        self.next = max(self.next, self.asked.get(ip, 0) + INFO_SPACING)
+        if self.next > self.loop.time():
+            await asyncio.sleep(self.next - self.loop.time())
+
+    def took(self, ip):
+        now = self.loop.time()
+        self.sent.append(now)
+        if len(self.asked) > 2000:
+            self.asked = {ip: at for ip, at in self.asked.items() if now - at < INFO_SPACING}
+        self.asked[ip] = now
+        self.next = max(self.next + 1 / INFO_RATE, now + 0.9 / INFO_RATE)
+
+
+class _Asked:
+    """How often one server was asked since it last answered, and when."""
+    __slots__ = ('tries', 'at', 'seats', 'seats_at')
+
+    def __init__(self):
+        self.tries = self.at = self.seats = self.seats_at = 0
+
+
+class _LookReplies(asyncio.DatagramProtocol):
+    def __init__(self, directory):
+        self.directory = directory
+        self.pending = {}
+
+    def datagram_received(self, packet, peer):
+        for command, reply, record in ((b'getstatus', b'statusResponse', self.directory.record_look),
+                                       (b'getinfo', b'infoResponse', self.directory.record)):
+            if packet.startswith(OOB + reply) and (peer, command) in self.pending:
+                record(peer, packet, *self.pending[peer, command], asyncio.get_running_loop().time())
+
+
 class _GameInfoReplies(asyncio.DatagramProtocol):
     def __init__(self, directory):
         self.directory = directory
@@ -180,6 +268,13 @@ class ServerDirectory:
         self.listing_task = None
         self._opening = None
         self._early = set()
+        # The list for launchers. Each new row has a higher mark, so that a page can ask for what it lacks.
+        self.looked = 0
+        self.watch = None
+        self.asked = {}
+        self.seats = set()
+        self.mark = 0
+        self.marks = {}
 
     def record(self, sender, packet, challenge, start, now):
         if (sender not in self.servers and sender not in self._early) or not 0 <= now - start <= 3:
@@ -187,6 +282,17 @@ class ServerDirectory:
         info = public_info(packet, challenge)
         if info:
             self.details[sender] = (now, max(1, round(1000 * (now - start))), info)
+            self._changed(sender)
+            shown = self.launcher_details.get(sender)
+            if shown and now - shown[0] < INFO_LIFETIME:
+                # The edition is only in the status reply, and the public places only in this one.
+                self.seats.discard(sender)
+                fresh = text_row(info)
+                row = {**text_row(shown[2]), 'clients': fresh.get('clients', '0'), 'mapname': fresh['mapname'],
+                       'gametype': fresh['gametype']}
+                if 'sv_maxclients' in fresh:
+                    row['sv_maxclients'] = fresh['sv_maxclients']
+                self.launcher_details[sender] = (now, shown[1], row_text(row))
             return True
 
     def record_status(self, sender, packet, challenge, start, now):
@@ -194,6 +300,32 @@ class ServerDirectory:
             info = launcher_status(packet, challenge)
             if info:
                 self.launcher_details[sender] = (now, max(1, round(1000 * (now - start))), info)
+                self.seats.discard(sender)
+                self._changed(sender)
+
+    def record_look(self, sender, packet, challenge, start, now):
+        if sender not in self.servers or not 0 <= now - start <= 3:
+            return
+        row = status_row(packet, challenge)
+        if row is None:
+            return
+        if 'sv_maxclients' not in row:
+            # Until the short reply is there, the places of the last one still say more than none.
+            before = self.launcher_details.get(sender)
+            places = before and text_row(before[2]).get('sv_maxclients')
+            if places:
+                row['sv_maxclients'] = places
+            if sender in self.asked:
+                self.asked[sender].seats = 0
+            self.seats.add(sender)
+        else:
+            self.seats.discard(sender)
+        self.launcher_details[sender] = (now, max(1, round(1000 * (now - start))), row_text(row))
+        self._changed(sender)
+
+    def _changed(self, peer):
+        self.mark += 1
+        self.marks[peer] = self.mark
 
     def _discovery_order(self):
         # The launcher checks rows in order. Interleave different master
@@ -220,15 +352,111 @@ class ServerDirectory:
 
     def rows(self, now, *, launcher=False):
         for peer in self._discovery_order():
-            detail = self.details.get(peer)
-            if launcher:
-                status = self.launcher_details.get(peer)
-                if status and (not detail or status[0] > detail[0]):
-                    detail = status
+            detail = self._shown(peer, now) if launcher else self.details.get(peer)
             if detail and now - detail[0] < INFO_LIFETIME:
                 yield (*peer, *detail[1:])
             else:
                 yield peer
+
+    def _shown(self, peer, now):
+        """The launcher's row of one server while it is recent. Only a status reply has the edition."""
+        for rows in (self.launcher_details, self.details):
+            detail = rows.get(peer)
+            if detail and now - detail[0] < INFO_LIFETIME:
+                return detail
+
+    # The questions for the launcher's list
+
+    def look(self):
+        """Somebody looks at the list now. Its servers are asked from here on, and until nobody has looked for a while."""
+        self.looked = asyncio.get_running_loop().time()
+        if self.watch is None or self.watch.done():
+            self.asked = {}
+            self.watch = asyncio.create_task(self._watch())
+        return self.watch
+
+    def rows_since(self, now, mark):
+        """Only the rows that changed after this mark."""
+        for peer in self.servers:
+            if self.marks.get(peer, 0) > mark and (detail := self._shown(peer, now)):
+                yield (*peer, *detail[1:])
+
+    def outstanding(self, now):
+        """How many servers can still answer their first question, and how many rows can still gain something."""
+        first = later = 0
+        for peer in self.servers:
+            asked, shown = self.asked.get(peer), self._shown(peer, now)
+            waits = asked and now - asked.at < ANSWER_SECONDS
+            if shown:
+                later += peer in self.seats and 'sv_maxclients' not in text_row(shown[2]) and (not asked or asked.seats < 2 or now - asked.seats_at < ANSWER_SECONDS)
+            elif not asked or not asked.tries or asked.tries == 1 and waits:
+                first += 1
+            else:
+                later += asked.tries == 1 or waits
+        return first, later
+
+    def _questions(self, now):
+        """What to ask next. Servers that nobody asked yet come before every second question."""
+        first, again, places, renewed = [], [], [], []
+        for peer in self._discovery_order():
+            asked = self.asked.setdefault(peer, _Asked())
+            shown = self._shown(peer, now)
+            if not asked.tries:
+                if not shown or now - shown[0] >= RENEW_SECONDS:
+                    first.append((peer, b'getstatus'))
+            elif now - asked.at < ANSWER_SECONDS:
+                continue
+            elif not shown or shown[0] < asked.at:
+                # One that never answers is asked no more often than a row is renewed.
+                if asked.tries == 1 or now - asked.at >= RENEW_SECONDS:
+                    again.append(peer)
+            elif peer in self.seats and asked.seats < 2:
+                if now - asked.seats_at >= ANSWER_SECONDS:
+                    places.append((peer, b'getinfo'))
+            elif now - shown[0] >= RENEW_SECONDS:
+                renewed.append((peer, b'getstatus'))
+        # Some servers answer only the short question. Two in a row to one address would hold up all others.
+        return first or [(peer, b'getstatus') for peer in again] + places + [(peer, b'getinfo') for peer in again] or renewed
+
+    async def _watch(self):
+        loop = asyncio.get_running_loop()
+        transport, replies = await loop.create_datagram_endpoint(
+            lambda: _LookReplies(self), local_addr=('0.0.0.0', 0), family=socket.AF_INET)
+        pace = _Pace()
+        try:
+            while loop.time() - self.looked < LOOK_SECONDS:
+                replies.pending = {peer: request for peer, request in replies.pending.items()
+                                   if loop.time() - request[1] <= 3}
+                questions = self._questions(loop.time())
+                for peer, command in questions:
+                    await pace.turn(peer[0])
+                    if loop.time() - self.looked >= LOOK_SECONDS:
+                        break
+                    if self._asks(peer, command, loop.time()):
+                        challenge = secrets.token_hex(8).encode('ascii')
+                        replies.pending[peer, command] = challenge, loop.time()
+                        transport.sendto(OOB + command + b' ' + challenge, peer)
+                        pace.took(peer[0])
+                if not questions:
+                    await asyncio.sleep(.25)
+        finally:
+            transport.close()
+
+    def _asks(self, peer, command, now):
+        """Note a question that goes out now, unless it isn't needed any more."""
+        if peer not in self.servers:
+            return False
+        asked, shown = self.asked.setdefault(peer, _Asked()), self._shown(peer, now)
+        answered = shown and shown[0] >= asked.at
+        if command == b'getstatus':
+            # A server that answered since starts again with one question.
+            asked.tries = 1 if not asked.tries or answered else 2
+            asked.at = now
+        elif peer in self.seats:
+            asked.seats, asked.seats_at = asked.seats + 1, now
+        elif answered:
+            return False
+        return True
 
     def _offer(self, peers):
         # Only the gateway's first sweep may start on a completed source
@@ -303,9 +531,7 @@ class ServerDirectory:
 
     async def _sweep(self, transport, replies):
         loop = asyncio.get_running_loop()
-        sent = deque(maxlen=INFO_RATE)
-        asked = {}
-        next_send = loop.time()
+        pace = _Pace()
         while True:
             started = loop.time()
             # Only skip a recent reply if it can cover the next two
@@ -317,14 +543,7 @@ class ServerDirectory:
                 # Replies to the end of the last pass still have the full three seconds.
                 if (waiting := replies.pending.get(peer)) and loop.time() - waiting[1] <= 3:
                     continue
-                # Schedule against the clock so timer rounding does not
-                # accumulate across hundreds of servers. Also enforce
-                # the limit over every rolling second, even after stalls.
-                if len(sent) == INFO_RATE:
-                    next_send = max(next_send, sent[0] + INFO_WINDOW)
-                next_send = max(next_send, asked.get(peer[0], 0) + INFO_SPACING)
-                if next_send > loop.time():
-                    await asyncio.sleep(next_send - loop.time())
+                await pace.turn(peer[0])
                 if peer not in self.servers and peer not in self._early:
                     continue
                 recent = self.details.get(peer)
@@ -334,12 +553,9 @@ class ServerDirectory:
                 now = loop.time()
                 replies.pending[peer] = (challenge, now)
                 transport.sendto(OOB + b'getinfo ' + challenge, peer)
-                sent.append(loop.time())
-                asked[peer[0]] = sent[-1]
-                next_send = max(next_send + 1 / INFO_RATE, now + 0.9 / INFO_RATE)
+                pace.took(peer[0])
             replies.pending = {addr: request for addr, request in replies.pending.items()
                                if loop.time() - request[1] <= 3}
-            asked = {ip: at for ip, at in asked.items() if loop.time() - at < INFO_SPACING}
             await asyncio.sleep(max(0, started + 12 - loop.time()))
 
     async def query(self, master, protocol):
@@ -414,6 +630,9 @@ class ServerDirectory:
                             if addr in current and now - row[0] < INFO_LIFETIME}
             self.launcher_details = {addr: row for addr, row in self.launcher_details.items()
                                      if addr in current and now - row[0] < INFO_LIFETIME}
+            self.asked = {peer: asked for peer, asked in self.asked.items() if peer in current}
+            self.marks = {peer: mark for peer, mark in self.marks.items() if peer in current}
+            self.seats &= current
             self.next_refresh = now + MASTER_INTERVAL
             # A slow query must never extend the life of an omitted address.
             deadline = self.next_refresh + MASTER_TIMEOUT

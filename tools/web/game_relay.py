@@ -1339,6 +1339,8 @@ async def run(args, *, stop=None):
     if args.server:
         seeds.append((args.server, args.port))
     directory = ServerDirectory(seeds, args.master)
+    # A relay for one's own network or with a sweep of its own leaves the questions to each page.
+    shares_answers = bool(args.master) and not getattr(args, 'warm_directory', False)
     if args.forward_authorization and not local and urlsplit(args.origin).scheme != 'https':
         raise ValueError('Shared authorization forwarding requires an HTTPS client origin')
     matches = None
@@ -1404,7 +1406,10 @@ async def run(args, *, stop=None):
             raise web.HTTPForbidden()
         loop = asyncio.get_running_loop()
         started = loop.time()
-        await directory.refresh()
+        since = request.query.get('since', '')
+        since = int(since) if shares_answers and re.fullmatch('[0-9]{1,15}', since) else None
+        if since is None:
+            await directory.refresh()
         headers = {'Access-Control-Allow-Origin': args.origin, 'Cache-Control': 'no-store'}
         if 'check' in request.query:
             # Consult exactly the same directory as the datagram route. A
@@ -1424,12 +1429,25 @@ async def run(args, *, stop=None):
                 reason = 'address'
             return web.json_response({'result': reason}, headers=headers)
         if request.query.get('details') == '1':
-            rows = directory.rows(loop.time(), launcher=request.query.get('launcher') == '1')
+            launcher = request.query.get('launcher') == '1'
+            if launcher and shares_answers:
+                # Only the launcher's open list asks for this. Its servers are asked for everybody who looks.
+                if directory.watch is None or directory.watch.done():
+                    directory.look().add_done_callback(counts.task_ended)
+                else:
+                    directory.look()
+                headers['X-CoD2-Directory-Mark'] = str(directory.mark)
+                headers['X-CoD2-Directory-Left'] = '%d %d' % directory.outstanding(loop.time())
+            if launcher and since is not None:
+                rows = directory.rows_since(loop.time(), since)
+            else:
+                rows = directory.rows(loop.time(), launcher=launcher)
             response = web.json_response(list(rows), headers=headers)
             # A slow directory refresh is shared by all rows, but adds no
             # latency to a game packet. Let the client subtract this wait.
             response.headers['X-CoD2-Directory-Ms'] = str(round(1000 * (loop.time() - started)))
-            response.headers['Access-Control-Expose-Headers'] = 'X-CoD2-Directory-Ms'
+            response.headers['Access-Control-Expose-Headers'] = \
+                'X-CoD2-Directory-Ms, X-CoD2-Directory-Mark, X-CoD2-Directory-Left'
             return response
         return web.json_response(sorted(directory.servers), headers=headers)
 
@@ -1918,6 +1936,14 @@ async def run(args, *, stop=None):
             proxy_peer(request) if proxy is not None else request.remote), server_file_socket)
         app.add_routes(releases.routes)
         app.cleanup_ctx.append(releases.session)
+    if shares_answers:
+        async def end_questions(app):
+            yield
+            if directory.watch:
+                directory.watch.cancel()
+                await asyncio.gather(directory.watch, return_exceptions=True)
+
+        app.cleanup_ctx.append(end_questions)
     if getattr(args, 'warm_directory', False):
         async def warm_directory(app):
             worker = asyncio.create_task(directory.keep_fresh())
