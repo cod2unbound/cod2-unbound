@@ -1053,7 +1053,7 @@ struct MediaEntry: Identifiable {
         engine = nil
         DemoPlayback.clear(home: home)
         restoreRegularPolicy()
-        NSApp.windows.first?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        bringBackWindow()
         let closed = code == 0 || code == 1
         let started = gameStartedAt
         let outcome = GameExit.outcome(code: code, others: others, sessionLog: { GameSessionLog.latest(home: home) },

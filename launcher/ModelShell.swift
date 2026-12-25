@@ -63,6 +63,29 @@ enum PlayerNameRules {
         // Reconnecting at launch: the window doesn't exist yet, so it hides when it appears.
         if launcherWindow == nil { hideLauncherWindowOnAppear = true }
     }
+    /// A launcher that ended while the game had the screen left macOS with "no window", and macOS gives the next
+    /// start none either. Without a game its window always shows; one that is about to start a game waits for it.
+    var needsWindowAtStart: Bool {
+        guard !gameRunning, onboard || (pendingLink == nil && !fastPlay) else { return false }
+        return launcherWindow.map { !$0.isVisible && !$0.isMiniaturized } ?? true
+    }
+    func showWindowAtStart() {
+        guard !snapshot else { return }
+        Task { [weak self] in
+            // The window's scene can take a moment to say how it is opened.
+            for _ in 0..<50 {
+                guard let self, self.needsWindowAtStart else { return }
+                self.bringBackWindow()
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+    /// The main window in front, also when macOS never made it or something took it off the screen.
+    func bringBackWindow() {
+        if launcherWindow?.isVisible != true { openWindowHandler?(.main) }
+        (launcherWindow ?? NSApp.windows.first)?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
     /// Watch, in Library: once the game has ended, the launcher goes back to where the recording was started.
     func watch(_ recording: URL, at time: Int? = nil) {
         if !gameRunning { recordings.watched = .init(url: recording, page: recordings.page) }
