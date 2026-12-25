@@ -301,5 +301,9 @@ int main(void)
     state(0, CA_CONNECTED);
     assert(loaded("/home/main/zz_rigonce.iwd") && !loaded("/home/main/zz_wanted.0000002a.iwd"));
 
+    /* zPAM's site has zPAM's own packs and nothing else of the server's. */
+    assert(Web_ZpamHasFile("main/zpam336.iwd") && Web_ZpamHasFile("main/ZPAM_maps_v5.iwd"));
+    assert(!Web_ZpamHasFile("main/zpam.iwd") && !Web_ZpamHasFile("main/zpam336_x.iwd") && !Web_ZpamHasFile("mod/zpam336.iwd"));
+
     puts("PASS a saved CoD2x server loads its own archives while it is the server, and nothing else changes");
 }

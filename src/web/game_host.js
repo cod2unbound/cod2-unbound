@@ -249,7 +249,8 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
   static folder = '/server';
   static config = 'unbound_server.cfg';
   static lines = 2000;
-  static pause = 10000;
+  // A tab that crashes, or a browser that gives its page no time at the end, loses no more than this of the log.
+  static pause = 2000;
 
   // What the launcher put into the encrypted store, or null.
   static read(text, options) {

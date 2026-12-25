@@ -48,6 +48,8 @@ come with the next Mac and Windows release.
   same name in its first moments.
 - When a later map of your server is missing or damaged, the game and Hosting
   say which one. The match used to end, or to stand still, without a word.
+- The log of a server you host is saved every two seconds, and once more when
+  its page closes. Its last ten seconds could be missing.
 - Home no longer says that the game stopped when only a map of your server was
   damaged.
 

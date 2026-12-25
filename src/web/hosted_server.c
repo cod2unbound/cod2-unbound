@@ -81,6 +81,13 @@ static long Web_ZpamVersion(const char *file, const char *kind)
     return digits && !strcasecmp(file + length + digits, ".iwd") ? strtol(file + length, NULL, 10) : -1;
 }
 
+/* Whether zPAM's own site has this file of a server. */
+int Web_ZpamHasFile(const char *filename)
+{
+    return !strncasecmp(filename, "main/", 5) &&
+           (Web_ZpamVersion(filename + 5, "zpam") >= 0 || Web_ZpamVersion(filename + 5, "zpam_maps_v") >= 0);
+}
+
 /* A server loads all its archives, but only the newest zPAM and the newest of its map packs. */
 int Web_ServerIwd(const char *folder, const char *file, const char *const *files, int count)
 {

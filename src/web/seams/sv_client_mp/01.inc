@@ -13,9 +13,9 @@ static int WebHostNamesSite(const char *filename)
     extern const char *Dvar_GetString(const char *dvarName);
     const char *site = Dvar_GetString("sv_wwwBaseURL");
 #if defined(COD2_CODX) && COD2_CODX
-    extern int SV_Cod2xZpamManagedDownload(const char *name);
+    extern int Web_ZpamHasFile(const char *filename);
     if (strstr(site, "cod2x.me/zpam"))
-        return SV_Cod2xZpamManagedDownload(filename);
+        return Web_ZpamHasFile(filename);
 #endif
     return *site != 0;
 }
