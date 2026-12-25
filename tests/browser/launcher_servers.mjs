@@ -1676,6 +1676,7 @@ test('a page in the background asks for no list, and one that left asks no more'
   assert(!messages.some(message => message?.startsWith('Updated')));
 });
 
+// export-begin: app
 test('Join on a row of the relay asks that server first', async () => {
   const page = fixture(true), {servers, sent, reply} = page;
   const view = await browser(servers);
@@ -1704,6 +1705,7 @@ test('Join on a row of the relay asks that server first', async () => {
   assert.equal(view.state.details.roster[0].name, 'Alder');
   view.stop();
 });
+// export-end
 
 test('a relay that opens late takes nothing from a server\'s time to answer', async () => {
   for (const kind of ['link','typed','list']) {
