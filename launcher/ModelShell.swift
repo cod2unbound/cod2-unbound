@@ -351,7 +351,7 @@ enum PlayerNameRules {
     /// The sidebar plate's second line: the next game's loadout.
     var playerPlateDetail: String {
         if let name = nextGameLoadoutName ?? playerLoadoutName { return "\(name) loadout" }
-        return keyVerified ? "CD key verified" : "CD key needed"
+        return keyVerified ? "CD key looks right" : "CD key needed"
     }
     /// Saves as the person types, after a short pause (one History entry per pause, not per key).
     func schedulePlayerNameSave(_ name: String) {

@@ -115,7 +115,7 @@ internal sealed class PlayerCard : StackPanel
             footnote.Text = active is null ? "Choose a loadout to save your name." :
                 $"Saves to your {active.DisplayName} loadout as you type.";
             bool stored = session.Setup.HasStoredKey;
-            keyStatus.Text = stored ? "Verified · Stored only on this PC." : "Not entered · Needed to join most servers.";
+            keyStatus.Text = stored ? $"{CdKey.LooksRight} · Stored only on this PC." : "Not entered · Needed to join most servers.";
             changeKey.Content = stored ? "Replace…" : "Enter Key…";
             UpdateRunning(session.ClientIsRunning);
         }

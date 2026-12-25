@@ -504,7 +504,7 @@ extension Snapshots {
         "setup-data-path-too-long": ["Choose Folder…", "16 of 16 game archives found", "This folder’s path is too long for the game."],
         "setup-key": ["CD key, twenty characters", "Paste", "Skip for Now"],
         "setup-key-bad": ["CD key, twenty characters", "Skip for Now"],
-        "setup-key-stored": ["Replace…", "Verified"],
+        "setup-key-stored": ["Replace…", "Key looks right"],
         "setup-shaders": ["Building shaders"],
         "setup-shaders-failed": ["Try Again", "Choose Mac Copy…"],
         "setup-yours": ["Your config", "The game’s defaults", "My own config", "In-game name", "Skip for Now"],

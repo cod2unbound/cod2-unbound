@@ -247,7 +247,7 @@ struct PlayerPlate: View {
         .modifier(PlayerTagPlate(fill: palette.hover, stroke: palette.panelStroke))
         .disabled(model.onboard)
         .help("Your name, CD key and the loadout for your next game")
-        .accessibilityLabel("\(plain), \(model.keyVerified ? "CD key verified" : "no CD key yet"). Open your player card")
+        .accessibilityLabel("\(plain), \(model.keyVerified ? "CD key looks right" : "no CD key yet"). Open your player card")
         .popover(isPresented: $model.playerCardPresented, arrowEdge: .trailing) { PlayerCardPopover(model: model) }
     }
 }

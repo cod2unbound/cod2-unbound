@@ -120,7 +120,7 @@ internal sealed class CdKeyEditor : StackPanel
         AutomationProperties.SetItemStatus(input, state switch
         {
             CdKeyState.Mismatch => "The checksum doesn’t match",
-            CdKeyState.Verified => "Checksum verified",
+            CdKeyState.Verified => CdKey.LooksRight,
             _ => ""
         });
     }
@@ -134,7 +134,7 @@ internal sealed class CdKeyEditor : StackPanel
         feedback.IsOpen = true;
         (feedback.Severity, feedback.Message) = state switch
         {
-            CdKeyState.Verified => (InfoBarSeverity.Success, "Checksum verified."),
+            CdKeyState.Verified => (InfoBarSeverity.Success, $"{CdKey.LooksRight}. {CdKey.OnlineLater}"),
             CdKeyState.Mismatch => (InfoBarSeverity.Error,
                 "The checksum doesn’t match. Check for a mistyped character: 0 and O, 1 and I are the usual ones."),
             CdKeyState.Typing => (InfoBarSeverity.Informational,

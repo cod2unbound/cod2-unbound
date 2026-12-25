@@ -222,11 +222,11 @@ public sealed partial class SetupPage : Page
                 focusPending = true;
                 await RefreshAsync();
             }));
-            var keep = Note("Continue keeps this key. You never have to type it again to move on.");
+            var keep = Note("Continue keeps this key. You never have to type it again to move on. " + CdKey.OnlineLater);
             keep.Margin = new Thickness(18, 0, 0, 8);
             StepContent.Children.Add(GlassPanel(6, 12,
                 Group(Row("key", "A CD key is already stored on this PC", "•••• •••• •••• •••• " + (ending ?? "••••"),
-                    trailing: replace, status: Status(SetupStatus.Ready, "Verified"))),
+                    trailing: replace, status: Status(SetupStatus.Ready, CdKey.LooksRight))),
                 keep));
             focusTarget = SetupNext;
             return;
@@ -293,7 +293,7 @@ public sealed partial class SetupPage : Page
         {
             CdKeyState.Mismatch => Banner(SetupBannerTone.Error, "warning",
                 "The checksum doesn’t match. Check for a mistyped character: 0 and O, 1 and I are the usual ones."),
-            CdKeyState.Verified => Status(SetupStatus.Ready, "Checksum verified."),
+            CdKeyState.Verified => new StackPanel { Spacing = 4, Children = { Status(SetupStatus.Ready, CdKey.LooksRight + "."), Note(CdKey.OnlineLater) } },
             CdKeyState.Typing => Note($"{left} character{(left == 1 ? "" : "s")} to go. Spaces and dashes are fine."),
             _ => Note("Spaces and dashes are fine. Find it on the manual, the disc sleeve, or in Steam under Manage › CD Keys.")
         };
@@ -410,7 +410,7 @@ public sealed partial class SetupPage : Page
         {
             Row("folder", "Game data", Setup.DataPath + " · Version 1.3", trailing: Status(SetupStatus.Ready, "Found")),
             Setup.HasStoredKey
-                ? Row("key", "CD key", "Stored only on this PC", trailing: Status(SetupStatus.Ready, "Verified"))
+                ? Row("key", "CD key", "Stored only on this PC", trailing: Status(SetupStatus.Ready, CdKey.LooksRight))
                 : Row("key", "CD key", "Not entered. Most servers need it; add it from your player card.",
                     trailing: Status(SetupStatus.NeedsChange, "Skipped")),
             Row("person", "Player and display",

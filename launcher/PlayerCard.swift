@@ -101,7 +101,7 @@ struct PlayerCardPopover: View {
             }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isStaticText)
             Spacer(minLength: 8)
-            StatusLabel(model.keyVerified ? .ready : .needsChange, model.keyVerified ? "Verified" : "Not entered")
+            StatusLabel(model.keyVerified ? .ready : .needsChange, model.keyVerified ? KeyWords.fits : "Not entered")
             Button(model.keyVerified ? "Replace…" : "Enter Key…") { model.playerCardPresented = false; model.presentReplaceKey() }
                 .glassAction().controlSize(.large)
                 .disabled(model.gameRunning)

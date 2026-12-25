@@ -101,6 +101,12 @@ enum MouseMath {
     }
 }
 
+/// What was checked about a CD key: its characters fit together. Only a server says whether it may play.
+enum KeyWords {
+    static let fits = "Key looks right"
+    static let online = "Whether it may play online is decided when you join a server."
+}
+
 enum StencilDate {
     private static let months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
     static func day(_ date: Date, calendar: Calendar = .current) -> String {

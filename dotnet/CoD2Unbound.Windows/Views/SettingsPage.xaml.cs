@@ -212,8 +212,8 @@ public sealed partial class SettingsPage : Page
         bool hasKey = session.Setup.HasStoredKey;
         var changeKey = Action(hasKey ? "Replace…" : "Add Key…", ReplaceKeyAsync);
         changeKey.IsEnabled = !session.ClientIsRunning;
-        Row("CD key", hasKey ? "Stored only on this PC" : "No key stored. The game needs one to join servers.",
-            Buttons(SettingStatus(hasKey ? "Verified" : "Missing", hasKey), changeKey), SystemIcon("SystemPermissions", 14));
+        Row("CD key", hasKey ? "Stored only on this PC. " + CdKey.OnlineLater : "No key stored. The game needs one to join servers.",
+            Buttons(SettingStatus(hasKey ? CdKey.LooksRight : "Missing", hasKey), changeKey), SystemIcon("SystemPermissions", 14));
         Fields.Children.Add(filesBanner);
         Group("Your files");
         Row("Loadouts, demos and screenshots", session.HomePath,

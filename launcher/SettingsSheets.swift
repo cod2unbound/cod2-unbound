@@ -49,7 +49,7 @@ struct ReplaceKeySheet: View {
     private var hint: String {
         if raw.isEmpty { return "Spaces and dashes are fine." }
         if raw.count < 20 { return raw.count == 19 ? "1 character to go." : "\(20 - raw.count) characters to go." }
-        return valid ? "Checksum verified." : "This key doesn’t match. Check each character against the key that came with your game."
+        return valid ? KeyWords.fits + ". " + KeyWords.online : "This key doesn’t match. Check each character against the key that came with your game."
     }
     private var symbol: String { error != nil || (raw.count == 20 && !valid) ? "exclamationmark.circle" : valid ? "checkmark.circle" : "info.circle" }
     private var tone: Color { error != nil || (raw.count == 20 && !valid) ? palette.negative : valid ? palette.positive : palette.secondary }

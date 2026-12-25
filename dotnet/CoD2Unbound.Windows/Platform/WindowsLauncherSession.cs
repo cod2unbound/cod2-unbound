@@ -321,7 +321,7 @@ internal sealed partial class WindowsLauncherSession
         var loadout = await ReadLoadoutAsync();
         string? name = await ReadRawPlayerNameAsync();
         return (name ?? SetupPlayer.Unknown, loadout?.DisplayName,
-            Setup.HasStoredKey ? "CD key verified" : "No CD key stored");
+            Setup.HasStoredKey ? "CD key looks right" : "No CD key stored");
     }
 
     internal bool ClientIsRunning => Game.State.Running || !inventory.FindRunning(EngineRole.Client, default).IsEmpty;

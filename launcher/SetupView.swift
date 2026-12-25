@@ -278,11 +278,11 @@ struct SetupView: View {
             panel {
                 group {
                     row("key", "A CD key is already stored on this Mac", "•••• •••• •••• •••• " + (model.storedKeyTail ?? "••••"), control: true) {
-                        StatusLabel(.ready, "Verified")
+                        StatusLabel(.ready, KeyWords.fits)
                         Button("Replace…", action: model.replaceKey).glassAction().controlSize(.large)
                     }
                 }
-                note("Continue keeps this key. You never have to type it again to move on.").padding(.horizontal, 18)
+                note("Continue keeps this key. You never have to type it again to move on. " + KeyWords.online).padding(.horizontal, 18)
                 note(PrivacyContacts.cdKeyNote, symbol: "lock").padding(.horizontal, 18).padding(.bottom, 8)
             }
         } else {
@@ -302,7 +302,7 @@ struct SetupView: View {
                         .shapeAudit(.field, .capsule, "key field")
                         .onSubmit { if model.keyReady { model.nextSetup() } }
                         .accessibilityLabel("CD key, twenty characters")
-                        .accessibilityValue(check == .mismatch ? "The checksum doesn’t match" : check == .verified ? "Checksum verified" : "")
+                        .accessibilityValue(check == .mismatch ? "The checksum doesn’t match" : check == .verified ? KeyWords.fits : "")
                         .overlay(alignment: .trailing) {
                             Button("Paste", action: model.pasteKey).glassAction().actionControlSize().padding(.trailing, 10)
                         }
@@ -310,7 +310,11 @@ struct SetupView: View {
                 case .mismatch:
                     Banner(.error, symbol: "exclamationmark.triangle", message: "The checksum doesn’t match. Check for a mistyped character: 0 and O, 1 and I are the usual ones.")
                 case .verified:
-                    StatusLabel(.ready, "Checksum verified.").padding(.leading, 8)
+                    VStack(alignment: .leading, spacing: 4) {
+                        StatusLabel(.ready, KeyWords.fits + ".")
+                        note(KeyWords.online)
+                    }
+                    .padding(.leading, 8)
                 case .typing(let left):
                     note("\(left) character\(left == 1 ? "" : "s") to go. Spaces and dashes are fine.").padding(.leading, 8)
                 case .blank:
@@ -464,7 +468,7 @@ struct SetupView: View {
                     row("folder", "Game data", "\(model.dataPathDisplay) · Version 1.3") { StatusLabel(.ready, "Found") }
                     divider()
                     if model.keyVerified {
-                        row("key", "CD key", "Stored only on this Mac") { StatusLabel(.ready, "Verified") }
+                        row("key", "CD key", "Stored only on this Mac") { StatusLabel(.ready, KeyWords.fits) }
                     } else {
                         row("key", "CD key", "Not entered. Most servers need it; add it from your player card.") { StatusLabel(.needsChange, "Skipped") }
                     }

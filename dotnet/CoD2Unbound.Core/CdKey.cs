@@ -6,6 +6,9 @@ public enum CdKeyState { Blank, Typing, Verified, Mismatch }
 
 public static class CdKey
 {
+    /// <summary>What was checked about a key: its characters fit together. Only a server says whether it may play.</summary>
+    public const string LooksRight = "Key looks right", OnlineLater = "Whether it may play online is decided when you join a server.";
+
     public static string Normalize(string input) =>
         Uppercase(input.Replace("-", "", StringComparison.Ordinal).Replace(" ", "", StringComparison.Ordinal));
 
