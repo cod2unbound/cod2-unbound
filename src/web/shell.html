@@ -1667,7 +1667,7 @@
     }
     window.addEventListener('resize', lookAtScreen, {signal:inputEvents.signal});
     // The game asks for full screen until the player accepts. Once the player has left it, with Esc in most browsers,
-    // the button is there whenever the mouse is free, until the game's own Options turn full screen on or off.
+    // the button is there whenever the mouse is free, until r_fullscreen is set in the game and its video restarts.
     let fullscreenWanted = false, fullscreenLeft = false;
     function offerFullscreen() {
       fullscreenButton.hidden = failed || inputEvents.signal.aborted || !document.fullscreenEnabled || !!document.fullscreenElement ||

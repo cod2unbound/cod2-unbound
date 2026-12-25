@@ -1794,9 +1794,10 @@ directory and pass `--use-test-profile` to exercise persistent OPFS storage
 in that profile across both launches.
 
 In most browsers Esc always leaves full screen. After that the page's Full
-Screen button is there whenever the mouse is free, until the player turns full
-screen on or off in the game's Options. The button sets `r_fullscreen` back to
-1 without a video restart; leaving sets it to 0. Brave tells pages a made-up
+Screen button is there whenever the mouse is free, until `r_fullscreen` is set
+in the game's console and `vid_restart` applies it. The original menus have no
+row for it. The button sets `r_fullscreen` back to 1 without a video restart;
+leaving sets it to 0. Brave tells pages a made-up
 screen size, so with the native resolution the game restarts its video once
 when full screen shows the real one. A tab that hosts a match doesn't do that:
 it keeps the made-up size until the match ends.
