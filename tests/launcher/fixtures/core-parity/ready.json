@@ -99,7 +99,38 @@
       "name" : "competitive",
       "requireFresh" : true,
       "status" : "needsChanges",
-      "summary" : "Review the listed differences before joining."
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps."
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+          "Frame rate cap 250 fps instead of 333 fps"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your competitive server rules when you join.",
+        "title" : "Your “Fixture” loadout needs one change here",
+        "values" : "Frame rate cap 250 fps"
+      }
     },
     {
       "age" : 1,
@@ -200,7 +231,38 @@
       "name" : "compatible",
       "requireFresh" : true,
       "status" : "matchesKnownRules",
-      "summary" : "The directly saved values match the listed, cited rules."
+      "summary" : "The directly saved values match the listed, cited rules.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"250\" · ok: Matches the cited setting rules. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "matches",
+        "message" : "Your saved settings match the rules listed for CoD2x competitive. Only those settings are checked.",
+        "serverSets" : "The server sets your competitive server rules when you join.",
+        "title" : "Your “Fixture” loadout is ready for this server",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -301,7 +363,38 @@
       "name" : "locked",
       "requireFresh" : true,
       "status" : "needsChanges",
-      "summary" : "Review the listed differences before joining."
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps."
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your competitive server rules when you join.",
+        "title" : "Your “Fixture” loadout needs one change here",
+        "values" : ""
+      }
     },
     {
       "age" : 61,
@@ -403,7 +496,39 @@
       "name" : "stale",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "No fresh status observation is available. Refresh before reviewing a connection fix.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : -61,
@@ -505,7 +630,39 @@
       "name" : "future",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "No fresh status observation is available. Refresh before reviewing a connection fix.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 300,
@@ -606,7 +763,38 @@
       "name" : "confirmed",
       "requireFresh" : false,
       "status" : "needsChanges",
-      "summary" : "Review the listed differences before joining."
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps."
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+          "Frame rate cap 250 fps instead of 333 fps"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your competitive server rules when you join.",
+        "title" : "Your “Fixture” loadout needs one change here",
+        "values" : "Frame rate cap 250 fps"
+      }
     },
     {
       "age" : null,
@@ -708,7 +896,39 @@
       "name" : "never observed",
       "requireFresh" : false,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "No fresh status observation is available. Refresh before reviewing a connection fix.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -810,7 +1030,39 @@
       "name" : "wrong client",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · unknown · set by the server: No verified rule for this setting and target. Compatibility is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · unknown: No verified rule for this setting and target. Compatibility is not assessed. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · unknown: 333 fps is unavailable here. No verified rule for this setting and target. Compatibility is not assessed. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · unknown · set by the server: No verified rule for this setting and target. Compatibility is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No verified rule for this setting and target. Compatibility is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · unknown: No verified rule for this setting and target. Compatibility is not assessed. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · unknown · set by the server: No verified rule for this setting and target. Compatibility is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · unknown: No verified rule for this setting and target. Compatibility is not assessed. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · unknown: No verified rule for this setting and target. Compatibility is not assessed. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · unknown · set by the server: No verified rule for this setting and target. Compatibility is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · unknown · set by the server: No verified rule for this setting and target. Compatibility is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · unknown · set by the server: No verified rule for this setting and target. Compatibility is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "The advertised rules do not match this client mode.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -912,7 +1164,39 @@
       "name" : "different replies",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Status and info replies advertise conflicting rule facts.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 2,
@@ -1018,7 +1302,40 @@
       "name" : "wait bind",
       "requireFresh" : true,
       "status" : "needsChanges",
-      "summary" : "Review the listed differences before joining."
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps.",
+          "Binds that pause between commands won’t work here, because this server turns pauses off. Review those binds before you join."
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "wait \"not set\" · violation: This server disables wait. Binds that pause with wait will not work here; review the bind before joining. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L15-L29, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+          "Frame rate cap 250 fps instead of 333 fps"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your competitive server rules when you join.",
+        "title" : "Your “Fixture” loadout needs 2 changes here",
+        "values" : "Frame rate cap 250 fps"
+      }
     },
     {
       "age" : 2,
@@ -1120,7 +1437,39 @@
       "name" : "dynamic bind",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "External configs, dynamic commands or parser diagnostics prevent a complete static review.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 2,
@@ -1221,7 +1570,309 @@
       "name" : "the game's own Pause key",
       "requireFresh" : true,
       "status" : "needsChanges",
-      "summary" : "Review the listed differences before joining."
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps."
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+          "Frame rate cap 250 fps instead of 333 fps"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your competitive server rules when you join.",
+        "title" : "Your “Fixture” loadout needs one change here",
+        "values" : "Frame rate cap 250 fps"
+      }
+    },
+    {
+      "age" : 2,
+      "conflicts" : [
+
+      ],
+      "details" : [
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_maxpackets",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0).",
+          "setting" : "cl_mouseaccel",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Frame caps outside 125–250 reset to 250 during CoD2x competitive play.",
+          "setting" : "com_maxfps",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "fx_sort",
+          "status" : "ok"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "g_competitive",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off.",
+          "setting" : "m_filter",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "mss_q3fs",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3).",
+          "setting" : "r_picmip",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured.",
+          "setting" : "r_picmip_manual",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "rate",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "sc_enable",
+          "status" : "ok"
+        },
+        {
+          "reason" : "CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "snaps",
+          "status" : "violation"
+        }
+      ],
+      "facts" : {
+        "fs_game" : "",
+        "g_competitive" : "1",
+        "protocol" : "120",
+        "sv_fps" : "20",
+        "sv_maxrate" : "25000"
+      },
+      "fields" : {
+        "fs_game" : "",
+        "g_competitive" : "1",
+        "protocol" : "120",
+        "sv_fps" : "20",
+        "sv_maxRate" : "25000"
+      },
+      "fixes" : {
+
+      },
+      "ids" : [
+        "cod2x-competitive"
+      ],
+      "input" : "c2V0YSBjb21fbWF4ZnBzICIyNTAiCnNldGEgcmF0ZSAiMjUwMDAiCnNldGEgc25hcHMgIjIwIgpzZXRhIGNsX21heHBhY2tldHMgIjEyNSIKc2V0YSBzY19lbmFibGUgIjAiCnNldGEgZnhfc29ydCAiMSIKc2V0YSBtc3NfcTNmcyAiMSIKc2V0YSBtX2ZpbHRlciAiMCIKc2V0YSBjbF9tb3VzZUFjY2VsICIwIgpzZXRhIHJfcGljbWlwICIxIgpzZXRhIHJfcGljbWlwX21hbnVhbCAiMSIK",
+      "limitations" : [
+        "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+        "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip."
+      ],
+      "locks" : [
+
+      ],
+      "mode" : "cod2x",
+      "name" : "only what the server sets",
+      "requireFresh" : true,
+      "status" : "needsChanges",
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"250\" · ok: Matches the cited setting rules. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"20\" · violation · set by the server: CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "serverSets",
+        "message" : "Your loadout doesn’t need to change. Some of these settings can stay that way after you leave.",
+        "serverSets" : "The server sets your competitive server rules and updates you receive when you join.",
+        "title" : "Your “Fixture” loadout is ready for this server",
+        "values" : ""
+      }
+    },
+    {
+      "age" : 2,
+      "conflicts" : [
+
+      ],
+      "details" : [
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_maxpackets",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0).",
+          "setting" : "cl_mouseaccel",
+          "status" : "ok"
+        },
+        {
+          "reason" : "333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play.",
+          "setting" : "com_maxfps",
+          "status" : "violation"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "fx_sort",
+          "status" : "ok"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "g_competitive",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off.",
+          "setting" : "m_filter",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "mss_q3fs",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3).",
+          "setting" : "r_picmip",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured.",
+          "setting" : "r_picmip_manual",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "rate",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "sc_enable",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "snaps",
+          "status" : "ok"
+        },
+        {
+          "reason" : "This server disables wait. Binds that pause with wait will not work here; review the bind before joining.",
+          "setting" : "wait",
+          "status" : "violation"
+        }
+      ],
+      "facts" : {
+        "fs_game" : "",
+        "g_competitive" : "1",
+        "protocol" : "120",
+        "sv_fps" : "20",
+        "sv_maxrate" : "25000"
+      },
+      "fields" : {
+        "fs_game" : "",
+        "g_competitive" : "1",
+        "protocol" : "120",
+        "sv_fps" : "20",
+        "sv_maxRate" : "25000"
+      },
+      "fixes" : {
+        "com_maxfps" : "250"
+      },
+      "ids" : [
+        "cod2x-competitive"
+      ],
+      "input" : "c2V0YSBjb21fbWF4ZnBzICIzMzMiCnNldGEgcmF0ZSAiMjUwMDAiCnNldGEgc25hcHMgIjQwIgpzZXRhIGNsX21heHBhY2tldHMgIjEyNSIKc2V0YSBzY19lbmFibGUgIjAiCnNldGEgZnhfc29ydCAiMSIKc2V0YSBtc3NfcTNmcyAiMSIKc2V0YSBtX2ZpbHRlciAiMCIKc2V0YSBjbF9tb3VzZUFjY2VsICIwIgpzZXRhIHJfcGljbWlwICIxIgpzZXRhIHJfcGljbWlwX21hbnVhbCAiMSIKYmluZCBNT1VTRTUgIithdHRhY2s7IHdhaXQ7IC1hdHRhY2siCnNldGEgbV9maWx0ZXIgIjEiCg==",
+      "limitations" : [
+        "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+        "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip."
+      ],
+      "locks" : [
+        "M_FILTER"
+      ],
+      "mode" : "cod2x",
+      "name" : "a fix and a bind that stays",
+      "requireFresh" : true,
+      "status" : "needsChanges",
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps.",
+          "Binds that pause between commands won’t work here, because this server turns pauses off. Review those binds before you join."
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"1\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "wait \"not set\" · violation: This server disables wait. Binds that pause with wait will not work here; review the bind before joining. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L15-L29, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+          "Frame rate cap 250 fps instead of 333 fps"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your competitive server rules when you join.",
+        "title" : "Your “Fixture” loadout needs 2 changes here",
+        "values" : "Frame rate cap 250 fps"
+      }
     },
     {
       "age" : 2,
@@ -1322,7 +1973,38 @@
       "name" : "missing value",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"not set\" · unknown: No direct value is available. Runtime or script state is not assessed. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"250\" · ok: Matches the cited setting rules. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"not set\" · unknown: No direct value is available. Runtime or script state is not assessed. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"not set\" · unknown: No direct value is available. Runtime or script state is not assessed. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"not set\" · unknown: No direct value is available. Runtime or script state is not assessed. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"25000\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -1357,7 +2039,25 @@
       "name" : "no protocol",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "No supported protocol was advertised."
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -1394,7 +2094,26 @@
       "name" : "no competitive flag",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "CoD2x status does not advertise whether competitive rules apply.",
+          "Advertised: fs_game \"\", protocol \"120\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -1431,7 +2150,26 @@
       "name" : "unknown mod",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "This mod has no verified policy mapping.",
+          "Advertised: fs_game \"pam\", protocol \"118\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -1472,7 +2210,26 @@
       "name" : "unknown zpam",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "This zPAM version has no cited policy.",
+          "Advertised: _zpam \"4.09\", fs_game \"zpam\", g_competitive \"1\", protocol \"120\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -1511,7 +2268,26 @@
       "name" : "contradictory mod",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "The zPAM identities contradict each other.",
+          "Advertised: _zpam \"3.36\", fs_game \"zpam408\", protocol \"120\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -1550,7 +2326,26 @@
       "name" : "extra league",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "The advertised extra ruleset has no compatible cited policy.",
+          "Advertised: fs_game \"\", protocol \"118\", sv_ruleset \"invented\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -1652,7 +2447,39 @@
       "name" : "invalid rate",
       "requireFresh" : true,
       "status" : "unknown",
-      "summary" : "We cannot verify this server's rules against this loadout."
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Rules: CoD2x competitive (cod2x-competitive)",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/shared/server.cpp#L1313-L1315, checked 07 APR 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sound file system to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L93-L98, checked 07 APR 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "The advertised sv_maxrate value is not a valid nonnegative integer.",
+          "Advertised: fs_game \"\", g_competitive \"1\", protocol \"120\", sv_fps \"20\", sv_maxrate \"NaN\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
     },
     {
       "age" : 1,
@@ -1728,7 +2555,36 @@
       "name" : "stock",
       "requireFresh" : true,
       "status" : "needsChanges",
-      "summary" : "Review the listed differences before joining."
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Updates you send is 125 packets/s in this loadout. This server allows 10–100 packets/s.",
+          "Updates you receive is 40 updates/s in this loadout. This server allows 1–30 updates/s."
+        ],
+        "exact" : [
+          "Rules: Original 1.3 (stock-1.3)",
+          "cl_maxpackets \"125\" · violation: Updates you send: use a value Original 1.3 supports (10–100). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value Original 1.3 supports (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "com_maxfps \"333\" · ok: Matches the cited setting rules. Frame rate cap: use a value Original 1.3 supports (0–1000). Source: git:048ff5e:src/PC/qcommon/common.c, checked 09 OCT 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value Original 1.3 supports (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok: Matches the cited setting rules. Connection speed: use a value Original 1.3 supports (1000–25000). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "snaps \"40\" · violation: Updates you receive: use a value Original 1.3 supports (1–30). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"\", protocol \"118\""
+        ],
+        "fixes" : [
+          "Updates you send 100 packets/s instead of 125 packets/s",
+          "Updates you receive 30 updates/s instead of 40 updates/s"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : null,
+        "title" : "Your “Fixture” loadout needs 2 changes here",
+        "values" : "Updates you send 100 packets/s, Updates you receive 30 updates/s"
+      }
     },
     {
       "age" : 1,
@@ -1993,7 +2849,72 @@
       "name" : "zpam3",
       "requireFresh" : true,
       "status" : "needsChanges",
-      "summary" : "Review the listed differences before joining."
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps."
+        ],
+        "exact" : [
+          "Rules: Original 1.3 / zPAM 3.36 (zpam-3.36)",
+          "cg_errordecay \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L89, checked 15 SEP 2025.",
+          "cg_hintfadetime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L90, checked 15 SEP 2025.",
+          "cg_hudcompassmaxrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L94, checked 15 SEP 2025.",
+          "cg_hudcompassminradius \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L95, checked 15 SEP 2025.",
+          "cg_hudcompassminrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L96, checked 15 SEP 2025.",
+          "cg_hudcompasssoundpingfadetime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L98, checked 15 SEP 2025.",
+          "cg_hudcompassspringypointers \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L97, checked 15 SEP 2025.",
+          "cg_huddamageiconheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L102, checked 15 SEP 2025.",
+          "cg_huddamageiconinscope \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L47, checked 15 SEP 2025.",
+          "cg_huddamageiconoffset \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L103, checked 15 SEP 2025.",
+          "cg_huddamageicontime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L104, checked 15 SEP 2025.",
+          "cg_huddamageiconwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L105, checked 15 SEP 2025.",
+          "cg_hudgrenadeiconheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L109, checked 15 SEP 2025.",
+          "cg_hudgrenadeiconinscope \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L48, checked 15 SEP 2025.",
+          "cg_hudgrenadeiconoffset \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L110, checked 15 SEP 2025.",
+          "cg_hudgrenadeiconwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L111, checked 15 SEP 2025.",
+          "cg_hudgrenadepointerheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L112, checked 15 SEP 2025.",
+          "cg_hudgrenadepointerpivot \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L116, checked 15 SEP 2025.",
+          "cg_hudgrenadepointerwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L117, checked 15 SEP 2025.",
+          "cg_hudobjectivemaxrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L118, checked 15 SEP 2025.",
+          "cg_hudobjectiveminalpha \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L119, checked 15 SEP 2025.",
+          "cg_hudobjectiveminheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L120, checked 15 SEP 2025.",
+          "cg_tracerchance \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L41, checked 15 SEP 2025.",
+          "cg_tracerlength \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L43, checked 15 SEP 2025.",
+          "cg_tracerspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L44, checked 15 SEP 2025.",
+          "cg_tracerwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L42, checked 15 SEP 2025.",
+          "cg_viewsize \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L77, checked 15 SEP 2025.",
+          "cl_avidemo \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L78, checked 15 SEP 2025.",
+          "cl_forceavidemo \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L79, checked 15 SEP 2025.",
+          "cl_freelook \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L80, checked 15 SEP 2025.",
+          "cl_maxpackets \"125\" · violation · set by the server: zPAM 3.36 sets Updates you send = 100 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L73, checked 15 SEP 2025.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value Original 1.3 supports (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "cl_pitchspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L81, checked 15 SEP 2025.",
+          "cl_yawspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L82, checked 15 SEP 2025.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. zPAM 3.36 shows a blocking HUD warning outside 125–250 fps. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/ui_mp/hud.menu#L507, checked 15 SEP 2025.",
+          "fixedtime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L86, checked 15 SEP 2025.",
+          "friction \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L87, checked 15 SEP 2025.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. zPAM 3.36 sets Sort visual effects = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L71, checked 15 SEP 2025.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. zPAM 3.36 sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L88, checked 15 SEP 2025.",
+          "r_drawsun \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L51, checked 15 SEP 2025.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value Original 1.3 supports (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. zPAM 3.36 sets Connection speed = 25000 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L72, checked 15 SEP 2025.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. zPAM 3.36 sets Shadows = 0 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L70, checked 15 SEP 2025.",
+          "snaps \"40\" · violation · set by the server: zPAM 3.36 sets Updates you receive = 30 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/0ed8a460cddaffb7de0c1b54ce115c4c8dcdcbe6/source/maps/mp/gametypes/_cvar_forces.gsc#L69, checked 15 SEP 2025.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"zpam336\", protocol \"118\""
+        ],
+        "fixes" : [
+          "Frame rate cap 250 fps instead of 333 fps"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your capture video frames, compass minimum radius and 35 other settings when you join.",
+        "title" : "Your “Fixture” loadout needs one change here",
+        "values" : "Frame rate cap 250 fps"
+      }
     },
     {
       "age" : 1,
@@ -2300,8 +3221,81 @@
       "name" : "zpam4",
       "requireFresh" : true,
       "status" : "needsChanges",
-      "summary" : "Review the listed differences before joining."
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps."
+        ],
+        "exact" : [
+          "Rules: CoD2x / zPAM 4.08 (zpam-4.08)",
+          "cg_errordecay \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L65, checked 20 MAY 2026.",
+          "cg_hintfadetime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L66, checked 20 MAY 2026.",
+          "cg_hudcompassmaxrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L70, checked 20 MAY 2026.",
+          "cg_hudcompassminradius \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L71, checked 20 MAY 2026.",
+          "cg_hudcompassminrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L72, checked 20 MAY 2026.",
+          "cg_hudcompasssoundpingfadetime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L74, checked 20 MAY 2026.",
+          "cg_hudcompassspringypointers \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L73, checked 20 MAY 2026.",
+          "cg_huddamageiconheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L78, checked 20 MAY 2026.",
+          "cg_huddamageiconinscope \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L44, checked 20 MAY 2026.",
+          "cg_huddamageiconoffset \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L79, checked 20 MAY 2026.",
+          "cg_huddamageicontime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L80, checked 20 MAY 2026.",
+          "cg_huddamageiconwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L81, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L85, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconinscope \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L45, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconoffset \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L86, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L87, checked 20 MAY 2026.",
+          "cg_hudgrenadepointerheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L88, checked 20 MAY 2026.",
+          "cg_hudgrenadepointerpivot \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L92, checked 20 MAY 2026.",
+          "cg_hudgrenadepointerwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L93, checked 20 MAY 2026.",
+          "cg_hudobjectivemaxrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L94, checked 20 MAY 2026.",
+          "cg_hudobjectiveminalpha \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L95, checked 20 MAY 2026.",
+          "cg_hudobjectiveminheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L96, checked 20 MAY 2026.",
+          "cg_tracerchance \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L38, checked 20 MAY 2026.",
+          "cg_tracerlength \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L40, checked 20 MAY 2026.",
+          "cg_tracerspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L41, checked 20 MAY 2026.",
+          "cg_tracerwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L39, checked 20 MAY 2026.",
+          "cg_viewsize \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L53, checked 20 MAY 2026.",
+          "cg_weaponcycledelay \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_fast_reload.gsc#L105, checked 20 MAY 2026.",
+          "cl_allowdownload \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_force_download.gsc#L9, checked 20 MAY 2026.",
+          "cl_avidemo \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L54, checked 20 MAY 2026.",
+          "cl_bypassmouseinput \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_streamer.gsc#L877, checked 20 MAY 2026.",
+          "cl_demoautorecordname \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_record.gsc#L371, checked 20 MAY 2026.",
+          "cl_demoautorecorduploadurl \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_record.gsc#L368, checked 20 MAY 2026.",
+          "cl_forceavidemo \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L55, checked 20 MAY 2026.",
+          "cl_freelook \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L56, checked 20 MAY 2026.",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "cl_pitchspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L57, checked 20 MAY 2026.",
+          "cl_wwwdownload \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_force_download.gsc#L74, checked 20 MAY 2026.",
+          "cl_yawspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L58, checked 20 MAY 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fixedtime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L62, checked 20 MAY 2026.",
+          "friction \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L63, checked 20 MAY 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L13, checked 20 MAY 2026.",
+          "m_enable \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_streamer.gsc#L781, checked 20 MAY 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. zPAM 4.08 sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L64, checked 20 MAY 2026.",
+          "r_drawsun \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L48, checked 20 MAY 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"zpam408\", g_competitive \"1\", protocol \"120\""
+        ],
+        "fixes" : [
+          "Frame rate cap 250 fps instead of 333 fps"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your automatic demo name, automatic demo upload address and 41 other settings when you join.",
+        "title" : "Your “Fixture” loadout needs one change here",
+        "values" : "Frame rate cap 250 fps"
+      }
     }
   ],
-  "swiftRevision" : "5fe76d948e4adcc8038abe3fd0e4a7836814fece"
+  "swiftRevision" : "c323fc51f6522daa78d65ff57dfdae7bdb20f229"
 }
