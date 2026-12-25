@@ -4,18 +4,5 @@
 #define FS_SV_FOpenFileRead Web_OpenServerDownload
 /* Whether this is a player in another browser (src/web/host_main_loop.c). */
 extern int Web_FromMatchAddress(netadr_t from);
-/* Where the relay has a file of this match (src/web/hosted_server.c). Set while a player is sent there. */
-extern const char *Web_MatchFilesAddress(const char *filename, int hostNamesOne);
-static const char *webFilesAddress;
-/* The settings of a server with zPAM name zPAM's site, which has only zPAM's packs. */
-static int WebHostNamesSite(const char *filename)
-{
-    extern const char *Dvar_GetString(const char *dvarName);
-    const char *site = Dvar_GetString("sv_wwwBaseURL");
-#if defined(COD2_CODX) && COD2_CODX
-    extern int Web_ZpamHasFile(const char *filename);
-    if (strstr(site, "cod2x.me/zpam"))
-        return Web_ZpamHasFile(filename);
-#endif
-    return *site != 0;
-}
+/* A player who lacks a file of this match is sent to the relay for it first (src/web/match_files.c). */
+#define SV_WriteDownloadToClient SV_SendDownloadToClient
