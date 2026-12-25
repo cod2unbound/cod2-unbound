@@ -20,6 +20,9 @@ come with the next Mac and Windows release.
 - The check beside a server says that some of the settings a server changes can
   stay that way after you leave. It used to say that they apply only while you
   play there.
+- A kick or ban on an Original 1.3 server you host meets only that player. Until
+  now it could go by the network address, so it could also keep out others in
+  the same home, or others who play in a browser.
 - The log of a server you host from the launcher no longer shows needless lines
   such as `Unknown command "empty"`.
 - The launcher offers an update, and lists it in What's New, only when the
@@ -88,9 +91,11 @@ The page was online before this release. These faults were in it and are gone:
 - CoD2x servers know a browser player by an ID made from the CD key. A server
   that isn't hosted in a browser can't tell a copied ID from yours, so somebody
   with a changed game could get it banned.
-- On somebody else's Original 1.3 server, a kick or ban for one browser player
-  can keep other browser players out too, because all of them reach the server
-  from the same address.
+- On an Original 1.3 server hosted with the Mac or Windows version of CoD2
+  Unbound, up to 0.5.3, a kick or ban for one browser player can keep other
+  browser players out too. On other Original 1.3 servers it goes by each
+  player's own CD key. (Corrected after the release: this entry first said it
+  of every Original 1.3 server.)
 - After a game in the browser, your CD key can stay "in use" for the installed
   game for up to about a quarter of an hour.
 
