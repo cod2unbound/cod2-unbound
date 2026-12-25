@@ -484,6 +484,12 @@ extension GameServer {
         if asksFirst(JoinRequest(address: canonical, password: password, loadout: loadout, source: how, anyway: anyway)) { return }
         if let server, server.password, password == nil {
             if let loadout { try? useLoadoutForServer(loadout, address: server.address) }
+            // The game version is asked first: its answer can be no, and then no password is needed.
+            if activeGamePID == nil, !alwaysUseServerVersion, installedEngines.contains(.cod2x), matchEngine?.address != canonical,
+               normalEngine.check(server: server, lookedUp: true) == .needsCoD2x, let link = try? LaunchLink.direct(server.address) {
+                present(.switchVersion(EngineRequest(link: link, join: JoinRequest(address: canonical, loadout: loadout, source: how, anyway: anyway))))
+                return
+            }
             present(.password(server: server.address, anyway: anyway))
             usageJoinSheetContext = (canonical, how)
             return
@@ -577,6 +583,7 @@ extension GameServer {
         if normalEngine.check(server: knownServer(address), lookedUp: true) == .needsCoD2x, installedEngines.contains(.cod2x) {
             useEngineForMatch(address: address)
         }
+        if let waiting = request.join { goOn(waiting); return }
         do { try serverConnection.select(address: request.link.address) } catch { notice = error.localizedDescription; return }
         pendingLink = request.link
         play()

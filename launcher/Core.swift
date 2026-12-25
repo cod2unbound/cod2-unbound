@@ -486,6 +486,8 @@ struct JoinRequest: Identifiable, Sendable {
 /// A CoD2x server joined while Original 1.3 is chosen; the launcher asks whether to turn CoD2x on and join.
 struct EngineRequest: Identifiable, Sendable {
     let link: LaunchLink
+    /// The join that still has to ask for the server's password.
+    var join: JoinRequest?
     var id: String { link.address }
 }
 

@@ -198,7 +198,7 @@ extension Snapshots {
         return try await fittingLoadout()
     }
 
-    /// What would stop a join is asked before the game starts: PunkBuster first, then a missing CD key, then the password.
+    /// What would stop a join is asked before the game starts: PunkBuster first, then a missing CD key, the game version and the password.
     /// The suite `join-questions`; it needs no window.
     static func joinQuestions(_: URL) async -> Bool {
         do { return try joinQuestions() } catch { print("FAIL: \(error)"); return false }
@@ -220,6 +220,21 @@ extension Snapshots {
             print("FAIL: Save and Join did not go on to the password"); return false
         }
         review.dismissSheet()
+        // The game version comes before the password.
+        review.settings.engine = .original
+        review.join(guarded, anyway: true)
+        guard case .switchVersion(let version)? = review.sheet else { print("FAIL: the password was asked before the game version"); return false }
+        review.joinWithServerVersion(version, dontAskAgain: false)
+        guard case .password(guarded, true)? = review.sheet, review.pendingLink == nil, review.chosenEngine == .cod2x else {
+            print("FAIL: the game version's answer did not go on to the password"); return false
+        }
+        review.dismissSheet()
+        review.join(guarded, password: "scrimnight", anyway: true)
+        guard review.pendingLink?.password == "scrimnight", let ready = review.pendingLink, review.admit(ready), review.sheet == nil else {
+            print("FAIL: the password's answer did not go on to the game"); return false
+        }
+        review.launch()
+        review.settings.engine = .cod2x
         // A link from outside, and the link of a finished setup, reach the game through the same questions.
         review.keyVerified = false
         let link = try LaunchLink.direct(open)
@@ -238,7 +253,7 @@ extension Snapshots {
         guard review.visibleServers.contains(where: { $0.address == guarded }) else { print("FAIL: a server without PunkBuster was hidden"); return false }
         review.servers[4].fields["pb"] = "12962305"
         guard !review.visibleServers.contains(where: { $0.address == guarded }) else { print("FAIL: the PunkBuster filter hid nothing"); return false }
-        print("PASS: PunkBuster, a missing CD key and the password are asked for in this order, by a link too, and Launch asks for none")
+        print("PASS: PunkBuster, a missing CD key, the game version and the password are asked for in this order, by a link too, and Launch asks for none")
         return true
     }
 
