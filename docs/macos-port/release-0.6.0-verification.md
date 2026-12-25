@@ -11,7 +11,7 @@ relay on the same Mac, with made-up names and keys and a stand-in for the key
 server. So nothing here says how the game plays over a long line, or what a
 loudspeaker, a real keyboard and mouse or a real screen would show. The checks
 ran while faults were being fixed, on several builds. What was tried at the
-public address, with the build that is live there, has a part of its own.
+public address has a part of its own.
 
 ## What you need
 
