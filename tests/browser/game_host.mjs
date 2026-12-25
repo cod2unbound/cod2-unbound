@@ -745,7 +745,7 @@ test('the launcher learns how a server ended, and its log has no password', asyn
   first.server.running(true);
   first.server.add('later');
   first.server.failed();
-  assert.deepEqual([first.notes.size, first.server.log.length], [0, 1]);
+  assert.deepEqual([first.notes.size, first.server.log.length], [0, 2]);
 
   const broken = Hosted();
   await broken.server.claim();
