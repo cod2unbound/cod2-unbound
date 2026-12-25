@@ -4,6 +4,7 @@ import asyncio
 import errno
 import functools
 import ipaddress
+import json
 import logging
 import os
 import re
@@ -24,6 +25,7 @@ from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, T
 from yarl import URL
 
 import game_messages
+from match_files import MatchFiles
 from relay_counts import BROKEN_OFF, Counts, journal, refusal
 from release_files import ReleaseFiles
 from server_directory import LOWEST_PORT, OOB, ServerDirectory, ipv4, public_info
@@ -1026,8 +1028,6 @@ class Places:
         self.counts.add('places', 'back')
         return route, None
 
-    def stop(self):
-        self.stopping = True
     def leave_now(self, word):
         """The page is left. Returns the connection that a stopped page can still hold, or None."""
         route = self.known.get(word)
@@ -1039,6 +1039,8 @@ class Places:
         self.end(route)
         return ws
 
+    def stop(self):
+        self.stopping = True
         for route in self.waiting():
             self.end(route)
 
@@ -1126,6 +1128,8 @@ class BrowserMatch(asyncio.DatagramProtocol):
         self.sending = Allowance(2 * 1024 * 1024, 2 * 1024 * 1024)
         self.authorizing = Allowance(10, 20)
         self.ended = False
+        # Passes the match's own maps and mods to its players (match_files.py), or None.
+        self.files_of = None
 
     def connection_made(self, transport):
         self.transport = transport
@@ -1141,6 +1145,9 @@ class BrowserMatch(asyncio.DatagramProtocol):
             return peer
         self.forget(address)
         return None
+
+    def has_player(self, ip, now):
+        return any(known[0] == ip and peer.player and self.peer(known, now) for known, peer in list(self.peers.items()))
 
     def forget(self, address):
         self.peers.pop(address, None)
@@ -1317,6 +1324,9 @@ class BrowserMatch(asyncio.DatagramProtocol):
 
     async def serve(self):
         async for message in self.host:
+            if message.type == WSMsgType.TEXT and self.files_of:
+                await self.offer(message.data)
+                continue
             if message.type != WSMsgType.BINARY or len(message.data) < 7:
                 await self.host.close(code=1003)
                 break
@@ -1326,6 +1336,15 @@ class BrowserMatch(asyncio.DatagramProtocol):
             else:
                 port, = struct.unpack_from('!H', message.data, 4)
                 self.reply(data, (socket.inet_ntoa(message.data[:4]), port), now)
+
+    async def offer(self, text):
+        """The page names the maps and mods that its players may need."""
+        try:
+            words = json.loads(text)
+        except (ValueError, RecursionError):
+            words = None
+        named = words.get('files') if isinstance(words, dict) else None
+        await self.host.send_json({'offered': self.files_of.offered(self, named)})
 
     async def announce(self, masters):
         """Report a public match as the game's own dedicated server does."""
@@ -1375,6 +1394,8 @@ class BrowserMatches:
         self.open = {}
         self.hosts = {}
         self.closing = set()
+        # Passes on what the matches need, or None.
+        self.files = None
         # The relay stops: whatever a host's page answers, its match did not end by its own wish.
         self.stopping = False
 
@@ -1473,8 +1494,12 @@ class BrowserMatches:
             await ws.close(code=1013)
             return
         tasks = [asyncio.create_task(match.deliver())]
+        opened = {'address': '%s:%d' % match.address, 'listed': bool(masters)}
+        if self.files:
+            match.files_of = self.files
+            opened['files'] = self.files.open(match)
         try:
-            await ws.send_json({'address': '%s:%d' % match.address, 'listed': bool(masters)})
+            await ws.send_json(opened)
             self.open[match.address] = match
             self.counts.add('matches', 'opened')
             self.counts.reached('matches', len(self.open))
@@ -1487,6 +1512,8 @@ class BrowserMatches:
             pass
         finally:
             self.open.pop(match.address, None)
+            if self.files:
+                self.files.close(match)
             for task in tasks:
                 task.cancel()
             match.ended = True
@@ -1574,6 +1601,7 @@ async def run(args, *, stop=None):
             raise ValueError('Browser matches require --match-ports')
         matches = BrowserMatches(args.origin, args.browser_matches, args.match_ports,
                                  getattr(args, 'announce', ()), args.forward_authorization, counts)
+    files = None
     connections = {}
     most = getattr(args, 'connections', None) or CONNECTIONS
     workload = Workload(getattr(args, 'busy_at', None), counts)
@@ -1761,31 +1789,6 @@ async def run(args, *, stop=None):
             person.routes -= 1
         return ws
 
-    def named_player(data):
-        """Whether a public relay has to check the player's ID in this packet."""
-        return (not local and re.match(OOB + br'connect[\x00-\x20]', data, re.I) and
-                game_messages.names_player(data))
-
-    async def exchange(ws, person, allowed):
-        """Carry one player's packets to and from the servers they may reach."""
-        loop = asyncio.get_running_loop()
-        first = await ws.receive()
-        back = first.type == WSMsgType.TEXT and re.fullmatch('return ([0-9a-f]{32})', first.data)
-        if back:
-            r, code = places.find(back[1], person)
-            if r is None:
-                await ws.close(code=code)
-                return
-            before, r.ws, first = r.ws, ws, None
-            if before is not None:
-                # It may not know yet that it is dead. Nobody but this connection reads the port from here on.
-                for task in r.tasks:
-                    task.cancel()
-                retire(before)
-            if public_files:
-                joined.add(ws)
-            await ws.send_json({'place': r.word})
-        else:
     async def leave(request):
         """A page that is left says so here. Its game may be stopped already, and its connection still open."""
         if request.headers.get('Origin') != args.origin:
@@ -1804,6 +1807,31 @@ async def run(args, *, stop=None):
         retired.add(ending)
         ending.add_done_callback(retired.discard)
 
+    def named_player(data):
+        """Whether a public relay has to check the player's ID in this packet."""
+        return (not local and re.match(OOB + br'connect[\x00-\x20]', data, re.I) and
+                game_messages.names_player(data))
+
+    async def exchange(ws, person, allowed):
+        """Carry one player's packets to and from the servers they may reach."""
+        loop = asyncio.get_running_loop()
+        first = await ws.receive()
+        back = first.type == WSMsgType.TEXT and re.fullmatch('return ([0-9a-f]{32})', first.data)
+        if back:
+            r, code = places.find(back[1], person)
+            if r is None:
+                await ws.close(code=code)
+                return
+            before, r.ws, first = r.ws, ws, None
+            if before is not None:
+                # Nobody but this connection reads the port from here on.
+                for task in r.tasks:
+                    task.cancel()
+                retire(before)
+            if public_files:
+                joined.add(ws)
+            await ws.send_json({'place': r.word})
+        else:
             r = Route(person)
             r.ws = ws
         def ended(outcome):
@@ -1995,6 +2023,10 @@ async def run(args, *, stop=None):
         fetching += 1
         person.fetching += 1
         try:
+            # A match hosted here names this site, and its host's page has the file.
+            hosted = files and target.origin() == URL(args.origin).origin() and files.find(target.path)
+            if hosted:
+                return await files.pass_on(request, *hosted, headers)
             return await stream_archive(request, http, target, headers, True, size=size)
         finally:
             fetching -= 1
@@ -2233,6 +2265,12 @@ async def run(args, *, stop=None):
 
     app.cleanup_ctx.append(forget_people)
     if matches:
+        if server_files:
+            # Whoever plays in a browser gets them the same way as any other server's.
+            files = matches.files = MatchFiles(
+                args.origin, lambda request: person_at(peer_address(request)), lambda: workload.percent,
+                lambda request, size: people[peer_address(request)].fetched.take(size, asyncio.get_running_loop().time()))
+            app.add_routes(files.routes)
         app.add_routes(matches.routes)
         app.on_cleanup.append(matches.stop)
     if lan:
@@ -2268,6 +2306,7 @@ async def run(args, *, stop=None):
     app.router.add_get('/servers', servers)
     app.router.add_post('/servers', find_server)
     app.router.add_get('/route', route)
+    app.router.add_post('/route', leave)
     if args.host_port is not None:
         if not local:
             raise ValueError('Hosting requires a loopback browser origin and control relay')
@@ -2306,7 +2345,6 @@ async def run(args, *, stop=None):
                     open_servers.close()
                 await runner.cleanup()
 
-    app.router.add_post('/route', leave)
 
 async def run_cli(args):
     if args.proxy_socket is None or os.name != 'posix':

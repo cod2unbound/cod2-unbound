@@ -1081,6 +1081,9 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         }
 #if COD2_IS_PATCH_13
 
+#if COD2_HOSTED
+#include "web/seams/sv_client_mp/06.inc"
+#endif
         if (sv_wwwDownload->current.enabled && cl->wwwOk
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             /* With the server's own downloads switched off, only zPAM's own
@@ -1264,6 +1267,9 @@ qboolean SV_WWWRedirectClient(client_t *cl, msg_t *msg)
     const char *base = sv_wwwBaseURL->current.string;
     size_t baseLength = strlen(base);
 
+#if COD2_HOSTED
+#include "web/seams/sv_client_mp/07.inc"
+#endif
     /* With no web address the player would be sent a link with no host, which
        always fails: the server sends the file itself instead. */
     if (!baseLength) {

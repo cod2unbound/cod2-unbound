@@ -10,17 +10,18 @@ const latin1 = text => Uint8Array.from(text, c => c.charCodeAt(0));
 const settle = async () => { for (let i=0; i<20; ++i) await Promise.resolve(); };
 
 function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, origin = 'https://game.example/cod2.html',
-                  rotation = true, opening, notice, start} = {}) {
+                  rotation = true, opening, notice, start, archives} = {}) {
   t.mock.timers.enable({apis:['setTimeout']});
-  const lines = [], kicks = [], closed = [], states = [], rooms = [], places = [];
+  const shared = [], lines = [], kicks = [], closed = [], states = [], rooms = [], places = [];
   let asked = 0;
   let fields, answering = true, roster = ['0 0 1 5 0 ^2Host', '1 71 0 10 48 Blue'];
   const transport = {
     hostRoom: async options => {
       rooms.push({...options});
       if (opening) return opening(transport);
-      return {address:'198.51.100.1:28961', listed:options.listed};
+      return {address:'198.51.100.1:28961', listed:options.listed, files:'https://game.example/match/files/abc'};
     },
+    offerFiles: async files => [...files.keys()].filter(name => !name.includes('iw_')),
     close: code => closed.push(code), probeRoom() {},
     askServer: async () => { ++asked; return answering ? status(fields) : null; },
   };
@@ -35,8 +36,8 @@ function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, 
   const control = new Host({transport, edition, notice, start, link:address => 'https://game.example/index.html#join=' + address,
     command:line => { lines.push(line); Promise.resolve().then(() => { if (roster) control.reported(rotation, latin1(roster.map(row => row + '\n').join(''))); }); },
     kickPlayer:(...player) => kicks.push(player), matchAddress:(...ip) => places.push([control.state.phase, ...ip]),
-    changed:state => states.push(state)});
-  return {control, transport, lines, kicks, places, answer:value => { answering = value; }, closed, asked:() => asked, password:() => { fields = '\\sv_maxclients\\12\\pswrd\\1'; }, states, rooms, requests, Host, players:rows => { roster = rows; },
+    matchFiles:(...words) => shared.push(words), archives, changed:state => states.push(state)});
+  return {control, transport, shared, lines, kicks, places, answer:value => { answering = value; }, closed, asked:() => asked, password:() => { fields = '\\sv_maxclients\\12\\pswrd\\1'; }, states, rooms, requests, Host, players:rows => { roster = rows; },
     tick: async ms => { t.mock.timers.tick(ms); await settle(); }};
 }
 
@@ -59,6 +60,29 @@ test('a server that starts in the tab can be opened, and nothing is opened by it
   await control.serverRunning(true);
   assert.equal(requests.length, 1);
   assert.equal(control.state.phase, 'open');
+});
+
+test('the game sends players to the relay for the files that it passes on, and only while the match is open', async t => {
+  const files = new Map([['main/a.iwd', {size:9}], ['main/iw_01.iwd', {size:9}], ['mod/b.iwd', {size:9}]]);
+  for (const [archives, last] of [[async () => files, ['https://game.example/match/files/abc', 'main/a.iwd\nmod/b.iwd']],
+    [async () => new Map()], [async () => { throw Error('gone'); }], [undefined]]) {
+    const {control, shared} = host(t, {archives});
+    await control.serverRunning(true);
+    assert.deepEqual(shared, []);
+    await control.open(false);
+    await settle();
+    assert.deepEqual(shared, last ? [last] : []);
+    control.stop();
+    assert.deepEqual(shared.slice(1), last ? [['', '']] : []);
+    t.mock.timers.reset();
+  }
+});
+
+test('a saved server gives its archives under the names that players ask for', async () => {
+  const Server = runInNewContext(source + '\nCoD2HostedServer', {});
+  const server = new Server({files:{'main/a.iwd':'1', 'mod/B.IWD':'2', 'main/unbound.cfg':'3', 'mod/maps/x.iwd':'4'}},
+    {scope:'', storage:{read:async name => ({name})}});
+  assert.deepEqual([...await server.archives()].map(([path, {name}]) => [path, name]), [['main/a.iwd', '1'], ['mod/B.IWD', '2']]);
 });
 
 test('hosting is offered only where the site can do it', async t => {

@@ -17,10 +17,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from aiohttp import ClientSession, UnixConnector, WSMsgType, WSServerHandshakeError, web
+from aiohttp import ClientError, ClientSession, UnixConnector, WSMsgType, WSServerHandshakeError, web
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 import game_relay as relay
+import match_files
 import relay_counts
 import server_directory
 import site_server
@@ -227,7 +228,8 @@ class ProxyRelay(LoopbackRelay):
     async def open_match(self, stack, options='', **person):
         host = await stack.enter_async_context(self.match_socket('match' + options, **person))
         reply = await host.receive_json(timeout=2)
-        self.assertEqual(set(reply), {'address', 'listed'})
+        self.assertEqual(set(reply), {'address', 'listed'} | ({'files'} if getattr(self.args, 'server_downloads', False) else set()))
+        host.files = reply.get('files')
         ip, port = reply['address'].split(':')
         self.assertEqual(ip, LOCAL)
         self.assertIn(int(port), self.args.match_ports)
@@ -814,6 +816,146 @@ class ProxyRelay(LoopbackRelay):
                     await host.close(code=sent)
                 closed = await guest.receive(timeout=2)
                 self.assertEqual((closed.type, closed.data), (relay.WSMsgType.CLOSE, expected))
+
+    async def bring(self, stack, host, archive, spoil=None):
+        """The host's page: it sends the file that the relay asks for. Returns the name it was asked for."""
+        order = await host.receive_json(timeout=2)
+        ws = await stack.enter_async_context(self.match_socket('match/send?ticket=' + order['send'], protocol='cod2.send.v1'))
+        sent = 0
+        async for message in ws:
+            piece = archive[sent:sent + int(message.data)]
+            sent += len(piece)
+            if spoil and sent > 20000:
+                await spoil(ws, piece)
+                break
+            await ws.send_bytes(piece)
+        return order['file']
+
+    async def fetch(self, address, person=LOCAL, **headers):
+        async with self.http.get('http://localhost' + relay.urlsplit(address).path,
+                                 headers={'X-Real-IP': person, **headers}) as reply:
+            return reply.status, reply.headers, await reply.read()
+
+    async def test_players_get_the_maps_of_a_match_from_its_host(self):
+        self.args.server_downloads = True
+        await self.start_matches()
+        archive = b'PK\x03\x04' + bytes(range(256)) * 700
+        async with AsyncExitStack() as stack:
+            host, match = await self.open_match(stack)
+            self.assertRegex(host.files, '^' + re.escape(self.origin) + '/match/files/[A-Za-z0-9_-]{22}$')
+            address = host.files + '/main/mp_harbor.iwd'
+            with udp_socket() as player:
+                # Nothing before the page has named it, and nothing for somebody who is not on this match.
+                self.assertEqual((await self.fetch(address))[0], 404)
+                await host.send_json({'files': {'main/mp_harbor.iwd': len(archive), 'main/page.iwd': 5000}})
+                self.assertEqual(await host.receive_json(timeout=2), {'offered': ['main/mp_harbor.iwd', 'main/page.iwd']})
+                self.assertEqual((await self.fetch(address))[0], 403)
+                await self.become_player(host, player, match)
+                got, name = await asyncio.gather(self.fetch(address), self.bring(stack, host, archive))
+                status, headers, body = got
+                self.assertEqual((status, name, body), (200, 'main/mp_harbor.iwd', archive))
+                # A plain file, whatever is in it, for no page of any site.
+                for field, value in {'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment',
+                                     'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin',
+                                     'Content-Security-Policy': "default-src 'none'; sandbox",
+                                     'Cache-Control': 'no-store'}.items():
+                    self.assertEqual(headers[field], value)
+                self.assertNotIn('Access-Control-Allow-Origin', headers)
+                for sign in ({'Origin': self.origin}, {'Sec-Fetch-Mode': 'navigate'}, {'Sec-Fetch-Site': 'cross-site'}):
+                    self.assertEqual((await self.fetch(address, **sign))[0], 403)
+                self.assertEqual((await self.fetch(address, '192.0.2.99'))[0], 403)
+                for other in ('/main/other.iwd', '/main/../main/mp_harbor.iwd/x', '/unbound_server.cfg', ''):
+                    self.assertEqual((await self.fetch(host.files + other))[0], 404)
+                self.assertEqual((await self.fetch(address.replace(host.files[-22:], 'a' * 22)))[0], 404)
+                # A web page under the name of an archive never leaves.
+                page = b'<!doctype html><script>alert(1)</script>'.ljust(5000)
+                got, _ = await asyncio.gather(self.fetch(host.files + '/main/page.iwd'), self.bring(stack, host, page))
+                self.assertEqual((got[0], got[2]), (502, b''))
+
+                # A host that sends something else, or goes: the player's game never takes a part for the whole.
+                async def longer(ws, piece):
+                    await ws.send_bytes(piece + b'x')
+
+                async def leaves(ws, piece):
+                    await ws.close()
+
+                for spoil in (longer, leaves):
+                    with self.assertRaises((ClientError, ConnectionError)):
+                        await asyncio.gather(self.fetch(address), self.bring(stack, host, archive, spoil))
+                    await asyncio.sleep(.05)
+                # A page that doesn't answer at all.
+                with patch.object(match_files, 'OPENING', .2):
+                    self.assertEqual((await self.fetch(address))[0], 502)
+                order = await host.receive_json(timeout=2)
+                with self.assertRaises(WSServerHandshakeError):
+                    await self.match_socket('match/send?ticket=' + order['send'], protocol='cod2.send.v1')
+                await host.close(code=4001)
+                await asyncio.sleep(.1)
+                self.assertEqual((await self.fetch(address))[0], 404)
+
+    async def test_a_browser_player_gets_them_where_it_gets_any_servers_files(self):
+        self.args.server_downloads = True
+        await self.start_matches()
+        archive = b'PK\x03\x04' + bytes(30000)
+        async with AsyncExitStack() as stack:
+            host, match = await self.open_match(stack)
+            await self.join_match(stack, host, match)
+            await host.send_json({'files': {'main/mp_harbor.iwd': len(archive)}})
+            await host.receive_json(timeout=2)
+
+            async def fetch(**headers):
+                async with self.http.get('http://localhost/archive', params={'url': host.files + '/main/mp_harbor.iwd'},
+                                         headers={'X-Real-IP': '192.0.2.9', **headers}) as reply:
+                    return reply.status, reply.headers.get('Access-Control-Allow-Origin'), await reply.read()
+
+            self.assertEqual((await fetch(Origin=self.origin))[0], 403)
+            with patch.object(relay.Person, 'file_size', lambda *asked: len(archive)):
+                self.assertEqual((await fetch(Origin='https://elsewhere.example'))[0], 403)
+                got, _ = await asyncio.gather(fetch(Origin=self.origin), self.bring(stack, host, archive))
+                self.assertEqual(got, (200, self.origin, archive))
+
+    async def test_a_host_never_hands_on_the_games_own_archives(self):
+        self.args.server_downloads = True
+        await self.start_matches()
+        async with AsyncExitStack() as stack:
+            host, _ = await self.open_match(stack)
+            good = {'main/mp_harbor.iwd': 20000000, 'proofmod/zz_x-1.iwd': 9}
+            await host.send_json({'files': {
+                'main/iw_03.iwd': 5000, 'main/IW_15.iwd': 5000, 'main/iw_99.iwd': 5000, 'main/localized_french_iw02.iwd': 5000,
+                'mod/localized_x.iwd': 5000, 'main/map1.iwd': 166691505, 'main/map2.iwd': 706, 'main/voice.iwd': 168530302,
+                'main/a.cfg': 5000, 'main/../a.iwd': 5000, 'a.iwd': 5000, '/main/a.iwd': 5000, 'main/a%2f.iwd': 5000,
+                'main/a b.iwd': 5000, 'main/big.iwd': 2 ** 30, 'main/none.iwd': 0, 'main/true.iwd': True, 'main/text.iwd': '5',
+                **good}})
+            self.assertEqual(await host.receive_json(timeout=2), {'offered': list(good)})
+            for wrong in ('{"files":[]}', '[]', 'no words', '[' * 5000):
+                await host.send_str(wrong)
+                self.assertEqual(await host.receive_json(timeout=2), {'offered': []})
+
+    async def test_files_wait_for_the_match(self):
+        line = match_files.Line()
+
+        def pieces(count, took, now):
+            for _ in range(count):
+                line.flying += 1
+                line.arrived(took, now)
+                now += .1
+            return now
+
+        # Faster while the line stays empty, up to the most that one match gets.
+        now = pieces(200, .05, 1)
+        self.assertEqual(line.rate, match_files.MATCH_RATE)
+        # One slow piece is the page's own affair. Four in a row are a full line, which the game shares.
+        now = pieces(1, .5, now)
+        now = pieces(5, .05, now)
+        self.assertEqual(line.rate, match_files.MATCH_RATE)
+        now = pieces(8, .12, now)
+        self.assertAlmostEqual(line.rate, match_files.MATCH_RATE * .7 ** 2)
+        now = pieces(600, .12, now)
+        self.assertEqual(line.rate, match_files.LEAST_RATE)
+        # And it comes back, with care near the last limit.
+        pieces(3000, .05, now)
+        self.assertEqual(line.rate, match_files.MATCH_RATE)
+        self.assertEqual(line.flying, 0)
 
     async def test_a_guest_whose_line_broke_plays_on_or_learns_how_the_match_ended(self):
         await self.start_matches()
@@ -1677,6 +1819,35 @@ class OpenServerRelay(LoopbackRelay):
                 await late.send_str(word)
                 self.assertEqual((await late.receive(timeout=2)).type, relay.WSMsgType.CLOSE)
 
+    async def test_a_page_that_is_left_with_its_connection_open_is_gone_at_once(self):
+        game, port = self.server()
+        await self.start(list_server=[(LOCAL, port)], server_downloads=True)
+        goodbye = b'\1\0\x10\0goodbye'
+
+        async def leave(text, status=204, origin=ORIGIN):
+            async with self.http.post(self.url + '/route', data=text, headers={'Origin': origin}) as reply:
+                self.assertEqual(reply.status, status)
+
+        async with AsyncExitStack() as stack:
+            player, sender = await self.join(stack, game)
+            other, second = await self.join(stack, game)
+            for page in (player, other):
+                await page.send_bytes(KEEPER + goodbye)
+            await asyncio.sleep(.05)
+            # Only the word that the relay gave this page, and only from a page of the site.
+            for text in ('leave ' + '0' * 32, player.place, 'leave', 'leave ' + player.place + 'a'):
+                await leave(text)
+            await leave('leave ' + player.place, 403, 'https://elsewhere.example')
+            await self.silent(game)
+            await leave('leave ' + player.place)
+            for _ in range(3):
+                self.assertEqual(await self.heard(game), (goodbye, sender))
+            self.assertEqual((await player.receive(timeout=2)).data, relay.PLACE_LOST)
+            await leave('leave ' + player.place)
+            await other.send_bytes(relay.BrowserMatch.header(game.getsockname()) + b'\2\0\0\0move')
+            self.assertEqual(await self.heard(game), (b'\2\0\0\0move', second))
+            await self.silent(game)
+
     async def test_few_ports_wait_for_their_pages(self):
         game, port = self.server()
         await self.start(list_server=[(LOCAL, port)])
@@ -1819,35 +1990,6 @@ class OpenServerRelay(LoopbackRelay):
         class Few(relay.Person):
             def __init__(self):
                 super().__init__()
-    async def test_a_page_that_is_left_with_its_connection_open_is_gone_at_once(self):
-        game, port = self.server()
-        await self.start(list_server=[(LOCAL, port)], server_downloads=True)
-        goodbye = b'\1\0\x10\0goodbye'
-
-        async def leave(text, status=204, origin=ORIGIN):
-            async with self.http.post(self.url + '/route', data=text, headers={'Origin': origin}) as reply:
-                self.assertEqual(reply.status, status)
-
-        async with AsyncExitStack() as stack:
-            player, sender = await self.join(stack, game)
-            other, second = await self.join(stack, game)
-            for page in (player, other):
-                await page.send_bytes(KEEPER + goodbye)
-            await asyncio.sleep(.05)
-            # Only the word that the relay gave this page, and only from a page of the site.
-            for text in ('leave ' + '0' * 32, player.place, 'leave', 'leave ' + player.place + 'a'):
-                await leave(text)
-            await leave('leave ' + player.place, 403, 'https://elsewhere.example')
-            await self.silent(game)
-            await leave('leave ' + player.place)
-            for _ in range(3):
-                self.assertEqual(await self.heard(game), (goodbye, sender))
-            self.assertEqual((await player.receive(timeout=2)).data, relay.PLACE_LOST)
-            await leave('leave ' + player.place)
-            await other.send_bytes(relay.BrowserMatch.header(game.getsockname()) + b'\2\0\0\0move')
-            self.assertEqual(await self.heard(game), (b'\2\0\0\0move', second))
-            await self.silent(game)
-
                 self.packets = relay.Allowance(0, 3)
 
         with patch.object(relay, 'Person', Few):

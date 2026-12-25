@@ -123,9 +123,13 @@ What is different in a browser:
 - Brave blocks crash reports, even if you allowed them.
 - A server you host ends when you close its tab. Others join it with a link or
   the address, from a browser or with the Mac or Windows game.
-- Maps and mods that players get from your tab are slow: about a minute for each
-  megabyte. With the original 1.3, a server can offer up to nine map or mod
-  files, fewer with long names.
+- Maps and mods that players get from your tab come as fast as your own
+  connection sends them, and never at the match's expense: 20 MB take about a
+  minute at 5 Mbit a second. They pass through the site's relay, which keeps
+  none. A game that can't use this way, such as the original from 2005, gets
+  them from the match itself, about a minute for each megabyte. With the
+  original 1.3, a server can offer up to nine map or mod files, fewer with long
+  names.
 - On a slow computer, the first join on a zPAM server from a new browser can end
   on a black screen that asks you to download zPAM. Reconnect once.
 - Servers on your own network can't be joined. Use the app for those.

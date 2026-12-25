@@ -304,6 +304,34 @@ address and the game's name for its downloader, with no cookies and nothing
 about the player. A server whose message does not fit into one packet, or one
 that names no web address, sends its files over the game connection as before.
 
+#### Pass on the files of a match that a browser hosts
+
+With `--server-downloads` and `--browser-matches`, a match gets an address of its
+own on the site, `/match/files/` and a random word. The host's page names its
+archives and their sizes, and the host's game sends players there who lack one,
+as any server names its web host. For each download the relay asks the page for
+the file over a second connection (`/match/send`), in pieces of 8 KB, and hands
+every piece on. A player in a browser asks for it at `/archive` as for the files
+of any other server. When anything fails, the game takes the file from the match
+itself, as after any failed web download. `match_files.py` holds all of it.
+
+| Rule | Reason |
+| --- | --- |
+| Only while the match is open, and only for an address that is playing on it or on its way in | No file host for anybody else |
+| Only names on the page's list: one folder, a name ending in `.iwd`, up to 64 files of up to 512 MB | Nothing else of the host's computer |
+| Never `iw_NN.iwd`, `localized_*.iwd` or a file with the exact size of one of the game's own archives | Every player has them, and they are nobody's to hand on |
+| The first bytes are those of a ZIP archive, and the size is exactly the one named | No web page, no endless file |
+| Sent as a plain attachment that no browser opens and no other site can read. A request from a browser at that address is refused | A stranger's bytes leave from the site's address |
+| At most 1 MB a second for each match, 6 MB for all together and a quarter of that while the relay is busy | Game packets come first |
+| Eight at once for each match, two for each person, 16 in all, within a person's 4 GiB | As for other servers' files |
+
+The host's line carries the match too. The relay measures how long each piece
+takes from the question to its arrival. Four pieces in a row that take 20 ms
+longer than on an empty line mean that packets queue there, and the relay asks
+more slowly (`Line`). Every 20 seconds it looks afresh how long an empty line
+takes. The relay writes nothing down: no file, no name, only how many downloads
+ended in which way (`downloads` in `/counts`).
+
 WasmFS keeps incomplete HTTP downloads with a strong ETag and a known
 length in a private OPFS directory. The server address, port and original
 URL identify a partial file. Another server can install an archive with

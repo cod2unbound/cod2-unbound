@@ -324,7 +324,40 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       this.place = words.place;
       this.onReturn?.();
     }
+    if (this.room && Array.isArray(words?.offered)) this.onOffered?.(words.offered);
+    if (this.room && typeof words?.send === 'string') this.sendFile(words.send, this.files?.get(words.file));
   }
+
+  // The maps and mods of this page's own match, by name. The relay answers with those it passes on to players.
+  offerFiles(files) {
+    this.files = files;
+    const answered = new Promise(resolve => { this.onOffered = resolve; });
+    this.socket.send(JSON.stringify({files:Object.fromEntries([...files].map(([name, {size}]) => [name, size]))}));
+    return answered;
+  }
+
+  // One of them for a player, over a connection of its own. The relay asks for each piece when this home's line has
+  // room for it, so that the match goes on undisturbed.
+  sendFile(ticket, file) {
+    if (!file) return;
+    const url = new URL('/match/send?' + new URLSearchParams({ticket}), location.origin), {ahead} = CoD2GameTransport;
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(url, ['cod2.send.v1']), room = this.socket;
+    let at = 0, start = 0, held = new Uint8Array(), turn = Promise.resolve();
+    const send = async size => {
+      if (at + size > start + held.length) {
+        start = at;
+        held = new Uint8Array(await file.slice(at, at + Math.max(size, ahead)).arrayBuffer());
+      }
+      if (room !== this.socket) return socket.close();
+      if (socket.readyState === WebSocket.OPEN) socket.send(held.subarray(at - start, at - start + size));
+      at += size;
+    };
+    // A file that can't be read any more ends the connection, and the player takes it from the game itself.
+    socket.onmessage = ({data}) => { turn = turn.then(() => send(+data)).catch(() => socket.close()); };
+  }
+
+  static ahead = 1 << 20;
 
   // A line can be gone for half a minute before the browser notices, and a server that loads a map is silent too. So
   // the relay is asked. The game sends all the time, and each packet looks here first.
@@ -478,11 +511,13 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
         socket.onmessage = ({data}) => {
           if (socket !== this.socket || typeof data !== 'string') return refuse();
           try {
-            const {address, listed} = JSON.parse(data);
+            const {address, listed, files} = JSON.parse(data);
             if (!/^\d{1,3}(?:\.\d{1,3}){3}:[1-9]\d{0,4}$/.test(address) || +address.split(':')[1] > 65535 ||
                 address.split(':')[0].split('.').some(n => String(+n) !== n || +n > 255)) return refuse();
             socket.onmessage = onMessage;
-            resolve({address, listed:listed === true});
+            // Where this match's players find its maps and mods, from a relay that passes them on.
+            resolve({address, listed:listed === true,
+              files:typeof files === 'string' && files.startsWith(location.origin + '/match/files/') ? files : ''});
           } catch { refuse(); }
         };
       });

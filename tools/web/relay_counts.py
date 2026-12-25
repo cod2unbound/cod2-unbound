@@ -119,7 +119,7 @@ class Counts:
 
 
 def file_kind(request):
-    if request.method == 'GET' and request.path == '/archive':
+    if request.method == 'GET' and (request.path == '/archive' or request.path.startswith('/match/files/')):
         return 'downloads'
     # The question which release is offered is no download.
     return 'releases' if re.match(r'/release/(cod2x-files$|zpam[34]/)', request.path) else None

@@ -41,6 +41,12 @@ int FS_iwIwd(char *iwd, char *folder)
     assert(!strcmp(folder, "main"));
     return !strncmp(iwd, "main/iw_", 8) || !strncmp(iwd, "main/localized_", 15);
 }
+static int allowed = 1, disconnected;
+unsigned char Dvar_GetBool(const char *name)
+{
+    assert(!strcmp(name, "sv_allowDownload") || !strcmp(name, "sv_wwwDlDisconnected"));
+    return !strcmp(name, "sv_allowDownload") ? allowed : disconnected;
+}
 void I_strncpyz(char *dest, const char *src, int size) { snprintf(dest, size, "%s", src); }
 
 static int loads(const char *path)
@@ -125,6 +131,28 @@ int main(void)
     assert(!*Web_GuestIwdNames() && !*Web_GuestIwdChecksums());
     names = sums = "";
     assert(!*Web_GuestIwdNames() && !*Web_GuestIwdChecksums());
+
+    /* What the relay passes on for this match, and nothing that it did not take. */
+    const char *site = "https://play.example.org/match/files/abc";
+    assert(!Web_MatchFilesAddress("main/map.iwd", 0));
+    cod2_web_match_files(site, "main/map.iwd\nproofmod/zz_Last.iwd");
+    assert(!strcmp(Web_MatchFilesAddress("main/map.iwd", 0), site));
+    assert(!strcmp(Web_MatchFilesAddress("proofmod/zz_last.iwd", 0), site));
+    assert(!Web_MatchFilesAddress("main/map", 0) && !Web_MatchFilesAddress("main/map.iwd2", 0));
+    assert(!Web_MatchFilesAddress("", 0) && !Web_MatchFilesAddress("main/iw_01.iwd", 0));
+    /* The host's own settings come first: another site, no downloads, and players who are sent away for them. */
+    assert(!Web_MatchFilesAddress("main/map.iwd", 1));
+    allowed = 0;
+    assert(!Web_MatchFilesAddress("main/map.iwd", 0));
+    allowed = disconnected = 1;
+    assert(!Web_MatchFilesAddress("main/map.iwd", 0));
+    disconnected = 0;
+    static char names[9000];
+    memset(names, 'a', sizeof(names) - 1);
+    cod2_web_match_files(site, names);
+    assert(!Web_MatchFilesAddress("main/map.iwd", 0));
+    cod2_web_match_files("", "");
+    assert(!Web_MatchFilesAddress("main/map.iwd", 0));
 
     puts("PASS a saved server loads and sends its own files only, and the player's come back after it");
 }

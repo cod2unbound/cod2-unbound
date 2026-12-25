@@ -33,6 +33,13 @@ come with the next Mac and Windows release.
 - A short break in your internet connection no longer throws you out of a match.
   The game waits, connects again by itself and plays on in the same place, for
   up to about half a minute.
+- Maps and mods of a match you host in the browser reach your players many times
+  faster: 20 MB in about a minute, where it took twenty. The match comes first:
+  the download slows down when your connection is full. The files pass through
+  the site while a player gets them, and it keeps none.
+- When you leave the game's page with the Back button or another address, you
+  are off the server at once. Your player used to stand there for a minute and
+  more.
 - Joining an Original 1.3 server is up to two seconds faster.
 - Nobody can join an Original 1.3 server as another browser player with a
   changed page. A kick or ban always meets the player it was meant for.

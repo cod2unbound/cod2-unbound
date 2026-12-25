@@ -41,7 +41,8 @@ import subprocess
 import sys
 import time
 
-RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py', 'release_files.py', 'relay_counts.py')
+RELAY_FILES = ('game_relay.py', 'server_directory.py', 'game_messages.py', 'release_files.py', 'relay_counts.py',
+               'match_files.py')
 # Files whose content never changes under the same name. Everything else is
 # asked for again at each visit and costs nothing when it is unchanged.
 KEPT = '*.ttf *.webp'
@@ -275,7 +276,7 @@ def caddy_site(values, revision, policies):
 {ZPAM if values['zpam'] else ''}
 	# Joining, hosting, the server list, the key check, files of a joined server, and zPAM's and CoD2x's releases.
 	# All of it passes through at once: nothing is held back or kept.
-	@relay path /ping /servers /route /authorize /match /archive{' /release/*' if values['release_files'] else ''}
+	@relay path /ping /servers /route /authorize /match /match/* /archive{' /release/*' if values['release_files'] else ''}
 	handle @relay {{
 		reverse_proxy unix/{socket_path(revision)} {{
 			# A new version leaves running games on the one before.

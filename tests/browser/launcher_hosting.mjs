@@ -414,8 +414,10 @@ test('the original game has room for a few custom archives, and one too many is 
   assert.deepEqual(archiveRoom(server(), maps.slice(0, 8), zpam), {files: 8, fit: 7});
   assert.deepEqual(archiveRoom(server(), [map('ZPAM_maps_v5.iwd')], zpam), {files: 1, fit: 1});
   hosting.update(id, {rules: 'public'});
-  assert.match(downloadAddressDetail(server(), [map('a.iwd', 30e6)], browserRate), /each player waits at least 30 minutes: a game server sends no more than 18 KB a second\./);
-  assert.match(runningLine(server(), [map('a.iwd', 30e6)], browserRate), /from this server, at least 30 minutes each\.$/);
+  assert.match(downloadAddressDetail(server(), [map('a.iwd', 30e6)], browserRate), /they come from here while the server runs: about 1 minute for each player on an ordinary home connection\.$/);
+  // The Mac and Windows launchers' own words, where the game sends the files itself.
+  assert.match(downloadAddressDetail(server(), [map('a.iwd', 30e6)]), /each player waits at least 20 minutes: a game server sends no more than 25 KB a second\./);
+  assert.match(runningLine(server(), [map('a.iwd', 30e6)], browserRate), /from this server, at least 1 minute each\.$/);
 });
 
 test('the rotation keeps its order, holds a map once and is never empty', async () => {

@@ -17,11 +17,13 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 
   // `start` opens the first server by itself: the player asked for that in the launcher. `names` are those that its
   // own maps and mod give, by their keys.
-  constructor({transport, command, kickPlayer, matchAddress, link, changed, edition = 'stock', notice = '', start = null, names = {}}) {
+  constructor({transport, command, kickPlayer, matchAddress, matchFiles, archives, link, changed, edition = 'stock', notice = '', start = null, names = {}}) {
     this.transport = transport;
     this.command = command;
     this.kickPlayer = kickPlayer;
     this.matchAddress = matchAddress;
+    this.matchFiles = matchFiles;
+    this.archives = archives;
     this.link = link;
     this.changed = changed;
     this.edition = edition;
@@ -31,6 +33,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   }
 
   set(patch) {
+    if (this.shares && patch.phase && patch.phase !== 'open') this.shares = this.matchFiles('', '');
     this.state = {...this.state, ...patch};
     this.changed(this.state);
   }
@@ -104,11 +107,26 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
         notice:this.state.listed && !match.listed ? 'unlisted' : ''});
       this.polls = 0;
       this.refresh(run);
+      this.shareFiles(run, match.files);
     } catch {
       if (run !== this.run) return;
       this.set({...this.empty(), phase:'closed', locked:this.state.locked, problem:this.transport.roomProblem || 'offline',
         startFailed:start, wanted:!!listed});
     }
+  }
+
+  // Players who lack the server's own maps and mods get them through the relay, many times faster than from the game.
+  // Whatever goes wrong here, the game sends them itself.
+  async shareFiles(run, address) {
+    if (!address || !this.archives) return;
+    try {
+      const files = await this.archives();
+      if (run !== this.run || !files.size) return;
+      const offered = await this.transport.offerFiles(files);
+      if (run !== this.run) return;
+      this.matchFiles(address, offered.join('\n'));
+      this.shares = true;
+    } catch { /* As above. */ }
   }
 
   stop() {
@@ -289,6 +307,13 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
       const code = letter.charCodeAt(0);
       return code < 256 ? code : 63;
     }));
+  }
+  // The server's archives by the names that its players ask for.
+  async archives() {
+    const files = new Map();
+    for (const [path, stored] of Object.entries(this.server.files))
+      if (/^[^/]+\/[^/]+\.iwd$/i.test(path)) files.set(path, await this.storage.read(stored));
+    return files;
   }
   // `args` name the game's folder. It moves to the last place (fs_cdpath), and the server's takes its own.
   into(args) {

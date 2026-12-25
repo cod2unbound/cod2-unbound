@@ -2,8 +2,11 @@
  * The page gives such a server its own folder, /server (CoD2HostedServer in
  * game_host.js), and the game's own files stand behind it. */
 #include "common_types.h"
+#include <emscripten.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 extern fileHandleData_t fsh[74];
 extern const dvar_t *com_sv_running;
@@ -15,6 +18,7 @@ extern int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp);
 extern int FS_iwIwd(char *iwd, char *base);
 extern const char *FS_ReferencedIwdChecksums(void);
 extern const char *FS_ReferencedIwdNames(void);
+extern unsigned char Dvar_GetBool(const char *name);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 
 static int serverRan;
@@ -114,6 +118,36 @@ int Web_OpenServerDownload(const char *filename, fileHandle_t *fp)
     I_strncpyz(fsh[handle].name, filename, sizeof(fsh[handle].name));
     *fp = handle;
     return FS_filelength(handle);
+}
+
+/* Where the players of this tab's match find its maps and mods, and which. The page writes it, the game reads it. */
+static pthread_mutex_t filesLock = PTHREAD_MUTEX_INITIALIZER;
+static char filesAddress[256], filesOffered[8192];
+
+EMSCRIPTEN_KEEPALIVE void cod2_web_match_files(const char *address, const char *names)
+{
+    int fits = strlen(address) < sizeof(filesAddress) && strlen(names) < sizeof(filesOffered);
+    pthread_mutex_lock(&filesLock);
+    I_strncpyz(filesAddress, fits ? address : "", sizeof(filesAddress));
+    I_strncpyz(filesOffered, fits ? names : "", sizeof(filesOffered));
+    pthread_mutex_unlock(&filesLock);
+}
+
+/* The web address for one file that a player lacks, or NULL. An address that the host's own settings name comes first.
+ * A game that can't read this one says so at once and gets the file from the match, as after any failed download. */
+const char *Web_MatchFilesAddress(const char *filename, int hostNamesOne)
+{
+    static char address[sizeof(filesAddress)];
+    size_t length = strlen(filename);
+    if (hostNamesOne || !length || !Dvar_GetBool("sv_allowDownload") || Dvar_GetBool("sv_wwwDlDisconnected"))
+        return NULL;
+    *address = 0;
+    pthread_mutex_lock(&filesLock);
+    for (const char *name = filesOffered; *name; name += strcspn(name, "\n"), name += *name == '\n')
+        if (strcspn(name, "\n") == length && !strncasecmp(name, filename, length))
+            I_strncpyz(address, filesAddress, sizeof(address));
+    pthread_mutex_unlock(&filesLock);
+    return *address ? address : NULL;
 }
 
 /* The archives a match needs, as its players are told: one list of names, one

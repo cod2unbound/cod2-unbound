@@ -20,11 +20,12 @@ function fixture(location = new URL('http://127.0.0.1/')) {
     static CLOSED = 3;
     readyState = 0;
     bufferedAmount = 0;
-    constructor(url) { this.url = url; }
+    static made = [];
+    constructor(url) { this.url = url; WebSocket.made.push(this); }
     open(protocol = 'cod2.route.v1') {
       this.protocol = protocol;
       this.readyState = 1;
-      this.onopen();
+      this.onopen?.();
     }
     send(packet) { sent.push([...packet]); }
     close(code) { this.closeCode = code; this.readyState = 3; queueMicrotask(() => this.onclose?.({code: 1005})); }
@@ -520,7 +521,6 @@ test('page exit keeps the same socket through the disconnect frame and forbids a
   transport.close();
 });
 
-test('a hosted server saves its log before anything else when the page goes', () => {
 test('a page that is left gives its place back, also for a game on its own thread', () => {
   const word = 'a1'.repeat(16), asked = [];
   const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {URL, location:new URL('https://play.example.org/'),
@@ -549,6 +549,7 @@ test('a page that is left gives its place back, also for a game on its own threa
   }
 });
 
+test('a hosted server saves its log before anything else when the page goes', () => {
   for (const persisted of [false, true]) {
     const steps = [];
     // Firefox can stop the page's code in any call after the first.
@@ -922,11 +923,51 @@ test('a host receives its public address only after the same-origin handshake', 
   socket.open('cod2.host.v1');
   const reply = {address:'198.51.100.1:28963', listed:true};
   socket.onmessage({data:JSON.stringify(reply)});
-  assert.deepEqual({...await ready}, reply);
+  // This relay passes on no files, or names an address elsewhere.
+  assert.deepEqual({...await ready}, {...reply, files:''});
   assert(t.hosting && t.connected);
   assert.equal(t.delegateRoute(()=>{}),0);
   t.close();
   assert(!t.hosting && !t.connected);
+});
+
+test('a match gives its files piece by piece, as the relay asks for them', async () => {
+  const {transport:t, sent} = fixture(new URL('https://game.example/cod2.html'));
+  const ready = t.hostRoom(), room = t.socket;
+  room.open('cod2.host.v1');
+  room.onmessage({data:JSON.stringify({address:'198.51.100.1:28961', listed:false, files:'https://game.example/match/files/abc'})});
+  assert.equal((await ready).files, 'https://game.example/match/files/abc');
+  const bytes = Uint8Array.from({length:3000}, (_, i) => i & 255), reads = [];
+  const file = {size:3000, slice:(from, to) => { reads.push([from, to]); return new Blob([bytes.subarray(from, to)]); }};
+  const texts = [];
+  room.send = text => texts.push(text);
+  const offered = t.offerFiles(new Map([['main/a.iwd', file], ['main/iw_01.iwd', {size:9}]]));
+  assert.deepEqual(JSON.parse(texts[0]), {files:{'main/a.iwd':3000, 'main/iw_01.iwd':9}});
+  room.onmessage({data:JSON.stringify({offered:['main/a.iwd']})});
+  assert.deepEqual([...await offered], ['main/a.iwd']);
+  const {constructor} = room;
+  t.constructor.ahead = 2000;
+  const send = async (words, ask) => {
+    const before = constructor.made.length;
+    room.onmessage({data:JSON.stringify(words)});
+    const [socket] = constructor.made.slice(before);
+    if (!socket) return null;
+    socket.open('cod2.send.v1');
+    for (const size of ask) socket.onmessage({data:String(size)});
+    for (let i = 0; i < 20; ++i) await new Promise(setImmediate);
+    return socket;
+  };
+  // Nothing that this page did not name.
+  assert.equal(await send({send:'t', file:'main/b.iwd'}, []), null);
+  const upload = await send({send:'t', file:'main/a.iwd'}, [1000, 900, 1000, 100]);
+  assert.equal(String(upload.url), 'wss://game.example/match/send?ticket=t');
+  assert.deepEqual(sent.map(piece => piece.length), [1000, 900, 1000, 100]);
+  assert.deepEqual(sent.flat(), [...bytes]);
+  // The disk is read in large parts, and not for each piece.
+  assert.deepEqual(reads, [[0, 2000], [1900, 3900]]);
+  file.slice = () => ({arrayBuffer:async () => { throw Error('gone'); }});
+  assert.equal((await send({send:'u', file:'main/a.iwd'}, [1000])).readyState, 3);
+  t.close();
 });
 
 test('opening a match refuses odd replies and insecure origins, and says why the relay refused', async () => {

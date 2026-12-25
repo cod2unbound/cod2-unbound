@@ -1164,6 +1164,9 @@
       gameHost = new CoD2GameHost({
         transport, command:gameCommand, kickPlayer:(id, session) => Module._cod2_web_kick?.(id, session),
         matchAddress:(...ip) => Module._cod2_web_match_address?.(...ip),
+        matchFiles:(address, names) => Module._cod2_web_match_files &&
+          Module.ccall('cod2_web_match_files', null, ['string', 'string'], [address, names]),
+        archives:savedServer && (() => savedServer.archives()),
         // export-begin: codx
         edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
         // export-end
@@ -1326,10 +1329,10 @@
       if (event?.persisted) transport.workerHost?.leave();
       voiceInput.reset();
       stopBackgroundClock();
+      transport.leavePlace(Module._cod2_web_route_place && UTF8ToString(Module._cod2_web_route_place()) || undefined);
       transport.suspended = true;
       if (disconnectPending) { /* Its last packets are on their way. */ }
       else if (!failed && connectionState >= 3 && transport.connected)
-      transport.leavePlace(Module._cod2_web_route_place && UTF8ToString(Module._cod2_web_route_place()) || undefined);
         requestDisconnect(true);
       else
         transport.close();
