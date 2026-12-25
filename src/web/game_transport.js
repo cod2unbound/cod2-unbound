@@ -46,6 +46,24 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
   // A server sends many times a second. After this silence the relay is asked whether it is still there.
   static quiet = 2500;
 
+  // The word that brings this page back to its place on a server. The page keeps it for a game that runs on its own
+  // thread.
+  get place() { return this.word ?? null; }
+  set place(word) {
+    this.word = word;
+    this.onPlace?.(word || '');
+  }
+
+  // The page is left. A browser can keep it as it is, with its connection open and its game stopped, and the player
+  // would stand on the server.
+  leavePlace(word = this.place) {
+    if (!word || !this.routeURL) return;
+    const url = new URL(this.routeURL);
+    url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+    fetch(url, {method:'POST', body:'leave ' + word, keepalive:true, credentials:'omit', redirect:'error',
+      referrerPolicy:'no-referrer'}).catch(() => {});
+  }
+
   // Why the relay closed a route during a browser player's match. Any other
   // close is this side's own lost connection.
   static endings = {4000:'stopped', 4001:'match', 4002:'host'};

@@ -1329,6 +1329,7 @@
       transport.suspended = true;
       if (disconnectPending) { /* Its last packets are on their way. */ }
       else if (!failed && connectionState >= 3 && transport.connected)
+      transport.leavePlace(Module._cod2_web_route_place && UTF8ToString(Module._cod2_web_route_place()) || undefined);
         requestDisconnect(true);
       else
         transport.close();

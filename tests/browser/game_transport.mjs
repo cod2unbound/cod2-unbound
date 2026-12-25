@@ -521,6 +521,34 @@ test('page exit keeps the same socket through the disconnect frame and forbids a
 });
 
 test('a hosted server saves its log before anything else when the page goes', () => {
+test('a page that is left gives its place back, also for a game on its own thread', () => {
+  const word = 'a1'.repeat(16), asked = [];
+  const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {URL, location:new URL('https://play.example.org/'),
+    fetch:async (url, {method, body, keepalive}) => { asked.push([url.href, method, body, keepalive]); }});
+  transport.configure('/route');
+  // Whoever is on no server has nothing to give back.
+  transport.leavePlace();
+  transport.heard(JSON.stringify({place:word}));
+  transport.leavePlace();
+  transport.leavePlace('b2'.repeat(16));
+  assert.deepEqual(asked, [word, 'b2'.repeat(16)].map(word => ['https://play.example.org/route', 'POST', 'leave ' + word, true]));
+  let kept;
+  transport.onPlace = word => { kept = word; };
+  transport.heard(JSON.stringify({place:word}));
+  assert.equal(kept, word);
+  transport.close();
+  assert.equal(kept, '');
+
+  for (const [place, given] of [[undefined, undefined], [() => '', undefined], [() => word, word]]) {
+    const left = [], page = lifecycle(false, setTimeout, {UTF8ToString:text => text});
+    page.transport.leavePlace = word => left.push(word);
+    page.Module._cod2_web_route_place = place;
+    page.events.pagehide({persisted:true});
+    assert.deepEqual(left, [given]);
+    page.transport.close();
+  }
+});
+
   for (const persisted of [false, true]) {
     const steps = [];
     // Firefox can stop the page's code in any call after the first.

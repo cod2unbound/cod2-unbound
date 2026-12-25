@@ -1819,6 +1819,35 @@ class OpenServerRelay(LoopbackRelay):
         class Few(relay.Person):
             def __init__(self):
                 super().__init__()
+    async def test_a_page_that_is_left_with_its_connection_open_is_gone_at_once(self):
+        game, port = self.server()
+        await self.start(list_server=[(LOCAL, port)], server_downloads=True)
+        goodbye = b'\1\0\x10\0goodbye'
+
+        async def leave(text, status=204, origin=ORIGIN):
+            async with self.http.post(self.url + '/route', data=text, headers={'Origin': origin}) as reply:
+                self.assertEqual(reply.status, status)
+
+        async with AsyncExitStack() as stack:
+            player, sender = await self.join(stack, game)
+            other, second = await self.join(stack, game)
+            for page in (player, other):
+                await page.send_bytes(KEEPER + goodbye)
+            await asyncio.sleep(.05)
+            # Only the word that the relay gave this page, and only from a page of the site.
+            for text in ('leave ' + '0' * 32, player.place, 'leave', 'leave ' + player.place + 'a'):
+                await leave(text)
+            await leave('leave ' + player.place, 403, 'https://elsewhere.example')
+            await self.silent(game)
+            await leave('leave ' + player.place)
+            for _ in range(3):
+                self.assertEqual(await self.heard(game), (goodbye, sender))
+            self.assertEqual((await player.receive(timeout=2)).data, relay.PLACE_LOST)
+            await leave('leave ' + player.place)
+            await other.send_bytes(relay.BrowserMatch.header(game.getsockname()) + b'\2\0\0\0move')
+            self.assertEqual(await self.heard(game), (b'\2\0\0\0move', second))
+            await self.silent(game)
+
                 self.packets = relay.Allowance(0, 3)
 
         with patch.object(relay, 'Person', Few):

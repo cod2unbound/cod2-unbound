@@ -159,7 +159,9 @@ ends without a close frame, the relay keeps the UDP port that the server knows
 for 30 seconds (`RETURN_TIME`). The page opens a new connection, sends
 `return word` first and plays on from the same port, so any server sees only a
 gap. It is the same for every server and for matches hosted here. A page that
-closes sends a close frame, and its player leaves at once. A crashed tab and a
+closes sends a close frame, and its player leaves at once. A browser can keep a
+page that is left with the Back button, stopped and with its connection open, so
+the page also says `leave word` in a `POST` to `/route` as it goes. A crashed tab and a
 line that stays away end after the 30 seconds.
 
 A browser can take half a minute to notice a dead line. So a page that has

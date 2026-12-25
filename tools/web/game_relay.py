@@ -1028,6 +1028,17 @@ class Places:
 
     def stop(self):
         self.stopping = True
+    def leave_now(self, word):
+        """The page is left. Returns the connection that a stopped page can still hold, or None."""
+        route = self.known.get(word)
+        if route is None:
+            return None
+        for task in route.tasks:
+            task.cancel()
+        ws, route.ws = route.ws, None
+        self.end(route)
+        return ws
+
         for route in self.waiting():
             self.end(route)
 
@@ -1770,14 +1781,29 @@ async def run(args, *, stop=None):
                 # It may not know yet that it is dead. Nobody but this connection reads the port from here on.
                 for task in r.tasks:
                     task.cancel()
-                joined.discard(before)
-                ending = asyncio.create_task(before.close(code=PLACE_LOST))
-                retired.add(ending)
-                ending.add_done_callback(retired.discard)
+                retire(before)
             if public_files:
                 joined.add(ws)
             await ws.send_json({'place': r.word})
         else:
+    async def leave(request):
+        """A page that is left says so here. Its game may be stopped already, and its connection still open."""
+        if request.headers.get('Origin') != args.origin:
+            raise web.HTTPForbidden()
+        word = re.fullmatch(b'leave ([0-9a-f]{32})', await request.content.read(64))
+        if word:
+            retire(places.leave_now(word[1].decode()))
+        return web.Response(status=204, headers={'Cache-Control': 'no-store'})
+
+    def retire(ws):
+        """End a connection that may not know yet that it is dead. Nobody waits for that."""
+        if ws is None:
+            return
+        joined.discard(ws)
+        ending = asyncio.create_task(ws.close(code=PLACE_LOST))
+        retired.add(ending)
+        ending.add_done_callback(retired.discard)
+
             r = Route(person)
             r.ws = ws
         def ended(outcome):
@@ -2280,6 +2306,7 @@ async def run(args, *, stop=None):
                     open_servers.close()
                 await runner.cleanup()
 
+    app.router.add_post('/route', leave)
 
 async def run_cli(args):
     if args.proxy_socket is None or os.name != 'posix':
