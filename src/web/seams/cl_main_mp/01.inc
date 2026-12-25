@@ -36,6 +36,35 @@ static unsigned downloadCheckedCommand;
 static int downloadRoundRestarted;
 static int downloadChecksumFeed;
 
+/* A server disguises each message with the last command it has from this
+ * player, and the relay fetches a web address only when it can read it under
+ * "download <file>". So nothing else leaves between that command and the
+ * server's answer: not the changed settings of a player who joins a CoD2x
+ * match in competitive mode for the first time, not a console command. The
+ * rest follows in its order with the first packet after the answer. */
+static int fileRequest; /* The command that asked, 0 without an open one. */
+
+int Host_WaitsForFile(const clientConnection_t *conn)
+{
+    return fileRequest && conn->state == CA_CONNECTED;
+}
+
+int Host_LastCommandToSend(const clientConnection_t *conn)
+{
+    /* The goodbye has to end with its own command. Half of the 128 places stay
+     * free, for a script that never stops talking. */
+    if (!Host_WaitsForFile(conn) || Web_MakingGoodbye() || conn->reliableSequence - fileRequest > 64)
+        return conn->reliableSequence;
+    return fileRequest;
+}
+
+/* A repeated block of the file before this one is no answer yet. */
+void Host_FileAnswered(const clientConnection_t *conn)
+{
+    if (conn->reliableAcknowledge >= fileRequest)
+        fileRequest = 0;
+}
+
 /* A long transfer can outlast the 128 saved commands. Check only new
  * commands after each accepted packet and retain a restart for this batch.
  * CG_MapRestart handles these two commands. */
@@ -107,6 +136,7 @@ static int nextDownloadSequence;
 
 static void Host_DownloadDisconnect(void)
 {
+    fileRequest = 0;
     downloadRetry = downloadRetry == DOWNLOAD_RECONNECT ? DOWNLOAD_RETRIED : DOWNLOAD_READY;
 }
 

@@ -103,6 +103,7 @@ extern struct clientStatic_t cls;
 int CL_ClearStaticDownload(void)
 {
 #if COD2_HOSTED
+    fileRequest = 0;
     downloadDoneSequence = 0;
     waitingForNextDownload = 0;
     waitingForDownloadState = 0;
@@ -3025,6 +3026,11 @@ Lc6:
     goto Lmain1;
 
 L137:
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    /* They go out once, after the server's answer. */
+    if (Host_WaitsForFile(clc_p))
+        goto Lc6;
+#endif
     if (*(int *)imp_dvar_modifiedFlags & 2)
         goto Luserinfo;
     goto Lc6;
@@ -3918,6 +3924,9 @@ void CL_BeginDownload(const char *localName, const char *remoteName)
 
     conn->reliableSequence = sequence + 1;
     MSG_WriteReliableCommandToBuffer(cmd, conn->reliableCommands[conn->reliableSequence & 0x7f], 0x400);
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    fileRequest = conn->reliableSequence;
+#endif
 }
 
 void CL_NextDownload(void)
