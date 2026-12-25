@@ -13,6 +13,7 @@ import type * as React from "react"
 import { PopUp, Segments } from "@/components/configs-parts"
 import { useConfirm } from "@/components/confirm"
 import { capsuleInput, checkLook, dialogPanel, dialogTitle, sheetHead, sheetPanel, sheetSymbol } from "@/components/controls"
+import { FolderWord } from "@/components/folder-word"
 import { Banner, Empty, Group, Status } from "@/components/parts"
 import { Sheet, SheetButton } from "@/components/sheet"
 import { Badge } from "@/components/ui/badge"
@@ -323,6 +324,7 @@ function FolderSheet({ importer }: { importer: Importer }) {
           void search(folder)
         }}
       />
+      {!look && state !== "looking" && <FolderWord className="ps-1.5" />}
       {state === "looking" && <Reading>Looking for profiles…</Reading>}
       {state === "failed" && <Banner role="alert" tone="bad" icon={<TriangleAlertIcon aria-hidden />}>That folder couldn’t be read. Choose it again, or another one.</Banner>}
       {state === "asking" && look && (look.profiles.length > 0 ? (

@@ -2,6 +2,7 @@ import { LayoutGridIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import type { Launcher } from "@/app-state"
+import { FolderWord } from "@/components/folder-word"
 import { Row, Status } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { cod2xRelease } from "@/core/cod2x-files"
@@ -51,6 +52,7 @@ export function Cod2xFilesRow({ launcher }: { launcher: Launcher }) {
         <>
           CoD2x’s own menus and icons, which can’t ship with this page: download them from the CoD2x project ({megabytes(cod2xRelease.bytes)} MB) or copy them from a
           Windows game folder with CoD2x.
+          {status && !status.installed && !work && <FolderWord always className="block" lead="Your browser may call the copy an “upload”." />}
           <span role="status" className="block tabular-nums empty:hidden">{work || said || (status?.installed ? status.version ? `Installed · ${status.version}` : "Installed · from your CoD2x folder" : "")}</span>
         </>
       }

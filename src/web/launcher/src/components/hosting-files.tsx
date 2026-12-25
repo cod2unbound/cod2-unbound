@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 
 import { useConfirm } from "@/components/confirm"
 import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol, sheetTop, switchLook } from "@/components/controls"
+import { FolderWord } from "@/components/folder-word"
 import { Problem, WideRow, type SettingsProps } from "@/components/hosting-rows"
 import { Banner, Group, Row, Section } from "@/components/parts"
 import { Badge } from "@/components/ui/badge"
@@ -74,6 +75,7 @@ export function FilesSheet({ hosting, server, open, onClose }: { hosting: Hostin
         <span className="t-help px-1.5" role="status">
           {state.copying ? "Copying…" : `${none ? "" : contentSummary(content).replace(" · ", ", ") + ". "}Added files are copied into this browser, for this server only. Your own files are never changed.`}
         </span>
+        <FolderWord className="px-1.5" lead="For a mod folder, your browser may say “upload”." />
         <DialogFooter className={dialogFooter}>
           <AddFiles hosting={hosting} prominent={none} onAdd={add} />
           <DialogClose render={<Button size="md" variant={none ? undefined : "prominent"} className={none ? sheetButton : sheetProminent} disabled={state.copying} />}>Done</DialogClose>
