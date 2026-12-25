@@ -439,6 +439,12 @@ final class QuietApplication: NSApplication {
         model.servers = [server]
         model.alwaysUseServerVersion = true
         let link = try LaunchLink.direct(server.address)
+        // Without a stored key the launcher asks for one; Save and Join stores it and the same join goes on.
+        precondition(!model.admit(link))
+        guard case .joinKey(let request)? = model.sheet else { fatalError("A join without a CD key must ask for it") }
+        precondition(model.saveKeyAndJoin("0000 0000 0000 0000 86D0", request) != nil && !KeyStore.hasValidKey(at: model.preferences))
+        model.dismissSheet()
+        try KeyStore.save("000000000000000086D3", at: model.preferences)
         precondition(model.admit(link))
         precondition(model.chosenEngine == .cod2x && session.configDialect == .cod2x)
         expect("Imported Practice", "2560x1440", practice.profile.id)
@@ -504,6 +510,7 @@ final class QuietApplication: NSApplication {
     @MainActor private static func serverVersions() throws -> Bool {
         let model = LauncherModel(snapshot: true)
         model.onboard = false
+        model.keyVerified = true
         let original = GameServer(address: "127.0.0.1:28961", fields: ["shortversion": "1.3"], ping: 20, players: [])
         let cod2x = GameServer(address: "127.0.0.1:28962", fields: ["shortversion": "1.4.6.8"], ping: 20, players: [])
         model.servers = [original, cod2x]
@@ -888,6 +895,7 @@ final class QuietApplication: NSApplication {
         let model = LauncherModel(snapshot: true)
         let server = GameServer(address: "192.0.2.10:28960", fields: [:], ping: 20, players: [])
         model.onboard = false
+        model.keyVerified = true
         model.servers = [server]
         model.page = .servers
         model.selectedServer = server.address

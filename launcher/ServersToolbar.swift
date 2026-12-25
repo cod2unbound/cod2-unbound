@@ -186,6 +186,7 @@ struct ServerFiltersPopover: View {
                 FormRow("Hide empty servers", isOn: $model.serverFilters.hideEmpty)
                 FormRow("Hide full servers", isOn: $model.serverFilters.hideFull)
                 FormRow("Hide servers that need a password", isOn: $model.serverFilters.hidePassworded)
+                FormRow("Hide servers that need PunkBuster", isOn: $model.serverFilters.hidePunkbuster)
             }
             HStack(spacing: 8) {
                 Text("\(filters.count == 0 ? "No filters on" : "\(filters.count) \(filters.count == 1 ? "filter" : "filters") on") · \(shown) of \(total) \(total == 1 ? "server" : "servers") shown")

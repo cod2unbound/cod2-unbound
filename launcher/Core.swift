@@ -135,6 +135,8 @@ struct LaunchLink: Sendable {
     var password: String
     var url: String
     var usageSource = UsageJoinSource.link
+    /// The player chose Try Anyway for a server that needs PunkBuster.
+    var anyway = false
     init(_ url: String) throws {
         guard let parsed = LauncherParseLink(url) else { throw LauncherError(message: "This link is invalid. Only connect and password are accepted.") }
         self.url = url; address = parsed["address"] ?? ""; password = parsed["password"] ?? ""
@@ -469,6 +471,16 @@ extension GameEngine {
         if let server { return canJoin(server) ? .go : .needsCoD2x }
         return lookedUp ? .go : .lookUp
     }
+}
+
+/// A join that waits for the player's answer, with everything it needs to go on.
+struct JoinRequest: Identifiable, Sendable {
+    var address: String
+    var password: String?
+    var loadout: String?
+    var source = UsageJoinSource.list
+    var anyway = false
+    var id: String { address }
 }
 
 /// A CoD2x server joined while Original 1.3 is chosen; the launcher asks whether to turn CoD2x on and join.

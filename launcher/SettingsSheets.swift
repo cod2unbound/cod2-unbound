@@ -6,6 +6,8 @@ import AppKit
 
 struct ReplaceKeySheet: View {
     @ObservedObject var model: LauncherModel
+    /// The join that waits for the key, when none is stored.
+    var joining: JoinRequest?
     @State private var key = ""
     @State private var error: String?
     @FocusState private var focused: Bool
@@ -14,9 +16,13 @@ struct ReplaceKeySheet: View {
     private var valid: Bool { KeyStore.valid(key) }
     var body: some View {
         let replacing = model.gameData.keyEnding != nil || model.keyVerified
-        SheetScaffold(icon: .symbol("key"), title: replacing ? "Replace your CD key" : "Add your CD key",
-                      message: replacing ? "The key you have now keeps working until you press Replace." : "The 20-character key that came with your game. Joining a server needs it.",
-                      actions: [.cancel { model.dismissSheet() }, .primary(replacing ? "Replace Key" : "Save Key", enabled: valid, save)]) {
+        let title = joining != nil ? "Add your CD key to join" : replacing ? "Replace your CD key" : "Add your CD key"
+        let message = joining.map { "Joining a server needs the 20-character key that came with your game. After this, the game goes on to \(destination($0))." }
+            ?? (replacing ? "The key you have now keeps working until you press Replace." : "The 20-character key that came with your game. Joining a server needs it.")
+        SheetScaffold(icon: .symbol("key"), title: title, message: message,
+                      actions: [.cancel { model.dismissSheet() },
+                                joining != nil ? .primary("Save and Join", symbol: "play.fill", enabled: valid, save) :
+                                    .primary(replacing ? "Replace Key" : "Save Key", enabled: valid, save)]) {
             VStack(alignment: .leading, spacing: 12) {
                 TextField("CD key", text: Binding(get: { KeyFormat.display(key) }, set: { key = KeyFormat.display($0); error = nil }),
                           prompt: Text("XXXX XXXX XXXX XXXX XXXX").foregroundColor(palette.tertiary))
@@ -47,13 +53,18 @@ struct ReplaceKeySheet: View {
         return focused ? palette.accent.opacity(0.75) : palette.wellStroke
     }
     private var hint: String {
-        if raw.isEmpty { return "Spaces and dashes are fine." }
+        if raw.isEmpty { return "Spaces and dashes are fine." + (joining == nil ? "" : " Find it on the manual, the disc sleeve, or in Steam under Manage › CD keys.") }
         if raw.count < 20 { return raw.count == 19 ? "1 character to go." : "\(20 - raw.count) characters to go." }
         return valid ? "Checksum verified." : "This key doesn’t match. Check each character against the key that came with your game."
     }
     private var symbol: String { error != nil || (raw.count == 20 && !valid) ? "exclamationmark.circle" : valid ? "checkmark.circle" : "info.circle" }
     private var tone: Color { error != nil || (raw.count == 20 && !valid) ? palette.negative : valid ? palette.positive : palette.secondary }
+    private func destination(_ request: JoinRequest) -> String {
+        let name = model.joinName(request.address)
+        return name == request.address ? name : "“\(name)”"
+    }
     private func save() {
+        if let joining { error = model.saveKeyAndJoin(key, joining); return }
         error = model.saveReplacementKey(key)
         if error == nil { model.dismissSheet() }
     }

@@ -72,12 +72,31 @@ struct ServerDetailsPanel: View {
                 Label(line, systemImage: "arrow.down.to.line").font(.system(size: 12)).foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6)
             }
-            ReadyCheckCard(model: model, studio: model.studio, connection: model.serverConnection, check: check, server: server)
-                // The card holds its own controls; they don't reach into the panel's corners.
-                .shapeAudit(.container, .rounded(0), "ready-check group")
+            if server.punkbuster { punkbuster } else {
+                ReadyCheckCard(model: model, studio: model.studio, connection: model.serverConnection, check: check, server: server)
+                    // The card holds its own controls; they don't reach into the panel's corners.
+                    .shapeAudit(.container, .rounded(0), "ready-check group")
+            }
             Rectangle().fill(palette.separator).frame(height: 1).padding(.horizontal, 6)
             roster(server)
         }
+    }
+
+    /// In place of the ready check: no loadout gets the player into this server.
+    private var punkbuster: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "shield").font(.system(size: 14)).foregroundStyle(palette.secondary).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Needs PunkBuster").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.heading)
+                Text("This server lets nobody in without it, and CoD2 Unbound doesn’t include it.").font(.system(size: 12)).foregroundStyle(palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 12).padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.well, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.wellStroke, lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 
     /// A saved server without a reply: what is known of it, why the rest is missing, and how to ask again.
@@ -151,13 +170,14 @@ struct ServerDetailsPanel: View {
     private func actions(_ server: GameServer) -> some View {
         let favorite = model.isFavorite(server.address)
         let presentation = check.presentation(model, loadout: "")
-        let unfixed = server.hasReply && check.address == server.address && presentation.kind == .needsChange && model.serverConnection.overrides.isEmpty
+        let unfixed = server.hasReply && !server.punkbuster && check.address == server.address && presentation.kind == .needsChange && model.serverConnection.overrides.isEmpty
         return GlassContainer(spacing: 8) {
             HStack(spacing: 8) {
-                Button { model.connect(server) } label: {
+                let join = Button { model.connect(server) } label: {
                     Label(unfixed ? "Join Anyway" : ReadyCheckCard.joinTitle(model, server), systemImage: "play.fill").frame(maxWidth: .infinity)
                 }
-                .prominentAction().actionControlSize()
+                // Not the gold action where joining leads nowhere.
+                Group { if server.punkbuster { join.glassAction() } else { join.prominentAction() } }.actionControlSize()
                 .disabled(!model.canNavigate)
                 .accessibilityLabel(unfixed ? "Join \(QuakeColors.plain(server.name)) anyway" :
                     ReadyCheckCard.joinTitle(model, server, nameServer: true))

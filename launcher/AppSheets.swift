@@ -8,8 +8,12 @@ enum AppSheet: Identifiable {
     // MARK: ship-servers (ServerSheets.swift)
     /// File › Connect to Address… (⌘L); `address` prefills the field (a pasted or linked address).
     case connect(address: String?)
+    /// A server that needs PunkBuster: says so before joining.
+    case punkbuster(JoinRequest)
+    /// No CD key is stored: asks for it before joining.
+    case joinKey(JoinRequest)
     /// A passworded server: asks before joining.
-    case password(server: String)
+    case password(server: String, anyway: Bool = false)
     /// Joining a CoD2x server while Original 1.3 is chosen.
     case switchVersion(EngineRequest)
 
@@ -50,7 +54,9 @@ enum AppSheet: Identifiable {
     var id: String {
         switch self {
         case .connect: "connect"
-        case .password(let server): "password-" + server
+        case .punkbuster(let request): "punkbuster-" + request.id
+        case .joinKey(let request): "join-key-" + request.id
+        case .password(let server, _): "password-" + server
         case .switchVersion(let request): "switch-version-" + request.id
         case .replaceKey: "replace-key"
         case .whatsNew: "whats-new"
@@ -78,7 +84,9 @@ struct AppSheetView: View {
     var body: some View {
         switch sheet {
         case .connect(let address): ConnectSheet(model: model, address: address)
-        case .password(let server): PasswordSheet(model: model, address: server)
+        case .punkbuster(let request): PunkBusterSheet(model: model, request: request)
+        case .joinKey(let request): ReplaceKeySheet(model: model, joining: request)
+        case .password(let server, let anyway): PasswordSheet(model: model, address: server, anyway: anyway)
         case .switchVersion(let request): SwitchVersionSheet(model: model, request: request)
         case .replaceKey: ReplaceKeySheet(model: model)
         case .whatsNew: WhatsNewSheet(model: model)

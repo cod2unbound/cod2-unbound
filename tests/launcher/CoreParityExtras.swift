@@ -110,12 +110,16 @@ enum ExtrasParity {
         let preferencesCases = [
             #"{}"#,
             #"{"filters":{"version":"CoD2x 1.4.6.8","mode":"tdm","maxPing":100,"hideEmpty":true,"hideFull":true,"hidePassworded":true},"launchedAt":{"localhost:28960":123.5}}"#,
+            #"{"filters":{"hidePunkbuster":true}}"#,
+            #"{"filters":{"hidePunkbuster":"yes"}}"#,
             #"{"filters":{"version":"new-version","mode":false,"maxPing":51,"hideEmpty":1},"launchedAt":{"localhost:28960":"damaged"}}"#,
         ]
+        // As original servers send it: the setting is the number's lowest byte.
+        let punkbuster = GameServer(address: "203.0.113.112:28960", fields: ["sv_hostname": "Old Guard", "clients": "7", "sv_maxclients": "22", "pb": "12962305"], ping: 20, players: [])
         let preferences: [[String: Any]] = try preferencesCases.map { raw in
             let prefs = try JSONDecoder().decode(ServerBrowserPrefs.self, from: Data(raw.utf8))
             return ["raw": raw, "count": prefs.filters.count, "version": prefs.filters.version.rawValue,
-                "admits": prefs.filters.admits(library.cache[0]), "launched": prefs.launchedAt.mapValues(\.timeIntervalSinceReferenceDate)]
+                "admits": prefs.filters.admits(library.cache[0]), "admitsPunkbuster": prefs.filters.admits(punkbuster), "launched": prefs.launchedAt.mapValues(\.timeIntervalSinceReferenceDate)]
         }
         let original = Data("seta sensitivity 2.0\nseta snd_volume 0.2\nbind F1 \"+attack\"\n".utf8)
         let modified = Data("seta sensitivity 2\nseta snd_volume 0.4\nbind F1 \"+forward\"\nseta other 0\n".utf8)
