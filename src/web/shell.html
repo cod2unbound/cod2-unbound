@@ -412,6 +412,18 @@
       // Without them the game still runs, with the plain menus.
       catch (error) { console.warn('CoD2x menus and icons: ' + error.message); }
     }
+    // CoD2x has a switch of its own for the raw mouse, and it is off until something turns it on.
+    async function startWithRawMouse() {
+      try { if (opfsHome) await Cod2Fs.putRawMouseRight(opfsHome); }
+      catch (error) { console.warn('Raw mouse in older profiles: ' + error.message); }
+      try {
+        const mode = await Cod2Fs.rawMouse(opfsHome, Module.importedConfig?.script);
+        return mode === null ? [] : ['+set', 'm_rinput', mode];
+      } catch (error) {
+        console.warn('Raw mouse: ' + error.message);
+        return [];
+      }
+    }
     // export-end
 
     function setupHome() {
@@ -822,6 +834,9 @@
               GAME_ARGS.push('+set', name, value);
           }
         }
+        // export-begin: codx
+        if (Module._cod2_set_local_identity) GAME_ARGS.push(...await startWithRawMouse());
+        // export-end
         GAME_ARGS.push('+set', 'com_introPlayed', '1');
         const binds = opfsHome && await Cod2Fs.advancedBinds(opfsHome);
         if (binds) GAME_ARGS.push('+exec', binds);
@@ -1365,6 +1380,12 @@
         refused();
       }
     }
+    // The raw mouse setting changed while the game has the mouse. The browser can
+    // change a capture it already gave. If it refuses, that capture stays.
+    function changeCapture() {
+      try { canvas.requestPointerLock(rawMouse ? {unadjustedMovement:true} : undefined)?.catch(() => {}); }
+      catch { /* The capture stays as it was. */ }
+    }
     function rememberPlayGesture(selectionKey = false, pointerId) {
       // Wait for the game worker to confirm that the menu or console closed.
       if (connectionState !== 8 || !acceptsGameInput() || !document.hasFocus() || document.hidden) return;
@@ -1456,7 +1477,9 @@
     let recordingCamera = false;
     function setGameMouseCapture(wanted, raw, movement) {
       gameWantsMouse = wanted;
+      const rawChanged = raw !== rawMouse;
       rawMouse = raw;
+      if (wanted && rawChanged && document.pointerLockElement === canvas) changeCapture();
       globalThis.cod2HostPanel?.show();
       movementBindings = wanted ? movement : undefined;
       if (wanted && captureAttempt?.escape) return waitForMovement();

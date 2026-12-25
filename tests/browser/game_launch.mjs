@@ -518,9 +518,9 @@ test('the fullest start stays within the 32 commands the engine reads', () => {
   page().launch(null, {name:'Blue', display:'window', renderer:'dx7', renderScale:50, matchSummaries:false,
     extraOptions:Array.from({length:12}, (_, n) => `a${n} 1`).join('\n')});
   const chosen = page().consume().args.filter(word => word.startsWith('+')).length;
-  // The program's own line, the two folders, a first run's settings, the intro, and a hosted server's three.
+  // The program's own line, the two folders, a first run's settings, the raw mouse, the intro, and a hosted server's three.
   assert.equal(chosen, 17);
-  assert(1 + 2 + Object.keys(firstRun).length + 1 + chosen + 3 <= 32);
+  assert(1 + 2 + Object.keys(firstRun).length + 1 + 1 + chosen + 3 <= 32);
 });
 
 function configured(ports, fetch, performance = globalThis.performance) {

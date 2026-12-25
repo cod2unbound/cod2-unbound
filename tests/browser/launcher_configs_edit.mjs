@@ -75,6 +75,31 @@ test('a setting is changed, locked, noted and reset, each as its own step', asyn
   assert.equal(configs.state.current.metadata.dpi, 800);
 });
 
+test('the raw mouse switch says and does the same in both versions', async () => {
+  const raw = spec('in_rawmouse');
+  for (const [dialect, before, shown, turned, after] of [
+    ['cod2x', '', '1', '0', 'seta in_rawmouse "0"'],
+    ['cod2x', 'seta in_rawmouse "1"\nseta m_rinput "0"\n', '0', '1', 'seta in_rawmouse "1"\nseta m_rinput "1"'],
+    ['cod2x', 'seta m_rinput "0"\n', '0', '1', 'seta m_rinput "1"\nseta in_rawmouse "1"'],
+    ['cod2x', 'seta in_rawmouse "0"\nseta m_rinput "0"\n', '0', '1', 'seta in_rawmouse "1"\nseta m_rinput "1"'],
+    ['cod2x', 'seta in_rawmouse "1"\nseta m_rinput "2"\n', '1', '0', 'seta in_rawmouse "0"\nseta m_rinput "2"'],
+    ['cod2x', 'seta in_rawmouse "0"\nseta m_rinput "2"\n', '0', '1', 'seta in_rawmouse "1"\nseta m_rinput "2"'],
+    ['stock', 'seta in_rawmouse "1"\nseta m_rinput "0"\n', '1', '0', 'seta in_rawmouse "0"\nseta m_rinput "0"'],
+    // The same loadout may be played in CoD2x next.
+    ['stock', 'seta in_rawmouse "0"\nseta m_rinput "0"\n', '0', '1', 'seta in_rawmouse "1"\nseta m_rinput "1"'],
+    // The Windows spelling, which the game takes over its own when a file has it.
+    ['cod2x', 'seta in_rawmouse "1"\nseta m_rawinput "0"\nseta m_rinput "1"\n', '0', '1', 'seta in_rawmouse "1"\nseta m_rawinput "1"\nseta m_rinput "1"'],
+    ['stock', 'seta in_rawmouse "0"\nseta m_rawinput "1"\n', '1', '0', 'seta in_rawmouse "0"\nseta m_rawinput "0"'],
+  ]) {
+    const read = {document: new ConfigDocument(text(before), dialect), metadata: {locks: [], notes: new Map()}};
+    assert.equal(settings.settingState(raw, read).value, shown, `${dialect} ${before}`);
+    const next = settings.setSetting(raw, turned).editor(read).document;
+    assert.equal(words(next.bytes).trim(), after, `${dialect} ${before}`);
+    assert.equal(settings.settingState(raw, {...read, document: next}).value, turned);
+    assert.equal(settings.setSetting(raw, turned).editor({...read, document: next}), null, 'nothing left to change');
+  }
+});
+
 test('rules say what they limit and what fits', () => {
   const book = data.rules.data.rulesets.filter(({mode}) => mode === 'cod2x').map(({id}) => new settings.RuleBook(rules, catalog, 'cod2x', id));
   let broken = 0;

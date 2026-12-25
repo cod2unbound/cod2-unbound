@@ -93,6 +93,54 @@ test('raw mouse requests unadjusted movement and falls back on refusal', async (
   }
 });
 
+test('a raw mouse setting that changes during play asks again at once, and a refusal keeps the mouse', async () => {
+  for (const kind of ['supported','throw','promise','event']) {
+    const {canvas,document,Module,click,timers,calls:game}=shell();
+    const calls=[];
+    canvas.requestPointerLock = options => {
+      calls.push(!!options?.unadjustedMovement);
+      if (kind==='supported' || calls.length===1) {
+        document.pointerLockElement=canvas;
+        document.dispatchEvent(new Event('pointerlockchange'));
+        return Promise.resolve();
+      }
+      document.dispatchEvent(new Event('pointerlockerror'));
+      if (kind==='throw') throw Error('unavailable');
+      if (kind==='promise') return Promise.reject(Error('unavailable'));
+    };
+    Module.setGameMouseCapture(true,false);
+    click({isTrusted:true});
+    Module.setGameMouseCapture(true,false);
+    assert.deepEqual(calls,[false],'the same setting asks nothing');
+    Module.setGameMouseCapture(true,true);
+    await new Promise(setImmediate);
+    assert.deepEqual(calls,[false,true],kind);
+    assert.equal(document.pointerLockElement,canvas);
+    Module.setGameMouseCapture(true,false);
+    await new Promise(setImmediate);
+    assert.deepEqual(calls,[false,true,false],kind);
+    assert.equal(document.pointerLockElement,canvas);
+    assert.equal(timers.size,0,'no second try, and no Escape for the game');
+    assert.deepEqual(game,[]);
+  }
+});
+
+test('a raw mouse setting that changes in a menu waits for the next capture', () => {
+  const {canvas,document,Module,click}=shell();
+  const calls=[];
+  canvas.requestPointerLock = options => { calls.push(!!options?.unadjustedMovement); };
+  Module.setGameMouseCapture(true,false);
+  Module.setGameMouseCapture(true,true);
+  assert.deepEqual(calls,[],'the mouse is free');
+  document.pointerLockElement=canvas;
+  Module.setGameMouseCapture(false,false);
+  assert.deepEqual(calls,[],'the game gives the mouse back');
+  document.pointerLockElement=null;
+  Module.setGameMouseCapture(true,true);
+  click({isTrusted:true});
+  assert.deepEqual(calls,[true]);
+});
+
 test('free cursor movement after capture cannot turn the view while play wants the mouse', () => {
   const {canvas,document,window,Module}=shell();
   const move=(target=canvas,dx=0)=>{
