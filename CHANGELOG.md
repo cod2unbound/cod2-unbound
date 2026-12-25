@@ -66,6 +66,7 @@ The page was online before this release. These faults were in it and are gone:
 - Browsers asked to save the password of a match.
 - The game waited for the Full Screen button. Now your first click or key in the
   game fills the screen, unless you chose In This Tab.
+- On Windows, scroll bars showed around the bar over a match you host.
 
 ### Known limitations
 

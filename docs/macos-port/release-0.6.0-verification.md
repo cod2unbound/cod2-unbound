@@ -40,13 +40,12 @@ played.
 ## At the public address
 
 These runs used [web.cod2unbound.com](https://web.cod2unbound.com) itself, with
-its relay and the real server lists. BUILD is the build that is live.
-<!-- BUILD = the short commit of the live build. Fill it in before publishing. -->
-The runs in this part used the builds before it. Points that name bf9e746e ran
-on the afternoon of 25 December. The others name their day: 24 December stands
-for 917e0c0a, and the morning of 25 December for bfaf5a4d. Brave and Chrome ran
-without a window on the same Mac, each with a new profile. These runs used a real
-CD key.
+its relay and the real server lists. 18001a45 is the build that is live. The runs
+in this part used the builds before it. Points that name bf9e746e ran on the
+afternoon of 25 December. The others name their day: 24 December stands for
+917e0c0a, and the morning of 25 December for bfaf5a4d. Brave and Chrome ran
+without a window on the same Mac, each with a new profile. These runs used a
+real CD key.
 
 **Setup.** With bf9e746e the game was set up from its folder, and the step
 said that the files were ready when they had been copied.
@@ -77,9 +76,11 @@ December a public match was in the page's own list after 7 seconds.
 ## On a Windows laptop
 
 On 25 December, on a Windows 10 laptop with two processor cores and Intel HD
-Graphics 5500. The way back to full screen in Brave and Firefox and the shorter
-delay of the mouse came with test builds newer than bf9e746e; in Firefox it was
-7a4bb5f6.
+Graphics 5500. The way back to full screen in Brave and Firefox came with test
+builds newer than bf9e746e; in Firefox it was 7a4bb5f6. The last runs used
+af540807. The pages of the live build differ from that one in two things only:
+no scroll bars around the bar over a hosted match on Windows, and a new
+background on the old start page.
 
 **Setup.** Brave, Edge and Firefox were set up from the folder of a retail copy,
 3.72 GB. The copy took about a minute in Brave and in Edge, and two in Firefox.
@@ -103,8 +104,13 @@ opened the game's menu and left full screen. After a second Esc, the next click
 brought both back, and so did the W key.
 
 **The mouse.** It felt heavy, because too many finished frames waited at the
-graphics chip. With fewer waiting, the delay on this laptop went from 77 to 55
-milliseconds.
+graphics chip. With fewer waiting, the delay on this laptop went from 77 to
+about 50 milliseconds at the same frame rate. This was measured in Brave with
+af540807, in two rounds.
+
+**The last runs, with af540807.** In Brave both editions started a map,
+Leningrad and Brecourt, and a match was hosted at the public address in both
+editions. Usage data reached its service only after a yes.
 
 ## New
 
@@ -182,7 +188,7 @@ first, the hosted match had the true size from the start.
 **Brave blocks crash reports.** At the public address on 24 December, with crash
 reports allowed, Brave stopped the report before it left the browser, and the
 page said "Report not sent". From Chrome the same report arrived. Usage data was
-not checked in Brave.
+not checked in Brave in that run.
 
 **A server ends with its tab.** The guests read "The host is gone" 0.2 to 0.3
 seconds after the page was left.
