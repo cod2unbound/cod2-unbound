@@ -191,6 +191,12 @@ class ReleaseContentTests(unittest.TestCase):
         self.check("CoD2Launcher", sample + b"/Users/Player2/private.txt", "personal-path")
         self.check("CoD2Unbound.Windows.dll", b"C:\\Users\\Player\\Documents", "personal-path")
 
+    def test_the_compiler_made_home_of_a_web_program_is_no_person(self):
+        made = b'HOME:"/home/web_user",LANG:lang'
+        self.check("cod2.js", made, None)
+        self.check("cod2.js", made + b'"/home/example/private.txt"', "personal-path")
+        self.check("home.js", made, "personal-path")
+
     def test_checks_nested_archives(self):
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as nested:
