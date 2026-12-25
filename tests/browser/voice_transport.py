@@ -1635,6 +1635,18 @@ class OpenServerRelay(LoopbackRelay):
             with self.assertRaises(BlockingIOError):
                 other.recv(2048)
 
+    async def test_a_link_to_the_relays_own_private_server_works_before_the_list_was_read(self):
+        listed, port = self.server()
+        _, unlisted = self.server()
+        with patch.object(relay, 'own_address', lambda ip: ip == LOCAL):
+            await self.start(list_server=[(LOCAL, port)])
+            self.assertEqual(await self.find('%s:%d' % (LOCAL, unlisted)), {'result': 'network'})
+            self.assertEqual(await self.find('%s:%d' % (LOCAL, port)),
+                             {'result': 'listed', 'address': '%s:%d' % (LOCAL, port)})
+            async with self.route() as player:
+                await player.send_bytes(socket.inet_aton(LOCAL) + struct.pack('!H', port) + relay.OOB + b'getinfo x')
+                self.assertEqual((await self.heard(listed))[0], relay.OOB + b'getinfo x')
+
     async def test_only_the_sites_own_pages_may_ask(self):
         await self.start()
         for origin in ({}, {'Origin': 'https://elsewhere.example'}):
