@@ -146,6 +146,7 @@ internal sealed class PlayerReportDialog : ContentDialog
         {
             Typed = Typed.With(words, box.Text);
             note.Text = PlayerReport.Note(words, box.Text);
+            problem.Visibility = Visibility.Collapsed;
         };
         var heading = Columns(12, new GridLength(1, GridUnitType.Star), GridLength.Auto);
         Put(heading, 0, Heading(PlayerReport.Title(words)));
