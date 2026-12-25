@@ -978,6 +978,8 @@ The browser's game writes a line about each match into `main/stats/matches.jsonl
 
 `tests/matches/run.py --browser` drives this writer with the desktop's cases, natively. The changed files compile for wasm32 in both editions. The game has not written a line in a running browser yet.
 
+The 25 December review at `76b4e177` covers the frame clock that `common.c` includes. The limit of waiting frames described under browser frame pacing is new there. `common.c` itself, its call that asks whether a frame is due and the match summaries are unchanged: a frame that waits leaves the function at the same place as one that a cap holds back, and is not counted.
+
 ## Mac multiplayer menu parity
 
 Original multiplayer identifies itself as 1.3 and CoD2x as 1.4.6.8. The
@@ -1025,7 +1027,7 @@ and their reviewed commit.
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "bf9e746e4122d96048aaca3e0e1c887f6182ac39",
-  "wasm_reviewed": "bf9e746e4122d96048aaca3e0e1c887f6182ac39",
+  "wasm_reviewed": "76b4e1770a0695a1c27cdebc3ea4f3ec8822f01a",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -2170,7 +2172,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "bf9e746e4122d96048aaca3e0e1c887f6182ac39",
+      "reviewed": "76b4e1770a0695a1c27cdebc3ea4f3ec8822f01a",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
