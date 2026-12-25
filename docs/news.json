@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-25",
+      "title": "Call of Duty 2 in your browser",
+      "summary": "Play on the same servers, host a match and watch your recordings in a tab, with nothing to install. You need your own copy of Call of Duty 2.",
+      "link": "https://github.com/cod2unbound/cod2-unbound/releases/tag/v0.6.0"
+    },
+    {
       "date": "2026-12-24",
       "title": "Uninstall with a choice for your files",
       "summary": "Keep your loadouts, demos and screenshots, or move them to the Trash. Kick works for every player on a server you host. Fixes for Mac and Windows.",
@@ -50,7 +56,7 @@
     },
     {
       "date": "2026-12-05",
-      "title": "Launch opens the game\u2019s menu",
+      "title": "Launch opens the game’s menu",
       "summary": "In 0.4.5 Launch always opens the game at its own menu, servers say Join, and setup can bring in your own config.",
       "open": "updates"
     },
@@ -129,7 +135,7 @@
   ],
   "next": {
     "title": "What’s next",
-    "summary": "CoD2 Unbound in your browser comes next, then Linux. These are plans, not promises.",
+    "summary": "Linux comes next. This is a plan, not a promise.",
     "link": "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"
   }
 }
