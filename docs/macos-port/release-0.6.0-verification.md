@@ -1,7 +1,7 @@
 # CoD2 Unbound 0.6.0 verification
 
 Recorded from 23 to 25 December 2026. See the [release
-notes](../../CHANGELOG.md#060---date). This is a release for the browser only:
+notes](../../CHANGELOG.md#060---2026-12-25). This is a release for the browser only:
 it has no Mac or Windows program, and 0.5.3 stays the current version there.
 
 Most checks ran in browsers without a window on one Apple silicon Mac: Chrome

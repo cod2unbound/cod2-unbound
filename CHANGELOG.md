@@ -25,7 +25,7 @@ come with the next Mac and Windows release.
 - The launcher offers an update, and lists it in What's New, only when the
   release has a file for your system.
 
-## [0.6.0] - DATE
+## [0.6.0] - 2026-12-25
 
 Call of Duty 2 multiplayer in a browser tab, with nothing to install. You need
 your own copy of the game. This release is for the browser only: the Mac and
