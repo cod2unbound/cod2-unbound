@@ -370,11 +370,13 @@ browser player and turn them away.
 
 A public relay works the ID out itself, from the key in the player's own
 authorization packet, and holds back a connection request to a CoD2x server
-with another ID, two IDs or none. The player gets a sentence in the game. Requests
-of Original 1.3 players are not looked at. The key is read in memory and never
-kept or logged. Its ID, kept with the key's hash, is good for 15 minutes after the game last showed the
-key, and the relay forgets it at most twelve hours after that, whether or not
-anybody else comes. It looks once a minute (`FORGET_INTERVAL`). One address can show six
+with another ID, two IDs or none. The player gets a sentence in the game. The
+request of an Original 1.3 player has no such ID. There the
+[question before it](#the-original-game-knows-a-player-by-the-key) is checked
+instead. The key is read in memory and never kept or logged. Its ID, kept with
+the key's hash, is good for 15 minutes after the game last showed the key, and
+the relay forgets it at most twelve hours after that, whether or not anybody
+else comes. It looks once a minute (`FORGET_INTERVAL`). One address can show six
 keys, then one more every two hours; a key shown before does not count again.
 The check goes by address, so somebody in the same home can join with the ID of
 another player there. And it holds only for players who come through this relay.
@@ -385,16 +387,41 @@ The key server answers the game server and not the relay, so the relay cannot
 see a made-up key. Without this limit somebody could type new ones all day and
 be a new player each time. A relay on `127.0.0.1` does not check.
 
-A match of the original game bans by a number that the key server gives for an
-address, and every browser player has the relay's. One number would stand for
-all of them, so a ban for one would keep everybody out. In a match hosted here
-the relay puts a number of the player's own key in its place, when the key
-server says yes. Its no is never changed. The game names the key by a hash. The
-relay works that out itself from the key it saw, and holds back a browser
-player who asks a match with another hash or without one. While the key server
-is silent, nobody new is let in for up to 20 minutes after its last word. After
-that a player is let in without a number, as on the Mac, and a ban does not
-catch them.
+#### The original game knows a player by the key
+
+The original game asks a server to let it in with a hash of its CD key, and
+shows the key itself to the key server. The game server passes the hash on. The
+key server goes by the address and the hash together, and answers with a number
+that belongs to the key. Kicks and bans go by that number. All browser players
+have the relay's address, and still a ban meets one of them alone.
+
+That holds only while nobody asks as somebody else. Asked with another player's
+hash, or with none, the key server would give the number of another key that was
+shown from the relay's address. So a public relay passes such a question on only
+with the hash of a key that this person showed, to every server. It works the
+hash out itself, and a packet that shows a key by another key's hash goes
+nowhere. Whoever asks otherwise gets a sentence in the game. A relay on
+`127.0.0.1` does not check.
+
+The question waits until the key has gone out. The two travel on separate
+connections, and a question that came first would be refused: the game then
+waits two seconds before it tries again. It never waits for the key server's
+own answer.
+
+It is not known whether the key server keeps several keys of one address side by
+side, or only the last one. In the second case somebody who joins at the same
+moment could have a player refused who did nothing wrong. So the relay
+gives whoever was refused one more try during which no other key goes out, for
+one second at most. `key_turns` in the relay's numbers counts how those ended:
+`let_in` means that the key was good and another one had been in its way,
+`refused` that the key server does not want this key. Then nobody waits for it
+again.
+
+In a match hosted here the relay puts a number of its own for the player's key
+in the place of the key server's, when that says yes. Its no is never changed.
+While the key server is silent, nobody new is let in for up to 20 minutes after
+its last word. After that a player is let in without a number, as on the Mac,
+and a ban does not catch them.
 
 The relay knows a player by address. Give the site an IPv4 address only, or
 a browser could open one connection over IPv4 and the next over IPv6 and be

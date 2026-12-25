@@ -28,6 +28,13 @@ import site_server
 LOCAL = '127.0.0.1'
 ORIGIN = 'http://127.0.0.1:18743'
 VOICE = relay.OOB + b'v\0'
+
+
+def shown(key):
+    """How the game shows its key to the key server: with the hash that a server will ask about."""
+    return relay.OOB + b'getKeyAuthorize 0 ' + key + b' PB ' + relay.game_messages.key_hash(key)
+
+
 # Include NUL, spaces and high bytes so text processing cannot pass.
 FRAME = bytes(range(62))
 CLIENT = VOICE + struct.pack('<HB', 200, 10) + (bytes([len(FRAME)]) + FRAME) * 10
@@ -228,7 +235,7 @@ class ProxyRelay(LoopbackRelay):
 
     async def show_key(self, key, person='192.0.2.9'):
         """What the game does before it asks a server to be let in. Gives that question."""
-        packet = relay.OOB + b'getKeyAuthorize 0 ' + key + b' PB ' + b'0' * 32
+        packet = shown(key)
         async with self.match_socket('authorize', protocol='cod2.auth.v1', person=person) as ws:
             await ws.send_bytes(packet)
             self.assertEqual((await self.receive(self.authority))[0], packet)
@@ -979,11 +986,16 @@ class PlayerIds(ProxyRelay):
         await self.start_proxy()
         self.server = relay.BrowserMatch.header(self.game.getsockname())
 
-    async def show(self, key=KEY, person='192.0.2.9', rest=b' PB ' + b'0' * 32):
-        packet = relay.OOB + b'getKeyAuthorize 0 ' + key + rest
+    async def show(self, key=KEY, person='192.0.2.9', rest=None, passes=True):
+        packet = shown(key) if rest is None else relay.OOB + b'getKeyAuthorize 0 ' + key + rest
         async with self.match_socket('authorize', protocol='cod2.auth.v1', person=person) as ws:
             await ws.send_bytes(packet)
-            self.assertEqual((await self.receive(self.authority))[0], packet)
+            if passes:
+                self.assertEqual((await self.receive(self.authority))[0], packet)
+            else:
+                await asyncio.sleep(.05)
+                with self.assertRaises(BlockingIOError):
+                    self.authority.recv(256)
 
     @staticmethod
     def request(*ids, version=b'\\protocol_cod2x\\6'):
@@ -1042,8 +1054,10 @@ class PlayerIds(ProxyRelay):
 
     async def test_only_a_whole_key_gives_an_id(self):
         await self.start()
-        for key, rest in ((b'demo', b''), (self.KEY + b'0', b' PB '), (self.KEY, b' PB x'), (self.KEY, b'')):
-            await self.show(key, rest=rest)
+        other = relay.game_messages.key_hash(b'BROWSERTESTKEY02')
+        for key, rest in ((b'demo', b''), (self.KEY + b'0', b' PB '), (self.KEY, b' PB x'), (self.KEY, b''), (self.KEY, b' PB ' + other)):
+            # The key server would get to know this key by somebody else's hash.
+            await self.show(key, rest=rest, passes=False)
             digest = hashlib.sha256(b'browser player identity 1\n' + key.upper()).hexdigest()[:26].encode()
             async with self.connect('192.0.2.9') as ws:
                 self.assertFalse(await self.passes(ws, self.request(b'c0d2eb' + digest)))
@@ -1060,7 +1074,7 @@ class PlayerIds(ProxyRelay):
 
     async def test_a_player_who_comes_back_shows_no_new_key(self):
         person = relay.Person()
-        key = lambda letter: relay.OOB + b'getKeyAuthorize 0 ' + letter * 16 + b' PB '
+        key = lambda letter: shown(letter * 16)
         request = self.request(relay.game_messages.player_id(key(b'A')))
         # Every twenty minutes for ten hours, each time after the ID ran out.
         for now in range(0, 36000, 1200):
@@ -1072,7 +1086,7 @@ class PlayerIds(ProxyRelay):
     async def test_made_up_keys_give_few_ids_a_day(self):
         person, new = relay.Person(), 0
         for now in range(0, 86400, 60):
-            key = relay.OOB + b'getKeyAuthorize 0 %016d PB ' % now
+            key = shown(b'%016d' % now)
             person.shows_key(key, now)
             new += person.holds(self.request(relay.game_messages.player_id(key)), now)
         self.assertLessEqual(new, 18)
@@ -1102,22 +1116,100 @@ class PlayerIds(ProxyRelay):
                 self.assertFalse(await self.passes(ws, self.request(self.ID)))
                 await asyncio.sleep(.35)
                 # The player gives up and joins again: a question first, then the request.
-                await ws.send_bytes(self.server + relay.OOB + b'getchallenge')
+                await ws.send_bytes(self.server + relay.OOB + await self.show_key(b'BROWSERTESTKEY02'))
                 await self.receive(self.game)
                 self.assertFalse(await self.passes(ws, self.request(self.ID)))
                 with self.assertRaises(asyncio.TimeoutError):
                     await asyncio.wait_for(ws.receive(), .1)
 
+    @staticmethod
+    def question(key):
+        return relay.OOB + b'getchallenge 0 "' + relay.game_messages.key_hash(key) + b'"'
+
+    async def test_nobody_asks_a_server_as_another_player(self):
+        await self.start()
+        other = b'BROWSERTESTKEY02'
+        await self.show(other, person='192.0.2.10')
+        await self.show()
+        own = self.question(self.KEY)
+        async with self.connect('192.0.2.9') as ws:
+            self.assertTrue(await self.passes(ws, own))
+            with patch.object(relay, 'KEY_WAIT', 0):
+                for question in (self.question(other), relay.OOB + b'getchallenge', relay.OOB + b'GetChallenge 0 ""', own + b' 1',
+                                 self.question(b'0' * 16)):
+                    with self.subTest(question=question):
+                        self.assertFalse(await self.passes(ws, question))
+                        self.assertFalse(await self.passes(ws, question))
+                        self.assertEqual(await ws.receive_bytes(timeout=2), self.server + relay.OOB + relay.NO_KEY)
+            self.assertTrue(await self.passes(ws, own))
+
+    async def test_a_question_waits_for_its_key(self):
+        """The key server knows a key only once it was shown, and the key has the longer way."""
+        await self.start()
+        async with self.connect('192.0.2.9') as ws:
+            question = self.question(self.KEY)
+            self.assertFalse(await self.passes(ws, question))
+            await self.show()
+            self.assertEqual((await self.receive(self.game))[0], question)
+            # A later join shows the key again. The game that asks a second time has waited long enough.
+            with patch.object(relay, 'KEY_FRESH', 0):
+                self.assertFalse(await self.passes(ws, question))
+                self.assertTrue(await self.passes(ws, question))
+        # Whoever left asks nothing any more.
+        with patch.object(relay, 'KEY_FRESH', 0):
+            async with self.connect('192.0.2.9') as ws:
+                self.assertFalse(await self.passes(ws, question))
+            await asyncio.sleep(.05)
+            await self.show()
+            with self.assertRaises(BlockingIOError):
+                self.game.recv(256)
+
+    async def test_who_was_refused_asks_again_with_no_other_key_beside_theirs(self):
+        """The key server may keep only the last key of an address, and all players of the site have one."""
+        await self.start()
+        question, other = self.question(self.KEY), b'BROWSERTESTKEY02'
+        async with AsyncExitStack() as stack:
+            ws = await stack.enter_async_context(self.connect('192.0.2.9'))
+            keys = [await stack.enter_async_context(self.match_socket('authorize', protocol='cod2.auth.v1', person=person))
+                    for person in ('192.0.2.9', '192.0.2.10')]
+
+            async def refused(answer, turn=True):
+                """Both show their keys at once. The first player's server says `answer`, and only then the other key goes out."""
+                await keys[0].send_bytes(shown(self.KEY))
+                self.assertEqual((await self.receive(self.authority))[0], shown(self.KEY))
+                await ws.send_bytes(self.server + question)
+                _, sender = await self.receive(self.game)
+                await keys[1].send_bytes(shown(other))
+                await asyncio.sleep(.05)
+                if turn:
+                    with self.assertRaises(BlockingIOError):
+                        self.authority.recv(256)
+                await self.loop.sock_sendto(self.game, relay.OOB + answer, sender)
+                self.assertEqual((await ws.receive_bytes(timeout=2))[10:], answer)
+                self.assertEqual((await self.receive(self.authority))[0], shown(other))
+                await asyncio.sleep(1)
+
+            await refused(b'needcdkey', turn=False)
+            await refused(b'challengeResponse 5')
+            await refused(b'needcdkey', turn=False)
+            await refused(b'needcdkey')
+            # Refused alone as well: the key is to blame, and nobody waits for it again.
+            await refused(b'needcdkey', turn=False)
+            await refused(b'challengeResponse 5', turn=False)
+            found = json.loads(await (await self.http.get('http://localhost/counts')).text())
+        self.assertEqual(found['key_turns'], {'let_in': 1, 'refused': 1, 'unanswered': 0})
+
     async def test_the_route_to_one_fixed_server_checks_too(self):
         await self.start()
         async with self.match_socket('game', protocol='cod2.game.v1', person='192.0.2.9') as ws:
             for expected in (False, True):
-                await ws.send_bytes(self.request(self.ID))
-                await ws.send_bytes(relay.OOB + b'getchallenge')
-                first = (await self.receive(self.game))[0]
-                self.assertEqual(first == self.request(self.ID), expected)
-                if expected:
-                    await self.receive(self.game)
+                for packet in (self.request(self.ID), self.question(self.KEY)):
+                    await ws.send_bytes(packet)
+                    await ws.send_bytes(relay.OOB + b'getinfo later')
+                    first = (await self.receive(self.game))[0]
+                    self.assertEqual(first == packet, expected)
+                    if expected:
+                        await self.receive(self.game)
                 await self.show()
 
     async def test_nothing_of_the_key_is_logged(self):
@@ -1177,7 +1269,7 @@ class Forgetting(PlayerIds):
         # Whoever plays shows the key again, and the time starts again.
         await self.show()
         await self.pass_time(11 * self.HOUR + 3000)
-        self.assertEqual(self.ids(), [relay.game_messages.player_id(relay.OOB + b'getKeyAuthorize 0 ' + self.KEY + b' PB ')])
+        self.assertEqual(self.ids(), [relay.game_messages.player_id(shown(self.KEY))])
         # Ten minutes are left. No ID may be there when they are over, nor the address.
         await self.pass_time(600)
         self.assertEqual(self.ids(), [])
@@ -1255,7 +1347,7 @@ class RelayCounts(PlayerIds):
 
     async def ends(self, ws, answer):
         """One player asks to be let in, and the server says `answer`."""
-        for packet in (relay.OOB + b'getchallenge', relay.OOB + b'connect "\\name\\a\\challenge\\-77"'):
+        for packet in (relay.OOB + await self.show_key(self.KEY), relay.OOB + b'connect "\\name\\a\\challenge\\-77"'):
             await ws.send_bytes(self.server + packet)
             packet, sender = await self.receive(self.game)
         if answer:
@@ -1282,7 +1374,7 @@ class RelayCounts(PlayerIds):
         self.assertEqual({name: number for name, number in found['joins'].items() if number},
                          dict.fromkeys(answers.values(), 1))
         self.assertEqual(found['now']['connections'], 0)
-        self.assertEqual(found['most']['connections'], 1)
+        self.assertEqual(found['most']['connections'], 2)
 
     async def test_a_player_without_an_id_counts_once_and_may_still_get_in(self):
         with patch.object(relay, 'KEY_WAIT', .05):
@@ -1294,7 +1386,7 @@ class RelayCounts(PlayerIds):
                 self.assertEqual(json.loads((await self.counts())[1])['joins']['no_key_seen'], 1)
                 await self.show()
                 await self.show()
-                await self.show(rest=b' nothing')
+                await self.show(rest=b' nothing', passes=False)
                 await ws.send_bytes(self.server + self.request(self.ID))
                 _, sender = await self.receive(self.game)
                 await self.loop.sock_sendto(self.game, relay.OOB + b'connectResponse', sender)
@@ -1349,7 +1441,7 @@ class RelayCounts(PlayerIds):
                 gc.collect()
             status, numbers = await self.counts()
         lines = said.getvalue().splitlines()
-        self.assertRegex(lines[0], r'^relay error: KeyError at game_relay\.py:[0-9]+ in to_server$')
+        self.assertRegex(lines[0], r'^relay error: KeyError at game_relay\.py:[0-9]+ in show_key$')
         self.assertEqual(lines[1:], ['relay error: ValueError at elsewhere:0 in a library'])
         self.assertEqual(json.loads(numbers)['errors']['unexpected'], 4)
         for text in (self.ADDRESS, self.NAME, self.KEY.decode(), '127.0.0.1', self.ID.decode()):

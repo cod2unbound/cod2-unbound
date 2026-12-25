@@ -20,6 +20,8 @@ NAMES = {
     'joins': ('worked', 'unanswered', 'site_full', 'too_many_from_one_address', 'no_key_seen',
               'server_full', 'password', 'version', 'key', 'banned', 'ping', 'other'),
     'keys': ('new', 'known', 'too_many', 'unreadable'),
+    # Somebody the key server refused at first, and how the second try went with no other key beside theirs.
+    'key_turns': ('let_in', 'refused', 'unanswered'),
     'match_keys': ('accepted', 'denied', 'other'),
     'downloads': ('whole', 'left', 'broken_off', 'refused', 'not_found', 'host_failed'),
     'releases': ('whole', 'left', 'broken_off', 'refused', 'not_found', 'host_failed'),

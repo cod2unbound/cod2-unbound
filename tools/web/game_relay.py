@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import errno
+import functools
 import ipaddress
 import logging
 import os
@@ -368,6 +369,9 @@ def remember_status(data, pending, address, now):
         pending[address] = (query.partition(b' ')[2], now)
 
 
+# What a server says once it has the key server's word.
+KEY_REFUSED = OOB + b'needcdkey'
+KEY_ANSWERS = KEY_REFUSED, OOB + b'challengeResponse', OOB + b'error'
 HOST_AUTHORITY = ('cod2master.activision.com', 20700)
 # A match's game asks again every two or three seconds. The key server counts as silent
 # when so many questions in a row got no answer for so long, and nobody knows any more
@@ -484,6 +488,12 @@ FORGET_INTERVAL = 60
 # The key travels on its own connection. The game repeats its request every
 # two or three seconds, so an early one is only left out.
 KEY_WAIT = 2.5
+# The key server knows every player of this site by one address. How many keys one
+# person's game can have shown, how long a key counts as just shown, and how long
+# the others' keys wait for somebody the key server refused at first.
+KEYS_SHOWN = 64
+KEY_FRESH = 5
+KEY_TURN = 1
 NO_KEY = (b'error\n\x15Your CD key could not be matched to this connection. '
           b'Check it in Settings, then reload the page and join again.')
 # Thirty recent servers and a few typed addresses fit into a minute. Trying
@@ -579,6 +589,13 @@ class Person:
         self.keys = {}
         self.hashes = {}
         self.new_keys = Allowance(1 / KEY_RENEWAL, KEYS)
+        # By the hash of a key: when it was last shown, the question to a server that waits for it, and what became of
+        # a key that the key server refused.
+        self.shown = {}
+        self.waiting = {}
+        self.refused = {}
+        self.turns = Allowance(1 / 60, 3)
+        self.turn = None
 
     def shows_key(self, authorization, now):
         """Remember the ID of the key in this packet, and say what became of it. The key itself is not kept."""
@@ -601,6 +618,61 @@ class Person:
         if player not in self.keys or now - self.keys[player] >= KEY_LIFETIME:
             return None
         return game_messages.ban_number(player)
+
+    def key_went(self, authorization, now):
+        """The key in this packet is on its way to the key server. Returns its hash, or None."""
+        key = game_messages.shown_key(authorization)
+        if not key:
+            return None
+        key_hash = game_messages.key_hash(key)
+        self.shown.pop(key_hash, None)
+        if len(self.shown) >= KEYS_SHOWN:
+            del self.shown[next(iter(self.shown))]
+        self.shown[key_hash] = now
+        return key_hash
+
+    def may_ask(self, key_hash, now, again):
+        """Whether a question with this hash may go to a server now. It follows the key, which travels on its own.
+
+        Every try shows the key once more, so one shown long ago is waited for. A game that asks `again` had no luck
+        with that, and the key server may still know the key."""
+        shown = self.shown.get(key_hash)
+        return (shown is not None and now - shown < (KEY_LIFETIME if again else KEY_FRESH) and
+                self.refused.get(key_hash) != 'waits')
+
+    def answered(self, key_hash, refused, now):
+        """What the server said to a question. The first no gets a turn of its own, one in that turn is the key's fault."""
+        if self.turn and self.turn[0] == key_hash:
+            if not self.turn[1].done():
+                self.turn[1].set_result(not refused)
+        elif not refused:
+            self.refused.pop(key_hash, None)
+        elif key_hash not in self.refused and self.turns.take(1, now):
+            self.refused[key_hash] = 'waits'
+
+    async def ask_alone(self, key_hash):
+        """Nobody else's key goes to the key server until this player's server has its answer. Returns how it ended."""
+        # The key and the question leave the game together, on two connections.
+        for _ in range(10):
+            if key_hash in self.waiting:
+                break
+            await asyncio.sleep(.03)
+        else:
+            return None
+        answer = asyncio.get_running_loop().create_future()
+        self.turn = key_hash, answer
+        self.refused.pop(key_hash)
+        try:
+            async with asyncio.timeout(KEY_TURN):
+                await self.waiting.pop(key_hash)()
+                if await answer:
+                    return 'let_in'
+            self.refused[key_hash] = 'known'
+            return 'refused'
+        except TimeoutError:
+            return 'unanswered'
+        finally:
+            self.turn = None
 
     def holds(self, request, now):
         """Whether a connection request carries the ID of a key this person showed, once."""
@@ -627,6 +699,8 @@ class Person:
     def forget(self, now):
         self.keys = {player: shown for player, shown in self.keys.items() if now - shown < KEY_MEMORY - FORGET_INTERVAL}
         self.hashes = {name: player for name, player in self.hashes.items() if player in self.keys}
+        self.shown = {name: shown for name, shown in self.shown.items() if now - shown < KEY_LIFETIME}
+        self.refused = {name: state for name, state in self.refused.items() if name in self.shown}
         self.files = {url: named for url, named in self.files.items() if now - named[1] < FILE_LIFETIME}
         self.asked = {server: sent for server, sent in self.asked.items() if now - sent < NEW_SERVERS_WINDOW}
 
@@ -1040,9 +1114,9 @@ class BrowserMatch(asyncio.DatagramProtocol):
                 known[0] == ip and self.peer(known, now) for known in list(self.peers)) or \
                 not self.authorizing.take(1, now):
             return
-        # The key server knows players by address, and those of the site all
-        # have this machine's: one number for all, and a ban for one would keep
-        # everybody out. So each gets the number of the key they showed.
+        # The players of the site all have this machine's address. Each gets the
+        # number of the key they showed here, so a ban meets one of them alone,
+        # however the key server tells them apart.
         self.pending[request[1]] = now + 10, self.numbers.get(request[3]) if ip == self.ip else None
         self.transport.sendto(data, self.authority)
         count, first, last = self.unanswered
@@ -1359,6 +1433,24 @@ async def run(args, *, stop=None):
         return sum(connections.values()) >= most or workload.busy
 
     people = People()
+    # Keys go to the key server one after the other. Nobody waits unless that server refused somebody.
+    showing = asyncio.Lock()
+
+    async def show_key(person, data, send):
+        """Pass a player's key on, and then the question that waited for it."""
+        shown = person.shows_key(data, asyncio.get_running_loop().time())
+        counts.add('keys', shown)
+        if shown == 'unreadable' and not local:
+            return
+        async with showing:
+            await send(data)
+            key_hash = person.key_went(data, asyncio.get_running_loop().time())
+            if person.refused.get(key_hash) == 'waits':
+                ended = await person.ask_alone(key_hash)
+                if ended:
+                    counts.add('key_turns', ended)
+            elif key_hash in person.waiting:
+                await person.waiting.pop(key_hash)()
 
     def listed(address):
         return address in directory.servers or bool(matches and matches.reserves(address))
@@ -1530,6 +1622,8 @@ async def run(args, *, stop=None):
             udp.setblocking(False)
             contacted = set()
             joining = match = download = nameless = None
+            # The last question to be let in: where it went, and with which key's hash. And one that waits for its key.
+            asked = held = None
             # The server this player was let in by, and the game's own goodbye to it.
             server = goodbye = None
             # The server this player asks to be let in by, until it is known how that ended.
@@ -1563,6 +1657,8 @@ async def run(args, *, stop=None):
                     if download and sender == download.server and len(data) <= 1400:
                         download.packets.append(data)
                     if sender in contacted and (0 < len(data) <= 2048 or status or voice_packet(data, from_server=True)):
+                        if asked and sender == asked[0] and data.startswith(KEY_ANSWERS):
+                            person.answered(asked[1], data.startswith(KEY_REFUSED), loop.time())
                         if sender == trying and data.startswith(OOB + b'connectResponse'):
                             ended('worked')
                         elif sender == trying and data.startswith(OOB + b'error'):
@@ -1582,8 +1678,25 @@ async def run(args, *, stop=None):
                             directory.record(sender, data, challenge, start, loop.time())
                         await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
 
+            async def ask(addr, data, key_hash):
+                """Send a question to be let in. A match hosted here bans by the key's number, which the relay gives."""
+                nonlocal nameless, asked, held
+                held = None
+                if matches and matches.owns(addr):
+                    number = person.number(key_hash, loop.time())
+                    if number is None:
+                        return
+                    matches.open[addr].learn(key_hash, number)
+                # A new attempt, so the key has its time again.
+                nameless = None
+                asked = addr, key_hash
+                tries(addr)
+                contacted.add(addr)
+                with suppress(OSError):  # The game asks again.
+                    await loop.sock_sendto(udp, data, addr)
+
             async def transmit():
-                nonlocal joining, download, nameless, server, goodbye
+                nonlocal joining, download, nameless, server, goodbye, held
                 budget = GamePacketBudget()
                 async for msg in ws:
                     if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 6 + GAME_PAYLOAD:
@@ -1606,21 +1719,17 @@ async def run(args, *, stop=None):
                             pending_info[addr] = (challenge, loop.time())
                     elif data.startswith(OOB + b'getstatus'):
                         remember_status(data, pending_status, addr, loop.time())
-                    # A match hosted here bans by the key's number, which the relay gives. Whoever asks with a hash
-                    # that is none of their keys, or without one, would be let in as somebody else.
-                    keyless = False
-                    if matches and matches.owns(addr):
-                        key_hash = game_messages.asks_to_join(data)
-                        if key_hash is not None:
-                            number = person.number(key_hash, loop.time())
-                            keyless = number is None
-                            if number:
-                                matches.open[addr].learn(key_hash, number)
-                    # The game asks for a number first, and repeats that and its request until it hears something.
-                    if data.startswith(OOB + b'getchallenge') and not keyless:
-                        # A new attempt, so the key has its time again.
-                        nameless = None
-                        tries(addr)
+                    # A server of the original game bans by the number that the key server has for the hash in this
+                    # question. All players here have one address there, so a page could ask with the hash of another
+                    # one, or without any, and be let in and banned as that player. It has to be a key they showed.
+                    key_hash = None if local else game_messages.asks_to_join(data)
+                    keyless = key_hash is not None and (
+                        not person.may_ask(key_hash, loop.time(), held is not None and held[:2] == (addr, key_hash)) or
+                        bool(matches and matches.owns(addr)) and person.number(key_hash, loop.time()) is None)
+                    if keyless:
+                        # The game repeats this until it hears something, and only the last one counts.
+                        held = addr, key_hash, functools.partial(ask, addr, data, key_hash)
+                        person.waiting[key_hash] = held[2]
                     if keyless or named_player(data) and not person.holds(data, loop.time()):
                         if not nameless or nameless[0] != addr:
                             nameless = addr, loop.time()
@@ -1629,6 +1738,12 @@ async def run(args, *, stop=None):
                             ended('no_key_seen')
                             await ws.send_bytes(msg.data[:6] + OOB + NO_KEY)
                         continue
+                    if key_hash is not None:
+                        await ask(addr, data, key_hash)
+                        continue
+                    if data.startswith(OOB + b'getchallenge'):
+                        nameless = None
+                        tries(addr)
                     if data.startswith(OOB + b'connect '):
                         nameless = goodbye = None
                         if addr != server:
@@ -1664,6 +1779,8 @@ async def run(args, *, stop=None):
                         with suppress(OSError):
                             udp.sendto(goodbye, server)
                 ended('unanswered')
+                if held and person.waiting.get(held[1]) is held[2]:
+                    del person.waiting[held[1]]
                 joined.discard(ws)
                 person.joining.discard(download)
                 if match:
@@ -1852,9 +1969,12 @@ async def run(args, *, stop=None):
                         if loop.time() < next_authorization:
                             continue
                         next_authorization = loop.time() + 1
-                        counts.add('keys', person.shows_key(msg.data, loop.time()))
-                    elif (not budget.accepts(msg.data, loop.time()) or
-                          named_player(msg.data) and not person.holds(msg.data, loop.time())):
+                        await show_key(person, msg.data, functools.partial(loop.sock_sendall, udp))
+                        continue
+                    key_hash = None if local else game_messages.asks_to_join(msg.data)
+                    if (not budget.accepts(msg.data, loop.time()) or
+                            key_hash is not None and not person.may_ask(key_hash, loop.time(), True) or
+                            named_player(msg.data) and not person.holds(msg.data, loop.time())):
                         continue
                     await loop.sock_sendall(udp, msg.data)
 
