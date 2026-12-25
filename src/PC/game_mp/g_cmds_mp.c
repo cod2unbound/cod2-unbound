@@ -1,7 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/server_mp/cod2x_server.h"
 #endif
 extern scr_const_t scr_const;
@@ -50,7 +50,7 @@ extern const dvar_t *Dvar_RegisterString_mac(const char *dvarName, const char *v
 extern void Cbuf_ExecuteText(int exec_when, const char *text);
 extern void SV_GetConfigstring(int index, char *buffer, int bufferLength);
 extern qboolean SV_MapExists(const char *name);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddString(const char *);
 #else
 extern unsigned int Scr_AddString(const char *value);
@@ -84,7 +84,7 @@ extern qboolean G_ClientCanSpectateTeam(gclient_t *client, team_t team);
 extern qboolean SV_GetArchivedClientInfo(int clientNum, int *pArchiveTime, playerState_t *ps, clientState_t *cs);
 extern void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int meansOfDeath, int iWeapon, const vec_t *vDir, const hitLocation_t hitLoc, int psTimeOffset);
 extern char *vtos(const vec_t *v);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void G_PrintEntities(void);
 #else
 extern unsigned char G_PrintEntities(void);
@@ -263,7 +263,7 @@ char *ConcatArgs(int start)
 
 void G_setfog(const char *fogstring)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     level_locals_t *lvl = &level;
     float time;
     float r;
@@ -500,7 +500,7 @@ void Cmd_CallVote_f(gentity_t *ent)
         Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString),
                     "GAME_VOTE_GAMETYPE\x14%s", Scr_GetGameTypeNameForScript(arg2));
     } else if (!I_stricmp(arg1, "map_restart")) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_sprintf(lvl->voteString, sizeof(lvl->voteString), "fast_restart");
         Com_sprintf(lvl->voteDisplayString, sizeof(lvl->voteDisplayString), "GAME_VOTE_MAPRESTART");
 #else
@@ -568,7 +568,7 @@ void Cmd_CallVote_f(gentity_t *ent)
     lvl->voteYes = 1;
     lvl->voteNo = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x1a5a0c bounds the EF_VOTED clear by level.maxclients; a stale flag
        on a slot past numConnectedClients would block that client's vote. */
     for (i = 0; i < lvl->maxclients; ++i)
@@ -637,7 +637,7 @@ void Cmd_SetViewpos_f(gentity_t *ent)
     int i;
 
     if (!(g_cheats)->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         SV_GameSendServerCommand(ent - g_entities, SV_CMD_CAN_IGNORE, va("%c \"GAME_CHEATSNOTENABLED\"", 101));
 #else
         SV_GameSendServerCommand(ent - g_entities, SV_CMD_RELIABLE, va("%c \"GAME_CHEATSNOTENABLED\"", 101));
@@ -647,7 +647,7 @@ void Cmd_SetViewpos_f(gentity_t *ent)
 
     if (SV_Cmd_Argc() != 5)
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         SV_GameSendServerCommand(ent - g_entities, SV_CMD_CAN_IGNORE, va("%c \"GAME_USAGE\x15: setviewpos x y z yaw\"", 101));
 #else
         SV_GameSendServerCommand(ent - g_entities, SV_CMD_RELIABLE, va("%c \"GAME_USAGE\x15: setviewpos x y z yaw\"", 101));
@@ -742,7 +742,7 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *chatText)
         mode = 0;
 
     I_strncpyz(cleanname, ent->client->sess.cs.name, sizeof(cleanname));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* Names keep their colours only on the scoreboard, as on CoD2x servers. */
     SV_Cod2xStripTextCodes(cleanname, cleanname, strlen(cleanname) + 1);
 #endif
@@ -796,7 +796,7 @@ void G_Say(gentity_t *ent, gentity_t *target, int mode, const char *chatText)
     if ((g_dedicated)->current.integer)
         Com_Printf("%s%s\n", name, text);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (j = 0; j < level.maxclients; ++j)
         G_SayTo(ent, &g_entities[j], mode, color, name, text);
 #else
@@ -946,7 +946,7 @@ void Cmd_Give_f(gentity_t *ent)
         if (amount) {
             ent->health += amount;
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ent->health = ent->client->ps.stats[2];
 #else
             ent->health = ent->client->ps.stats[0];
@@ -966,7 +966,7 @@ void Cmd_Give_f(gentity_t *ent)
         BG_TakePlayerWeapon(ps, (signed char)ps->weaponslots[2]);
 
         for (i = 1; i <= BG_GetNumWeapons(); ++i) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!BG_DoesWeaponRequireSlot(i) || (i > maxCurrentWeapon && BG_IsAnyEmptyPrimaryWeaponSlot(ps))) {
 #else
             if (!BG_DoesWeaponRequireSlot(i) || i <= maxCurrentWeapon || BG_IsAnyEmptyPrimaryWeaponSlot(ps)) {
@@ -1132,7 +1132,7 @@ void ClientCommand(int clientNum)
         return;
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (!I_stricmp(cmd, "tell")) {
         if (SV_Cmd_Argc() <= 1)
             return;
@@ -1287,7 +1287,7 @@ void ClientCommand(int clientNum)
         return;
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (!I_stricmp(cmd, "gc")) {
         Cmd_GameCommand_f(ent);
         return;

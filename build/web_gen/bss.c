@@ -282,12 +282,12 @@ unsigned char shortestMatch[1024];
 BSSINT matchCount;
 BSSINT completionString;
 unsigned char tinystr[120];
-unsigned char cg_itemsArray[9216];
-unsigned char cg_weaponsArray[55808];
-unsigned char cg_entitiesArray[561152];
+itemInfo_t cg_itemsArray[256];
+weaponInfo_t cg_weaponsArray[128];
+centity_t cg_entitiesArray[1024];
 
 unsigned char cgsArray[sizeof(cgs_t)];
-unsigned char cgArray[997788];
+cg_t cgArray[1];
 unsigned char g_mapLoaded[1];
 unsigned char g_ambientStarted[3];
 unsigned char buffer_00e86a20[1120];
@@ -567,10 +567,10 @@ BSSINT player_dmgtimer_minScale;
 BSSINT player_dmgtimer_maxTime;
 BSSINT player_dmgtimer_timePerPoint;
 BSSINT player_turnAnims;
-BSSINT player_spectateSpeedScale;
+/* wasm duplicate omitted: player_spectateSpeedScale */
 BSSINT player_backSpeedScale;
 BSSINT player_strafeSpeedScale;
-BSSINT player_footstepsThreshhold;
+/* wasm duplicate omitted: player_footstepsThreshhold */
 BSSINT player_moveThreshhold;
 BSSINT player_adsExitDelay;
 BSSINT player_scopeExitOnDamage;
@@ -589,22 +589,22 @@ BSSINT bg_bobAmplitudeProne;
 BSSINT bg_bobAmplitudeDucked;
 BSSINT bg_bobAmplitudeStanding;
 BSSINT bg_swingSpeed;
-BSSINT friction;
-BSSINT stopspeed;
-BSSINT inertiaAngle;
-BSSINT inertiaDebug;
-BSSINT inertiaMax;
-BSSINT bg_fallDamageMaxHeight;
-BSSINT bg_fallDamageMinHeight;
+/* wasm duplicate omitted: friction */
+/* wasm duplicate omitted: stopspeed */
+/* wasm duplicate omitted: inertiaAngle */
+/* wasm duplicate omitted: inertiaDebug */
+/* wasm duplicate omitted: inertiaMax */
+/* wasm duplicate omitted: bg_fallDamageMaxHeight */
+/* wasm duplicate omitted: bg_fallDamageMinHeight */
 BSSINT bg_foliagesnd_resetinterval;
 BSSINT bg_foliagesnd_fastinterval;
 BSSINT bg_foliagesnd_slowinterval;
 BSSINT bg_foliagesnd_maxspeed;
 BSSINT bg_foliagesnd_minspeed;
-BSSINT bg_prone_yawcap;
-BSSINT bg_ladder_yawcap;
-BSSINT player_view_pitch_down;
-unsigned char player_view_pitch_up[112];
+/* wasm duplicate omitted: bg_prone_yawcap */
+/* wasm duplicate omitted: bg_ladder_yawcap */
+/* wasm duplicate omitted: player_view_pitch_down */
+/* wasm duplicate omitted: player_view_pitch_up */
 unsigned char cm[384];
 unsigned char bg_weaponDefs[608];
 unsigned char scrVmPub[17184];
@@ -978,9 +978,9 @@ unsigned char cgDC[640];
 BSSINT old_com_frameTime;
 unsigned char frame_msec[28];
 unsigned char re_0121c6a0[352];
-unsigned char cl_pinglist[16704];
+ping_t cl_pinglist[16];
 unsigned char g_waitingForServer[32];
-unsigned char cls[2755264];
+clientStatic_t cls;
 
 unsigned char clientConnections[sizeof(clientConnection_t)];
 
@@ -1097,14 +1097,8 @@ BSSINT rcon_password;
 BSSINT sv_zombietime;
 BSSINT sv_timeout;
 unsigned char sv_fps[108];
-#if defined(__x86_64__)
-
 server_t sv;
 serverStatic_t svs;
-#else
-unsigned char sv[390528];
-unsigned char svs[41216];
-#endif
 BSSINT con_restricted;
 BSSINT con_miniconlines;
 BSSINT con_minicontime;
@@ -1113,7 +1107,7 @@ unsigned char con_gamemessagetime[16];
 unsigned char cl_serverStatusList[131680];
 unsigned char scr_initialized[128];
 unsigned char markVerts[69632];
-unsigned char cg_markPolys[663552];
+MarkPoly cg_markPolys[1024];
 unsigned char cg_freeMarkPolys[128];
 unsigned char buf_017dd900[128];
 BSSINT cl_bypassMouseInput;
@@ -1195,7 +1189,7 @@ BSSINT g_maxclients;
 BSSINT g_password;
 unsigned char g_gametype_017e1a58[40];
 unsigned char g_entities[573440];
-unsigned char level_bgs[813568];
+bgs_t level_bgs;
 unsigned char level[13952];
 unsigned char itemRegistered[1024];
 unsigned char g_hudelems[143392];

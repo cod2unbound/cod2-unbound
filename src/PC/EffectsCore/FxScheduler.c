@@ -1,10 +1,10 @@
 #include "common_types.h"
 #include "imports.h"
-#if defined(COD2_X64) || COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "PC/EffectsCore/fx_memory.h"
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Scheduled effects are 0x50 bytes with a 32-bit link at 0x4c on i386. The
    native record is larger and its link widens into the tail padding, as
    FxUtil's SCH_NEXT reads it. */
@@ -219,7 +219,7 @@ Bool FX_GetBoltingFrame(const PrimitiveTemplate *primTemp, const FxBoltInfo *bol
     }
 
     acquired = FxBoltFrame_Acquire(bolt);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     newFrame = acquired.value;
     oldFrame = boltFrame->value;
 #else
@@ -252,7 +252,7 @@ Bool FX_GetBoltingFrame(const PrimitiveTemplate *primTemp, const FxBoltInfo *bol
         FxBoltFrame_Release(newFrame);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     curFrame = boltFrame->value;
 #else
     curFrame = (FxBoltFrame *)(void *)(size_t)boltFrame->_placeholder;
@@ -283,7 +283,7 @@ void FxScheduler_CreateEffect(const FxScheduler *_this, const EffectTemplate *fx
 
     AxisCopy( (vec3_t (*))((const vec_t *)axis), (vec3_t (*))((vec_t *)ax));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (primTemp->mSpawnFlags & 0x100) {
         float angle = flrand(0.0f, 360.0f);
         RotatePointAroundVector(ax[1], ax[0], (const vec_t *)axis + 3, angle);
@@ -377,7 +377,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
     int rangeCheck;
     float culldist;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     helper = *(FxHelper **)imp_theFxHelper;
 #else
     helper = *(FxHelper **)&imp_theFxHelper;
@@ -412,7 +412,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
             return;
         if (!FX_GetBoneOrientation(bolt, &or_))
             return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         AxisCopy(or_.axis, ax);
 #endif
     } else {
@@ -429,7 +429,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
         if (axis) {
             AxisCopy( (vec3_t (*))((const vec_t *)axis), (vec3_t (*))((vec_t *)ax));
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* The simple-effect overload uses forward +Z, right +X, up +Y. */
             ax[0][0] = 0.0f; ax[0][1] = 0.0f; ax[0][2] = 1.0f;
             ax[1][0] = 1.0f; ax[1][1] = 0.0f; ax[1][2] = 0.0f;
@@ -446,7 +446,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
     numAdded = 0;
     seedOffset = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* x64: guard a corrupt/truncated fx (bullet impacts reach here via
        CG_BulletHitEvent) before iterating fx->mPrimitives. */
     if (COD2_POINTER_LOOKS_TRUNCATED(fx) ||
@@ -462,7 +462,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
         float cullDistSq;
         int flags;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Culled and empty primitives still advance the Mac seed sequence. */
         seedOffset = (int)((unsigned int)i * 0x369d035u);
 #endif
@@ -473,7 +473,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
 
             distSq = Vec3DistanceSq(origin, helper->mCamera.vieworg);
             culldist = prim->mSpawnRange.mMin * helper->adsZoomFactor;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (distSq < culldist * culldist) {
 #else
             if (distSq > culldist * culldist) {
@@ -495,7 +495,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (prim->mSpawnFlags & 0x400) {
 #else
         if (prim->mSpawnFlags & 4) {
@@ -539,7 +539,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
 
             if (delay > 0) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ScheduledEffect *sfx = (ScheduledEffect *)FX_MEMORY_ALLOC(ScheduledEffect, sizeof(ScheduledEffect));
 #else
                 ScheduledEffect *sfx = (ScheduledEffect *)__Znam(0x50);
@@ -548,7 +548,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
                     continue;
                 memset(sfx, 0, sizeof(ScheduledEffect));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 sfx->mStartTime = (int)((unsigned int)helper->mTime + (unsigned int)delay);
 #else
                 sfx->mStartTime = helper->mTime + delay;
@@ -560,7 +560,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
 
                 sfx->mIndexInBatch = t;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 sfx->mSeed = (int)((unsigned int)FxHelper_GetSeed(helper) + (unsigned int)seedOffset);
 #else
                 sfx->mSeed = FxHelper_GetSeed(helper) + seedOffset;
@@ -580,7 +580,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
 
                 AxisCopy( (vec3_t (*))((const vec_t *)ax), (vec3_t (*))((vec_t *)sfx->mAxis));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 sfx->mScheduledNext = ((FxScheduler *)_this)->mScheduledHead;
                 ((FxScheduler *)_this)->mScheduledHead = sfx;
 #else
@@ -594,7 +594,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
             }
         }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         seedOffset += 0x369d035;
 #endif
     }
@@ -615,12 +615,12 @@ void FxScheduler_Clean(const FxScheduler *_this, unsigned char bRemoveTemplates,
     int foundTemplateToPreserve;
 
     while ((sfx = ((FxScheduler *)_this)->mScheduledHead) != NULL) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ((FxScheduler *)_this)->mScheduledHead = SFX_NEXT(sfx);
 #else
         ((FxScheduler *)_this)->mScheduledHead = (ScheduledEffect *)(size_t)sfx->mScheduledNext;
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         FX_MEMORY_FREE(sfx);
 #else
         __ZdaPv(sfx);
@@ -991,7 +991,7 @@ void FxScheduler_Archive(const FxScheduler *_this, FxArchive *arch)
         FxArchive_ReadData(arch, &pendingCount, 4);
 
         for (i = 0; i < pendingCount; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ScheduledEffect *newSfx = (ScheduledEffect *)FX_MEMORY_ALLOC(ScheduledEffect, sizeof(ScheduledEffect));
 #else
             ScheduledEffect *newSfx = (ScheduledEffect *)__Znam(0x50);
@@ -1008,7 +1008,7 @@ void FxScheduler_Archive(const FxScheduler *_this, FxArchive *arch)
                 if (fx && primIndex >= 0 && primIndex < fx->mPrimitiveCount &&
                     fx->mPrimitives[primIndex] != NULL) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     newSfx->mScheduledNext = sched_self->mScheduledHead;
 #else
                     newSfx->mScheduledNext = (int)(size_t)sched_self->mScheduledHead;
@@ -1018,7 +1018,7 @@ void FxScheduler_Archive(const FxScheduler *_this, FxArchive *arch)
                 } else {
 
                     if (newSfx)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                         FX_MEMORY_FREE(newSfx);
 #else
                         __ZdaPv(newSfx);
@@ -1036,7 +1036,7 @@ void FxScheduler_Archive(const FxScheduler *_this, FxArchive *arch)
             sfx = sched->mScheduledHead;
             while (sfx) {
                 ScheduledEffect_Archive(sfx, arch);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 sfx = SFX_NEXT(sfx);
 #else
                 sfx = (ScheduledEffect *)(size_t)sfx->mScheduledNext;

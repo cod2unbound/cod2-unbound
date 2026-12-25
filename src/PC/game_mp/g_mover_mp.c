@@ -1,6 +1,4 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include "common_types.h"
 #include "imports.h"
 extern level_locals_t level;
@@ -73,7 +71,7 @@ static void G_TraceCapsuleForEntity(trace_t *tr, gentity_t *check, vec_t *origin
     int passEntityNum;
 
     if ((_ENT(check)->clipmask) != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (check->r.contents & GMOVER_CONTENTS_0X04000000) {
 #else
         if ((_ENT(check)->r.contents) & 0x4) {
@@ -89,7 +87,7 @@ static void G_TraceCapsuleForEntity(trace_t *tr, gentity_t *check, vec_t *origin
     } else {
         passEntityNum = (_ENT(check)->s.number);
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     G_TraceCapsule(tr, origin, mins, maxs, origin, passEntityNum,
                    check->clipmask ? check->clipmask : 0x811);
 #else
@@ -131,7 +129,7 @@ static void trigger_use_shared(gentity_t *ent)
 
     if (G_SpawnString("cursorhint", "", &cursorhint)) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (I_stricmp(cursorhint, "HINT_INHERIT") == 0) {
 #else
         if (I_stricmp(cursorhint, "HINT_NOICON") == 0) {
@@ -173,7 +171,7 @@ static void trigger_use_shared(gentity_t *ent)
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "Too many different hintstring key values on trigger_use entities. Max allowed is %i", 32);
 #else
         Com_Error(1, "Too many different hintstring key values on trigger_use ent", 32);
@@ -389,14 +387,12 @@ void G_MoverTeam(gentity_t *ent)
 
     pushed_p = pushed;
 
-#if defined(COD2_X64)
+#if !defined(__EMSCRIPTEN__) || COD2_PORT_DEBUG
     COD2_NATIVE_TRACE_ONLY(
-#endif
     { extern const char *SL_ConvertToString(unsigned int); extern void Com_Printf(const char *, ...);
       Com_Printf("[mover] num=%d eType=%d posTr=%d aposTr=%d class=%s\n",
                  _ENT(ent)->s.number, _ENT(ent)->s.eType, _ENT(ent)->s.pos.trType, _ENT(ent)->s.apos.trType,
                  SL_ConvertToString((unsigned int)_ENT(ent)->classname)); }
-#if defined(COD2_X64)
       )
 #endif
     BG_EvaluateTrajectory((&_ENT(ent)->s.pos), LEVEL_TIME, origin);

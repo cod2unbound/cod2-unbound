@@ -9,7 +9,7 @@ void R_ResetShadowCookies(void)
     shadowCookieGlob.lastTime = -1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #include <stdlib.h>
 
 extern GfxScene scene;

@@ -1,4 +1,5 @@
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#include "cod2_platform.h"
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_demo.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -14,7 +15,7 @@ static Cod2xDemoProgress demo_progress;
 /* The macOS, Linux and Windows builds link libcurl (Windows a static one, on its
    own TLS). Elsewhere no upload URL is accepted, nothing is queued and quitting
    never waits for an upload. */
-#if defined(__APPLE__) || defined(__linux__) || defined(_WIN32)
+#if !COD2_HOSTED && (defined(__APPLE__) || defined(__linux__) || defined(_WIN32))
 #define COD2X_DEMO_UPLOADS 1
 #else
 #define COD2X_DEMO_UPLOADS 0
@@ -112,7 +113,7 @@ int Cod2x_DemoUploadAllowed(const char *url)
 
 int Cod2x_DemoUploadURL(char *url, size_t capacity, const char *base, const char *name)
 {
-    if (!url || !capacity || !name || !base)
+    if (!COD2X_DEMO_UPLOADS || !url || !capacity || !name || !base)
         return 0;
     /* Marker creation precedes validation; validation belongs to the uploader. */
     snprintf(url, capacity, "%s%s", base, name);

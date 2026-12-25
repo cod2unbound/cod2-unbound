@@ -59,7 +59,7 @@ void R_UsedCachedStaticModelSurface(GfxStaticModelSurfaceCached *surf)
     treeIndex = ((unsigned int)((char *)surf - (char *)&s_cache)) / sizeof(static_model_tree_t);
     static_model_tree_t *tree = &s_cache.trees[treeIndex];
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x: an entry not linked into the used list yet would be unlinked
        through a null pointer; leave it as it is. */
     if (!tree->usedlist.next || !tree->usedlist.prev)
@@ -140,7 +140,7 @@ void R_InitStaticModelCache(void)
 
 static __attribute_regparm__(3) void SMC_FreeCachedSurface_r(static_model_cache_t *cache, void *tree, int nodeIndex, int levelsToLeaf)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     static_model_tree_t *t = tree;
     static_model_node_t *node = &t->nodes[nodeIndex];
     /* Heap node numbering: each node covers 2^levelsToLeaf of the 16 leaves. */
@@ -542,7 +542,7 @@ GfxStaticModelSurfaceCached *R_CacheStaticModelSurface(GfxStaticSurface *staticS
         listIndex = 9 - bitCount;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The index cache has room for two triangles a vertex; more ran into the
        next surface's place, and past the end from the last one. */
     if (xsurf->triCount > blockSize * 2)
@@ -968,7 +968,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
 #if defined(COD2_X64)
                 R_LOG("dx.smodelCacheVb->Unlock()\n");
 #endif
-                ((void(D3DVTCC *)(void *))vtable[0x30 / 4])(vb);
+                ((HRESULT(D3DVTCC *)(void *))vtable[0x30 / 4])(vb);
             } while (*(volatile int *)&alwaysfails != 0);
         }
     } else {
@@ -1022,7 +1022,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
                     int li;
 
                     for (li = 0; li < lightCount; li++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         float *lightData = (float *)&lights[li].Ambient;
 #else
                         float *lightData = (float *)&lights[li];
@@ -1051,7 +1051,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
                         float oneOver255 = 0.003921568859368563f;
                         int ch;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         /* Mac 0xe04d1 emits ARGB for the color converter. */
                         ch = (intptr_t)floorf((float)srcColor[3] * oneOver255 * 255.0f + 0.5f);
                         if (ch > 255)
@@ -1157,7 +1157,7 @@ void R_SkinStaticModelCachedCmd(SkinStaticModelCachedCmd *skinCmd, SkinBuffers *
 #if defined(COD2_X64)
                 R_LOG("dx.smodelCacheVb->Unlock()\n");
 #endif
-                ((void(D3DVTCC *)(void *))vtable[0x30 / 4])(vb);
+                ((HRESULT(D3DVTCC *)(void *))vtable[0x30 / 4])(vb);
             } while (*(volatile int *)&alwaysfails != 0);
         }
     }

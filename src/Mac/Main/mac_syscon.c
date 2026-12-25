@@ -138,7 +138,9 @@ void Sys_ShowConsole(int visLevel, qboolean quitOnClose)
     }
 }
 
-#if defined(COD2_X64)
+/* A COD2_HOSTED build's host layer defines Sys_ConsoleInput. */
+#if COD2_HOSTED
+#elif defined(COD2_X64)
 char *Sys_ConsoleInput(void)
 {
     fd_set fds;

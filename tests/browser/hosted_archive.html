@@ -1,0 +1,179 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hosted archive verification</title>
+<!-- Serve this file beside archive_writer.js, hosted_assets.js and a WasmFS cod2.js build on a fresh isolated loopback origin. -->
+<canvas id="canvas" hidden></canvas>
+<pre id="result">Starting archive test</pre>
+<script src="hosted_assets.js"></script>
+<script>
+async function checkArchive() {
+  const result = document.getElementById('result');
+  const require = (condition, message) => { if (!condition) throw Error(message); };
+  const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+  const bytes = Uint8Array.from({ length: 1255753 }, (_, i) => i % 251);
+  const digest = hex(await crypto.subtle.digest('SHA-256', bytes));
+  const file = { path: 'main/fixture.iwd', size: bytes.length, sha256: digest };
+  const root = await navigator.storage.getDirectory();
+  const disk = await root.getDirectoryHandle(HostedAssets.diskDirectory, {create: true});
+  const handle = await disk.getFileHandle(digest, {create: true});
+  const cache = await caches.open('cod2-hosted-iwd-v1');
+  const key = new URL('/game-data/' + digest, document.baseURI);
+  const fetchOriginal = globalThis.fetch;
+  const postMessage = Worker.prototype.postMessage;
+  let payload, mounts = 0, requests = 0, clonedWrites = 0;
+  Worker.prototype.postMessage = function(message, ...args) {
+    const result = postMessage.call(this, message, ...args);
+    if (message?.operation === 'write' && message.bytes?.byteLength) ++clonedWrites;
+    return result;
+  };
+  globalThis.fetch = (url, ...args) => {
+    if (!String(url).endsWith('/' + digest)) return fetchOriginal(url, ...args);
+    ++requests;
+    return Promise.resolve(new Response(payload));
+  };
+  const load = () => HostedAssets.load([file], (_, archive) => {
+    require(archive === undefined, 'Disk mount received a complete archive buffer');
+    ++mounts;
+  }, () => {}, true);
+  try {
+    await cache.delete(key);
+    const writer = await handle.createWritable();
+    await writer.write('prior');
+    await writer.close();
+    for (const [size, reason] of [[bytes.length, 'Checksum mismatch'], [bytes.length - 1, 'Incomplete download'],
+                                  [bytes.length + 1, 'Unexpected archive size']]) {
+      payload = new Uint8Array(size);
+      let message;
+      try { await load(); } catch (error) { message = error.message; }
+      require(message?.includes(reason) && mounts === 0, 'Expected ' + reason + ', received ' + message);
+      require(await (await handle.getFile()).text() === 'prior', 'Failed transfer replaced existing bytes');
+    }
+    await cache.put(key, new Response(new Uint8Array(bytes.length)));
+    payload = bytes;
+    await load();
+    const stored = await handle.getFile();
+    require(stored.size === bytes.length, 'Incorrect length after the final partial write');
+    require(hex(await crypto.subtle.digest('SHA-256', await stored.arrayBuffer())) === digest, 'Stored digest differs');
+    await load();
+    require(requests === 4 && mounts === 2, 'Unexpected download or mount count');
+    if (typeof handle.move === 'function' && navigator.locks) {
+      // Model a tab exiting mid-transfer. The next two importers share one fetch.
+      await disk.removeEntry(digest);
+      const pending = '.pending-' + digest;
+      const abandoned = await disk.getFileHandle(pending, {create:true});
+      const incomplete = await abandoned.createWritable();
+      await incomplete.truncate(bytes.length + 4096);
+      await incomplete.close();
+      await cache.delete(key);
+      await Promise.all([load(), load()]);
+      require(requests === 5 && mounts === 4, 'Concurrent imports did not share the verified archive');
+      const published = await (await disk.getFileHandle(digest)).getFile();
+      require(hex(await crypto.subtle.digest('SHA-256', await published.arrayBuffer())) === digest,
+              'Retry published stale staging bytes');
+      for await (const name of disk.keys()) require(name !== pending, 'Staging file survived publication');
+    }
+    // A fast origin can queue an entire archive before the first disk write.
+    // Require a bounded destination even if all the bytes are already available.
+    if (typeof ReadableStreamBYOBReader === 'function') {
+      await disk.removeEntry(digest);
+      await cache.delete(key);
+      // A completed fetch can have a short final block already queued.
+      // Safari rejects a minimum read larger than that tail after close.
+      payload = new ReadableStream({
+        type: 'bytes',
+        start(controller) {
+          controller.enqueue(bytes.slice());
+          controller.close();
+        }
+      });
+      await load();
+      const queued = await (await disk.getFileHandle(digest)).getFile();
+      require(hex(await crypto.subtle.digest('SHA-256', await queued.arrayBuffer())) === digest,
+              'A closed byte stream lost its final partial block');
+      await disk.removeEntry(digest);
+      await cache.delete(key);
+
+      let offset = 0, largest = 0;
+      payload = new ReadableStream({
+        type: 'bytes',
+        pull(controller) {
+          const request = controller.byobRequest;
+          require(request, 'Archive reader requested an unbounded chunk');
+          const view = request.view;
+          largest = Math.max(largest, view.byteLength);
+          const size = Math.min(view.byteLength, bytes.length - offset);
+          view.set(bytes.subarray(offset, offset + size));
+          offset += size;
+          request.respond(size);
+          if (offset === bytes.length) {
+            controller.close();
+            controller.byobRequest?.respond(0);
+          }
+        }
+      });
+      await load();
+      require(offset === bytes.length && largest <= 256 * 1024, 'Archive read exceeded one verification block');
+      const published = await (await disk.getFileHandle(digest)).getFile();
+      require(hex(await crypto.subtle.digest('SHA-256', await published.arrayBuffer())) === digest,
+              'Bounded read changed the archive');
+    }
+    // A Response backed by an ordinary stream cannot supply a BYOB reader.
+    await disk.removeEntry(digest);
+    await cache.delete(key);
+    payload = new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes.subarray(0, 17));
+        controller.enqueue(bytes.subarray(17));
+        controller.close();
+      }
+    });
+    await load();
+    const fallback = await (await disk.getFileHandle(digest)).getFile();
+    require(hex(await crypto.subtle.digest('SHA-256', await fallback.arrayBuffer())) === digest,
+            'Default stream reader changed the archive');
+    // Keep the length, path and digest key intact, changing one interior byte.
+    const damaged = bytes.slice();
+    damaged[bytes.length >> 1] ^= 1;
+    const overwrite = await (await disk.getFileHandle(digest)).createWritable();
+    await overwrite.write(damaged);
+    await overwrite.close();
+    await cache.delete(key);
+    const before = requests, priorMounts = mounts;
+    file.sha256_4mib = [digest];
+    payload = damaged;
+    let failure;
+    try { await load(); } catch (error) { failure = error.message; }
+    require(failure?.includes('Checksum mismatch') && mounts === priorMounts && requests === before + 1,
+            'Same-size disk corruption or a failed repair reached the game');
+    delete file.sha256_4mib;
+    payload = bytes;
+    await load();
+    await load();
+    const repaired = await (await disk.getFileHandle(digest)).getFile();
+    require(requests === before + 2 && hex(await crypto.subtle.digest('SHA-256',
+            await repaired.arrayBuffer())) === digest, 'Same-size disk corruption survived restart');
+    await cache.put(key, new Response(damaged));
+    const memoryLoad = () => HostedAssets.load([file], (_, archive) => {
+      require(archive.every((byte, i) => byte === bytes[i]), 'Same-size cache corruption reached the game');
+    }, () => {});
+    await memoryLoad();
+    await memoryLoad();
+    require(requests === before + 3, 'Expected exactly one repair of the in-memory cache');
+    require(clonedWrites === 0, 'Worker write copied the archive block');
+    result.textContent = 'PASS hosted archive verification';
+  } finally {
+    Worker.prototype.postMessage = postMessage;
+    globalThis.fetch = fetchOriginal;
+    await cache.delete(key);
+    await disk.removeEntry(digest);
+  }
+}
+var Module = {
+  canvas: document.getElementById('canvas'),
+  noInitialRun: true,
+  onRuntimeInitialized() {
+    checkArchive().catch(error => { document.getElementById('result').textContent = 'FAIL ' + error.message; });
+  }
+};
+</script>
+<script src="cod2.js"></script>

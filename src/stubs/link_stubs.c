@@ -781,7 +781,7 @@ char tr[64] __attribute__((aligned(4))) = { 0 };
 
 char TXNSetTypeAttributes[64] __attribute__((aligned(4))) = { 0 };
 extern unsigned char __ZN12UI_Component1gE[];
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 
 unsigned char UI_Component_g[224] __attribute__((alias("__ZN12UI_Component1gE")));
 #elif defined(_MSC_VER)

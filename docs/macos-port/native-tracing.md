@@ -33,9 +33,12 @@ python3 tools/check_trace_guards.py
 python3 -m unittest discover -s tools/tests -p test_trace_guards.py -v
 ```
 
-The source check follows native release preprocessor branches, ignores
-comments, and requires a local opt-in guard around tagged output and named
-trace-file opens. Its synthetic tests check unguarded tags/files, unrelated
+The browser has no such variable. Its release build leaves the trace lines out
+and its developers' build always writes them.
+
+The source check follows the preprocessor branches of the native release and
+then those of the browser's release. It ignores comments and requires a local
+opt-in guard around tagged output and named trace-file opens. Its synthetic tests check unguarded tags/files, unrelated
 environment variables, sibling and `else` branches, inverted/OR conditions,
 early returns, and preservation of legacy-only probes. It is a lexical guard
 check; normal compilation and runtime QA remain part of the full merge gate.

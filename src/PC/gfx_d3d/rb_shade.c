@@ -12,7 +12,7 @@ extern const dvar_t *r_objectiveColorDx7Min;
 extern const dvar_t *r_objectiveColorDx7Max;
 extern const dvar_t *r_outdoorAwayBias;
 extern const dvar_t *r_outdoorDownBias;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const dvar_t *sc_enable;
 extern const dvar_t *r_lightMap;
 extern const dvar_t *r_colorMap;
@@ -39,7 +39,7 @@ extern void RB_SetSampler(int samplerIndex, int samplerState, GfxImage *image);
 extern void RB_SetSamplerConstantDx7(unsigned int color);
 extern void RB_SetViewMatrixForWDx7(float w);
 extern void RB_UpdateFogColor(FogColorSrcEnum fogColorSrc);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void RB_ChangeGenTexCoords(int samplerIndex, int genTexCoords);
 extern void RB_UploadWaterTexture(GfxImage *image, water_t *water);
 #endif
@@ -63,13 +63,13 @@ extern void MatrixTranspose44(const float *in, float *out);
 extern void MatrixMultiply44(const float (*a)[4], const float (*b)[4], float (*out)[4]);
 extern void MatrixTransformVector44(const float *vec, const float (*mat)[4], float *out);
 extern Bool RB_GetViewport(GfxViewport *viewport);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(float *, float, float);
 #else
 extern void MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(void *proj, float width, float height);
 #endif
 extern void RB_UpdateViewport(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void RB_SetIteratorFog(void);
 #else
 extern int RB_SetIteratorFog(void);
@@ -105,11 +105,11 @@ void RB_BeginSurface(const Material *material, MaterialTechniqueType techType, i
 int RB_SetIndexData(const r_index_t *indices, int indexCount);
 void RB_DrawIndexedPrim(const GfxDrawPrimArgs *args, int primCount);
 static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samplerState);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void RB_GetTextureFromCode(int codeTexture, void **image, byte *samplerState);
 #endif
 static void RB_SetEntityHwLightsDx7_impl(vec4_t *colorForDir, float sunVisibility);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void RB_SetEntityHwLightsDx7(vec4_t *colorForDir, float sunVisibility);
 #endif
 void RB_CreateDynamicBuffers(void);
@@ -124,7 +124,7 @@ void RB_EndSurface(void);
 
 extern int g_tess_since_begin;
 int g_begin_surface_calls = 0;
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || COD2_HOSTED
 /* Set while the batch being collected holds only pictures that fill their whole viewport
  * (RB_DrawStretchPic); read where the 2D projection is built, below. */
 int rb_wholeViewportBatch = 0;
@@ -161,7 +161,7 @@ static int RB_MaterialNameContains(const Material *material, const char *needle)
 static void RB_X64TraceEndSurface(const char *stage, const Material *material,
                                   const MaterialTechnique *technique, const materialCommands_t *mc)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED())
         return;
 #endif
@@ -226,7 +226,7 @@ static void RB_X64TraceEndSurface(const char *stage, const Material *material,
 static void RB_X64TraceSampler(const char *stage, const Material *material, int argType, int dest,
                                const char *sourceName, int codeTexture, GfxImage *image, int samplerState)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED())
         return;
 #endif
@@ -279,7 +279,7 @@ void RB_BeginSurface(const Material *material, MaterialTechniqueType techType, i
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     RB_ClearNativeVertexColors();
 #endif
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || COD2_HOSTED
     rb_wholeViewportBatch = 0;
 #endif
 #if defined(COD2_X64)
@@ -589,7 +589,7 @@ static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samp
         *samplerState = 0x32;
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int mode = r_lightMap->current.integer;
 #else
             int mode = *(int *)((char *)*(void **)imp_r_lightMap + 8);
@@ -652,7 +652,7 @@ static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samp
     }
 
     case 19: {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         extern int RB_ShadowCookiesValid(void);
         int sc_on = RB_ShadowCookiesValid();
 #else
@@ -685,7 +685,7 @@ static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samp
     }
 
     case 21:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         *image = ((DxGlobals *)dx)->renderTargets[R_RENDERTARGET_FLOAT_Z].image;
 #if COD2_MAC_D3D9
         {
@@ -722,12 +722,8 @@ static void RB_GetTextureFromCode_impl(int codeTexture, void **image, byte *samp
     }
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_GetTextureFromCode(int codeTexture, void **image, byte *samplerState)
-{
-    RB_GetTextureFromCode_impl(codeTexture, image, samplerState);
-}
+#if COD2_HOSTED
+#include "rb_shade/01.inc"
 #else
 
 static void RB_GetTextureFromCode(int codeTexture, void **image, byte *samplerState)
@@ -782,12 +778,8 @@ static void RB_SetEntityHwLightsDx7_impl(vec4_t *colorForDir, float sunVisibilit
     }
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_SetEntityHwLightsDx7(vec4_t *colorForDir, float sunVisibility)
-{
-    RB_SetEntityHwLightsDx7_impl(colorForDir, sunVisibility);
-}
+#if COD2_HOSTED
+#include "rb_shade/02.inc"
 #else
 
 static void RB_SetEntityHwLightsDx7(vec4_t *colorForDir, float sunVisibility)
@@ -892,12 +884,8 @@ static void RB_SetupLighting_impl(void)
     }
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_SetupLighting(void)
-{
-    RB_SetupLighting_impl();
-}
+#if COD2_HOSTED
+#include "rb_shade/03.inc"
 #else
 
 static BM_NOINLINE void RB_SetupLighting(void)
@@ -1146,7 +1134,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
     case 0xCC:
         codeMatrix = ((char *)am + offsetof(GfxCodeMatrices, viewProjection));
         if (!((char *)codeMatrix)[offsetof(GfxCodeMatrix, valid) + 0]) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             MatrixMultiply44((vec4_t *)((char *)am + offsetof(GfxCodeMatrices, view)),
                              (vec4_t *)((char *)am + offsetof(GfxCodeMatrices, projection)),
                              (vec4_t *)codeMatrix);
@@ -1200,7 +1188,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
         RB_GetViewport(&viewport);
         MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(OGLProjection,
                                                           (float)viewport.width, (float)viewport.height);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Cookie view Y already follows texture rows. Its D3D integer center
          * maps to GL +0.5 in both axes, unlike the onscreen/2D Y direction. */
         if (tess.techType == 31 && !((r_backEndGlobals_t *)imp_backEnd)->projection2D)
@@ -1283,7 +1271,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
         if (!((char *)codeMatrix)[offsetof(GfxCodeMatrix, valid) + 0]) {
             const float *worldMat = RB_GetCodeMatrix_impl(0xBC, 0);
             const float *viewProj = RB_GetCodeMatrix_impl(0xC1, 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const vec4_t *outdoorMatrix = rgp.world->outdoorLookupMatrix;
             float awayBias = r_outdoorAwayBias->current.value;
 #else
@@ -1294,7 +1282,7 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
 
             biasVec[0] = 0.0f;
             biasVec[1] = 0.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             biasVec[2] = -awayBias;
 #else
             biasVec[2] = -*(float *)&awayBias;
@@ -1302,21 +1290,21 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
             biasVec[3] = 0.0f;
 
             MatrixTransformVector44((float *)(biasVec), (vec4_t *)(viewProj), (float *)(biasWorld));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             biasWorld[2] = downBias + biasWorld[2];
 #else
             biasWorld[1] += downBias;
 #endif
 
             MatrixTransformVector44((float *)(biasWorld),
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                     outdoorMatrix, (float *)(biasResult));
 #else
                                     (vec4_t *)((char *)(*(void **)&((r_global_permanent_t *)rgp)->world) + 0x1c0), (float *)(biasResult));
 #endif
 
             MatrixMultiply44((vec4_t *)(worldMat),
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                              outdoorMatrix, (vec4_t *)(codeMatrix));
 #else
                              (vec4_t *)((char *)(*(void **)&((r_global_permanent_t *)rgp)->world) + 0x1c0), (vec4_t *)(codeMatrix));
@@ -1360,12 +1348,8 @@ static const float *RB_GetCodeMatrix_impl(int source, int firstRow)
     return (float *)(codeMatrix + (firstRow + matrixIndex * 4) * 16);
 }
 
-#ifdef __EMSCRIPTEN__
-
-static const float *RB_GetCodeMatrix(int source, int firstRow)
-{
-    return RB_GetCodeMatrix_impl(source, firstRow);
-}
+#if COD2_HOSTED
+#include "rb_shade/04.inc"
 #else
 
 static const float *RB_GetCodeMatrix(int source, int firstRow)
@@ -1375,8 +1359,8 @@ static const float *RB_GetCodeMatrix(int source, int firstRow)
 
 #endif
 
-#if defined(COD2_X64)
-static GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState)
+#if COD2_RECONCILED
+COD2_HOST_VISIBLE GfxImage *RB_PrepareMaterialTexture(const MaterialTextureDef *texture, byte *samplerState)
 {
     GfxImage *image;
 
@@ -1434,7 +1418,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
         technique = (byte *)((MaterialTechniqueSet *)material->techniqueSet)->techniques[techType];
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (techType == 0x21) {
 #else
     if (vertDeclType == 0x21) {
@@ -1448,7 +1432,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
     {
         byte *g_special = (byte *)imp_g_special;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         *g_special = vertDeclType == 3;
 #else
         *g_special = (args == (const GfxDrawPrimArgs *)3) ? 1 : 0;
@@ -1468,6 +1452,9 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
     for (passIndex = 0; passIndex < passCount; passIndex++) {
         byte *pass;
+#if COD2_HOSTED
+        int detailSampler = 0;
+#endif
         int stateBits[2];
 
         if (isDx7) {
@@ -1488,7 +1475,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                 const Material *tessMat = ((materialCommands_t *)tess)->material;
                 refStateBits = (byte *)tessMat->stateBits;
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             stateMap = (byte *)((MaterialPassDx7 *)pass)->stateMap;
 #else
             stateMap = *(byte **)(pass + 8);
@@ -1526,7 +1513,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
                     if (!matched) {
                         const Material *mat2 = ((materialCommands_t *)RB_TessBase())->material;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         R_Error(0, "No rule in stateMap '%s' rule set %i matched the current material state for material '%s'",
                                 *(char **)stateMap, rsi, mat2->info.name);
 #else
@@ -1567,7 +1554,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
 
             {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 int fogSrc = ((MaterialPassDx7 *)pass)->fogToBlack ? 2 : 0;
 #else
                 int fogSrc = (*(byte *)(pass + 8) == 1) ? 0 : 2;
@@ -1576,7 +1563,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
 
             {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 byte passNormalize = ((MaterialPassDx7 *)pass)->gridLighting;
 #else
                 byte passNormalize = *(byte *)(pass + 4);
@@ -1590,7 +1577,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 #if defined(COD2_X64)
                         R_LOG("dx.device->SetRenderState( D3DRS_LIGHTING, pass->gridLighting ? 1 : 0 )\n");
 #endif
-                        ((void(D3DVTCC *)(void *, int, int))vt[0xe4 / 4])(dev, 0x89,
+                        ((HRESULT(D3DVTCC *)(void *, int, int))vt[0xe4 / 4])(dev, 0x89,
                                                                           passNormalize ? 1 : 0);
                     } while (*af);
                     dxState.gridLighting = passNormalize;
@@ -1608,7 +1595,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 #if defined(COD2_X64)
                         R_LOG("dx.device->SetFVF( fvf )\n");
 #endif
-                        ((void(D3DVTCC *)(void *, DWORD))vt[0x164 / 4])(dev, fvf);
+                        ((HRESULT(D3DVTCC *)(void *, DWORD))vt[0x164 / 4])(dev, fvf);
                     } while (*af);
                     dxState.fvf = fvf;
                     dxState.vertexDecl = NULL;
@@ -1621,14 +1608,14 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 #if defined(COD2_X64)
                         R_LOG("dx.device->SetFVF( fvf )\n");
 #endif
-                        ((void(D3DVTCC *)(void *, DWORD))vt[0x164 / 4])(dev, fvf);
+                        ((HRESULT(D3DVTCC *)(void *, DWORD))vt[0x164 / 4])(dev, fvf);
                     } while (*af);
                     dxState.fvf = fvf;
                     dxState.vertexDecl = NULL;
                 }
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (((MaterialPassDx7 *)pass)->objectiveGlow) {
 #else
             if (*(byte *)(pass + 7)) {
@@ -1648,7 +1635,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                 float t;
                 {
                     float frac = phase - floorf(phase);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     float angle = (float)((double)frac * 6.283185307179586);
 #else
                     float angle = frac * 6.283185307179586f;
@@ -1679,7 +1666,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             {
                 int samplerIndex;
                 for (samplerIndex = 0; samplerIndex < 2; samplerIndex++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     const MaterialPassDx7 *dx7Pass = (const MaterialPassDx7 *)pass;
                     const MaterialShaderArgument *sampler = &dx7Pass->samplers[samplerIndex];
                     void *image = NULL;
@@ -1808,7 +1795,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
 
                     if (!matched) {
                         const Material *mat4 = ((materialCommands_t *)RB_TessBase())->material;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         R_Error(0, "No rule in stateMap '%s' rule set %i matched the current material state for material '%s'",
                                 *(char **)stateMap, rsi, mat4->info.name);
 #else
@@ -2160,7 +2147,7 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                                 MaterialTextureDef *texDef = &textures[ti];
                                 if (texDef->name == textureName || strcmp(texDef->name, textureName) == 0) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                     image = RB_PrepareMaterialTexture(texDef, &samplerState);
 #else
                                     byte semantic = texDef->semantic;
@@ -2185,6 +2172,10 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
                         }
 
                         if (image) {
+#if COD2_HOSTED
+                            if (!strcmp(textureName, "detailMap"))
+                                detailSampler = 1;
+#endif
                             COD2_DEBUG_ONLY(RB_X64TraceSampler("material", ((materialCommands_t *)RB_TessBase())->material,
                                                type, destSampler, textureName, -1, (GfxImage *)image, samplerState);)
                             RB_SetSampler(destSampler, samplerState, (GfxImage *)(image));
@@ -2201,9 +2192,12 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (isDx7 && ((MaterialPassDx7 *)pass)->projectToInfinity)
             RB_SetViewMatrixForWDx7(0.0f);
+#endif
+#if COD2_HOSTED
+#include "rb_shade/05.inc"
 #endif
         { extern volatile int g_rigid_step; g_rigid_step = 13; }
         if (!((r_backEndGlobals_t *)backEnd)->projection2D) {
@@ -2220,10 +2214,13 @@ static BM_NOINLINE void __attribute_regparm__(3) RB_DrawSingleTechnique(Material
             { extern volatile int g_rigid_step; g_rigid_step = 14; }
             RB_DrawIndexedPrim(args, args->primCount);
         }
+#if COD2_HOSTED
+#include "rb_shade/06.inc"
+#endif
         { extern volatile int g_rigid_step; g_rigid_step = 15; }
 
         if (isDx7) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (((MaterialPassDx7 *)pass)->projectToInfinity)
                 RB_SetViewMatrixForWDx7(1.0f);
 #else
@@ -2340,8 +2337,8 @@ void RB_EndSurface(void)
 
     {
         uintptr_t ts = (uintptr_t)material->techniqueSet;   /* was unsigned int -> truncated ptr on x64 */
-#if COD2_WIN32_D3D9
-        /* With d3d9.dll loaded, Windows can place the material heap below 128 MB. */
+#if COD2_WIN32_D3D9 || defined(__EMSCRIPTEN__)
+        /* Windows and Wasm can allocate valid technique sets below 128 MiB. */
         if (!ts) {
 #else
         if (!ts || ts < 0x08000000u) {
@@ -2470,11 +2467,11 @@ void RB_EndSurface(void)
         if (!lockSlot) {
             static int lockslot_warn = 0;
             if (lockslot_warn++ < 5)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 COD2_NATIVE_TRACE_ONLY(
 #endif
                 fprintf(stderr, "[EndSurf] lockSlot NULL at dx->dynamicVertexBuffer, skipping draw\n");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 )
 #endif
             goto cleanup;
@@ -2531,7 +2528,7 @@ void RB_EndSurface(void)
 
                         void *device = ((DxGlobals *)imp_dx)->device;
                         void **vtable = *(void ***)device;
-                        ((void(D3DVTCC *)(void *, int, void *))vtable[0x104 / 4])(device, 0, d3dTexture);
+                        ((HRESULT(D3DVTCC *)(void *, unsigned int, void *))vtable[0x104 / 4])(device, 0, d3dTexture);
 
                         {
                             unsigned int texID = *(unsigned int *)((byte *)d3dTexture + 0x54);

@@ -51,13 +51,13 @@ static int compare_impact_files(const int *pe0, const int *pe1)
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int CG_RegisterImpactEffectsForDir(const char *dir, char *(*szEffectFile)[23], char *listbuf)
 #else
 static int CG_RegisterImpactEffectsForDir(const char *dir, char *(*szEffectFile)[23])
 #endif
 {
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     char listbuf[65536];
 #endif
 
@@ -157,7 +157,7 @@ static int CG_RegisterImpactEffectsForDir(const char *dir, char *(*szEffectFile)
 
         if (*errorMsg) {
             Com_Printf("^1ERROR: %s", errorMsg);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             return 0;
 #endif
         }
@@ -168,7 +168,7 @@ static int CG_RegisterImpactEffectsForDir(const char *dir, char *(*szEffectFile)
 
 FxImpactTable *CG_RegisterImpactEffects(const char *mapname)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     char *listbuf = (char *)Hunk_AllocateTempMemoryInternal(65536);
 #else
     char listbuf[65536];
@@ -177,7 +177,7 @@ FxImpactTable *CG_RegisterImpactEffects(const char *mapname)
     char *szEffectFile[11 * 23];
     memset(szEffectFile, 0, sizeof(szEffectFile));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     CG_RegisterImpactEffectsForDir("fx", (char *(*)[23])szEffectFile, listbuf);
 #else
     CG_RegisterImpactEffectsForDir("fx", (char *(*)[23])szEffectFile);
@@ -186,7 +186,7 @@ FxImpactTable *CG_RegisterImpactEffects(const char *mapname)
     if (mapname != NULL) {
         char mapdir[64];
         Com_sprintf(mapdir, 64, "fx/maps/%s", mapname);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         CG_RegisterImpactEffectsForDir(mapdir, (char *(*)[23])szEffectFile, listbuf);
 #else
         CG_RegisterImpactEffectsForDir(mapdir, (char *(*)[23])szEffectFile);
@@ -245,7 +245,7 @@ FxImpactTable *CG_RegisterImpactEffects(const char *mapname)
     }
 
     if (iBadCount != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("^1ERROR: %i missing entries in effect CSV files (see console for details)", iBadCount);
         return NULL;
 #else
@@ -253,7 +253,7 @@ FxImpactTable *CG_RegisterImpactEffects(const char *mapname)
         fx = NULL;
 #endif
     } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         fx->name = "";
 #else
         *(const char **)fx = "illusionoftypes";

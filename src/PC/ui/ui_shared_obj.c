@@ -174,7 +174,7 @@ static Bool __attribute_regparm__(2) UI_ParseMenuInternal(const char *menuFile, 
 MenuList *UI_LoadMenus(const char *menuFile, int imageTrack);
 MenuList *UI_LoadMenu(const char *menuFile, int imageTrack);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* g_load's x86 hand-packed layout (loadAssets@0, MenuList@56, itemDef_t*[256]@64,
  * menuDef_t*[128]@1088, packed into a 0x640 blob) relies on 4-byte pointers and
  * overflows/overlaps with 8-byte pointers on x64. Use separate typed storage. */
@@ -527,7 +527,7 @@ static inline __attribute__((always_inline)) void Item_InitDvarEditField(itemDef
 {
     editFieldDef_t *editDef;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!item->typeData.data || !Item_IsEditFieldDef(item)) {
 #else
     if (!item->dvar || !item->typeData.data || !Item_IsEditFieldDef(item)) {
@@ -708,7 +708,7 @@ qboolean ItemParse_dvarStrList(const char (*item)[4], int handle)
             }
 
             multiPtr->dvarStr[multiPtr->count] = String_Alloc(token.string);
-#if (COD2_APPLE_SDK && defined(__APPLE__)) || COD2_WINDOWS_NATIVE
+#if (COD2_APPLE_SDK && defined(__APPLE__)) || COD2_WINDOWS_NATIVE || COD2_HOSTED
             /* The SDL mixer in these clients offers one sound provider. The
                stock menu also lists three unsupported Creative Labs EAX providers. */
             if (itemDef->dvar && !I_stricmp(itemDef->dvar, "ui_mss_3d_provider") &&
@@ -771,7 +771,7 @@ void Menu_PostParse(menuDef_t *menu)
     memcpy(items, (void *)UI_MenuItemStorage(), size);   /* was g_load + 64 */
     if (((menuDef_t *)menu)->fullScreen) {
         rectDef_t rect;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         rect.horzAlign = menu->window.rect[0].horzAlign;
         rect.vertAlign = menu->window.rect[0].vertAlign;
 #endif
@@ -937,7 +937,7 @@ static Bool __attribute_regparm__(2) Menu_New(int handle, int imageTrack)
         memset(&token, 0, sizeof(token));
 
         if (!PC_ReadTokenHandle(handle, &token)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             PC_SourceError(handle, "end of file inside menu\n");
 #else
             PC_SourceError(handle, "end of file inside menu");
@@ -973,7 +973,7 @@ static Bool __attribute_regparm__(2) Menu_New(int handle, int imageTrack)
     if (menuList->menuCount > 0x7f) {
         /* The error leaves this function, and only 64 files can be open at a time. */
         PC_FreeSourceHandle(handle);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\025Menu_New: \024EXE_ERR_OUT_OF_MEMORY");
 #else
         Com_Error(ERR_DROP, "too many menus");
@@ -997,7 +997,7 @@ qboolean Item_Parse(int handle, const char (*item)[4])
         memset(&token, 0, sizeof(token));
 
         if (!PC_ReadTokenHandle(handle, &token)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             PC_SourceError(handle, "end of file inside menu item\n");
 #else
             PC_SourceError(handle, "end of file inside menu item");
@@ -1205,7 +1205,7 @@ qboolean ItemParse_dvar(const char (*item)[4], int handle)
     pc_token_t token;
 
     itemDef = (itemDef_t *)item;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Item_ValidateTypeData(itemDef, handle);
 #endif
     if (!PC_ReadTokenHandle(handle, &token)) {
@@ -1601,10 +1601,8 @@ qboolean ItemParse_type(const char (*item)[4], int handle)
     if (!UI_ParseIntToken(handle, &itemDef->type))
         return 0;
 
-#if defined(COD2_X64)
     Item_ValidateTypeData(itemDef, handle);
-#else
-    Item_ValidateTypeData(itemDef, handle);
+#if !COD2_RECONCILED
     Item_InitDvarEditField(itemDef);
 #endif
     return 1;
@@ -1649,7 +1647,7 @@ qboolean ItemParse_columns(const char (*item)[4], int handle)
     listPtr->numColumns = num;
 
     for (i = 0; i < num; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int pos;
         int width;
         int maxChars;
@@ -1683,7 +1681,7 @@ qboolean ItemParse_border(const char (*item)[4], int handle)
 
 qboolean ItemParse_visible(const char (*item)[4], int handle)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     int visible;
 
     if (!UI_ParseIntToken(handle, &visible))
@@ -1816,7 +1814,7 @@ qboolean ItemParse_execKeyInt(const char (*item)[4], int handle)
     return 1;
 }
 
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
 extern int SEH_GetCurrentLanguage(void);
 
 static FontHandle UI_RegisterLocaleFont(const char *fontRole, const char *fontName,
@@ -1844,7 +1842,7 @@ static FontHandle UI_RegisterLocaleFont(const char *fontRole, const char *fontNa
     return CL_RegisterFont(localizedName, imageTrack);
 }
 #endif
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
 
 static qboolean UI_ParseFontAsset(int handle, int imageTrack, const char *duplicateName,
                                  const char *fontRole)
@@ -1865,7 +1863,7 @@ static qboolean UI_ParseFontAsset(int handle, int imageTrack, const char *duplic
         return 0;
 
     (void)pointSize;
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
     font = UI_RegisterLocaleFont(fontRole, fontName, duplicateName, imageTrack);
 #else
     font = CL_RegisterFont(fontName, imageTrack);
@@ -1891,42 +1889,42 @@ static qboolean UI_ParseAssetGlobalDef(int handle, int imageTrack)
             return 1;
 
         if (!I_stricmp(token.string, "font")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$font", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$font"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "smallFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$smallfont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$smallfont"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "bigFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$bigfont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$bigfont"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "extraBigFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$extrabigfont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$extrabigfont"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "boldFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$boldfont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$boldfont"))
 #endif
                 return 0;
         } else if (!I_stricmp(token.string, "consoleFont")) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
             if (!UI_ParseFontAsset(handle, imageTrack, "$consolefont", token.string))
 #else
             if (!UI_ParseFontAsset(handle, imageTrack, "$consolefont"))
@@ -2028,7 +2026,7 @@ MenuList *UI_LoadMenus(const char *menuFile, int imageTrack)
         Com_Printf("^3WARNING: menu file not found: %s\n", menuFile);
         len = FS_FOpenFileByMode("ui/default.menu", &f, FS_READ);
         if (!f)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\025default.menu file not found. This is a default menu that you should have.\n");
 #else
             Com_Error(ERR_DROP, "default menu file not found");
@@ -2037,7 +2035,7 @@ MenuList *UI_LoadMenus(const char *menuFile, int imageTrack)
 
     if (len > 0x7fff) {
         FS_FCloseFile(f);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\025^1menu file too large: %s is %i, max allowed is %i",
                   menuFile, len, 0x8000);
 #else
@@ -2090,7 +2088,7 @@ MenuList *UI_LoadMenu(const char *menuFile, int imageTrack)
     if (!UI_ParseMenuInternal(menuFile, imageTrack)) {
         Com_Printf("^3WARNING: menu file not found: %s\n", menuFile);
         if (!UI_ParseMenuInternal("ui/default.menu", imageTrack))
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\025default.menu file not found. This is a default menu that you should have.\n");
 #else
             Com_Error(ERR_DROP, "default menu file not found");

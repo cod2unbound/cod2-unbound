@@ -5,7 +5,7 @@
 #include <string.h>
 extern scr_const_t scr_const;
 
-extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, int flags);
+extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, unsigned short flags);
 extern int BG_GetFirstAvailableOffhand(const playerState_t *ps, int offhandClass);
 extern int BG_GetFirstEquippedOffhand(const playerState_t *ps, int offhandClass);
 extern float CG_FadeHudMenu(const dvar_t *fadeDvar, int displayStartTime, int duration);
@@ -83,13 +83,13 @@ void CG_DrawOffHandName(rectDef_s *rect, struct Font_s *font, float scale, vec_t
 
     hud = hud_fade_offhand;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     time = (int)__builtin_rintf(hud->current.value * 1000.0f);
 #else
     time = (int)floorf(hud->current.value * 1000.0f + 0.5f);
 #endif
     fade = CG_FadeHudMenu( (const dvar_t *)((void *)hud), cg->offhandFadeTime, time);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     drawColor[3] = fade;
 #endif
 
@@ -139,7 +139,7 @@ void CG_UseOffHand(centity_t *cent, int event, int eventParam)
 
     clientNum = cent->nextState.number;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (clientNum == cg->nextSnap->ps.clientNum) {
 #else
     if (clientNum == cg->snap->ps.clientNum) {
@@ -216,13 +216,13 @@ void CG_DrawOffHandIcon(rectDef_s *rect, float scale, vec_t *color, MaterialHand
 
     hud = hud_fade_offhand;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     time = (int)__builtin_rintf(hud->current.value * 1000.0f);
 #else
     time = (int)floorf(hud->current.value * 1000.0f + 0.5f);
 #endif
     fade = CG_FadeHudMenu( (const dvar_t *)((void *)hud), cg->offhandFadeTime, time);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     drawColor[3] = fade;
 #endif
 
@@ -291,7 +291,7 @@ void CG_DrawOffHandHighlight(rectDef_s *rect, float scale, vec_t *color, Materia
 
     hud = hud_fade_offhand;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     time = (int)__builtin_rintf(hud->current.value * 1000.0f);
 #else
     time = (int)floorf(hud->current.value * 1000.0f + 0.5f);
@@ -369,13 +369,13 @@ void CG_DrawOffHandAmmo(rectDef_s *rect, struct Font_s *font, float scale, vec_t
 
     hud = hud_fade_offhand;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     time = (int)__builtin_rintf(hud->current.value * 1000.0f);
 #else
     time = (int)floorf(hud->current.value * 1000.0f + 0.5f);
 #endif
     fade = CG_FadeHudMenu( (const dvar_t *)((void *)hud), cg->offhandFadeTime, time);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     drawColor[3] = fade;
 #endif
 

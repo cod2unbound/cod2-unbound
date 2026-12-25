@@ -9317,7 +9317,7 @@ struct WaveletDecode {
     int bpp;
     int mipLevel;
     Bool dataInitialized;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     const byte *end; /* where the reader stops, when it is set */
 #endif
 };

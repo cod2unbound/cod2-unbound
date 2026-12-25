@@ -75,6 +75,8 @@ int Sys_SystemMemoryMB(void)
     return mb;
 }
 
+/* A COD2_HOSTED build's host layer defines Sys_DetectVideoCard. */
+#if !COD2_HOSTED
 void Sys_DetectVideoCard(int descLimit, char *description)
 {
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
@@ -91,7 +93,13 @@ void Sys_DetectVideoCard(int descLimit, char *description)
 #endif
 }
 
+#endif
+
+#if COD2_HOSTED
+Bool Sys_SupportsSSE(void)
+#else
 bool Sys_SupportsSSE(void)
+#endif
 {
 #ifdef BYTE_MATCH_DARWIN
     extern Boolean MacFeatures_HasGestaltAttribute(OSType inSelector, UInt32 inAttribute);

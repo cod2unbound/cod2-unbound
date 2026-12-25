@@ -1,4 +1,5 @@
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#include "cod2_platform.h"
+#if ((defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64) || COD2_HOSTED
 #include "common_types.h"
 #include "macos_audio.h"
 #include "macos_record.h"

@@ -1,3 +1,4 @@
+#include "cod2_platform.h"
 #include "corefoundation_stubs.h"
 
 CFIndex CFArrayGetCount(CFArrayRef array)
@@ -31,7 +32,11 @@ void CFRetain(CFTypeRef cf)
 {
 }
 
+#if COD2_HOSTED
+int CFPreferencesAppSynchronize(const void *application)
+#else
 int CFPreferencesAppSynchronize(void)
+#endif
 {
     return 1;
 }

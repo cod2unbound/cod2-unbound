@@ -71,6 +71,13 @@ void Com_Memcpy(void *destination, const void *source, int count)
     memcpy(destination, source, count);
 }
 
+#ifdef __EMSCRIPTEN__
+static void *AllocateProbeTable(int bytes)
+{
+    return calloc(1, bytes);
+}
+#endif
+
 static byte Quantize(float value)
 {
     int channel = (int)floorf(value * 255.0f + .5f);
@@ -86,6 +93,9 @@ int main(void)
     float *channels = &colors[0][0];
     byte expected[sizeof(uploaded)];
 
+#ifdef __EMSCRIPTEN__
+    ri.Hunk_AllocInternal = AllocateProbeTable;
+#endif
     renderer.current.integer = 3;
     world.smodelCount = 6;
     R_PrepareStaticModelLightingCache(&world, world.smodelCount);
@@ -126,6 +136,10 @@ int main(void)
     assert(backend.codeConsts[25][0] == .0625f);
     assert(backend.codeConsts[25][1] == .125f);
     assert(backend.codeConsts[25][2] == .25f);
-    puts("native static-model lighting: eight BGRA corners and distinct atlas coordinates passed");
+#ifdef __EMSCRIPTEN__
+    free(world.smodelLightingColorTable);
+    free(world.smodelLightingSunVisTable);
+#endif
+    puts("static-model lighting: eight BGRA corners and distinct atlas coordinates passed");
     return 0;
 }

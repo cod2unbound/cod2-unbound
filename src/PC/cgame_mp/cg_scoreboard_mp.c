@@ -35,7 +35,7 @@ extern unsigned int SEH_ReadCharFromString(const char **ppsText, qboolean *pbIsT
 
 extern int lastLeadTeam;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static const listColumnInfo_t columnInfo[6] = {
     { LCT_TALKING_ICON, 0.05f, "", 0 },
     { LCT_STATUS_ICON, 0.05f, "", 0 },
@@ -66,7 +66,7 @@ static float CG_DrawScoreboard_ListBanner(vec_t *color, float y, float listWidth
 float CG_DrawScoreboard_ScoresList(float alpha);
 qboolean CG_DrawScoreboard(void);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int CG_ScoreboardSigned32(uint32_t bits)
 {
     /* Keep the signed result defined even when the wrapped sign bit is set. */
@@ -82,7 +82,7 @@ qboolean CG_ScoreboardDisplayed(void)
 void CG_ScrollScoreboardUp(void)
 {
     if (cg->scoresTop > 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cg->scoresTop -= (*(const dvar_t **)imp_cg_scoreboardScrollStep)->current.integer;
 #else
         cg->scoresTop -= *(int *)(*(int *)imp_cg_scoreboardScrollStep + 8);
@@ -95,7 +95,7 @@ void CG_ScrollScoreboardUp(void)
 void CG_ScrollScoreboardDown(void)
 {
     if (cg->scoresOffBottom != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cg->scoresTop = CG_ScoreboardSigned32((uint32_t)cg->scoresTop +
             (uint32_t)(*(const dvar_t **)imp_cg_scoreboardScrollStep)->current.integer);
         int maxScroll = CG_ScoreboardSigned32((uint32_t)cg->numScores - 1u);
@@ -194,7 +194,7 @@ static clientInfo_t *CG_ScoreboardClientInfo(cg_t *cg, int clientNum)
     if (!cg || clientNum < 0 || clientNum >= 64)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return &cg->bgs.clientinfo[clientNum];
 #else
     return &((clientInfo_t *)((byte *)cg + CG_SCOREBOARD_CLIENTINFO_OFFSET))[clientNum];
@@ -248,7 +248,7 @@ static void CG_Scoreboard_DrawColumnString(const char *text, void *font, float x
         return;
 
     scale = 0.22f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     while ((float)UI_TextWidth(text, 0x7fffffff, (struct Font_s *)font, scale) > columnWidth)
 #else
     while ((float)UI_TextWidth(text, 0x7fffffff, (struct Font_s *)font, scale) > columnWidth && scale > 0.02f)
@@ -422,7 +422,7 @@ static float CG_DrawScoreboard_ListBanner(vec_t *color, float y, float listWidth
 
         if (column->type == LCT_SCORE)
             text = va((const char *)"%i", cg->teamScores[team]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         else if (column->type == LCT_PING)
 #else
         else if (column->type == LCT_DEATHS)
@@ -608,7 +608,7 @@ static float CG_Scoreboard_DrawHeader(vec_t *color, float y, float listWidth)
             float textX = x;
             if (column->iAlignment == 2)
                 textX += columnWidth - (float)UI_TextWidth(translation, 0, (struct Font_s *)font, 0.3f);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             UI_DrawText(translation, 0x7fffffff, font, textX, y + 14.0f * 0.84f, 0, 0, 0.3f, color, 3);
 #else
             UI_DrawText(translation, 0x7fffffff, font, textX, y + 11.76f, 0, 0, 0.3f, color, 3);
@@ -656,7 +656,7 @@ static void CG_Scoreboard_DrawScrollBar(float y, int drawLine, int totalLines, f
     int visibleLines;
 
     barHeight = 432.0f - y - 1.0f;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (barHeight <= 0.0f)
         return;
 #endif
@@ -667,14 +667,14 @@ static void CG_Scoreboard_DrawScrollBar(float y, int drawLine, int totalLines, f
 
     thumbY = y + 1.0f;
     thumbHeight = barHeight - 2.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cg->scoresTop != 0 && totalLines != 0)
 #else
     if (cg->scoresTop > 0 && totalLines > 0)
 #endif
         thumbY += ((float)cg->scoresTop / (float)totalLines) * thumbHeight;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     visibleLines = CG_ScoreboardSigned32((uint32_t)drawLine - (uint32_t)cg->scoresTop);
 #else
     visibleLines = drawLine - cg->scoresTop;
@@ -743,7 +743,7 @@ float CG_DrawScoreboard_ScoresList(float alpha)
     }
 
     if (cg->numScores > 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int i;
         for (i = 0; i < cg->numScores; ++i) {
             contentHeight += 12.0f;
@@ -822,7 +822,7 @@ qboolean CG_DrawScoreboard(void)
     float fontScale;
     float footerFontScale;
     struct Material *material;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     sbpicinfo_t borderLines[6];
 #else
     sbpicinfo_t borderLines[4];
@@ -849,7 +849,7 @@ qboolean CG_DrawScoreboard(void)
             if (fadePtr == 0) {
 
                 cg->killerName[0] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 return 0;
 #else
                 goto scoreboard_done;
@@ -904,7 +904,7 @@ qboolean CG_DrawScoreboard(void)
         numLines = CalcBorderLines(borderLines);
         if (numLines > 0) {
             int lineIdx;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 1.3 reads x/y/w/h from each of the six 16-byte records. */
             for (lineIdx = 0; lineIdx < numLines; lineIdx++) {
                 const sbpicinfo_t *line = &borderLines[lineIdx];
@@ -967,7 +967,7 @@ qboolean CG_DrawScoreboard(void)
                 mapLen = len;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Windows 0x4d9149 removes seven bytes on this fallback path.
              * Preserve its label while keeping short native names in bounds. */
             if (mapLen >= 7 && I_strnicmp(mapBuffer + mapLen - 3, (const char *)"bsp", 3) == 0)

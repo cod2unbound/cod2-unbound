@@ -58,6 +58,11 @@ int main(int argc, char **argv)
         snprintf(scriptText, sizeof(scriptText), "main() { a=1; [[a]](); }");
     else if (!strcmp(argv[1], "notify-wait"))
         snprintf(scriptText, sizeof(scriptText), "main() { level.flag=0; level thread waiter(); level notify(\"done\",7); waittillframeend; if(level.flag==7) observe(99); else observe(0); } waiter() { level waittill(\"done\",a); level.flag=a; }");
+    else if (!strcmp(argv[1], "notify-order"))
+        snprintf(scriptText, sizeof(scriptText),
+                 "main() { level thread waiter(); level notify(\"menu\", \"team_menu\", \"allies\"); } "
+                 "waiter() { level waittill(\"menu\", menu, response); "
+                 "if (menu == \"team_menu\" && response == \"allies\") observe(99); else observe(0); }");
     else if (!strcmp(argv[1], "match-wait"))
         snprintf(scriptText, sizeof(scriptText), "main() { level.flag=0; level thread waiter(); level notify(\"done\",7); waittillframeend; if(level.flag==0) observe(99); else observe(0); level notify(\"done\",7,9); waittillframeend; if(level.flag==1) observe(99); else observe(0); } waiter() { level waittillmatch(\"done\",7,9); level.flag=1; }");
     else if (!strcmp(argv[1], "thread-churn"))
@@ -109,7 +114,7 @@ int main(int argc, char **argv)
         !strcmp(argv[1], "endon-type") || !strcmp(argv[1], "switch-range") || !strcmp(argv[1], "function-pointer-type");
     if (!setjmp(runtimeError)) {
         Scr_FreeThread(Scr_ExecThread(handle, 0));
-        if (!strcmp(argv[1], "notify-wait") || !strcmp(argv[1], "match-wait") || !strcmp(argv[1], "thread-churn") || !strcmp(argv[1], "endon-churn") || !strcmp(argv[1], "nested-wait-churn") || !strcmp(argv[1], "nested-thread-churn")) {
+        if (!strcmp(argv[1], "notify-wait") || !strcmp(argv[1], "notify-order") || !strcmp(argv[1], "match-wait") || !strcmp(argv[1], "thread-churn") || !strcmp(argv[1], "endon-churn") || !strcmp(argv[1], "nested-wait-churn") || !strcmp(argv[1], "nested-thread-churn")) {
             extern void Scr_RunCurrentThreads(void);
             Scr_RunCurrentThreads();
         }

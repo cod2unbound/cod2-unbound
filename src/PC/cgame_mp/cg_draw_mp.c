@@ -4,12 +4,12 @@
 #include "cg_cod2x_spectator.h"
 #include "cg_demo_bar.h"
 #include "cg_demo_camera.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include <stdlib.h>
 extern void Com_Printf(const char *, ...);
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -52,9 +52,11 @@ extern const dvar_t *cg_subtitlePosX;
 extern const dvar_t *cg_subtitlePosY;
 extern const dvar_t *cg_subtitles;
 extern const dvar_t *cg_synchronousClients;
-#if defined(COD2_X64) && COD2_X64
-extern const dvar_t *cg_descriptiveText;
+#if COD2_RECONCILED
 extern weaponInfo_t cg_weaponsArray[];
+extern const dvar_t *cg_descriptiveText;
+#endif
+#if COD2_RECONCILED
 extern void Com_Printf(const char *, ...);
 #endif
 
@@ -84,7 +86,7 @@ static int previous;
 static struct trStatistics_t rendererStats;
 static int fps_previousTimes[32];
 static int fps_index;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static vec4_t colorWhiteFaded = { 1.0f, 1.0f, 1.0f, 0.75f };
 static vec4_t colorGreenFaded = { 0.0f, 1.0f, 0.0f, 0.75f };
 static vec4_t colorRedFaded = { 0.75f, 0.25f, 0.0f, 0.75f };
@@ -181,7 +183,7 @@ extern void Window_AddDynamicFlags(Window *window, int flags);
 /* Declared int here, but the real function returns void and takes a Window*. A caller
    does `return Window_RemoveDynamicFlags(..)`, so correcting the signature would change
    that caller's return value -- needs care. */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Window_RemoveDynamicFlags(Window *, const int);
 #else
 extern int Window_RemoveDynamicFlags(void *window, int flags);
@@ -244,7 +246,7 @@ static inline __attribute__((always_inline)) qboolean CG_UpdateCameraShakeStreng
 
 void CG_StartShakeCamera(float scale, int duration, const vec_t *src, float radius)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cameraShake_t temp = { 0 };
 #else
     cameraShake_t temp;
@@ -556,7 +558,7 @@ unsigned int CG_DrawCrosshairNames(void)
     end[0] = start[0] + cg->refdef.viewaxis[0][0] * 8192.0f;
     end[1] = start[1] + cg->refdef.viewaxis[0][1] * 8192.0f;
     end[2] = start[2] + cg->refdef.viewaxis[0][2] * 8192.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     CG_TraceCapsule(&trace, start, traceMins, traceMaxs, end, cg->nextSnap->ps.clientNum, 0x2000001);
 #else
     CG_TraceCapsule(&trace, start, traceMins, traceMaxs, end, cg->snap->ps.clientNum, 0x2000001);
@@ -580,7 +582,7 @@ unsigned int CG_DrawCrosshairNames(void)
         return 0;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     localClientInfo = &cg->bgs.clientinfo[cg->nextSnap->ps.clientNum];
 #else
     localClientInfo = &cg->bgs.clientinfo[cg->snap->ps.clientNum];
@@ -602,7 +604,7 @@ unsigned int CG_DrawCrosshairNames(void)
     if (!name || !name[0]) {
         return 0;
     }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x text.cpp: every code goes, so a double "^^11" no longer colours the name. */
     if (Cod2x_TextEnabled())
         SV_Cod2xStripTextCodes(name, name, strlen(name) + 1);
@@ -693,7 +695,7 @@ unsigned int CG_CheckTimedMenus(void)
 
             CG_MenuShowNotify(1);
             hasChange = 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             buttonBits = curCmd.buttons;
             goto after_weapon_buttons;
         }
@@ -720,7 +722,7 @@ unsigned int CG_CheckTimedMenus(void)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 after_weapon_buttons:
     if (buttonBits & 0x30000) {
 #else
@@ -757,7 +759,7 @@ after_buttons:
     health = CG_CalcPlayerHealth();
     {
         float threshold = hud_health_startpulse_injured->current.value;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (threshold > health) {
             CG_MenuShowNotify(0);
             goto after_health_fade;
@@ -791,7 +793,7 @@ after_buttons:
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 after_health_fade:
     if (CG_CheckPlayerForLowAmmo() || CG_CheckPlayerForLowClip()) {
 #else
@@ -909,7 +911,7 @@ after_health_fade:
     if (!menu) {
         return 0;
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Window_RemoveDynamicFlags(menu, 4);
     return 0;
 #else
@@ -1022,7 +1024,7 @@ unsigned int CG_ShakeCamera(void)
     }
 
     if (bestSize <= 0.0f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cg->cameraShakePhase = (float)((double)crandom() * 3.141592653589793);
 #else
         cg->cameraShakePhase = crandom() * 3.14159265358979323846f;
@@ -1035,17 +1037,17 @@ unsigned int CG_ShakeCamera(void)
     }
 
     phase = cg->cameraShakePhase;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cg->refdefViewAngles[0] += (float)sin((double)sx * 25.132741228718345 + (double)phase) * bestRumble * 18.0f * bestSize;
 #else
     cg->refdefViewAngles[0] += (float)sin((double)(sx * 25.132741228718345f + phase)) * bestRumble * 18.0f * bestSize;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cg->refdefViewAngles[1] += (float)sin((double)sx * 47.12388980384689 + (double)phase) * bestRumble * 16.0f * bestSize;
 #else
     cg->refdefViewAngles[1] += (float)sin((double)(sx * 47.12388980384689f + phase)) * bestRumble * 16.0f * bestSize;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cg->refdefViewAngles[2] += (float)sin((double)sx * 37.69911184307752 + (double)phase) * bestRumble * 10.0f * bestSize;
 #else
     cg->refdefViewAngles[2] += (float)sin((double)(sx * 37.69911184307752f + phase)) * bestRumble * 10.0f * bestSize;
@@ -1055,7 +1057,7 @@ unsigned int CG_ShakeCamera(void)
 
 qboolean CG_DrawFollow(void)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
     if (!Cod2x_DrawSpectatedName())
         return 0;
 #endif
@@ -1066,7 +1068,7 @@ qboolean CG_DrawFollow(void)
     float scale;
     int textWidth;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!cg->nextSnap || !(cg->nextSnap->ps.pm_flags & 0x400000)) {
 #else
     if (!(cg->snap->ps.pm_flags & 0x400000)) {
@@ -1078,7 +1080,7 @@ qboolean CG_DrawFollow(void)
         return 0;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     clientInfo = &cg->bgs.clientinfo[cg->nextSnap->ps.clientNum];
 #else
     clientInfo = &((clientInfo_t *)&((cg_t *)cg)->bgs.clientinfo[0].infoValid)[cg->snap->ps.clientNum];
@@ -1088,7 +1090,7 @@ qboolean CG_DrawFollow(void)
     } else {
         clientName = "?";
     }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_TextEnabled()) {
         /* CoD2x text.cpp: the followed player's name without codes. */
         static char cleanName[64];
@@ -1129,7 +1131,7 @@ void CG_DrawBoldGameMessages(void)
 
 void CG_DrawTurretCrossHair(void)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     const WeaponDef *weaponDef;
     MaterialHandle material;
     int weaponIndex;
@@ -1179,7 +1181,7 @@ void CG_DrawTurretCrossHair(void)
 
 static unsigned int CG_DrawSpectatorMessage(void)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     const char *commands[3];
     const char *messages[3];
     char keys[256];
@@ -1308,7 +1310,7 @@ void CG_DrawActive(void)
     CG_TileClear();
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 unsigned int CG_DrawChatMessages(void)
 {
     FontHandle font;
@@ -1351,7 +1353,7 @@ unsigned int CG_DrawChatMessages(void)
             alphaPercent = 1.0f;
             backgroundAlpha = 0.60000002f;
         } else {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             alphaPercent = timeRemaining * 0.005f;
 #else
             alphaPercent = timeRemaining / 200.0f;
@@ -1364,7 +1366,7 @@ unsigned int CG_DrawChatMessages(void)
         }
 
         msg = cgs->teamChatMsgs[index];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         {
             /* CoD2x text.cpp: the background takes the colour of the line's first colour code. */
             char code;
@@ -1521,7 +1523,6 @@ static void __attribute_regparm__(2) CG_CalcCrosshairPosition(float *x, float *y
     *y = vert / (forward * (float)tan((double)cg->refdef.fov_y * 0.008726646259971648)) * -240.0f;
 }
 
-#ifndef __EMSCRIPTEN__
 static inline int CG_RoundFPS(float value)
 {
 #if defined(_MSC_VER) && defined(_M_IX86)
@@ -1534,7 +1535,7 @@ static inline int CG_RoundFPS(float value)
     __asm fistp result
 
     return result;
-#elif COD2_APPLE_SDK
+#elif COD2_RECONCILED
     return (int)__builtin_rintf(value);
 #else
     return (int)floorf(value + 0.5f);
@@ -1593,9 +1594,7 @@ static float CG_DrawFPS(float y)
     if (cg_drawFPS->current.integer <= 1)
         return y;
 
-#if defined(COD2_X64)
-    /* The native renderer exports TrackStatistics through the refexport table. */
-#else
+#if !COD2_RECONCILED
     if (!stricmp(Dvar_GetString("gfx_driver"), "ogl")) {
         y += (float)CG_DrawSmallDevStringColor(620.0f, y, "use d3d for stats", colorWhiteFaded, 6);
         return y;
@@ -1746,7 +1745,7 @@ unsigned int CG_DrawCrosshair(void)
     vec4_t color;
     vec4_t reticleColor;
     float posLerp;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float transScale;
     float adsVerticalOffset = 0.0f;
 #else
@@ -1774,7 +1773,7 @@ unsigned int CG_DrawCrosshair(void)
         return 0;
 
     weapDef = (WeaponDef *)BG_GetWeaponDef(weapIndex);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float overlayAlpha = CG_DrawWeapReticle();
 
     if (!drawHudMenus)
@@ -1790,7 +1789,7 @@ unsigned int CG_DrawCrosshair(void)
         color[0] = 0.25f;
         color[1] = 1.0f;
         color[2] = 0.25f;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     } else if (pmFlags & 0x200000) {
         if (!cg_crosshairEnemyColor->current.enabled) {
             color[0] = 1.0f;
@@ -1809,7 +1808,7 @@ unsigned int CG_DrawCrosshair(void)
         color[2] = 1.0f;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     color[3] = overlayAlpha * cg_crosshairAlpha->current.value;
 #else
     color[3] = posLerp * cg_crosshairAlpha->current.value;
@@ -1843,7 +1842,7 @@ unsigned int CG_DrawCrosshair(void)
             scaled = zoomFrac / adsFrac;
             if (scaled <= 0.0f)
                 transScale = 1.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             else {
                 transScale = scaled * -0.5f + 1.0f;
                 adsVerticalOffset = (480.0f / cg->refdef.fov_y) * scaled * weapDef->fAdsAimPitch;
@@ -1871,7 +1870,7 @@ unsigned int CG_DrawCrosshair(void)
 
     if (!cg_crosshairDynamic->current.enabled) {
         centerX = 0.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         centerY = adsVerticalOffset;
 #else
         centerY = 0.0f;
@@ -1902,7 +1901,7 @@ unsigned int CG_DrawCrosshair(void)
     if (!material)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     overlayAlpha = CG_DrawWeapReticle();
     reticleColor[0] = color[0];
 #else
@@ -1912,7 +1911,7 @@ unsigned int CG_DrawCrosshair(void)
     reticleColor[1] = color[1];
     reticleColor[2] = color[2];
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float alpha = overlayAlpha * cg_crosshairAlpha->current.value *
 #else
         float alpha = transScale * cg_crosshairAlpha->current.value *
@@ -1972,7 +1971,7 @@ unsigned int CG_DrawCrosshair(void)
     return 0;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const dvar_t *cg_hudDamageIconWidth, *cg_hudDamageIconHeight, *cg_hudDamageIconOffset;
 extern const dvar_t *cg_hudDamageIconInScope, *cg_hudGrenadeIconInScope;
 extern const dvar_t *cg_hudGrenadeIconMaxRange, *cg_hudGrenadeIconMaxHeight;
@@ -2231,23 +2230,24 @@ unsigned int CG_Draw2D(void)
     if (!drawHudMenus)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!CG_DemoCameraDetached()) {
         CG_DrawDamageWarnings();
         CG_DrawGrenadeWarnings();
     }
+#endif
 
     if (!drewScoreboard) {
+#if COD2_RECONCILED
         if (!CG_DemoBarShown())
             CG_DrawSpectatorMessage();
 #else
-    if (!drewScoreboard) {
         CG_DrawSpectatorMessage();
 #endif
         CG_DrawFollow();
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cgs->voteTime != 0) {
         char yesKey[256];
         char noKey[256];
@@ -2272,11 +2272,7 @@ unsigned int CG_Draw2D(void)
         UI_DrawText(va("%s(%i):%s", UI_SafeTranslateString("CGAME_VOTE"), secs, cgs->voteString),
                     0x7fffffff, font, 8.0f, 200.0f, 0, 0, 5.0f / 24.0f, colorYellow, 3);
 
-#if defined(COD2_X64)
         if (cg->nextSnap->ps.eFlags & 0x100000) {
-#else
-        if (cg->nextSnap->ps.eFlags & 0x10) {
-#endif
             UI_DrawText(va("%s:%i, %s:%i", UI_SafeTranslateString("CGAME_YES"), cgs->voteYes,
                            UI_SafeTranslateString("CGAME_NO"), cgs->voteNo),
                         0x7fffffff, font, 8.0f, 210.0f, 0, 0, 5.0f / 24.0f, colorYellow, 3);
@@ -2329,7 +2325,7 @@ unsigned int CG_Draw2D(void)
 
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cg_drawLagometer->current.enabled && !cgs->localServer) {
         float prev;
         int i;
@@ -2460,7 +2456,7 @@ unsigned int CG_Draw2D(void)
 
     CG_DrawDisconnect();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         int now = Sys_Milliseconds();
         const statmonitor_t *statsArray;
@@ -2487,7 +2483,7 @@ unsigned int CG_Draw2D(void)
             float y = 200.0f;
             int i;
             for (i = 0; i < statsCount; ++i) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 const statmonitor_t *entry = &((const statmonitor_t *)statsArray)[i];
                 if (now <= entry->endtime)
                     UI_DrawHandlePic(2.0f, y, 0.0f, 0.0f, 1, 0, 0, entry->material);
@@ -2512,7 +2508,7 @@ unsigned int CG_Draw2D(void)
 
     CL_TrackStatistics(0);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cg_drawSnapshot->current.enabled)
         debugY += (float)CG_DrawBigDevStringColor(620.0f, 0.0f,
 #else
@@ -2530,7 +2526,7 @@ unsigned int CG_Draw2D(void)
     if (drewScoreboard)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cg->centerPrintTime != 0) {
         int totalMsec = (int)(1000.0f * cg_centertime->current.value);
         const float *fade = CG_FadeColor(cg->centerPrintTime, totalMsec, 100);
@@ -2638,7 +2634,7 @@ unsigned int CG_Draw2D(void)
         CG_Draw2D_DrawBottomOverlays(cg);
         return 0;
     } else {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         float notifyY = __builtin_rintf(cgs->compassY -
                                (cg_hudCompassSize->current.value - 1.0f) * cgs->compassHeight + 12.0f);
 #else
@@ -2650,7 +2646,7 @@ unsigned int CG_Draw2D(void)
             alpha = 1.0f;
         } else {
             float *fade = CG_FadeColor(cg->scoreFadeTime, 100, 100);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (fade == 0) {
 #else
             if (cg->scoreFadeTime == 0 || fade == 0) {
@@ -2660,7 +2656,7 @@ unsigned int CG_Draw2D(void)
             }
             alpha = fade[3];
         }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
         {
             /* CoD2x text.cpp CG_DrawGameMessages: cg_gameMessageOffsetX/Y and cg_gameMessageScale. */
             extern void Con_DrawNotifyScaled(int xPos, int yPos, int charHeight, float alpha, float scale,
@@ -2678,10 +2674,3 @@ unsigned int CG_Draw2D(void)
 
     return 0;
 }
-
-#else
-static float CG_DrawFPS(float y)
-{
-    return 0.0f;
-}
-#endif

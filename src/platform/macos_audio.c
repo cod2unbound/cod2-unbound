@@ -1,12 +1,16 @@
 #include "macos_audio.h"
 
-#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_WINDOWS_NATIVE || COD2_HOSTED
 #if defined(__APPLE__)
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
 #else
 /* Windows has the same mixer. SDL plays it and reads WAV; minimp3 reads MP3. */
+#if COD2_HOSTED
+#include "macos_audio/01.inc"
+#else
 #include <SDL.h>
+#endif
 #define MINIMP3_IMPLEMENTATION
 #define MINIMP3_FLOAT_OUTPUT
 #define MINIMP3_ONLY_MP3
@@ -43,6 +47,16 @@ enum {
 #define AUDIO_PLAYING 4
 #define AUDIO_STOPPED 8
 #define STREAM_FRAMES 32768
+/* A fully decoded host stream uses the whole track as its ring. */
+#if COD2_HOSTED
+#define STREAM_BUFFER_FRAMES(stream) ((stream)->mp3 ? STREAM_FRAMES : (stream)->length)
+/* The browser retains decoded data across seeks. Only history at or
+ * after the seek belongs to the new playback interval. */
+#define STREAM_HISTORY_START(stream) ((stream)->seekFrame > (stream)->first ? (stream)->seekFrame : (stream)->first)
+#else
+#define STREAM_HISTORY_START(stream) ((stream)->first)
+#define STREAM_BUFFER_FRAMES(stream) STREAM_FRAMES
+#endif
 #define STREAM_READ_BYTES (64u * 1024u)
 
 typedef struct MacAudioStream MacAudioStream;
@@ -69,6 +83,10 @@ struct MacAudioStream {
     ExtAudioFileRef decoder;
 #else
     float *decoded; /* the whole file, decoded when the stream opens */
+#endif
+#if COD2_HOSTED
+    struct CompressedStream *mp3;
+    uint64_t seekFrame;
 #endif
     FILE *disk;
     unsigned long handle;
@@ -639,9 +657,9 @@ static int DownsampleFrame(MacAudioSample *sample, double step, float *left, flo
         if (sample->stream) {
             MacAudioStream *stream = sample->stream;
             uint64_t limit = sample->loops ? (uint64_t)stream->length * sample->loops : UINT64_MAX;
-            if (frame >= 0 && (uint64_t)frame >= stream->first && (uint64_t)frame < limit) {
+            if (frame >= 0 && (uint64_t)frame >= STREAM_HISTORY_START(stream) && (uint64_t)frame < limit) {
                 if ((uint64_t)frame >= stream->end) return 0;
-                size_t at = ((uint64_t)frame % STREAM_FRAMES) * stream->channels;
+                size_t at = ((uint64_t)frame % STREAM_BUFFER_FRAMES(stream)) * stream->channels;
                 value[0] = stream->ring[at];
                 value[1] = stream->channels == 2 ? stream->ring[at + 1] : value[0];
             }
@@ -850,7 +868,11 @@ static int RenderOutput(float *pcm, size_t frames, int channels)
 
     /* Game-thread file I/O, allocation and decoding hold no mixer lock.
      * Render directly from the published state on this callback's clock. */
+#if COD2_HOSTED
+#include "macos_audio/07.inc"
+#else
     pthread_mutex_lock(&mix_mutex);
+#endif
     MixLocked(pcm, frames, channels, &mix_peak);
     pthread_mutex_unlock(&mix_mutex);
     for (size_t i = 0; i < frames; ++i) {
@@ -929,8 +951,15 @@ int AIL_startup(int flags)
     return 1;
 }
 
+#if COD2_HOSTED
+#include "macos_audio/02.inc"
+#endif
+
 void *AIL_open_digital_driver(int frequency, int bits, int channels, int flags)
 {
+#if COD2_HOSTED
+#include "macos_audio/03.inc"
+#endif
     (void)flags;
     if (frequency < 1000 || frequency > 384000 || (bits != 8 && bits != 16 && bits != 32) || channels < 1 || channels > 2) {
         AudioError("Invalid digital driver format", kAudio_ParamError);
@@ -1015,6 +1044,9 @@ void AIL_shutdown(void)
     }
 #else
     if (output_device) {
+#if COD2_HOSTED
+#include "macos_audio/05.inc"
+#endif
         SDL_CloseAudioDevice(output_device);
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
         output_device = 0;
@@ -1469,6 +1501,9 @@ static void DisposeStream(MacAudioStream *stream)
     if (stream->disk) fclose(stream->disk);
     else if (stream->close) stream->close(stream->handle);
     pthread_cond_destroy(&stream->wake);
+#if COD2_HOSTED
+    free(stream->mp3);
+#endif
     free(stream->ring);
     free(stream->encoded);
     free(stream);
@@ -1554,6 +1589,10 @@ static void *StreamWorker(void *context)
     return NULL;
 }
 
+#if COD2_HOSTED
+#include "macos_audio/06.inc"
+#endif
+
 /* Called under mix_mutex; an empty buffer pauses consumption until the worker
  * catches up. A finite stream stops at its media length; loop prefetch wraps
  * the decoder without inserting silence at the loop boundary. */
@@ -1567,10 +1606,13 @@ static int StreamFrame(MacAudioSample *sample, float *left, float *right)
     uint64_t current = (uint64_t)sample->cursor, next = current + 1;
     if (current % stream->length == stream->length - 1) next = current;
     if (sample->loops && next >= (uint64_t)stream->length * sample->loops) next = current;
+#if COD2_HOSTED
+    if (stream->mp3 && !EnsureStreamFrame(sample, current, next)) return 0;
+#endif
     if (current < stream->first || next >= stream->end) return 0;
     float fraction = (float)(sample->cursor - current);
-    size_t a = (current % STREAM_FRAMES) * stream->channels;
-    size_t b = (next % STREAM_FRAMES) * stream->channels;
+    size_t a = (current % STREAM_BUFFER_FRAMES(stream)) * stream->channels;
+    size_t b = (next % STREAM_BUFFER_FRAMES(stream)) * stream->channels;
     *left = stream->ring[a] + (stream->ring[b] - stream->ring[a]) * fraction;
     *right = stream->channels == 2 ? stream->ring[a + 1] + (stream->ring[b + 1] - stream->ring[a + 1]) * fraction : *left;
     return 1;
@@ -1640,11 +1682,15 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
             }
         }
         error = kAudioFileUnsupportedDataFormatError;
+#if COD2_HOSTED
+#include "macos_audio/04.inc"
+#else
         if (used == stream->bytes && DecodeFile(encoded, used, &stream->decoded, &length, &stream->channels, &stream_rate) && length) {
             stream->length = length;
             stream->ring = malloc(STREAM_FRAMES * stream->channels * sizeof(float));
             error = stream->ring ? noErr : -ENOMEM;
         }
+#endif
         free(encoded);
     }
     if (error) { AudioError("Stream open", error); DisposeStream(stream); return NULL; }
@@ -1671,6 +1717,7 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
     sample->format = stream->channels == 2 ? 3 : 1;
     sample->prepared = 1;
     pthread_mutex_unlock(&mix_mutex);
+#if !COD2_HOSTED
     int result = pthread_create(&stream->thread, NULL, StreamWorker, stream);
     if (result) {
         pthread_mutex_lock(&mix_mutex);
@@ -1682,6 +1729,7 @@ void *AIL_open_stream(void *driver, const char *name, int memory)
         return NULL;
     }
     stream->started = 1;
+#endif
     pthread_mutex_unlock(&audio_mutex);
     return sample;
 }
@@ -1714,11 +1762,15 @@ void AIL_set_stream_ms_position(void *stream, int ms)
     if (sample) {
         int rate = sample->stream_rate ? sample->stream_rate : sample->rate;
         sample->cursor = fmax(0, (double)ms * rate / 1000.0);
+#if !COD2_HOSTED
         if (sample->stream) {
             sample->stream->first = sample->stream->end = (uint64_t)sample->cursor;
             ++sample->stream->serial;
             pthread_cond_signal(&sample->stream->wake);
         }
+#else
+        if (sample->stream) sample->stream->seekFrame = (uint64_t)sample->cursor;
+#endif
     }
     UnlockAudio();
 }
@@ -1746,7 +1798,7 @@ void AIL_stream_info(void *handle, int *datarate, int *format, int *length, int 
     if (format) *format = sample ? sample->format : 0;
     if (datarate) *datarate = sample ? sample->rate * sample->channels * 2 : 0;
     if (length) *length = sample ? (int)sample->source_bytes : 0;
-    if (memory) *memory = sample ? (int)((sample->stream ? STREAM_FRAMES : sample->frames[0]) * sample->channels * sizeof(float)) : 0;
+    if (memory) *memory = sample ? (int)((sample->stream ? STREAM_BUFFER_FRAMES(sample->stream) : sample->frames[0]) * sample->channels * sizeof(float)) : 0;
     UnlockAudio();
 }
 

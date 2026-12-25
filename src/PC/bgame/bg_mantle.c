@@ -83,12 +83,16 @@ static char (*s_mantleAnims)[64];
 #define s_mantleTrans ((MantleAnimTransition *)s_mantleTrans)
 #endif
 
+#if COD2_HOSTED
+#include "bg_mantle/01.inc"
+#else
 extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
+#endif
 extern void *Hunk_AllocAlignInternal(int size, int align);
 extern void *XAnimCreateAnims(const char *name, int count, void *allocFunc);
 extern void XAnimBlend(XAnim *anims, unsigned int animIndex, const char *name, unsigned int children, unsigned int num, unsigned int flags);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern XAnimParts * XAnimPrecache(const char *, Alloc_t);
 #else
 extern void XAnimPrecache(const char *name, void *allocFunc);
@@ -410,7 +414,7 @@ static Bool __attribute_regparm__(3) Mantle_CheckLedge(pmove_t *pm, pml_t *pml, 
     if (tr.startsolid || tr.fraction < 1.0f) {
 
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: Ledge is too far away");
 #else
             Com_Printf("%s\n", "Mantle Failed: Can't reach ledge from below");
@@ -434,7 +438,7 @@ static Bool __attribute_regparm__(3) Mantle_CheckLedge(pmove_t *pm, pml_t *pml, 
 
     if (tr.normal[2] < 0.7f) {
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: Ledge is too steep");
 #else
             Com_Printf("%s\n", "Mantle Failed: Surface too steep");
@@ -452,7 +456,7 @@ static Bool __attribute_regparm__(3) Mantle_CheckLedge(pmove_t *pm, pml_t *pml, 
         PM_trace(pm, &tr, mr->ledgePos, mins, maxs, mr->ledgePos, ps->clientNum, pm->tracemask);
         if (tr.startsolid) {
             if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Printf("%s\n", "Mantle Failed: Player can't fit crouched on ledge");
 #else
                 Com_Printf("%s\n", "Mantle Failed: No room on ledge");
@@ -465,7 +469,7 @@ static Bool __attribute_regparm__(3) Mantle_CheckLedge(pmove_t *pm, pml_t *pml, 
     mr->flags |= 8;
 
     if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("%s\n", "Mantle available!");
 #else
         Com_Printf("%s\n", "Mantle: Found ledge");
@@ -490,7 +494,7 @@ static Bool __attribute_regparm__(3) Mantle_CheckLedge(pmove_t *pm, pml_t *pml, 
         wallStart[1] = mr->ledgePos[1];
         wallStart[2] = mr->ledgePos[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         wallStart[0] += mr->dir[0] * 31.0f;
         wallStart[1] += mr->dir[1] * 31.0f;
         wallStart[2] += mr->dir[2] * 31.0f;
@@ -603,13 +607,13 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
     float start[3], end[3];
     float traceDir[3];
     float mantleDir[3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     trace_t trace;
 #else
     byte trace[0x38];
 #endif
     float len;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     MantleResults mresults;
 #else
     byte mresults[0x38];
@@ -618,7 +622,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
     MantleResults *results;
 
     if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("%s\n", "====== Mantle Debug ======");
 #else
         Com_Printf("%s\n", "Mantle_Check");
@@ -626,7 +630,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
 
     if (!mantle_enable->current.enabled) {
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: Not enabled");
 #else
             Com_Printf("%s\n", "Mantle disabled");
@@ -640,7 +644,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
 
     if (ps->pm_type > 5) {
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: Player is dead");
 #else
             Com_Printf("%s\n", "Mantle Failed: Bad movement type");
@@ -650,7 +654,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
 
     if (ps->pm_flags & 4) {
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: Player already mantling");
 #else
             Com_Printf("%s\n", "Mantle Failed: Already mantling");
@@ -660,7 +664,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
 
     if (ps->eFlags & 0xc) {
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: Player not standing");
 #else
             Com_Printf("%s\n", "Mantle Failed: Prone or going prone");
@@ -670,7 +674,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
 
     if (ps->weaponstate >= 0x11 && ps->weaponstate <= 0x16) {
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: Player using binoculars");
 #else
             Com_Printf("%s\n", "Mantle Failed: Bad weapon state");
@@ -712,7 +716,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
         end[2] = ps->origin[2] + traceDir[2] * checkRange;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     tr = &trace;
     results = &mresults;
     PM_trace(pm, tr, start, mins, maxs, end, ps->clientNum, 0x1000000);
@@ -726,7 +730,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
     if (tr->allsolid == 0 && tr->startsolid == 0) {
 #endif
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: Mantle brush is too thick");
 #else
             Com_Printf("%s\n", "Mantle Failed: No wall found");
@@ -736,7 +740,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
 
     if (tr->fraction == 1.0f) {
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: No mantle surface found");
 #else
             Com_Printf("%s\n", "Mantle Failed: Trace went full distance");
@@ -746,7 +750,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
 
     if (!(tr->surfaceFlags & 0x6000000)) {
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: No mantle surface with MANTLE_ON or MANTLE_OVER found");
 #else
             Com_Printf("%s\n", "Mantle Failed: Surface not mantleable");
@@ -761,7 +765,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
     len = Vec3Normalize(mantleDir);
     if (len < 0.0001f) {
         if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("%s\n", "Mantle Failed: Mantle surface has vertical normal");
 #else
             Com_Printf("%s\n", "Mantle Failed: Bad wall normal");
@@ -774,7 +778,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
         double angle = acos((double)dot) * 57.29577951308232;
         if (angle > (double)mantle_check_angle->current.value) {
             if (mantle_debug->current.enabled)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Printf("%s\n", "Mantle Failed: Player is not facing mantle surface");
 #else
                 Com_Printf("%s\n", "Mantle Failed: Bad approach angle");
@@ -783,7 +787,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(&mresults, 0, sizeof(mresults));
 #else
     memset(mresults, 0, sizeof(MantleResults));
@@ -801,7 +805,7 @@ void Mantle_Check(pmove_t *pm, pml_t *pml)
         results->flags |= 1;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (Mantle_CheckLedge(pm, pml, (byte *)&mresults, 60.0f))
         return;
     if (Mantle_CheckLedge(pm, pml, (byte *)&mresults, 40.0f))

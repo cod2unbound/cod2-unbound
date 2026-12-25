@@ -146,7 +146,7 @@ static void PC_UnreadEvalMinusToken(source_t *source)
     PC_UnreadSourceToken(source, &token);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void PC_UnreadEvalIntToken(source_t *source, int value, qboolean setNumeric)
 {
     token_t token;
@@ -196,7 +196,7 @@ static void PC_UnreadEvalIntToken(source_t *source, int value, qboolean setNumer
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void PC_UnreadEvalFloatToken(source_t *source, double value, qboolean setNumeric)
 {
     token_t token;
@@ -503,7 +503,7 @@ void SourceWarning(source_t *source, char *str, ...) {
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_StringizeTokens(token_t *tokens, token_t *token) {
     token_t *t;
     int len;
@@ -592,7 +592,7 @@ int PC_SourceFileAndLine(int handle, char *filename, int *line) {
     return 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_ReadSourceToken(source_t *source, token_t *token) {
     token_t *tok;
     script_t *script;
@@ -767,7 +767,7 @@ int PC_Directive_endif(source_t *source)
     return 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_EvaluateTokens(source_t *source, token_t *tokens, long int *intvalue, double *floatvalue, int integer)
 {
     struct eval_value {
@@ -1497,7 +1497,7 @@ int PC_FreeSourceHandle(int handle)
     return 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_ReadDollarDirective(source_t *source)
 {
     token_t token;
@@ -1567,7 +1567,7 @@ int PC_ReadDollarDirective(source_t *source)
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_ReadDirective(source_t *source)
 {
     token_t token;
@@ -1816,7 +1816,7 @@ int PC_ReadDefineParms(source_t *source, define_t *define, token_t * *parms, int
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_ExpandBuiltinDefine(source_t *source, token_t *deftoken, define_t *define, token_t * *firsttoken, token_t * *lasttoken)
 {
     token_t *token = PC_AllocTokenCopy(deftoken);
@@ -1968,7 +1968,7 @@ int PC_ExpandBuiltinDefine(source_t *source, token_t *deftoken, define_t *define
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_ExpandDefine(source_t *source, token_t *deftoken, define_t *define, token_t * *firsttoken, token_t * *lasttoken)
 {
     token_t *parms[128];
@@ -2197,7 +2197,7 @@ int PC_ReadLine(source_t *source, token_t *token)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_ReadLineHandle(int handle, pc_token_t *pc_token)
 {
     token_t token = {0};
@@ -2265,7 +2265,7 @@ int PC_Directive_pragma(source_t *source)
     return 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_Directive_if_def(source_t *source, int type)
 {
     token_t token;
@@ -2341,7 +2341,7 @@ int PC_Directive_ifdef(source_t *source)
     return PC_Directive_if_def(source, 8);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_Directive_undef(source_t *source)
 {
     token_t token;
@@ -2574,7 +2574,7 @@ read_on:
     return 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int PC_ReadTokenHandle(int handle, pc_token_t *pc_token)
 {
     token_t token;

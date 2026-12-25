@@ -1,0 +1,96 @@
+{
+  "about": "The keys the game sets by itself, for all the launchers. Written by hand; every file in it is made up. At a start the game runs default_localize_mp.cfg, or default_mp.cfg when that is missing or empty, then language.cfg, then the player's file.",
+  "keys": [
+    {
+      "name": "a new file leaves all of them",
+      "files": {"default_mp.cfg": "unbindall\nbind W \"+forward\"\nbind MOUSE1 \"+attack\"\nbind F \"+activate\"\n"},
+      "config": "seta sensitivity \"3\"\n",
+      "expected": [["f", "+activate", true], ["w", "+forward", true], ["mouse1", "+attack", true]]
+    },
+    {
+      "name": "unbindall anywhere takes them all away",
+      "files": {"default_mp.cfg": "bind W \"+forward\"\nbind F \"+activate\"\n"},
+      "config": "seta sensitivity \"3\"\nunbindall\nbind UPARROW \"+forward\"\n",
+      "expected": [["uparrow", "+forward", false]]
+    },
+    {
+      "name": "a key the file names is the player's",
+      "files": {"default_mp.cfg": "bind w \"+forward\"\nbind f \"+activate\"\nbind r \"+reload\"\nbind g \"+frag\"\n"},
+      "config": "bind W \"+back\"\nunbind f\nbind r \"\"\n",
+      "expected": [["g", "+frag", true], ["w", "+back", false]]
+    },
+    {
+      "name": "the localized file comes first and the language's file last",
+      "files": {
+        "default_mp.cfg": "bind w \"+forward\"\nbind x \"+back\"\n",
+        "default_localize_mp.cfg": "bind z \"+forward\"\nbind q \"+moveleft\"",
+        "language.cfg": "bind q \"+leanleft\"\n"
+      },
+      "config": "",
+      "expected": [["q", "+leanleft", true], ["z", "+forward", true]]
+    },
+    {
+      "name": "an empty localized file counts as missing",
+      "files": {"default_mp.cfg": "bind w \"+forward\"\n", "default_localize_mp.cfg": ""},
+      "config": "",
+      "expected": [["w", "+forward", true]]
+    }
+  ],
+  "edits": [
+    {
+      "name": "clearing one writes an empty line, or it would be back",
+      "files": {"default_mp.cfg": "bind w \"+forward\"\nbind f \"+activate\"\n"},
+      "config": "seta snaps \"30\"\n",
+      "edit": {"action": "+forward", "slot": "primary", "key": null},
+      "conflict": null,
+      "expected": [["f", "+activate", true]]
+    },
+    {
+      "name": "clearing the player's own key does not bring the game's back",
+      "files": {"default_mp.cfg": "bind w \"+forward\"\n"},
+      "config": "bind w \"+back\"\n",
+      "edit": {"action": "+back", "slot": "primary", "key": null},
+      "conflict": null,
+      "expected": []
+    },
+    {
+      "name": "a new key names the action it replaces",
+      "files": {"default_mp.cfg": "bind w \"+forward\"\nbind f \"+activate\"\n"},
+      "config": "",
+      "edit": {"action": "+forward", "slot": "secondary", "key": "f"},
+      "conflict": "+activate",
+      "expected": [["f", "+forward", false], ["w", "+forward", true]]
+    },
+    {
+      "name": "moving one leaves its old key empty",
+      "files": {"default_mp.cfg": "bind w \"+forward\"\n"},
+      "config": "",
+      "edit": {"action": "+forward", "slot": "primary", "key": "uparrow"},
+      "conflict": null,
+      "expected": [["uparrow", "+forward", false]]
+    },
+    {
+      "name": "with unbindall nothing is written for a cleared key",
+      "files": {"default_mp.cfg": "bind w \"+forward\"\n"},
+      "config": "unbindall\nbind w \"+forward\"\n",
+      "edit": {"action": "+forward", "slot": "primary", "key": null},
+      "conflict": null,
+      "expected": [],
+      "text": "unbindall\n\n"
+    }
+  ],
+  "archives": [
+    {
+      "name": "the last by name is searched first, and a language after all others",
+      "dialect": "stock",
+      "names": ["iw_00.iwd", "localized_english_iw01.iwd", "iw_10.iwd", "z_pack.iwd", "IW_05.iwd", "localized_german_iw02.iwd"],
+      "expected": ["z_pack.iwd", "iw_10.iwd", "IW_05.iwd", "iw_00.iwd", "localized_english_iw01.iwd"]
+    },
+    {
+      "name": "CoD2x opens the game's own archives only",
+      "dialect": "cod2x",
+      "names": ["iw_00.iwd", "z_pack.iwd", "iw_24.iwd", "iw_25.iwd", "iw_CoD2x_01.iwd", "localized_english_iw00.iwd"],
+      "expected": ["iw_CoD2x_01.iwd", "iw_24.iwd", "iw_00.iwd", "localized_english_iw00.iwd"]
+    }
+  ]
+}

@@ -9,7 +9,7 @@ typedef enum FxMemoryType {
     FX_MEMORY_PrimitiveTemplate, FX_MEMORY_ScheduledEffect, FX_MEMORY_TYPE_COUNT
 } FxMemoryType;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 void *FxMem_Alloc(FxMemoryType type);
 void FxMem_Free(void *pointer);
 #define FX_MEMORY_ALLOC(type, size) FxMem_Alloc(FX_MEMORY_##type)

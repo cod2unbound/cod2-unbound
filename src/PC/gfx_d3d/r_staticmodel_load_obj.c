@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include <stdlib.h>
 #endif
 #include "common_types.h"
@@ -11,7 +11,7 @@ extern refimport_t ri;
 #include "bytematch.h"
 #include <float.h>
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 extern void qsort(void *base, unsigned int nmemb, unsigned int size, int (*compar)(const void *, const void *));
 #endif
 
@@ -92,10 +92,19 @@ void R_PrepareStaticModelLightingCache(GfxWorld *world, int smodelCount)
 {
     int rendererType = r_rendererInUse->current.integer;
 
-    if (rendererType == 2) {
+    /* Browser material fallbacks also consume the CPU probe tables in DX9. */
+#if !COD2_HOSTED
+    if (rendererType == 2)
+#endif
+    {
         world->smodelLightingColorTable = (vec4_t(*)[6])ri.Hunk_AllocInternal(smodelCount * 3 * 32);
         world->smodelLightingSunVisTable = (float *)ri.Hunk_AllocInternal(smodelCount * 4);
+#if COD2_HOSTED
+    }
+    if (rendererType != 2) {
+#else
     } else {
+#endif
         int width;
         int size;
 
@@ -140,7 +149,7 @@ Bool R_ValidateStaticModel(struct XModel *model)
         for (surfIndex = 0; surfIndex < surfCount; surfIndex++) {
             XSurface *surf = surfaces[surfIndex];
             if (XSurfaceGetBoneOffset(surf) == -1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Printf("^1ERROR: model '%s' is not a valid static model, since lod %i surf %i has more than one bone.  Static models should be set to 'rigid' in asset manager.\n",
 #else
                 Com_Printf("^1ERROR: model '%s' is not a valid static model, since lod %i surface %i has bone offsets\n",
@@ -540,10 +549,16 @@ void R_CacheStaticModelLighting(const GfxWorld *world, GfxStaticModelInstance *s
     float fbase;
     int z, y, x, c;
 
-    if (r_rendererInUse->current.integer == 2) {
+#if !COD2_HOSTED
+    if (r_rendererInUse->current.integer == 2)
+#endif
+    {
         memcpy(world->smodelLightingColorTable + idx, colorForDir, 96);
         world->smodelLightingSunVisTable[idx] = sunVisibility;
-        return;
+#if COD2_HOSTED
+        if (r_rendererInUse->current.integer == 2)
+#endif
+            return;
     }
 
     x0 = 2 * (idx % ((int *)&smodelLoadGlob)[0]);
@@ -583,8 +598,8 @@ void R_CacheStaticModelLighting(const GfxWorld *world, GfxStaticModelInstance *s
                 else if (bi <= 0)
                     bi = 0;
 
-#if defined(COD2_X64)
-                /* Native A8R8G8B8 uploads consume BGRA bytes. */
+#if COD2_RECONCILED
+                /* A8R8G8B8 is BGRA in little-endian upload memory. */
                 texel[0] = (byte)bi;
                 texel[1] = gByte;
                 texel[2] = rByte;

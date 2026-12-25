@@ -23,7 +23,9 @@
 #define COD2X_VERSION "opencod2-cod2x-1.4.6"
 #endif
 /* The platform named in CoD2x reports and version banners. */
-#if defined(__APPLE__)
+#if defined(__EMSCRIPTEN__)
+#define COD2X_PLATFORM "WebAssembly"
+#elif defined(__APPLE__)
 #define COD2X_PLATFORM "macOS-arm64"
 #elif defined(_WIN64)
 #define COD2X_PLATFORM "win-x86_64"
@@ -62,22 +64,26 @@ int Cod2x_CDKeyHash(const char *key, char hash[33]);
 int Cod2x_LimitedFPS(int requested, int limited);
 
 void Cod2x_Init(void);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-/* A host runs as a CoD2x server of this layer's revision: g_cod2x is forced to it, the
-   protocol dvar is 120 and that revision's admission rules apply. CoD2x refuses a client
-   older than its server and takes one that is newer (CoD2x src/shared/server.cpp, "Older
-   client can not connect newer server"), so players on the release can join. */
-#define COD2X_HOST_REVISION_MIN 6
+#if defined(COD2_CODX) && COD2_CODX
+/* The local client and a listen server share the active game revision. */
 int Cod2x_HostRevision(void);
-/* The release a host of that revision names to players it turns away. */
-const char *Cod2x_HostRelease(void);
 #define COD2X_HOST_REVISION Cod2x_HostRevision()
-void Cod2x_ServerInit(int dedicated);
+/* From revision 6 a host reports 120 in status. The server list's
+   getinfo response and the connection still use 118. */
+#define COD2X_HOST_REVISION_MIN 6
 void Cod2x_ServerSpawn(void);
 void Cod2x_ServerShutdown(void);
+int Cod2x_SetClientDvar(const char *name, const char *value);
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+/* CoD2x refuses a client older than its server and takes one that is newer
+   (CoD2x src/shared/server.cpp, "Older client can not connect newer server"),
+   so players on the release can join. */
+/* The release a host of that revision names to players it turns away. */
+const char *Cod2x_HostRelease(void);
+void Cod2x_ServerInit(int dedicated);
 int Cod2x_ServerActive(void);
 int Cod2x_ServerGameVersion(void);
-int Cod2x_SetClientDvar(const char *name, const char *value);
 void Cod2x_ResetClientAnimation(void);
 #endif
 void Cod2x_PrepareConnect(void);

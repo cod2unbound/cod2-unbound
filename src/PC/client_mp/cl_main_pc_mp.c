@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include <stdlib.h>
 #endif
 #if defined(COD2_CODX) && COD2_CODX
@@ -36,7 +36,7 @@ extern serverStatusRequest_t cl_serverStatusList[16];
 static Bool s_playerMute[64];
 extern int NET_CompareAdrSigned(netadr_t *a, netadr_t *b);
 extern qboolean NET_CompareAdr(netadr_t a, netadr_t b);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 extern void qsort(void *base, unsigned int nmemb, unsigned int size, int (*compar)(const void *, const void *));
 #endif
 extern int atoi(const char *nptr);
@@ -144,7 +144,7 @@ void CL_SetServerInfo(serverInfo_t *server, const char *info, int ping)
         server->killcam = (char)atoi(Info_ValueForKey(info, "kc"));
         server->hardware = (byte)atoi(Info_ValueForKey(info, "hw"));
         server->mod = (byte)atoi(Info_ValueForKey(info, "mod"));
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
         server->punkbuster = (byte)atoi(Info_ValueForKey(info, "pb"));
 #endif
         server->voice = (byte)atoi(Info_ValueForKey(info, "voice"));
@@ -222,7 +222,7 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
     int i;
     ping_t *pinglist;
     ping_t *entry;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     char info[1025];
 #else
     char info[1024];
@@ -283,7 +283,7 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
 
     cls = (clientStatic_t *)imp_cls;
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (cls->pingUpdateSource)
 #else
     if (cls->waitglobalserverresponse)
@@ -327,7 +327,7 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
             server->requestCount = 0;
             server->netType = (byte)from.type;
             server->clients = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
             server->maxClients = 0;
             server->consoleDisabled = 0;
 #endif
@@ -337,7 +337,7 @@ void CL_ServerInfoPacket(netadr_t from, msg_t *msg, int time)
                 return;
 
             len = strlen(info);
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
             if (info[len - 1] != '\n') {
 #else
             if (info[len - 2] != '\n') {
@@ -494,7 +494,7 @@ void CL_Rcon_f(void)
     }
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int msgLen = strlen(message) + 1;
 #else
         int msgLen = strlen(message);
@@ -534,14 +534,14 @@ found_status:
         while (*line) {
             for (infoField = 0; infoField < 2; infoField++) {
                 int j = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
                 if (!*line)
                     break;
 #endif
                 if (*line == '\\')
                     line++;
                 while (*line && *line != '\\' && j < 0x3ff) {
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
                     info[j++] = *line;
                     if (j == 0x3ff)
                         break;
@@ -677,6 +677,10 @@ static void CL_Cod2xGlobalServers(void)
 }
 #endif
 
+#if COD2_HOSTED
+#include "cl_main_pc_mp/01.inc"
+#endif
+
 void CL_GlobalServers_f(void)
 {
     netadr_t to;
@@ -685,6 +689,9 @@ void CL_GlobalServers_f(void)
     int i;
     int count;
 
+#if COD2_HOSTED
+#include "cl_main_pc_mp/02.inc"
+#endif
 #if defined(COD2_CODX) && COD2_CODX
     CL_Cod2xGlobalServers();
     return;

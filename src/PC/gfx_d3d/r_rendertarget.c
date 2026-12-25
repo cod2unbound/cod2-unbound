@@ -10,7 +10,10 @@ extern Bool g_NoTextureID;
 #include "imports.h"
 extern vidConfig_t vidConfig;
 extern DxGlobals dx;
-#if defined(COD2_X64)
+#if COD2_HOSTED
+#include "r_rendertarget/01.inc"
+#endif
+#if COD2_RECONCILED
 extern const dvar_t *r_zFeather;
 extern const dvar_t *r_rendererInUse;
 #endif
@@ -57,11 +60,11 @@ const char *R_DescribeFormat(int format)
 {
     switch (format) {
     case D3DFMT_A8R8G8B8:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 32:
 #endif
         return "24-bit color with 8-bit alpha";
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 23:
         return "16-bit color";
 #else
@@ -70,7 +73,7 @@ const char *R_DescribeFormat(int format)
 #endif
     case D3DFMT_A1R5G5B5:
         return "15-bit color with 1-bit alpha";
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     case D3DFMT_D32:
         return "32-bit depth without stencil";
 #endif
@@ -81,7 +84,7 @@ const char *R_DescribeFormat(int format)
     case D3DFMT_D24X8:
         return "24-bit depth without stencil";
     case D3DFMT_D16:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 70:
 #endif
         return "16-bit depth without stencil";
@@ -161,7 +164,11 @@ int R_ReducedTargetPicmip(void)
     return VIDCONFIG()->height > 1600 && Dvar_GetInt("r_glowHalfRes") ? 3 : 2;
 }
 #define R_REDUCED_PICMIP R_ReducedTargetPicmip()
+#else
+#define R_REDUCED_PICMIP 2
+#endif
 
+#if COD2_RENDER_SCALE
 /* Render scale: the size the 3D scene is drawn at. r_renderScale is a percentage of the
  * display each way, 50 to 100; at 100, or when the scene has no target of its own
  * (r_sceneTarget 0), it is the display's size and nothing below changes anything.
@@ -209,8 +216,9 @@ int R_SceneScaled(void)
     const vidConfig_t *vidCfg = VIDCONFIG();
     return s_sceneWidth > 0 && (s_sceneWidth != vidCfg->width || s_sceneHeight != vidCfg->height);
 }
-#else
-#define R_REDUCED_PICMIP 2
+#endif
+#if COD2_HOSTED
+#include "r_rendertarget/03.inc"
 #endif
 
 static void R_InitFullscreenRenderTargetImage(int imageProgId, int picmip, D3DFORMAT format, RenderTargetUsage usage, GfxRenderTarget *renderTarget)
@@ -220,7 +228,7 @@ static void R_InitFullscreenRenderTargetImage(int imageProgId, int picmip, D3DFO
     int fullHeight = vidCfg->height;
     int width, height;
 
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     /* The pictures the scene is drawn into or copied to whole are the scene's size
      * (render scale), and so is the depth buffer they share. The saved screen is a copy
      * of the back buffer, and the reduced targets follow the display as before. */
@@ -295,7 +303,7 @@ void R_ShutdownRenderTargets(void)
 
     for (renderTargetId = 0; renderTargetId <= 12; renderTargetId++) {
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (renderTargetId == 1 || renderTargetId == 7) {
             continue;
         }
@@ -327,7 +335,7 @@ void R_ShutdownRenderTargets(void)
     }
 
     dxPtr = DX();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(((DxGlobals *)dxPtr)->renderTargets, 0, sizeof(((DxGlobals *)dxPtr)->renderTargets));
 #else
     memset(((char *)dxPtr + offsetof(DxGlobals, renderTargets[0].image)), 0, 0x104);
@@ -384,14 +392,14 @@ void R_InitRenderTargets(void)
     DX_PTR()->renderTargets[0].width = fullWidth;
     fullHeight = vidCfg->height;
     DX_PTR()->renderTargets[0].height = fullHeight;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     R_ChooseSceneSize();
 #endif
 
     device = ((DxGlobals *)(dxPtr))->device;
     vtable = VTABLE(device);
     hr = ((HRESULT(D3DVTCC *)(void *, UINT, byte *))vtable[0x38 / 4])(
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         device, 0, (byte *)&DX_PTR()->windows[0].swapChain);
 #else
         device, 0, (byte *)&DX_PTR()->windows[0]);
@@ -471,7 +479,7 @@ void R_InitRenderTargets(void)
     R_InitFullscreenRenderTargetImage(0, 0, backBufferFormat, RENDERTARGET_USAGE_RENDER,
                                       &((DxGlobals *)dxPtr)->renderTargets[R_RENDERTARGET_DYNAMICSHADOWS]);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     R_InitFullscreenRenderTargetImage(8, 0, backBufferFormat, RENDERTARGET_USAGE_TEXTURE,
                                       &((DxGlobals *)dxPtr)->renderTargets[R_RENDERTARGET_RESOLVED_POST_SUN]);
 #else
@@ -490,7 +498,7 @@ void R_InitRenderTargets(void)
     R_InitFullscreenRenderTargetImage(9, 0, backBufferFormat, RENDERTARGET_USAGE_TEXTURE,
                                       &((DxGlobals *)dxPtr)->renderTargets[R_RENDERTARGET_RESOLVED_SCENE]);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     R_InitFullscreenRenderTargetImage(10, 0, backBufferFormat, RENDERTARGET_USAGE_TEXTURE,
                                       &((DxGlobals *)dxPtr)->renderTargets[R_RENDERTARGET_SAVED_SCREEN]);
 #else
@@ -549,9 +557,13 @@ void R_InitRenderTargets(void)
 
     dxPtr = DX();
     backBufferFormat = ((DxGlobals *)(dxPtr))->backBufferFormat;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Windows 1.3 10023163: full-size R32F, sharing single-sample depth. */
-    if (r_rendererInUse->current.integer != 2 && r_zFeather->current.enabled)
+    if (r_rendererInUse->current.integer != 2 && r_zFeather->current.enabled
+#if COD2_HOSTED
+#include "r_rendertarget/02.inc"
+#endif
+    )
         R_InitFullscreenRenderTargetImage(12, 0, D3DFMT_R32F, RENDERTARGET_USAGE_RENDER,
                                           &((DxGlobals *)dxPtr)->renderTargets[R_RENDERTARGET_FLOAT_Z]);
 #endif

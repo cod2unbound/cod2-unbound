@@ -539,6 +539,10 @@ static const char *arb_ps_debug_green =
     "MOV oC0, {0, 1, 0, 1};\n"
     "END\n";
 
+#if COD2_HOSTED
+#include "D3DXShader/01.inc"
+#endif
+
 HRESULT D3DXCompileShader(
     const char *pSrcData, UINT SrcDataLen,
     const void *pDefines, void *pInclude,

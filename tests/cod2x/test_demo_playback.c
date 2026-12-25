@@ -5,6 +5,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#if COD2_HOSTED
+/* The SDK stdlib header and the legacy client disagree on putenv. */
+extern char *mkdtemp(char *path);
+#endif
+
 static dvar_t test_developer, test_cheats, test_name, test_url, test_home, test_gametype, test_timeout;
 clientConnection_t clientConnections[1];
 const clientConnection_t *clc = clientConnections;
@@ -57,7 +62,11 @@ void Dvar_SetInt(const dvar_t *var, int value)
     ++setters;
     ((dvar_t *)var)->current.integer = value;
 }
+#if COD2_HOSTED
+void Dvar_SetBool(const dvar_t *var, unsigned char value)
+#else
 void Dvar_SetBool(const dvar_t *var, int value)
+#endif
 {
     ++setters;
     ((dvar_t *)var)->current.enabled = (unsigned char)value;
@@ -184,6 +193,20 @@ int main(void)
     clientConnections[0].demofile = 17;
     CL_StopRecord_f();
     assert(clientConnections[0].demorecording && !closes && !writes);
+#if COD2_HOSTED
+    /* With local storage only, even an existing marker cannot delay quit. */
+    assert(!Cod2x_DemoClientQuitRequested() && !cod2x_quitAfterUpload);
+    assert(!Cod2x_DemoUploadAllowed("https://example.test/"));
+    assert(!Cod2x_DemoUploading() && !Cod2x_DemoUploadShown());
+    assert(!Cod2x_DemoUploadFrame(demos, 10, 1));
+    assert(!unlink(marker));
+    clientConnections[0].state = CA_ACTIVE;
+    cod2x_demoClientState = CA_ACTIVE;
+    Dvar_SetString(&test_name, "");
+    Cod2x_DemoClientFrame();
+    assert(!clientConnections[0].demorecording && closes == 1 && writes == 2);
+    assert(!quits);
+#else
     assert(Cod2x_DemoClientQuitRequested());
     assert(clientConnections[0].demorecording && !closes && !writes);
     assert(!*test_name.current.string && cod2x_quitAfterUpload && cod2x_checkUploads);
@@ -198,6 +221,7 @@ int main(void)
     assert(!Cod2x_DemoClientQuitRequested());
     assert(access(marker, F_OK));
     cod2x_quitAfterUpload = 0;
+#endif
 
     /* URL-only modification during playback is not the auto-record trigger. */
     clientConnections[0].demoplaying = 1;
@@ -221,8 +245,8 @@ int main(void)
     Cod2x_DemoClientFrame();
     assert(records == 1);
 
-    /* Changing only the URL never stops/restarts the recording. Name changes
-       rebuild collision names and create the marker before URL validation. */
+    /* Changing only the URL leaves the recording alone. Name changes
+       rebuild collision names. Only upload-capable clients create markers. */
     Dvar_SetString(&test_url, "invalid URL ");
     Cod2x_DemoClientFrame();
     assert(records == 1 && !markers);
@@ -231,14 +255,19 @@ int main(void)
     Dvar_SetString(&test_name, "next/round");
     Cod2x_DemoClientFrame();
     assert(records == 2 && !strcmp(recorded_command, "record next/round_1\n"));
-    assert(clientConnections[0].demorecording && markers == 1);
+    assert(clientConnections[0].demorecording);
+#if COD2_HOSTED
+    assert(!markers);
+#else
+    assert(markers == 1);
     assert(!strcmp(marker_path, "demos/next/round_1.dm_1.upload"));
     assert(!strcmp(marker_url, "invalid URL next/round_1"));
+#endif
     Dvar_SetString(&test_name, "has spaces");
     accept_record = 0;
     Cod2x_DemoClientFrame();
     assert(records == 3 && !strcmp(recorded_command, "record has spaces\n"));
-    assert(!clientConnections[0].demorecording && markers == 1 && closes == 2);
+    assert(!clientConnections[0].demorecording && markers == (COD2_HOSTED ? 0 : 1) && closes == 2);
     {
         char long_name[256];
         memset(long_name, 'r', sizeof(long_name) - 1);
@@ -247,7 +276,11 @@ int main(void)
         accept_record = 1;
         Cod2x_DemoClientFrame();
         assert(records == 4 && strlen(recorded_command) == 263);
+#if COD2_HOSTED
+        assert(!markers);
+#else
         assert(markers == 2 && strlen(marker_path) == 273);
+#endif
     }
     /* Disconnect's immediate hook leaves the URL until the state-change frame. */
     Cod2x_DemoClientDisconnect();
@@ -257,6 +290,10 @@ int main(void)
     assert(!*test_url.current.string && test_url.modified && closes == 3);
     printf("frame trace: records=%d markers=%d closes=%d quitCommands=%d\n", records, markers, closes, quits);
     assert(!rmdir(demos) && !rmdir(game) && !rmdir(directory));
+#if COD2_HOSTED
+    puts("CoD2x local recording, playback, stoprecord and immediate quit passed");
+#else
     puts("CoD2x production demo playback/restore, stoprecord, and quit deferral: pass");
+#endif
     return 0;
 }

@@ -183,7 +183,7 @@ static int RB_GenerateGaussianFilter2D(float radius, int srcWidth, int srcHeight
     filterPass->material = RGP_SYM_FILTER_MAT(7);
     filterPass->tapHalfCount = 8;
 
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     filterPass->srcWidth = 1.0f;
     filterPass->srcHeight = 1.0f;
 #else
@@ -222,7 +222,7 @@ static int RB_GenerateGaussianFilterChain(float radiusX, float radiusY, int srcW
         passCount = 0;
     } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* The Mac SSE select keeps X when Y-X is unordered. */
         minRadius = radiusY - radiusX < 0.0f ? radiusY : radiusX;
 #else
@@ -249,7 +249,7 @@ static int RB_GenerateGaussianFilterChain(float radiusX, float radiusY, int srcW
         float filterRadius;
         int dstRes;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* UCOMISS/JB also stops an unordered residual radius. */
         if (!(radiusX >= FILTER_MIN_RADIUS) && !(radiusY >= FILTER_MIN_RADIUS)) {
 #else
@@ -271,7 +271,7 @@ static int RB_GenerateGaussianFilterChain(float radiusX, float radiusY, int srcW
 
         if (radiusX > radiusY) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 0x105e56 sends equality through the residual sqrt. */
             if (FILTER_MAX_SINGLE > radiusX) {
 #else
@@ -315,7 +315,7 @@ static int RB_GenerateGaussianFilterChain(float radiusX, float radiusY, int srcW
             curPass->tapOffsetsAndWeights[i][3] = tapWeights[i];
         }
 
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         curPass->srcWidth = 1.0f;
         curPass->srcHeight = 1.0f;
 #else
@@ -411,12 +411,12 @@ static GfxRenderTargetId RB_ApplyGlowFilter(GfxRenderTargetId srcRenderTarget, G
     int startPass;
     int dstWidth, dstHeight;
     float scaledRadius;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float scaledRadiusY;
 #endif
 
     if (glowRadius == 0.0f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         return srcRenderTarget;
 #else
         return dstRenderTarget;
@@ -426,7 +426,7 @@ static GfxRenderTargetId RB_ApplyGlowFilter(GfxRenderTargetId srcRenderTarget, G
     {
         const r_backEndGlobals_t *backend = (const r_backEndGlobals_t *)backEnd;
         const GfxViewParms *viewParms = backend->viewParms;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         unsigned int viewportHeight = viewParms->viewport.Height;
 #else
         int viewportHeight = (int)viewParms->viewport.Height;
@@ -435,7 +435,7 @@ static GfxRenderTargetId RB_ApplyGlowFilter(GfxRenderTargetId srcRenderTarget, G
 
         const vidConfig_t *vcfg = (const vidConfig_t *)vidConfig;
         scaledRadius = heightScaled * vcfg->aspectRatioPixel;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         scaledRadiusY = heightScaled;
 #endif
     }
@@ -455,7 +455,7 @@ static GfxRenderTargetId RB_ApplyGlowFilter(GfxRenderTargetId srcRenderTarget, G
         int sceneWidth = DX_RT_WIDTH(R_RENDERTARGET_RESOLVED_SCENE);
         int sceneHeight = DX_RT_HEIGHT(R_RENDERTARGET_RESOLVED_SCENE);
 
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         filter.passes[0].srcWidth = 1.0f;
         filter.passes[0].srcHeight = 1.0f;
 #else
@@ -471,7 +471,7 @@ static GfxRenderTargetId RB_ApplyGlowFilter(GfxRenderTargetId srcRenderTarget, G
 
     startPass = filter.passCount;
     chainPassCount = RB_GenerateGaussianFilterChain(
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         scaledRadius, scaledRadiusY,
 #else
         scaledRadius, scaledRadius,
@@ -484,7 +484,7 @@ static GfxRenderTargetId RB_ApplyGlowFilter(GfxRenderTargetId srcRenderTarget, G
     passCount = filter.passCount;
 
     if (passCount == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         return srcRenderTarget;
 #else
         return dstRenderTarget;
@@ -541,7 +541,7 @@ void RB_GlowFilterImage(float *radius)
         return;
     }
 
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     {
         /* The radius is in the display's pixels and the glow targets follow the display.
          * The resolved scene is smaller than it with a render scale (r_rendertarget.c). */
@@ -619,7 +619,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
     r_backEndGlobals_t *be;
     int width, height;
     float scaledRadius;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float scaledRadiusY;
 #endif
 #if !(COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9))
@@ -629,7 +629,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
     be = (r_backEndGlobals_t *)backEnd;
     {
         const GfxViewParms *viewParms = be->viewParms;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         unsigned int viewportHeight = viewParms->viewport.Height;
 #else
         int viewportHeight = (int)viewParms->viewport.Height;
@@ -638,7 +638,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
 
         const vidConfig_t *vcfg = (const vidConfig_t *)vidConfig;
         scaledRadius = heightScaled * vcfg->aspectRatioPixel;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         scaledRadiusY = heightScaled;
 #endif
     }
@@ -657,7 +657,7 @@ void RB_GaussianFilterImage(float radius, GfxRenderTargetId renderTargetId)
         int vidHeight = vcfg2->height;
 
         passCount = RB_GenerateGaussianFilterChain(
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             scaledRadius, scaledRadiusY,
 #else
             scaledRadius, scaledRadius,

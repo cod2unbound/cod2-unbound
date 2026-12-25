@@ -18,7 +18,7 @@ extern void Com_Printf(const char *fmt, ...);
  * high-hunk rollback, but no rollback reaches these strings on Mac (0xaf394
  * takes its mark after UI init). The likelier cause is the hard-coded 8-byte
  * node replaced in the same commit, which is unproven. */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define STRPOOL_ALLOC(sz, al) Hunk_AllocLowAlignInternal((sz), (al))
 #else
 #define STRPOOL_ALLOC(sz, al) Hunk_AllocAlignInternal((sz), (al))
@@ -121,7 +121,7 @@ qboolean Item_EnableShowViaDvar(const itemDef_t *item, int flag)
             return 1;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         while (val[0] == ';' && val[1] == '\0') {
 #else
         if (val[0] == ';' && val[1] == '\0') {
@@ -149,7 +149,7 @@ qboolean Item_IsEditFieldDef(itemDef_t *item)
 {
     int type = item->dataType;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)type > 0x12u)
 #else
     if (type > 0x12)

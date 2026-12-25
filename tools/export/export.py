@@ -44,10 +44,10 @@ import conditionals  # noqa: E402
 ROOT = HERE.parents[1]
 C_FAMILY = (".c", ".h", ".inc", ".m", ".mm", ".cpp", ".cc", ".hpp")
 DROPS = {"plain": ("app", "codx"), "codx": ("app",)}
-MARK_BEGIN = re.compile(r"^\s*#\s*export-begin:\s*(\w+)\s*$")
-MARK_END = re.compile(r"^\s*#\s*export-end\s*$")
-MARK_ELSE = re.compile(r"^\s*#\s*export-else\s*$")
-MARK_ALTERNATIVE = re.compile(r"^(\s*)#\| ?(.*)$", re.S)
+MARK_BEGIN = re.compile(r"^\s*(?:#|//)\s*export-begin:\s*(\w+)\s*$")
+MARK_END = re.compile(r"^\s*(?:#|//)\s*export-end\s*$")
+MARK_ELSE = re.compile(r"^\s*(?:#|//)\s*export-else\s*$")
+MARK_ALTERNATIVE = re.compile(r"^(\s*)(?:#|//)\| ?(.*)$", re.S)
 
 
 def sections(name):

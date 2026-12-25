@@ -108,5 +108,15 @@
   },
   "sample_personal_paths": {
     "cod2launcher": ["/users/player/", "/users/player"]
+  },
+  "media_files": [
+    "\\.(?:png|apng|jpe?g|webp|gif|svg|ico|cur|icns|avif|heic|jxl|bmp|tiff?|tga|dds|iwi)$",
+    "\\.(?:wav|mp3|ogg|oga|opus|flac|m4a|aac|aiff?|wma|mid|mp4|m4v|webm|ogv|mov|avi|mkv|roq|bik)$",
+    "\\.(?:glb|gltf|obj|fbx|dae|3ds|blend|ase|md[235]|stl|ply|xmodel\\w*|xanim\\w*)$"
+  ],
+  "page_media_sha256": {
+    "eddafd1c5cdb5809761f45cb1f900622fef27be1fa025eb351d5a46eba3e3219": "docs/brand/mark.svg",
+    "1946f585771c1e951196a2dade8746c20706556b26124c9abf196d4df3039d4e": "docs/brand/wordmark.svg",
+    "5fd4ecc0545f2255b83273047b8613483a9d7f4b526ea3699f9d34e9d5434c01": "docs/brand/wordmark-ink.svg"
   }
 }

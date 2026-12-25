@@ -286,6 +286,9 @@ static void Filled(void)
     failures += status != 0;
 }
 
+#ifndef PICTURE_KINDS
+#define PICTURE_KINDS 4
+#endif
 static int Damaged(void)
 {
     static const char *names[14] = { 0, "32-bit", "24-bit", "16-bit", "8-bit", "alpha", "packed 32-bit", "packed 24-bit",
@@ -293,7 +296,7 @@ static int Damaged(void)
     char text[128];
     for (int format = 1; format <= 13; ++format) {
         int packed = format >= 6 && format <= 10;
-        for (int kind = 0; kind < 4; ++kind) {
+        for (int kind = 0; kind < PICTURE_KINDS; ++kind) {
             static const char *kinds[4] = { "levels", "no levels", "cube map", "layers" };
             if (packed ? kind == 1 || kind == 3 : kind == 3 && format == 2) continue;
             Build(format, kind == 1 ? NO_LEVELS : kind == 2 ? CUBE : kind == 3 ? NO_LEVELS | VOLUME : 0, 8, 8, kind == 3 ? 4 : 1);

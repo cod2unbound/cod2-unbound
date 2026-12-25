@@ -13,6 +13,10 @@ unsigned int R_AvailableTextureMemory(void)
     unsigned int texMemInMegs;
 
     MacDisplay_GetVideoMemoryInfo(&vidMem, &textureMemBytes);
+#if COD2_HOSTED
+    /* The browser display adapter provides both memory sizes in bytes. */
+    vidMem = (unsigned int)vidMem >> 20;
+#endif
 
 #if COD2_APPLE_SDK
     char *device = (char *)((DxGlobals *)dx)->device;

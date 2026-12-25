@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "r_cod2x_xray.h"
 #if defined(COD2_X64)
 #include "PC/gfx_d3d/r_log.h"
@@ -107,7 +108,7 @@ int rb_drawsurfscmd_dxskip = 0;
 static void RB_X64TraceText(const char *text, const Font *font, const Material *material,
                             GfxColor color, int style, float x, float y, float xScale, float yScale)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED())
         return;
 #endif
@@ -152,7 +153,7 @@ static void RB_X64TraceText(const char *text, const Font *font, const Material *
 static void RB_X64TraceGlyph(const char *text, int ch, const Glyph *glyph,
                              float glyphX, float glyphY, float w, float h, GfxColor color)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED())
         return;
 #endif
@@ -316,7 +317,7 @@ extern struct materialCommands_t tess;
 extern struct r_backEndGlobals_t backEnd;
 extern const GfxBackEndData *backEndData;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Track the receiver depth views represented by the copied shadow texture. */
 static struct {
     const GfxViewParms *view[4];
@@ -377,7 +378,7 @@ extern struct _D3DMATRIX *RB_GetActiveWorldMatrix(void);
 extern void MatrixIdentity44(float (*out)[4]);
 extern void MatrixMultiply44(const float (*a)[4], const float (*b)[4], float (*out)[4]);
 extern Bool RB_GetViewport(GfxViewport *viewport);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(float *, float, float);
 #else
 extern void MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(void *proj, float width, float height);
@@ -584,6 +585,8 @@ static int rb_fxFramed;    /* the layer has chosen how to draw this frame's effe
 static int rb_fxModelsOnly; /* the surface loop draws models only */
 static int rb_fxDepthWriters; /* the surface loop draws only what writes depth */
 static int rb_fxSceneDepth;  /* the Direct3D 7 depth pass has drawn this frame's scene for the layer */
+#elif COD2_HOSTED
+#include "rb_backend/01.inc"
 #endif
 static void RB_DrawSurfsCmd(GfxRenderCommandExecState *execState);
 static void RB_DrawSunPostEffectsCmd(GfxRenderCommandExecState *execState);
@@ -673,6 +676,9 @@ static void RB_Cod2xFilmCmd(GfxRenderCommandExecState *execState)
     const GfxCmdCod2xFilm *cmd = (const GfxCmdCod2xFilm *)execState->cmd;
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
+#if COD2_HOSTED
+    RB_SceneEndForFilm(&cmd->pass);
+#endif
     R_Cod2xFilm_Apply(&cmd->pass);
     execState->cmd = (const byte *)cmd + cmd->header.byteCount;
 }
@@ -696,7 +702,7 @@ static void RB_Cod2xHeadCmd(GfxRenderCommandExecState *state)
 #endif
 
 /* Mac table 0x36ace0: only slot 0 is the command-list terminator. */
-#if defined(COD2_X64)
+#if defined(COD2_X64) || COD2X_FILM
 void (*const RB_RenderCommandTable[])(GfxRenderCommandExecState *execState) = {
 #else
 void (*const RB_RenderCommandTable[34])(GfxRenderCommandExecState *execState) = {
@@ -707,22 +713,22 @@ void (*const RB_RenderCommandTable[34])(GfxRenderCommandExecState *execState) = 
     RB_ReturnCmd,
     RB_SetMaterialColorCmd,
     RB_SetLightPropertiesCmd,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_SetStencilRefValueCmd,
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_StencilPlanesCmd,
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_SetClipPlanesCmd,
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_SetShadowCookieCmd,
 #else
     NULL,
@@ -745,23 +751,23 @@ void (*const RB_RenderCommandTable[34])(GfxRenderCommandExecState *execState) = 
     RB_ApplyEarlyPostEffectsCmd,
     RB_ApplyLatePostEffectsCmd,
     RB_DrawSunPostEffectsCmd,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_BlurShadowCookieCmd,
 #else
     NULL,
 #endif
     RB_BlendSavedScreenCmd,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_DrawPointsCmd,
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_DrawLinesCmd,
 #else
     NULL,
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     RB_DrawTrianglesCmd,
 #else
     NULL,
@@ -1074,6 +1080,9 @@ static void RB_EndFrame_real(void)
 #endif
     }
 #else
+#if COD2_HOSTED
+        RB_SceneFrameEnd();
+#endif
         hr = ((HRESULT(D3DVTCC *)(void *, void *, void *, void *, void *))(vtable[0x44 / 4]))(device, NULL, NULL, NULL, NULL);
 #endif
 #if defined(__APPLE__) && defined(COD2_X64)
@@ -1112,7 +1121,7 @@ static void RB_EndFrame_real(void)
 
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
         R_SetColorMappings();
-#elif defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#elif defined(__EMSCRIPTEN__) || (defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE))
         R_SetColorMappings();
         return;
 #else
@@ -1134,7 +1143,7 @@ void RB_InitSceneViewport(void);
 
 void RB_InitBackendGlobalStructs(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(&backEnd, 0, sizeof(backEnd));
 #else
     memset(&backEnd, 0, 0x36e90);
@@ -1240,7 +1249,7 @@ static void RB_SetClipPlanesCmd(GfxRenderCommandExecState *execState)
 
 static void RB_StretchRawCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd = (byte *)execState->cmd;
@@ -1345,7 +1354,7 @@ static void RB_DrawSunCmd(GfxRenderCommandExecState *execState)
     execState->cmd = (const void *)(cmd + byteCount);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static byte RB_ClearColorByte(float component)
 {
     float rounded = floorf(component * 255.0f + 0.5f);
@@ -1381,7 +1390,7 @@ void RB_ClearScreen(int whichToClear, const vec_t *color, float depth, int stenc
     RB_SetViewport( (const GfxViewport *)(viewport));
     backEnd.viewportIsDirty = 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     r = RB_ClearColorByte(color[0]);
     g = RB_ClearColorByte(color[1]);
     b = RB_ClearColorByte(color[2]);
@@ -1431,7 +1440,7 @@ static void RB_ClearScreenCmd(GfxRenderCommandExecState *execState)
 {
     byte *cmd = (byte *)execState->cmd;
     unsigned int byteCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Float depth is also the shadow receiver prepass. Its later color-only
      * shadow-target clear must preserve these view tags. */
     if ((dxState.renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS ||
@@ -1452,7 +1461,7 @@ static void RB_ClearScreenCmd(GfxRenderCommandExecState *execState)
 
 static void RB_BACKEND_REGPARM2_ABI RB_UpdateColorInternal(const vec_t *floatColor, byte *color)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Windows gfx 0x100328f0 writes RGBA without clamping; FISTP is
        nearest-even after the single-precision product. */
     color[0] = (byte)(int)__builtin_rintf(floatColor[0] * 255.0f);
@@ -1942,7 +1951,7 @@ static void RB_BeginViewCmd(GfxRenderCommandExecState *execState)
 
     backEnd.width = ((const vidConfig_t *)imp_vidConfig)->width;
     backEnd.height = ((const vidConfig_t *)imp_vidConfig)->height;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     /* The sun's visibility is a count of the pixels of a 16-pixel square that pass the
      * depth test, measured against a count taken when the renderer started: the square
      * is 16 of the scene's pixels, whatever their size on the display (render scale). */
@@ -1971,7 +1980,7 @@ static void RB_BeginViewCmd(GfxRenderCommandExecState *execState)
 
     twoInvProjDist = invProjDist * 2.0f;
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Windows sky rays span the exact-size screen texture's UV range. */
     pixelScaleW = 1.0f;
 #else
@@ -1984,7 +1993,7 @@ static void RB_BeginViewCmd(GfxRenderCommandExecState *execState)
     backEnd.codeConsts[16][2] = scale * invVPMatrix[2];
     backEnd.codeConsts[16][3] = 0.0f;
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     pixelScaleH = 1.0f;
 #else
     pow2H = (float)nextPow2((unsigned int)backEnd.height);
@@ -2009,7 +2018,7 @@ static void RB_SetViewportCmd(GfxRenderCommandExecState *execState)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* RB_UpdateViewportConstants marks the state as 3D. After a flat picture (glow, the sun's
      * glare) the flat matrices would stay behind that mark, and head icons and objective
      * markers would be drawn with them, off the screen. The client sends this command before
@@ -2206,7 +2215,7 @@ static void RB_SetRenderTargetCmd(GfxRenderCommandExecState *execState)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int copiedShadows = dxState.renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS &&
         ((GfxCmdSetRenderTarget *)cmd)->renderTargetId == R_RENDERTARGET_FRAME_BUFFER;
 #endif
@@ -2218,9 +2227,11 @@ static void RB_SetRenderTargetCmd(GfxRenderCommandExecState *execState)
          (r_rendererInUse->current.integer != 2 && dx.hasSeparateAlphaBlend && r_glow->current.enabled &&
           !r_fullbright->current.enabled)))
         RB_SceneTargetBind(1); /* without anti-aliasing, only in the frames glow reads the scene, or with a render scale */
+#elif COD2_HOSTED
+    RB_SceneStart(((GfxCmdSetRenderTarget *)cmd)->renderTargetId);
 #endif
     RB_SetRenderTarget(((GfxCmdSetRenderTarget *)cmd)->renderTargetId);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (copiedShadows) shadowCookieViews.copied = 1;
 #endif
 
@@ -2904,7 +2915,7 @@ static void RB_DrawSurfsCmd(GfxRenderCommandExecState *execState)
     if (Win_GraphicsProbePending && rgp.world && ((GfxCmdDrawSurfs *)cmd)->drawSurfCount > 0)
         Win_GraphicsProbeMapDrawn();
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     MaterialTechniqueType prepass = ((GfxCmdDrawSurfs *)cmd)->techType;
     if (((dxs->renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS &&
           prepass == TECHNIQUE_DEPTH_PREPASS) ||
@@ -2994,8 +3005,8 @@ static void RB_Set2D(void)
         }
     }
 
-#if defined(COD2_X64)
-    /* The native matrix records have no i386 alignment padding (260 rather
+#if COD2_RECONCILED
+    /* These matrix records have no i386 alignment padding (260 rather
      * than 272 bytes). A 0x110 copy from world into view corrupts projection. */
     {
         GfxCodeMatrices *matrices = (GfxCodeMatrices *)am;
@@ -3030,7 +3041,7 @@ static void RB_Set2D(void)
 
         MatrixMultiply44((vec4_t *)(OGLWorldView), (vec4_t *)(OGLProjection), (vec4_t *)(((char *)am + offsetof(GfxCodeMatrices, OGLworldViewProjection))));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         {
             GfxCodeMatrices *matrices = (GfxCodeMatrices *)am;
             matrices->normalizedWorld = matrices->world;
@@ -3144,7 +3155,7 @@ static void RB_DrawTrianglesCmd(GfxRenderCommandExecState *execState)
 
     if (tess.indexCount != 0 || tess.optimizedIndexCount != 0)
         RB_EndSurface();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (backEnd.projection2D)
 #else
     if (!backEnd.projection2D)
@@ -3197,7 +3208,7 @@ static void RB_DrawTrianglesCmd(GfxRenderCommandExecState *execState)
             ((GfxVertexDx7 *)v)->xyz[0] = px / pw;
             ((GfxVertexDx7 *)v)->xyz[1] = py / pw;
             ((GfxVertexDx7 *)v)->xyz[2] = pz / pw;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             memcpy(&((GfxVertexDx7 *)v)->normal[0], &nx, sizeof(nx));
             memcpy(&((GfxVertexDx7 *)v)->normal[1], &ny, sizeof(ny));
 #else
@@ -3215,7 +3226,7 @@ static void RB_DrawTrianglesCmd(GfxRenderCommandExecState *execState)
             ((GfxVertexDx7 *)v)->xyz[1] = py;
             ((GfxVertexDx7 *)v)->xyz[2] = pz;
             ((GfxVertex *)v)->xyzw[3] = pw;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             memcpy(&((GfxVertex *)v)->normal[0], &nx, sizeof(nx));
             memcpy(&((GfxVertex *)v)->normal[1], &ny, sizeof(ny));
 #else
@@ -3248,7 +3259,7 @@ static void RB_DrawTrianglesCmd(GfxRenderCommandExecState *execState)
 
 static void RB_SaveScreenCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     DxState *dxs = &dxState;
@@ -3260,7 +3271,7 @@ static void RB_SaveScreenCmd(GfxRenderCommandExecState *execState)
         RB_EndSurface();
 
     dx = (char *)dx_g;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(&shadowCookieViews, 0, sizeof(shadowCookieViews));
 #endif
     imageSurface = Image_GetSurface(((DxGlobals *)dx)->renderTargets[7].image);
@@ -3299,7 +3310,7 @@ static void RB_ApplyEarlyPostEffectsCmd(GfxRenderCommandExecState *execState)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(&shadowCookieViews, 0, sizeof(shadowCookieViews));
 #endif
     backEnd.resolvedPostSunTarget = (GfxRenderTargetId)(0xe);
@@ -3367,7 +3378,7 @@ static void RB_DrawSpriteCmd(GfxRenderCommandExecState *execState)
     byte *cmd;
     const Material *spriteMaterial;
     char *t = (char *)&tess;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     GfxEntity entityStorage;
     byte *entity = (byte *)&entityStorage;
 #else
@@ -3376,7 +3387,7 @@ static void RB_DrawSpriteCmd(GfxRenderCommandExecState *execState)
 
     cmd = (byte *)execState->cmd;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (backEnd.projection2D)
 #else
     if (!backEnd.projection2D)
@@ -3401,7 +3412,7 @@ static void RB_DrawSpriteCmd(GfxRenderCommandExecState *execState)
     ((GfxEntity *)entity)->origin[1] = ((GfxCmdDrawSprite *)cmd)->pos[1];
     ((GfxEntity *)entity)->origin[2] = ((GfxCmdDrawSprite *)cmd)->pos[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((GfxEntity *)entity)->customMaterial = ((GfxCmdDrawSprite *)cmd)->material;
 #else
     ((GfxEntity *)entity)->customMaterial = (MaterialHandle)((int)(uintptr_t)((GfxCmdDrawSprite *)cmd)->material);
@@ -3431,7 +3442,7 @@ static inline void RB_SetLineVertex(char *tessBase, int vertIndex, int isDx7,
         char *v = tessBase + vertIndex * 36;
         ((GfxVertexDx7 *)v)->xyz[0] = px;
         ((GfxVertexDx7 *)v)->xyz[1] = py;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         memcpy(&((GfxVertexDx7 *)v)->xyz[2], &zBits, sizeof(zBits));
 #else
         ((GfxVertexDx7 *)v)->xyz[2] = zBits;
@@ -3446,7 +3457,7 @@ static inline void RB_SetLineVertex(char *tessBase, int vertIndex, int isDx7,
         char *v = tessBase + vertIndex * 64;
         ((GfxVertexDx7 *)v)->xyz[0] = px;
         ((GfxVertexDx7 *)v)->xyz[1] = py;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         memcpy(&((GfxVertexDx7 *)v)->xyz[2], &zBits, sizeof(zBits));
 #else
         ((GfxVertexDx7 *)v)->xyz[2] = zBits;
@@ -3641,12 +3652,12 @@ void RB_DrawTextInSpace(const char *text, FontHandle font, const vec_t *org, con
         }
 
         vc = RB_CheckTessOverflow4(t);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         RB_WriteQuadIndicesAt(t, vc, (unsigned short)tess.indexCount);
 #endif
         tess.vertexCount = vc + 4;
         tess.indexCount += 6;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         RB_WriteQuadIndices(t, vc);
 #endif
 
@@ -3937,7 +3948,7 @@ void RB_DrawStretchPic(const Material *material, float x, float y, float w, floa
         ic = tess.indexCount;
     }
 
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if (defined(COD2_X64) && COD2_APPLE_SDK) || COD2_HOSTED
     {
         /* See the 2D projection in rb_shade.c: full-viewport passes keep exact texel centres. */
         extern int rb_wholeViewportBatch;
@@ -4088,7 +4099,7 @@ void RB_DrawStretchPic(const Material *material, float x, float y, float w, floa
 
 static void RB_StretchPicCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd = (byte *)execState->cmd;
@@ -4156,7 +4167,6 @@ int g_rb_skip_reason = 0;
 extern void RB_DecideDefaultSamplerState(void);
 extern void RB_SetAnisotropy(void);
 extern void RB_SetAlphaAntiAliasingState(int state);
-extern qboolean R_RecoverLostDevice(void);
 extern void RB_DrawDebug(const GfxViewParms *viewParms);
 #if defined(COD2_X64)
 extern void RB_ChangeIndices(IDirect3DIndexBuffer9 *);
@@ -4165,7 +4175,7 @@ extern void RB_ChangeIndices(int value);
 #endif
 extern void RB_ClearAllStreamSources(void);
 extern void Image_RebuildCosinePowerMap(float shift);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static const Material *RB_FillTestMaterial(int macOffset)
 {
     const r_global_permanent_t *permanent = (const r_global_permanent_t *)imp_rgp;
@@ -4197,7 +4207,7 @@ void RB_ExecuteRenderCommands(const void *data)
     GfxRenderCommandExecState execState;
 
     backEndData = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(&shadowCookieViews, 0, sizeof(shadowCookieViews));
 #endif
 
@@ -4213,13 +4223,13 @@ void RB_ExecuteRenderCommands(const void *data)
         extern int g_disableRendering;
         static int once;
         if (!once) { once = 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             Com_Printf("[rbexec] *imp=%d &direct=%p direct=%d imp=%p\n",
                        *(int *)imp_g_disableRendering, (void *)&g_disableRendering,
                        g_disableRendering, imp_g_disableRendering);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
         }
@@ -4356,7 +4366,7 @@ void RB_ExecuteRenderCommands(const void *data)
     if (needToTouchImages)
         RB_TouchAllImages();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (RB_DVAR(imp_r_skipBackEnd)->current.enabled) {
         if (backEnd.viewportIsDirty)
             RB_UpdateViewport();
@@ -4387,12 +4397,12 @@ void RB_ExecuteRenderCommands(const void *data)
 
         if (execTraceCount < 1) {
             extern void Com_Printf(const char *, ...);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             Com_Printf("[cmdexec] backEndData=%p cmds=%p first_id=%u\n",
                        (void *)backEndData, (void *)cmdBuf, cmd);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
         }
@@ -4401,11 +4411,11 @@ void RB_ExecuteRenderCommands(const void *data)
             if (execTraceCount < 40) {
                 extern void Com_Printf(const char *, ...);
                 const GfxCmdHeader *h = (const GfxCmdHeader *)execState.cmd;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 COD2_NATIVE_TRACE_ONLY(
 #endif
                 Com_Printf("[cmdexec] #%d id=%u bytes=%u\n", execTraceCount, h->id, h->byteCount);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 )
 #endif
                 ++execTraceCount;
@@ -4429,7 +4439,7 @@ post_render:
         }
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (backEnd.viewportIsDirty) {
         RB_UpdateViewport();
     }
@@ -4473,7 +4483,7 @@ post_render:
             if (!RB_DVAR(imp_r_testFillEnable)->current.enabled) {
                 typedef void (*PrintFunc)(int, const char *, ...);
                 PrintFunc ri_printf = *(PrintFunc *)&ri;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ri_printf(0, "Fill testing uses extra textures and materials, so it is usually unavailable.\n");
                 ri_printf(0, "You must set 'r_testFillEnable' to 1 and vid_restart to test fill rates.\n");
 #else
@@ -4705,7 +4715,7 @@ static void RB_DrawFullScreenColoredQuadCmd(GfxRenderCommandExecState *execState
 
 static void RB_BlendSavedScreenCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd;
@@ -4761,7 +4771,7 @@ static void RB_BlendSavedScreenCmd(GfxRenderCommandExecState *execState)
         unsigned int sh = (unsigned int)dxState.renderTargetHeight;
         screenWidth = (float)sw;
         screenHeight = (float)sh;
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if COD2_RECONCILED
         pow2Width = screenWidth;
         pow2Height = screenHeight;
 #else
@@ -4843,7 +4853,7 @@ static void RB_BlurShadowCookieCmd(GfxRenderCommandExecState *execState)
 
         RB_DrawStretchPic(blurMaterial,
                           1.0f, 1.0f, screenWidth - 2.0f, screenHeight - 2.0f,
-#if defined(COD2_X64) && !COD2_WIN32_D3D9
+#if COD2_RECONCILED && !COD2_WIN32_D3D9
                           0.01171875f, 0.98828125f, 0.99609375f, 0.00390625f,
 #else
                           0.01171875f, 0.01171875f, 0.99609375f, 0.99609375f,
@@ -4860,7 +4870,7 @@ static void RB_BlurShadowCookieCmd(GfxRenderCommandExecState *execState)
 
         RB_DrawStretchPic(blurMaterial,
                           1.0f, 1.0f, screenWidth - 2.0f, screenHeight - 2.0f,
-#if defined(COD2_X64) && !COD2_WIN32_D3D9
+#if COD2_RECONCILED && !COD2_WIN32_D3D9
                           0.00390625f, 0.99609375f, 0.98828125f, 0.01171875f,
 #else
                           0.00390625f, 0.00390625f, 0.98828125f, 0.98828125f,
@@ -4905,12 +4915,12 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
     xPos = x;
     xAdj = 0.0f;
     count = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cursor = (unsigned char)cursor;
 #endif
 
     if (traceText) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         COD2_NATIVE_TRACE_ONLY(
 #endif
         printf("[textcmd-back-impl] text='%.96s' font=%p fontName=%s material=%p matName=%s xy=(%.1f,%.1f) scale=(%.3f,%.3f) color=0x%08x bytes=(%u,%u,%u,%u) style=%d max=%d cursor=%d/%d\n",
@@ -4923,7 +4933,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
                color.packed,
                color.array[0], color.array[1], color.array[2], color.array[3],
                style, maxChars, cursorPos, cursor);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         )
 #endif
     }
@@ -4987,7 +4997,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
                     float shadowX = glyphX + shadowOffset;
                     RB_DrawStretchPic(material, shadowX, shadowY, w, h,
                                       glyph->s0, glyph->t0, glyph->s1, glyph->t1, newBlack.packed, (GfxPrimStatsTarget)8);
-#if !COD2_APPLE_SDK
+#if !COD2_SYSTEM_SDK
                     RB_DrawStretchPic(material, shadowX + 0.25f, shadowY + 0.25f, w, h,
                                       glyph->s0, glyph->t0, glyph->s1, glyph->t1, newBlack.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -5004,7 +5014,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
                 COD2_DEBUG_ONLY(RB_X64TraceGlyph(text, ch, glyph, glyphX, glyphY, w, h, newColor);)
             }
             if (traceText && count == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 COD2_NATIVE_TRACE_ONLY(
 #endif
                 printf("[textcmd-glyph0] ch=%d glyph=(%d,%d %dx%d) draw=(%.1f,%.1f %.1fx%.1f) st=(%.3f,%.3f %.3f,%.3f) color=0x%08x mat=%s\n",
@@ -5017,14 +5027,14 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
                        glyph->s0, glyph->t0, glyph->s1, glyph->t1,
                        newColor.packed,
                        material && material->info.name ? material->info.name : "<null>");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 )
 #endif
             }
             RB_DrawStretchPic(material, glyphX, glyphY, w, h,
                               glyph->s0, glyph->t0, glyph->s1, glyph->t1, newColor.packed, (GfxPrimStatsTarget)8);
             savedGlyphX2 = glyphX + 0.25f;
-#if !COD2_APPLE_SDK
+#if !COD2_SYSTEM_SDK
             RB_DrawStretchPic(material, savedGlyphX2, glyphY + 0.25f, w, h,
                               glyph->s0, glyph->t0, glyph->s1, glyph->t1, newColor.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -5042,7 +5052,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
                 float cy = yPos + (float)(signed char)cg->y0 * yScale;
                 RB_DrawStretchPic(material, glyphX, cy, cw, ch_,
                                   cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
-#if !COD2_APPLE_SDK
+#if !COD2_SYSTEM_SDK
                 RB_DrawStretchPic(material, savedGlyphX2, cy + 0.25f, cw, ch_,
                                   cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -5066,7 +5076,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor_impl(const char *t
             float cy = yPos + (float)(signed char)cg->y0 * yScale;
             RB_DrawStretchPic(material, cursorX, cy, cw, ch_,
                               cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
-#if !COD2_APPLE_SDK
+#if !COD2_SYSTEM_SDK
             RB_DrawStretchPic(material, cursorX + 0.25f, cy + 0.25f, cw, ch_,
                               cg->s0, cg->t0, cg->s1, cg->t1, newColor.packed, (GfxPrimStatsTarget)8);
 #endif
@@ -5083,7 +5093,7 @@ static void RB_BACKEND_REGPARM3_SSE_ABI RB_DrawTextWithCursor(const char *text, 
 
 static void RB_DrawTextCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     const GfxCmdDrawText *cmd = (const GfxCmdDrawText *)execState->cmd;
@@ -5104,7 +5114,7 @@ static void RB_DrawTextCmd(GfxRenderCommandExecState *execState)
                     color, style, x, y, xScale, yScale);)
 
     if (RB_ShouldTraceTextCmd(text)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         COD2_NATIVE_TRACE_ONLY(
 #endif
         printf("[textcmd-back] cmd=%p bytes=%u text='%.96s' xy=(%.1f,%.1f) scale=(%.3f,%.3f) color=0x%08x bytes=(%u,%u,%u,%u) style=%d max=%d cursor=%d/%d font=%p\n",
@@ -5116,7 +5126,7 @@ static void RB_DrawTextCmd(GfxRenderCommandExecState *execState)
                cmd->color.array[0], cmd->color.array[1], cmd->color.array[2], cmd->color.array[3],
                cmd->style, maxChars, cursorPos, cursor,
                cmd->font);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         )
 #endif
     }
@@ -5213,6 +5223,8 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
     else if (frameBufferTarget == R_RENDERTARGET_FRAME_BUFFER && RB_SceneTarget_InScene()) {
         RB_SceneEnd();
     }
+#elif COD2_HOSTED
+    RB_SceneEndBefore2D(); /* render scale: glow and what follows are drawn in the display's pixels */
 #endif
 
     if (hasGlowSupport && r_glow->current.enabled &&
@@ -5222,7 +5234,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         float bloomCutoff = r_glowBloomCutoff->current.value;
         int bloomDesat = r_glowBloomDesaturation->current.integer;
         backEnd.codeConsts[32][0] = bloomCutoff;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* At a cutoff of 1 only pure white passes, and white stays 1 at any finite scale. */
         backEnd.codeConsts[32][1] = bloomCutoff < 1.0f ? 1.0f / (1.0f - bloomCutoff) : 1.0f;
 #else
@@ -5232,14 +5244,14 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         *(int *)&backEnd.codeConsts[32][3] = bloomDesat;
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float glowRadii[2] = { 0.0f, 0.0f };
 #else
             int glowRadii[2] = { 0, 0 };
 #endif
             int p;
             for (p = 0; p < 2; p++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float intensity = ((const dvar_t **)imp_r_glowBloomIntensity)[p]->current.value;
                 if (intensity > 0.0f ||
                     (((r_global_permanent_t *)rgp)->world && ((r_global_permanent_t *)rgp)->world->skyImage &&
@@ -5252,7 +5264,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             backEnd.glowIndexFirst = 0;
             if (glowRadii[1] != 0.0f && (glowRadii[0] == 0.0f || glowRadii[0] > glowRadii[1])) {
                 float radius = glowRadii[0];
@@ -5305,7 +5317,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
             float sh = (float)dxState.renderTargetHeight;
 
             for (pass = 0; pass < glowCount; pass++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float skyBleed = ((r_global_permanent_t *)rgp)->world && ((r_global_permanent_t *)rgp)->world->skyImage
                     ? ((const dvar_t **)imp_r_glowSkyBleedIntensity)[glowIndex]->current.value : 0.0f;
                 int bloomIntensity = ((const dvar_t **)imp_r_glowBloomIntensity)[glowIndex]->current.integer;
@@ -5315,7 +5327,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
                 const Material *glowMaterial;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (skyBleed != 0.0f)
 #else
                 if (skyBleed > 0.0f)
@@ -5329,14 +5341,14 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                 backEnd.codeConsts[33][2] = 0.0f;
                 *(int *)&backEnd.codeConsts[33][3] = bloomIntensity;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 backEnd.currentFeedbackImage = backEnd.glowImage[pass];
 #else
                 backEnd.currentFeedbackImage = backEnd.glowImage[glowIndex];
 #endif
 
                 {
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
                     float pw = sw;
                     float ph = sh;
 #else
@@ -5344,7 +5356,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                     float ph = (float)nextPow2((unsigned int)dxState.renderTargetHeight);
 #endif
                     RB_DrawStretchPic(glowMaterial, 0, 0, sw, sh,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                       0, 0, sw / pw, sh / ph, 0xffffffff, (GfxPrimStatsTarget)10);
 #else
                                       0, sh / ph, sw / pw, 0, 0xffffffff, (GfxPrimStatsTarget)10);
@@ -5379,7 +5391,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                 float virtualWidth = GetVirtualWidthFromRealWidth(3.0f);
                 D3DCOLOR blurColor = 0xffffffff;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (totalBlur < virtualWidth) {
                     int alpha = (int)floorf(totalBlur / virtualWidth * 255.0f + 0.5f);
                     blurColor = (blurColor & 0xffffff00) | (alpha & 0xff);
@@ -5410,7 +5422,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                         const Material *blurMaterial = ((r_global_permanent_t *)rgp)->feedbackBlendMaterial;
                         float sw = (float)dxState.renderTargetWidth;
                         float sh = (float)dxState.renderTargetHeight;
-#if defined(COD2_X64) && COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
                         float pw = sw;
                         float ph = sh;
 #else
@@ -5419,7 +5431,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 #endif
 
                         RB_DrawStretchPic(blurMaterial, 0, 0, sw, sh,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                           0, 0, sw / pw, sh / ph, blurColor, (GfxPrimStatsTarget)10);
 #else
                                           0, sh / ph, sw / pw, 0, blurColor, (GfxPrimStatsTarget)10);
@@ -5439,13 +5451,13 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         const Material *colorMtl = rgp.frameColorDebugMaterial;
 
         RB_DrawStretchPic(colorMtl, halfW * 0.5f, 0.5f * halfH, halfW * 0.5f, 0.5f * halfH,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                           0, 0, 1.0f, 1.0f, 0x0000ffff, (GfxPrimStatsTarget)10);
 #else
                           0, 0, 1.0f, 1.0f, 0xff000000, (GfxPrimStatsTarget)10);
 #endif
         RB_DrawStretchPic(colorMtl, halfW, 0.5f * halfH, halfW * 0.5f, 0.5f * halfH,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                           0, 0, 1.0f, 1.0f, 0x00ff00ff, (GfxPrimStatsTarget)10);
 #else
                           0, 0, 1.0f, 1.0f, 0xff000000, (GfxPrimStatsTarget)10);
@@ -5530,7 +5542,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
         int halfH = (int)((float)dxState.renderTargetHeight * 0.5f);
         int halfW = (int)((float)dxState.renderTargetWidth * 0.5f);
         const Material *mixMtl = rgp.colorChannelMixerMaterial;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float savedColor[4];
         memcpy(savedColor, backEnd.codeConsts[27], sizeof(savedColor));
 #else
@@ -5548,7 +5560,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
                           0.25f, 0.25f, 0.75f, 0.75f, 0xffffffff, (GfxPrimStatsTarget)10);
         RB_EndSurface();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         memcpy(backEnd.codeConsts[27], savedColor, sizeof(savedColor));
 #else
         backEnd.codeConsts[27][3] = save3;
@@ -5569,7 +5581,7 @@ static void RB_ApplyLatePostEffectsCmd(GfxRenderCommandExecState *execState)
 
 static void RB_StretchPicRotateCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd;
@@ -5603,7 +5615,7 @@ static void RB_StretchPicRotateCmd(GfxRenderCommandExecState *execState)
     halfH = ((GfxCmdStretchPicRotate *)cmd)->h * 0.5f;
     midX = ((GfxCmdStretchPicRotate *)cmd)->x + halfW;
     midY = ((GfxCmdStretchPicRotate *)cmd)->y + halfH;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     radians = (float)((double)((GfxCmdStretchPicRotate *)cmd)->rotation * (3.14159265358979323846 / 180.0));
 #else
     radians = ((GfxCmdStretchPicRotate *)cmd)->rotation * (float)(3.14159265358979323846 / 180.0);
@@ -5639,7 +5651,7 @@ static void RB_StretchPicRotateCmd(GfxRenderCommandExecState *execState)
 
 static void RB_DrawQuadPicCmd(GfxRenderCommandExecState *execState)
 {
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
     RB_SceneEndBefore2D(); /* render scale: this is drawn in the display's pixels */
 #endif
     byte *cmd;
@@ -5846,7 +5858,7 @@ void RB_DrawLines3D(int count, int width, const GfxPointVertex *verts, int depth
                 ((GfxVertexDx7 *)vp_)->normal[0] = posA_w;
                 ((GfxVertexDx7 *)vp_)->normal[1] = 0;
                 ((GfxVertexDx7 *)vp_)->normal[2] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->normal[2] = 1.0f;
                 ((GfxVertex *)vp_)->color.packed = colA;
 #else
@@ -5856,7 +5868,7 @@ void RB_DrawLines3D(int count, int width, const GfxPointVertex *verts, int depth
                 ((GfxVertex *)vp_)->texCoord[0] = 0;
                 ((GfxVertex *)vp_)->texCoord[1] = 0;
                 ((GfxVertex *)vp_)->binormal[0] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)vp_)->binormal[1] = 0.0f;
@@ -5895,7 +5907,7 @@ void RB_DrawLines3D(int count, int width, const GfxPointVertex *verts, int depth
                 ((GfxVertex *)vp_)->color.packed = colB;
                 ((GfxVertex *)vp_)->texCoord[0] = 1.0f;
                 ((GfxVertex *)vp_)->texCoord[1] = 1.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)vp_)->binormal[0] = 1.0f;
@@ -5917,12 +5929,12 @@ void RB_DrawLines3D(int count, int width, const GfxPointVertex *verts, int depth
                 ((GfxVertex *)vp_)->color.packed = colA;
                 ((GfxVertex *)vp_)->texCoord[0] = 1.0f;
                 ((GfxVertex *)vp_)->texCoord[1] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)vp_)->binormal[0] = 1.0f;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)vp_)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)vp_)->binormal[1] = 0;
@@ -5987,7 +5999,7 @@ static inline void RB_SetClipSpaceVertex(char *tessBase, int vertIndex, int isDx
         ((GfxVertexDx7 *)v)->normal[0] = pw;
         ((GfxVertexDx7 *)v)->normal[1] = 0;
         ((GfxVertexDx7 *)v)->normal[2] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ((GfxVertex *)v)->normal[2] = 1.0f;
 #else
         ((GfxVertexDx7 *)v)->color.packed = 1.0f;
@@ -6066,7 +6078,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
 {
     char *t = (char *)&tess;
     const byte *cmd = (const byte *)execState->cmd;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     const Material *debugMtl = backEnd.projection2D ? rgp.whiteMaterial : rgp.pointMaterial;
 #else
     const Material *debugMtl = rgp.whiteMaterial;
@@ -6085,7 +6097,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
 
     isDx7 = r_rendererInUse->current.integer == 2;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!backEnd.projection2D) {
 #else
     if (backEnd.projection2D) {
@@ -6121,7 +6133,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
             cy = xyz[0] * row0[1] + xyz[1] * row1[1] + xyz[2] * row2[1] + row3[1];
             cz = xyz[0] * row0[2] + xyz[1] * row1[2] + xyz[2] * row2[2] + row3[2];
             cw = xyz[0] * row0[3] + xyz[1] * row1[3] + xyz[2] * row2[3] + row3[3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             cz -= 0.001f * cw;
 #endif
             ox = cw * invWidth;
@@ -6131,7 +6143,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
             ic = tess.indexCount;
 
             indices = tess.indices;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             indices[ic + 0] = (r_index_t)(vc + 3);
 #else
             indices[ic + 0] = (r_index_t)(vc + 1);
@@ -6140,7 +6152,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
             indices[ic + 2] = (r_index_t)(vc + 2);
             indices[ic + 3] = (r_index_t)(vc + 2);
             indices[ic + 4] = (r_index_t)vc;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             indices[ic + 5] = (r_index_t)(vc + 1);
 #else
             indices[ic + 5] = (r_index_t)(vc + 3);
@@ -6203,7 +6215,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->texCoord[0] = 0;
                 ((GfxVertex *)v)->texCoord[1] = 0;
                 ((GfxVertex *)v)->binormal[0] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)v)->binormal[1] = 0.0f;
@@ -6240,7 +6252,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->color.packed = color;
                 ((GfxVertex *)v)->texCoord[0] = 1.0f;
                 ((GfxVertex *)v)->texCoord[1] = 1.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)v)->binormal[0] = 1.0f;
@@ -6261,12 +6273,12 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->color.packed = color;
                 ((GfxVertex *)v)->texCoord[0] = 1.0f;
                 ((GfxVertex *)v)->texCoord[1] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)v)->binormal[0] = 1.0f;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)v)->binormal[1] = 0;
@@ -6308,7 +6320,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 0) * 36;
                 ((GfxVertexDx7 *)v)->xyz[0] = px - size;
                 ((GfxVertexDx7 *)v)->xyz[1] = py - size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertexDx7 *)v)->xyz[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertexDx7 *)v)->xyz[2] = pz_i;
@@ -6322,7 +6334,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 1) * 36;
                 ((GfxVertexDx7 *)v)->xyz[0] = px - size;
                 ((GfxVertexDx7 *)v)->xyz[1] = py + size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertexDx7 *)v)->xyz[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertexDx7 *)v)->xyz[2] = pz_i;
@@ -6336,7 +6348,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 2) * 36;
                 ((GfxVertexDx7 *)v)->xyz[0] = px + size;
                 ((GfxVertexDx7 *)v)->xyz[1] = py + size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertexDx7 *)v)->xyz[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertexDx7 *)v)->xyz[2] = pz_i;
@@ -6350,7 +6362,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 3) * 36;
                 ((GfxVertexDx7 *)v)->xyz[0] = px + size;
                 ((GfxVertexDx7 *)v)->xyz[1] = py - size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertexDx7 *)v)->xyz[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertexDx7 *)v)->xyz[2] = pz_i;
@@ -6366,7 +6378,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 0) * 64;
                 ((GfxVertex *)v)->xyzw[0] = px - size;
                 ((GfxVertex *)v)->xyzw[1] = py - size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertex *)v)->xyzw[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertex *)v)->xyzw[2] = pz_i;
@@ -6379,7 +6391,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->texCoord[0] = 0;
                 ((GfxVertex *)v)->texCoord[1] = 0;
                 ((GfxVertex *)v)->binormal[0] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)v)->binormal[1] = 0.0f;
@@ -6391,7 +6403,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 1) * 64;
                 ((GfxVertex *)v)->xyzw[0] = px - size;
                 ((GfxVertex *)v)->xyzw[1] = py + size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertex *)v)->xyzw[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertex *)v)->xyzw[2] = pz_i;
@@ -6412,7 +6424,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 2) * 64;
                 ((GfxVertex *)v)->xyzw[0] = px + size;
                 ((GfxVertex *)v)->xyzw[1] = py + size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertex *)v)->xyzw[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertex *)v)->xyzw[2] = pz_i;
@@ -6424,7 +6436,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->color.packed = color;
                 ((GfxVertex *)v)->texCoord[0] = 1.0f;
                 ((GfxVertex *)v)->texCoord[1] = 1.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)v)->binormal[0] = 1.0f;
@@ -6437,7 +6449,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 v = t + (vc + 3) * 64;
                 ((GfxVertex *)v)->xyzw[0] = px + size;
                 ((GfxVertex *)v)->xyzw[1] = py - size;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 memcpy(&((GfxVertex *)v)->xyzw[2], &pz_i, sizeof(pz_i));
 #else
                 ((GfxVertex *)v)->xyzw[2] = pz_i;
@@ -6449,12 +6461,12 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
                 ((GfxVertex *)v)->color.packed = color;
                 ((GfxVertex *)v)->texCoord[0] = 1.0f;
                 ((GfxVertex *)v)->texCoord[1] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[0] = 0.0f;
 #else
                 ((GfxVertex *)v)->binormal[0] = 1.0f;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ((GfxVertex *)v)->binormal[1] = 1.0f;
 #else
                 ((GfxVertex *)v)->binormal[1] = 0;
@@ -6467,7 +6479,7 @@ static void RB_DrawPointsCmd(GfxRenderCommandExecState *execState)
             tess.vertexCount += 4;
         }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         RB_EndSurface();
 #endif
     }

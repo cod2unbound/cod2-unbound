@@ -7,7 +7,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 DWORD timeGetTime(void);
 #else
 __declspec(dllimport) DWORD __stdcall timeGetTime(void);
@@ -68,7 +68,7 @@ void Sys_WaitUntilMilliseconds(unsigned int target)
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #include <math.h>
 #endif
 void Sys_SnapVector(float *v)
@@ -77,7 +77,7 @@ void Sys_SnapVector(float *v)
     /* Retail at 0x467f80 uses FISTP and then FILD, so zero has a positive sign. */
     for (int axis = 0; axis < 3; ++axis)
         v[axis] = (float)Q_WindowsScaleDoubleToInt(v[axis], 1);
-#elif defined(COD2_X64)
+#elif COD2_RECONCILED
     /* Windows 0x467f80 (fistp) and Linux (rint) round to nearest; Mac 0xaed28 truncates.
      * Follow Windows so movement and prediction match what most players run. */
     v[0] = (float)rint(v[0]);

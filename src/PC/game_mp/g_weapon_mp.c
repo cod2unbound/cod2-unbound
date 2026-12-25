@@ -1,10 +1,10 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "g_cod2x_wallbang.h"
 #include "../qcommon/cod2x_math.h"
 #endif
@@ -19,7 +19,7 @@ extern const dvar_t *sv_fps;
 extern int rand(void);
 #endif
 extern double tan(double x);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern double sin(double x);
 extern double cos(double x);
 #endif
@@ -105,7 +105,7 @@ COD2_ASSERT_FIELD(playerState_t, velocity,      0x0020);
 COD2_ASSERT_FIELD(playerState_t, viewangles,    0x00e8);
 COD2_ASSERT_FIELD(playerState_t, offHandIndex,  0x00d0);
 COD2_ASSERT_FIELD(trace_t, surfaceFlags,        0x0010);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 
 extern const dvar_t *g_shotgun_spread_fix;
 extern float tanf(float x);
@@ -184,9 +184,9 @@ void Weapon_Melee(gentity_s (*ent)[16], weaponParms *wp, float range, float widt
     if (traceEntNum == 0x3fe || !traceEnt->takedamage)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     G_Damage(traceEnt, (gentity_t *)ent, (gentity_t *)ent, wp->forward, endpos,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
              damage + (Com_CrtRand() % 5), 0, 7, (hitLocation_t)tr.partGroup, 0);
 #else
              damage + (rand() % 5), 0, 7, (hitLocation_t)tr.partGroup, 0);
@@ -234,7 +234,7 @@ void Weapon_RocketLauncher_Fire(gentity_t *ent, float spread, weaponParms *wp)
     float upOffset;
     gclient_t *client;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     /* Original 527cc0/527350 use float radians, then x87 transcendental results. */
     fAimOffset = (float)(tan((double)(spread * 0.01745329238474369f)) * 16.0);
     angle = (randomf() * 360.0f) * 0.01745329238474369f;
@@ -367,7 +367,7 @@ Bool Melee_Trace(gentity_t *ent, weaponParms *wp, int damage, float range,
         if (i == 0)
             G_CheckHitTriggerDamage(ent, wp->muzzleTrace, endPos, damage, 7);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(trace->surfaceFlags & 0x10) && trace->fraction != 1.0f)
             return 1;
 #else
@@ -400,7 +400,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
 
     weapDef = wp->weapDef;
     attackerEnt = (gentity_t *)attacker;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* A new bullet starts with full power and no walls passed. */
     if (recursion == 0)
         G_Cod2xWallbangStart(start);
@@ -418,7 +418,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
 
     if (weapDef->armorPiercing)
         dflags |= 2;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* Script can tell a bullet that came through a wall by this flag. */
     if (G_Cod2xWallbangWalls() > 0)
         dflags |= G_COD2X_DAMAGE_WALLBANG;
@@ -429,7 +429,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
     endpos[0] = start[0] + (end[0] - start[0]) * tr.fraction;
     endpos[1] = start[1] + (end[1] - start[1]) * tr.fraction;
     endpos[2] = start[2] + (end[2] - start[2]) * tr.fraction;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     G_Cod2xWallbangBehind(start, endpos);
 #endif
 
@@ -440,7 +440,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
     reflect[0] = end[0] - start[0];
     reflect[1] = end[1] - start[1];
     reflect[2] = end[2] - start[2];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_VectorNormalizeTo(reflect, reflect);
 #else
     Vec3Normalize(reflect);
@@ -472,7 +472,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
         dir[0] = end[0] - start[0];
         dir[1] = end[1] - start[1];
         dir[2] = end[2] - start[2];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         Cod2x_VectorNormalizeTo(dir, dir);
 #else
         Vec3Normalize(dir);
@@ -492,7 +492,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
         return;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* sv_wallbang: a rifle bullet may go on through what it hit. */
     if (!traceEnt->takedamage) {
         G_Cod2xWallbangPenetrate(Bullet_Fire_Extended, source, attackerEnt, start, end, endpos, &tr,
@@ -530,7 +530,7 @@ static void Bullet_Fire_Extended(const gentity_t *source, gentity_s (*attacker)[
         damage = weapDef->minDamage;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     {
         int healthBefore;
 
@@ -598,7 +598,7 @@ void Bullet_Endpos(float spread, vec_t *end, const weaponParms *wp, float maxRan
     float rightOffset;
     float upOffset;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     /* Original 5273f0 multiplies by the float degree constant before fptan. */
     aimOffset = (float)(tan((double)(spread * 0.01745329238474369f)) * (double)maxRange);
 #else
@@ -607,7 +607,7 @@ void Bullet_Endpos(float spread, vec_t *end, const weaponParms *wp, float maxRan
 
     randAngle = randomf();
     randRadius = randomf();
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     angle = (randAngle * 360.0f) * 0.01745329238474369f;
     /* A double evaluation followed by one float store matches 527350 fsincos. */
     rightOffset = (float)cos((double)angle) * randRadius * aimOffset;
@@ -640,7 +640,7 @@ void Bullet_Endpos(float spread, vec_t *end, const weaponParms *wp, float maxRan
     }
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* Upstream shared/weapons.cpp owns its fallback shotgun RNG stream.
  * Keep this DLL calculation separate from the original executable helper. */
 static void Cod2x_Bullet_Endpos(float spread, vec_t *end, const weaponParms *wp, float maxRange)
@@ -682,9 +682,7 @@ static void Cod2x_Bullet_Endpos(float spread, vec_t *end, const weaponParms *wp,
         end[2] += upOffset * up[2];
     }
 }
-#endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 static void Bullet_ShotgunEndpos(vec_t *end, const weaponParms *wp, int pellet, int variant, float sine, float cosine, float radius)
 {
     /* CoD2x's two eight-pellet distributions, in tenths of the spread radius. */
@@ -758,7 +756,7 @@ void Bullet_Fire(gentity_s (*attacker)[16], float spread, weaponParms *wp, genti
 
     if (wp->weapDef->weapClass == WEAPCLASS_SPREAD) {
         int shotIndex;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         qboolean patterned = g_shotgun_spread_fix && g_shotgun_spread_fix->current.enabled && wp->weapDef->shotCount == 8;
         float radius = 0.0f;
         float sine = 0.0f;
@@ -781,7 +779,7 @@ void Bullet_Fire(gentity_s (*attacker)[16], float spread, weaponParms *wp, genti
         start[2] = wp->muzzleTrace[2];
 
         for (shotIndex = 0; shotIndex < wp->weapDef->shotCount; shotIndex++) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             if (patterned)
                 Bullet_ShotgunEndpos(end, wp, shotIndex, variant, sine, cosine, radius);
             else
@@ -789,7 +787,7 @@ void Bullet_Fire(gentity_s (*attacker)[16], float spread, weaponParms *wp, genti
 #else
             Bullet_Endpos(spread, end, wp, wp->weapDef->fMinDamageRange);
 #endif
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             G_Cod2xWallbangFire(Bullet_Fire_Extended, (gentity_t *)weaponEnt, attacker, start, end, 1.0f, wp,
                                 (gentity_t *)weaponEnt, gametime);
 #else
@@ -800,7 +798,7 @@ void Bullet_Fire(gentity_s (*attacker)[16], float spread, weaponParms *wp, genti
         }
     } else {
         Bullet_Endpos(spread, end, wp, 8192.0f);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         G_Cod2xWallbangFire(Bullet_Fire_Extended, (gentity_t *)weaponEnt, attacker, wp->muzzleTrace, end, 1.0f, wp,
                             (gentity_t *)weaponEnt, gametime);
 #else
@@ -926,7 +924,7 @@ qboolean G_GivePlayerWeapon(playerState_t *pPS, int iWeaponIndex)
             pPS->offHandIndex = offhandIndex;
             G_SetEquippedOffHand(pPS->clientNum, offhandIndex);
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         return 1;
 #endif
     } else if ((unsigned int)(weapDef->weapSlot - WEAPSLOT_PRIMARY) <=

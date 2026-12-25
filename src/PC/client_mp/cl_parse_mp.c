@@ -1,10 +1,7 @@
 #include "PC/qcommon/port_debug.h"
-#if defined(COD2_X64)
-#include "../qcommon/match_summary.h"
-#endif
 #if defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
-#if defined(COD2_X64) && COD2_X64
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__))
 #include "../qcommon/cod2x_policy.h"
 #if !defined(DEDICATED)
 #include "../qcommon/cod2x_features.h"
@@ -12,6 +9,7 @@
 #endif
 #endif
 #include "common_types.h"
+#include "../qcommon/match_summary.h"
 #include "cl_demo_control.h"
 #include "imports.h"
 #include "www_download.h"
@@ -163,14 +161,14 @@ void CL_SystemInfoChanged(void)
     systemInfo = cla->gameState.stringData + cla->gameState.stringOffsets[1];
 #if defined(COD2_CODX) && COD2_CODX
     /* Clear previous server policy before applying a new systeminfo, including demos. */
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Cod2x_SetClientDvar("g_cod2x", Info_ValueForKey(systemInfo, "g_cod2x"));
     Cod2x_SetClientDvar("g_competitive", Info_ValueForKey(systemInfo, "g_competitive"));
 #else
     Dvar_SetFromStringByName("g_cod2x", Info_ValueForKey(systemInfo, "g_cod2x"));
     Dvar_SetFromStringByName("g_competitive", Info_ValueForKey(systemInfo, "g_competitive"));
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Cod2x_IwdSystemInfo(Info_ValueForKey(systemInfo, "sv_iwdNames"));
 #endif
 #endif
@@ -201,7 +199,7 @@ void CL_SystemInfoChanged(void)
 
     FS_PureServerSetReferencedIwds(s, Info_ValueForKey(systemInfo, "sv_referencedIwdNames"));
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Mac 1.3 (0x1d5472) tests whether a server runs here, so a host does
      * not apply its own server's values a second time. */
     extern const dvar_t *com_sv_running;
@@ -219,7 +217,7 @@ void CL_SystemInfoChanged(void)
             /* The server controls sv_allowDownload. The player owns the client preference. */
             if (I_stricmp(key, "cl_allowDownload") == 0)
                 continue;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             if (Cod2x_SetClientDvar(key, value))
                 continue;
 #endif
@@ -243,7 +241,7 @@ void CL_ParseGamestate(msg_t *msg)
     int len;
     entityState_t nullstate;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     MatchSummary_Finish("map");
 #endif
 #if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
@@ -274,7 +272,7 @@ void CL_ParseGamestate(msg_t *msg)
         if (cmd == 2) {
 
             i = MSG_ReadShort(msg);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((unsigned int)i > 0x7ff) {
 #else
             if (i > 0x7ff) {
@@ -300,7 +298,7 @@ void CL_ParseGamestate(msg_t *msg)
         } else if (cmd == 3) {
 
             newnum = MSG_ReadBits(msg, 10);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((unsigned int)newnum > 0x3ff) {
 #else
             if (newnum > 0x3ff) {
@@ -317,7 +315,7 @@ void CL_ParseGamestate(msg_t *msg)
                                 newnum);
         } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15"
                          "CL_ParseGamestate: bad command byte (GameState may exceed MAX_GAMESTATE_CHARS, or packet may exceed MAX_MSGLEN)");
 #else
@@ -354,6 +352,35 @@ void CL_ParseGamestate(msg_t *msg)
     Dvar_SetInt(cl_paused, 0);
 }
 
+#if COD2_HOSTED && COD2_IS_PATCH_13
+extern FILE *FS_FileForHandle(fileHandle_t f);
+
+/* A direct transfer has no HTTP fallback. Only acknowledge the last block
+ * after the buffered bytes have reached storage and the archive is in place. */
+static int CL_SaveDownloadBlock(clientConnection_t *conn, const byte *data, int size)
+{
+    char stage[256], destination[256];
+    const char *home;
+    FILE *file = FS_FileForHandle(conn->download);
+    int ok = size ? FS_Write(data, size, conn->download) == size : fflush(file) == 0;
+    ok = ok && !ferror(file);
+    if (ok && size) return 1;
+
+    FS_FCloseFile(conn->download);
+    conn->download = 0;
+    home = Dvar_GetString("fs_homepath");
+    FS_BuildOSPath(home, conn->downloadTempName, "", stage);
+    stage[strlen(stage) - 1] = 0;
+    if (ok && conn->downloadCount == conn->downloadSize) {
+        FS_BuildOSPath(home, conn->downloadName, "", destination);
+        destination[strlen(destination) - 1] = 0;
+        if (DL_InstallArchive(stage, destination)) return 1;
+    }
+    remove(stage);
+    return 0;
+}
+#endif
+
 /* The server numbers the 2,048-byte blocks of a transfer in 16 bits and the
    client counts them without bound. The block the 16 bits stand for is the one
    nearest the block expected. The original compared the signed 16 bits with
@@ -388,7 +415,7 @@ static void CL_RefuseDownload(clientConnection_t *clc, LargeLocal *data, const c
     CL_AddReliableCommand("stopdl");
     clc->downloadName[0] = 0;
     clc->downloadTempName[0] = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     cls.downloadName[0] = 0;
     cls.downloadTempName[0] = 0;
 #endif
@@ -409,9 +436,17 @@ void CL_ParseDownload(msg_t *msg)
     data = (byte *)LargeLocal_GetBuf(&data_large_local);
 
     block = MSG_ReadShort(msg);
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    clc = (clientConnection_t *)*clc_ptr;
+    extern void Host_FileAnswered(const clientConnection_t *conn);
+    Host_FileAnswered(clc);
+    if (clc->download && !msg->overflowed)
+        block = DL_DownloadBlock(block, clc->downloadBlock);
+#else
     clc = (clientConnection_t *)*clc_ptr;
     if (clc->download && !msg->overflowed)
         block = CL_DownloadBlockNumber(block, clc->downloadBlock);
+#endif
 
 #if COD2_IS_PATCH_13
 
@@ -488,7 +523,7 @@ void CL_ParseDownload(msg_t *msg)
         CL_AddReliableCommand("stopdl");
         clc->downloadName[0] = 0;
         clc->downloadTempName[0] = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
         cls.downloadName[0] = 0;
         cls.downloadTempName[0] = 0;
 #endif
@@ -502,7 +537,7 @@ void CL_ParseDownload(msg_t *msg)
         CL_AddReliableCommand("stopdl");
         clc->downloadName[0] = 0;
         clc->downloadTempName[0] = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
         cls.downloadName[0] = 0;
         cls.downloadTempName[0] = 0;
 #endif
@@ -522,6 +557,7 @@ void CL_ParseDownload(msg_t *msg)
 
         /* Made new, never an older file or a link of that name. */
         clc->download = FS_SV_FOpenDownloadWrite(clc->downloadTempName);
+#if !COD2_HOSTED || !COD2_IS_PATCH_13
         if (clc->download == 0) {
 
             Com_Printf("Could not create %s\n", clc->downloadTempName);
@@ -530,6 +566,7 @@ void CL_ParseDownload(msg_t *msg)
             ZN10LargeLocalD1Ev(&data_large_local);
             return;
         }
+#endif
     }
 
     /* Nothing past the size the server announced, and a block that was not
@@ -539,12 +576,21 @@ void CL_ParseDownload(msg_t *msg)
         CL_RefuseDownload(clc, &data_large_local, "the file is not the size the server announced");
         return;
     }
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    if (!clc->download || !CL_SaveDownloadBlock(clc, data, size)) {
+        ZN10LargeLocalD1Ev(&data_large_local);
+        Com_Error(1, "\x15" "Could not save %s. Check free browser storage and rejoin the server.",
+                  clc->downloadName);
+        return;
+    }
+#else
     if (size != 0 && FS_Write(data, size, clc->download) != size) {
         CL_RefuseDownload(clc, &data_large_local, "the file could not be written");
         return;
     }
+#endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 1.3 0x1d5b27 updates UI progress before queuing nextdl. */
     ((LegacyHacks *)*download_ui_ptr)->cl_downloadCount += size;
 #endif
@@ -555,7 +601,7 @@ void CL_ParseDownload(msg_t *msg)
 
     clc->downloadCount += size;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The connection retains the native UDP download counter. */
 #else
     *(int *)((*download_ui_ptr) + 0x14) = clc->downloadCount;
@@ -588,7 +634,7 @@ void CL_ParseDownload(msg_t *msg)
 
     clc->downloadName[0] = 0;
     clc->downloadTempName[0] = 0;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     cls.downloadName[0] = 0;
     cls.downloadTempName[0] = 0;
 #endif
@@ -606,7 +652,9 @@ void CL_ParseDownload(msg_t *msg)
 
 #if COD2_IS_PATCH_13
 
-#if defined(COD2_X64)
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+#include "cl_parse_mp/01.inc"
+#elif defined(COD2_X64)
 /* The name the game server uses for the file being fetched from its web
    address. CL_BeginDownload keeps it in cl_downloadName, which the web
    download then overwrites with the address. */
@@ -713,9 +761,16 @@ void CL_ParseWWWDownload(msg_t *msg)
     if (!NetHardening_ValidUrl(cls.downloadName)) {
         Com_Printf("WARNING: refusing wwwdl redirect to non-http(s) URL '%s'\n",
                    cls.downloadName);
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+        /* The server expects receipt of the redirect before it will accept
+           failure and offer the requested archive over the game connection. */
+        if (NetHardening_ValidDownloadName(cls.originalDownloadName, 1))
+            CL_AddReliableCommand("wwwdl ack");
+#else
         /* The server reads "fail" only after "ack", as when a download
            cannot start; "fail" alone makes it drop the player. */
         CL_AddReliableCommand("wwwdl ack");
+#endif
         CL_AddReliableCommand("wwwdl fail");
         DL_CancelDownload();
         cls.wwwDlInProgress = 0;
@@ -734,19 +789,21 @@ void CL_ParseWWWDownload(msg_t *msg)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* External redirects return before the UI update at Mac 0x1d58a1. */
 #else
     *(int *)((*download_ui_ptr) + 0x10) = cls.downloadSize;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ((LegacyHacks *)*download_ui_ptr)->cl_downloadSize = cls.downloadSize;
 #endif
     Com_DPrintf("Server redirected download: %s\n", cls.downloadName);
     cls.wwwDlInProgress = 1;
     CL_AddReliableCommand("wwwdl ack");
-#if defined(COD2_X64)
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+    if (Host_ReportRedirectFailure()) return;
+#elif defined(COD2_X64)
     if (CL_ReportWWWRetry())
         return;
 #endif
@@ -768,6 +825,9 @@ void CL_ParseWWWDownload(msg_t *msg)
         return;
     }
 
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+    Host_EndDownloadWithoutRoom();
+#endif
     CL_AddReliableCommand("wwwdl fail");
 #if defined(COD2_X64)
     /* Say why when the reason is known (no room on the disk). */
@@ -848,10 +908,23 @@ void CL_WWWDownload(void)
         if (notSaved)
             st = DL_STATUS_FAILED;
     }
+#elif COD2_HOSTED
+    const int notSaved = 0;
 #endif
 
     if (st == DL_STATUS_DONE) {
         cls.download = 0;
+#if COD2_HOSTED
+        char toOSPath[256];
+        FS_BuildOSPath(fs_homepath, cls.originalDownloadName, "", toOSPath);
+        if (toOSPath[0])
+            toOSPath[strlen(toOSPath) - 1] = '\0';
+
+        if (!DL_InstallArchive(cls.downloadTempName, toOSPath)) st = DL_STATUS_FAILED;
+    }
+
+    if (st == DL_STATUS_DONE) {
+#else
 #if !defined(COD2_X64)
         char toOSPath[256];
         FS_BuildOSPath(fs_homepath, cls.downloadName, "", toOSPath);
@@ -866,17 +939,18 @@ void CL_WWWDownload(void)
         FS_RecordDownload(cls.originalDownloadName);
 #endif
         FS_IwdArrived();
+#endif
 
         cls.downloadTempName[0] = '\0';
         cls.downloadName[0] = '\0';
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ((clientConnection_t *)*clc_ptr)->downloadName[0] = '\0';
         ((clientConnection_t *)*clc_ptr)->downloadTempName[0] = '\0';
 #endif
         *(char *)((*download_ui_ptr) + 0x1c) = 0;
 
         if (cls.wwwDlDisconnected) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* The reconnect brings a new list of files. Starting the next one
                now only had the reconnect cancel it; with the list empty this
                batch ends here (the file system is restarted for the new file). */
@@ -884,7 +958,7 @@ void CL_WWWDownload(void)
 #endif
             Cbuf_ExecuteText(2, "reconnect\n");
         }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         /* CoD2x: the server did not redirect a zPAM download from CoD2x's site, so it gets
            no "wwwdl done"; the client's next "donedl" is enough. */
         else if (!Cod2x_ZpamDirectActive())
@@ -898,7 +972,10 @@ void CL_WWWDownload(void)
         cls.wwwDlInProgress = 0;
         CL_NextDownload();
     } else {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+        Host_EndDownloadWithoutRoom();
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         if (!notSaved && Cod2x_ZpamDirectActive()) {
             /* CoD2x: the download from CoD2x's site failed, so the game server is asked. */
             char localName[64], remoteName[64];
@@ -931,6 +1008,9 @@ void CL_WWWDownload(void)
         Com_Printf("%s", err);
 #else
         if (cls.wwwDlDisconnected) {
+#if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
+            if (Host_RetryDetachedDownload()) return;
+#endif
             char *err = va("Download failure while getting '%s'\n", cls.downloadName);
             cls.wwwDlDisconnected = 0;
             CL_ClearStaticDownload();
@@ -948,7 +1028,7 @@ void CL_WWWDownload(void)
 static byte *CL_EntitySlot(byte *base, int num)
 {
     int idx = num & 0x7ff;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return (byte *)&((clientActive_t *)base)->parseEntities[idx];
 #else
     return base + 0xd30e0 + idx * 240;
@@ -958,7 +1038,7 @@ static byte *CL_EntitySlot(byte *base, int num)
 static byte *CL_ClientSlot(byte *base, int num)
 {
     int idx = num & 0x7ff;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return (byte *)&((clientActive_t *)base)->parseClients[idx];
 #else
     return base + 0x14b0e0 + idx * 92;
@@ -968,7 +1048,7 @@ static byte *CL_ClientSlot(byte *base, int num)
 static byte *CL_SnapSlot(byte *base, int messageNum)
 {
     int idx = messageNum & 0x1f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return (byte *)&((clientActive_t *)base)->snapshots[idx];
 #else
     return base + 0x495e0 + idx * 0x26d8;
@@ -992,7 +1072,7 @@ void CL_ParseSnapshot(msg_t *msg)
     int oldEntityNum;
     byte *oldClientSlot;
     int oldClientNum;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int pingMeasured = 0;
 #endif
 
@@ -1073,7 +1153,7 @@ void CL_ParseSnapshot(msg_t *msg)
     }
 
     if (CL_ShowNetValue() > 1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("%3i:%s\n", msg->readcount - 1, "packet entities");
 #else
         Com_Printf("%3i:%s\n", msg->readcount - 1, "packet clients");
@@ -1363,13 +1443,14 @@ void CL_ParseSnapshot(msg_t *msg)
         for (i = 1; i < 0x21; i++) {
             int idx = (parseEntNum - i) & 0x1f;
             outPacket_t *slot = &cla->outPackets[idx];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+            /* The snapshot only acknowledges commands through snapTime. */
             if (slot->p_serverTime <= snapTime) {
 #else
             if (slot->p_serverTime >= snapTime) {
 #endif
                 cla->snap.ping = *(int *)(*(byte **)cls_ptr + 0x118) - slot->p_realtime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 pingMeasured = 1;
 #endif
                 break;
@@ -1387,7 +1468,7 @@ void CL_ParseSnapshot(msg_t *msg)
 
     cla->newSnapshots = 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     MatchSummary_Snapshot(cla->snap.ping, pingMeasured, cla->snap.ps.pm_type == 5);
 #endif
     ZN10LargeLocalD1Ev(&newSnap_large_local);
@@ -1500,7 +1581,7 @@ void CL_ParseServerMessage(msg_t *msg)
         }
 
         if (CL_ShowNetValue() > 1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* MSG_ReadByte returns -1 on truncation. Mac's preceding table
                word is null; do not depend on native linker placement. */
             if (cmd < 0 || svc_strings[cmd] == NULL) {

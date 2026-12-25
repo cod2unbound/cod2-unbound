@@ -37,7 +37,7 @@ static int imageGlobals[2064];
 #define IG_SCALAR(i)   (imageGlobals[i])
 #define IG_CLEARHASH() memset(imageGlobals, 0, 0x2000)
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static GfxImage g_imageProgs[13];
 #else
 static GfxImage g_imageProgs[12];
@@ -76,7 +76,7 @@ const char *g_imageProgNames[] = {
     "$resolved_scene",
     "$savedscreen",
     "$raw",
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     "$floatz",
 #else
     NULL,
@@ -249,7 +249,7 @@ void Image_CreateCubeTexture(GfxImage *image, int edgeLen, int mipmapCount, DWOR
         R_Error(1, "CreateCubeTexture ( %s, %i, %i, %i ) failed: %08x = %s",
                 image->name,
                 (int)image->width,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 actualMipCount, (int)imageFormat, (int)hr, R_ErrorDescription(hr));
 #else
                 mipmapCount, (int)imageFormat, (int)hr, R_ErrorDescription(hr));
@@ -308,7 +308,7 @@ extern int R_AvailableTextureMemory(void);
 
 void R_SetPicmip(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     unsigned int texMemInMegs = (unsigned int)R_AvailableTextureMemory();
     unsigned int sysMemInMegs = (unsigned int)ri.Dvar_GetInt("sys_sysMB");
 
@@ -321,7 +321,7 @@ void R_SetPicmip(void)
         int dx7 = r_rendererInUse->current.integer == 2;
         int minPicmip = 0;
         int changed = 0;
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         int picmip, picmipBump, picmipSpec;
 
         ri.Printf(0, dx7 ? "Texture detail is set automatically for DirectX 7.\n"
@@ -782,7 +782,7 @@ GfxImage *Image_Alloc(const char *name, int category, int semantic, int imageTra
 extern int I_stricmp(const char *, const char *);
 void R_ImageList_f(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     typedef HRESULT(D3DVTCC *GetDescFunc)(void *, UINT, void *);
     ImageList list;
     int imageTrack[20] = {0};
@@ -914,7 +914,11 @@ void R_ImageList_f(void)
 
     if (listAllImages) {
         int count;
+#if COD2_HOSTED
+        for (j = 0; j < (int)(sizeof(g_imageProgs) / sizeof(*g_imageProgs)); j++) {
+#else
         for (j = 0; j < 12; j++) {
+#endif
             count = imageListBuf.count;
             if ((unsigned int)count > 0x7ff)
                 break;
@@ -1476,7 +1480,7 @@ void ZSt16__introsort_loopIPP8GfxImageiPFiS1_S1_EEvT_S5_T0_T1_(
             hi = last;
 
             for (;;) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 while (comp(*lo, pivot))
                     lo++;
                 hi--;

@@ -53,7 +53,7 @@ static int PS_SkipWhitespaceAndComments(script_t *script)
         int c;
 
         p = script->script_p;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         c = (signed char)*p;
 #else
         c = (unsigned char)*p;
@@ -87,7 +87,7 @@ static int PS_SkipWhitespaceAndComments(script_t *script)
                 ++p;
             }
             if (!*p) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 script->script_p = p;
 #endif
                 return 0;
@@ -207,7 +207,7 @@ int PS_ReadEscapeCharacter(script_t *script, char *ch)
 {
     char *p = script->script_p;
     int c;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     uint32_t value;
 #else
     int value;
@@ -231,7 +231,7 @@ int PS_ReadEscapeCharacter(script_t *script, char *ch)
     case 'x':
         value = 0;
         p += 2;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         script->script_p = p;
 #endif
         while (1) {
@@ -250,7 +250,7 @@ int PS_ReadEscapeCharacter(script_t *script, char *ch)
             value = (value << 4) + digit;
             script->script_p = ++p;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((int32_t)value > 255) {
 #else
         if (value > 255) {
@@ -276,7 +276,7 @@ int PS_ReadEscapeCharacter(script_t *script, char *ch)
         if (p > script->script_p) {
             script->script_p = p;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((int32_t)value > 255) {
 #else
         if (value > 255) {
@@ -291,7 +291,7 @@ int PS_ReadEscapeCharacter(script_t *script, char *ch)
 
 void NumberValue(char *string, int subtype, long unsigned int *intvalue, long double *floatvalue)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     uint32_t value = 0;
 
     *intvalue = 0;
@@ -434,7 +434,7 @@ int PS_ReadNumber(script_t *script, token_t *token)
     int octal;
 
     token->type = 3;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     token->subtype = 0;
 #endif
     p = script->script_p;
@@ -499,7 +499,7 @@ int PS_ReadNumber(script_t *script, token_t *token)
         if (octal) {
             token->subtype |= 0x200;
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             token->subtype |= 0x008;
 #else
             token->subtype |= 0x800;
@@ -520,7 +520,7 @@ int PS_ReadNumber(script_t *script, token_t *token)
             token->subtype = subtype;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         else
 #else
         c = (unsigned char)*script->script_p;
@@ -610,7 +610,7 @@ script_t * LoadScriptFile(const char *filename)
     FS_FCloseFile(fp);
 
     script->length = Com_Compress(script->buffer);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     script->end_p = script->buffer + script->length;
     Script_SanitizeBuffer(script);
 #endif
@@ -737,7 +737,7 @@ int PS_ReadToken(script_t *script, token_t *token)
 
     if (script->flags & 0x10) {
         len = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         while ((c = (signed char)*script->script_p) > ' ' && c != ';') {
             if (len == 1024) {
                 ScriptError(script, "primitive token longer than MAX_TOKEN = %d", 1024);
@@ -797,7 +797,7 @@ int PS_ReadToken(script_t *script, token_t *token)
         punc = *(punctuation_t **)&punc->next;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ScriptError(script, "can't read token");
 #else
     ScriptError(script, "unknown punctuation");

@@ -1,13 +1,11 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #include "pb_public.h"
 #endif
 extern clientStatic_t cls;
@@ -28,7 +26,7 @@ extern qboolean UI_SetActiveMenu(int menu);
 extern char *Key_KeynumToString(int keynum, int translate);
 extern char *Key_GetBinding(int keynum);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
-extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, unsigned int flags);
+extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, unsigned short flags);
 extern void Com_WriteCDKey(void);
 extern void Com_PumpMessageLoop(void);
 extern void Info_SetValueForKey(char *s, const char *key, const char *value);
@@ -63,7 +61,7 @@ qboolean UI_checkKeyExec(int key);
 void UI_LoadSoundAliases(void);
 int LAN_CompareHostname(const char *hostName1, const char *hostName2);
 int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2);
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
 const char *UI_GetMapDisplayName(const char *mapName);
 #endif
 
@@ -184,7 +182,7 @@ void LAN_GetServerInfo(int source, int n, char *buf, int buflen)
     Info_SetValueForKey(info, "hw", va("%i", (int)server->hardware));
     Info_SetValueForKey(info, "mod", va("%i", (int)server->mod));
     Info_SetValueForKey(info, "voice", va("%i", (int)server->voice));
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     Info_SetValueForKey(info, "pb", va("%i", (int)server->punkbuster));
 #endif
     I_strncpyz(buf, info, buflen);
@@ -224,7 +222,7 @@ int LAN_GetServerPing(int source, int n)
     return server->ping;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int LAN_GetServerPunkBuster(int source, int n)
 {
     serverInfo_t *server;
@@ -487,21 +485,13 @@ void CL_InitUI(void)
     extern int g_disableRendering;
     cls.uiStarted = 1;
     CL_SwitchToLocalClient(0);
-#if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
-#endif
     Com_Printf("[disrend] CL_InitUI before UI_Init = %d\n", g_disableRendering);
-#if defined(COD2_X64)
     )
-#endif
     UI_Init();
-#if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
-#endif
     Com_Printf("[disrend] CL_InitUI after UI_Init = %d\n", g_disableRendering);
-#if defined(COD2_X64)
     )
-#endif
     CL_SwitchToLocalClient(0);
     UI_Component_Init();
 }
@@ -560,7 +550,7 @@ int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2)
     serverInfo_t *server2 = (serverInfo_t *)0;
     int diff;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned)source > 2)
         return 0;
 #endif
@@ -623,7 +613,7 @@ int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2)
             goto compare_ping_nosortdir;
         break;
     case 3:
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
     {
         const char *mapName2 = UI_GetMapDisplayName(server2->mapName);
         const char *mapName1 = UI_GetMapDisplayName(server1->mapName);
@@ -663,7 +653,7 @@ int LAN_CompareServers(int source, int sortKey, int sortDir, int s1, int s2)
         }
         break;
     case 9:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #if COD2_IS_PATCH_13
         diff = (int)server1->punkbuster - (int)server2->punkbuster;
         if (diff != 0)

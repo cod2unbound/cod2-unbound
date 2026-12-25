@@ -12,17 +12,11 @@ void free(void *ptr);
 
 #define CSOUNDOBJECT_VTABLE_PTR ((void *)0x332548)
 
-#ifdef __EMSCRIPTEN__
-AIL_file_open_callback __ZN12CSoundObject13sOpenCallbackE;
-AIL_file_close_callback __ZN12CSoundObject14sCloseCallbackE;
-AIL_file_seek_callback __ZN12CSoundObject13sSeekCallbackE;
-AIL_file_read_callback __ZN12CSoundObject13sReadCallbackE;
-#else
+/* A COD2_HOSTED build defines these four in its host layer. */
 extern AIL_file_open_callback __ZN12CSoundObject13sOpenCallbackE;
 extern AIL_file_close_callback __ZN12CSoundObject14sCloseCallbackE;
 extern AIL_file_seek_callback __ZN12CSoundObject13sSeekCallbackE;
 extern AIL_file_read_callback __ZN12CSoundObject13sReadCallbackE;
-#endif
 
 void ZN12CSoundObjectD2Ev(char *_this);
 void ZN12CSoundObjectD1Ev(char *_this);

@@ -108,14 +108,18 @@ extern void XModelFree(XModel *model);
 extern void XAnimFree(XAnimParts *parts);
 extern void XAnimFreeList(XAnim *anims);
 extern void Cmd_AddCommand(const char *cmdName, void (*function)());
+#if COD2_HOSTED
+#include "com_memory/01.inc"
+#else
 extern dvar_t *Dvar_RegisterInt(const char *dvarName, int value, int min, int max, int flags);
+#endif
 extern int Sys_Milliseconds(void);
 
 extern const dvar_t *com_dedicated;
 static fileData_t *com_fileDataHashTable[1024];
 static fileData_t *com_hunkData;
 static int g_largeLocalPos;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
 static byte g_largeLocalBuf[1048576];
 #else
 static byte g_largeLocalBuf[524288];
@@ -368,14 +372,14 @@ void Com_InitHunkMemory(void)
     int nMegs;
 
     if (FS_LoadStack() != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\025Hunk initialization failed. File system load stack not zero");
 #else
         Com_Error(0, "Hunk initialization failed. File system load stack not zero");
 #endif
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     cv = Dvar_RegisterInt("com_hunkMegs", 512, 512, 512, 0x1021);
 #else
     cv = Dvar_RegisterInt("com_hunkMegs", 0xa0, 1, 0x200, 0x1021);
@@ -388,7 +392,11 @@ void Com_InitHunkMemory(void)
         s_hunkTotal = nMegs << 20;
     }
 
+#if COD2_HOSTED
+    s_hunkData = Host_ReserveHunk(s_hunkTotal);
+#else
     s_hunkData = (byte *)VirtualAlloc(0, s_hunkTotal, 0x1000, 4);
+#endif
     if (!s_hunkData) {
 #if !defined(COD2_X64)
 #line 320
@@ -624,7 +632,7 @@ void *Hunk_AllocInternal(int size)
     hunk_high.temp = newHighUsed;
 
     if (s_hunkTotal < newHighUsed + hunk_low.temp) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Hunk_AllocAlign failed on %i bytes (total %i MB, low %i MB, high %i MB)",
                   size, TO_MB(s_hunkTotal), TO_MB(hunk_low.temp), TO_MB(newHighUsed));
 #else
@@ -661,7 +669,7 @@ void *Hunk_AllocNoZeroInternal(int size)
     hunk_high.temp = newHighUsed;
 
     if (s_hunkTotal < newHighUsed + hunk_low.temp) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Hunk_AllocAlign failed on %i bytes (total %i MB, low %i MB, high %i MB)",
                   size, TO_MB(s_hunkTotal), TO_MB(hunk_low.temp), TO_MB(newHighUsed));
 #else
@@ -684,7 +692,7 @@ void *Hunk_AllocAlignInternal(int size, int alignment)
     hunk_high.temp = newHighUsed;
 
     if (s_hunkTotal < newHighUsed + hunk_low.temp) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Hunk_AllocAlign failed on %i bytes (total %i MB, low %i MB, high %i MB)",
                   size, TO_MB(s_hunkTotal), TO_MB(hunk_low.temp), TO_MB(newHighUsed));
 #else
@@ -705,7 +713,7 @@ void *Hunk_AllocateTempMemoryHighInternal(int size)
     hunk_high.temp = newTempHigh;
 
     if (newTempHigh + hunk_low.temp > s_hunkTotal) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Hunk_AllocateTempMemoryHigh: failed on %i bytes (total %i MB, low %i MB, high %i MB)",
                   size, TO_MB(s_hunkTotal), TO_MB(hunk_low.temp), TO_MB(newTempHigh));
 #else
@@ -735,7 +743,7 @@ void *Hunk_AllocLowInternal(int size)
     hunk_low.temp = newLow;
 
     if (newLow + hunk_high.temp > s_hunkTotal) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Hunk_AllocLowAlign failed on %i bytes (total %i MB, low %i MB, high %i MB)",
                   size, TO_MB(s_hunkTotal), TO_MB(newLow), TO_MB(hunk_high.temp));
 #else
@@ -762,7 +770,7 @@ void *Hunk_AllocLowAlignInternal(int size, int alignment)
     hunk_low.temp = newLow;
 
     if (newLow + hunk_high.temp > s_hunkTotal) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Hunk_AllocLowAlign failed on %i bytes (total %i MB, low %i MB, high %i MB)",
                   size, TO_MB(s_hunkTotal), TO_MB(newLow), TO_MB(hunk_high.temp));
 #else
@@ -802,7 +810,7 @@ void *Hunk_AllocateTempMemoryInternal(int size)
     hunk_low.temp = newTemp;
 
     if (newTemp + hunk_high.temp > s_hunkTotal) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Hunk_AllocateTempMemory: failed on %i bytes (total %i MB, low %i MB, high %i MB), needs %i more hunk bytes",
                   allocSize, TO_MB(s_hunkTotal), TO_MB(newTemp), TO_MB(hunk_high.temp),
                   newTemp + hunk_high.temp - s_hunkTotal);
@@ -831,7 +839,7 @@ void *Hunk_ReallocateTempMemoryInternal(int size)
     hunk_low.temp = newTemp;
 
     if (newTemp + hunk_high.temp > s_hunkTotal) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Hunk_ReallocateTempMemory: failed on %i bytes (total %i MB, low %i MB, high %i MB)",
                   size, TO_MB(s_hunkTotal), TO_MB(newTemp), TO_MB(hunk_high.temp));
 #else

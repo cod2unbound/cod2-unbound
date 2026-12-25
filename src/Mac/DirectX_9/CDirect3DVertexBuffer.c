@@ -1,5 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
+#include "cod2_host.h"
 #include <stdlib.h>
 #include <string.h>
 typedef void (*fnptr_t)(void);
@@ -158,6 +159,9 @@ HRESULT CDirect3DVertexBuffer_Lock(const CDirect3DVertexBuffer *_this, UINT Offs
 #else
     (void)SizeToLock;
     (void)Flags;
+#if COD2_HOSTED
+    Host_ForgetVertexBuffer(vb->data);
+#endif
     *ppbData = vb->data + OffsetToLock;
 #endif
     return 0;
@@ -184,6 +188,9 @@ HRESULT CDirect3DVertexBuffer_GetDesc(const CDirect3DVertexBuffer *_this, D3DVER
 void ZN21CDirect3DVertexBufferD1Ev(void *_this)
 {
     CDirect3DVertexBufferClean *vb = (CDirect3DVertexBufferClean *)_this;
+#if COD2_HOSTED
+    Host_ForgetVertexBuffer(vb->data);
+#endif
     vb->vtable = vtbl_CDirect3DVertexBuffer;
 #if defined(COD2_X64)
     if (vb->memory.vptr) {
@@ -254,6 +261,8 @@ void CDirect3DVertexBuffer_CDirect3DVertexBuffer(const CDirect3DVertexBuffer *_t
             vb->staticCache = cache;
         }
     }
+#elif COD2_HOSTED
+    vb->data = Host_AlignedZeroAlloc(Length);
 #else
     vb->data = (byte *)calloc(1, Length);
 #endif

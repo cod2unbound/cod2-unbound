@@ -1,4 +1,7 @@
 #include "common_types.h"
+#if COD2_HOSTED
+#include "cl_input/01.inc"
+#endif
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
@@ -40,9 +43,11 @@ extern char *Cmd_Argv(int arg);
 extern void Com_Printf(const char *fmt, ...);
 extern void Cmd_AddCommand(const char *cmd, void (*func)(void));
 extern void Cmd_RemoveCommand(const char *cmd);
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
+#endif
 extern void MSG_Init(msg_t *buf, byte *data, int length);
 extern void MSG_WriteString(msg_t *msg, const char *s);
 extern void MSG_WriteShort(msg_t *msg, int c);
@@ -76,7 +81,7 @@ extern void UI_MouseEvent(int dx, int dy);
 extern void UI_MouseEventAbsolute(int x, int y);
 static kbutton_t playersKb[1][28];
 static kbutton_t *kb = playersKb[0];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static const dvar_t *cl_sensitivityMG;
 #endif
 
@@ -265,7 +270,7 @@ static inline __attribute__((always_inline)) float CL_KeyState(kbutton_t *key)
         if (key->downtime) {
             msec += com_frameTime - key->downtime;
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             msec = com_frameTime;
 #else
             msec += com_frameTime;
@@ -912,7 +917,11 @@ void CL_WritePacket(void)
     MSG_WriteLong(&buf, clc_ptr->serverCommandSequence);
 
     i = clc_ptr->reliableAcknowledge + 1;
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    while (i <= Host_LastCommandToSend(clc_ptr)) {
+#else
     while (i <= clc_ptr->reliableSequence) {
+#endif
         MSG_WriteBits(&buf, 2, 3);
         MSG_WriteLong(&buf, i);
         {
@@ -1107,7 +1116,7 @@ void CL_InitInput(void)
 
     cl_analog_attack_threshold = Dvar_RegisterFloat("cl_analog_attack_threshold", 0.8f, 0.0001f, 1.0f, 0x1000);
     cl_stanceHoldTime = Dvar_RegisterInt("cl_stanceHoldTime", 300, 0, 1000, 0x1000);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     cl_sensitivityMG = Dvar_RegisterFloat("sensitivity_MG", 1.0f, 0.01f, 100.0f, 0x1001);
 #endif
     {
@@ -1229,7 +1238,7 @@ void CL_CmdButtons(usercmd_t *cmd)
         cmd->buttons |= 0x40000;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)(*clp)->snap.ps.pm_type - 2u <= 2u && CL_ConsumeButtonPress(KB_AT(12))) {
 #else
     if ((int)((*clp)->snap.ps.pm_type - 2) <= 2 && CL_ConsumeButtonPress(KB_AT(12))) {
@@ -1308,7 +1317,7 @@ void CL_MouseMove(usercmd_t *cmd)
     }
 
     if (cl->snap.ps.eFlags & 0x300) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         /* CoD2x mouse.cpp: MG input uses its own additive sensitivity before
            the stock axis factors, independently of cgame zoom/server revision. */
         float mgSensitivity = rate * accel + CL_FiniteOrDefault(cl_sensitivityMG->current.value, 1.0f);
@@ -1434,7 +1443,7 @@ void CL_KeyMove(usercmd_t *cmd)
 
     cl = *(clientActive_t **)imp_cl;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (KB_AT(25)->active) {
         cmd->buttons = (cmd->buttons & ~0x200) | 0x2100;
     } else if (KB_AT(11)->active) {
@@ -1551,7 +1560,7 @@ void CL_SendCmdInternal(void)
         goto not_ready;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     connectElapsed = cls.realtime - clc->lastPacketSentTime;
     if (cls.downloadTempName[0]) {
 #else
@@ -1563,7 +1572,7 @@ void CL_SendCmdInternal(void)
         }
     } else if ((unsigned int)(clc->state - CA_PRIMED) > 1) {
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
         if (connectElapsed <= 999)
 #else
         if (clc->serverAddress.type != NA_LOOPBACK && connectElapsed <= 999)
@@ -1571,10 +1580,13 @@ void CL_SendCmdInternal(void)
             goto not_ready;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (clc->netchan.remoteAddress.type == NA_LOOPBACK || Sys_IsLANAddress(clc->netchan.remoteAddress)) {
 #else
     if (clc->serverAddress.type == NA_LOOPBACK || Sys_IsLANAddress(clc->serverAddress)) {
+#endif
+#if COD2_HOSTED
+#include "cl_input/02.inc"
 #endif
         CL_WritePacket();
         return;

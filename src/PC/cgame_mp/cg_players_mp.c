@@ -3,9 +3,7 @@
 #include "headers/PC/cgame_mp/cg_local.h"
 #include <string.h>
 #include "cg_cod2x_spectator.h"
-#if defined(COD2_X64)
 #include "cg_demo_camera.h"
-#endif
 
 extern const dvar_t *cg_debugPosition;
 extern const dvar_t *cg_headIconMinScreenRadius;
@@ -93,7 +91,7 @@ void CG_UpdatePlayerDObj(centity_t *cent)
 
 void CG_ResetPlayerEntity(centity_t *cent)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     entityState_t *es = &cent->nextState;
     clientInfo_t *ci = &cg->bgs.clientinfo[es->clientNum];
 
@@ -134,7 +132,7 @@ void CG_ResetPlayerEntity(centity_t *cent)
     es = &cent->nextState;
     clientNum = es->clientNum;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ci = (byte *)&cg->bgs.clientinfo[clientNum];
 #else
     ciBase = (byte *)(((char *)cg + offsetof(cg_t, bgs.anim_user)) + clientNum * CI_STRIDE);
@@ -162,7 +160,7 @@ void CG_ResetPlayerEntity(centity_t *cent)
             XAnimSetCompleteGoalWeight(pAnimTree, (*(unsigned short *)&cg->bgs.animScriptData.turningAnim) , 0.0f, 0.0f, 1.0f, 0, 0, 0);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         memset(&((clientInfo_t *)ci)->legs, 0, sizeof(((clientInfo_t *)ci)->legs));
 #else
         memset(ciBase + 0x394, 0, 48);
@@ -172,7 +170,7 @@ void CG_ResetPlayerEntity(centity_t *cent)
         ((clientInfo_t *)ci)->legs.pitchAngle = 0;
         ((clientInfo_t *)ci)->legs.pitching = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         memset(&((clientInfo_t *)ci)->torso, 0, sizeof(((clientInfo_t *)ci)->torso));
 #else
         memset(ciBase + 0x3c4, 0, 48);
@@ -196,7 +194,7 @@ static void CG_PlayerFloatSprite(centity_t *cent, MaterialHandle material, float
     int drawFlags;
     float minScreenRadius;
 
-#if COD2X_SPECTATOR
+#if COD2X_HEAD_ICONS
     float iconScale = CG_Cod2xHeadIconScale();
     if (iconScale <= 0) return;
     additionalRadiusSize = (additionalRadiusSize + 10) * iconScale - 10;
@@ -243,7 +241,7 @@ draw:
     rgbaColor[3] = 0xFF;
 
     minScreenRadius = cg_headIconMinScreenRadius->current.value;
-#if COD2X_SPECTATOR
+#if COD2X_HEAD_ICONS
     minScreenRadius *= iconScale;
 #endif
     CL_DrawSprite(material, rgbaColor, origin, radius, minScreenRadius, drawFlags);
@@ -260,7 +258,7 @@ void CG_PlayerSprites(centity_t *cent)
     int height;
     MaterialHandle material;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ci = (byte *)&cg->bgs.clientinfo[cent->nextState.clientNum];
     if (!((clientInfo_t *)ci)->infoValid)
         return;
@@ -273,7 +271,7 @@ void CG_PlayerSprites(centity_t *cent)
 #endif
 
     snap = (*(byte **)&cg->nextSnap);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ci = (byte *)&cg->bgs.clientinfo[((snapshot_t *)snap)->ps.clientNum];
     if (!((clientInfo_t *)ci)->infoValid)
         return;
@@ -299,7 +297,7 @@ void CG_PlayerSprites(centity_t *cent)
                     CG_PlayerFloatSprite(cent, material, ((*(const dvar_t **)(imp_cg_scriptIconSize))->current.value), 0,
                                          (Bool)((*(const dvar_t **)(imp_cg_constantSizeHeadIcons))->current.enabled));
                     additionalRadiusSize = 16.0f + ((*(const dvar_t **)(imp_cg_scriptIconSize))->current.value);
-#if COD2X_SPECTATOR
+#if COD2X_HEAD_ICONS
                     additionalRadiusSize = 6.0f + (((*(const dvar_t **)(imp_cg_scriptIconSize))->current.value) + 10) * CG_Cod2xHeadIconScale();
 #endif
                     goto check_local_player;
@@ -367,7 +365,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
 
     {
         int iClientNum = es->clientNum;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         byte *turretCi = (byte *)&cg->bgs.clientinfo[iClientNum];
 #else
         byte *ciBase = (byte *)(((char *)cg + offsetof(cg_t, bgs.anim_user)) + iClientNum * CI_STRIDE);
@@ -401,7 +399,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
         if (!*(int *)turretCi)
             return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         pLerpAnim = (byte *)&((clientInfo_t *)turretCi)->legs;
 #else
         pLerpAnim = ciBase + 0x394;
@@ -431,7 +429,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
                                           (unsigned int)scr_const.tag_weapon);
         if (!tagMat) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("WARNING: aborting player positioning on turret since 'tag_weapon' does not exist\n");
 #else
             Com_Printf("CG_Player: turret tag not found\n");
@@ -492,7 +490,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
 
         numVertChildren = XAnimGetNumChildren(pXAnims, baseAnim);
         if (!numVertChildren)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15Player anim '%s' has no children",
 #else
             Com_Error(1, "Player anim '%s' has no children",
@@ -516,7 +514,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
 
             numHorChildren = XAnimGetNumChildren(pXAnims, heightAnim);
             if (!numHorChildren)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(1, "\x15Player anim '%s' has no children",
 #else
                 Com_Error(1, "Player anim '%s' has no children",
@@ -572,7 +570,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
         {
             float cw = XAnimGetWeight(pAnimTree, leafAnim1);
             float tw = 1.0f - frac;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float spd = fabsf(cw - tw) * (1000.0f / (float)cg->frametime);
 #else
             float spd = fabsf(cw - tw) * 1000.0f / (float)frameDuration;
@@ -585,7 +583,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
 
         if (frac != 0.0f) {
             float cw = XAnimGetWeight(pAnimTree, leafAnim2);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float spd = fabsf(cw - frac) * (1000.0f / (float)cg->frametime);
 #else
             float spd = fabsf(cw - frac) * 1000.0f / (float)frameDuration;
@@ -599,7 +597,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
         if (i == 0 || i == numVertChildren) {
 
             float cw = XAnimGetWeight(pAnimTree, heightAnim);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float spd = fabsf(cw - 1.0f) * (1000.0f / (float)cg->frametime);
 #else
             float spd = fabsf(cw - 1.0f) * 1000.0f / (float)frameDuration;
@@ -616,7 +614,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
 
             {
                 float cw = XAnimGetWeight(pAnimTree, heightAnim);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float spd = fabsf(cw - fHeightRatio) * (1000.0f / (float)cg->frametime);
 #else
                 float spd = fabsf(cw - fHeightRatio) * 1000.0f / (float)frameDuration;
@@ -632,7 +630,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
             {
                 float gw = 1.0f - fHeightRatio;
                 float cw = XAnimGetWeight(pAnimTree, prevHeightAnim);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float spd = fabsf(cw - gw) * (1000.0f / (float)cg->frametime);
 #else
                 float spd = fabsf(cw - gw) * 1000.0f / (float)frameDuration;
@@ -647,7 +645,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
                 unsigned short prevLeaf = XAnimGetChildAt(pXAnims, prevHeightAnim, iPrevBlend);
                 float gw = 1.0f - fPrevBlend;
                 float cw = XAnimGetWeight(pAnimTree, prevLeaf);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float spd = fabsf(cw - gw) * (1000.0f / (float)cg->frametime);
 #else
                 float spd = fabsf(cw - gw) * 1000.0f / (float)frameDuration;
@@ -660,7 +658,7 @@ static void CG_PlayerTurretPositionAndBlend(centity_t *cent)
                 if (fPrevBlend != 0.0f) {
                     unsigned short prevLeaf2 = XAnimGetChildAt(pXAnims, prevHeightAnim, iPrevBlend + 1);
                     cw = XAnimGetWeight(pAnimTree, prevLeaf2);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     spd = fabsf(cw - fPrevBlend) * (1000.0f / (float)cg->frametime);
 #else
                     spd = fabsf(cw - fPrevBlend) * 1000.0f / (float)frameDuration;
@@ -768,7 +766,7 @@ void CG_Player(centity_t *cent)
         byte *ci = (byte *)(((char *)cg + offsetof(cg_t, bgs.clientinfo[0].infoValid)) + iClientNum * CI_STRIDE);
 #endif
         BG_PlayerAnimation(obj, es, (clientInfo_t *)ci);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         /* Advance the body DObj's anim time/weights toward their goals each frame.
          * BG_PlayerAnimation only SETS goal weights; the actual blend over time is
          * done by DObjUpdateClientInfo (as the viewmodel does in CG_UpdateViewWeaponAnim).
@@ -809,7 +807,7 @@ void CG_Player(centity_t *cent)
 
     ((GfxEntity *)body)->renderFxFlags = 0x80;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (CG_DemoCameraInside(cent->lerpOrigin, es->eFlags))
         return;
 #endif
@@ -818,7 +816,7 @@ void CG_Player(centity_t *cent)
 #endif
     CG_AddCEntityToScene((const GfxEntity *)body, obj, cent);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (es->eFlags & 0x20000)
 #else
     if (es->eFlags & 0x2)
@@ -843,7 +841,7 @@ void CG_Corpse(centity_t *cent)
 
     clientNum = cent->nextState.number;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ci = (byte *)&cgs->corpseinfo[clientNum - 64];
 #else
     ci = (byte *)((char *)cgs - 0x6bec + clientNum * CI_STRIDE);
@@ -864,7 +862,7 @@ void CG_Corpse(centity_t *cent)
     ((GfxEntity *)body)->materialRGBA[3] = 0xFF;
 
     BG_PlayerAnimation(obj, es, (clientInfo_t *)ci);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     /* advance the body's anim time/weights each frame (see note in CG_Player) */
     DObjUpdateClientInfo(obj, (float)cg->frametime * 0.001f);
 #endif

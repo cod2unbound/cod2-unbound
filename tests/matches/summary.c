@@ -87,11 +87,11 @@ void CL_WritePacket(void) {}
 void CL_ClearState(void) { memset(&active, 0, sizeof(active)); }
 void CL_ClearMutedList(void) {}
 #if defined(COD2_X64) && COD2_IS_PATCH_13
+int MacDisplay_WindowState(void) { return 3; } /* Visible, focused test window. */
 int CL_ClearStaticDownload(void) { return 0; }
 #endif
 void SND_DisconnectListener(void) {}
 void MacAudio_LogStats(const char *reason, void (*print)(const char *, ...)) { (void)reason; (void)print; }
-int MacDisplay_WindowState(void) { return -1; }
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 static int cl_releaseConnectionIwd;
 int FS_ConnectionIwdMounted(void) { return 0; }
@@ -140,6 +140,12 @@ static int summaryFlock(int fd, int operation)
 
 /* The no-op baseline drives the same caller sequence before the feature exists. */
 #if __has_include("../../src/PC/qcommon/match_summary.c")
+#if defined(MATCH_BROWSER)
+/* The browser's writer, which has the player's folder to itself, driven by the same cases. */
+#undef COD2_HOSTED
+#define COD2_HOSTED 1
+#include "../../src/web/match_history.c"
+#endif
 #define clock_gettime summaryClock
 #define renameat summaryRenameat
 #define flock summaryFlock

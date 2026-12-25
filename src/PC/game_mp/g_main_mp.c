@@ -1,4 +1,4 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #include "PC/qcommon/port_debug.h"
@@ -76,12 +76,14 @@ extern struct bgs_t level_bgs;
 extern struct bgs_t *bgs;
 extern struct level_locals_t level;
 extern gentity_t g_entities[];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 extern serverStatic_t svs;
 static const dvar_t *sv_playerBroadcastLimit;
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 const dvar_t *g_shotgun_spread_fix;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void G_setfog(const char *fogstring);
 extern void G_InitObjectives(void);
 #endif
@@ -152,11 +154,7 @@ extern unsigned char g_clients[];
 #endif
 
 extern float ceilf(float x);
-#if defined(COD2_X64)
 extern void Com_ServerDObjCreate(DObjModel_s *, int, struct XAnimTree_s *, int);
-#else
-extern int Com_ServerDObjCreate(DObjModel_s *models, int numModels, struct XAnimTree_s *tree, int handle);
-#endif
 extern void *Hunk_AllocLowInternal(int size);
 extern void SV_Trace(trace_t *results, const vec_t *start, const vec_t *mins, const vec_t *maxs, const vec_t *end, int passEntityNum, int contentmask, qboolean locational, unsigned char *priorityMap, qboolean staticmodels);
 extern qboolean SV_TracePassed(const vec_t *start, const vec_t *mins, const vec_t *maxs, const vec_t *end, int passEntityNum, int passOwnerNum, int contentmask, int locational, int staticmodels);
@@ -179,7 +177,7 @@ extern void Scr_ShutdownSystem(int inst, qboolean freeScripts);
 extern void SV_FreeClientScriptPers(void);
 extern void Z_FreeInternal(void *ptr);
 extern void Mantle_ShutdownAnims(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Mantle_CreateAnims(MantleAnimAlloc xanimAlloc);
 extern void GScr_FreeScripts(void);
 #else
@@ -204,7 +202,7 @@ static vec3_t vec3_zero = { 0.0f, 0.0f, 0.0f };
 enum {
     GMAIN_CS_VOTE_TIME = 15,
     GMAIN_ET_GENERAL = 0,
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     GMAIN_ET_PLAYER = 1,
 #endif
     GMAIN_ET_PLAYER_CORPSE = 2,
@@ -224,7 +222,7 @@ int G_GetClientArchiveTime(int clientNum);
 void G_SetClientArchiveTime(int clientNum, int time);
 clientState_t *G_GetClientState(int clientNum);
 static int G_CreateDObj(DObjModel_s *dobjModels, int numModels, struct XAnimTree_s *tree, int handle, clientInfo_t *ci);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void *Hunk_AllocXAnimServer(int size);
 #else
 int *Hunk_AllocXAnimServer(int size);
@@ -394,21 +392,18 @@ static int G_CreateDObj(DObjModel_s *dobjModels, int numModels, struct XAnimTree
 {
     numModels = (unsigned short)numModels;
     (void)ci;
-#if defined(COD2_X64)
-    return (Com_ServerDObjCreate(dobjModels, numModels, tree, handle), 0);
-#else
-    return Com_ServerDObjCreate(dobjModels, numModels, tree, handle);
-#endif
+    Com_ServerDObjCreate(dobjModels, numModels, tree, handle);
+    return 0;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void G_CreateDObjCallback(void *dobjModels, unsigned short numModels, void *tree, int handle, void *ci)
 {
     G_CreateDObj((DObjModel_s *)dobjModels, numModels, (struct XAnimTree_s *)tree, handle, (clientInfo_t *)ci);
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void *Hunk_AllocXAnimServer(int size)
 {
     return Hunk_AllocLowInternal(size);
@@ -557,10 +552,14 @@ void DBG_PrintFreeVars(const char *label)
 }
 
 static void G_RegisterDvars_impl(void);
+#if COD2_HOSTED
+#include "g_main_mp/01.inc"
+#else
 extern const dvar_t *Dvar_RegisterString_mac(const char *name, const char *def, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int def, int min, int max, int flags);
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int def, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float def, float min, float max, int flags);
+#endif
 extern void Swap_Init(void);
 extern void G_ProcessIPBans(void);
 extern void G_SetupWeaponDef(void);
@@ -583,17 +582,17 @@ extern void Scr_InitSystem(int sys);
 extern void Scr_SetLoading(int loading);
 extern void Scr_AllocGameVariable(void);
 extern void G_LoadStructs(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_LoadLevel(void);
 #else
 extern unsigned int Scr_LoadLevel(void);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_LoadGameType(void);
 #else
 extern unsigned int Scr_LoadGameType(void);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_StartupGameType(void);
 #else
 extern unsigned int Scr_StartupGameType(void);
@@ -601,22 +600,24 @@ extern unsigned int Scr_StartupGameType(void);
 extern void RestoreBody(void);
 extern void ClientUserinfoChanged(int clientNum);
 extern void G_InitTurrets(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void G_ParseHitLocDmgTable(void);
 #endif
 extern int SV_GetBrushModelCount(void);
 extern void G_SpawnTriggerHurt(int numBrushModels);
 extern void GScr_PostResetTimeout(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void CheckTeamStatus(void);
 #else
 extern short int CheckTeamStatus(void);
 #endif
 extern void DeathmatchScoreboardMessage(gentity_t *ent);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 extern const char *SL_ConvertToString(unsigned short index);
 #endif
+#if !COD2_HOSTED
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
+#endif
 extern void SaveRegisteredWeapons(void);
 extern void SaveRegisteredItems(void);
 extern void SV_DObjDisplayAnim(gentity_t *ent);
@@ -641,7 +642,7 @@ extern unsigned char scrVmPub[];
 extern void Scr_AddEntity(gentity_t *ent);
 extern void Scr_Notify(gentity_t *ent, unsigned short stringValue, unsigned int paramcount);
 extern void BG_LoadAnim(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern snd_alias_list_t *Com_FindSoundAlias(const char *name);
 #else
 extern int Com_FindSoundAlias(const char *name);
@@ -649,8 +650,7 @@ extern int Com_FindSoundAlias(const char *name);
 extern int G_AnimScriptSound(int client, snd_alias_list_t *aliasList);
 extern XAnimTree *XAnimCreateTree(XAnim *anims, Alloc_t Alloc);
 
-#ifndef __EMSCRIPTEN__
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepersist)
 {
     char info[1024];
@@ -675,6 +675,8 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     randomSeed = Sys_DiffSeed(randomSeed);
 #if defined(COD2_X64)
     Com_CrtSrand(randomSeed);
+#elif COD2_HOSTED
+    Com_WebSeedRandom(randomSeed);
 #else
     srand(randomSeed);
 #endif
@@ -733,7 +735,7 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     level.gentities = g_entities;
     level.maxclients = g_maxclients->current.integer;
     memset(g_clients, 0, 64 * sizeof(gclient_t));
-    level.clients = g_clients;
+    level.clients = (gclient_t *)g_clients;
     for (i = 0; i < level.maxclients; i++)
         g_entities[i].client = &level.clients[i];
     level.num_entities = 72;
@@ -793,6 +795,8 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     }
 #if defined(COD2_X64)
     Com_CrtSrand(randomSeed);
+#elif COD2_HOSTED
+    Com_WebSeedRandom(randomSeed);
 #else
     srand(randomSeed);
 #endif
@@ -1021,11 +1025,14 @@ void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepe
     return;
 }
 #endif
-#endif
+#if COD2_HOSTED
+#include "g_main_mp/02.inc"
+#else
 extern const dvar_t *Dvar_RegisterString_mac(const char *name, const char *def, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int def, int min, int max, int flags);
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int def, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float def, float min, float max, int flags);
+#endif
 extern void Swap_Init(void);
 extern void G_ProcessIPBans(void);
 extern void G_SetupWeaponDef(void);
@@ -1048,17 +1055,17 @@ extern void Scr_InitSystem(int sys);
 extern void Scr_SetLoading(int loading);
 extern void Scr_AllocGameVariable(void);
 extern void G_LoadStructs(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_LoadLevel(void);
 #else
 extern unsigned int Scr_LoadLevel(void);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_LoadGameType(void);
 #else
 extern unsigned int Scr_LoadGameType(void);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_StartupGameType(void);
 #else
 extern unsigned int Scr_StartupGameType(void);
@@ -1069,16 +1076,18 @@ extern void G_InitTurrets(void);
 extern int SV_GetBrushModelCount(void);
 extern void G_SpawnTriggerHurt(int numBrushModels);
 extern void GScr_PostResetTimeout(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void CheckTeamStatus(void);
 #else
 extern short int CheckTeamStatus(void);
 #endif
 extern void DeathmatchScoreboardMessage(gentity_t *ent);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 extern const char *SL_ConvertToString(unsigned short index);
 #endif
+#if !COD2_HOSTED
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
+#endif
 extern void SaveRegisteredWeapons(void);
 extern void SaveRegisteredItems(void);
 extern void SV_DObjDisplayAnim(gentity_t *ent);
@@ -1110,7 +1119,7 @@ static void G_RegisterDvars_impl(void)
 
     g_cheats = Dvar_RegisterBool_mac("sv_cheats", 0, 0x1000);
     Dvar_RegisterString_mac("gamename", "Call of Duty 2", 0x1044);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Dvar_RegisterString_mac("gamedate", "Aug 30 2006", 0x1040);
 #else
     Dvar_RegisterString_mac("gamedate", "Apr 13 2006", 0x1040);
@@ -1124,8 +1133,10 @@ static void G_RegisterDvars_impl(void)
     g_password = Dvar_RegisterString_mac("g_password", "", 0x1000);
     g_banIPs = Dvar_RegisterString_mac("g_banIPs", "", 0x1001);
     g_dedicated = Dvar_RegisterInt("dedicated", 0, 0, 2, 0x1020);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     sv_playerBroadcastLimit = Dvar_RegisterInt("sv_playerBroadcastLimit", 15, 0, 64, 0x1000);
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     g_shotgun_spread_fix = Dvar_RegisterBool_mac("g_shotgun_spread_fix", 1, 0x1080);
 #endif
     if (g_dedicated->current.integer != 0) {
@@ -1182,178 +1193,6 @@ void G_RegisterDvars(void)
     G_RegisterDvars_impl();
 }
 
-#ifdef __EMSCRIPTEN__
-void G_InitGame(int levelTime, int randomSeed, qboolean restart, qboolean savepersist)
-{
-    char info[0x800];
-    int i;
-    const char *logFile;
-    gclient_t *cl;
-
-    Com_Printf("------- Game Initialization -------\n");
-#if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
-    Com_Printf("gamename: %s\n", "Call of Duty 2");
-    Com_Printf("gamedate: %s\n", __DATE__);
-#endif
-
-    Swap_Init();
-
-    memset(&level, 0, sizeof(level));
-    level.initializing = 1;
-    level.time = levelTime;
-    level.startTime = levelTime;
-    level.currentEntityThink = -1;
-    level.gentities = (gentity_s *)g_entities;
-    level.clients = (gclient_s *)g_clients;
-
-    G_InitDbgPrint("[G_InitGame] level.clients=%p\n", (void *)level.clients);
-
-    {
-        extern int Sys_DiffSeed(int fallback);   /* sysdiff_statehash.c */
-        randomSeed = Sys_DiffSeed(randomSeed);
-    }
-#if defined(COD2_X64)
-    Com_CrtSrand(randomSeed);
-#else
-    srand(randomSeed);
-#endif
-    Rand_Init(randomSeed);
-    G_SetupWeaponDef();
-    G_RegisterDvars_impl();
-    BG_RegisterDvars();
-
-    level.maxclients = g_maxclients->current.integer;
-
-    G_ProcessIPBans();
-
-    level_bgs.GetXModel    = (struct XModel *(*)())imp_SV_XModelGet;
-    level_bgs.CreateDObj   = (void (*)())G_CreateDObj;
-    level_bgs.SafeDObjFree = (void (*)())imp_Com_SafeServerDObjFree;
-    level_bgs.AllocXAnim   = (void *(*)())Hunk_AllocXAnimServer;
-    level_bgs.anim_user    = 1;
-
-    logFile = g_log->current.string;
-    if (*logFile != '\0') {
-
-        FS_FOpenFileByMode(logFile, &level.logFile, g_logSync->current.integer ? 3 : 2);
-        if (level.logFile != 0) {
-            SV_GetServerinfo(info, sizeof(info));
-            G_LogPrintf("------------------------------------------------------------\n");
-            G_LogPrintf("InitGame: %s\n", info);
-        } else {
-            Com_Printf("WARNING: Couldn't open logfile: %s\n", g_log->current.string);
-        }
-    } else {
-        Com_Printf("Not logging to disk.\n");
-    }
-
-    {
-        int *p = (int *)Hunk_AllocLowInternal(0);
-        *(void **)&scrVarPub = (void *)p;
-        *(byte *)p = 0;
-    }
-
-    for (i = 0; i < level.maxclients; i++) {
-#if defined(COD2_X64)
-        g_entities[i].client = &level.clients[i];
-#else
-        g_entities[i].client =
-            (gclient_s *)((byte *)level.clients + (unsigned int)i * 0x28a4);
-#endif
-    }
-    level.num_entities = 0x48;
-    /* Reset the free-entity list head/tail. The original used hardcoded x86
-     * byte offsets (&level+16 / +20) which on x64 land on gentitySize and
-     * num_entities instead (three pointers before num_entities grow 4->8),
-     * clobbering num_entities back to 0 and mis-indexing every entity. */
-    level.firstFreeEnt = NULL;
-    level.lastFreeEnt = NULL;
-
-    SV_LocateGameData((gentity_t *)g_entities, 0x48, sizeof(gentity_t), (playerState_t *)g_clients, sizeof(gclient_t));
-    G_SpawnEntitiesFromString();
-    COD2_DEBUG_ONLY(DBG_PrintFreeVars(str_dbg_spawn);)
-    level.initializing = 0;
-
-    G_LogPrintf("gametype: %s\n", g_gametype->current.string);
-
-    G_InitTurrets();
-    G_SpawnTriggerHurt(SV_GetBrushModelCount() + 1);
-    GScr_PostResetTimeout();
-    G_SetupWeaponDef();
-    Scr_BeginLoadScripts();
-    GScr_LoadScripts(1);
-    COD2_DEBUG_ONLY(DBG_PrintFreeVars(str_dbg_load);)
-    Scr_PostCompileScripts();
-    Scr_EndLoadScripts();
-    COD2_DEBUG_ONLY(DBG_PrintFreeVars(str_dbg_endload);)
-
-    *(void **)imp_bgs = (void *)&level_bgs;
-    level_bgs.animScriptData.soundAlias = (snd_alias_list_t * (*)()) Com_FindSoundAlias;
-    level_bgs.animScriptData.playSoundAlias = (int (*)())G_AnimScriptSound;
-
-    if (!restart) {
-        BG_LoadAnim();
-
-        void *animTree = (void *)level_bgs.animScriptData.animTree.anims;
-        int t;
-        for (t = 0; t < 64; t++)
-            level_bgs.clientinfo[t].pXAnimTree =
-                (XAnimTree_s *)XAnimCreateTree((XAnim *)animTree, (Alloc_t)Hunk_AllocXAnimServer);
-    }
-
-    GScr_LoadConsts();
-    Scr_FreeScripts(1);
-    Scr_BeginLoadAnimScripts();
-    GScr_LoadAnimScripts();
-    Scr_EndLoadAnimScripts();
-    G_RegisterDvars_impl();
-
-    COD2_DEBUG_ONLY(Com_Printf(str_dbg_vmtop_fmt, G_VM_TOP);)
-    Scr_FreeEntityList();
-    Scr_InitSystem(1);
-    COD2_DEBUG_ONLY(Com_Printf(str_dbg_ff_trace, G_VM_FRAME);)
-    Scr_SetLoading(1);
-    Scr_AllocGameVariable();
-    COD2_DEBUG_ONLY(Com_Printf(str_dbg_ff_agv, G_VM_FRAME);)
-    G_LoadStructs();
-    COD2_DEBUG_ONLY(Com_Printf(str_dbg_ff_gls, G_VM_FRAME);)
-
-    level.initializing = 1;
-    Scr_LoadLevel();
-    COD2_DEBUG_ONLY(Com_Printf(str_dbg_ff_before, G_VM_FRAME);)
-    Scr_LoadGameType();
-    COD2_DEBUG_ONLY(Com_Printf(str_dbg_ff_after_load, G_VM_FRAME);)
-    Scr_StartupGameType();
-    COD2_DEBUG_ONLY(Com_Printf(str_dbg_ff_after_startup, G_VM_FRAME);)
-
-    if (restart && !savepersist) {
-        RestoreBody();
-    }
-
-    for (i = 0; i < g_maxclients->current.integer; i++) {
-#if defined(COD2_X64)
-        cl = &level.clients[i];
-#else
-        cl = (gclient_t *)((byte *)level.clients + (unsigned int)i * 0x28a4);
-#endif
-        if (cl->sess.connected == CON_CONNECTED) {
-            ClientUserinfoChanged(i);
-        }
-    }
-
-    if (g_dedicated->current.integer > 0) {
-        const char *pw = g_password->current.string;
-        if (*pw != '\0') {
-            Com_sprintf(info, sizeof(info), "password: %s\n", pw);
-        }
-    }
-
-    CalculateRanks();
-    level.initializing = 0;
-
-    return 0;
-}
-#endif
 
 void CheckVote(void)
 {
@@ -1408,7 +1247,7 @@ void CheckVote(void)
 static inline __attribute__((always_inline)) int G_RunThink_core(gentity_t *ent)
 {
     int thinktime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     void (*think)(gentity_t *);
 #else
     fn_think think;
@@ -1423,7 +1262,7 @@ static inline __attribute__((always_inline)) int G_RunThink_core(gentity_t *ent)
     }
 
     ent->nextthink = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     think = (void (*)(gentity_t *))entityHandlers[ent->handler].think;
 #else
     think = entityHandlers[ent->handler].think;
@@ -1431,7 +1270,7 @@ static inline __attribute__((always_inline)) int G_RunThink_core(gentity_t *ent)
     if (!think) {
         Com_Error(1, "\x15NULL ent->think");
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     think(ent);
     return 0;
 #else
@@ -1482,7 +1321,7 @@ void G_ShutdownGame(qboolean freeScripts)
     int i;
     char *ptr;
 
-#if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
+#if !(COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX)
     Com_Printf("==== ShutdownGame ====\n");
 #endif
 
@@ -1515,7 +1354,7 @@ void G_ShutdownGame(qboolean freeScripts)
             SV_FreeClientScriptPers();
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Com_Printf("Shutting down script system (complete: %d)\n", level.savepersist == 0);
 #endif
     Scr_ShutdownSystem(1, level.savepersist == 0);
@@ -1541,7 +1380,7 @@ void G_ShutdownGame(qboolean freeScripts)
             scr_data_t *scrData = (scr_data_t *)imp_g_scr_data;
             for (i = 0; i < 8; i++) {
                 corpseInfo_t *corpse = &scrData->playerCorpseInfo[i];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* Slots own trees even before a player has been cloned into ci. */
                 struct XAnimTree_s *tree = corpse->tree;
 #else
@@ -1657,7 +1496,7 @@ static void __attribute_regparm__(1) G_RunFrameForEntity(gentity_t *ent)
     G_RunThink_core(ent);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static void G_RefreshPlayerBroadcast(void)
 {
     int i;
@@ -1855,7 +1694,7 @@ int G_RunFrame(int levelTime)
                 objective_t *srcObj = &level.objectives[j];
                 objective_t *dstObj = &cli->ps.objective[j];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (srcObj->state != 0 &&
                     (srcObj->teamNum == 0 || srcObj->teamNum == lastObjId)) {
                     *dstObj = *srcObj;
@@ -1900,7 +1739,7 @@ int G_RunFrame(int levelTime)
 
     CheckTeamStatus();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (g_oldVoting->current.enabled) {
 #else
     if (g_oldVoting->current.integer) {
@@ -1920,7 +1759,7 @@ int G_RunFrame(int levelTime)
             DeathmatchScoreboardMessage(&g_entities[i]);
             foundAny = 1;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         level.bUpdateScoresForIntermission = 0;
 #else
         if (!foundAny || numClients <= 0) {
@@ -1929,7 +1768,7 @@ int G_RunFrame(int levelTime)
 #endif
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (g_listEntity->current.enabled) {
 #else
     if (g_listEntity->current.integer) {
@@ -1950,7 +1789,7 @@ int G_RunFrame(int levelTime)
     }
 
     if (g_dumpAnims->current.integer >= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("server:\n");
 #else
         Com_Printf("---------- Animtree dump ----------\n");
@@ -1963,15 +1802,19 @@ int G_RunFrame(int levelTime)
     }
 
     *(void **)imp_bgs = NULL;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     extern void SV_Cod2xMapChangeFrameDone(void);
+    SV_Cod2xMapChangeFrameDone();
+#endif
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     extern void SV_Cod2xUdpStats(void);
     extern int Cod2x_ServerGameVersion(void);
-    SV_Cod2xMapChangeFrameDone();
     /* Revision 7's spectator information; a server run as 1.4.6.8 leaves those fields alone, as it does. */
     if (Cod2x_ServerGameVersion() >= 7)
         G_Cod2xPlayerInfoFrame(g_entities);
     SV_Cod2xUdpStats();
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     G_RefreshPlayerBroadcast();
 #endif
     return (int)imp_bgs;

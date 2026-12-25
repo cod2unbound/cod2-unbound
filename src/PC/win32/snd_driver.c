@@ -1,6 +1,6 @@
 #include "common_types.h"
 #include "imports.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "snd_rounding.h"
 #endif
 #include "bytematch.h"
@@ -13,7 +13,7 @@ extern snd_local_t g_snd;
  * pointer variable, so the reconstruction's extra dereference through imp_g_snd
  * read g_snd's first field as the struct pointer. Apple LP64 uses the address;
  * other builds keep the reconstructed expression unchanged. */
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 #define SND_GLOB_PTR (&g_snd)
 #else
 #define SND_GLOB_PTR (*(snd_local_t **)imp_g_snd)
@@ -83,7 +83,7 @@ extern void AIL_set_3D_sample_volume(void *S, float volume);
 extern void AIL_set_3D_sample_distances(void *S, float min_dist, float max_dist);
 extern void AIL_set_3D_sample_loop_count(void *S, int count);
 extern void AIL_set_3D_sample_effects_level(void *S, float level);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int AIL_set_3D_sample_info(void *, const void *);
 #else
 extern void AIL_set_3D_sample_info(void *S, void *info);
@@ -135,8 +135,12 @@ extern float Vec3Distance(const float *a, const float *b);
 extern int SND_FindFree2DChannel(int entnum, int channel);
 extern int SND_FindFree3DChannel(int entnum, int channel);
 extern void SND_SetChannelInfo(int index, int entnum, const void *pAlias0, const void *pAlias1, float lerp, const float *org, float volume, float pitch, int channels, int rate, int total_msec, int start_msec, int startDelay, int master, int system);
+#if COD2_HOSTED
+#include "snd_driver/01.inc"
+#else
 extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
 extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
+#endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern int Dvar_GetInt(const char *name);
 extern int stricmp(const char *a, const char *b);
@@ -145,13 +149,13 @@ extern const dvar_t *mss_3d_provider;
 extern const dvar_t *mss_q3fs;
 static struct MssLocal milesGlob;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac's live table is part of milesGlob and is cleared on driver shutdown. */
 #define handle_2D_004a3ad4 milesGlob.handle_2D
 #else
 static HSAMPLE handle_2D_004a3ad4[8];
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* 2D channels are numbered from 45 (after the 3D and stream channels);
    1.3 indexes this table at channel - 45 (Mac SND_Stop2DChannel reads
    0x55ead4 + 4 * channel, i.e. milesGlob + 8 for channel 45). */
@@ -597,7 +601,7 @@ void SND_GetStreamChannelSaveInfo(int index, snd_save_stream_t *info)
     info->fraction = (float)(unsigned long int)offset / (float)(unsigned long int)length;
 #endif
     sndGlob = &g_snd;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     info->rate = SND_WindowsUnscale(AIL_stream_playback_rate(handle), sndGlob->timescale);
 #else
     info->rate = (int)floorf((float)AIL_stream_playback_rate(handle) / sndGlob->timescale + 0.5f);
@@ -725,7 +729,7 @@ void SND_RawSamples(int samples, int rate, int width, int s_channels, const byte
 int SND_GetSoundFileSize(const void *pSoundFile)
 {
     const MssSound *sound = (const MssSound *)pSoundFile;
-    #if COD2_APPLE_SDK
+    #if COD2_RECONCILED
     return (int)(sound->info.data_len + offsetof(MssSound, data));
 #else
     return (int)sound->info.data_len + 0x24;
@@ -755,13 +759,13 @@ void SND_Update2DChannelReverb(int index)
     float reverbLevel;
 
     if (pAlias == NULL || ((*(dvar_t **)imp_snd_enableReverb)->current.enabled != 0 && !(pAlias->flags & 0x10))) {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         reverbLevel = sndGlob->effect->wetlevel;
 #else
         reverbLevel = 0;
 #endif
     } else {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         reverbLevel = 0;
 #else
         reverbLevel = sndGlob->effect->wetlevel;
@@ -778,13 +782,13 @@ void SND_Update3DChannelReverb(int index)
     float reverbLevel;
 
     if (pAlias == NULL || ((*(dvar_t **)imp_snd_enableReverb)->current.enabled != 0 && !(pAlias->flags & 0x10))) {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         reverbLevel = sndGlob->effect->wetlevel;
 #else
         reverbLevel = 0;
 #endif
     } else {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         reverbLevel = 0;
 #else
         reverbLevel = sndGlob->effect->wetlevel;
@@ -818,7 +822,7 @@ void SND_Set3DPosition(int index, const vec_t *org)
     z = dx * forward[0] + dy * forward[1] + dz * forward[2];
     y = -(dx * up[0] + dy * up[1] + dz * up[2]);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The listener axes are forward, left, up; Miles takes right, up, forward. */
     AIL_set_3D_position(milesGlob.handle_3D[index], y, z, x);
 #else
@@ -845,7 +849,7 @@ static void MSS_SpatializeStreamImpl(int i, float *volume, float *pan)
     float lerp, oneMinusLerp;
     float fDistMin, fDistMax;
     float savedVolume, attenuation;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float dist;
 #endif
 
@@ -864,7 +868,7 @@ static void MSS_SpatializeStreamImpl(int i, float *volume, float *pan)
     delta[1] = orgVec[1] - listenerOrigin[1];
     delta[2] = orgVec[2] - listenerOrigin[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 1.3 SND_UpdateStreamChannel (0x56be0): pan from the listener's
        axis[1] and distance attenuation from Vec3Normalize's length. */
     dist = Vec3Normalize(delta);
@@ -884,7 +888,7 @@ static void MSS_SpatializeStreamImpl(int i, float *volume, float *pan)
     fDistMax = oneMinusLerp * pAlias0->fDistMax + lerp * pAlias1->fDistMax;
 
     savedVolume = *volume;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     attenuation = SND_Attenuate(pAlias0->volumeFalloffCurve, dist, fDistMin, fDistMax);
 #else
     attenuation = SND_Attenuate(pAlias0->volumeFalloffCurve, savedVolume, fDistMin, fDistMax);
@@ -1092,7 +1096,7 @@ void SND_LoadSoundFile(SoundFile *soundFile)
     if (!AIL_WAV_info(buffer, &mixinfo)) {
         Com_Printf((const char *)"^1ERROR: Sound file '%s' is in an invalid or corrupted format\n", realname);
         sound = NULL;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     } else if ((totalSize = (int)(mixinfo.Info.data_len + offsetof(MssSound, data))), mixinfo.Info.data_len == 0) {
 #else
     } else if ((totalSize = (int)mixinfo.Info.data_len + 0x24) == 0) {
@@ -1120,7 +1124,7 @@ void SND_LoadSoundFile(SoundFile *soundFile)
         rate = (int)mixinfo.Info.rate;
         while ((unsigned int)rate > (unsigned int)sndGlob->playback_rate) {
             rate >>= 1;
-#if !COD2_APPLE_SDK
+#if !COD2_RECONCILED
             mixinfo.Info.samples >>= 1;
 #endif
         }
@@ -1161,7 +1165,7 @@ void SND_LoadSoundFile(SoundFile *soundFile)
         }
 
         datasize = AIL_size_processed_digital_audio(rate, procFormat, 1, &mixinfo);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         sound = (MssSound *)Hunk_AllocNoZeroInternal((int)(datasize + offsetof(MssSound, data)));
 #else
         sound = (MssSound *)Hunk_AllocNoZeroInternal(datasize + 0x24);
@@ -1177,7 +1181,7 @@ void SND_LoadSoundFile(SoundFile *soundFile)
         sound->info.block_size = mixinfo.Info.block_size;
         sound->info.initial_ptr = sound->data;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         if (AIL_process_digital_audio(sound->data, datasize, rate, procFormat, 1, &mixinfo) != datasize) {
             Com_Printf("Native audio conversion failed: %s\n", AIL_last_error());
             soundFile->fileMem = NULL;
@@ -1187,7 +1191,7 @@ void SND_LoadSoundFile(SoundFile *soundFile)
 #else
         AIL_process_digital_audio(sound->data, datasize, rate, procFormat, 1, &mixinfo);
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         sound->info.format = 1;
         sound->info.bits = (procFormat & 8) ? 32 : ((procFormat & 1) ? 16 : 8);
         sound->info.channels = (procFormat & 2) ? 2 : 1;
@@ -1256,7 +1260,7 @@ int SND_StartAlias2DSample(const snd_alias_t *pAlias0, const snd_alias_t *pAlias
     AIL_set_sample_adpcm_block_size(handle, (int)((MssSound *)sound)->info.block_size);
 
     sndGlob = SND_GLOB_PTR;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #if COD2_APPLE_SDK
     AIL_set_sample_playback_rate(handle, SND_WindowsUnsignedRate((unsigned int)((MssSound *)sound)->info.rate, sndGlob->timescale, pitch));
 #else
@@ -1293,7 +1297,7 @@ int SND_StartAlias2DSample(const snd_alias_t *pAlias0, const snd_alias_t *pAlias
     }
 
     if (fraction != 0.0f) {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         start_msec = SND_WindowsScale((int)total_msec, fraction);
 #else
         start_msec = (int)floorf((float)total_msec * fraction + 0.5f);
@@ -1388,8 +1392,9 @@ int SND_StartAlias3DSample(const snd_alias_t *pAlias0, const snd_alias_t *pAlias
 
     playbackRate = AIL_3D_sample_playback_rate(handle);
     sndGlob = SND_GLOB_PTR;
-#if defined(COD2_X64)
-#if COD2_APPLE_SDK
+    /* The channel and compass timers must use the rate sent to the mixer. */
+#if COD2_RECONCILED
+#if COD2_RECONCILED
     playbackRate = SND_WindowsRate(playbackRate, sndGlob->timescale, pitch);
 #else
     playbackRate = (int)floorf((float)playbackRate * pitch * sndGlob->timescale + 0.5f);
@@ -1403,9 +1408,9 @@ int SND_StartAlias3DSample(const snd_alias_t *pAlias0, const snd_alias_t *pAlias
     AIL_set_3D_sample_loop_count(handle, ((byte)(pAlias0->flags) & 1) ^ 1);
     AIL_set_3D_sample_effects_level(handle, sndGlob->effect->wetlevel);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         /* Windows 0x4b6f99 wraps samples * 1000, preserves the FILD
            integer operand, and divides by the adjusted playback rate. */
         total_msec = SND_WindowsDuration((unsigned int)((MssSound *)sound)->info.samples,
@@ -1432,7 +1437,7 @@ int SND_StartAlias3DSample(const snd_alias_t *pAlias0, const snd_alias_t *pAlias
     }
 
     if (fraction != 0.0f) {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         start_msec = SND_WindowsScale((int)total_msec, fraction);
 #else
         start_msec = (int)floorf((float)total_msec * fraction + 0.5f);
@@ -1448,12 +1453,12 @@ int SND_StartAlias3DSample(const snd_alias_t *pAlias0, const snd_alias_t *pAlias
     }
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         unsigned int datasize = (unsigned int)((MssSound *)sound)->info.data_len;
 #else
         int datasize = (int)((MssSound *)sound)->info.data_len;
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         AIL_set_3D_sample_offset(handle, SND_WindowsOffset(datasize, fraction));
 #else
         float bytePos = (float)datasize * fraction + 0.5f;
@@ -1532,7 +1537,7 @@ got_handle:
 
     milesGlob.handle_stream[streamIdx] = (HSTREAM)(handle);
 
-    #if COD2_APPLE_SDK
+    #if COD2_SYSTEM_SDK
         AIL_stream_info(handle, NULL, &filetype, NULL, NULL);
 #else
         AIL_stream_info(handle, &filetype, NULL, NULL, NULL);
@@ -1541,7 +1546,7 @@ got_handle:
 
     baserate = AIL_stream_playback_rate(handle);
     sndGlob = SND_GLOB_PTR;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     AIL_set_stream_playback_rate(handle, SND_WindowsRate(baserate, sndGlob->timescale, pitch));
 #else
     AIL_set_stream_playback_rate(handle, (int)floorf((float)baserate * pitch * sndGlob->timescale + 0.5f));
@@ -1585,7 +1590,7 @@ got_handle:
     }
 
     if (fraction != 0.0f) {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         start_msec = SND_WindowsScale((int)total_msec, fraction);
 #else
         start_msec = (int)floorf((float)total_msec * fraction + 0.5f);
@@ -1635,7 +1640,7 @@ got_handle:
 
     if (SND_IsAliasChannel3D(channel)) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* The helper indexes chaninfo: Mac 1.3 SND_StartAliasStreamOnChannel
            (0x57c52) spatializes the channel, not its stream slot (index - 0x20). */
         MSS_SpatializeStreamImpl(index, &volume, &pan);
@@ -1718,7 +1723,7 @@ void SND_Update3DChannel(int i, int frametime)
         lerp = ci->lerp;
         volume = ci->basevolume;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         SND_GetCurrent3DPosition(ci->entnum, ci->offset, org);
 #else
         SND_GetCurrent3DPosition(ci->entnum, (float *)&ci->system, org);
@@ -1864,7 +1869,7 @@ Bool SND_InitDriver(void)
     Com_Printf((const char *)"Attempting %i kHz %i bit %s sound\n", khz, bits, channelStr);
 
     AIL_set_preference(1, 0x35);
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     milesGlob.driver_2D = (HDIGDRIVER)(AIL_open_digital_driver(rate, bits, numChannels, 0));
 #else
     milesGlob.driver_2D = (HDIGDRIVER)(AIL_open_digital_driver(rate, bytes, numChannels, 0));

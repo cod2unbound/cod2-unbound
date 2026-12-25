@@ -1,5 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include <stdint.h>
 extern level_locals_t level;
@@ -42,8 +43,6 @@ extern struct XAnimTree_s *SV_DObjGetTree(gentity_t *ent);
 extern void XAnimClearTree(XAnimTree *tree);
 extern void G_FreeTurret(gentity_t *ent);
 extern void Scr_FreeEntity(gentity_t *ent);
-extern unsigned int Scr_ExecEntThread(gentity_t *ent, int callback, int numArgs);
-extern void Scr_FreeThread(unsigned short thread);
 extern void BG_AddPredictableEventToPlayerstate(int newEvent, int eventParm, playerState_t *ps);
 extern qboolean XModelBad(struct XModel *model);
 extern void Hunk_OverrideDataForFile(int type, const char *name, void *data);
@@ -592,7 +591,7 @@ unsigned char G_CalcTagParentAxis(gentity_t *ent, vec3_t *parentAxis)
         AnglesToAxis((_ENT(parent)->r.currentAngles), parentAxis);
         VectorCopy((_ENT(parent)->r.currentOrigin), ((vec_t *)parentAxis + 9));
     } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         vec3_t tempAxis[4]; /* row 3 is the origin read by MatrixTransformVector43 */
         vec3_t axis[3];
 #else
@@ -603,7 +602,7 @@ unsigned char G_CalcTagParentAxis(gentity_t *ent, vec3_t *parentAxis)
         DObjAnimMat_s *mat;
 
         AnglesToAxis((_ENT(parent)->r.currentAngles), tempAxis);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         VectorCopy((_ENT(parent)->r.currentOrigin), tempAxis[3]);
 #else
         VectorCopy((_ENT(parent)->r.currentOrigin), origin);
@@ -1212,7 +1211,7 @@ gentity_t *G_Spawn(void)
     if (LEVEL_NUMENTS == 0x3FE) {
 
         G_PrintEntities();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15G_Spawn: no free entities");
 #else
         Com_Error(1, "G_Spawn: no free entities");
@@ -1297,7 +1296,7 @@ qboolean G_DObjGetWorldTagMatrix(gentity_t *ent, unsigned int tagName, vec3_t *t
 {
     DObjAnimMat_s *mat;
     int boneIndex;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* As in 1.3: rows 0-2 are the axis and row 3 the origin, which
        MatrixTransformVector43 reads; a separate origin left row 3 unset. */
     vec3_t ent_axis[4];
@@ -1318,7 +1317,7 @@ qboolean G_DObjGetWorldTagMatrix(gentity_t *ent, unsigned int tagName, vec3_t *t
     }
 
     AnglesToAxis((_ENT(ent)->r.currentAngles), ent_axis);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     VectorCopy((_ENT(ent)->r.currentOrigin), ent_axis[3]);
 #else
     VectorCopy((_ENT(ent)->r.currentOrigin), origin);
@@ -1360,7 +1359,7 @@ int G_DObjGetWorldTagPos(gentity_t *ent, unsigned int tagName, vec_t *pos)
 {
     DObjAnimMat_s *mat;
     int boneIndex;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     vec3_t ent_axis[4]; /* row 3 is the origin, as in G_DObjGetWorldTagMatrix */
 #else
     vec3_t ent_axis[3];
@@ -1378,7 +1377,7 @@ int G_DObjGetWorldTagPos(gentity_t *ent, unsigned int tagName, vec_t *pos)
     }
 
     AnglesToAxis((_ENT(ent)->r.currentAngles), ent_axis);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     VectorCopy((_ENT(ent)->r.currentOrigin), ent_axis[3]);
 #else
     VectorCopy((_ENT(ent)->r.currentOrigin), origin);

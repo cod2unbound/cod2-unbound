@@ -220,6 +220,10 @@ if not args.test or 'script_load' in args.test:
 if not args.test or 'server_snaps' in args.test:
     run('server_snaps', function('src/PC/server_mp/sv_client_mp.c', 'SV_UserinfoChanged'))
 
+if not args.test or 'browser_cache' in args.test:
+    path = 'src/PC/client_mp/cl_ui_pc_mp.c'
+    run('browser_cache', function(path, 'LAN_LoadCachedServers') + function(path, 'LAN_SaveServersToCache'))
+
 if not args.test or 'browser_maps' in args.test:
     run('browser_maps', function('src/PC/ui_mp/ui_main_mp.c', 'UI_GetMapDisplayName') +
         ''.join(function('src/PC/client_mp/cl_ui_mp.c', name) for name in
@@ -247,7 +251,8 @@ if not args.test or 'console_hints' in args.test:
     run('console_hints', generated, cases=((), ('overflow',)))
 
 if not args.test or 'numeric_fields' in args.test:
-    run('numeric_fields', function('src/PC/qcommon/common.c', 'Com_LocalizedFloatToString') +
+    run('numeric_fields', function('src/PC/qcommon/common.c', 'Com_GetDecimalDelimiter') +
+        function('src/PC/qcommon/common.c', 'Com_LocalizedFloatToString') +
         function('src/PC/ui_mp/ui_shared_mp.c', 'LerpColor') +
         function('src/PC/ui_mp/ui_shared_mp.c', 'Item_TextField_Paint'))
 
@@ -272,7 +277,7 @@ if not args.test or 'world_lighting' in args.test:
     path = 'src/PC/gfx_d3d/r_bsp.c'
     source = function(path, 'R_LoadWorld')
     start = source.index('world = *(byte **)&rgp.world;')
-    end = source.index('dvar = R_DvarFromImport(imp_r_lightTweakAmbient);', start)
+    end = source.index('R_UpdateLightsFromDvars();', start)
     generated = function(path, 'R_DvarFromImport')
-    generated += 'static void initialize_world_lighting(void) { byte *world, *worldData; refimport_t *refimport;\n' + source[start:end] + '\n}\n'
+    generated += 'static void initialize_world_lighting(void) { byte *world, *worldData; refimport_t *refimport; dvar_t *dvar;\n' + source[start:end] + '\n}\n'
     run('world_lighting', generated)

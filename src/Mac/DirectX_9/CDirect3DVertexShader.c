@@ -52,7 +52,7 @@ GLuint CDirect3DVertexShader_GetProgramId(const CDirect3DVertexShader *_this)
     return *(const GLuint *)((const CDirect3DVertexShaderImpl *)_this)->baseState;
 }
 #else
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 GLuint CDirect3DVertexShader_GetProgramId(const CDirect3DVertexShader *_this)
 {
     return *(const GLuint *)((const CDirect3DVertexShaderImpl *)_this)->baseState;

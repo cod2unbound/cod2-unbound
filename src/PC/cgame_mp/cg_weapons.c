@@ -1,9 +1,9 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 extern void CL_AddDebugLine(const vec_t *, const vec_t *, const vec_t *, qboolean, int, qboolean);
 #endif
@@ -159,7 +159,7 @@ COD2_ASSERT_FIELD(itemInfo_t, ammoPickupSound,  0x20);
 COD2_ASSERT_FIELD(centity_t, localClientNum, 0x220);
 COD2_ASSERT_FIELD(centity_t, bMuzzleFlash,   0x1e2);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac 0x33c5e0; the tentative legacy declaration above stays zero-filled. */
 static const int iSlotPreferenceOrder[2] = {1, 2};
 #endif
@@ -167,11 +167,7 @@ static const int iSlotPreferenceOrder[2] = {1, 2};
 static void __attribute_regparm__(3) CG_PlayADSAnim(int unusedWeapon, XAnimTree *pAnimTree, int animIndex);
 static inline __attribute__((always_inline)) qboolean CG_CanCycleWeapon(cg_t **cgOut, int *serverTimeOut);
 int CG_WeaponDObjHandle(int weaponNum);
-#ifndef __EMSCRIPTEN__
 void CG_Weapons_SetToDefault(int weaponNum, DObjModel_s *dobjModels);
-#else
-void CG_Weapons_SetToDefault(int weaponNum, weaponInfo_s (*dobjModels)[4]);
-#endif
 void CG_HoldBreathInit(void);
 void CG_SetupWeaponDef(void);
 void CG_SelectWeaponIndex(int weaponIndex);
@@ -189,7 +185,7 @@ void CG_AddPlayerWeapon(GfxEntity *parent, playerState_t *ps, centity_t *cent, q
 void CG_AddViewWeapon(playerState_t *ps);
 void CG_BulletHitEvent(int sourceEntityNum, vec_t *position, vec_t *normal, vec_t *reflected, int surfType, int event);
 void CG_DrawTracer(vec_t *start, vec_t *finish);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void CG_WeaponSlot_f(void);
 #else
 void CG_WeaponSlot_f(qboolean next, qboolean ignoreEmpty);
@@ -336,7 +332,6 @@ static void CG_ResetViewWeaponOffsets(cg_t *cg)
     cg->gunZOfs = 0.0f;
 }
 
-#ifndef __EMSCRIPTEN__
 void CG_Weapons_SetToDefault(int weaponNum, DObjModel_s *dobjModels)
 {
     WeaponDef *weapDef;
@@ -344,7 +339,7 @@ void CG_Weapons_SetToDefault(int weaponNum, DObjModel_s *dobjModels)
 
     CG_SetWeaponDefToDefaultWeapon(weaponNum);
     weapDef = (WeaponDef *)BG_GetWeaponDef(weaponNum);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("WARNING: gun and/or hand model file for weapon [%s] could not be found, switching to default weapon.\n",
                weapDef->szDisplayName);
 #else
@@ -840,13 +835,13 @@ void CG_RegisterWeapon(int weaponNum)
 
     if (weapDef->szHudIcon[0]) {
         weapInfo->hHudIcon = (MaterialHandle)CL_RegisterMaterial(weapDef->szHudIcon, 7);
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         cgs->media.hintMaterials[weaponNum + 4] = weapInfo->hHudIcon;
 #else
         cgs->media.hintMaterials[weaponNum + 2] = weapInfo->hHudIcon;
 #endif
     } else {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         cgs->media.hintMaterials[weaponNum + 4] = cgs->media.hintMaterials[2];
 #else
         cgs->media.hintMaterials[weaponNum + 2] = cgs->media.hintMaterials[0];
@@ -934,7 +929,7 @@ void CG_RegisterItems(void)
     int itemCount;
     int i;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (strlen(CL_GetConfigString(8)) >= sizeof(items) - 1) {
         Com_Error(ERR_DROP, "CG_RegisterItems: overflowed");
     }
@@ -1036,7 +1031,7 @@ void CG_SpawnTracer(vec_t *pstart, vec_t *pend)
     time = cg->time;
     tracerDelay = cg->frametime;
     if (tracerDelay)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         time -= (Com_CrtRand() % tracerDelay) / 2;
 #else
         time -= (rand() % tracerDelay) / 2;
@@ -1104,7 +1099,7 @@ void CG_WhizbySound(vec_t *vStart, vec_t *vEnd)
     CG_PlaySoundAlias(0x3fe, vProjPos, cgs->media.bulletWhizby);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static void CG_Cod2xDebugBullet(int sourceEntityNum, const vec_t *position)
 {
     static const vec4_t red = {1, 0, 0, 1}, yellow = {1, 1, 0, 1};
@@ -1129,7 +1124,7 @@ static void CG_Cod2xDebugBullet(int sourceEntityNum, const vec_t *position)
 
 void CG_BulletHitClientEvent(int sourceEntityNum, vec_t *position, int surfType, int event)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     CG_Cod2xDebugBullet(sourceEntityNum, position);
 #endif
     snapshot_t *snap;
@@ -1157,7 +1152,7 @@ void CG_BulletHitClientEvent(int sourceEntityNum, vec_t *position, int surfType,
 
     snap = cg->nextSnap;
     if (!((snap->ps.pm_flags & 0xc00000) && snap->ps.clientNum == sourceEntityNum)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int randInt = Com_CrtRand();
 #else
         int randInt = rand();
@@ -1171,7 +1166,7 @@ void CG_BulletHitClientEvent(int sourceEntityNum, vec_t *position, int surfType,
             randValue = (float)randInt;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((COM_CRT_RAND_MAX + 1.0f) * tracerChance > randValue)
 #else
         if (2147483648.0f * tracerChance > randValue)
@@ -1318,7 +1313,7 @@ void CG_AddPlayerWeapon(GfxEntity *parent, playerState_t *ps, centity_t *cent, q
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up);
 extern float GetLeanFraction(float fraction);
 extern float AngleNormalize360(float angle);
@@ -1651,7 +1646,7 @@ void CG_AddViewWeapon(playerState_t *ps)
 
 void CG_BulletHitEvent(int sourceEntityNum, vec_t *position, vec_t *normal, vec_t *reflected, int surfType, int event)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     CG_Cod2xDebugBullet(sourceEntityNum, position);
 #endif
     byte *fxTable;
@@ -1727,7 +1722,7 @@ void CG_BulletHitEvent(int sourceEntityNum, vec_t *position, vec_t *normal, vec_
 
     snap = cg->nextSnap;
     if (!((snap->ps.pm_flags & 0xc00000) && snap->ps.clientNum == sourceEntityNum)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int randInt = Com_CrtRand();
 #else
         int randInt = rand();
@@ -1741,7 +1736,7 @@ void CG_BulletHitEvent(int sourceEntityNum, vec_t *position, vec_t *normal, vec_
             randValue = (float)randInt;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((COM_CRT_RAND_MAX + 1.0f) * tracerChance > randValue)
 #else
         if (2147483648.0f * tracerChance > randValue)
@@ -1863,7 +1858,7 @@ void CG_DrawTracer(vec_t *start, vec_t *finish)
     CL_AddPolyToScene(cgs->media.tracerMaterial, 0x1f, 4, verts);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void CG_WeaponSlot_f(void)
 #else
 void CG_WeaponSlot_f(qboolean next, qboolean ignoreEmpty)
@@ -1876,7 +1871,7 @@ void CG_WeaponSlot_f(qboolean next, qboolean ignoreEmpty)
     int oldWeaponIndex;
     int oldAltWeaponIndex;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     (void)next;
     (void)ignoreEmpty;
 #endif
@@ -2108,7 +2103,7 @@ void CG_CycleWeap(qboolean bNext, qboolean bIgnoreEmpty)
         if (CG_SelectFirstWeaponNotInSlot(bNext, bIgnoreEmpty))
             return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         CG_SelectWeaponFromSlots(bNext, bIgnoreEmpty);
 #else
         if (CG_SelectWeaponFromSlots(bNext, bIgnoreEmpty))
@@ -2121,7 +2116,7 @@ void CG_CycleWeap(qboolean bNext, qboolean bIgnoreEmpty)
         if (CG_SelectWeaponFromSlots(bNext, bIgnoreEmpty))
             return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         CG_SelectFirstWeaponNotInSlot(bNext, bIgnoreEmpty);
 #else
         if (CG_SelectFirstWeaponNotInSlot(bNext, bIgnoreEmpty))
@@ -2286,7 +2281,7 @@ void CG_WeaponRunXModelAnims(playerState_t *ps, weaponInfo_t *weapInfo)
 
     flags = ((playerState_t *)psBytes)->pm_flags;
     adsIn = (flags & 0x40) && !(flags & 0x10);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (ps->weaponstate == 5 && ps->weaponTime > weapDef->iPositionReloadTransTime)
         adsIn = 0;
 #endif
@@ -2311,7 +2306,7 @@ void CG_WeaponRunXModelAnims(playerState_t *ps, weaponInfo_t *weapInfo)
 
         clip = BG_ClipForWeapon(weaponIndex);
         activeAnim = *(int *)(((char *)psBytes + offsetof(playerState_t, ammoclip[0])) + clip * 4) ? 1 : 2;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     } else if ((unsigned int)maskedAnim <= 0x13) {
 #else
     } else if (maskedAnim <= 0x13) {
@@ -2323,7 +2318,7 @@ void CG_WeaponRunXModelAnims(playerState_t *ps, weaponInfo_t *weapInfo)
 
     CG_SetWeaponXAnimWeights(pAnimTree, &cg_weaponsArray[weaponIndex], activeAnim);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)maskedAnim > 0x13)
 #else
     if (maskedAnim > 0x13)
@@ -2358,11 +2353,11 @@ static inline __attribute__((always_inline)) void CG_PlayViewWeaponNotetrackSoun
     if (notifyCount <= 0)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     snd_alias_list_t *aliasList = 0;
 #endif
     for (i = 0; i < notifyCount; i++) {
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         snd_alias_list_t *aliasList = 0;
 #endif
         const char *name = notifyList[i].name;
@@ -2431,36 +2426,3 @@ void CG_UpdateViewWeaponAnim(playerState_t *ps)
     weapInfo = &weapInfoBase[weaponIndex];
     CG_PlayViewWeaponNotetrackSounds(weapInfo);
 }
-
-#else
-void CG_Weapons_SetToDefault(int weaponNum, weaponInfo_s (*dobjModels)[4])
-{
-    byte *weapDef;
-    char modelFile[80];
-    const char *handModel;
-    const char *viewModel;
-
-    CG_SetWeaponDefToDefaultWeapon(weaponNum);
-    weapDef = (byte *)BG_GetWeaponDef(weaponNum);
-    Com_Printf("WARNING: gun and/or hand model file for weapon [%s] could not be found\n",
-               *(const char **)(weapDef + 4));
-
-    handModel = ((WeaponDef *)weapDef)->szGunXModel;
-    if (!handModel || handModel[0] == '\0') {
-        Com_Error(ERR_DROP, "could not find default weapon model");
-    } else {
-        viewModel = ((WeaponDef *)weapDef)->szHandXModel;
-        if (!viewModel || viewModel[0] == '\0') {
-            Com_Error(ERR_DROP, "could not find default weapon model");
-        }
-    }
-
-    viewModel = ((WeaponDef *)weapDef)->szHandXModel;
-    Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", viewModel);
-    *(void **)dobjModels = CL_RegisterModel(modelFile);
-
-    handModel = ((WeaponDef *)weapDef)->szGunXModel;
-    Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s", handModel);
-    *(void **)((byte *)dobjModels + 0xc) = CL_RegisterModel(modelFile);
-}
-#endif

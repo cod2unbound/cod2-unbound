@@ -139,7 +139,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
     int i;
 
     const dvar_t *fadeDvar = *dvar_compassFade;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     int duration = (int)__builtin_rintf(fadeDvar->current.value * 1000.0f);
 #else
     int duration = (int)floorf(fadeDvar->current.value * 1000.0f + 0.5f);
@@ -151,7 +151,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
     if (compassFadeOutAlpha == 0.0f)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     snapshot_t *snapPtr = cg->nextSnap;
 #else
     snapshot_t *snapPtr = cg->snap;
@@ -171,7 +171,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
     CG_UpdateCompPointerOrientation();
 
     float compassSize = dvar_value(dvar_compassSize);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     centerX = rect->x + (compassSize * rect->w) * 0.5f;
     centerY = rect->y + rect->h + (compassSize * rect->h) * -0.5f;
 #else
@@ -185,7 +185,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
     fadedColor[2] = color[2];
     fadedColor[3] = color[3];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (team == 0)
         goto draw_enemies;
 
@@ -194,7 +194,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
     if (team != 0) {
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         snapshot_t *snapPtr2 = cg->nextSnap;
 #else
         snapshot_t *snapPtr2 = cg->snap;
@@ -202,7 +202,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
         int numClients = snapPtr2->numEntities;
 
         for (i = 0; i < numClients; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             snapshot_t *snap = cg->nextSnap;
 #else
             snapshot_t *snap = cg->snap;
@@ -247,7 +247,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         snapPtr2 = cg->nextSnap;
 #else
         snapPtr2 = cg->snap;
@@ -262,7 +262,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
         compassactor_t *packedActor = &cg->compassActors[packedClientNum];
         packedActor->iLastUpdate = cg->time;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         snapPtr2 = cg->nextSnap;
 #else
         snapPtr2 = cg->snap;
@@ -293,7 +293,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
             packedActor->vLastPos[1] = playerY + deltaY;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         snapPtr2 = cg->nextSnap;
 #else
         snapPtr2 = cg->snap;
@@ -302,7 +302,7 @@ void CG_DrawCompassFriendlies(rectDef_t *rect, MaterialHandle material, vec_t *c
         cg->compassActors[packedClientNum].fLastYaw =
             (float)packedYaw * 1.40625f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         snapPtr2 = cg->nextSnap;
 #else
         snapPtr2 = cg->snap;
@@ -345,7 +345,7 @@ draw_friendlies:
         if (actor->iLastUpdate < cgTime - 0x320)
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         snapshot_t *snap2 = cg->nextSnap;
 #else
         snapshot_t *snap2 = cg->snap;
@@ -413,13 +413,13 @@ draw_friendlies:
             float pingFadeTime = dvar_value(dvar_compassPingFadeTime);
             float fadeEnd = (float)beginFade + pingFadeTime * 1000.0f;
             MaterialHandle friendMat = NULL;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float iconAlpha = iconAlpha2;
 #else
             float iconAlpha;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((float)cgTime <= fadeEnd) {
 
                 if (cgTime <= beginFade) {
@@ -444,13 +444,13 @@ draw_friendlies:
             actorColor[1] = color[1];
             actorColor[2] = color[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             actorColor[3] = compassFadeOutAlpha < color[3] ? compassFadeOutAlpha : color[3];
 #else
             actorColor[3] = color[3] < compassFadeOutAlpha ? color[3] : compassFadeOutAlpha;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             iconAlpha = compassFadeOutAlpha < iconAlpha ? compassFadeOutAlpha : iconAlpha;
             fadedColor[3] = iconAlpha;
 #else
@@ -496,7 +496,7 @@ draw_friendlies:
         float alphaClampedDist;
         if (dist > clampDistVal) {
             alphaClampedDist = clampDistVal;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         } else if (!(dist < maxRangeVal)) {
 #else
         } else if (dist >= maxRangeVal) {
@@ -514,7 +514,7 @@ draw_friendlies:
             float radiusDist = dist;
             if (radiusDist > maxRangeVal)
                 radiusDist = maxRangeVal;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             else if (radiusDist < minRangeVal)
                 radiusDist = minRangeVal;
 #else
@@ -559,7 +559,7 @@ draw_friendlies:
         float fadeEnd2 = (float)beginFade2 + pingFadeTime2 * 1000.0f;
         MaterialHandle friendMat2 = NULL;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((float)cgTime <= fadeEnd2) {
             if (cgTime <= beginFade2) {
 #else
@@ -577,13 +577,13 @@ draw_friendlies:
         actorColor2[0] = color[0];
         actorColor2[1] = color[1];
         actorColor2[2] = color[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         actorColor2[3] = compassFadeOutAlpha < color[3] ? compassFadeOutAlpha : color[3];
 #else
         actorColor2[3] = color[3] < compassFadeOutAlpha ? color[3] : compassFadeOutAlpha;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         iconAlpha2 = compassFadeOutAlpha < iconAlpha2 ? compassFadeOutAlpha : iconAlpha2;
         fadedColor[3] = iconAlpha2;
 #else
@@ -605,7 +605,7 @@ draw_friendlies:
 
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 draw_enemies:
     {
         for (i = 0; i < COMPASS_ACTOR_COUNT; i++) {

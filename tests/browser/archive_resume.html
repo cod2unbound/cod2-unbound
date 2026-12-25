@@ -1,0 +1,22 @@
+<script>
+const event = message => fetch('/event',{method:'POST',body:message});
+addEventListener('error',e=>event('error '+e.message));
+addEventListener('unhandledrejection',e=>event('rejection '+e.reason));
+var Module = {
+ gameTransport:{archiveURL:()=>location.origin+(location.search==='?other'?'/b':'/a')+'/map.iwd'},
+ printErr:text=>event(text),onAbort:text=>event('abort '+text),
+ archiveProgress(path,percent){
+   Module.firstPercent ??= percent;
+   if(percent<0) event('failed '+percent);
+   if(!location.search && percent===50) setTimeout(()=>location.replace('?other'),150);
+ },
+ verified(){
+   if(location.search==='?other') location.replace('?again');
+   else event('verified');
+ }
+};
+navigator.locks.request('cod2-player-home',async()=>{
+ const script=document.createElement('script');script.src='check.js';document.head.append(script);
+ await new Promise(()=>{});
+});
+</script>

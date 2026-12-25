@@ -1,7 +1,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_stop_gametype.h"
 /* Set once StopGameType was asked this server frame, even when it blocked. */
 static qboolean cod2xMapChangeAsked;
@@ -16,7 +16,7 @@ extern const dvar_t *com_sv_running;
 extern const dvar_t *sv_maxclients;
 extern const dvar_t *com_dedicated;
 
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 #    include <stdlib.h>
 #endif
 
@@ -50,7 +50,11 @@ extern void FS_ConvertPath(char *s);
 extern const char *va(const char *fmt, ...);
 extern unsigned char Com_HasPlayerProfile(void);
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
+#if COD2_HOSTED
+#include "sv_ccmds_mp/01.inc"
+#else
 extern void Dvar_SetBool(const dvar_t *dvar, int value);
+#endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern const char *Dvar_GetString(const char *dvarName);
 extern const char *Com_Parse(const char **data_p);
@@ -72,7 +76,7 @@ extern const char *ClientConnect(int clientNum, int scriptPersId);
 extern void SV_ClientEnterWorld(client_t *client, const dvar_t *(*cmd)[4]);
 extern void SV_BanGuidBriefly(int guid);
 extern int atoi(const char *s);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Com_DedicatedModified(void);
 #endif
 
@@ -80,7 +84,7 @@ static dvar_t *SV_ImportedDvar(void *importedDvar)
 {
     return *(dvar_t **)importedDvar;
 }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 
 /* A change nested in one already asked about this frame (map_rotate running
    map) goes ahead, as does any change while no server runs. */
@@ -93,16 +97,18 @@ qboolean SV_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
        are among those the shutdown waits for. */
     if (!GScr_Cod2xBeforeMapChange(shutdown, source))
         return 0;
+#if COD2_X64 || COD2_FEATURE_SCRIPT_NET
     {
         extern void GScr_Cod2xNetBeforeMapChange(int shutdown);
         extern void GScr_Cod2xDropCallbacks(void);
-        extern void SV_Cod2xMatchBeforeMapChange(int shutdown);
         GScr_Cod2xNetBeforeMapChange(shutdown);
+        extern void SV_Cod2xMatchBeforeMapChange(int shutdown);
         SV_Cod2xMatchBeforeMapChange(shutdown);
         /* Only now: the match's last posts can still answer the mod. */
         if (shutdown)
             GScr_Cod2xDropCallbacks();
     }
+#endif
     return 1;
 }
 
@@ -119,7 +125,7 @@ static const char *SV_ConsumeMapRotationToken(void)
     const char *token = Com_Parse(&parse);
 
     Dvar_SetString(rotationCurrent, parse ? parse : "");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return parse ? token : NULL;
 #else
     return token;
@@ -344,7 +350,7 @@ static void __attribute_regparm__(1) SV_MapRestart(qboolean fast_restart)
 
 static void SV_MapRestart_f(void)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!SV_Cod2xBeforeMapChange(0, "map_restart"))
         return;
 #endif
@@ -353,7 +359,7 @@ static void SV_MapRestart_f(void)
 
 static void SV_FastRestart_f(void)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!SV_Cod2xBeforeMapChange(0, "fast_restart"))
         return;
 #endif
@@ -587,7 +593,7 @@ static void SV_DumpUser_f(void)
         return;
     }
     if (SV_Cmd_Argc() != 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("Usage: info <userid>\n");
 #else
         Com_Printf("Usage: dumpuser <player name>\n");
@@ -630,7 +636,9 @@ void SV_AddDedicatedCommands(void)
 
 void SV_RemoveOperatorCommands(void)
 {
-#if !defined(COD2_X64)
+    /* A listen server can start another map without reinitializing the
+     * client. The desktop command table survives a match shutdown. */
+#if !COD2_RECONCILED
     if (!initialized)
         return;
 
@@ -682,7 +690,7 @@ static void SV_Map_f(void)
     }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_DedicatedModified();
 #endif
     I_strncpyz(mapname, FS_GetMapBaseName(map), sizeof(mapname));
@@ -695,7 +703,7 @@ static void SV_Map_f(void)
     }
 
     isDevmap = I_stricmp(SV_Cmd_Argv(0), "devmap");
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* Asked where CoD2x asks, as the server starts the map. */
     if (!SV_Cod2xBeforeMapChange(0, "map"))
         return;
@@ -803,13 +811,13 @@ static void SV_Drop_f(void)
 static void SV_MapRotate_f(void)
 {
     const char *token;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     qboolean firstToken = 1;
 #endif
     dvar_t *mapRotation = SV_ImportedDvar(imp_sv_mapRotation);
     dvar_t *mapRotationCurrent = SV_ImportedDvar(imp_sv_mapRotationCurrent);
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!SV_Cod2xBeforeMapChange(0, "map_rotate"))
         return;
 
@@ -825,7 +833,7 @@ static void SV_MapRotate_f(void)
     for (;;) {
         token = SV_ConsumeMapRotationToken();
         if (!token) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (firstToken) {
                 Dvar_SetString(mapRotationCurrent, mapRotation->current.string);
                 token = SV_ConsumeMapRotationToken();
@@ -840,7 +848,7 @@ static void SV_MapRotate_f(void)
             continue;
 #endif
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         firstToken = 0;
 #endif
 
@@ -874,7 +882,7 @@ static void SV_MapRotate_f(void)
             return;
         }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (!*token) {
             Com_Printf("No map specified in sv_mapRotation - forcing map_restart.\n");
             SV_MapRestart(1);

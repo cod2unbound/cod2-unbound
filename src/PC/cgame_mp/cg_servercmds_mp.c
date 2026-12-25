@@ -1,17 +1,17 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "PC/client_mp/cl_demo_seek.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "PC/universal/windows_number.h"
 #endif
 #include "imports.h"
 #include "bytematch.h"
 #include "headers/PC/cgame_mp/cg_local.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
-#include "../qcommon/cod2x_features.h"
 #endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+#include "../qcommon/cod2x_features.h"
 #endif
 
 #include <string.h>
@@ -62,7 +62,11 @@ extern void CG_InitMarkPolys(void);
 extern void FX_FreeActive(void);
 extern void SND_StopSounds(snd_stopsounds_arg_t mode);
 extern void CG_StartAmbient(void);
+#if COD2_HOSTED
+#include "cg_servercmds_mp/01.inc"
+#else
 extern void Dvar_SetBool(void *dvar, int value);
+#endif
 extern void CL_SetADS(int value);
 extern void CL_CloseAllMenus(void);
 extern void CG_ScoresUp_f(void);
@@ -132,10 +136,10 @@ void CG_MapRestart(qboolean savepersist);
 void CG_ServerCommand(void);
 void CG_ExecuteNewServerCommands(int latestSequence);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int CG_SoundFadeTime(float seconds)
 {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     float rounded = __builtin_rintf(seconds * 1000.0f);
 #else
     float rounded = floorf(seconds * 1000.0f + 0.5f);
@@ -195,8 +199,7 @@ void CG_ParseCodinfo(void)
     }
 }
 
-#ifndef __EMSCRIPTEN__
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* CoD2x text.cpp: when a chat message is split, the next line starts with the
    colour, bar, rainbow and font still in effect, not only the last "^N"; codes
    take no room in the 90 characters of a line. Colours are kept as the codes
@@ -653,7 +656,7 @@ static void __attribute_regparm__(2) CG_SetClientDvarFromServer(const char *dvar
     if (I_stricmp(dvarname, "cl_allowDownload") == 0)
         return;
     CL_DemoRememberDvar(dvarname);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (Cod2x_SetClientDvar(dvarname, value))
         return;
 #endif
@@ -666,6 +669,7 @@ static void __attribute_regparm__(2) CG_SetClientDvarFromServer(const char *dvar
         I_strncpyz(cg->scriptMainMenu, value, sizeof(cg->scriptMainMenu));
     } else {
         Dvar_SetFromStringByName(dvarname, value);
+        CL_DemoDvarChanged(dvarname);
     }
 }
 
@@ -700,7 +704,7 @@ void CG_ParseFog(void)
     transitionTime = atoi(token);
 
     CL_SetFog(1, start, (float)halfDist_d,
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
               (int)(unsigned char)(int)Q_WindowsScaleDoubleToInt(val4_d, 255),
               (int)(unsigned char)(int)Q_WindowsScaleDoubleToInt(val5_d, 255),
               (int)(unsigned char)(int)Q_WindowsScaleDoubleToInt(val6_d, 255),
@@ -728,7 +732,7 @@ static void CG_DeactivateChannelVolCmd(void)
     }
 
     prio = atoi(CG_Argv(1));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     fadeTime = CG_SoundFadeTime((float)atof(CG_Argv(2)));
 #else
     fval = (float)(int)floorf((float)atof(CG_Argv(2)) * 1000.0f + 0.5f);
@@ -756,7 +760,7 @@ static void CG_SetChannelVolCmd(void)
 
     prio = atoi(CG_Argv(1));
     shockIndex = atoi(CG_Argv(2));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     fadeTime = CG_SoundFadeTime((float)atof(CG_Argv(3)));
 #else
     fval = (float)(int)floorf((float)atof(CG_Argv(3)) * 1000.0f + 0.5f);
@@ -781,7 +785,7 @@ static void CG_DeactivateReverbCmd(void)
     }
 
     prio = atoi(CG_Argv(1));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     fadeTime = CG_SoundFadeTime((float)atof(CG_Argv(2)));
 #else
     fval = (float)(int)floorf((float)atof(CG_Argv(2)) * 1000.0f + 0.5f);
@@ -893,7 +897,7 @@ void CG_MapRestart(qboolean savepersist)
 
 static int CG_ParseFadeTimeArg(int argIndex)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return CG_SoundFadeTime((float)atof(CG_Argv(argIndex)));
 #else
     int fadeTime;
@@ -957,7 +961,7 @@ static void CG_ServerCommandChat(const char *context, qboolean addToTeamChat)
     char message[150];
     const char *localized;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     {
         /* CoD2x text.cpp: "&&1" in a player's text is not the placeholder for the name. */
         char escaped[1024];
@@ -972,7 +976,7 @@ static void CG_ServerCommandChat(const char *context, qboolean addToTeamChat)
     CG_CopyCleanChatString(message, sizeof(message), message);
 
     if (addToTeamChat) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         /* CoD2x text.cpp: the name in the chat shows in its team colour, without its own codes. */
         char line[sizeof(message)];
         I_strncpyz(line, message, sizeof(line));
@@ -999,7 +1003,7 @@ static void CG_ParseScores(void)
     if (scoreCount > 64) {
         scoreCount = 64;
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cg->numScores = scoreCount;
 #else
     if (scoreCount < 0) {
@@ -1026,7 +1030,7 @@ static void CG_ParseScores(void)
         argBase = 4 + i * 5;
         score = &cg->scores[i];
         client = atoi(CG_Argv(argBase));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         score->client = client;
 #else
         if (client < 0 || client > 63) {
@@ -1044,7 +1048,7 @@ static void CG_ParseScores(void)
             score->hStatusIcon = CL_RegisterMaterialNoMip(CL_GetConfigString(iconIndex + 0x16), 7);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((unsigned int)client > 63) {
             client = 0;
             score->client = 0;
@@ -1085,7 +1089,7 @@ static void CG_SetVoteStringFromConfigString(const char *configString)
     inPos = 0;
     outPos = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac limits consumed input, including a map name with an empty display name.
      * Keep the native output bound instead of reproducing its stack overflow. */
     while (configString && inPos <= 255 && outPos < (int)sizeof(converted) - 1) {
@@ -1222,7 +1226,7 @@ static void CG_ConfigStringModified(int index)
 static void CG_ReverbCmd(void)
 {
     int argc;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int priority;
     float drylevel, wetlevel;
     int fadeTime;
@@ -1235,7 +1239,7 @@ static void CG_ReverbCmd(void)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     priority = atoi(CG_Argv(1));
     drylevel = (float)atof(CG_Argv(3));
     wetlevel = (float)atof(CG_Argv(4));
@@ -1278,7 +1282,7 @@ void CG_ServerCommand(void)
 {
     const char *cmd;
     int value;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     WeaponDef *offhand;
 #endif
 
@@ -1295,7 +1299,7 @@ void CG_ServerCommand(void)
         value = atoi(CG_Argv(1));
         if (!CG_CommandNumberFits("weapon", value, 0, BG_GetNumWeapons()))
             return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!value || ((offhand = BG_GetWeaponDef(value)) && offhand->offhandClass)) {
 #else
         if (!value || BG_GetWeaponDef(value)) {
@@ -1379,7 +1383,7 @@ void CG_ServerCommand(void)
         return;
     case 'q':
         if (CG_PlaySoundOnFirstClient()) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int fadeTime = atoi(CG_Argv(2));
             float volume = (float)atof(CG_Argv(1));
             SND_FadeAllSounds(volume, fadeTime);
@@ -1407,7 +1411,7 @@ void CG_ServerCommand(void)
     case 'v': {
         char dvarName[150];
         I_strncpyz(dvarName, CG_Argv(1), sizeof(dvarName));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (COD2_NATIVE_TRACE_ENABLED())
 #endif
         if (strncmp(dvarName, "ui_allow_join", 13) == 0) {
@@ -1432,142 +1436,3 @@ void CG_ExecuteNewServerCommands(int latestSequence)
         }
     }
 }
-#else
-static void CG_AddToTeamChat_impl(const char *str)
-{
-    int chatHeight;
-    int chatCount;
-    int row;
-    char *dst;
-    int len;
-    int lastcolor;
-    char *ls;
-    const char *p;
-
-    chatHeight = cg_chatHeight->current.integer;
-    if (chatHeight == 0)
-        goto zero_out;
-
-    if (cg_chatTime->current.integer <= 0)
-        goto zero_out;
-
-    chatCount = cgs->teamChatPos;
-    row = chatCount % chatHeight;
-
-    dst = (char *)((byte *)cgs + 0xb170 + row * 0x10f);
-
-    dst[0xc] = '\0';
-
-    len = 0;
-    lastcolor = 0x37;
-    ls = NULL;
-    p = str;
-    dst = (char *)((byte *)cgs + 0xb170 + row * 0x10f + 0xc);
-
-    while (*p != '\0') {
-        char ch;
-        const char *savedp;
-
-        if (len > 0x59) {
-
-            if (ls != NULL) {
-
-                int backDist = (int)(dst - ls);
-                p = p - backDist + 1;
-                dst = ls;
-            }
-
-            *dst = '\0';
-
-            chatCount = cgs->teamChatPos;
-            {
-                int r = chatCount % chatHeight;
-                cgs->teamChatMsgTimes[r] = cg->time;
-            }
-
-            chatCount += 1;
-            cgs->teamChatPos = chatCount;
-
-            row = chatCount % chatHeight;
-            dst = (char *)((byte *)cgs + 0xb170 + row * 0x10f + 0xc);
-
-            *dst++ = '^';
-            *dst++ = (char)(lastcolor & 0xff);
-
-            if (p == NULL) {
-
-                ls = NULL;
-                len = 1;
-
-                ch = '\0';
-                goto check_space;
-            }
-            len = 0;
-            ls = NULL;
-
-            if (*p == '^')
-                goto handle_caret;
-
-            goto copy_char;
-        }
-
-        savedp = p;
-
-        if (*p == '^') {
-        handle_caret:
-            p++;
-            ch = *(savedp + 1);
-            if (ch == '\0' || ch == '^' || ch <= '/' || ch > '9') {
-
-                len++;
-                ch = *savedp;
-                goto check_space;
-            }
-
-            *dst++ = '^';
-            lastcolor = (signed char)ch;
-            *dst++ = ch;
-            p = savedp + 2;
-            continue;
-        }
-
-    copy_char:
-
-        savedp = p;
-        p++;
-        len++;
-
-    check_space:
-
-        ch = *savedp;
-        if (ch == ' ')
-            ls = dst;
-
-        *dst++ = ch;
-        continue;
-    }
-
-    *dst = '\0';
-
-    chatCount = cgs->teamChatPos;
-    {
-        int r = chatCount % chatHeight;
-        cgs->teamChatMsgTimes[r] = cg->time;
-    }
-
-    chatCount += 1;
-    cgs->teamChatPos = chatCount;
-
-    if (chatHeight < chatCount - cgs->teamLastChatPos) {
-
-        cgs->teamLastChatPos = chatCount - chatHeight;
-    }
-    return;
-
-zero_out:
-
-    cgs->teamLastChatPos = 0;
-    cgs->teamChatPos = 0;
-}
-
-#endif

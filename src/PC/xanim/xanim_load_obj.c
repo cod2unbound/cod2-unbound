@@ -92,7 +92,7 @@ static void ConsumeQuat2(const char **pos, short int *out)
     out[1] = QuatSqrt(remainder);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* The original believed every count in an animation file, which a map or a mod
    can bring along: it read past the end of a short file and wrote past its own
    blocks. These walk the file as the loader does, before anything is taken from
@@ -214,7 +214,7 @@ XAnimParts *XAnimLoadFile(const char *name, Alloc_t Alloc)
             FS_FreeFile(buf);
             return (XAnimParts *)0;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (*(const short *)buf == 14 && !XAnimFile_Fits((const byte *)buf, (const byte *)buf + fileLen)) {
             Com_Printf("^1ERROR: xanim '%s' is damaged\n", name);
             FS_FreeFile(buf);
@@ -309,7 +309,7 @@ XAnimParts *XAnimLoadFile(const char *name, Alloc_t Alloc)
         } else {
 
             int numFrames;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((unsigned short int)sQ2 >= numloopframes) {
 #else
             if (sQ2 >= (short int)numloopframes) {
@@ -402,7 +402,7 @@ XAnimParts *XAnimLoadFile(const char *name, Alloc_t Alloc)
         } else {
 
             int numFrames;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((unsigned short int)sQ2 >= numloopframes) {
 #else
             if (sQ2 >= (short int)numloopframes) {

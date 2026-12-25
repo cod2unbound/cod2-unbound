@@ -1101,11 +1101,27 @@ int Cod2x_HwidFromUUID(const char *uuid, char id[33])
 }
 #endif
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+static char webLocalIdentity[33];
+
+EMSCRIPTEN_KEEPALIVE int cod2_set_local_identity(const char *id)
+{
+    if (!id || strlen(id) != 32 || strspn(id, "0123456789abcdefABCDEF") != 32)
+        return 0;
+    memcpy(webLocalIdentity, id, sizeof(webLocalIdentity));
+    return 1;
+}
+#endif
+
 int Cod2x_ReadMachineHwid(char id[33])
 {
     id[0] = '\0';
 #if defined(COD2_X64) && COD2_X64
     return Cod2x_MachineHwid(id);
+#elif defined(__EMSCRIPTEN__)
+    memcpy(id, webLocalIdentity, sizeof(webLocalIdentity));
+    return id[0] != 0;
 #elif defined(__APPLE__)
     io_service_t platform;
     CFTypeRef value;

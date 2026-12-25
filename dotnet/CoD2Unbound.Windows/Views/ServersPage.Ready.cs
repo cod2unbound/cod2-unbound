@@ -156,7 +156,7 @@ public sealed partial class ServersPage
             else
                 panel.Children.Add(ReadyHeading($"Your “{chosen}” loadout is ready for this server", tone));
             if (report.Details.Any(item => item.ServerOwned))
-                panel.Children.Add(Caption("This server sets some of your settings while you play here. Your loadout doesn’t change."));
+                panel.Children.Add(Caption("This server sets some of your settings when you join. Some of them can stay that way after you leave."));
             AddDetails(panel, report);
         }
 

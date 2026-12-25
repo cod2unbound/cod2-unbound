@@ -30,7 +30,7 @@ extern void RB_ChangedWorldMatrix(float worldScale);
 extern void Com_Memcpy(void *dest, const void *src, int count);
 extern int XSurfaceGetNumVerts(const XSurface *surface);
 extern int XSurfaceGetNumTris(const XSurface *surface);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void XSurfaceGetTris(const XSurface *, r_index_t *, int);
 #else
 extern long unsigned int XSurfaceGetTris(const XSurface *surface, r_index_t *dstIndices, int offset);
@@ -52,10 +52,10 @@ static inline char *RB_TessBase(void)
 void RB_TessBad(const surfaceType_t *surfType);
 void RB_TessParticleCloud(const GfxEntity *re);
 void RB_TessXModelRigid(const surfaceType_t *surfType);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStampDx7(const vec_t *origin, const vec_t *left, const vec_t *up, int nativeColor, float s0, float t0, float s1, float t1);
 #endif
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStamp(const vec_t *origin, const vec_t *left, const vec_t *up, int nativeColor, float s0, float t0, float s1, float t1);
 #endif
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStampDx7_impl(const vec_t *origin, const vec_t *left, const vec_t *up, int nativeColor, float s0, float t0, float s1, float t1);
@@ -63,13 +63,13 @@ static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStamp_impl(const vec_t *origin, c
 static void RB_TESS_REGPARM2_ABI RB_BuildSprite_impl(const char *re, const float *worldRadius);
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddLineDx7_impl(const vec_t *start, const vec_t *end, float width, D3DCOLOR nativeColor, float s0, float t0, float s1, float t1);
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddLine_impl(const vec_t *start, const vec_t *end, float width, D3DCOLOR nativeColor, float s0, float t0, float s1, float t1);
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void RB_TESS_REGPARM2_ABI RB_BuildSprite(const char *re, const float *worldRadius);
 #endif
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddLineDx7(const vec_t *start, const vec_t *end, float width, D3DCOLOR nativeColor, float s0, float t0, float s1, float t1);
 #endif
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddLine(const vec_t *start, const vec_t *end, float width, D3DCOLOR nativeColor, float s0, float t0, float s1, float t1);
 #endif
 void RB_TessEntity(const GfxEntity *re);
@@ -111,7 +111,7 @@ void RB_TessParticleCloud(const GfxEntity *re)
     R_LOG("--- RB_TessParticleCloud( %s ) ---\n", ((materialCommands_t *)RB_TessBase())->material->info.name);
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     args.vertexCount = 0x1000;
     args.primCount = 0x800;
 #else
@@ -120,7 +120,7 @@ void RB_TessParticleCloud(const GfxEntity *re)
 #endif
     args.firstVertexFromBase = 0;
     args.u.buf.baseVertex = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     args.u.buf.baseIndex = 0;
 #else
     args.u.buf.baseIndex = 0x800;
@@ -424,13 +424,8 @@ static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStampDx7_impl(const vec_t *origin
     ((materialCommands_t *)tess)->indexCount = ic + 6;
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStampDx7(const vec_t *origin, const vec_t *left, const vec_t *up,
-                                                        int nativeColor, float s0, float t0, float s1, float t1)
-{
-    RB_AddQuadStampDx7_impl(origin, left, up, nativeColor, s0, t0, s1, t1);
-}
+#if COD2_HOSTED
+#include "rb_tess/01.inc"
 #else
 
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStampDx7(const vec_t *origin, const vec_t *left, const vec_t *up,
@@ -500,7 +495,7 @@ static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStamp_impl(const vec_t *origin, c
     v2 = v0 + 128;
     v3 = v0 + 192;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     lx = left[0] + up[0];
     ly = left[1] + up[1];
     lz = left[2] + up[2];
@@ -619,13 +614,8 @@ static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStamp_impl(const vec_t *origin, c
     ((materialCommands_t *)tess)->indexCount = ic + 6;
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStamp(const vec_t *origin, const vec_t *left, const vec_t *up,
-                                                     int nativeColor, float s0, float t0, float s1, float t1)
-{
-    RB_AddQuadStamp_impl(origin, left, up, nativeColor, s0, t0, s1, t1);
-}
+#if COD2_HOSTED
+#include "rb_tess/02.inc"
 #else
 
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddQuadStamp(const vec_t *origin, const vec_t *left, const vec_t *up,
@@ -725,12 +715,8 @@ static void RB_TESS_REGPARM2_ABI RB_BuildSprite_impl(const char *re, const float
     }
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_TESS_REGPARM2_ABI RB_BuildSprite(const char *re, const float *worldRadius)
-{
-    RB_BuildSprite_impl(re, worldRadius);
-}
+#if COD2_HOSTED
+#include "rb_tess/03.inc"
 #else
 
 static void RB_TESS_REGPARM2_ABI RB_BuildSprite(const char *re, const float *worldRadius)
@@ -860,13 +846,8 @@ static void RB_TESS_REGPARM3_SSE_ABI RB_AddLineDx7_impl(const vec_t *start, cons
     ((materialCommands_t *)tess)->indexCount = ic + 6;
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_TESS_REGPARM3_SSE_ABI RB_AddLineDx7(const vec_t *start, const vec_t *end, float width,
-                                                   D3DCOLOR nativeColor, float s0, float t0, float s1, float t1)
-{
-    RB_AddLineDx7_impl(start, end, width, nativeColor, s0, t0, s1, t1);
-}
+#if COD2_HOSTED
+#include "rb_tess/04.inc"
 #else
 
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddLineDx7(const vec_t *start, const vec_t *end, float width,
@@ -1034,13 +1015,8 @@ static void RB_TESS_REGPARM3_SSE_ABI RB_AddLine_impl(const vec_t *start, const v
     ((materialCommands_t *)tess)->indexCount = ic + 6;
 }
 
-#ifdef __EMSCRIPTEN__
-
-static void RB_TESS_REGPARM3_SSE_ABI RB_AddLine(const vec_t *start, const vec_t *end, float width,
-                                                D3DCOLOR nativeColor, float s0, float t0, float s1, float t1)
-{
-    RB_AddLine_impl(start, end, width, nativeColor, s0, t0, s1, t1);
-}
+#if COD2_HOSTED
+#include "rb_tess/05.inc"
 #else
 
 static void RB_TESS_REGPARM3_SSE_ABI RB_AddLine(const vec_t *start, const vec_t *end, float width,
@@ -1207,6 +1183,10 @@ void RB_TessStaticModelCached(const surfaceType_t *surfType)
     Com_Memcpy(dest, src, triIndexCount * 2);
 }
 
+#if COD2_HOSTED
+#include "rb_tess/06.inc"
+#endif
+
 void RB_TessXModelSkinned(const surfaceType_t *surfType)
 {
     GfxModelSkinnedSurface *skinSurf = (GfxModelSkinnedSurface *)surfType;
@@ -1309,10 +1289,22 @@ void RB_TessXModelSkinned(const surfaceType_t *surfType)
 
         if (r_rendererInUse->current.integer == 2) {
 
+#if COD2_HOSTED
+            RB_CopySkinnedVertices((byte *)tess + vertBase * sizeof(GfxVertexDx7),
+                                  skinSurf->skinnedVert.variant, vertexCount,
+                                  sizeof(GfxVertexDx7), offsetof(GfxVertexDx7, color));
+#else
             Com_Memcpy(tess + vertBase * 36, (void *)skinSurf->skinnedVert.variant, vertexCount * 36);
+#endif
         } else {
 
+#if COD2_HOSTED
+            RB_CopySkinnedVertices((byte *)tess + vertBase * sizeof(GfxVertex),
+                                  skinSurf->skinnedVert.variant, vertexCount,
+                                  sizeof(GfxVertex), offsetof(GfxVertex, color));
+#else
             Com_Memcpy(tess + vertBase * 64, (void *)skinSurf->skinnedVert.variant, vertexCount * 64);
+#endif
         }
 
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
@@ -1391,7 +1383,7 @@ void RB_TessTriangles(const surfaceType_t *surfType)
     ((materialCommands_t *)tess)->optimizedVertexCount = (int)tri->vertexCount;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac RB_TessEntity type 9, 0xff56f and 0x1000f2. The untouched vertex
    attributes retain the defined storage already owned by the tess buffer. */
 static void RB_TessCylinderNative(const GfxEntity *re, int isDx7)
@@ -1513,14 +1505,14 @@ void RB_TessEntity(const GfxEntity *re)
     isDx7 = (r_rendererInUse->current.integer == 2);
 
     switch (reType) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 9:
         RB_TessCylinderNative(re, isDx7);
         return;
 #endif
     case 4:
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* The screen-height sprite path below fills three components. */
         float worldRadius[3];
 #else
@@ -1532,7 +1524,7 @@ void RB_TessEntity(const GfxEntity *re)
 
             float screenHeight = ((GfxEntity *)ent)->radius[1];
             byte *backEnd = (byte *)imp_backEnd;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const GfxViewParms *viewParms = ((r_backEndGlobals_t *)backEnd)->viewParms;
 #else
             int *viewParms = (int *)((int)((r_backEndGlobals_t *)backEnd)->viewParms);
@@ -1576,7 +1568,7 @@ void RB_TessEntity(const GfxEntity *re)
 
         if (((GfxEntity *)ent)->minScreenRadius > 0.0f) {
             byte *backEnd = (byte *)imp_backEnd;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const GfxViewParms *viewParms = ((r_backEndGlobals_t *)backEnd)->viewParms;
 #else
             int *viewParms = (int *)((int)((r_backEndGlobals_t *)backEnd)->viewParms);
@@ -1597,12 +1589,12 @@ void RB_TessEntity(const GfxEntity *re)
                 float *viewOrg = ((r_backEndGlobals_t *)backEnd)->lodParms.origin;
                 float sx, sy;
                 float scale;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                 int *proj = viewParms;
 #endif
                 int k;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 vec3_t corner;
                 for (k = 0; k < 3; ++k) {
                     corner[k] = -worldRadius[0] * viewParms->axis[1][k] + viewParms->origin[k];
@@ -1638,7 +1630,7 @@ void RB_TessEntity(const GfxEntity *re)
         return;
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     case 5:
     {
 
@@ -1676,7 +1668,7 @@ void RB_TessEntity(const GfxEntity *re)
 
             MakeNormalVectors(((GfxEntity *)ent)->axis[0], right, fwd);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             angle = (float)((double)re->rotation * 0.017453292519943295);
 #else
             angle = ((GfxEntity *)ent)->rotation * 0.017453292519943295f;
@@ -1714,7 +1706,7 @@ void RB_TessEntity(const GfxEntity *re)
 
         {
             byte *texInfo = (*(byte **)&((GfxEntity *)ent)->customMaterial);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int cols = ((Material *)texInfo)->info.textureAtlasColumnCount;
             int rows = ((Material *)texInfo)->info.textureAtlasRowCount;
 #else
@@ -1759,7 +1751,7 @@ void RB_TessEntity(const GfxEntity *re)
 
         {
             byte *texInfo = (*(byte **)&((GfxEntity *)ent)->customMaterial);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int cols = ((Material *)texInfo)->info.textureAtlasColumnCount;
             int rows = ((Material *)texInfo)->info.textureAtlasRowCount;
 #else
@@ -1804,7 +1796,7 @@ void RB_TessEntity(const GfxEntity *re)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 5:
 #else
     case 9:
@@ -1826,7 +1818,7 @@ void RB_TessEntity(const GfxEntity *re)
             segLen = sqrtf(segLen);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         color = (int)((unsigned int)re->materialRGBA[3] |
                       ((unsigned int)re->materialRGBA[0] << 8) |
                       ((unsigned int)re->materialRGBA[1] << 16) |
@@ -1842,7 +1834,7 @@ void RB_TessEntity(const GfxEntity *re)
             float railWidth;
             railWidth = r_railCoreWidth->current.value;
             float invLen = segLen * 0.00390625f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* One texture width across the line, one repeat every 256 units along it. */
             if (isDx7)
                 RB_AddLineDx7_impl((float *)b_start, (float *)b_end,

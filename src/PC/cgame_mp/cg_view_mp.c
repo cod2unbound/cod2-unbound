@@ -5,10 +5,8 @@
 #include "headers/PC/cgame_mp/cg_local.h"
 #include "cg_demo_camera.h"
 #include <math.h>
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #include "PC/qcommon/cod2x.h"
 #endif
@@ -97,7 +95,7 @@ extern void AddLeanToPosition(vec_t *position, const float fViewYaw, const float
 extern unsigned int CG_ShakeCamera(void);
 extern void CG_PerturbCamera(void);
 extern void AnglesToAxis(const vec_t *angles, vec3_t *axis);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern scr_const_t scr_const;
 extern weaponInfo_t cg_weaponsArray[];
 extern int DObjGetBoneIndex(const DObj *obj, unsigned int boneName);
@@ -292,7 +290,7 @@ void CG_OffsetThirdPersonView(float height, int clientNum, int chase)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (focusAngles[0] > 45.0f)
         focusAngles[0] = 45.0f;
 #else
@@ -335,7 +333,7 @@ void CG_OffsetThirdPersonView(float height, int clientNum, int chase)
     view[0] += scale * forward[0];
     view[1] += scale * forward[1];
     view[2] += scale * forward[2];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (!chase && Cod2x_ThirdPersonMode() == 1) {
         memcpy(cg->refdef.vieworg, view, sizeof(view));
         cg->refdefViewAngles[0] *= 1.2f;
@@ -384,7 +382,7 @@ void CG_OffsetThirdPersonView(float height, int clientNum, int chase)
             dist2d = 1.0;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #if defined(COD2_CODX) && COD2_CODX
         if (Cod2x_GameVersion() >= 3)
             angle = atan2((double)dz, (double)dist2d);
@@ -420,7 +418,7 @@ static void CG_CalcViewValues(int detachedCamera)
         cg->refdef.y = 0;
         cg->refdef.width = size + 2;
         cg->refdef.height = cg->refdef.width;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cg->refdef.fov_x = (float)(atan2((double)(float)cg->refdef.width,
                                                (double)(float)size) * 114.59155902616465);
 #else
@@ -520,14 +518,15 @@ static void CG_CalcViewValues(int detachedCamera)
         int screenH = cgs->viewHeight;
 
         bobX = (framerate * screenW) / 100;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* The whole view is the display, also when a side of that is odd. A view one pixel
-         * smaller is a partial one: no glow, no blur, and the display's last row stays empty. */
+         * smaller is a partial one: the display's last row stays empty, and the Mac and Windows
+         * builds leave out glow and blur. */
         if (framerate != 100)
 #endif
             bobX &= ~1;
         bobY = (framerate * screenH) / 100;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (framerate != 100)
 #endif
             bobY &= ~1;
@@ -592,7 +591,7 @@ static void CG_CalcViewValues(int detachedCamera)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (ps->eFlags & 0x300) {
         centity_t *cent = &cg_entities[ps->viewlocked_entNum];
         struct DObj_s *obj = Com_GetClientDObj(cent->nextState.number, cent->localClientNum);
@@ -612,7 +611,7 @@ static void CG_CalcViewValues(int detachedCamera)
     if (cg->renderingThirdPerson)
         goto do_third_person;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cg->nextSnap->ps.pm_type == 5)
         goto post_lean;
 #endif
@@ -622,14 +621,14 @@ static void CG_CalcViewValues(int detachedCamera)
     {
         viewState_t viewState;
         float viewAnglesResult[3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float bobMax = bg_bobMax->current.value;
 #else
         float bobMax = (float)bg_bobMax->current.integer;
 #endif
 
         viewState.ps = ps;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         viewState.damageTime = cg->damageTime ? cg->damageTime - ps->deltaTime : 0;
         viewState.time = cg->time - ps->deltaTime;
 #else
@@ -654,7 +653,7 @@ static void CG_CalcViewValues(int detachedCamera)
         {
             float vbob = BG_GetVerticalBobFactor(ps, bobCycle, speed, bobMax);
             cg->refdef.vieworg[2] += vbob;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (COD2_NATIVE_TRACE_ENABLED())
                 Com_Printf("[move-view] time=%d msec=%d xyspeed=%.6f bob=%d cycle=%.9f applied=%.9f max=%.6f\n",
                            cg->time, cg->frametime, (double)speed, ps->bobCycle, (double)bobCycle, (double)vbob, (double)bobMax);
@@ -664,7 +663,7 @@ static void CG_CalcViewValues(int detachedCamera)
         {
             float hbob = BG_GetHorizontalBobFactor(ps, bobCycle, speed, bobMax);
             float forward[3], right[3], up[3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             AngleVectors(cg->refdefViewAngles, NULL, right, NULL);
             cg->refdef.vieworg[0] += hbob * right[0];
             cg->refdef.vieworg[1] += hbob * right[1];
@@ -678,7 +677,7 @@ static void CG_CalcViewValues(int detachedCamera)
         }
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float delta = (float)(cg->time - cg->landTime);
             if (delta < 0.0f)
                 cg->landTime = cg->time - 450;
@@ -753,7 +752,7 @@ post_lean:
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         int weaponIndex = BG_GetViewmodelWeaponIndex(ps);
         if (weaponIndex > 0) {
@@ -915,8 +914,8 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
         cg->renderingThirdPerson = 0;
     }
 
-#if defined(COD2_X64)
-    /* Mac 1.3 prepares snapshot animation and positions before recoil/input. */
+#if COD2_RECONCILED
+    /* Prediction traces use the interpolated transforms of solid entities. */
     for (int i = 0; i < cg->nextSnap->numEntities; ++i) {
         int number = cg->nextSnap->entities[i].number;
         struct DObj_s *obj = Com_GetClientDObj(number, 0);
@@ -928,7 +927,9 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
         if (cent->nextState.eType <= 9)
             CG_CalcEntityLerpPositions(cent);
     }
+#endif
 
+#if COD2_RECONCILED
     if ((cg->nextSnap->ps.pm_flags & 0x800000) != 0) {
         int weapon = BG_GetViewmodelWeaponIndex(&cg->predictedPlayerState);
         WeaponDef *def = BG_GetWeaponDef(weapon);
@@ -970,7 +971,7 @@ qboolean CG_DrawActiveFrame(int serverTime, DemoType demoType,
     cg->kickAngles[0] = 0;
     cg->kickAngles[1] = 0;
     cg->kickAngles[2] = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     }
 #endif
 

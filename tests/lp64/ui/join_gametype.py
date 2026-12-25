@@ -5,7 +5,7 @@ Settings such as ui_joinGametype are saved and accept any non-negative number, s
 value past the end of the list can come from a config file or the console. This
 compiles, out of the real source and with the sanitizers, the server list's game-type
 filter (both copies), the Join Server Game Type header, the game-type label owner draw
-and its width, the map list selection, and on Create Server the game type owner draw,
+and its width, both copies of map list selection, and on Create Server the game type owner draw,
 the game type setting's registration when the menus load again, Start Server and the
 vote menu's map type, and the mod the Mods menu starts, then drives each with values inside and outside the list. Each case runs in its own process, so a baseline shows every case
 that reads past a list.
@@ -55,10 +55,15 @@ def enclosing(body, marker):
     return block(body, body.rfind('{', 0, at))
 
 
-# The server list filter: the Mac and Windows builds compile the first copy, the
-# browser build the second (it sits in the file's __EMSCRIPTEN__ branch). The browser
-# copy is taken from the source as written; it holds no preprocessor lines.
+# Take the second filter from its actual location in this revision. Older
+# revisions kept it inline. The current branch includes a hosted seam.
 native_filter = enclosing(function(s, 'UI_BuildServerDisplayList'), 'ui_joinGameType')
+include = '#include "ui_main_mp/03.inc"'
+if include in raw:
+    seam = 'src/web/seams/ui_main_mp/03.inc'
+    text = (subprocess.check_output(['git', 'show', a.baseline + ':' + seam], cwd=ROOT, text=True)
+            if a.baseline else (ROOT / seam).read_text())
+    raw = raw.replace(include, text)
 copies = [m.end() - 1 for m in re.finditer(r'^static void[^;\n]*\bUI_BuildServerDisplayList\(qboolean force\)\s*\{', raw, re.M)]
 assert len(copies) == 2, f'expected two UI_BuildServerDisplayList copies, found {len(copies)}'
 browser_filter = enclosing(block(raw, copies[1]), 'ui_joinGameType')
@@ -68,8 +73,14 @@ header = block(owner_draw, owner_draw.index('{', owner_draw.index('case 253:')))
 label = block(owner_draw, owner_draw.index('{', owner_draw.index('case 205:')))
 width_fn = function(s, 'UI_OwnerDrawWidth')
 width = width_fn[width_fn.index('case 0xcd:'):width_fn.index('case 0xdc:')]
-feeder_fn = function(s, 'UI_FeederSelection')
-feeder = block(feeder_fn, feeder_fn.index('{', feeder_fn.index('if (feederID == 4.0f)')))
+
+
+def map_selection(body):
+    return block(body, body.index('{', body.index('if (feederID == 4.0f)')))
+
+
+feeder = map_selection(function(s, 'UI_FeederSelection'))
+browser_feeder = map_selection(function(raw, 'UI_FeederSelection', 1))
 net_type = block(owner_draw, owner_draw.index('{', owner_draw.index('case 245:')))
 scripts = function(s, 'UI_RunMenuScript')
 start_server = block(scripts, scripts.index('{', scripts.index('if (I_stricmp(name, "StartServer") == 0)')))
@@ -79,6 +90,8 @@ run_mod = block(scripts, scripts.index('{', scripts.index('if (I_stricmp(name, "
 # that registration up to the arena list that follows it.
 register_at = s.index('ui_netGameType = (const dvar_t *)(Dvar_RegisterInt("ui_netGametype"')
 register = s[register_at:s.index('UI_LoadArenas();', register_at)]
+browser_at = raw.index('ui_netGameType = Dvar_RegisterInt("ui_netGametype"')
+browser_register = raw[browser_at:raw.index('UI_LoadArenas();', browser_at)]
 
 code = r'''#include "common_types.h"
 #include <stdarg.h>
@@ -170,6 +183,9 @@ static const char *label_width(void) {
 static void feeder(int index) {
 ''' + feeder + r'''
 }
+static void browser_feeder(int index) {
+''' + browser_feeder + r'''
+}
 static void net_type(void) {
     float rect[6] = {0}; FontHandle font = 0; float scale = 1; vec_t color[4] = {0}; int textStyle = 0;
     const char *text;
@@ -189,6 +205,9 @@ static void run_mod(void) {
 }
 static void register_net_type(void) {
 ''' + register + r'''
+}
+static void register_browser_net_type(void) {
+''' + browser_register + r'''
 }
 
 static const char *join_types[][2] = {
@@ -265,18 +284,23 @@ static void game_type_label(int value, const char *shown, const char *measured) 
 }
 
 /* Selecting a map in the Create Server list stops the old map's preview cinematic. */
-static void map_selection(int value, int cinematic, int expect_stopped) {
+static void select_map(void (*select_fn)(int), int value, int cinematic, int expect_stopped) {
     if (value >= 0 && value < 3)
         sharedUiInfo.mapList[value].cinematic = cinematic;
     net_map_state.current.integer = value;
     stopped = -100;
-    feeder(1);
+    map_state.current.integer = -1;
+    select_fn(1);
     expect(stopped == expect_stopped, "cinematic stopped");
     if (value >= 0 && value < 3)
         expect(sharedUiInfo.mapList[value].cinematic == (cinematic >= 0 ? -1 : cinematic), "cinematic cleared");
     expect(net_map_state.current.integer == 1 && map_state.current.integer == 1, "selected map");
 }
 
+static void map_selection(int value, int cinematic, int expect_stopped) {
+    select_map(feeder, value, cinematic, expect_stopped);
+    select_map(browser_feeder, value, cinematic, expect_stopped);
+}
 /* Create Server's game type owner draw, as it draws with the setting already saved. */
 static void net_type_draw(int value, const char *shown, int after) {
     net_type_state.current.integer = value;
@@ -287,7 +311,7 @@ static void net_type_draw(int value, const char *shown, int after) {
 }
 
 /* The menus load again with `count` game types, for example after a switch of mod. */
-static void reregister(int registered_max, int value, int count, int expect_max, int expect_value) {
+static void check_registration(void (*reg)(void), int registered_max, int value, int count, int expect_max, int expect_value) {
     int i;
     net_type_state.domain.integer.max = registered_max;
     net_type_state.current.integer = value;
@@ -296,7 +320,7 @@ static void reregister(int registered_max, int value, int count, int expect_max,
         sharedUiInfo.gameTypes[i].gameType = "dm";
         sharedUiInfo.gameTypes[i].gameTypeName = "MPUI_DEATHMATCH";
     }
-    register_net_type();
+    reg();
     expect(net_type_state.domain.integer.max == expect_max, "game type limit");
     expect(net_type_state.current.integer == expect_value, "game type after loading");
     /* The last game type of the new list can be chosen, and nothing past it. */
@@ -304,6 +328,11 @@ static void reregister(int registered_max, int value, int count, int expect_max,
     expect(net_type_state.current.integer == count - 1, "last game type can be chosen");
     Dvar_SetInt(ui_netGameType, count);
     expect(net_type_state.current.integer == count - 1, "nothing past the list can be chosen");
+}
+
+static void reregister(int registered_max, int value, int count, int expect_max, int expect_value) {
+    check_registration(register_net_type, registered_max, value, count, expect_max, expect_value);
+    check_registration(register_browser_net_type, registered_max, value, count, expect_max, expect_value);
 }
 
 /* Start Server and the vote menu's map type with the map position as saved. */

@@ -1,7 +1,10 @@
-#if defined(COD2_X64) && COD2_X64
+#if (defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 
 #include <stdint.h>
+#if defined(__EMSCRIPTEN__)
+#include <stdlib.h>
+#endif
 
 /* CoD2MP_s.exe 57baa0/57baad; TLS initializer 58099c starts at one.
  * Unsigned arithmetic reproduces the CRT's 32-bit wrap for every seed. */
@@ -22,6 +25,15 @@ void Com_CrtSrand(unsigned int seed)
 {
     executableSeed = seed;
 }
+
+#if defined(__EMSCRIPTEN__)
+/* Browser subsystems which still draw from libc keep their engine seed. */
+void Com_WebSeedRandom(unsigned int seed)
+{
+    Com_CrtSrand(seed);
+    srand(seed);
+}
+#endif
 
 #if defined(COD2_CODX) && COD2_CODX
 int Cod2x_CrtRand(void)

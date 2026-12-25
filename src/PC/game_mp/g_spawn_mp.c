@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 extern scr_const_t scr_const;
 
@@ -39,23 +40,23 @@ extern int atoi(const char *str);
 extern double atof(const char *str);
 extern unsigned int Scr_FindField(const char *name, int *type);
 extern void Scr_AddInt(int value);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddString(const char *);
 #else
 extern unsigned int Scr_AddString(const char *value);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddFloat(float);
 #else
 extern unsigned int Scr_AddFloat(float value);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddVector(const float *);
 #else
 extern unsigned int Scr_AddVector(const float *value);
 #endif
 extern void Scr_AddObject(unsigned int id);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddConstString(unsigned int);
 #else
 extern unsigned int Scr_AddConstString(unsigned int value);
@@ -81,12 +82,12 @@ extern unsigned int Scr_GetConstString(unsigned int index);
 extern const char *Scr_GetString(unsigned int index);
 extern int Scr_GetOffset(int classnum, const char *name);
 extern unsigned int Scr_GetNumParam(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_MakeArray(void);
 #else
 extern unsigned int Scr_MakeArray(void);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddArray(void);
 #else
 extern unsigned int Scr_AddArray(void);
@@ -107,7 +108,6 @@ extern void Scr_AddExecThread(scr_func_t handle, unsigned int paramcount);
 extern unsigned int Scr_GetObject(unsigned int index);
 extern void Scr_SetStructField(unsigned int structId, unsigned int index);
 extern scr_thread_t Scr_ExecThread(scr_func_t handle, unsigned int paramcount);
-extern void Scr_FreeThread(int handle);
 extern void SV_ResetEntityParsePoint(void);
 extern void Com_Error(int code, const char *fmt, ...);
 extern void SV_SetConfigstring(const int index, const char *val);
@@ -119,29 +119,33 @@ extern const dvar_t *g_motd;
 /* offsets must track the real gentity_s layout; the literals were the x86 ABI and are wrong on x64
    (entityShared r + the client/pTurretInfo pointers shift everything after entityState). offsetof
    reproduces the exact x86 numbers and is correct on x64. */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void Scr_ReadOnlyField(gentity_t *ent, int offset);
-extern void Scr_SetOrigin(gentity_t *ent, int offset);
-extern void Scr_SetAngles(gentity_t *ent, int offset);
 extern void Scr_SetHealth(gentity_t *ent, int offset);
 #endif
+#if COD2_RECONCILED
+/* Scripted transforms must update the trajectory as well as the current
+ * coordinates. Scr_SetOrigin also relinks collision for linked entities. */
+extern void Scr_SetOrigin(gentity_t *ent, int offset);
+extern void Scr_SetAngles(gentity_t *ent, int offset);
+#endif
 static const ent_field_t fields[11] = {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     { "classname", (int)offsetof(struct gentity_s, classname), F_STRING, (ScriptCallbackEnt)Scr_ReadOnlyField },
 #else
     { "classname", (int)offsetof(struct gentity_s, classname), F_STRING, NULL },
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     { "origin", (int)offsetof(struct gentity_s, r.currentOrigin), F_VECTOR, (ScriptCallbackEnt)Scr_SetOrigin },
 #else
     { "origin", (int)offsetof(struct gentity_s, r.currentOrigin), F_VECTOR, NULL },
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     { "model", (int)offsetof(struct gentity_s, model), F_MODEL, (ScriptCallbackEnt)Scr_ReadOnlyField },
 #else
     { "model", (int)offsetof(struct gentity_s, model), F_MODEL, NULL },
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     { "spawnflags", (int)offsetof(struct gentity_s, spawnflags), F_INT, (ScriptCallbackEnt)Scr_ReadOnlyField },
 #else
     { "spawnflags", (int)offsetof(struct gentity_s, spawnflags), F_INT, NULL },
@@ -149,13 +153,13 @@ static const ent_field_t fields[11] = {
     { "target", (int)offsetof(struct gentity_s, target), F_STRING, NULL },
     { "targetname", (int)offsetof(struct gentity_s, targetname), F_STRING, NULL },
     { "count", (int)offsetof(struct gentity_s, count), F_INT, NULL },
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     { "health", (int)offsetof(struct gentity_s, health), F_INT, (ScriptCallbackEnt)Scr_SetHealth },
 #else
     { "health", (int)offsetof(struct gentity_s, health), F_INT, NULL },
 #endif
     { "dmg", (int)offsetof(struct gentity_s, damage), F_INT, NULL },
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     { "angles", (int)offsetof(struct gentity_s, r.currentAngles), F_VECTOR, (ScriptCallbackEnt)Scr_SetAngles },
 #else
     { "angles", (int)offsetof(struct gentity_s, r.currentAngles), F_VECTOR, NULL },
@@ -185,7 +189,6 @@ void Scr_AddEntity(gentity_t *ent);
 gentity_t *Scr_GetEntity(unsigned int index);
 void Scr_FreeHudElem(game_hudelem_t *hud);
 void Scr_AddHudElem(game_hudelem_t *hud);
-scr_thread_t Scr_ExecEntThread(gentity_t *ent, scr_func_t handle, unsigned int paramcount);
 void Scr_Notify(gentity_t *ent, unsigned short stringValue, unsigned int paramcount);
 static void __attribute_regparm__(3) G_ParseEntityField(const char *key, const char *value, gentity_t *ent);
 void Scr_GetGenericField(byte *b, fieldtype_t type, int ofs);
@@ -267,7 +270,7 @@ static void Scr_GetEntityField(int entnum, int offset)
     if ((offset & 0xC000) == 0xC000) {
         if (ent && ent->client) {
             Scr_GetClientField(ent->client, offset & 0x3FFF);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         } else {
             Scr_AddUndefined();
 #endif
@@ -554,7 +557,7 @@ static void __attribute_regparm__(3) G_ParseEntityField(const char *key, const c
             }
             case F_MODEL:
                 if (*value == '*') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     ent->s.index.brushmodel = (unsigned short)atoi(value + 1);
 #else
                     ent->model = (byte)(unsigned short)atoi(value + 1);
@@ -593,7 +596,7 @@ void Scr_GetGenericField(byte *b, fieldtype_t type, int ofs)
         scr_string_t stringValue = *(scr_string_t *)(b + ofs);
         if (stringValue) {
             Scr_AddConstString(stringValue);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         } else {
             Scr_AddString("");
 #endif
@@ -607,7 +610,7 @@ void Scr_GetGenericField(byte *b, fieldtype_t type, int ofs)
         gentity_t *ent = *(gentity_t **)(b + ofs);
         if (ent) {
             Scr_AddEntityNum(ent->s.number, 0);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         } else {
             Scr_AddUndefined();
 #endif

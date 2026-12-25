@@ -39,14 +39,25 @@ enum SettingsParity {
         let details = Data(#"""
         [
           {"draft":true,"tag_name":"v0.6.0"},
-          {"prerelease":true,"tag_name":" Vv0.5.0-rc.2 ","name":" Preview ","published_at":"2026-11-21T18:00:00Z","html_url":"https://github.com/example/release"},
+          {"prerelease":true,"tag_name":" Vv0.5.0-rc.2 ","name":" Preview ","published_at":"2026-11-21T18:00:00Z","html_url":"https://github.com/example/release",
+            "assets":[{"name":"CoD2-Unbound-0.5.0-rc.2-macos-arm64.zip"}]},
           {"tag_name":"v0.4.0","body":"### Added\n- **Menu.** See [details](https://example.invalid).\n  A continuation.\n\n### Changed\n* Other thing: a note.\n\n### Removed\n- Omitted.",
             "assets":[{"name":"CoD2-Unbound-0.4.0-macos-arm64.zip","size":210,"browser_download_url":"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.4.0/CoD2-Unbound-0.4.0-macos-arm64.zip"},
                       {"name":"SHA256SUMS","size":100,"browser_download_url":"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.4.0/SHA256SUMS"},
                       {"name":"missing-size","browser_download_url":"https://example.invalid"}]}
         ]
         """#.utf8)
-        let releases: [[String: Any]] = try [release, details, Data("[]".utf8)].enumerated().map { id, bytes in
+        // Without the archive a release is no update and no news: the browser version's, and one with only the other launcher's file.
+        let others = Data(#"""
+        [
+          {"tag_name":"v0.6.0","name":"In the browser","assets":[]},
+          {"tag_name":"v0.5.9"},
+          {"tag_name":"v0.5.4","name":"The other system","assets":[{"name":"CoD2-Unbound-0.5.4-windows-x64-setup.exe","size":9,"browser_download_url":"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.5.4/CoD2-Unbound-0.5.4-windows-x64-setup.exe"}]},
+          {"tag_name":"v0.5.3","body":"### Fixed\n- Something.","assets":[{"name":"CoD2-Unbound-0.5.3-macos-arm64.zip","size":9,"browser_download_url":"https://github.com/cod2unbound/cod2-unbound/releases/download/v0.5.3/CoD2-Unbound-0.5.3-macos-arm64.zip"}]}
+        ]
+        """#.utf8)
+        let none = Data(("[" + (0..<10).map { #"{"tag_name":"v0.7.\#($0)","assets":[{"name":"CoD2-Unbound-0.7.\#($0)-windows-x64-setup.exe"}]}"# }.joined(separator: ",") + "]").utf8)
+        let releases: [[String: Any]] = try [release, details, Data("[]".utf8), others, none].enumerated().map { id, bytes in
             let feed = try ReleaseNotes.parse(bytes, calendar: calendar)
             return ["id": id, "json": String(decoding: bytes, as: UTF8.self), "latestVersion": feed.latestVersion as Any? ?? NSNull(),
                     "dispatches": feed.dispatches.map { ["stamp": $0.stamp, "title": $0.title, "summary": $0.summary,

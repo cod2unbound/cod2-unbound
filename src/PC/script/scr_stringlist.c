@@ -354,7 +354,7 @@ unsigned int SL_FindStringOfLen(const char *str, unsigned int len)
 
     {
         byte *refEntry = base + stringValue * 8;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((unsigned char)refEntry[0] == (unsigned char)byteLen) {
 #else
         if ((unsigned char)refEntry[0] == (unsigned char)byteLen && stringValue != 0xFFFF) {
@@ -392,7 +392,7 @@ unsigned int SL_FindStringOfLen(const char *str, unsigned int len)
                 sv2 = (unsigned int)newEntry_ptr[1];
                 e2 = base + sv2 * 8;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if ((unsigned char)e2[0] == (unsigned char)byteLen) {
 #else
                 if ((unsigned char)e2[0] == (unsigned char)byteLen && sv2 != 0xFFFF) {
@@ -488,7 +488,7 @@ loop_top: {
                 unsigned int sv_head = sw1_val;
                 byte *refEntry = base + sv_head * 8;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if ((unsigned char)refEntry[0] == (unsigned char)byteLen) {
 #else
                 if ((unsigned char)refEntry[0] == (unsigned char)byteLen && sv_head != 0xFFFF) {
@@ -537,7 +537,7 @@ loop_top: {
                         node_sv = (unsigned int)cur_ptr[1];
                         node_entry = base + node_sv * 8;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         if ((unsigned char)node_entry[0] == (unsigned char)byteLen) {
 #else
                         if ((unsigned char)node_entry[0] == (unsigned char)byteLen && node_sv != 0xFFFF) {
@@ -991,7 +991,7 @@ void SL_Init(void)
                             SG_W0(0) = (unsigned short)hash3;
                         } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             /* The head inherits the successor's link before it is recycled. */
                             unsigned short new_w03 = (unsigned short)((ecx3_hash[0] & 0x3fff) | 0x8000);
 #else
@@ -1241,7 +1241,7 @@ tolower_store:
     if (remaining == 0) {
         Com_Error(1, "\x15"
                      "Filename '%s' exceeds maximum length of %d",
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                   src, 0);
 #else
                   filename, 0);

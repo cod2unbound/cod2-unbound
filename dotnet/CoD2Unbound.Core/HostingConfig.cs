@@ -209,8 +209,8 @@ public static class HostingConfig
         {
             ("sv_hostname", Safe(server.Name, 64), "The name players see in the server list"),
             ("sv_maxclients", Math.Clamp(server.Players, 2, 64).ToString(CultureInfo.InvariantCulture), "How many players can be on the server at once"),
-            ("g_password", join, "Password to join; empty for an open server"),
-            ("rcon_password", admin, "Admin password, for controlling the server from inside the game; empty turns that off"),
+            ("g_password", join, "Password to join, empty for an open server"),
+            ("rcon_password", admin, "Admin password, for controlling the server from inside the game. Empty turns that off"),
             ("g_gametype", type, "Game type: " + HostingCatalog.GameTypeTitle(type))
         };
         var allowDownloads = ("sv_allowDownload", server.AllowDownload ? "1" : "0", server.AllowDownload
@@ -219,7 +219,7 @@ public static class HostingConfig
         {
             lines.Add(("pam_mode", PamMode(server), "zPAM’s match format: " + HostingCatalog.MatchModeTitle(server.MatchMode)));
             lines.Add(("sv_wwwDownload", "1", "Players’ games fetch zPAM and its maps over the web"));
-            lines.Add(("sv_wwwBaseURL", "http://cod2x.me/zpam", "Where they fetch them from; zPAM’s own default"));
+            lines.Add(("sv_wwwBaseURL", "http://cod2x.me/zpam", "Where they fetch them from, zPAM’s own default"));
             if (!content.IsEmpty)
                 lines.Add(allowDownloads);
         }
@@ -237,7 +237,7 @@ public static class HostingConfig
                 else if (HostingDownloads.Check(server.DownloadAddress).Address is { } address)
                 {
                     lines.Add(("sv_wwwDownload", "1", "Players’ games fetch the custom files from a web address"));
-                    lines.Add(("sv_wwwBaseURL", address, "The address; each file is under it in its own folder, as main/name.iwd"));
+                    lines.Add(("sv_wwwBaseURL", address, "The address. Each file is under it in its own folder, as main/name.iwd"));
                 }
                 else
                     lines.Add(("sv_wwwDownload", "0", "The server sends the custom files itself"));

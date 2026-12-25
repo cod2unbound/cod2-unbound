@@ -2,7 +2,7 @@
 #include "PC/qcommon/port_debug.h"
 #endif
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -17,7 +17,7 @@ extern const dvar_t *sv_maxRate;
 extern const dvar_t *sv_maxclients;
 extern const dvar_t *sv_showAverageBPS;
 extern const dvar_t *showpackets;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 extern const dvar_t *sv_debugRate;
 #endif
 extern const dvar_t *sv_fps;
@@ -36,11 +36,11 @@ extern byte *sv_maxclients_dvar;
 extern byte *sv_minPingRate_dvar;
 extern byte *sv_padPackets_dvar;
 extern byte *sv_showAverageBPS_dvar;
-extern byte *showpackets_dvar;
+
 extern byte *sv_maxRate_dvar;
 extern byte *sv_fps_dvar;
 extern int __mh_execute_header;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Retail __mh_execute_header == 0x1000, the cached-client ring capacity. */
 #define SV_CACHED_CLIENT_COUNT 0x1000
 #else
@@ -73,17 +73,13 @@ extern int __mh_execute_header;
 #define CLIENT_CMDENTRY_SIZE 0x408
 #define CLIENT_CMDENTRY_STROFF 0x400
 #define CLIENT_CMDENTRY_MASK 0x7f
-#if defined(COD2_X64)
 #define CLIENT_STRIDE sizeof(client_t)
 #define CACHEDCLIENT_STRIDE sizeof(cachedClient_t)
-#else
-#define CLIENT_STRIDE 0x78f0c
+#if !defined(COD2_X64)
 #define CLIENT_NETCHAN_SENDFRAG 0x725dc
 #define CLIENT_NETCHAN_SENDLEN 0x725e4
 #define CLIENT_NETCHAN_SENDSTART 0x725e0
 #define CLIENT_DOWNLOAD 0x20c68
-
-#define CACHEDCLIENT_STRIDE 9992
 #endif
 
 #define SVS_TIME 0x4
@@ -127,13 +123,13 @@ extern void MSG_WriteDeltaEntity(msg_t *msg, byte *from, byte *to, int force);
 extern void MSG_WriteDeltaClient(msg_t *msg, byte *from, byte *to, int force);
 extern void MSG_WriteDeltaPlayerstate(msg_t *msg, byte *from, byte *to);
 extern void MSG_WriteDeltaArchivedEntity(msg_t *msg, byte *from, byte *to, int force);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern qboolean MSG_ReadDeltaClient(msg_t *, clientState_t *, clientState_t *, int);
 #else
 extern void MSG_ReadDeltaClient(msg_t *msg, byte *from, byte *to, int clientNum);
 #endif
 extern void MSG_ReadDeltaPlayerstate(msg_t *msg, byte *from, byte *to);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern qboolean MSG_ReadDeltaArchivedEntity(msg_t *, archivedEntity_t *, archivedEntity_t *, int);
 #else
 extern void MSG_ReadDeltaArchivedEntity(msg_t *msg, byte *from, byte *to, int entNum);
@@ -320,7 +316,7 @@ static __attribute_regparm__(1)
                 byte *newCachedClient;
 
                 if (msg.readcount > msg.cursize)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(1, "\x15SV_GetCachedSnapshot: end of message");
 #else
                     Com_Error(1, "SV_GetCachedSnapshot: msg overflow");
@@ -355,7 +351,7 @@ static __attribute_regparm__(1)
                     svs = (serverStatic_t *)imp_svs;
                     svs->nextCachedSnapshotClients += 1;
                     if (svs->nextCachedSnapshotClients > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(0, "\x15svs.nextCachedSnapshotClients wrapped");
 #else
                         Com_Error(0, "SV_GetCachedSnapshot: too many clients");
@@ -383,7 +379,7 @@ static __attribute_regparm__(1)
                     svs = (serverStatic_t *)imp_svs;
                     svs->nextCachedSnapshotClients += 1;
                     if (svs->nextCachedSnapshotClients > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(0, "\x15svs.nextCachedSnapshotClients wrapped");
 #else
                         Com_Error(0, "SV_GetCachedSnapshot: too many clients");
@@ -415,7 +411,7 @@ static __attribute_regparm__(1)
             byte *newCachedClient;
 
             if (msg.readcount > msg.cursize)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(1, "\x15SV_GetCachedSnapshot: end of message");
 #else
                 Com_Error(1, "SV_GetCachedSnapshot: msg overflow");
@@ -431,7 +427,7 @@ static __attribute_regparm__(1)
 
             svs->nextCachedSnapshotClients += 1;
             if (svs->nextCachedSnapshotClients > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(0, "\x15svs.nextCachedSnapshotClients wrapped");
 #else
                 Com_Error(0, "SV_GetCachedSnapshot: too many clients");
@@ -451,7 +447,7 @@ static __attribute_regparm__(1)
             break;
 
         if (msg.readcount > msg.cursize)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15SV_GetCachedSnapshot: end of message");
 #else
             Com_Error(1, "SV_GetCachedSnapshot: msg overflow");
@@ -466,7 +462,7 @@ static __attribute_regparm__(1)
 
         svs->nextCachedSnapshotEntities += 1;
         if (svs->nextCachedSnapshotEntities > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(0, "\x15svs.nextCachedSnapshotEntities wrapped");
 #else
             Com_Error(0, "SV_GetCachedSnapshot: too many entities");
@@ -478,7 +474,7 @@ static __attribute_regparm__(1)
     svs = (serverStatic_t *)imp_svs;
     svs->nextCachedSnapshotFrames += 1;
     if (svs->nextCachedSnapshotFrames > 0x7ffffffd)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\x15svs.nextCachedSnapshotFrames wrapped");
 #else
         Com_Error(0, "SV_GetCachedSnapshot: too many frames");
@@ -493,7 +489,7 @@ cleanup:
     return cachedFrame;
 }
 
-#ifndef __EMSCRIPTEN__
+
 
 static int signedMod512(int x)
 {
@@ -535,14 +531,14 @@ void SV_ArchiveSnapshot(void)
 {
     byte msg_buf_large_local[24];
     byte *msg_buf;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     msg_t nativeMsg;
     byte *msg = (byte *)&nativeMsg;
 #else
     byte msg[24];
 #endif
     byte ps[0x26a8];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     archivedEntity_t nativeArchivedEnt;
     byte *archivedEnt = (byte *)&nativeArchivedEnt;
 #else
@@ -571,7 +567,7 @@ void SV_ArchiveSnapshot(void)
         if (oldindex < 0)
             oldindex = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0x194e2b: the oldest usable delta base is one second (sv_fps
            archived frames) back; older cached frames are skipped. */
         newnum = svs.nextArchivedSnapshotFrames - sv_fps->current.integer;
@@ -587,7 +583,7 @@ void SV_ArchiveSnapshot(void)
                 int cfSlot = signedMod512(idx);
                 byte *cf = cachedFrames + cfSlot * 28;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (*(int *)cf >= newnum) {
 #else
                 if (*(int *)cf <= newnum) {
@@ -630,10 +626,10 @@ void SV_ArchiveSnapshot(void)
 
                                 {
                                     byte *clients = (byte *)svs.clients;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                     if (((client_t *)clients)[newIdx].state <= 1) {
 #else
-                                    if (*(int *)(clients + (long)newIdx * 0x78f0c) <= 1) {
+                                    if (*(int *)(clients + (long)newIdx * sizeof(client_t)) <= 1) {
 #endif
                                         newIdx++;
                                         continue;
@@ -732,7 +728,7 @@ void SV_ArchiveSnapshot(void)
                                     int contents = ((gentity_t *)gent)->r.broadcastTime;
                                     if (contents == 0) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                                         if (((gentity_t *)gent)->r.svFlags & 1)
                                             continue;
 #endif
@@ -778,7 +774,7 @@ void SV_ArchiveSnapshot(void)
 
                         goto write_frame;
                     }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                     break;
 #endif
                 }
@@ -814,17 +810,17 @@ void SV_ArchiveSnapshot(void)
             int c;
 
             maxclients_val = *(byte **)maxclients_dvar;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             maxClients = sv_maxclients->current.integer;
 #else
             maxClients = *(int *)(maxclients_val + 8);
 #endif
 
             for (c = 0; c < maxClients; c++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (((client_t *)clients)[c].state <= 1)
 #else
-                if (*(int *)(clients + (long)c * 0x78f0c) <= 1)
+                if (*(int *)(clients + (long)c * sizeof(client_t)) <= 1)
 #endif
                     continue;
 
@@ -882,7 +878,7 @@ void SV_ArchiveSnapshot(void)
 
                     int entityContents = ((gentity_t *)gent)->r.broadcastTime;
                     if (entityContents == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         if (((gentity_t *)gent)->r.svFlags & 1)
                             continue;
 #endif
@@ -977,7 +973,7 @@ write_frame:
 
         bufIndex = archivedFrameCount % 1200;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         {
             long long tmp = (long long)archivedFrameCount * 0x1b4e81b5;
             int q = (int)(tmp >> 39);
@@ -999,7 +995,7 @@ write_frame:
         bufSize = 0x2000000;
         remaining = signedMod33554432(bufOffset);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0x195107: advance the cursor, or every snapshot overwrites the
            last and anti-lag/killcam history reads the current frame. */
         svs.nextArchivedSnapshotBuffer = bufOffset + msgDataLen;
@@ -1017,7 +1013,7 @@ write_frame:
 
             int firstPart = bufSize - remaining;
             byte *archBuf = svs.archivedSnapshotBuffer;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             byte *msgData = ((msg_t *)msg)->data;
 #else
             byte *msgData = *(byte **)(msg + 4);
@@ -1165,11 +1161,11 @@ void SV_SendMessageToClient(msg_t *msg, client_t *client)
 
     rateMsec = (messageSize * 5 * 5 * 5 * 8 + 0xbb80) / rate;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Mac 1.3 (0x19591b) prints this for sv_debugRate, not showpackets. */
     if (sv_debugRate->current.enabled != 0)
 #else
-    if ((*(dvar_t **)(showpackets_dvar))->current.enabled != 0)
+    if (showpackets->current.enabled != 0)
 #endif
     {
         Com_Printf("It would take %ims to send %i bytes to client %s (rate %i)\n",
@@ -1207,7 +1203,7 @@ qboolean SV_GetArchivedClientInfo(int clientNum, int *pArchiveTime, int (*ps)[4]
 
     if (svs.archiveEnabled != 0 && *pArchiveTime > 0) {
         int archivedSnapshotCount = svs.nextArchivedSnapshotFrames;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0x195a06 converts milliseconds to archived frames with sv_fps. */
         int rate = sv_fps->current.integer;
 #else
@@ -1285,7 +1281,7 @@ qboolean SV_GetArchivedClientInfo(int clientNum, int *pArchiveTime, int (*ps)[4]
                 pps->foliageSoundTime += deltaTime;
             if (pps->jumpTime != 0)
                 pps->jumpTime += deltaTime;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             if (pps->legsTimer != 0)
                 pps->legsTimer += deltaTime;
             if (pps->adsDelayTime != 0)
@@ -1431,11 +1427,10 @@ Bool SV_GetClientPositionAtTime(int clientNum, int gametime, vec_t *pos)
 #endif
 #if defined(COD2_X64)
 #    define SV_ARCHIVED_ENTITY_STRIDE sizeof(archivedEntity_t)
-#    define SV_CACHED_CLIENT_STRIDE sizeof(cachedClient_t)
 #else
 #    define SV_ARCHIVED_ENTITY_STRIDE 276
-#    define SV_CACHED_CLIENT_STRIDE 9992
 #endif
+#define SV_CACHED_CLIENT_STRIDE sizeof(cachedClient_t)
 
 static int SV_SignedModSnapshotEntLocal(int value, int modulus)
 {
@@ -1513,7 +1508,7 @@ static int SV_BitVectorTestLocal(const byte *bits, int bit)
     return (bits[bit >> 3] >> (bit & 7)) & 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int SV_EntityIsVisibleToClientLocal(byte *entBytes, const vec3_t org, const byte *pvs, float fogOpaqueDistSqrd, int clientNum, int entnum)
 {
     entityShared_t *shared = (entityShared_t *)(entBytes + sizeof(entityState_t));
@@ -1762,7 +1757,7 @@ static cachedSnapshot_t *SV_FindArchivedSnapshotForClientLocal(int clientNum, in
     int archivedFrame;
     int oldestFrame;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     requestedArchiveTime = G_GetClientArchiveTime(clientNum);
     *archiveTime = requestedArchiveTime;
     if (!svs->archiveEnabled) {
@@ -1780,7 +1775,7 @@ static cachedSnapshot_t *SV_FindArchivedSnapshotForClientLocal(int clientNum, in
         return NULL;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Archive time is converted with sv_fps, as in SV_GetArchivedClientInfo. */
     fps = SV_DvarIntLocal((byte *)sv_fps_dvar);
 #else
@@ -1812,7 +1807,7 @@ static cachedSnapshot_t *SV_FindArchivedSnapshotForClientLocal(int clientNum, in
         ++archivedFrame;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     *archiveTime = 0;
 #endif
     return NULL;
@@ -1868,7 +1863,7 @@ static void SV_BuildVisibleCurrentEntitiesLocal(clientSnapshot_t *frame, const v
         }
         for (entnum = 0; entnum < sv.num_entities; ++entnum) {
             byte *ent = SV_GentityNum(entnum);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (SV_EntityIsVisibleToClientLocal(ent, org, pvs, fogOpaqueDistSqrd, clientNum, entnum)) {
 #else
             if (SV_EntityIsVisibleToClientLocal(ent, org, pvs, fogOpaqueDistSqrd, clientNum)) {
@@ -1896,7 +1891,7 @@ static void SV_BuildClientSnapshotLocal(client_t *client)
 
     frame->num_entities = 0;
     frame->num_clients = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!client->gentity || client->state == 1) {
         return;
     }
@@ -1920,7 +1915,7 @@ static void SV_BuildClientSnapshotLocal(client_t *client)
 
     memcpy(&frame->ps, SV_GameClientNum(clientNum), sizeof(playerState_t));
     clientNum = frame->ps.clientNum;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)clientNum >= 1024) {
 #else
     if (clientNum >= 1024) {
@@ -2036,7 +2031,7 @@ static void SV_WriteSnapshotToClientLocal(client_t *client, msg_t *msg)
     int lastframe = 0;
     int snapFlags;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x1960e8: any positive deltaMessage from an active client. */
     if (client->deltaMessage > 0 && client->state == 4) {
 #else
@@ -2044,7 +2039,7 @@ static void SV_WriteSnapshotToClientLocal(client_t *client, msg_t *msg)
 #endif
         lastframe = client->netchan.outgoingSequence - client->deltaMessage;
         if (lastframe > 28) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_DPrintf("%s: (writing snapshot) Snapshot delta request from out of date packet.\n", client->name);
 #else
             Com_DPrintf("%s: Delta request from out of date packet.\n", client->name);
@@ -2065,7 +2060,7 @@ static void SV_WriteSnapshotToClientLocal(client_t *client, msg_t *msg)
     MSG_WriteByte(msg, lastframe);
 
     snapFlags = svs->snapFlagServerBit;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x196144: SNAPFLAG_RATE_DELAYED comes from client+0x20e2c,
        rateDelayed; pure authentication is unrelated. */
     if (client->rateDelayed) {
@@ -2096,7 +2091,7 @@ static void SV_WriteSnapshotToClientLocal(client_t *client, msg_t *msg)
         }
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (client->download) {
         SV_WriteDownloadToClient(client, msg);
     }
@@ -2110,7 +2105,7 @@ static void SV_WriteOverflowRecoveryCommandsLocal(client_t *client, msg_t *msg)
     int i;
 
     Com_Printf("-- Unacknowledged Server Commands for client %i:%s --\n", SV_ClientIndexLocal(client), client->name);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (i = client->reliableAcknowledge + 1; i <= client->reliableSequence; ++i) {
 #else
     for (i = client->reliableAcknowledge + 1; i <= client->reliableSent; ++i) {
@@ -2118,14 +2113,14 @@ static void SV_WriteOverflowRecoveryCommandsLocal(client_t *client, msg_t *msg)
         int idx = i & CLIENT_CMDENTRY_MASK;
         Com_Printf("cmd %5d: %8d: %s\n", i, client->reliableCommandInfo[idx].time, client->reliableCommandInfo[idx].cmd);
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("----------");
 #else
     Com_Printf("---------------------------------------------\n");
 #endif
 
     reliableAck = client->reliableAcknowledge + 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     reliableSent = client->reliableSequence;
 #else
     reliableSent = client->reliableSent;
@@ -2133,7 +2128,7 @@ static void SV_WriteOverflowRecoveryCommandsLocal(client_t *client, msg_t *msg)
     for (i = reliableAck; i <= reliableSent; ++i) {
         int idx = i & CLIENT_CMDENTRY_MASK;
         const char *cmd = client->reliableCommandInfo[idx].cmd;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (msg->cursize + (int)strlen(cmd) + 6 > 0x1ffff) {
 #else
         if (msg->cursize + (int)strlen(cmd) + 5 > 0x1ffff) {
@@ -2175,7 +2170,7 @@ void SV_SendClientSnapshot(client_t *client)
     if (client->state == 4 || client->state == 1) {
         SV_UpdateServerCommandsToClient(client, &msg);
         SV_WriteSnapshotToClientLocal(client, &msg);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     }
     if (client->state != 1) {
 #else
@@ -2261,7 +2256,7 @@ void SV_SendClientMessages(void)
 
             rateMsec = (msgBytes + 0xbb80) / rate;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             if (sv_debugRate->current.enabled != 0) /* Mac 1.3 (0x197471) */
 #else
             if (showpackets->current.enabled != 0)
@@ -2320,7 +2315,7 @@ void SV_SendClientMessages(void)
             int numSamples = sv.ucompNum + 1;
             sv.ucompNum = numSamples;
             float avgPctSaved = totalPctSaved / (float)numSamples;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_DPrintf("bpspc(%2.0f) bps(%2.0f) pk(%i) ubps(%2.0f) upk(%i) cr(%2.2f) acr(%2.2f)\n",
 #else
             Com_DPrintf("bpspc(%2.0f) bps(%2.0f) pk(%i) ubps(%2.0f) upk(%i) cr(%2.2f)",
@@ -2331,534 +2326,3 @@ void SV_SendClientMessages(void)
         }
     }
 }
-
-#else
-
-static int signedMod512(int x)
-{
-    int r = x & 0x800001ff;
-    if (r < 0) {
-        r = ((r - 1) | (int)0xfffffe00) + 1;
-    }
-    return r;
-}
-
-static int signedMod4096(int x)
-{
-    int r = x & 0x80000fff;
-    if (r < 0) {
-        r = ((r - 1) | (int)0xfffff000) + 1;
-    }
-    return r;
-}
-
-static int signedMod16384(int x)
-{
-    int r = x & 0x80003fff;
-    if (r < 0) {
-        r = ((r - 1) | (int)0xffffc000) + 1;
-    }
-    return r;
-}
-
-static int signedMod33554432(int x)
-{
-    int r = x & 0x81ffffff;
-    if (r < 0) {
-        r = ((r - 1) | (int)0xfe000000) + 1;
-    }
-    return r;
-}
-
-void SV_ArchiveSnapshot(void)
-{
-    byte msg_buf_large_local[24];
-    byte *msg_buf;
-#if defined(COD2_X64)
-    msg_t nativeMsg;
-    byte *msg = (byte *)&nativeMsg;
-#else
-    byte msg[24];
-#endif
-    serverStatic_t *svs_p = (serverStatic_t *)imp_svs;
-    server_t *sv_p = (server_t *)imp_sv;
-    byte ps[0x26a8];
-#if defined(COD2_X64)
-    archivedEntity_t nativeArchivedEnt;
-    byte *archivedEnt = (byte *)&nativeArchivedEnt;
-#else
-    byte archivedEnt[0xf0];
-#endif
-
-    LargeLocal_LargeLocal(msg_buf_large_local, 0x20000);
-    msg_buf = (byte *)LargeLocal_GetBuf((const LargeLocal *)msg_buf_large_local);
-
-    if (sv_p->state != 2)
-        goto cleanup;
-
-    if (svs_p->archiveEnabled == 0)
-        goto cleanup;
-
-    MSG_Init((msg_t *)msg, msg_buf, 0x20000);
-
-    {
-        int archivedFrameNum = svs_p->nextCachedSnapshotFrames;
-        int oldindex = archivedFrameNum - 0x200;
-        int newnum;
-        byte *cachedFrames;
-        byte *cachedFrame;
-        int frameSlot;
-
-        if (oldindex < 0)
-            oldindex = 0;
-
-        newnum = svs_p->nextArchivedSnapshotFrames - sv_maxRate->current.integer;
-
-        {
-            int idx = archivedFrameNum - 1;
-            cachedFrames = (byte *)svs_p->cachedSnapshotFrames;
-
-            while (idx >= oldindex) {
-                int cfSlot = signedMod512(idx);
-                byte *cf = cachedFrames + cfSlot * 28;
-
-                if (*(int *)cf <= newnum) {
-
-                    if (((cachedSnapshot_t *)cf)->usesDelta == 0) {
-
-                        serverStatic_t *svs2 = (serverStatic_t *)imp_svs;
-                        if (((cachedSnapshot_t *)cf)->first_entity < svs2->nextCachedSnapshotEntities - 0x4000)
-                            break;
-                        if (((cachedSnapshot_t *)cf)->first_client < svs2->nextCachedSnapshotClients - SV_CACHED_CLIENT_COUNT)
-                            break;
-
-                        MSG_WriteBit0((msg_t *)msg);
-                        MSG_WriteLong((msg_t *)msg, ((cachedSnapshot_t *)cf)->archivedFrame);
-                        MSG_WriteLong((msg_t *)msg, svs2->time);
-
-                        {
-                            int to_num_clients = sv_maxclients->current.integer;
-                            int from_num_clients = ((cachedSnapshot_t *)cf)->num_clients;
-                            byte *cachedClient = NULL;
-                            int newIdx = 0;
-                            int oldIdx2 = 0;
-
-                            while (1) {
-                                if (newIdx >= to_num_clients) {
-
-                                    while (oldIdx2 < from_num_clients) {
-                                        int archClientIdx = oldIdx2 + ((cachedSnapshot_t *)cf)->first_client;
-                                        int archSlot = signedMod4096(archClientIdx);
-                                        serverStatic_t *svs3 = (serverStatic_t *)imp_svs;
-                                        cachedClient = (byte *)svs3->cachedSnapshotClients + archSlot * 9992;
-
-                                        if (*(int *)(cachedClient + 4) >= newIdx)
-                                            break;
-                                        oldIdx2++;
-                                    }
-                                    if (oldIdx2 >= from_num_clients)
-                                        break;
-                                    break;
-                                }
-
-                                {
-                                    serverStatic_t *svs4 = (serverStatic_t *)imp_svs;
-                                    byte *clients = (byte *)svs4->clients;
-#if defined(COD2_X64)
-                                    if (((client_t *)clients)[newIdx].state <= 1) {
-#else
-                                    if (*(int *)(clients + (long)newIdx * 0x78f0c) <= 1) {
-#endif
-                                        newIdx++;
-                                        continue;
-                                    }
-                                }
-
-                                if (oldIdx2 < from_num_clients) {
-                                    int archClientIdx = oldIdx2 + ((cachedSnapshot_t *)cf)->first_client;
-                                    int archSlot = signedMod4096(archClientIdx);
-                                    serverStatic_t *svs3 = (serverStatic_t *)imp_svs;
-                                    cachedClient = (byte *)svs3->cachedSnapshotClients + archSlot * 9992;
-                                    int oldClientNum = *(int *)(cachedClient + 4);
-
-                                    if (oldClientNum == newIdx) {
-
-                                        void *clientState = G_GetClientState(newIdx);
-                                        MSG_WriteDeltaClient((msg_t *)msg, cachedClient + 4, (byte *)clientState, 1);
-
-                                        int hasPS = GetFollowPlayerState(newIdx, ps);
-                                        if (hasPS) {
-                                            MSG_WriteBit1((msg_t *)msg);
-                                            MSG_WriteDeltaPlayerstate((msg_t *)msg, ((char *)cachedClient + offsetof(cachedClient_t, ps.commandTime)), ps);
-                                        } else {
-                                            MSG_WriteBit0((msg_t *)msg);
-                                        }
-                                        oldIdx2++;
-                                        newIdx++;
-                                        continue;
-                                    }
-
-                                    if (newIdx < oldClientNum) {
-
-                                        void *clientState = G_GetClientState(newIdx);
-                                        MSG_WriteDeltaClient((msg_t *)msg, NULL, (byte *)clientState, 1);
-                                        int hasPS = GetFollowPlayerState(newIdx, ps);
-                                        if (hasPS) {
-                                            MSG_WriteBit1((msg_t *)msg);
-                                            MSG_WriteDeltaPlayerstate((msg_t *)msg, NULL, ps);
-                                        } else {
-                                            MSG_WriteBit0((msg_t *)msg);
-                                        }
-                                        newIdx++;
-                                        continue;
-                                    }
-
-                                    if (newIdx > oldClientNum) {
-                                        oldIdx2++;
-                                    }
-                                    continue;
-                                }
-
-                                {
-                                    int fakeOldClientNum = 0x270f;
-                                    if (newIdx == fakeOldClientNum) {
-
-                                        void *clientState = G_GetClientState(newIdx);
-                                        MSG_WriteDeltaClient((msg_t *)msg, cachedClient + 4, (byte *)clientState, 1);
-                                        int hasPS = GetFollowPlayerState(newIdx, ps);
-                                        if (hasPS) {
-                                            MSG_WriteBit1((msg_t *)msg);
-                                            MSG_WriteDeltaPlayerstate((msg_t *)msg, ((char *)cachedClient + offsetof(cachedClient_t, ps.commandTime)), ps);
-                                        } else {
-                                            MSG_WriteBit0((msg_t *)msg);
-                                        }
-                                        oldIdx2++;
-                                        newIdx++;
-                                        continue;
-                                    }
-
-                                    void *clientState = G_GetClientState(newIdx);
-                                    MSG_WriteDeltaClient((msg_t *)msg, NULL, (byte *)clientState, 1);
-                                    int hasPS = GetFollowPlayerState(newIdx, ps);
-                                    if (hasPS) {
-                                        MSG_WriteBit1((msg_t *)msg);
-                                        MSG_WriteDeltaPlayerstate((msg_t *)msg, NULL, ps);
-                                    } else {
-                                        MSG_WriteBit0((msg_t *)msg);
-                                    }
-                                    newIdx++;
-                                    continue;
-                                }
-                            }
-                        }
-
-                        MSG_WriteBit0((msg_t *)msg);
-
-                        {
-                            int numEnts = sv_p->num_entities;
-                            int i;
-
-                            if (numEnts > 0) {
-                                for (i = 0; i < numEnts; i++) {
-                                    byte *gent = SV_GentityNum(i);
-                                    if (((gentity_t *)gent)->r.linked == 0)
-                                        continue;
-
-                                    int contents = ((gentity_t *)gent)->r.broadcastTime;
-                                    if (contents == 0) {
-
-                                        if (!(((gentity_t *)gent)->r.svFlags & 1)) {
-
-                                            svEntity_t *svEnt = (svEntity_t *)SV_SvEntityForGentity(gent);
-                                            if (!(((gentity_t *)gent)->r.svFlags & 0x18)) {
-                                                if (svEnt->numClusters == 0)
-                                                    continue;
-                                            }
-                                        }
-                                    }
-
-                                    memcpy(archivedEnt, gent, sizeof(entityState_t));
-
-                                    {
-                                        gentity_t *ge = (gentity_t *)gent;
-                                        archivedEntity_t *ae = (archivedEntity_t *)archivedEnt;
-                                        ae->r.svFlags = ge->r.svFlags;
-                                        if (ge->r.broadcastTime != 0) {
-                                            ae->r.svFlags |= 8;
-                                        }
-                                        ae->r.clientMask[0] = ge->r.clientMask[0];
-                                        ae->r.clientMask[1] = ge->r.clientMask[1];
-
-                                        ae->r.absmin[0] = ge->r.absmin[0];
-                                        ae->r.absmin[1] = ge->r.absmin[1];
-                                        ae->r.absmin[2] = ge->r.absmin[2];
-
-                                        ae->r.absmax[0] = ge->r.absmax[0];
-                                        ae->r.absmax[1] = ge->r.absmax[1];
-                                        ae->r.absmax[2] = ge->r.absmax[2];
-                                    }
-
-                                    {
-                                        int entNum = ((gentity_t *)gent)->s.number;
-                                        byte *baseline = (byte *)&sv_p->svEntities[entNum].baseline;
-                                        MSG_WriteDeltaArchivedEntity((msg_t *)msg, baseline, archivedEnt, 1);
-                                    }
-                                }
-                            }
-                        }
-
-                        goto write_frame;
-                    }
-                    break;
-                }
-                idx--;
-            }
-        }
-    }
-
-    MSG_WriteBit1((msg_t *)msg);
-    {
-        serverStatic_t *svs2 = (serverStatic_t *)imp_svs;
-        MSG_WriteLong((msg_t *)msg, svs2->time);
-    }
-
-    {
-        serverStatic_t *svs2 = (serverStatic_t *)imp_svs;
-        int frameNum = svs2->nextCachedSnapshotFrames;
-        int frameSlot = signedMod512(frameNum);
-        byte *cachedFrames = (byte *)svs2->cachedSnapshotFrames;
-        cachedSnapshot_t *cachedFrame = (cachedSnapshot_t *)(cachedFrames + frameSlot * 28);
-
-        cachedFrame->archivedFrame = svs2->nextArchivedSnapshotFrames;
-        cachedFrame->num_entities = 0;
-        cachedFrame->first_entity = svs2->nextCachedSnapshotEntities;
-        cachedFrame->num_clients = 0;
-        cachedFrame->first_client = svs2->nextCachedSnapshotClients;
-        cachedFrame->usesDelta = 0;
-        cachedFrame->time = svs2->time;
-
-        {
-            byte *clients = (byte *)svs2->clients;
-            byte *maxclients_dvar = *(byte **)&sv_maxclients_dvar;
-            byte *maxclients_val;
-            int maxClients;
-            int c;
-
-            maxclients_val = *(byte **)maxclients_dvar;
-#if defined(COD2_X64)
-            maxClients = sv_maxclients->current.integer;
-#else
-            maxClients = *(int *)(maxclients_val + 8);
-#endif
-
-            for (c = 0; c < maxClients; c++) {
-#if defined(COD2_X64)
-                if (((client_t *)clients)[c].state <= 1)
-#else
-                if (*(int *)(clients + (long)c * 0x78f0c) <= 1)
-#endif
-                    continue;
-
-                {
-                    int clientArchIdx = svs2->nextCachedSnapshotClients;
-                    int clientSlot = signedMod4096(clientArchIdx);
-                    byte *archivedClient = (byte *)svs2->cachedSnapshotClients + clientSlot * 9992;
-
-                    {
-                        void *clientState = G_GetClientState(c);
-                        memcpy(archivedClient + 4, clientState, sizeof(clientState_t));
-                    }
-
-                    MSG_WriteDeltaClient((msg_t *)msg, NULL, archivedClient + 4, 1);
-
-                    {
-                        int hasPS = GetFollowPlayerState(c, ((char *)archivedClient + offsetof(cachedClient_t, ps.commandTime)));
-                        *(int *)archivedClient = hasPS;
-
-                        if (hasPS) {
-                            MSG_WriteBit1((msg_t *)msg);
-                            MSG_WriteDeltaPlayerstate((msg_t *)msg, NULL, ((char *)archivedClient + offsetof(cachedClient_t, ps.commandTime)));
-                        } else {
-                            MSG_WriteBit0((msg_t *)msg);
-                        }
-                    }
-
-                    {
-                        serverStatic_t *svs3 = (serverStatic_t *)imp_svs;
-                        int newClientIdx = svs3->nextCachedSnapshotClients + 1;
-                        svs3->nextCachedSnapshotClients = newClientIdx;
-                        if (newClientIdx > 0x7ffffffd) {
-                            Com_Error(0, "\x15svs.nextCachedSnapshotClients wrapped");
-                        }
-                    }
-
-                    cachedFrame = &svs.cachedSnapshotFrames[frameSlot];
-                    cachedFrame->num_clients += 1;
-
-                    maxclients_val = *(byte **)(*(byte **)&sv_maxclients_dvar);
-                }
-            }
-        }
-
-        MSG_WriteBit0((msg_t *)msg);
-
-        {
-            int numEnts = sv_p->num_entities;
-            int i;
-
-            if (numEnts > 0) {
-                for (i = 0; i < numEnts; i++) {
-                    byte *gent = SV_GentityNum(i);
-                    if (((gentity_t *)gent)->r.linked == 0)
-                        continue;
-
-                    int entityContents = ((gentity_t *)gent)->r.broadcastTime;
-                    if (entityContents == 0) {
-                        if (!(((gentity_t *)gent)->r.svFlags & 1)) {
-                            svEntity_t *svEnt = (svEntity_t *)SV_SvEntityForGentity(gent);
-                            if (!(((gentity_t *)gent)->r.svFlags & 0x18)) {
-                                if (svEnt->numClusters == 0)
-                                    continue;
-                            }
-                        }
-                    }
-
-                    {
-                        serverStatic_t *svs4 = (serverStatic_t *)imp_svs;
-                        int entArchIdx = svs4->nextCachedSnapshotEntities;
-                        int entSlot = signedMod16384(entArchIdx);
-
-                        byte *archivedEntSlot = (byte *)svs4->cachedSnapshotEntities + entSlot * 276;
-
-                        memcpy(archivedEntSlot, gent, sizeof(entityState_t));
-
-                        {
-                            gentity_t *ge = (gentity_t *)gent;
-                            archivedEntity_t *ae = (archivedEntity_t *)archivedEntSlot;
-                            ae->r.svFlags = ge->r.svFlags;
-                            if (ge->r.broadcastTime != 0) {
-                                ae->r.svFlags |= 8;
-                            }
-                            ae->r.clientMask[0] = ge->r.clientMask[0];
-                            ae->r.clientMask[1] = ge->r.clientMask[1];
-
-                            ae->r.absmin[0] = ge->r.absmin[0];
-                            ae->r.absmin[1] = ge->r.absmin[1];
-                            ae->r.absmin[2] = ge->r.absmin[2];
-
-                            ae->r.absmax[0] = ge->r.absmax[0];
-                            ae->r.absmax[1] = ge->r.absmax[1];
-                            ae->r.absmax[2] = ge->r.absmax[2];
-                        }
-
-                        {
-                            int entNum = ((gentity_t *)gent)->s.number;
-                            byte *baseline = (byte *)&sv_p->svEntities[entNum].baseline;
-                            MSG_WriteDeltaArchivedEntity((msg_t *)msg, baseline, archivedEntSlot, 1);
-                        }
-
-                        {
-                            serverStatic_t *svs5 = (serverStatic_t *)imp_svs;
-                            int newEntIdx = svs5->nextCachedSnapshotEntities + 1;
-                            svs5->nextCachedSnapshotEntities = newEntIdx;
-                            if (newEntIdx > 0x7ffffffd) {
-                                Com_Error(0, "\x15svs.nextCachedSnapshotEntities wrapped");
-                            }
-                        }
-
-                        {
-                            cachedSnapshot_t *cf2 = &svs.cachedSnapshotFrames[frameSlot];
-                            cf2->num_entities += 1;
-                        }
-                    }
-                }
-            }
-        }
-
-        {
-            serverStatic_t *svs5 = (serverStatic_t *)imp_svs;
-            int newFrameNum = svs5->nextCachedSnapshotFrames + 1;
-            svs5->nextCachedSnapshotFrames = newFrameNum;
-            if (newFrameNum > 0x7ffffffd) {
-                Com_Error(0, "\x15svs.nextCachedSnapshotFrames wrapped");
-            }
-        }
-    }
-
-write_frame:
-
-    MSG_WriteBits((msg_t *)msg, 0x3ff, 10);
-
-    {
-        int overflowed = *(int *)msg;
-        if (overflowed != 0) {
-            Com_DPrintf("SV_ArchiveSnapshot: ignoring snapshot because it overflowed.\n");
-            goto cleanup;
-        }
-    }
-
-    {
-        serverStatic_t *svs2 = (serverStatic_t *)imp_svs;
-        int archivedFrameCount = svs2->nextArchivedSnapshotFrames;
-        int bufIndex;
-        byte *entParts;
-        int bufOffset;
-        int msgDataLen;
-        int bufSize;
-        int remaining;
-
-        bufIndex = archivedFrameCount % 1200;
-
-        {
-            long long tmp = (long long)archivedFrameCount * 0x1b4e81b5;
-            int q = (int)(tmp >> 39);
-            if (archivedFrameCount < 0)
-                q--;
-            bufIndex = archivedFrameCount - q * 1200;
-        }
-
-        entParts = (byte *)svs2->archivedSnapshotFrames;
-        byte *partEntry = entParts + bufIndex * 8;
-
-        bufOffset = svs2->nextArchivedSnapshotBuffer;
-        *(int *)partEntry = bufOffset;
-
-        msgDataLen = ((msg_t *)msg)->cursize;
-        *(int *)(partEntry + 4) = msgDataLen;
-
-        bufSize = 0x2000000;
-        remaining = signedMod33554432(bufOffset);
-
-        if (remaining + msgDataLen <= bufSize) {
-
-            byte *archBuf = svs2->archivedSnapshotBuffer;
-            byte *msgData = ((msg_t *)msg)->data;
-            memcpy(archBuf + remaining, msgData, msgDataLen);
-        } else {
-
-            int firstPart = bufSize - remaining;
-            byte *archBuf = svs2->archivedSnapshotBuffer;
-#if defined(COD2_X64)
-            byte *msgData = ((msg_t *)msg)->data;
-#else
-            byte *msgData = *(byte **)(msg + 4);
-#endif
-
-            memcpy(archBuf + remaining, msgData, firstPart);
-            memcpy(archBuf, msgData + firstPart, msgDataLen - firstPart);
-        }
-    }
-
-    {
-        serverStatic_t *svs2 = (serverStatic_t *)imp_svs;
-        int newCount = svs2->nextArchivedSnapshotFrames + 1;
-        svs2->nextArchivedSnapshotFrames = newCount;
-        if (newCount > 0x7ffffffd) {
-            Com_Error(0, "\x15svs.nextArchivedSnapshotFrames wrapped");
-        }
-    }
-
-cleanup:
-    ZN10LargeLocalD1Ev(msg_buf_large_local);
-}
-#endif

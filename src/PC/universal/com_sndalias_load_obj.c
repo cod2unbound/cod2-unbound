@@ -325,7 +325,6 @@ front_exhausted:
     return result;
 }
 
-#ifndef __EMSCRIPTEN__
 static snd_alias_build_t *COM_REGPARM3 Com_SortTempSoundAliases_r(snd_alias_build_t *pAliasList, int *piAliasCount, int (*test)(snd_alias_build_t *, snd_alias_build_t *), int isRemovingDups)
 {
     return Com_SortTempSoundAliases_r_impl(pAliasList, piAliasCount, test, isRemovingDups);
@@ -544,7 +543,7 @@ void Com_MakeSoundAliasesPermanent(snd_alias_list_t *aliasInfo, SoundFileInfo *s
 
             permAlias->soundFile = currentSound;
             permAlias->pszSubtitle = subtitle;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             permAlias->iSequence = 0; /* Mac 0xb6e50 starts playback history afresh. */
 #else
             permAlias->iSequence = SA_SEQUENCE(alias);
@@ -853,7 +852,7 @@ static const char *Com_GetSubtitleStringEdReference(const char *pszSubtitle)
                         FS_FreeFile(file);
                         return szReference;
                     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     break; /* Mac 0xb776a resumes at the next reference after a mismatch. */
 #endif
                 }
@@ -910,7 +909,7 @@ static const char *Com_SoundAliasFindInvalidIdentifierChar(const char *text)
 {
     const char *scan;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!*text)
         return text;
     for (scan = text; *scan; ++scan) {
@@ -998,7 +997,7 @@ static void COM_REGPARM3 Com_LoadSoundAliasField(const char *loadspec, const cha
 
         badChar = Com_SoundAliasFindInvalidIdentifierChar(token);
         if (badChar) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("^1ERROR: Sound alias file %s: Alias name '%s' is invalid\n", sourceFile, token);
 #else
             Com_Printf("^1ERROR: Sound alias file %s: Alias name '%s' is invalid\n", sourceFile, badChar);
@@ -1189,7 +1188,7 @@ static void COM_REGPARM3 Com_LoadSoundAliasField(const char *loadspec, const cha
 
         badChar = Com_SoundAliasFindInvalidIdentifierChar(token);
         if (badChar) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("^1ERROR: Sound alias file %s: Secondary Alias name '%s' is invalid\n", sourceFile, token);
 #else
             Com_Printf("^1ERROR: Sound alias file %s: Secondary Alias name '%s' is invalid\n", sourceFile, badChar);
@@ -1221,7 +1220,7 @@ static void COM_REGPARM3 Com_LoadSoundAliasField(const char *loadspec, const cha
 
     case SA_LFEPERCENTAGE:
         value = (float)atof(token);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0xb7a2b-0xb7a62 uses these subtractions and ordered selections. */
         {
             float aboveMax = value - 1.0f;
@@ -1362,7 +1361,7 @@ static void Com_SoundAliasWriteStringEdFile(const char *subtitle, const char *re
     while (ptr) {
         token = Com_Parse(&ptr);
         if (!ptr) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             break;
 #else
             referenceAdded = 1;
@@ -1409,7 +1408,7 @@ static void Com_SoundAliasWriteStringEdFile(const char *subtitle, const char *re
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (referenceAdded) {
             Com_SkipRestOfLine(&ptr);
             continue;
@@ -1503,7 +1502,7 @@ void Com_ProcessSoundAliasFileLocalization(const char *sourceFile, const char *l
         if (*ptr == '\n') {
             ptr++;
             FS_Write("\r\n", 2, hAliasOutFile);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             lineStart = ptr; /* Mac 0xb882d parses directly after this newline. */
 #else
             continue;
@@ -1601,7 +1600,7 @@ void Com_ProcessSoundAliasFileLocalization(const char *sourceFile, const char *l
             continue;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Convert references at the subtitle column, as Mac 0xb8eb7 does. */
 #else
         {
@@ -1628,7 +1627,7 @@ void Com_ProcessSoundAliasFileLocalization(const char *sourceFile, const char *l
             snd_alias_members_t field = columnFields[col];
             qboolean lastColumn = (col == iColCount - 1);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!field || !bFieldSet[field]) {
                 if (!lastColumn) {
 #else
@@ -1641,7 +1640,7 @@ void Com_ProcessSoundAliasFileLocalization(const char *sourceFile, const char *l
             }
 
             if (field == SA_SUBTITLE) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 {
                     const char *stringEdReference = Com_GetSubtitleStringEdReference(szAliasTokens[SA_SUBTITLE]);
 
@@ -2214,53 +2213,3 @@ void Com_LoadSoundAliasFile(const char *loadspec, const char *loadspecCurGame, c
         Com_SkipRestOfLine(&ptr);
     }
 }
-
-#else
-static snd_alias_build_t *Com_SortTempSoundAliases_r(snd_alias_build_t *pAliasList, int *piAliasCount, int (*test)(snd_alias_build_t *, snd_alias_build_t *), int isRemovingDups)
-{
-    return Com_SortTempSoundAliases_r_impl(pAliasList, piAliasCount, test, isRemovingDups);
-}
-
-void Com_InitDefaultSoundAliasVolumeFalloffCurve(SndCurve *sndCurve)
-{
-    sndCurve->filename = "";
-    sndCurve->knots[0][0] = 0.0f;
-    sndCurve->knots[0][1] = 1.0f;
-    sndCurve->knots[1][0] = 1.0f;
-    sndCurve->knots[1][1] = 0.0f;
-    sndCurve->knotCount = 2;
-}
-
-int Com_LoadSoundAliasSounds(SoundFileInfo *soundFileInfo)
-{
-    int soundIndex;
-    int numMissing;
-
-    if (soundFileInfo->count <= 0)
-        return 0;
-
-    numMissing = 0;
-    for (soundIndex = 0; soundIndex < soundFileInfo->count; soundIndex++) {
-        SoundFile *soundFile = &soundFileInfo->files[soundIndex];
-
-        if (soundFile->type == 1) {
-            SND_LoadSoundFile(soundFile);
-            if (!soundFile->fileMem)
-                numMissing++;
-            continue;
-        }
-
-        if ((snd_touchStreamFilesOnLoad)->current.enabled ||
-            (fs_copyfiles)->current.enabled) {
-            soundFile->isStreamFound = FS_TouchFile(va("sound/%s", soundFile->soundName));
-        } else {
-            soundFile->isStreamFound = 1;
-        }
-
-        if (!soundFile->isStreamFound)
-            Com_Printf("^1ERROR: Streamed sound file '%s' not found\n", soundFile->soundName);
-    }
-
-    return numMissing;
-}
-#endif

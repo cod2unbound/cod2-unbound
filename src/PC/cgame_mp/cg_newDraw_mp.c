@@ -1,7 +1,5 @@
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
-#endif
 #include "imports.h"
 #include "bytematch.h"
 #include "headers/PC/cgame_mp/cg_local.h"
@@ -33,13 +31,13 @@ extern const dvar_t *hud_health_startpulse_critical;
 extern const dvar_t *hud_health_pulserate_injured;
 extern const dvar_t *hud_health_pulserate_critical;
 extern const dvar_t *hud_deathQuoteFadeTime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static vec4_t color = { 1.0f, 1.0f, 1.0f, 1.0f };
 #else
 static vec4_t color;
 #endif
 static char szErrorString[1024];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static const float pulseMags[4] = { 1.0f, 0.8f, 0.6f, 0.3f };
 #else
 static const float pulseMags[4];
@@ -65,8 +63,8 @@ extern Bool CL_GetDisplayHUDWithKeycatchUI(void);
 extern const char *CL_GetConfigString(int index);
 extern void CL_DrawStretchPic(float x, float y, float w, float h, int horzAlign, int vertAlign, float s1, float t1, float s2, float t2, const vec_t *color, MaterialHandle material);
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int value, int flags);
-extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
-extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
+extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, unsigned short flags);
+extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned short flags);
 extern const dvar_t *Dvar_FindVar(const char *name);
 extern void Controls_GetConfig(void);
 extern int BG_GetNumWeapons(void);
@@ -122,7 +120,7 @@ enum {
     CG_GAME_TYPE = 39,
     CG_KILLER = 50,
     CG_SPECTATORS = 60,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     CG_CAPFRAGLIMIT = 67,
     CG_1STPLACE = 68,
 #else
@@ -185,7 +183,7 @@ COD2_ASSERT_FIELD(WeaponDef,     weapSlot,       0x80);
 COD2_ASSERT_FIELD(WeaponDef,     overlayReticle, 0x278);
 COD2_ASSERT_FIELD(WeaponDef,     bWideListIcon,  0x344);
 COD2_ASSERT_FIELD(playerState_t, fWeaponPosFrac, 0xdc);
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 
 extern const dvar_t *cg_hudCompassMinRange;
 extern const dvar_t *cg_hudCompassMaxRange;
@@ -200,7 +198,7 @@ extern MaterialHandle CL_RegisterMaterialNoMip(const char *name, int imageTrack)
 
 static qboolean CG_DrawHealthEnabled(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return cg_drawHealth->current.enabled;
 #else
     const dvar_t *drawHealth = Dvar_FindVar("cg_drawHealth");
@@ -726,7 +724,7 @@ void CG_PulseLowHealthOverlay(float healthRatio)
     cg->healthOverlayPulseTime = cg->time;
     cg->healthOverlayFromAlpha = cg->healthOverlayToAlpha;
     pulseIndex = cg->healthOverlayPulseIndex;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)pulseIndex > 3) {
 #else
     if (pulseIndex > 3) {
@@ -838,7 +836,7 @@ void CG_DrawHoldBreathHint(const rectDef_t *rect, struct Font_s *font, float fon
 
     text = UI_ReplaceConversionString(UI_SafeTranslateString("PLATFORM_HOLD_BREATH"), binding);
     textWidth = UI_TextWidth(text, 0, font, fontscale);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     textOffset = (int)__builtin_rintf(textWidth * 0.5f);
 #else
     textOffset = (int)(textWidth * 0.5f + 0.5f);
@@ -972,7 +970,7 @@ void CG_DrawPlayerCompassBack(const rectDef_t *rect, MaterialHandle material, ve
     float sizeScale;
     float height;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     duration = (int)__builtin_rintf(1000.0f * hud_fade_compass->current.value);
 #else
     duration = (int)floorf(1000.0f * hud_fade_compass->current.value + 0.5f);
@@ -1022,7 +1020,7 @@ static inline __attribute__((always_inline)) int CG_FadeDurationMsec(const dvar_
     if (!fadeDvar) {
         return 0;
     }
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     return (int)__builtin_rintf(fadeDvar->current.value * 1000.0f);
 #else
     return (int)floorf(fadeDvar->current.value * 1000.0f + 0.5f);
@@ -1099,7 +1097,7 @@ static inline __attribute__((always_inline)) void CG_DrawHudPic(const rectDef_t 
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     CL_DrawStretchPic(rect->x, rect->y, rect->w, rect->h, rect->horzAlign, rect->vertAlign,
                       0.0f, 0.0f, 1.0f, 1.0f, color, material);
 #else
@@ -1118,7 +1116,7 @@ static inline __attribute__((always_inline)) int CG_RoundStanceFadeDuration(floa
     __asm fistp result
 
     return result;
-#elif COD2_APPLE_SDK
+#elif COD2_RECONCILED
     return (int)__builtin_rintf(value);
 #else
     return (int)floorf(value + 0.5f);
@@ -1327,7 +1325,7 @@ static void CG_DrawPlayerStance(const rectDef_t *rect, vec_t *color, struct Font
     CG_DrawStanceIcon(rect, drawColor, x, y, fadeAlpha);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerAmmoValue(const rectDef_t *rect, struct Font_s *font, float scale, vec_t *color, MaterialHandle material, int textStyle, int type)
 {
     const playerState_t *ps = &cg->predictedPlayerState;
@@ -1513,7 +1511,7 @@ static void CG_DrawPlayerAmmoValue(const rectDef_t *rect, struct Font_s *font, f
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerAmmoBackdrop(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     vec_t drawColor[4];
@@ -1576,7 +1574,7 @@ static inline __attribute__((always_inline)) const char *CG_GetWeaponDisplayText
     return weapInfo->pszTranslatedDisplayName;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) float CG_WeaponSelectFadeAlpha(const cg_t *cg)
 {
     float *fadeColor = CG_FadeColor(cg->weaponSelectTime, 1800, 700);
@@ -1599,7 +1597,7 @@ static inline __attribute__((always_inline)) float CG_WeaponSelectFadeAlpha(cons
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 static void CG_DrawPlayerWeaponName(const rectDef_t *rect, struct Font_s *font, float scale, vec_t *color, int textStyle)
 {
     vec_t drawColor[4];
@@ -1666,7 +1664,7 @@ static void CG_DrawPlayerWeaponName(const rectDef_t *rect, struct Font_s *font, 
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 static void CG_DrawPlayerWeaponNameBack(const rectDef_t *rect, struct Font_s *font, float scale, vec_t *color, MaterialHandle material)
 {
     vec_t drawColor[4];
@@ -1745,7 +1743,7 @@ static void CG_DrawPlayerWeaponNameBack(const rectDef_t *rect, struct Font_s *fo
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerWeaponModeIcon(const rectDef_t *rect, MaterialHandle fallbackMaterial, vec_t *color)
 {
     weaponInfo_t *weapInfo;
@@ -1797,7 +1795,7 @@ static void CG_DrawPlayerWeaponModeIcon(const rectDef_t *rect, MaterialHandle fa
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerHealthBar(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     float health;
@@ -1881,7 +1879,7 @@ static void CG_DrawPlayerHealthBar(const rectDef_t *rect, MaterialHandle materia
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_DrawPlayerHealthBack(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     float alpha;
@@ -1905,7 +1903,7 @@ static void CG_DrawPlayerHealthBack(const rectDef_t *rect, MaterialHandle materi
         pulseRate = hud_health_pulserate_injured;
     else
         return;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     duration = (int)__builtin_rintf(1000.0f * pulseRate->current.value);
 #else
     duration = (int)floorf(1000.0f * pulseRate->current.value + 0.5f);
@@ -1947,7 +1945,7 @@ static void CG_DrawPlayerHealthBack(const rectDef_t *rect, MaterialHandle materi
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) void CG_DrawLowHealthOverlay(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     float health = CG_CalcPlayerHealth();
@@ -2022,7 +2020,7 @@ static inline __attribute__((always_inline)) void CG_DrawLowHealthOverlay(const 
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) void CG_DrawPlayerCompass(const rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     rectDef_t compassRect;
@@ -2079,7 +2077,7 @@ static inline __attribute__((always_inline)) void CG_DrawPlayerCompass(const rec
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) void CG_DrawPlayerCompassFriendliesOwnerdraw(rectDef_t *rect, MaterialHandle material, vec_t *color)
 {
     CG_DrawCompassFriendlies(rect, material, color);
@@ -2104,7 +2102,7 @@ static inline __attribute__((always_inline)) void CG_DrawPlayerCompassFriendlies
 }
 #endif
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 static void CG_DrawPlayerCompassPointers(const rectDef_t *rect, const vec_t *color)
 {
     const playerState_t *ps;
@@ -2254,7 +2252,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     if (CG_DemoCameraDetached() && CG_IsPlayerHudOwnerDraw(ownerDraw))
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     (void)text_x;
     (void)text_y;
     rect.x = x;
@@ -2287,7 +2285,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     case CG_RED_SCORE:
         CG_DrawScore(0, &rect, font, scale, color, material, textStyle);
         break;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     case CG_PLAYER_LOCATION:
         if (cg->nextSnap && (unsigned int)cg->nextSnap->ps.clientNum < 64) {
             const clientInfo_t *clientInfo = &cg->bgs.clientinfo[cg->nextSnap->ps.clientNum];
@@ -2339,7 +2337,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         CG_DrawPlayerWeaponModeIcon(&rect, material, color);
         break;
     case CG_PLAYER_COMPASS:
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
         CG_Cod2xRadarDraw();
         if (!Cod2x_DrawCompass())
             break;
@@ -2348,7 +2346,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         CG_DrawPlayerCompass(&rect, material, color);
         break;
     case CG_PLAYER_COMPASS_BACK:
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
         if (!Cod2x_DrawCompass())
             break;
         Cod2x_CompassOffset(&rect.x, &rect.y);
@@ -2356,8 +2354,8 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         CG_DrawPlayerCompassBack(&rect, material, color);
         break;
     case CG_PLAYER_COMPASS_POINTERS:
-#if defined(COD2_X64) && COD2_X64
-#if defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED
+#if COD2X_HUD_CONTROLS
         if (!Cod2x_DrawCompass())
             break;
         Cod2x_CompassOffset(&rect.x, &rect.y);
@@ -2368,7 +2366,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
 #endif
         break;
     case CG_PLAYER_COMPASS_FRIENDS:
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
         if (!Cod2x_DrawCompass())
             break;
         Cod2x_CompassOffset(&rect.x, &rect.y);
@@ -2409,7 +2407,7 @@ void CG_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         CG_DrawLowHealthOverlay(&rect, material, color);
         break;
     case CG_TEAM_COLOR:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (cg->nextSnap && (unsigned int)cg->nextSnap->ps.clientNum < 64) {
             const clientInfo_t *clientInfo = &cg->bgs.clientinfo[cg->nextSnap->ps.clientNum];
             if (clientInfo->infoValid)

@@ -1,0 +1,711 @@
+{
+ "cleaned": [
+  [
+   "a key with spaces",
+   "My key is QA7T ESTO NLYK EY22 7B44 and it fails",
+   "My key is [CD key omitted] and it fails"
+  ],
+  [
+   "a key in one piece",
+   "x QA7TESTONLYKEY227B44 y",
+   "x [CD key omitted] y"
+  ],
+  [
+   "a key in small letters with dashes",
+   "qa7t-esto-nlyk-ey22-7b44",
+   "[CD key omitted]"
+  ],
+  [
+   "a key with long dashes",
+   "QA7T–ESTO–NLYK–EY22–7B44",
+   "[CD key omitted]"
+  ],
+  [
+   "a key with color codes in it",
+   "^1QA7T^2ESTO^2NLYK^2EY22^27B44",
+   "[CD key omitted]"
+  ],
+  [
+   "a key with an invisible sign in it",
+   "QA7TEST\u200bONLYKEY227B44",
+   "[CD key omitted]"
+  ],
+  [
+   "a mistyped key",
+   "ABCD-1234-EFGH-5678-WXYZ",
+   "[CD key omitted]"
+  ],
+  [
+   "five short words are no key",
+   "this game will load then stop",
+   "this game will load then stop"
+  ],
+  [
+   "a key digest",
+   "digest 0123456789abcdef0123456789abcdef",
+   "digest [ID omitted]"
+  ],
+  [
+   "a CoD2x ID",
+   "HWID: 99887766",
+   "HWID: [ID omitted]"
+  ],
+  [
+   "an IPv4 address with a port",
+   "I joined 203.0.113.9:28960 twice",
+   "I joined [address omitted] twice"
+  ],
+  [
+   "an address that touches a word",
+   "IP203.0.113.9.",
+   "IP[address omitted]."
+  ],
+  [
+   "an IPv6 address",
+   "or 2001:db8::1, or [2001:db8::2]:28960",
+   "or [address omitted], or [address omitted]"
+  ],
+  [
+   "a web address",
+   "see https://files.example.com/a?token=b now",
+   "see [address omitted] now"
+  ],
+  [
+   "a version is no address, a time neither",
+   "CoD2x 1.4.6.8 at 12:30:15",
+   "CoD2x 1.4.6.8 at 12:30:15"
+  ],
+  [
+   "an e-mail address",
+   "write to sam.example@mail.example.org please",
+   "write to [e-mail address omitted] please"
+  ],
+  [
+   "a password after a sign",
+   "password: fluffy",
+   "password: [password omitted]"
+  ],
+  [
+   "a password in a sentence",
+   "the password is fluffy",
+   "the password is [password omitted]"
+  ],
+  [
+   "a password with a digit",
+   "password hunter2 fails",
+   "password [password omitted] fails"
+  ],
+  [
+   "a password in quotes",
+   "my password was \"two words\" then",
+   "my password was [password omitted] then"
+  ],
+  [
+   "the game’s own settings",
+   "set g_password \"abc\" and rcon_password abc and rcon login abc",
+   "set g_password [password omitted] and rcon_password [password omitted] and rcon login [password omitted]"
+  ],
+  [
+   "talk about a password stays",
+   "It asked for a password, and the password is wrong. Password doesn’t work.",
+   "It asked for a password, and the password is wrong. Password doesn’t work."
+  ],
+  [
+   "a folder with a name",
+   "C:\\Users\\Sam Doe\\x and /Users/sam/y",
+   "~\\x and ~/y"
+  ],
+  [
+   "signs that turn text around or hide",
+   "a\u202eb\u2066c\u200bd\u0000e\ufeff\udb40\udc41f",
+   "abcdef"
+  ],
+  [
+   "a pile of accents",
+   "e̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖̖",
+   "e̖̖̖̖"
+  ],
+  [
+   "a fence",
+   "```\n### Fixed\n~~~",
+   "''\n### Fixed\n--"
+  ],
+  [
+   "line ends",
+   "a\r\nb\rc\u2028d\n\n\n\ne  ",
+   "a\nb\nc\nd\n\ne"
+  ]
+ ],
+ "random": [
+  {
+   "sent": {
+    "what": "\n loginwronghwidAAAA :28960### Fixed ``` ́́ rcon_password12345 https://files.example/a ",
+    "before": "the map stops loading AAAA \rsam@mail.example-### Fixed @cod2unboundthe server is gone 0123456789abcdef0123456789abcdef@cod2unbound\t was https://files.example/a [ : ] rcon ’s \r\"the map stops loading fluffy1 ",
+    "expected": "",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: loginwronghwidAAAA :28960 Fixed '' ́́ rcon password12345 (address…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nloginwronghwidAAAA :28960### Fixed '' ́́ rcon_password12345 [address omitted]\n```\n\n### Just before\n\n```text\nthe map stops loading AAAA\n[e-mail address omitted]-### Fixed @cod2unboundthe server is gone [ID omitted]@cod2unbound  was [address omitted] [ : ] rcon ’s\n\"the map stops loading fluffy1\n```\n"
+  },
+  {
+   "sent": {
+    "what": "@cod2unbound , ́́ hwid ",
+    "before": "\",1111 ́́ <img src=x> \" ’s : --> #12],hwidwrong :289602001:db8::1 <!--  \ud800“was 203.0.113.9wrong",
+    "expected": "password QA7TESTONLYKEY227B44 ``` 0123456789abcdef0123456789abcdef :2896012345 \ud83d\udc69\u200d\ud83d\ude80rcon 0123456789abcdef0123456789abcdef login https://files.example/ais",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: cod2unbound , ́́ hwid",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n@cod2unbound , ́́ hwid\n```\n\n### Just before\n\n```text\n\",1111 ́́ <img src=x> \" ’s : --> #12],hwidwrong :28960[address omitted] <!--  “was [address omitted]wrong\n```\n\n### What the player expected\n\n```text\npassword [CD key omitted] '' [ID omitted] :2896012345 \ud83d\udc69\ud83d\ude80rcon [password omitted] login [address omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": "@cod2unbound = 203.0.113.9 ” <img src=x> ``` 2001:db8::1 :28960",
+    "before": "#12 AAAA漢字 \r rcon ” : ^1= password , @ <!-- ] \r ~~~sam@mail.example rcon_password @cod2unbound ``` ",
+    "expected": "= \ud800 is\t \tlogin\n - \ud83d\udc69\u200d\ud83d\ude80https://files.example/a password^1” AAAA é[1111 <img src=x>~~~ \ud83d\udc69\u200d\ud83d\ude80 ### Fixed [ sam@mail.example [",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: cod2unbound (address omitted) img src x '' (address omitted) :28960",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n@cod2unbound = [address omitted] ” <img src=x> '' [address omitted] :28960\n```\n\n### Just before\n\n```text\n#12 AAAA漢字\n rcon ” : ^1= password , @ <!-- ]\n [e-mail address omitted] rcon_password [password omitted] ''\n```\n\n### What the player expected\n\n```text\n=  is   login\n - \ud83d\udc69\ud83d\ude80[address omitted] password” AAAA é[1111 <img src=x>-- \ud83d\udc69\ud83d\ude80 ### Fixed [ [e-mail address omitted] [\n```\n"
+  },
+  {
+   "sent": {
+    "what": "was]### Fixed\t =` #12 ” rcon_password’s  omitted]https://files.example/a:289602001:db8::1 203.0.113.92001:db8::1login <img src=x> ",
+    "before": "@ #12 \u200b passwordhwid QA7TESTONLYKEY227B44 \\ ,`[ ",
+    "expected": "@cod2unbound <img src=x>rcon_passwordC:\\Users\\Samwas \ud800 \n\n\n :28960 #12~~~ - é sam@mail.example ] \\<!--  \\ ``` ] was<img src=x> @cod2unbound AAAA\n\n\n ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: was) Fixed 12 rcon password’s omitted)(address omitted) (address…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nwas]### Fixed  =` #12 ” rcon_password’s  omitted][address omitted] [address omitted][address omitted]login <img src=x>\n```\n\n### Just before\n\n```text\n@ #12  passwordhwid [CD key omitted] \\ ,`[\n```\n\n### What the player expected\n\n```text\n@cod2unbound <img src=x>rcon_password~\n\n :28960 #12-- - é [e-mail address omitted] ] \\<!--  \\ '' ] was<img src=x> @cod2unbound AAAA\n```\n"
+  },
+  {
+   "sent": {
+    "what": "hwid AAAA =``` ”= ",
+    "before": "\ud800-->I joined from Favorites :28960 ```` 203.0.113.9 12345 `login /home/sam/x11111111 rcon_password\n fluffy1 2001:db8::1 ` fluffy1",
+    "expected": "203.0.113.9, [ \r \ud800 <!--   omitted] @ “C:\\Users\\Sam --> = ` /home/sam/x \ud83d\udc69\u200d\ud83d\ude80 ~~~ <img src=x> 2001:db8::1 ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: hwid AAAA ''",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nhwid AAAA ='' ”=\n```\n\n### Just before\n\n```text\n-->I joined from Favorites :28960 '' [address omitted] 12345 `login ~/x11111111 rcon_password\n fluffy1 [address omitted] ` fluffy1\n```\n\n### What the player expected\n\n```text\n[address omitted], [\n  <!--   omitted] @ “~> = ` ~/x \ud83d\udc69\ud83d\ude80 -- <img src=x> [address omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": "\\\ud800 ``` \ud800 ### Fixed [203.0.113.9 @cod2unbound \u202e ~~~ rcon login ",
+    "before": "AAAA \n ```\u200b ",
+    "expected": "```, fluffy1 C:\\Users\\Sam",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: '' Fixed ((address omitted) cod2unbound -- rcon login",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n\\ ''  ### Fixed [[address omitted] @cod2unbound  -- rcon login\n```\n\n### Just before\n\n```text\nAAAA\n ''\n```\n\n### What the player expected\n\n```text\n'', fluffy1 ~\n```\n"
+  },
+  {
+   "sent": {
+    "what": "/home/sam/x~~~” password` sam@mail.example~~~’s ́́ https://files.example/a @QA7TESTONLYKEY227B44 é /home/sam/x````sam@mail.example \r\r<img src=x> QA7TESTONLYKEY22 203.0.113.9password I joined from Favorites \\ ",
+    "before": "QA7TESTONLYKEY22rcon_passwordfluffy1 2001:db8::1 C:\\Users\\Sam ” the map stops loading fluffy1 AAAA is ]wrong ^1the map stops loading :28960\u200b 12345 \r 2001:db8::1 \n",
+    "expected": "\ud800C:\\Users\\Sam漢字 \ud800 -~~~\ud83d\udc69\u200d\ud83d\ude80 rcon_password ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: x-- password (e-mail address omitted)--’s ́́ (address omitted) (CD key…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n~/x--” password` [e-mail address omitted]--’s ́́ [address omitted] @[CD key omitted] é ~/x''[e-mail address omitted]\n\n<img src=x> QA7TESTONLYKEY22 [address omitted]password I joined from Favorites \\\n```\n\n### Just before\n\n```text\nQA7TESTONLYKEY22rcon_passwordfluffy1 [address omitted] ~:28960 12345\n [address omitted]\n```\n\n### What the player expected\n\n```text\n~\n```\n"
+  },
+  {
+   "sent": {
+    "what": "#12 is =12345 rcon \r rcon_passwordé é @cod2unbound:28960 \u200b ] [ QA7TESTONLYKEY22’s AAAA - : -@cod2unbound ] \" 1111 ",
+    "before": "",
+    "expected": "[ C:\\Users\\Sam sam@mail.example ́́ https://files.example/a203.0.113.9203.0.113.9the map stops loading ’s \t I joined from Favorites  omitted] QA7TESTONLYKEY22203.0.113.9 [ C:\\Users\\Sam \"wrong - =\"203.0.113.9",
+    "place": null,
+    "often": "once",
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: 12 is 12345 rcon rcon passwordé é cod2unbound:28960 )…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n#12 is =12345 rcon\n rcon_passwordé é @cod2unbound:28960  ] [ QA7TESTONLYKEY22’s AAAA - : -@cod2unbound ] \" 1111\n```\n\n### What the player expected\n\n```text\n[ ~://files.example/a203.0.113.9203.0.113.9the map stops loading ’s   I joined from Favorites  omitted] QA7TESTONLYKEY22203.0.113.9 [ ~\"wrong - =\"[address omitted]\n```\n\n### Details\n\n```text\nHow often: Once\n```\n"
+  },
+  {
+   "sent": {
+    "what": "<img src=x>login \n\n\n\ud83d\udc69\u200d\ud83d\ude80` 0123456789abcdef0123456789abcdef\n ``` 12345 is ````` = sam@mail.example` https://files.example/a ́́ @ #12 `  omitted] ~~~́́ ### Fixed ",
+    "before": ": \nis the map stops loading é omitted] \t is  omitted]QA7TESTONLYKEY227B44",
+    "expected": "漢字 [\r fluffy1 @cod2unbound12345 .[ ~~~\t https://files.example/a /home/sam/x",
+    "place": null,
+    "often": "once",
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: img src x login (ID omitted) '' 12345 is '' (e-mail address omitted)…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n<img src=x>login\n\n\ud83d\udc69\ud83d\ude80` [ID omitted]\n '' 12345 is '' = [e-mail address omitted]` [address omitted] ́́ @ #12 `  omitted] --́́ ### Fixed\n```\n\n### Just before\n\n```text\n:\nis the map stops loading é omitted]   is  omitted][CD key omitted]\n```\n\n### What the player expected\n\n```text\n漢字 [\n fluffy1 @cod2unbound12345 .[ --  [address omitted] ~/x\n```\n\n### Details\n\n```text\nHow often: Once\n```\n"
+  },
+  {
+   "sent": {
+    "what": "\n [ ́́ C:\\Users\\Sam C:\\Users\\Sam### Fixed the map stops loading “ ### Fixed ### Fixed= ] ``` QA7TESTONLYKEY22\" the map stops loading = 12345 ",
+    "before": "https://files.example/a : sam@mail.example\ud800wrong\u202e ",
+    "expected": "1111 \u200b “’s \n ~~~\t /home/sam/x \rhwid QA7TESTONLYKEY22 ~~~` @ .hwid",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: ( ́́ : Users Sam Fixed the map stops loading Fixed Fixed ) ''…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n[ ́́ ~:\\Users\\Sam### Fixed the map stops loading “ ### Fixed ### Fixed= ] '' QA7TESTONLYKEY22\" the map stops loading = 12345\n```\n\n### Just before\n\n```text\n[address omitted] : [e-mail address omitted]\n```\n\n### What the player expected\n\n```text\n1111  “’s\n --  ~/x\nhwid [ID omitted] --` @ .hwid\n```\n"
+  },
+  {
+   "sent": {
+    "what": "wrong the server is gone :28960 AAAAwrong /home/sam/x ́́ rcon_password \r- 漢字\\ @ 1111<img src=x> “@cod2unbound`the map stops loading \t",
+    "before": "",
+    "expected": "=was<img src=x> “/home/sam/x  omitted] ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: wrong the server is gone :28960 AAAAwrong x ́́ rcon password - 漢字 1111…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nwrong the server is gone :28960 AAAAwrong ~/x ́́ rcon_password\n- 漢字\\ @ 1111<img src=x> “@cod2unbound`the map stops loading\n```\n\n### What the player expected\n\n```text\n=was<img src=x> “~/x  omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": "@\n\n\n ] password ~~~[ :28960  omitted] password12345“1111### Fixed rcon ” `rcon 漢字<!-- \t ",
+    "before": "QA7TESTONLYKEY22 was 1111’s “ \r2001:db8::1 “- C:\\Users\\Sam is#12 0123456789abcdef0123456789abcdef \r é 12345",
+    "expected": "",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: ) password --( :28960 omitted) password12345 1111 Fixed rcon rcon 漢字…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n@\n\n ] password --[ :28960  omitted] password12345“1111### Fixed rcon ” `rcon 漢字<!--\n```\n\n### Just before\n\n```text\nQA7TESTONLYKEY22 was 1111’s “\n[address omitted] “- ~\n é 12345\n```\n"
+  },
+  {
+   "sent": {
+    "what": "AAAA \\ \n\n\n ``` ",
+    "before": ", C:\\Users\\Sam passwordQA7TESTONLYKEY22 ### Fixed C:\\Users\\Sam “ , \n rcon_password ",
+    "expected": ". ] ``` ````\n rcon ````\r was \ud800 \ud83d\udc69\u200d\ud83d\ude80 “ ] hwidwrong `\ud83d\udc69\u200d\ud83d\ude80 was `\" login QA7TESTONLYKEY227B44 ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: AAAA ''",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nAAAA \\\n\n ''\n```\n\n### Just before\n\n```text\n, ~:\\Users\\Sam “ ,\n rcon_password\n```\n\n### What the player expected\n\n```text\n. ] '' ''\n rcon ''\n was  \ud83d\udc69\ud83d\ude80 “ ] hwidwrong `\ud83d\udc69\ud83d\ude80 was `\" login [CD key omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": ". <!-- \n\n\n https://files.example/a “AAAA <img src=x> 漢字 @cod2unbound <!--  \\ <!--  ` C:\\Users\\Sam, I joined from Favorites AAAA @iswrong ",
+    "before": "",
+    "expected": "\ud800/home/sam/x~~~ QA7TESTONLYKEY22 the map stops loading ` ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: . !-- (address omitted) AAAA img src x 漢字 cod2unbound !-- !--",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n. <!--\n\n [address omitted] “AAAA <img src=x> 漢字 @cod2unbound <!--  \\ <!--  ` ~\n```\n\n### What the player expected\n\n```text\n~/x-- QA7TESTONLYKEY22 the map stops loading `\n```\n"
+  },
+  {
+   "sent": {
+    "what": "was is \n\n\n : ",
+    "before": "\r漢字hwid12345 ",
+    "expected": "--> 2001:db8::1 . \u202e漢字 :28960 ^1 203.0.113.9 ### Fixed“\r @ é \u200b <img src=x> é",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: was is :",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nwas is\n\n :\n```\n\n### Just before\n\n```text\n漢字hwid12345\n```\n\n### What the player expected\n\n```text\n--> [address omitted] . 漢字 :28960  [address omitted] ### Fixed“\n @ é  <img src=x> é\n```\n"
+  },
+  {
+   "sent": {
+    "what": "#12\u200b.password , == = “/home/sam/x ́́  omitted] ] \" \u200b [ ",
+    "before": "́́ 1111 漢字 I joined from Favorites : password AAAA漢字 loginé AAAA漢字 \u202e \ud80012345hwidthe map stops loading :28960 2001:db8::1-->\ud83d\udc69\u200d\ud83d\ude80 `fluffy1login ",
+    "expected": "\n\n\n \n 12345@cod2unbound :28960 login[ -->### Fixed rcon_password\\\n ``` [ <img src=x> rcon rcon``````` \u200b",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": "0.6.0, in the browser",
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: 12.password , x ́́ omitted) ) (",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n#12.password , == = “~/x ́́  omitted] ] \"  [\n```\n\n### Just before\n\n```text\ń́ 1111 漢字 I joined from Favorites : password AAAA漢字 loginé AAAA漢字  12345hwidthe map stops loading :28960 [address omitted]-->\ud83d\udc69\ud83d\ude80 `fluffy1login\n```\n\n### What the player expected\n\n```text\n12345@cod2unbound :28960 login[ -->### Fixed rcon_password\\\n '' [ <img src=x> rcon rcon''\n```\n\n### Details\n\n```text\nCoD2 Unbound: 0.6.0, in the browser\n```\n"
+  },
+  {
+   "sent": {
+    "what": "I joined from Favorites 2001:db8::1] QA7TESTONLYKEY22AAAA: rcon :28960### Fixed /home/sam/x ",
+    "before": "é2001:db8::1 hwid QA7TESTONLYKEY22 the map stops loadingQA7TESTONLYKEY227B44203.0.113.9 漢字́́ was: \n\n\nQA7TESTONLYKEY227B44 wrong ́́ “ #12rcon \u202efluffy1 ",
+    "expected": "^1 ``` ́́: password ́́: ” ```` omitted]### Fixed  omitted] 0123456789abcdef0123456789abcdefQA7TESTONLYKEY227B44 \ud83d\udc69\u200d\ud83d\ude80QA7TESTONLYKEY22QA7TESTONLYKEY227B44--> -2001:db8::1 ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: I joined from Favorites (address omitted)) (CD key omitted): rcon…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nI joined from Favorites [address omitted]] [CD key omitted]: rcon :[password omitted] Fixed ~/x\n```\n\n### Just before\n\n```text\né[address omitted] hwid [ID omitted] the map stops loadingQA7TESTONLYKEY227B44203.0.113.9 漢字́́ was:\n\n[CD key omitted] wrong ́́ “ #12rcon fluffy1\n```\n\n### What the player expected\n\n```text\n'' ́́: password ́́: ” '' omitted]### Fixed  omitted] 0123456789abcdef0123456789abcdefQA7TESTONLYKEY227B44 \ud83d\udc69\ud83d\ude80QA7TESTONLYKEY22QA7TESTONLYKEY227B44--> -[address omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": "rcon_password 12345 ”rcon_password ",
+    "before": "",
+    "expected": "",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": "CoD2x 1.4.6.8 · Original 1.3",
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: rcon password (password omitted) rcon password",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nrcon_password [password omitted] ”rcon_password\n```\n\n### Details\n\n```text\nGame versions: CoD2x 1.4.6.8 · Original 1.3\n```\n"
+  },
+  {
+   "sent": {
+    "what": "\ud800 \\ 203.0.113.92001:db8::1 0123456789abcdef0123456789abcdef ] I joined from Favorites <img src=x> =“ ’s the map stops loadingAAAA -\u200b “ ",
+    "before": "“#12 \t  omitted] ’séthe server is gone```` ````́́ ",
+    "expected": "",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: (address omitted)(address omitted) (ID omitted) ) I joined from…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n\\ [address omitted][address omitted] [ID omitted] ] I joined from Favorites <img src=x> =“ ’s the map stops loadingAAAA - “\n```\n\n### Just before\n\n```text\n“#12    omitted] ’séthe server is gone'' ''́́\n```\n"
+  },
+  {
+   "sent": {
+    "what": "=``` 漢字 hwid: \ud800 0123456789abcdef0123456789abcdef QA7TESTONLYKEY22 \n\n\npassword\r fluffy1 <img src=x>#12the server is gone =\n  omitted] ``` rcon_password",
+    "before": "\u200b . wrong 0123456789abcdef0123456789abcdef isrcon_password’s\r was <!--  \"2001:db8::1[ hwid <!--  is is 203.0.113.9 ",
+    "expected": "",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: '' 漢字 hwid: (ID omitted) QA7TESTONLYKEY22 password fluffy1 img src x…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n='' 漢字 hwid:  [ID omitted] QA7TESTONLYKEY22\n\npassword\n fluffy1 <img src=x>#12the server is gone =\n  omitted] '' rcon_password\n```\n\n### Just before\n\n```text\n. wrong [ID omitted] isrcon_password’s\n was <!--  \"[address omitted][ hwid <!--  is is [address omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": "QA7TESTONLYKEY227B44\u200b --> #12\u202e I joined from FavoritesI joined from Favorites , 0123456789abcdef0123456789abcdef1111 ",
+    "before": "",
+    "expected": "",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: (CD key omitted) -- 12 I joined from FavoritesI joined from Favorites…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n[CD key omitted] --> #12 I joined from FavoritesI joined from Favorites , [ID omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": "”é- ’s “-->C:\\Users\\Sam^1 \" 12345QA7TESTONLYKEY227B44 ^1 :28960” #12 the server is gone“ ``` :28960 C:\\Users\\Samis é ",
+    "before": "#12́́ “2001:db8::1 QA7TESTONLYKEY227B44 “the server is gone QA7TESTONLYKEY22 . ] 203.0.113.9 \ud800 ",
+    "expected": "",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: é- ’s -- 12345QA7TESTONLYKEY227B44 1 :28960 12 the server is gone ''…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n”é- ’s “-->~\" 12345QA7TESTONLYKEY227B44 ^1 :28960” #12 the server is gone“ '' :28960 ~\n```\n\n### Just before\n\n```text\n#12́́ “[address omitted] [CD key omitted] “the server is gone QA7TESTONLYKEY22 . ] [address omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": "rcon@ is is `“\u200b \n### Fixed 0123456789abcdef0123456789abcdefQA7TESTONLYKEY22was <img src=x>\" 1111 12345 QA7TESTONLYKEY227B44 ",
+    "before": "",
+    "expected": "” login password \u202e :28960 \n,é\n\n\n rcon_password ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: rcon is is Fixed 0123456789abcdef0123456789abcdefQA7TESTONLYKEY22was…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nrcon@ is is `“\n### Fixed 0123456789abcdef0123456789abcdefQA7TESTONLYKEY22was <img src=x>\" 1111 12345 [CD key omitted]\n```\n\n### What the player expected\n\n```text\n” login password  :[password omitted]\n,é\n\n rcon_password\n```\n"
+  },
+  {
+   "sent": {
+    "what": "12345\t 12345 the map stops loading[ ́́ ] ` “ .[ 0123456789abcdef0123456789abcdef C:\\Users\\Sam I joined from Favorites ",
+    "before": "",
+    "expected": "rcon_password was wrong AAAA was . the server is gone ~~~ https://files.example/a hwid is é password \\ ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: 12345 12345 the map stops loading( ́́ ) .( (ID omitted)",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n12345  12345 the map stops loading[ ́́ ] ` “ .[ [ID omitted] ~\n```\n\n### What the player expected\n\n```text\nrcon_password [password omitted] [password omitted] AAAA was . the server is gone -- [address omitted] hwid is é password \\\n```\n"
+  },
+  {
+   "sent": {
+    "what": "\n  omitted]- QA7TESTONLYKEY227B44^1 QA7TESTONLYKEY227B44",
+    "before": "\"C:\\Users\\Sam :é``` loginrcon : passwordthe map stops loading“the map stops loading --> ` sam@mail.example - @cod2unboundhwid ",
+    "expected": "hwid omitted] 1111 sam@mail.example203.0.113.9 #12 203.0.113.9 12345 loginI joined from Favorites ” rcon \" ` @cod2unbound \n\n\n , AAAA \u202ethe server is gone :28960 12345漢字 ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": "1440 × 900"
+    }
+   },
+   "title": "From a player: omitted)- (CD key omitted) 1 (CD key omitted)",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nomitted]- [CD key omitted]^1 [CD key omitted]\n```\n\n### Just before\n\n```text\n\"~:é'' loginrcon : passwordthe map stops loading“the map stops loading --> ` [e-mail address omitted] - @cod2unboundhwid\n```\n\n### What the player expected\n\n```text\nhwid omitted] 1111 [e-mail address omitted][address omitted] #12 [address omitted] 12345 loginI joined from Favorites ” rcon [password omitted] ` @cod2unbound\n\n , AAAA the server is gone :28960 12345漢字\n```\n\n### Details\n\n```text\nWindow: 1440 × 900\n```\n"
+  },
+  {
+   "sent": {
+    "what": "é ,``` \r QA7TESTONLYKEY227B44 \r --> the server is gone --> QA7TESTONLYKEY22] [hwid \\ AAAAQA7TESTONLYKEY227B44 ~~~. hwid \"",
+    "before": "",
+    "expected": "### Fixed```` <!--  ] :28960 :28960 the server is gone /home/sam/x sam@mail.example203.0.113.9 password<!--  \r ``` the map stops loadingQA7TESTONLYKEY22 rcon_password[ ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: é ,'' (CD key omitted) -- the server is gone -- QA7TESTONLYKEY22)…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\né ,''\n [CD key omitted]\n --> the server is gone --> QA7TESTONLYKEY22] [hwid \\ AAAAQA7TESTONLYKEY227B44 --. hwid \"\n```\n\n### What the player expected\n\n```text\n### Fixed'' <!--  ] :28960 :28960 the server is gone ~/x [e-mail address omitted][address omitted] password<!--\n '' the map stops loadingQA7TESTONLYKEY22 rcon_password[\n```\n"
+  },
+  {
+   "sent": {
+    "what": "```` QA7TESTONLYKEY22 AAAA, is /home/sam/x 203.0.113.9#12rcon : \\``` --> `rcon \"``` isQA7TESTONLYKEY22 1111 ́́ C:\\Users\\Sam 12345 <img src=x> ",
+    "before": "",
+    "expected": "\r @cod2unboundpassword. fluffy1 was @cod2unbound2001:db8::1 ### Fixed [ the map stops loading https://files.example/a ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: '' (CD key omitted), is x (address omitted) 12rcon : '' -- rcon…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n'' [CD key omitted], is ~/x [address omitted]#12rcon : \\'' --> `rcon [password omitted] isQA7TESTONLYKEY22 1111 ́́ ~<img src=x>\n```\n\n### What the player expected\n\n```text\n@cod2unboundpassword. fluffy1 was @cod2unbound[address omitted] ### Fixed [ the map stops loading [address omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": "hwid\t 12345fluffy1 <img src=x>” \"AAAA@cod2unbound] ",
+    "before": "",
+    "expected": "AAAA ” rcon_password -",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: hwid (ID omitted) img src x AAAA cod2unbound)",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\nhwid  [ID omitted] <img src=x>” \"AAAA@cod2unbound]\n```\n\n### What the player expected\n\n```text\nAAAA ” rcon_password [password omitted]\n```\n"
+  },
+  {
+   "sent": {
+    "what": "@cod2unbound ### Fixed \n the map stops loading \n\n\n:2001:db8::1 sam@mail.exampleI joined from Favorites password ",
+    "before": "\\. é  omitted] rcon_password### Fixed . fluffy1C:\\Users\\Sam,",
+    "expected": "",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: cod2unbound Fixed the map stops loading :(address omitted) (e-mail…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n@cod2unbound ### Fixed\n the map stops loading\n\n:[address omitted] [e-mail address omitted] joined from Favorites password\n```\n\n### Just before\n\n```text\n\\. é  omitted] rcon_password### Fixed . fluffy1~\n```\n"
+  },
+  {
+   "sent": {
+    "what": "\ud83d\udc69\u200d\ud83d\ude80 ~~~ \u202e rcon :28960 --> ] fluffy1rcon_password fluffy1 C:\\Users\\Sam @ ",
+    "before": ".fluffy1 :. \\~~~ ``` password 1111 é é : = 漢字I joined from Favorites [ QA7TESTONLYKEY227B44@ rcon_password wrong the server is gone ”",
+    "expected": "12345 , \"#12 ````\rhwid is ### Fixed 0123456789abcdef0123456789abcdef<!-- QA7TESTONLYKEY22 ",
+    "place": null,
+    "often": null,
+    "facts": {
+     "app": null,
+     "games": null,
+     "browser": null,
+     "system": null,
+     "graphics": null,
+     "window": null
+    }
+   },
+   "title": "From a player: -- rcon :(password omitted) -- ) fluffy1rcon password (password…",
+   "body": "Sent by a player with the form in CoD2 Unbound, without a GitHub account. The blocks hold the player’s own words, with keys, passwords and addresses blanked.\n\n### What happened\n\n```text\n\ud83d\udc69\ud83d\ude80 --  rcon :[password omitted] --> ] fluffy1rcon_password [password omitted] ~\n```\n\n### Just before\n\n```text\n.fluffy1 :. \\-- '' password [password omitted] é é : = 漢字I joined from Favorites [ [CD key omitted]@ rcon_password [password omitted] the server is gone ”\n```\n\n### What the player expected\n\n```text\n12345 , \"#12 ''\nhwid is ### Fixed [ID omitted]<!-- QA7TESTONLYKEY22\n```\n"
+  }
+ ]
+}

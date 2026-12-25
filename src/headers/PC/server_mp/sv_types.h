@@ -58,7 +58,7 @@ struct serverStatic_t {
     challenge_t challenges[1024];
     netadr_t redirectAddress;
     netadr_t authorizeAddress;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
     int sv_lastTimeMasterServerCommunicated; /* Present in the retail 1.3 STABS. */
 #endif
     netProfileInfo_t *pOOBProf;
@@ -70,9 +70,10 @@ COD2_ASSERT_FIELD(serverStatic_t, challenges, 0x5c);
 #if COD2_IS_PATCH_13
 COD2_ASSERT_FIELD(serverStatic_t, redirectAddress, 0x1d05c);
 COD2_ASSERT_FIELD(serverStatic_t, authorizeAddress, 0x1d070);
-COD2_ASSERT_FIELD(serverStatic_t, pOOBProf, 0x1d084);
-COD2_ASSERT_FIELD(serverStatic_t, tempBans, 0x1d088);
-COD2_ASSERT_SIZE(serverStatic_t, 0x1d108);
+/* The browser build keeps the time above, too, so what follows lies four bytes later. */
+COD2_ASSERT_FIELD(serverStatic_t, pOOBProf, 0x1d084 + 4 * COD2_HOSTED);
+COD2_ASSERT_FIELD(serverStatic_t, tempBans, 0x1d088 + 4 * COD2_HOSTED);
+COD2_ASSERT_SIZE(serverStatic_t, 0x1d108 + 4 * COD2_HOSTED);
 #else
 COD2_ASSERT_FIELD(serverStatic_t, redirectAddress, 0xc05c);
 COD2_ASSERT_FIELD(serverStatic_t, authorizeAddress, 0xc070);

@@ -287,7 +287,7 @@ internal static partial class Program
     private sealed class TestReleases(ImmutableArray<byte> release) : ILauncherReleaseSource
     {
         public ValueTask<ReleaseFeed> ReleasesAsync(TimeZoneInfo timeZone, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(ReleaseNotes.Parse(release.AsSpan(), timeZone: timeZone));
+            ValueTask.FromResult(ReleaseNotes.Parse(release.AsSpan(), timeZone: timeZone, fileName: MacArchive));
         public ValueTask<ImmutableArray<byte>?> NewsAsync(CancellationToken cancellationToken) => ValueTask.FromResult<ImmutableArray<byte>?>(null);
     }
 

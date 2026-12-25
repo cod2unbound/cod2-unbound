@@ -2,10 +2,10 @@
 #include <stdlib.h>
 #endif
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 #include "PC/universal/win_sort.h"
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #include <stdlib.h>
 #endif
 
@@ -13,20 +13,24 @@ qboolean fxInitialized[1] = { 0x0 };
 
 extern Bool g_rendererExists;
 #include "imports.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "PC/EffectsCore/fx_memory.h"
 #endif
 #include "bytematch.h"
 #include <math.h>
 
 /* Native members widen with pointers; preserve the original i386 expressions. */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define FX_OFFSET(type, field, legacy) offsetof(type, field)
 #define FX_OBJECT_SIZE(type, legacy) sizeof(type)
-#define FX_ORIGIN_ARG(origin) origin,
 #else
 #define FX_OFFSET(type, field, legacy) legacy
 #define FX_OBJECT_SIZE(type, legacy) legacy
+#endif
+
+#if COD2_RECONCILED
+#define FX_ORIGIN_ARG(origin) origin,
+#else
 #define FX_ORIGIN_ARG(origin)
 #endif
 
@@ -118,7 +122,7 @@ extern void MatrixTransformVector43(void *trans, void *axis, void *out);
 extern void *imp_fx_debugBolt;
 extern void AxisTransformVector(vec3_t *axes, const vec_t x, const vec_t y, const vec_t z, vec_t *out);
 extern void *imp_vec3_origin;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void * __Znam(size_t);
 #else
 extern void *__Znam(int size);
@@ -131,7 +135,7 @@ extern void Cylinder_Cylinder(const Cylinder *_this);
 extern void Light_Light(const Light *_this);
 extern const orientation_t *FxBoltFrame_GetOrientation(const FxBoltFrame *_this);
 extern void OrientationDirFromWorldDir(const orientation_t *or_, const vec_t *dir, vec_t *out);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void FxScheduler_Clean(const FxScheduler *, unsigned char, EffectTemplate *);
 #else
 extern void FxScheduler_Clean(void *scheduler, int bRemoveTemplates, int arg3);
@@ -158,7 +162,7 @@ void FX_CalcOrigin2(const PrimitiveTemplate *primTemp, vec_t *org, vec_t *org2, 
 Bool FX_GetBoneOrientation(const FxBoltInfo *bolt, orientation_t *orient);
 void FX_AddScheduledEffects(const vec_t *start, const vec_t *end);
 float FX_GetServerVisibility(const vec_t *start, const vec_t *end);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, const vec_t *origin, vec3_t *ax);
 #else
 static void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, vec3_t *ax);
@@ -208,7 +212,7 @@ static int CompareSortedEffects(const void *e0, const void *e1)
     if (result)
         return result;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     result = ((uintptr_t)fx0->mRefEnt.customMaterial > (uintptr_t)fx1->mRefEnt.customMaterial) -
              ((uintptr_t)fx0->mRefEnt.customMaterial < (uintptr_t)fx1->mRefEnt.customMaterial);
 #else
@@ -217,11 +221,8 @@ static int CompareSortedEffects(const void *e0, const void *e1)
     if (result)
         return result;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     return (((const SortedEffect *)e1)->distSq > ((const SortedEffect *)e0)->distSq) ? 1 : -1;
-#elif defined(COD2_X64)
-    return (((const SortedEffect *)e1)->distSq > ((const SortedEffect *)e0)->distSq) -
-           (((const SortedEffect *)e1)->distSq < ((const SortedEffect *)e0)->distSq);
 #else
     return (*(float *)((byte *)e1 + 4) > *(float *)((byte *)e0 + 4)) ? 1 : -1;
 #endif
@@ -326,7 +327,7 @@ void FX_CalcOrigin2(const PrimitiveTemplate *primTemp, vec_t *org, vec_t *org2, 
         if (flags & 0x10) {
             void *effect = MediaHandles_GetEffect((const MediaHandles *)(pt + FX_OFFSET(PrimitiveTemplate, mImpactFxHandles, 0x70)));
             vec_t *traceNormal = (vec_t *)(trace + 4);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             extern void MakeNormalVectors(const vec_t *, vec_t *, vec_t *);
             vec3_t impactAxis[3];
             memcpy(impactAxis[0], traceNormal, sizeof(vec3_t));
@@ -376,9 +377,9 @@ Bool FX_GetBoneOrientation(const FxBoltInfo *bolt, orientation_t *orient)
     int boneIndex = b->boneIndex;
 
     float axis[12];
-    /* The math below expects axis first, while CG writes origin first. Native
-       callers explicitly pack that order; the legacy cast remains unchanged. */
-#if defined(COD2_X64)
+    /* CG writes origin first. MatrixTransformVector43 expects the three
+       axis rows followed by the origin on both native and wasm32. */
+#if COD2_RECONCILED
     orientation_t entityOrientation;
     CG_GetDObjOrientation(entityNum, &entityOrientation);
     memcpy(axis, entityOrientation.axis, sizeof(entityOrientation.axis));
@@ -490,7 +491,7 @@ void FX_AddScheduledEffects(const vec_t *start, const vec_t *end)
 
         byte *fx = SCH_FX(scheduled);
         int primIndex = SCH_PRIM_INDEX(scheduled);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         byte *primTemp = (byte *)((const EffectTemplate *)fx)->mPrimitives[primIndex];
 #else
         byte *primTemp = *(byte **)(fx + 8 + primIndex * 4);
@@ -508,14 +509,14 @@ void FX_AddScheduledEffects(const vec_t *start, const vec_t *end)
         if (boltEntity >= 0) {
 
             orientation_t orient;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ScheduledEffect *sfx = (ScheduledEffect *)scheduled;
             Bool ok = FX_GetBoneOrientation(&sfx->mBolt, &orient);
 #else
             Bool ok = FX_GetBoneOrientation( (const FxBoltInfo *)((void *)(scheduled + 0xc)), &orient);
 #endif
             if (ok) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 FxScheduler_CreateEffect(scheduler, fx, primTemp,
                                          &sfx->mBolt, orient.origin, orient.axis,
                                          lateTime, indexInBatch);
@@ -527,7 +528,7 @@ void FX_AddScheduledEffects(const vec_t *start, const vec_t *end)
             }
         } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ScheduledEffect *sfx = (ScheduledEffect *)scheduled;
             FxScheduler_CreateEffect(scheduler, fx, primTemp,
                                      &sfx->mBolt, sfx->mOrigin, sfx->mAxis,
@@ -540,7 +541,7 @@ void FX_AddScheduledEffects(const vec_t *start, const vec_t *end)
         }
 
         if (scheduled)
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             FX_MEMORY_FREE(scheduled);
 #else
             __ZdaPv(scheduled);
@@ -609,14 +610,14 @@ extern void Vec3Cross(const vec_t *a, const vec_t *b, vec_t *out);
 extern void MakeNormalVectors(const vec_t *forward, vec_t *right, vec_t *up);
 extern void AxisTransformVector(vec3_t *axes, const vec_t x, const vec_t y, const vec_t z, vec_t *out);
 extern void OrientationPosFromWorldPos(const orientation_t *or_, const vec_t *pos, vec_t *out);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, const vec_t *origin, vec3_t *ax)
 #else
 static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
 #endif
 {
     byte *primTemp = *(byte **)(prim + FX_OFFSET(EffectPrimitive, primTemp, 4));
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     const vec_t *origin = (const vec_t *)((byte *)prim + 4);
 #endif
 
@@ -640,7 +641,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
         AxisTransformVector(ax, x, y, z, org);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     org[0] += origin[0];
     org[1] += origin[1];
     org[2] += origin[2];
@@ -651,14 +652,14 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
 
     if (flags & 1) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float phi = (float)((double)flrand(0.0f, 360.0f) * 0.017453292519943295);
 #else
         float phi = flrand(0.0f, 360.0f) * 0.017453292f;
 #endif
         float sinPhi = sinf(phi);
         float cosPhi = cosf(phi);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float theta = (float)((double)flrand(0.0f, 180.0f) * 0.017453292519943295);
 #else
         float theta = flrand(0.0f, 180.0f) * 0.017453292f;
@@ -693,7 +694,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
         }
     } else if (flags & 4) {
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         float height = FxRange_GetVal((const FxRange *)(((char *)primTemp + offsetof(PrimitiveTemplate, mHeight))));
         float rndHeight = flrand(-0.5f, 0.5f);
 #else
@@ -704,7 +705,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
 
         vec3_t pt;
         float *axf = (float *)ax;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float axialOffset = rndHeight * height;
         pt[0] = axf[3] * width + axf[0] * axialOffset;
         pt[1] = axf[4] * width + axf[1] * axialOffset;
@@ -742,7 +743,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
                     up[2] = 0;
                 }
                 float *axf2 = (float *)ax;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Vec3Cross(up, (vec_t *)ax, (vec_t *)(axf2 + 3));
 #else
                 Vec3Cross((vec_t *)ax, up, (vec_t *)(axf2 + 3));
@@ -764,7 +765,7 @@ static void FX_CalcOriginAndAxis_impl(byte *prim, vec_t *orgOut, vec3_t *ax)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static inline __attribute__((always_inline)) void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, const vec_t *origin, vec3_t *ax)
 #else
 static inline __attribute__((always_inline)) void FX_CalcOriginAndAxis(EffectPrimitive *prim, vec_t *orgOut, vec3_t *ax)
@@ -795,7 +796,7 @@ static void FX_InitParticle_impl(byte *prim, Effect *particle, vec_t *newOrigin,
     if (flags & 0x40000)
         (((Particle *)(particle))->blendWeight[4]) = flrand(0.0f, 1.0f);
     if (flags & 0x80000) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float z = flrand(0, 1);
         float y = flrand(0, 1);
         float x = flrand(0, 1);
@@ -805,7 +806,7 @@ static void FX_InitParticle_impl(byte *prim, Effect *particle, vec_t *newOrigin,
 #endif
     }
     if (flags & 0x100000) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float z = flrand(0, 1);
         float y = flrand(0, 1);
         float x = flrand(0, 1);
@@ -843,7 +844,7 @@ void FX_AddCameraShake(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, c
     float duration = FxRange_GetVal((const FxRange *)(((char *)primTemp + offsetof(PrimitiveTemplate, mLife))));
     float fadeTime = FxRange_GetVal((const FxRange *)(((char *)primTemp + offsetof(PrimitiveTemplate, mRadius))));
     float intensity = FxRange_GetVal((const FxRange *)(((char *)primTemp + offsetof(PrimitiveTemplate, mElasticity))));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     FxHelper_CameraShake(theFxHelper, newOrigin, intensity, (int)fadeTime, (int)duration);
 #else
     FxHelper_CameraShake(theFxHelper, newOrigin, intensity, (int)duration, (int)fadeTime);
@@ -887,7 +888,7 @@ extern void *imp_fx_draw;
 extern void *imp_fx_debug;
 extern void FX_Print(const char *fmt, ...);
 #ifndef _WIN32
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 extern void qsort(void *base, int nmemb, int size, void *cmp);
 #endif
 #endif
@@ -936,7 +937,7 @@ void FX_DrawAll(void)
     }
 
     g_effectVisArrayCount = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (effectBlockSightCount != 0) {
 #else
     if (effectBlockSightCount > 0) {
@@ -962,7 +963,7 @@ void FX_DrawAll(void)
             float dist = Vec3DistanceSq(effectClusters[i].origin, theFxHelper->mCamera.vieworg);
             *(float *)(sortedClusters + i * 8 + 4) = dist;
         }
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         Com_SortLikeWindows(sortedClusters, effectClusterCount, 8, CompareSortedClusters);
 #else
         qsort(sortedClusters, effectClusterCount, 8, CompareSortedClusters);
@@ -974,7 +975,7 @@ void FX_DrawAll(void)
             sortOrder[cid] = i;
         }
         clusterSort = sortOrder;
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         Com_SortLikeWindows(visibleEffectsNonBolt, effectCount, sizeof(visibleEffectsNonBolt[0]), CompareSortedEffects);
 #elif defined(COD2_X64)
         qsort(visibleEffectsNonBolt, effectCount, sizeof(visibleEffectsNonBolt[0]), CompareSortedEffects);
@@ -1086,7 +1087,7 @@ static Bool FX_AddPrimitive_impl(byte *prim, Effect *particle, const vec_t *orig
     int clusterId = FX_GetCluster_core(origin);
 
     if (!dstSlot)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         extern const dvar_t *com_statmon;
         extern void StatMon_Warning(int type, int duration, const char *materialName);
@@ -1110,7 +1111,7 @@ static Bool FX_AddPrimitive_impl(byte *prim, Effect *particle, const vec_t *orig
     int endTime = curTime + (int)lifeRange;
     Effect_SetTimeStartEnd((const Effect *)(particle), curTime, endTime);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     particle->impactEffect = (Effect *)ep->fx;
 #else
     (((Effect *)(particle))->impactEffect) = (struct Effect *)(uintptr_t)(int)ep->fx;
@@ -1145,12 +1146,12 @@ static Bool FX_AddPrimitive(EffectPrimitive *prim, Effect *particle, const vec_t
 extern void Cloud_Cloud(void *cloud);
 void FX_AddCloud(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const int lateTime, const int indexInBatch)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     Effect *p = (Effect *)FX_MEMORY_ALLOC(Cloud, sizeof(Cloud));
 #else
     Effect *p = (Effect *)__Znam(sizeof(Cloud));
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (!p) return;
 #endif
     if (p)
@@ -1191,12 +1192,12 @@ void FX_AddFlash(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const i
     (void)ax;
     (void)lateTime;
     (void)indexInBatch;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     Effect *p = (Effect *)FX_MEMORY_ALLOC(Light, sizeof(Light));
 #else
     Effect *p = (Effect *)__Znam(sizeof(Light));
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (!p) return;
 #endif
     if (p)
@@ -1240,7 +1241,7 @@ void FX_AddFlash(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const i
 
 extern void Light_Light(const Light *_this);
 extern float flrand(float min, float max);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void * __Znam(size_t);
 #else
 extern void *__Znam(int size);
@@ -1249,12 +1250,12 @@ void FX_AddLight(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const i
 {
     (void)lateTime;
     (void)indexInBatch;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     Light *light = (Light *)FX_MEMORY_ALLOC(Light, sizeof(Light));
 #else
     Light *light = (Light *)__Znam(sizeof(Light));
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (!light) return;
 #endif
     if (light)
@@ -1290,12 +1291,12 @@ extern void OrientationDirFromWorldDir(const orientation_t *or_, const vec_t *di
 void FX_AddCylinder(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const int lateTime, const int indexInBatch)
 {
     (void)lateTime;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     Effect *p = (Effect *)FX_MEMORY_ALLOC(Cylinder, FX_OBJECT_SIZE(Cylinder, 0x278));
 #else
     Effect *p = (Effect *)__Znam(0x278);
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (!p) return;
 #endif
     if (p)
@@ -1345,12 +1346,12 @@ void FX_AddLine(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const in
 {
     (void)lateTime;
     (void)indexInBatch;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     Effect *p = (Effect *)FX_MEMORY_ALLOC(Line, FX_OBJECT_SIZE(Line, 0x258));
 #else
     Effect *p = (Effect *)__Znam(0x258);
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (!p) return;
 #endif
     if (p)
@@ -1398,7 +1399,7 @@ void FX_AddLine(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const in
     PART_ANCHOR_X(p) = newOrigin[0];
     PART_ANCHOR_Y(p) = newOrigin[1];
     PART_ANCHOR_Z(p) = newOrigin[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     p->mRefEnt.customMaterial = material;
 #else
     *(void **)(p + 0x40) = material;
@@ -1414,13 +1415,13 @@ void FX_AddLine(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const in
     if (flags & 0x10000)
         (((Particle *)(p))->blendWeight[3]) = flrand(0.0f, 1.0f);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     p->mSortGroup = 0;
 #else
     *(int *)(p + 0xb0) = 0;
 #endif
     if (material && FxHelper_IsMaterialRefractive(theFxHelper, (MaterialHandle)material))
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         p->mSortGroup = -1;
 #else
         *(int *)(p + 0xb0) = -1;
@@ -1431,12 +1432,12 @@ extern void Particle_Particle(const Particle *particle);
 extern void Particle_IntegrateTotalVelocity(const Particle *particle, int time, vec_t *velSum);
 void FX_AddParticle(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const int lateTime, const int indexInBatch)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     Particle *p = (Particle *)FX_MEMORY_ALLOC(Particle, sizeof(Particle));
 #else
     Particle *p = (Particle *)__Znam(sizeof(Particle));
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (!p) return;
 #endif
     if (p)
@@ -1476,12 +1477,12 @@ extern void Tail_Tail(const Tail *tail);
 extern void Tail_InitEndPoint(const Tail *_this);
 void FX_AddTail(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const int lateTime, const int indexInBatch)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     Effect *p = (Effect *)FX_MEMORY_ALLOC(Tail, sizeof(Tail));
 #else
     Effect *p = (Effect *)__Znam(sizeof(Tail));
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (!p) return;
 #endif
     if (p)
@@ -1527,12 +1528,12 @@ extern void vectoangles(const vec_t *vec, vec_t *angles);
 extern float crandom(void);
 void FX_AddEmitter(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const int lateTime, const int indexInBatch)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     Effect *p = (Effect *)FX_MEMORY_ALLOC(Emitter, FX_OBJECT_SIZE(Emitter, 0x29c));
 #else
     Effect *p = (Effect *)__Znam(0x29c);
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (!p) return;
 #endif
     if (p)
@@ -1559,7 +1560,7 @@ void FX_AddEmitter(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const
         newOrigin[2] += velSum[2] * dt;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float ang2 = FxRange_GetVal(&prim->primTemp->mAngle3);
     float ang1 = FxRange_GetVal(&prim->primTemp->mAngle2);
     float ang0 = FxRange_GetVal(&prim->primTemp->mAngle1);
@@ -1573,7 +1574,7 @@ void FX_AddEmitter(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const
     ang1 += vecAng[1];
     ang2 += vecAng[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float pos2 = FxRange_GetVal(&prim->primTemp->mAngle3Delta);
     float pos1 = FxRange_GetVal(&prim->primTemp->mAngle2Delta);
     float pos0 = FxRange_GetVal(&prim->primTemp->mAngle1Delta);
@@ -1607,7 +1608,7 @@ void FX_AddEmitter(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const
     }
 
     if (!material)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         p->mFlags &= ~0x10;
 #else
         (*(int *)&((Emitter *)p)->_base[168]) &= ~0x10;
@@ -1633,7 +1634,7 @@ void FX_AddEmitter(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const
     (*(float *)&((Emitter *)p)->_gap3[0]) = pos1;
     ((Emitter *)p)->spawnStep = pos2;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     p->mModelPtr = material;
 #else
     (*(void **)&((Emitter *)p)->_base[180]) = material;
@@ -1649,12 +1650,12 @@ void FX_AddEmitter(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const
 extern void OrientedParticle_OrientedParticle(const OrientedParticle *op);
 void FX_AddOrientedParticle(EffectPrimitive *prim, vec3_t *ax, const vec_t *origin, const int lateTime, const int indexInBatch)
 {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     Effect *p = (Effect *)FX_MEMORY_ALLOC(OrientedParticle, FX_OBJECT_SIZE(OrientedParticle, 0x258));
 #else
     Effect *p = (Effect *)__Znam(0x258);
 #endif
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (!p) return;
 #endif
     if (p)
@@ -1988,7 +1989,7 @@ void FX_Rewind(int time)
         effectListNonBolt[i] = effectListNonBolt[effectActiveCountNonBolt];
         effectActiveCount--;
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     FxScheduler_Clean(*(FxScheduler **)imp_theFxScheduler, 0, NULL);
 #endif
 }
@@ -2046,7 +2047,7 @@ void FX_UpdateAllNonBolt(void)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void FX_FreeNewlyRemovedEffects(Effect **list, int *activeCount,
                                       int first, const int *initialCount)
 {
@@ -2103,13 +2104,13 @@ void FX_DrawScheduledEffects(void)
 
     FX_AddScheduledEffects(NULL, NULL);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     i = privateEffectActiveCountNonBolt;
 #endif
     count = effectActiveCountNonBolt;
     privateEffectActiveCountNonBolt = count;
     initialEffectActiveCountNonBolt = count;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     i = 0;
 #endif
     while (i < count) {
@@ -2140,7 +2141,7 @@ void FX_DrawScheduledEffects(void)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     FX_FreeNewlyRemovedEffects(effectListNonBolt, &effectActiveCountNonBolt,
                               privateEffectActiveCountNonBolt, &initialEffectActiveCountNonBolt);
     i = privateEffectActiveCountBolt;
@@ -2148,7 +2149,7 @@ void FX_DrawScheduledEffects(void)
     count = effectActiveCountBolt;
     privateEffectActiveCountBolt = count;
     initialEffectActiveCountBolt = count;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     i = 0;
 #endif
     while (i < count) {
@@ -2178,7 +2179,7 @@ void FX_DrawScheduledEffects(void)
             count = privateEffectActiveCountBolt;
         }
     }
-#if COD2_X64
+#if COD2_RECONCILED
     FX_FreeNewlyRemovedEffects(effectListBolt, &effectActiveCountBolt,
                               privateEffectActiveCountBolt, &initialEffectActiveCountBolt);
     FX_DrawAll();
@@ -2199,7 +2200,7 @@ int FX_Restore(MemoryFile *memFile)
     typedef void (*ArchFn)(void *, void *);
     typedef void (*FixupFn)(void *, void *);
     int i;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     FxArchive archive;
     FxArchive *arch = &archive;
 #else
@@ -2244,7 +2245,7 @@ int FX_Restore(MemoryFile *memFile)
         if (effectType > 12)
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         static const size_t sizes[] = {
             0, sizeof(Particle), sizeof(Line), sizeof(Tail), sizeof(Cylinder),
             sizeof(Emitter), 0, sizeof(OrientedParticle), 0, sizeof(Light),
@@ -2261,7 +2262,7 @@ int FX_Restore(MemoryFile *memFile)
         if (allocSize == 0)
             continue;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         static const FxMemoryType memoryTypes[] = {
             FX_MEMORY_Effect, FX_MEMORY_Particle, FX_MEMORY_Line, FX_MEMORY_Tail,
             FX_MEMORY_Cylinder, FX_MEMORY_Emitter, FX_MEMORY_Effect,
@@ -2275,7 +2276,7 @@ int FX_Restore(MemoryFile *memFile)
         if (eff)
             memset(eff, 0, allocSize);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         switch (effectType) {
         case 1:
             Particle_Particle((const Particle *)eff);
@@ -2348,7 +2349,7 @@ int FX_Restore(MemoryFile *memFile)
             primTemp = (byte *)fxTemplate->mPrimitives[primIdx];
 
         if (!primTemp)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         {
             ((VtFn)(*(void ***)eff)[1])(eff);
             continue;
@@ -2372,7 +2373,7 @@ int FX_Restore(MemoryFile *memFile)
         effectActiveCount++;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int bytesRead = arch->memFile->bytesUsed;
 #else
     int bytesRead = *(int *)&((FxArchive *)arch)->memFile;
@@ -2440,7 +2441,7 @@ int FX_Init(int rendererExists)
 }
 
 extern void Z_FreeInternal(void *ptr);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void FxScheduler_Clean(const FxScheduler *, unsigned char, EffectTemplate *);
 #else
 extern void FxScheduler_Clean(void *scheduler, int bRemoveTemplates, int arg3);

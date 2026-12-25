@@ -24,7 +24,11 @@ void AIL_close_stream(void *stream) { (void)stream; }
 void *AIL_open_stream(void *dig, const char *filename, int flags)
 { (void)dig; (void)filename; (void)flags; return &streamObject; }
 void AIL_stream_info(void *stream, int *a, int *b, int *c, int *d)
-{ (void)stream; (void)a; *b = 0; (void)c; (void)d; }
+{
+    (void)stream; (void)c; (void)d;
+    if (a) *a = 176400;
+    if (b) *b = 3; /* stereo PCM */
+}
 int AIL_stream_playback_rate(void *stream) { (void)stream; return 44100; }
 void AIL_set_stream_playback_rate(void *stream, int rate) { (void)stream; (void)rate; }
 void AIL_set_stream_volume_levels(void *S, float left, float right)
@@ -90,6 +94,17 @@ int main(void)
                                          channel, SASYS_CGAME) == 5000);
     /* 100 units away straight ahead: attenuated by distance, centred pan. */
     assert(fabsf(leftLevel - 0.225f) < 1e-5f && fabsf(rightLevel - 0.225f) < 1e-5f);
+    org[0] = 0.0f;
+    org[1] = 100.0f;
+    assert(SND_StartAliasStreamOnChannel(&alias, &alias, 0.0f, 0, org, 0.5f, 1.0f, 0, 0.0f, 0, 1,
+                                         channel, SASYS_CGAME) == 5000);
+    assert(fabsf(leftLevel - 0.45f) < 1e-5f && fabsf(rightLevel) < 1e-5f);
+
+    alias.flags = 2 << 7; /* non-spatial stereo */
+    assert(SND_StartAliasStreamOnChannel(&alias, &alias, 0.0f, 0, org, 0.5f, 1.0f, 0, 0.0f, 0, 1,
+                                         channel, SASYS_CGAME) == 5000);
+    assert(g_snd.chaninfo[channel].srcChannelCount == 2);
+    assert(fabsf(leftLevel - 0.5f) < 1e-5f && fabsf(rightLevel - 0.5f) < 1e-5f);
     puts("online: streamed 3D sounds spatialize their own channel by distance and listener axis");
     return 0;
 }

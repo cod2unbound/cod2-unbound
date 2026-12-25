@@ -10,11 +10,7 @@ extern qboolean G_SpawnFloat(const char *key, const char *defaultString, float *
 extern qboolean G_SpawnInt(const char *key, const char *defaultString, int *out);
 extern void Com_Error(int code, const char *fmt, ...);
 extern DObj_s *Com_GetServerDObj(int entNum);
-#if defined(COD2_X64)
-extern qboolean DObjSetControlTagAngles(const DObj *, int *, unsigned int, vec_t *);
-#else
-extern void DObjSetControlTagAngles(DObj_s *obj, int *partBits, unsigned short tag, vec_t *angles);
-#endif
+extern qboolean DObjSetControlTagAngles(const DObj *obj, int *partBits, unsigned int tag, vec_t *angles);
 extern void SV_UnlinkEntity(gentity_t *ent);
 extern void SV_LinkEntity(gentity_t *ent);
 extern void SetClientViewAngle(gentity_t *ent, const vec_t *angle);
@@ -356,7 +352,7 @@ static qboolean turret_behind(gentity_t *self, gentity_t *other)
     Vec3Normalize(dir);
 
     dot = forward[0] * dir[0] + forward[1] * dir[1] + forward[2] * dir[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         float originalDot = dot;
         dot = originalDot - 1.0f < 0.0f ? originalDot : 1.0f;
@@ -370,7 +366,7 @@ static qboolean turret_behind(gentity_t *self, gentity_t *other)
     }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Retail rounds acos to float, then converts degrees with a double constant. */
     angle = (float)((double)Q_acos(dot) * 57.29577951308232);
     return !(angle > yawSpan);
@@ -682,7 +678,7 @@ void G_SpawnTurret(gentity_t *self, const char *weaponinfoname)
     }
 
     if (i == 32) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025G_SpawnTurret: max number of turrets (%d) exceeded", 32);
 #else
         Com_Error(1, "G_SpawnTurret: max number of turrets (%d) exceeded", 32);
@@ -695,7 +691,7 @@ void G_SpawnTurret(gentity_t *self, const char *weaponinfoname)
 
     self->s.weapon = G_GetWeaponIndexForName(weaponinfoname);
     if (!self->s.weapon) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025bad weaponinfo '%s' specified for turret", weaponinfoname);
 #else
         Com_Error(1, "bad weaponinfo '%s' specified for turret", weaponinfoname);
@@ -851,7 +847,7 @@ static void Turret_FillWeaponParms(gentity_t *ent, gentity_t *activator, weaponP
     float flashTag[4][3];
 
     if (!G_DObjGetWorldTagMatrix(ent, SCR_CONST()->tag_flash, (vec3_t *)flashTag)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Couldn't find %s on turret (entity %d, classname '%s').\n",
 #else
         Com_Error(1, "Couldn't find %s on turret (entity %d, classname '%s').\n",
@@ -935,7 +931,7 @@ static void G_PlayerTurretPositionAndBlend(gentity_t *ent, gentity_t *pTurretEnt
 
     numVertChildren = XAnimGetNumChildren(pXAnims, baseAnim);
     if (!numVertChildren) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025Player anim '%s' has no children", XAnimGetAnimDebugName(pXAnims, baseAnim));
 #else
         Com_Error(1, "Player anim '%s' has no children", XAnimGetAnimDebugName(pXAnims, baseAnim));
@@ -954,7 +950,7 @@ static void G_PlayerTurretPositionAndBlend(gentity_t *ent, gentity_t *pTurretEnt
 
         numHorChildren = XAnimGetNumChildren(pXAnims, heightAnim);
         if (!numHorChildren) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\025Player anim '%s' has no children", XAnimGetAnimDebugName(pXAnims, heightAnim));
 #else
             Com_Error(1, "Player anim '%s' has no children", XAnimGetAnimDebugName(pXAnims, heightAnim));

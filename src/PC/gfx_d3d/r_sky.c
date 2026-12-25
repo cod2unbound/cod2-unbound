@@ -55,9 +55,13 @@ extern r_global_permanent_t rgp;
 
 extern unsigned char *r_sunFlareState;
 
+#if COD2_HOSTED
+#include "r_sky/01.inc"
+#else
 extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *dvarName, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterVec3(const char *dvarName, float x, float y, float z, float min, float max, int flags);
+#endif
 extern MaterialHandle Material_RegisterHandle(const char *name, int lightmapIndex, int imageTrack);
 extern void R_LoadSunThroughDvars(const char *sunName, sunflare_t *sun);
 extern void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_t *up);
@@ -120,7 +124,7 @@ void R_Cmd_LoadSun(void)
 
     argc = r->Cmd_Argc();
     if (argc != 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         r->Printf(0, "USAGE: r_loadsun <sunname>\n  sunname must not have an extension\n");
 #else
         r->Printf(0, "usage: loadsun <name>\n");
@@ -129,7 +133,7 @@ void R_Cmd_LoadSun(void)
     }
 
     if ((sv_cheats)->current.enabled == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         r->Printf(0, "You must have cheats enabled to use r_loadsun\n");
 #else
         r->Printf(0, "must be in a level to loadsun\n");
@@ -139,7 +143,7 @@ void R_Cmd_LoadSun(void)
 
     world = rgp.world;
     if (world == NULL) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         r->Printf(0, "You can't r_loadsun while a map isn't loaded\n");
 #else
         r->Printf(0, "must have a world loaded to loadsun\n");
@@ -161,7 +165,7 @@ void R_Cmd_SaveSun(void)
 
     argc = r->Cmd_Argc();
     if (argc != 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         r->Printf(0, "USAGE: r_savesun <sunname>\n  sunname must not have an extension\n");
 #else
         r->Printf(0, "usage: savesun <name>\n");

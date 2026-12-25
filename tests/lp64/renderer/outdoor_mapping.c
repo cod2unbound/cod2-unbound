@@ -55,8 +55,13 @@ void Image_Generate2D(GfxImage *image, byte *pixels, int width, int height, int 
 }
 Bool RB_GetViewport(GfxViewport *viewport)
 { (void)viewport; assert(0); return 0; }
+#ifdef __EMSCRIPTEN__
+void MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(void *matrix, float width, float height)
+{ (void)matrix; (void)width; (void)height; assert(0); }
+#else
 int MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL(float *matrix, float width, float height)
 { (void)matrix; (void)width; (void)height; assert(0); return 0; }
+#endif
 
 int main(void)
 {

@@ -42,6 +42,8 @@ int glCombinerParameterfvNV();
 int glCombinerStageParameterfvNV();
 int glCompressedTexImage2DARB(unsigned int target, int level, unsigned int internalformat, int width, int height, int border, int imageSize, const void *data);
 int glCompressedTexImage3DARB(unsigned int target, int level, unsigned int internalformat, int width, int height, int depth, int border, int imageSize, const void *data);
+#define glCompressedTexSubImage2D Web_CompressedTexSubImage2D
+#define glCompressedTexSubImage3D Web_CompressedTexSubImage3D
 void glCompressedTexSubImage2D(unsigned int target, int level, int xoffset, int yoffset, int width, int height, unsigned int format, int imageSize, const void *data);
 void glCompressedTexSubImage3D(unsigned int target, int level, int xoffset, int yoffset, int zoffset, int width, int height, int depth, unsigned int format, int imageSize, const void *data);
 void glCopyTexSubImage2D(unsigned int target, int level, int xoffset, int yoffset, int x, int y, int width, int height);
@@ -94,7 +96,7 @@ void glScissor(int x, int y, int width, int height);
 int glSetFenceAPPLE();
 int glShadeModel();
 int glStencilFunc();
-int glStencilMask();
+void glStencilMask(unsigned int mask);
 int glStencilOp();
 int glTestFenceAPPLE();
 void glTexCoord2f(float s, float t);
@@ -115,6 +117,7 @@ int glVertexAttribPointerARB(unsigned int index, int size, unsigned int type, un
 int gluCheckExtension();
 void gluOrtho2D(double l, double r, double b, double t);
 
+#define glGetIntegerv webgl2_glGetIntegerv
 #define glDisable webgl2_glDisable
 #define glDrawArrays webgl2_glDrawArrays
 #define glDrawElements webgl2_glDrawElements

@@ -1,0 +1,470 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./tokens.css";
+/* Only the app supplies utilities. Documentation and previous bundles must not seed the next build. */
+@source "../**/*.{ts,tsx}";
+@source not "../core";
+@source "../../index.html";
+
+/*
+  The launcher's theme: the design system's tokens (tokens.css, generated) under shadcn's names, as the website maps
+  them: background = ground, card = panel, foreground = text, muted-foreground = secondary, primary = control,
+  brand and ring = accent, border = panel-stroke, input = well-stroke, muted and sunken = well.
+  The page puts data-theme on <html>: "light", or "dark" (also the value before the script runs).
+*/
+/*
+  The system sheet behind Connect to an address, the downloads list and the questions. The canvas's stylesheet gives
+  these two colours per theme; the design system's token file does not carry them yet, so they are set here.
+*/
+:root {
+  --system-sheet: #282727;
+  --system-sheet-edge: rgba(255, 255, 255, 0.1);
+}
+:root[data-theme="light"] {
+  --system-sheet: #ffffff;
+  --system-sheet-edge: rgba(0, 0, 0, 0.06);
+  /* The tones that are too faint on a row under the pointer or a chosen one, a step nearer to the text. */
+  --row-red: color-mix(in srgb, var(--game-red), var(--text) 12%);
+  --row-green: color-mix(in srgb, var(--game-green), var(--text) 18%);
+  --row-yellow: color-mix(in srgb, var(--game-yellow), var(--text) 18%);
+  --row-cyan: color-mix(in srgb, var(--game-cyan), var(--text) 12%);
+  --row-positive: color-mix(in srgb, var(--positive), var(--text) 18%);
+}
+
+@custom-variant short-window {
+  @media (height < 37.5rem) {
+    @slot;
+  }
+}
+@custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
+
+@theme {
+  /* From here the bar has room for the words about a newer version beside the pages. */
+  --breakpoint-news: 88rem;
+}
+@theme inline {
+  --text-hero: 8.25rem;
+  --text-hero-small: 5.75rem;
+  --leading-hero: 0.86;
+  --color-background: var(--ground);
+  --color-foreground: var(--text);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--glass-solid);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--control);
+  --color-primary-foreground: var(--prominent-text);
+  --color-secondary: var(--button-fill);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--well);
+  --color-muted-foreground: var(--secondary);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--heading);
+  --color-destructive: var(--negative);
+  --color-border: var(--panel-stroke);
+  --color-input: var(--well-stroke);
+  --color-ring: var(--accent);
+  --color-brand: var(--accent);
+  --color-sunken: var(--well);
+
+  /* The rest of the palette under its own names. */
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-crate: var(--crate);
+  --color-well: var(--well);
+  --color-well-stroke: var(--well-stroke);
+  --color-heading: var(--heading);
+  --color-tertiary: var(--tertiary);
+  --color-body: var(--body);
+  --color-numeral: var(--numeral);
+  --color-link: var(--link);
+  --color-address: var(--address);
+  --color-hint: var(--hint);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-caution: var(--caution);
+  --color-separator: var(--separator);
+  --color-selection: var(--selection);
+  --color-selection-stroke: var(--selection-stroke);
+  --color-chip-text: var(--chip-text);
+  --color-chip-icon: var(--chip-icon);
+  --color-glass: var(--glass-fill);
+  --color-glass-solid: var(--glass-solid);
+  --color-glass-stroke: var(--glass-stroke);
+  --color-glass-highlight: var(--glass-highlight);
+  --color-track: var(--track);
+  --color-hover: var(--hover);
+  --color-press: var(--press);
+  --color-button: var(--button-fill);
+  --color-button-hover: var(--button-fill-hover);
+  --color-button-stroke: var(--button-stroke);
+  --color-field: var(--field);
+  --color-knob: var(--knob);
+  --color-scrim: var(--scrim);
+  --color-on-art: var(--ink-on-art);
+  --color-prominent-top: var(--prominent-top);
+  --color-prominent-bottom: var(--prominent-bottom);
+  --color-prominent-text: var(--prominent-text);
+  --color-prominent-edge: var(--prominent-edge);
+  --color-prominent-glow: var(--prominent-glow);
+  --color-compare: var(--compare);
+  --color-key-movement: var(--key-movement);
+  --color-key-communication: var(--key-communication);
+  --color-key-combat: var(--key-combat);
+  --color-key-game: var(--key-game);
+  --color-key-unbound: var(--key-unbound);
+  --color-game-red: var(--game-red);
+  --color-game-green: var(--game-green);
+  --color-game-yellow: var(--game-yellow);
+  --color-game-blue: var(--game-blue);
+  --color-game-cyan: var(--game-cyan);
+  --color-game-violet: var(--game-violet);
+
+  --font-sans: var(--font-sf);
+  --font-mono: var(--font-courier);
+}
+
+/* These sizes leave line height to the surrounding type style. */
+@theme inline {
+  --text-tag: 0.5rem;
+  --text-caption: 0.6875rem;
+  --text-control: 0.8125rem;
+  --text-interface: 0.875rem;
+  --text-intro: 0.9375rem;
+  --text-subhead: 1.0625rem;
+  --text-section: 1.1875rem;
+  --text-dialog: 1.375rem;
+  --text-empty: 1.625rem;
+  --text-notice: 1.75rem;
+  --text-page: 1.875rem;
+  --text-host: 2.125rem;
+  --text-display: 2.5rem;
+  --text-splash: 3.125rem;
+  --text-setup: 3.5rem;
+  --font-weight-panel: 650;
+  --leading-stencil: 0.9;
+  --leading-page: 1.1;
+  --leading-display: 1.15;
+  --leading-panel: 1.2;
+  --leading-interface: 1.35;
+  --leading-help: 1.4;
+  --leading-copy: 1.45;
+  --leading-parent: inherit;
+  --tracking-page: -0.01em;
+  --tracking-stencil: 0.02em;
+  --tracking-empty: 0.12em;
+  --tracking-section: 0.24em;
+  --tracking-notice: 0.28em;
+  --tracking-eyebrow: 0.32em;
+  --tracking-kicker: 0.34em;
+
+  --radius-line: 0.0625rem;
+  --radius-detail: 0.1875rem;
+  --radius-action: 0.5625rem;
+  --radius-control: 0.625rem;
+  --drop-shadow-start: 0 0.1875rem 0.4375rem rgb(0 0 0 / 0.4);
+  --drop-shadow-about: 0 0.1875rem 0.5625rem rgb(0 0 0 / 0.4);
+  --drop-shadow-dialog: 0 0.25rem 0.5625rem rgb(0 0 0 / 0.4);
+  --drop-shadow-phone: 0 0.375rem 1rem rgb(0 0 0 / 0.4);
+  --drop-shadow-settings: 0 0.4375rem 1.1875rem rgb(0 0 0 / 0.4);
+  --drop-shadow-welcome: 0 0.5rem 1.3125rem rgb(0 0 0 / 0.4);
+  --blur-glass: 1.75rem;
+  --shadow-highlight: inset 0 0.0625rem 0 var(--glass-highlight);
+  --shadow-sheet: 0 1.375rem 3.75rem var(--glass-shadow);
+  --shadow-settings: 0 0 0 0.0625rem rgb(255 255 255 / 0.08), 0 2.5rem 5.625rem rgb(0 0 0 / 0.5);
+  --shadow-settings-light: 0 0 0 0.0625rem rgb(0 0 0 / 0.06), 0 2.5rem 5.625rem rgb(60 50 20 / 0.25);
+  --color-sheet-action: color-mix(in srgb, var(--prominent-top) 50%, var(--prominent-bottom));
+  --color-start-scrim: color-mix(in srgb, var(--scrim) 80%, transparent);
+  --color-link-panel: color-mix(in srgb, var(--panel) 88%, transparent);
+  /* The number, tag and remove button on a map's picture: the same dark in both themes. */
+  --color-art-tag: rgb(13 15 12 / 0.72);
+  --color-art-tag-edge: rgb(255 255 255 / 0.16);
+  --color-art-tag-text: #f3ecdc;
+  /* A setup's picture keeps the dark theme's inks in both themes, because its shade does. */
+  --color-art-heading: #f3ecdc;
+  --color-art-text: #e2dbc9;
+  --color-art-gold: #e2bd72;
+  --color-art-eyebrow: #f2d394;
+  --color-art-badge: #1b1f17;
+  --color-art-badge-edge: #0d0f0c;
+  --color-art-edge: rgb(255 255 255 / 0.08);
+  --color-art-dot: rgb(255 255 255 / 0.38);
+  --grid-template-columns-home: minmax(0, 1.3fr) minmax(0, 0.9fr);
+  --grid-template-columns-home-wide: minmax(0, 1.35fr) minmax(0, 0.8fr) minmax(0, 0.95fr);
+  /* Quarters of a letter key: 58 for the main block, 71 with the arrows' block, 88 with the number pad. */
+  --grid-template-columns-keyboard: repeat(58, minmax(0, 1fr));
+  --grid-template-columns-keyboard-wide: repeat(71, minmax(0, 1fr));
+  --grid-template-columns-keyboard-full: repeat(88, minmax(0, 1fr));
+  --grid-template-columns-checker-start: 1.3fr 1fr;
+  --grid-template-columns-checker: minmax(0, 1fr) 23.75rem;
+  --grid-template-columns-checker-small: minmax(0, 1fr) 19rem;
+  --grid-template-columns-text: auto minmax(0, 1fr);
+  --grid-template-columns-review: 6.75rem minmax(0, 1fr) 4rem 4.5rem 5.125rem;
+}
+
+@utility sheet-tone {
+  --tertiary: var(--on-system-sheet-tertiary);
+}
+/* A key by what it does, on the keyboard and mouse drawings. */
+@utility key-fill-* {
+  --key-tone: --value(--color-key-*);
+  color: var(--text);
+  background-color: color-mix(in srgb, var(--key-tone) 23%, var(--panel));
+  border-color: color-mix(in srgb, var(--key-tone) 52%, transparent);
+}
+@utility key-hatched {
+  background-image: repeating-linear-gradient(135deg, var(--track) 0 0.09375rem, transparent 0.09375rem 0.375rem);
+}
+/* The tall Return of ISO and JIS keyboards. Its lower half is narrower. */
+@utility key-return {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 27% 100%, 27% 47%, 0 47%);
+}
+@utility mouse-shape {
+  border-radius: 2.6875rem / 3.25rem 3.25rem 2.75rem 2.75rem;
+}
+/* The small text of a row under the pointer or a chosen one keeps its contrast on the row's own ground. */
+@utility row-tones {
+  --tertiary: var(--secondary);
+  --hint: var(--secondary);
+  [data-theme="light"] & {
+    --game-red: var(--row-red);
+    --game-green: var(--row-green);
+    --game-yellow: var(--row-yellow);
+    --game-cyan: var(--row-cyan);
+    --positive: var(--row-positive);
+  }
+}
+@utility server-fade {
+  mask-image: linear-gradient(180deg, black calc(100% - 2.5rem), transparent);
+}
+@utility min-h-home {
+  min-block-size: max(100vh, 45rem);
+  @variant xl {
+    min-block-size: max(100vh, 56.25rem);
+  }
+}
+/* Reduce the top gap in short windows so the folder picker fits above the step bar. */
+@utility setup-form-start {
+  padding-block-start: clamp(0.75rem, 100dvh - 28rem, 5.25rem);
+}
+@utility max-w-dialog {
+  max-inline-size: calc(100vw - var(--web-gutter));
+}
+/* A sheet opens near the top of the page, and moves up before it scrolls. */
+@utility sheet-top {
+  --sheet-start: clamp(--spacing(4), 100dvh - --spacing(160), --spacing(19));
+  max-block-size: calc(100dvh - var(--sheet-start) - --spacing(4));
+  &[data-slot="dialog-content"] {
+    inset-block-start: var(--sheet-start);
+  }
+}
+/* The sheets of Servers and Hosting open lower, as on their boards. */
+@utility sheet-lower {
+  --sheet-start: clamp(--spacing(4), 100dvh - --spacing(140), --spacing(37.5));
+  max-block-size: calc(100dvh - var(--sheet-start) - --spacing(4));
+  &[data-slot="dialog-content"] {
+    inset-block-start: var(--sheet-start);
+  }
+}
+/* Jump to opens a little lower, and its list scrolls before the panel leaves the window. */
+@utility jump-top {
+  --jump-start: clamp(--spacing(4), 100dvh - --spacing(140), --spacing(30));
+  &[data-slot="dialog-content"] {
+    inset-block-start: var(--jump-start);
+  }
+}
+@utility jump-list {
+  max-block-size: calc(100dvh - var(--jump-start) - --spacing(33));
+}
+/* Let the list scroll between the header and actions. Leave room below the sheet
+   when a short game window cannot fit the full list at its usual offset. */
+@utility review-sheet {
+  --review-start: clamp(--spacing(4), 100dvh - --spacing(144), --spacing(17.5));
+  max-block-size: calc(100dvh - var(--review-start) - --spacing(4));
+  /* Override the popup's default top even when Tailwind emits it later. */
+  &[data-slot="dialog-content"] {
+    inset-block-start: var(--review-start);
+  }
+}
+@utility max-h-dialog {
+  max-block-size: calc(100vh - var(--web-gutter));
+}
+
+@utility home-scrim {
+  --scrim-strength: 58%;
+  &:where([data-theme="light"] *) {
+    --scrim-strength: 70%;
+  }
+  --tint: color-mix(in srgb, var(--ground) var(--scrim-strength), transparent);
+  background: linear-gradient(90deg, var(--tint) 0 34%, transparent 70%);
+}
+@utility title-glow {
+  --title-opacity: 0.45;
+  text-shadow: 0 0.375rem 2.5rem rgb(0 0 0 / var(--title-opacity));
+}
+@utility phone-scrim {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ground) 30%, transparent), var(--ground));
+}
+@utility setup-dusk {
+  background: linear-gradient(180deg, #0a1214 0 11.25rem, #0a0907 48.75rem);
+}
+@utility setup-day {
+  background: linear-gradient(180deg, var(--ground), transparent 22% 76%, var(--ground));
+}
+@utility setup-vignette {
+  background: radial-gradient(70% 62% at 50% 46%,
+    color-mix(in srgb, var(--ground) 86%, transparent),
+    color-mix(in srgb, var(--ground) 66%, transparent) 60%,
+    color-mix(in srgb, var(--ground) 40%, transparent));
+}
+/* The shade under a setup's name, on whatever picture is behind it. */
+@utility art-shade {
+  background: linear-gradient(180deg, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0.5) 42%, rgb(0 0 0 / 0.88) 100%);
+}
+/* Glass on a picture: the dark theme's in both themes. */
+@utility art-glass {
+  @apply backdrop-blur-glass backdrop-saturate-170;
+  /* A button's own colours come later in the sheet and follow the theme. */
+  &[data-slot="button"] {
+    color: var(--color-art-heading);
+    background: rgb(26 28 22 / 0.46);
+    border-color: rgb(255 255 255 / 0.11);
+    box-shadow: inset 0 0.0625rem 0 rgb(255 255 255 / 0.17), 0 1.125rem 3rem rgb(0 0 0 / 0.36);
+    &:hover {
+      background: rgb(46 49 39 / 0.62);
+    }
+  }
+}
+@utility row-divider {
+  @apply border-bs border-separator;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply bg-background;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    margin: 0;
+    @apply text-interface leading-interface;
+  }
+  a {
+    @apply text-link no-underline;
+  }
+  button {
+    font: inherit;
+  }
+  :focus-visible {
+    outline: 0.1875rem solid color-mix(in srgb, var(--accent) 75%, transparent);
+    outline-offset: 0.125rem;
+  }
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Type styles from the design system (app faces). Size is part of each style. */
+@utility stencil {
+  @apply font-stencil font-extrabold uppercase tracking-stencil leading-stencil;
+}
+@utility eyebrow {
+  @apply font-stencil text-brand text-control font-bold uppercase leading-none tracking-eyebrow;
+}
+@utility t-page {
+  @apply text-heading text-page font-bold leading-page tracking-page;
+}
+@utility t-panel {
+  @apply text-heading text-subhead font-panel;
+}
+@utility t-sub {
+  @apply text-muted-foreground text-control leading-copy;
+  text-wrap: pretty;
+}
+@utility t-help {
+  @apply text-tertiary text-xs leading-help;
+  text-wrap: pretty;
+}
+@utility t-sec {
+  @apply text-muted-foreground text-control font-semibold;
+}
+@utility t-label {
+  @apply text-tertiary text-caption font-semibold;
+}
+
+/* Glass: the chrome material (top bar, chips, menus, setup panels). A backdrop blur has no single utility. */
+@utility glass {
+  @apply bg-glass border border-glass-stroke backdrop-blur-glass backdrop-saturate-170;
+  box-shadow:
+    inset 0 0.0625rem 0 var(--glass-highlight),
+    0 1.125rem 3rem var(--glass-shadow);
+  @media (prefers-reduced-transparency: reduce) {
+    @apply bg-glass-solid backdrop-blur-none;
+  }
+}
+
+/* People who ask for more contrast get full-strength secondary text and firmer edges. */
+@media (prefers-contrast: more) {
+  :root {
+    --secondary: var(--text);
+    --tertiary: var(--text);
+    --panel-stroke: color-mix(in oklch, var(--text) 55%, transparent);
+    --well-stroke: color-mix(in oklch, var(--text) 60%, transparent);
+  }
+}
+
+/*
+  The registry's components, as the boards draw them. Their outer parts take classes where they are used; the inner
+  parts below take no classes, so they are restyled here by their data-slot. These rules are outside any layer, so
+  they win over the components' own utility classes without editing the fetched files.
+*/
+[data-slot="dialog-overlay"] {
+  background-color: var(--scrim);
+  backdrop-filter: none;
+}
+/* The switch is 40 by 24 with a 20 px knob, 2 px from each end (1 px of transparent border, 1 px of margin). */
+[data-slot="switch"][data-size="default"] [data-slot="switch-thumb"] {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-inline-start: 0.0625rem;
+  background-color: var(--knob);
+  box-shadow: 0 0.0625rem 0.1875rem rgb(0 0 0 / 0.35);
+  --tw-translate-x: 0;
+}
+[data-slot="switch"][data-size="default"] [data-slot="switch-thumb"][data-checked] {
+  --tw-translate-x: 1rem;
+}
+/* One bar: an 8 px track with the gold of the prominent action. */
+[data-slot="progress-track"] {
+  block-size: 0.5rem;
+  border-radius: 0.25rem;
+  background-color: var(--track);
+}
+[data-slot="progress-indicator"] {
+  border-radius: 0.25rem;
+  background: linear-gradient(90deg, var(--prominent-bottom), var(--prominent-top));
+  transition-duration: 300ms;
+}
+/* A wait without a measure (a link being checked): a short stretch of the bar moves along the track. */
+[data-slot="progress-indicator"][data-indeterminate] {
+  inline-size: 40%;
+  animation: w07-sweep 1.6s ease-in-out infinite alternate;
+}
+@keyframes w07-sweep {
+  from { translate: 0 0; }
+  to { translate: 150% 0; }
+}

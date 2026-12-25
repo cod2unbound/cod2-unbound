@@ -21,7 +21,7 @@ const dvar_t *cl_paused = &paused, *sv_paused = &paused;
 const dvar_t *cl_timeout = &timeout, *cl_connectTimeout = &connectTimeout, *cl_ingame = &ingame;
 const dvar_t *com_sv_running = &running, *com_expectedHunkUsage = &hunkUsage;
 static int drops;
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || defined(__EMSCRIPTEN__)) && COD2_IS_PATCH_13
 const clientConnection_t *clc = clientConnections;
 int lastUpdateKeyAuthTime;
 static dvar_t lanAuthorize;
@@ -248,6 +248,16 @@ int main(void)
     }
     assert(reconnects == 1 && drops == 1);
     puts("online: a stalled map change reconnects once; silence, downloads and a game state do not");
+
+    clientConnections[0].state = CA_CONNECTING;
+    clientConnections[0].lastPacketTime = cls.realtime - 1000;
+    CL_Frame(8);
+    assert(drops == 1);
+    clientConnections[0].lastPacketTime = 1000;
+    CL_Frame(8);
+    assert(drops == 2);
+    puts("online: active and connecting timeouts follow received packets and still detect silence");
+
     test_file_request();
 
     const int before = drops;

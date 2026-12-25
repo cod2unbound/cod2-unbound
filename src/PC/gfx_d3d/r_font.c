@@ -167,7 +167,7 @@ int R_TextHeight(FontHandle font)
     return font->pixelHeight;
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
 /* CoD2x text.cpp: double colours and cl_hideServerIp in drawn text. */
 extern const char *Cod2x_HideIpText(const char *text, char *buffer, size_t size);
 extern const char *Cod2x_ResolveDoubleColors(const char *text, char *buffer, size_t size);
@@ -176,8 +176,8 @@ extern const short *Cod2x_HideIpCells(const short *cells, int count, short *buff
 
 int R_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, float xScale, float yScale, const vec_t *color, int style)
 {
-#if defined(COD2_X64)
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     /* CoD2x text.cpp: vanilla double colours ("^^11Name") draw as the colour they stand for. */
     char resolved[1024];
     text = Cod2x_ResolveDoubleColors(text, resolved, sizeof(resolved));
@@ -325,7 +325,8 @@ static __attribute_regparm__(3)
         unsigned short entry = (unsigned short)string[i];
         unsigned char value = (unsigned char)entry;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+        /* CL_WriteConsoleEncodedByte stores the command above its value. */
         switch ((unsigned char)(entry >> 8)) {
 #else
         switch (value) {
@@ -417,7 +418,7 @@ static inline __attribute__((always_inline)) int R_TextWidth_inl(const char *tex
     return maxWidth;
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
 /* ---- CoD2x text codes (CoD2x src/mss32/text.cpp) ---------------------------
    Text with CoD2x codes is drawn here piece by piece, each piece in its own colour
    and font, through the engine's own text command. Vanilla "^N" codes are read
@@ -801,13 +802,20 @@ static float R_Cod2xConsoleLine(const short *cells, int count, FontHandle font, 
 
 int R_TextWidth(const char *text, int maxChars, FontHandle font)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
-    char resolved[1024], hidden[1024];
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED
+    char resolved[1024];
+#endif
+    char hidden[1024];
+#if COD2_RECONCILED
     /* CoD2x text.cpp: "^^11" measures like "^1". */
     text = Cod2x_ResolveDoubleColors(text, resolved, sizeof(resolved));
+#endif
     text = Cod2x_HideIpText(text, hidden, sizeof(hidden));
+#if COD2_RECONCILED
     if (R_Cod2xHasCodes(text))
         return R_Cod2xTextWidth(text, maxChars, font);
+#endif
 #endif
     return R_TextWidth_inl(text, maxChars, font);
 }
@@ -826,15 +834,17 @@ int R_ConsoleTextWidth(const short int *string, int maxChars, FontHandle font)
         return 0;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     {
         static short hidden[1024];
         string = Cod2x_HideIpCells(string, maxChars, hidden, 1024);
+#if COD2_RECONCILED
         if (R_Cod2xCellsHaveCodes(string, maxChars))
         {
             static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
             return (int)R_Cod2xConsoleLine(string, maxChars, font, 0.0f, 0.0f, 1.0f, 1.0f, white, 0, 1);
         }
+#endif
     }
 #endif
     stringRemaining = string;
@@ -880,14 +890,16 @@ int R_DrawConsoleText(const short int *string, int maxChars, FontHandle font, fl
         return 0;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
     {
         static short hidden[1024];
         string = Cod2x_HideIpCells(string, maxChars, hidden, 1024);
+#if COD2_RECONCILED
         if (R_Cod2xCellsHaveCodes(string, maxChars)) {
             R_Cod2xConsoleLine(string, maxChars, font, x, y, xScale, yScale, color, style, 0);
             return 0;
         }
+#endif
     }
 #endif
     stringRemaining = string;
@@ -897,7 +909,7 @@ int R_DrawConsoleText(const short int *string, int maxChars, FontHandle font, fl
         stringRemaining = R_GetConsoleString(stringRemaining, &maxChars, convertedString, curColor, &iconWasFound);
 
         if (convertedString[0] != '\0') {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
             /* The engine's own command: plain console text is not read for CoD2x codes. */
             R_AddCmdDrawTextCmd(convertedString, 0x7fffffff, font, x + xOfs, y, xScale, yScale, curColor, style, -1, 0);
 #else

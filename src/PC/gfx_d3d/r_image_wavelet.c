@@ -17,7 +17,7 @@ static void Wavelet_AdvanceBits(WaveletDecode *decode, int numBits)
     unsigned short newBit = decode->bit + numBits;
     decode->data += (newBit >> 3);
     decode->bit = newBit & 7;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* One past the end marks a file that is too short. */
     if (decode->end && decode->data > decode->end)
         decode->data = decode->end + 1;

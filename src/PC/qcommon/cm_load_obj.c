@@ -2,7 +2,7 @@
 #include "imports.h"
 
 extern float sqrtf(float x);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern float fabsf(float x);
 #endif
 
@@ -105,7 +105,7 @@ void CMod_LoadPlanes(const byte *base, const lump_t *l)
     in = base + l->fileofs;
 
     if (l->filelen & 0xf) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "MOD_LoadBmodel: funny lump size");
 #else
         Com_Error(ERR_DROP, "CMod_LoadPlanes: funny lump size");
@@ -119,7 +119,7 @@ void CMod_LoadPlanes(const byte *base, const lump_t *l)
 #endif
 
     if (count <= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "Map with no planes");
 #else
         Com_Error(ERR_DROP, "CMod_LoadPlanes: map has no planes");
@@ -177,7 +177,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
     const vec_t *curMaxs;
 
     node = (cLeafBrushNode_t *)TempMalloc(sizeof(cLeafBrushNode_t));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memset(node, 0, sizeof(*node));
 #endif
     node->axis = 0;
@@ -221,7 +221,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                         splitMin = bmin;
                 } else {
                     float bmax = ((float *)&brush_j->maxs)[axisLoop];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (bmax <= pivot) {
 #else
                     if (bmax >= pivot) {
@@ -269,7 +269,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                         splitMin = bmin;
                 } else {
                     float bmax = ((float *)&brush_j->maxs)[axisLoop];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (bmax <= pivot) {
 #else
                     if (bmax >= pivot) {
@@ -305,7 +305,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
         curMaxs++;
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     bestAxis = -1;
 #endif
 
@@ -313,7 +313,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
 
         node->leafBrushCount = (short)numLeafBrushes;
         if ((int)(short)numLeafBrushes != numLeafBrushes) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_PartionLeafBrushes_r: leafBrushCount exceeded");
 #else
             Com_Error(ERR_DROP, "CMod_PartionLeafBrushes_r: numLeafBrushes overflows a short");
@@ -349,7 +349,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
             float bmin = ((float *)&b->mins)[bestAxis];
             float bmax = ((float *)&b->maxs)[bestAxis];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!(bmin >= bestDist) && !(bestDist >= bmax)) {
 #else
             if (bmin < bestDist && bestDist < bmax) {
@@ -387,7 +387,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                         cbrush_t *b = brushesBase + brushIdx;
                         float bmin = ((float *)&b->mins)[bestAxis];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         if (bmin < bestDist) {
 #else
                         if (bmin >= bestDist) {
@@ -395,7 +395,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                             continue;
                         }
                         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             float diff = bmin - bestDist;
 #else
                             float diff = bestDist - bmin;
@@ -412,7 +412,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                     }
                 } else {
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                     tolerance = 3.4028234663852886e+38f;
 #endif
                     for (m = 0; m < numLeafBrushes; m++) {
@@ -422,7 +422,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                         float bmax_val;
 
                         bmax_val = ((float *)&b->maxs)[bestAxis];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         if (bmax_val > bestDist) {
 #else
                         if (bmax_val <= bestDist) {
@@ -430,13 +430,13 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                             continue;
                         }
                         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             float diff = bestDist - bmax_val;
 #else
                             float diff = bval - bestDist;
 #endif
                             float test = diff - tolerance;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             if (!(test < 0.0f)) {
 #else
                             if (test >= 0.0f) {
@@ -472,7 +472,7 @@ static cLeafBrushNode_t *CMod_PartionLeafBrushes_r(unsigned short *leafBrushes, 
                 encoded = childOffset;
                 node->data.children.childOffset[sideIdx] = (unsigned short)encoded;
                 if ((int)(unsigned short)encoded != encoded) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(ERR_DROP, "\x15" "CMod_PartionLeafBrushes_r: child exceeded");
 #else
                     Com_Error(ERR_DROP, "CMod_PartionLeafBrushes_r: childOffset overflows a short");
@@ -611,7 +611,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 #else
         if (matLumpLen % 72 != 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadMaterials: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadMaterials: funny lump size");
@@ -623,7 +623,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         count = matLumpLen / 72;
 #endif
         if (count <= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "Map with no materials");
 #else
             Com_Error(ERR_DROP, "CMod_LoadMaterials: map has no materials");
@@ -653,7 +653,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 
         inBrush = bspBase + header->lumps[6].fileofs;
         if (header->lumps[6].filelen & 3) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadBrushes: funny lump size");
@@ -668,7 +668,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         inSides = bspBase + header->lumps[5].fileofs;
         sideLumpLen = header->lumps[5].filelen;
         if (sideLumpLen & 7) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadBrushes: funny lump size");
@@ -679,13 +679,13 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 #else
         sideCount = sideLumpLen >> 3;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         sideCount -= brushCount * 6;
         if (sideCount < 0) {
 #else
         if (sideCount - brushCount * 6 < 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: bad side count");
 #else
             Com_Error(ERR_DROP, "CMod_LoadBrushSides: too few sides");
@@ -704,7 +704,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         cmLocal->brushes = outBrush;
         cmLocal->numBrushes = (unsigned short)brushCount;
         if ((int)(unsigned short)brushCount != brushCount) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: cm.numBrushes exceeded");
 #else
             Com_Error(ERR_DROP, "CMod_LoadBrushes: numBrushes overflows a short");
@@ -719,7 +719,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
             numSides = (int)*(const short *)inBrush - 6;
             outBrush->numsides = numSides;
             if (numSides < 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: brush has less than 6 sides");
 #else
                 Com_Error(ERR_DROP, "CMod_LoadBrushes: bad numsides");
@@ -747,7 +747,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 
                     materialNum = *(const int *)(inSides + 4);
                     if (materialNum < 0 || materialNum >= cmLocal->numMaterials) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: bad materialNum: %i", materialNum);
 #else
                         Com_Error(ERR_DROP, "CMod_LoadBrushes: bad materialNum: %i", materialNum);
@@ -756,7 +756,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 
                     outBrush->axialMaterialNum[sideIdx][axialIdx] = (short)materialNum;
                     if ((int)(short)materialNum != materialNum) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: axialMaterialNum exceeded");
 #else
                         Com_Error(ERR_DROP, "CMod_LoadBrushSides: materialNum overflows a short");
@@ -780,7 +780,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                     outSides->plane = cml.planes + planeNum;
                     outSides->materialNum = *(const int *)(inSides + 4);
                     if (outSides->materialNum < 0 || outSides->materialNum >= cmLocal->numMaterials) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: bad materialNum: %i", outSides->materialNum);
 #else
                         Com_Error(ERR_DROP, "CMod_LoadBrushes: bad materialNum: %i", outSides->materialNum);
@@ -793,7 +793,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 
             materialNum = (int)((const short *)inBrush)[1];
             if (materialNum < 0 || materialNum >= cmLocal->numMaterials) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "CMod_LoadBrushes: bad materialNum: %i", materialNum);
 #else
                 Com_Error(ERR_DROP, "CMod_LoadBrushes: bad materialNum: %i", materialNum);
@@ -812,7 +812,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 
         in = bspBase + header->lumps[27].fileofs;
         if (header->lumps[27].filelen & 3) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafBrushes: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadLeafBrushes: funny lump size");
@@ -832,7 +832,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
             int val = *(const int *)in;
             *out = (unsigned short)val;
             if ((int)(unsigned short)val != val) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafBrushes: brushIndex exceeded");
 #else
                 Com_Error(ERR_DROP, "CMod_LoadLeafBrushes: leaf brush overflows a short");
@@ -849,7 +849,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 
         in = bspBase + header->lumps[34].fileofs;
         if (header->lumps[34].filelen & 0x1f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadCollisionAabbTrees: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadCollisionAabbTrees: funny lump size");
@@ -895,7 +895,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 #else
         if (leafLumpLen % 36 != 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafs: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadLeafs: funny lump size");
@@ -907,7 +907,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         count = leafLumpLen / 36;
 #endif
         if (count <= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "Map with no leafs");
 #else
             Com_Error(ERR_DROP, "CMod_LoadLeafs: map has no leafs");
@@ -923,7 +923,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                 int cluster = ((const dleaf_ondisk_t *)in)->cluster;
                 out->cluster = (short)cluster;
                 if ((int)(short)cluster != cluster) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafs: cluster exceeded");
 #else
                     Com_Error(ERR_DROP, "CMod_LoadLeafs: cluster overflows a short");
@@ -934,7 +934,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                     int fcaa = ((const dleaf_ondisk_t *)in)->firstCollAabbIndex;
                     out->firstCollAabbIndex = (unsigned short)fcaa;
                     if ((int)(unsigned short)fcaa != fcaa) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafs: firstCollAabbIndex exceeded");
 #else
                         Com_Error(ERR_DROP, "CMod_LoadLeafs: firstCollAabbIndex overflows an unsigned short");
@@ -946,7 +946,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                     int cac = ((const dleaf_ondisk_t *)in)->collAabbCount;
                     out->collAabbCount = (unsigned short)cac;
                     if ((int)(unsigned short)cac != cac) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafs: collAabbCount exceeded");
 #else
                         Com_Error(ERR_DROP, "CMod_LoadLeafs: collAabbCount overflows an unsigned short");
@@ -961,7 +961,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                 int fcaa = ((const dleaf_ondisk_t *)in)->firstCollAabbIndex;
                 out->firstCollAabbIndex = (unsigned short)fcaa;
                 if ((int)(unsigned short)fcaa != fcaa) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafs: firstCollAabbIndex exceeded");
 #else
                     Com_Error(ERR_DROP, "CMod_LoadLeafs: firstCollAabbIndex overflows an unsigned short");
@@ -971,7 +971,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                 int cac = ((const dleaf_ondisk_t *)in)->collAabbCount;
                 out->collAabbCount = (unsigned short)cac;
                 if ((int)(unsigned short)cac != cac) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafs: collAabbCount exceeded");
 #else
                     Com_Error(ERR_DROP, "CMod_LoadLeafs: collAabbCount overflows an unsigned short");
@@ -997,7 +997,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 #else
         if (subLumpLen % 48 != 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadSubmodels: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadSubmodels: funny lump size");
@@ -1009,13 +1009,13 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         count = subLumpLen / 48;
 #endif
         if (count <= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "Map with no models");
 #else
             Com_Error(ERR_DROP, "CMod_LoadSubmodels: map has no submodels");
 #endif
         }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (count > 1023) {
             Com_Error(ERR_DROP, "CMod_LoadSubmodels: too many submodels");
         }
@@ -1024,7 +1024,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         out = (cmodel_t *)CM_Hunk_Alloc(count * 72, "CMod_LoadSubmodels", 0x18);
         cmLocal->cmodels = out;
         cmLocal->numSubModels = count;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (count > 1023) {
             Com_Error(ERR_DROP, "\x15" "MAX_SUBMODELS exceeded");
         }
@@ -1040,7 +1040,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                 out[i].mins[j] = minVal;
                 out[i].maxs[j] = maxVal;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 absMin = fabsf(minVal);
                 absMax = fabsf(maxVal);
                 extent[j] = (absMin - absMax) < 0.0f ? absMax : absMin;
@@ -1057,7 +1057,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                 int numBrushes = ((const dsubmodel_ondisk_t *)in)->numBrushes;
                 out[i].leaf.collAabbCount = (unsigned short)numBrushes;
                 if ((int)(unsigned short)numBrushes != numBrushes) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(ERR_DROP, "\x15" "CMod_LoadSubmodels: collAabbCount exceeded");
 #else
                     Com_Error(ERR_DROP, "CMod_LoadSubmodels: collAabbCount overflows a short");
@@ -1067,7 +1067,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                 int firstBrush = ((const dsubmodel_ondisk_t *)in)->firstBrush;
                 out[i].leaf.firstCollAabbIndex = (unsigned short)firstBrush;
                 if ((int)(unsigned short)firstBrush != firstBrush) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(ERR_DROP, "\x15" "CMod_LoadSubmodels: firstCollAabbIndex exceeded");
 #else
                     Com_Error(ERR_DROP, "CMod_LoadSubmodels: firstCollAabbIndex overflows a short");
@@ -1166,7 +1166,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
             numBrushes = *(const int *)(submodelIn + i * 0x30 + 0x2C);
             firstBrush = *(const int *)(submodelIn + i * 0x30 + 0x28);
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             if (numBrushes <= 0)
                 continue;
 #endif
@@ -1179,7 +1179,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                     int brushIdx = firstBrush + j;
                     indexes[j] = (unsigned short)brushIdx;
                     if ((int)(unsigned short)brushIdx != brushIdx) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         Com_Error(ERR_DROP, "\x15" "CMod_LoadSubmodelBrushNodes: leafBrushes exceeded");
 #else
                         Com_Error(ERR_DROP, "CMod_LoadSubmodelBrushNodes: brush index overflows a short");
@@ -1221,7 +1221,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         box_brush->contents = -1;
 
         cmLocal->box_model.leaf.leafBrushNode = -1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* The temporary model must enter broadphase for every content mask.
          * Mac reference initializes the aggregate brush mask to -1. */
         cmLocal->box_model.leaf.brushContents = -1;
@@ -1326,7 +1326,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 #else
         if (nodeLumpLen % 36 != 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "MOD_LoadBmodel: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadNodes: funny lump size");
@@ -1338,7 +1338,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         count = nodeLumpLen / 36;
 #endif
         if (count <= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "Map has no nodes");
 #else
             Com_Error(ERR_DROP, "CMod_LoadNodes: map has no nodes");
@@ -1363,7 +1363,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
                 int child = ((const dnode_ondisk_t *)in)->children[j];
                 out->children[j] = (short)child;
                 if ((int)(short)child != child) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(ERR_DROP, "\x15" "CMod_LoadNodes: children exceeded");
 #else
                     Com_Error(ERR_DROP, "CMod_LoadNodes: child overflows a short");
@@ -1382,7 +1382,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 
         in = bspBase + header->lumps[28].fileofs;
         if (header->lumps[28].filelen & 3) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadLeafSurfaces: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadLeafSurfaces: funny lump size");
@@ -1411,7 +1411,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 
         in = bspBase + header->lumps[29].fileofs;
         if (header->lumps[29].filelen & 0xf) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadCollisionVerts: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadCollisionVerts: funny lump size");
@@ -1449,7 +1449,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 #else
         if (edgeLumpLen % 56 != 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadCollisionEdges: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadCollisionEdges: funny lump size");
@@ -1505,7 +1505,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 #else
         if (triLumpLen % 72 != 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadCollisionTriangles: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadCollisionTriangles: funny lump size");
@@ -1559,7 +1559,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 #else
         if (borderLumpLen % 28 != 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadCollisionBorders: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadCollisionBorders: funny lump size");
@@ -1601,7 +1601,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
 #else
         if (partLumpLen % 12 != 0) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "CMod_LoadCollisionPartitions: funny lump size");
 #else
             Com_Error(ERR_DROP, "CMod_LoadCollisionPartitions: funny lump size");
@@ -1661,7 +1661,7 @@ void CM_LoadMapFromBsp(const char *name, int usePvs)
         }
     } else {
         if (header->lumps[36].filelen != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "In single player, do not compile the bsp with visibility");
 #else
             Com_Error(ERR_DROP, "CMod_LoadVisibility: vis data present but usePvs is false");

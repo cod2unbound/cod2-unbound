@@ -150,7 +150,7 @@ void Material_FinishLoading(void);
 void Material_ReleaseAll(void);
 void Material_UpdatePicmipAll(void);
 int Material_LoadFile(const char *filename, fileHandle_t *file);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 const char *R_GetMaterialName(MaterialHandle handle);
 #else
 const char *R_GetMaterialName(_ValueType handle);
@@ -264,7 +264,7 @@ static Bool Material_Compare(const Material *mtl0, const Material *mtl1)
     int diff = (int)mtl0->info.sortKey - (int)mtl1->info.sortKey;
     if (diff != 0)
         return (unsigned int)diff >> 31;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     diff = ((uintptr_t)mtl0->techniqueSet > (uintptr_t)mtl1->techniqueSet) -
            ((uintptr_t)mtl0->techniqueSet < (uintptr_t)mtl1->techniqueSet);
 #else
@@ -397,7 +397,7 @@ void Material_ReleaseAll(void)
                 do {
                     void *obj = *pObj;
                     void **vtable = *(void ***)obj;
-                    ((void (*)(void *))vtable[2])(obj);
+                    ((ULONG (D3DVTCC *)(void *))vtable[2])(obj);
                     *pObj = NULL;
                 } while (*(int *)&alwaysfails);
             }
@@ -409,14 +409,14 @@ void Material_ReleaseAll(void)
         if (shader) {
             void *obj = *(void **)&((MaterialShader *)shader)->u;
             void **vtable = *(void ***)obj;
-            ((void (*)(void *))vtable[2])(obj);
+            ((ULONG (D3DVTCC *)(void *))vtable[2])(obj);
         }
     }
 }
 
 void Material_UpdatePicmipAll(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     r_globals_t *globals = (r_globals_t *)imp_rg;
     int i, j;
     R_SetPicmip();
@@ -480,7 +480,7 @@ int Material_LoadFile(const char *filename, int *file)
     return ri.FS_FOpenFileRead(fullFilename, file, 1);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 const char *R_GetMaterialName(MaterialHandle handle)
 {
     return handle->info.name;
@@ -499,7 +499,7 @@ int R_GetMaterialSubimageCount(MaterialHandle handle)
 
 void Material_Sort(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     extern void R_SyncRenderThread(void);
     R_SyncRenderThread();
 #endif
@@ -711,7 +711,7 @@ void Material_Shutdown(void)
                 do {
                     void *obj = *pObj;
                     void **vtable = *(void ***)obj;
-                    ((void (*)(void *))vtable[2])(obj);
+                    ((ULONG (D3DVTCC *)(void *))vtable[2])(obj);
                     *pObj = NULL;
                 } while (*(int *)&alwaysfails);
             }
@@ -725,7 +725,7 @@ void Material_Shutdown(void)
         if (shader) {
             void *obj = *(void **)&((MaterialShader *)shader)->u;
             void **vtable = *(void ***)obj;
-            ((void (*)(void *))vtable[2])(obj);
+            ((ULONG (D3DVTCC *)(void *))vtable[2])(obj);
         }
     }
 #endif
@@ -738,7 +738,7 @@ void Material_Shutdown(void)
 
 MaterialHandle R_RegisterRawImage(const char *name, int baseImageFlags, int imageTrack)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     r_global_permanent_t *rgp = (r_global_permanent_t *)imp_rgp;
 #else
     r_global_permanent_t *rgp;
@@ -807,7 +807,7 @@ void Material_ReloadAll(void)
 
                     insertPos = numElems;
                     if (numElems > 0 && (unsigned)elemTable[numElems - 1].Stream > (unsigned)src[0]) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         int j = numElems;
                         do {
                             elemTable[j] = elemTable[j - 1];
@@ -860,7 +860,7 @@ void Material_ReloadAll(void)
         int mi;
         void (*ri_Printf)(int, const char *, ...) = (void (*)(int, const char *, ...))ri.Error;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         for (mi = 0; mi < 256; mi++) {
 #else
         for (mi = 0; mi < 255; mi++) {
@@ -887,7 +887,7 @@ void Material_ReloadAll(void)
             }
 
             if (hr < 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ri_Printf(0, "Couldn't reload shader '%s' when recovering from a lost device: %s (0x%08x)\n",
 #else
                 ri_Printf(0, "Couldn't reload shader '%s' when recovering from a lost devi",
@@ -937,7 +937,7 @@ void Load_BuildVertexDecl(MaterialVertexDeclaration **mtlVertDecl)
             insertPos = numElems;
             if (numElems > 0 && (unsigned)elemTable[numElems - 1].Stream > (unsigned)src[0]) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 int j = numElems;
                 do {
                     elemTable[j] = elemTable[j - 1];
@@ -1003,7 +1003,7 @@ void R_Cmd_ReloadMaterialTextures(void)
     GfxImage *lastReloaded;
 
     if (ri.Cmd_Argc() != 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ri.Printf(0, "Usage: reloadmaterialtextures <materialname>\n");
 #else
         ri.Printf(0, "Usage: reloadMaterialTextures <materialName>\n");
@@ -1026,7 +1026,7 @@ void R_Cmd_ReloadMaterialTextures(void)
     material = existing ? rgg->materialHashTable[hash] : NULL;
 
     if (!material) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ri.Printf(0, "%s", va("ReloadMaterialTextures: Material '%s' is not currently loaded.\n", name));
 #else
         ri.Printf(0, "%s", va("ReloadMaterialTextures: Material '%s' is not currently loaded\n", name));
@@ -1046,7 +1046,7 @@ void R_Cmd_ReloadMaterialTextures(void)
     for (;;) {
         best = NULL;
         for (i = 0; i < textureCount; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             byte *texdef = (byte *)&material->textures[i];
 #else
             byte *texdef = texdefs + i * 0xc;
@@ -1103,12 +1103,12 @@ MaterialHandle Material_Duplicate(MaterialHandle mtlCopy, const char *name)
     existing = (byte *)rgg->materialHashTable[hash];
     while (existing) {
         if (strcmp(*(const char **)existing, name) == 0) {
-
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+            /* The hash table still indexes this entry by its alias. */
             const char *existingName = ((Material *)existing)->info.name;
 #endif
             memcpy(existing, (void *)mtlCopy, sizeof(Material));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ((Material *)existing)->info.name = existingName;
 #endif
             rgpg->materialLoaded = 1;
@@ -1242,7 +1242,7 @@ void Material_Init(void)
         rawMaterial->techniqueSet != defaultMaterial->techniqueSet) {
         if (rawMaterial->textureCount != 1) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ri.Printf(3, "material '$raw' doesn't use just one image");
 #else
             ri.Printf(3, "$raw material is not compatible with $default");

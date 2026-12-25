@@ -19,7 +19,7 @@ typedef struct {
     int from, to, now;
 } demoSeekState_t;
 
-#if defined(COD2_X64) && !defined(DEDICATED)
+#if COD2_RECONCILED && !defined(DEDICATED)
 extern demoSeekStage_t cl_demoSeekStage;
 extern int cl_demoSeekStepping; /* the game module runs a frame that is not drawn */
 
@@ -36,6 +36,11 @@ int CL_DemoPosition(void);
 int CL_DemoLength(void);                     /* 0 until the recording has been read */
 const void *CL_DemoFacts(void);              /* a demoFacts_t; NULL until the recording has been read */
 
+#if COD2_HOSTED
+int CL_DemoSkipLater(int msec);              /* 1: so far on or back once the recording has been read */
+const char *CL_DemoWaitingLine(void);        /* while a jump waits whose place is not known yet; else NULL */
+#endif
+
 /* Called by the client and the game module */
 void CL_DemoOpened(const char *name);
 void CL_DemoStartAt(const char *time);
@@ -45,7 +50,9 @@ int CL_DemoHoldAtEnd(void);
 void CL_DemoServerLeft(void);
 void CL_DemoNewGame(void);
 void CL_DemoMessageRead(void);
-void CL_DemoRememberDvar(const char *name);
+void CL_DemoRememberDvar(const char *name); /* before the recording changes a setting */
+void CL_DemoDvarChanged(const char *name);  /* after it */
+const char *CL_DemoSavedValue(const char *name, const char *now); /* for the player's file */
 void CL_DemoSeekAmbient(void);
 void CL_DemoSeekMusic(const char *alias);
 #else
@@ -63,6 +70,8 @@ static inline int CL_DemoHoldAtEnd(void) { return 0; }
 static inline void CL_DemoNewGame(void) {}
 static inline void CL_DemoMessageRead(void) {}
 static inline void CL_DemoRememberDvar(const char *name) { (void)name; }
+static inline void CL_DemoDvarChanged(const char *name) { (void)name; }
+static inline const char *CL_DemoSavedValue(const char *name, const char *now) { (void)name; return now; }
 static inline void CL_DemoSeekAmbient(void) {}
 static inline void CL_DemoSeekMusic(const char *alias) { (void)alias; }
 #endif

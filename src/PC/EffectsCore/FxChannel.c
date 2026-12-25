@@ -35,7 +35,7 @@ void FxChannel_CreateViaMigration(const FxChannelBackwardCompatible *source, int
     float startVals[3];
     float endVals[3];
     float scaleFactor;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     float rangeScale = 1.0f;
 #endif
     float delayFraction;
@@ -72,7 +72,7 @@ void FxChannel_CreateViaMigration(const FxChannelBackwardCompatible *source, int
             scaleFactor = 1.0f;
         } else {
             scaleFactor = 1.0f / maxVal;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             rangeScale = maxVal;
 #endif
         }
@@ -80,8 +80,8 @@ void FxChannel_CreateViaMigration(const FxChannelBackwardCompatible *source, int
 
     {
         float halfRange = (source->start[0].mMax - source->start[0].mMin) * 0.5f;
-#if defined(COD2_X64)
-        /* Mac keeps the range scale separate from the inverse used by keys. */
+#if COD2_RECONCILED
+        /* The scale restores the magnitude removed when normalizing keys. */
         float rangeMax = rangeScale + halfRange;
         float rangeMin = rangeScale - halfRange;
 #else

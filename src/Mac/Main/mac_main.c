@@ -1,11 +1,13 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include "common_types.h"
+#if COD2_HOSTED
+#include "headers/dvar_register.h"
+#endif
+#include "cod2_host.h"
 #include "imports.h"
 #include "cod2_feature_config.h"
 #if COD2_CODX
@@ -39,9 +41,6 @@ char *Win_Cod2xStartup(char *arguments);
 #else
 #define COD2_WIN_CODX_CLIENT 0
 #endif
-#ifdef __EMSCRIPTEN__
-#    include <emscripten/emscripten.h>
-#endif
 
 extern struct WinVars_t g_wv;
 #if defined(COD2_X64)
@@ -66,10 +65,12 @@ extern double Sys_CpuGHz(void);
 extern int Sys_SystemMemoryMB(void);
 extern void Sys_DetectVideoCard(int maxLen, char *outDesc);
 extern Bool Sys_SupportsSSE(void);
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterBool(const char *name, Bool value, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
 extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
+#endif
 extern void Dvar_SetBool(const dvar_t *dvar, Bool value);
 extern void Dvar_SetFloat(const dvar_t *dvar, float value);
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
@@ -107,9 +108,11 @@ extern void MSG_Init(msg_t *msg, byte *data, int length);
 extern qboolean NET_GetPacket(netadr_t *adr, msg_t *msg);
 extern void *Z_MallocInternal(int size);
 extern void Z_FreeInternal(void *ptr);
+#if !COD2_HOSTED
 extern int SDL_HasClipboardText(void);
 extern char *SDL_GetClipboardText(void);
 extern void SDL_free(void *ptr);
+#endif
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern void Cbuf_ExecuteText(int exec_when, const char *text);
 extern void WinSleep(int msec);
@@ -155,14 +158,10 @@ void Sys_DirectXFatalError(void)
         extern void Com_Printf(const char *, ...);
         if (g_gfxV60DllActive) {
             static int n;
-#if defined(COD2_X64)
             ++n;
             COD2_NATIVE_TRACE_ONLY(
             Com_Printf("[v60] Sys_DirectXFatalError #%d (wined3d device-loss; continuing)\n", n);
             )
-#else
-            Com_Printf("[v60] Sys_DirectXFatalError #%d (wined3d device-loss; continuing)\n", ++n);
-#endif
             if (n < 1000)
                 return;
         }
@@ -227,6 +226,9 @@ void Sys_Error(const char *error, ...)
     vsnprintf(text, sizeof(text), error, argptr);
     va_end(argptr);
     sys_exitCode = 1;
+#if COD2_HOSTED
+    Host_StartupError(text);
+#endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     if (!reported) {
         reported = 1;
@@ -286,7 +288,7 @@ void Sys_Print(const char *msg)
 #if !defined(__APPLE__) || !defined(COD2_X64) || defined(DEDICATED)
 char *Sys_GetClipboardData(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Every caller releases this result through Z_FreeInternal. */
     char *text = (char *)Z_MallocInternal(1);
     if (text)
@@ -360,6 +362,9 @@ void Sys_Init(void)
 #if COD2_APPLE_SDK
     Com_Printf("CPU maximum frequency is %.2lf GHz\n", sys_info.cpuGHz);
     Com_Printf("System memory is %i MB\n", sys_info.sysMB);
+#elif COD2_HOSTED
+    Com_Printf("CPU frequency unavailable\n");
+    Com_Printf("System memory estimate is %i MB\n", sys_info.sysMB);
 #else
     Com_Printf("Measured CPU speed is %.2lf GHz\n", sys_info.cpuGHz);
     Com_Printf("System memory is %i MB (capped at 1 GB)\n", sys_info.sysMB);
@@ -386,26 +391,15 @@ void Sys_LoadingKeepAlive(void)
 
 static HINSTANCE g_hInstance;
 
-#ifdef __EMSCRIPTEN__
-static void Sys_WebFrame(void)
-{
-    Com_Frame();
-}
-#endif
-
 static void cr_atexit_diag(void)
 {
     extern void Com_Printf(const char *, ...);
-#if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
-#endif
     Com_Printf("[ATEXIT] process exiting via CRT exit()/return\n");
-#if defined(COD2_X64)
     )
-#endif
 }
 
-#if !COD2_APPLE_SDK
+#if !COD2_SYSTEM_SDK
 /* A CRT secure-function failure (e.g. a buffer size wrong on x64) invokes the invalid-parameter
    handler, which by default __fastfails -- terminating abruptly with no SEH report. Trap it so it
    logs and CONTINUES (returns an error to the caller) instead of killing the process. */
@@ -530,7 +524,7 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     setvbuf(stderr, NULL, _IONBF, 0);
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 
 #if defined(__APPLE__) && defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
 #if defined(COD2_CODX) && COD2_CODX
@@ -561,10 +555,10 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 #endif
 #endif
     { extern int atexit(void (*)(void)); atexit(cr_atexit_diag); }
-#if !COD2_APPLE_SDK
+#if !COD2_SYSTEM_SDK
     _set_invalid_parameter_handler(cr_inv_param);
 #endif
-#if defined(COD2_X64) && defined(_DEBUG) && !COD2_APPLE_SDK
+#if defined(COD2_X64) && defined(_DEBUG) && !COD2_SYSTEM_SDK
     cr_heapdiag_init();
 #endif
 
@@ -658,8 +652,8 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     Win_LauncherJoinInit();
 #endif
 
-#ifdef __EMSCRIPTEN__
-    emscripten_set_main_loop(Sys_WebFrame, 0, 1);
+#if COD2_HOSTED
+    Host_RunMainLoop();
     return 0;
 #else
 
@@ -715,6 +709,9 @@ void Sys_Quit(void)
 {
     int i;
     sysEvent_t *ev;
+#if COD2_HOSTED
+    Host_StopFrames();
+#endif
 #if defined(__APPLE__) && defined(COD2_X64) && !defined(DEDICATED)
     if (!sys_exitCode) Sys_NormalExit();
 #endif
@@ -752,6 +749,9 @@ void Sys_Quit(void)
     }
 
     MacPreferences_Synchronize();
+#if COD2_HOSTED
+    Host_Quit(sys_exitCode);
+#endif
     exit(sys_exitCode);
 }
 
@@ -799,7 +799,7 @@ sysEvent_t Sys_GetEvent(void)
     memset(&adr, 0, sizeof(adr));
 #endif
     if (NET_GetPacket(&adr, &netmsg)) {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         len = netmsg.cursize - netmsg.readcount + (int)sizeof(netadr_t);
         byte *buf = (byte *)Z_MallocInternal(len);
         memcpy(buf, &adr, sizeof(netadr_t));
@@ -862,6 +862,11 @@ Bool Sys_HasInfoChanged(void)
 
     Sys_RegisterInfoDvars();
 
+#if COD2_HOSTED
+    /* Retire the old fallback without prompting to reset the player's settings. */
+    if (sys_info.cpuGHz == 0.0 && sys_cpuGHz->current.value != 0.0f)
+        Dvar_SetFloat(sys_cpuGHz, 0.0f);
+#endif
     cpuCurrent = (double)sys_cpuGHz->current.value;
 
 #if defined(COD2_X64) && (defined(__APPLE__) || defined(__linux__) || COD2_WINDOWS_NATIVE)

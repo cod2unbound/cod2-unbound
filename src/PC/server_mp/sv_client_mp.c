@@ -1,16 +1,14 @@
-#if defined(COD2_X64)
 #include "com_random.h"
-#endif
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
 #include "imports.h"
 #include "cod2_feature_config.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "../qcommon/cod2x.h"
 #endif
 #include "pb_public.h"
 #include "PC/qcommon/net_hardening.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_host_protocol.h"
 #include "cod2x_server.h"
 #endif
@@ -18,6 +16,9 @@
 #include <string.h>
 #if defined(COD2_X64)
 #include <stdlib.h>
+#endif
+#if COD2_RECONCILED
+#include <stdio.h>
 #endif
 extern const dvar_t *sv_maxclients;
 
@@ -40,7 +41,7 @@ extern server_t sv;
 extern serverStatic_t svs;
 
 COD2_ASSERT_FIELD(client_t, downloadName, 0x20c68);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_client_identity.h"
 #endif
 
@@ -59,7 +60,7 @@ extern void *imp_com_dedicated;
 extern int strnicmp(const char *s1, const char *s2, size_t n);
 extern qboolean FS_WriteFile(const char *qpath, const void *buffer, int size);
 extern const char *FS_LoadedIwdPureChecksums(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const char *SEH_StringEd_GetString(const char *key);
 #endif
 
@@ -69,7 +70,11 @@ extern void Com_Printf(const char *fmt, ...);
 extern char *SV_Cmd_Argv(int arg);
 extern int SV_Cmd_Argc(void);
 extern int atoi(const char *s);
+#if COD2_HOSTED
+#include "sv_client_mp/01.inc"
+#else
 extern const dvar_t *Dvar_RegisterString(const char *dvarName, const char *defaultValue, int flags);
+#endif
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern void ClientUserinfoChanged(int clientNum);
 extern int FS_ReadFile(const char *qpath, void **buffer);
@@ -123,7 +128,7 @@ extern int FS_SV_FOpenFileRead(const char *filename, fileHandle_t *fp);
 extern int FS_Read(void *buffer, int len, fileHandle_t f);
 extern void *Z_MallocInternal(int size);
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void MSG_WriteBigString(msg_t *sb, const char *s);
 #else
 extern void MSG_WriteBigString(msg_t *sb, const char *s, msg_t *msg, int key, int oldV, int bits);
@@ -234,7 +239,7 @@ void SV_BeginDownload_f(client_t *cl);
 void SV_UserMove(client_t *cl, msg_t *msg, qboolean delta);
 void SV_ExecuteClientMessage(client_t *cl, msg_t *msg);
 gentity_t *SV_AddTestClient(void);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_CODX_147) && COD2_CODX_147
 enum { COD2X_SCRIPT_CLIENTS = 64 };
 static char scriptKickReasons[COD2X_SCRIPT_CLIENTS][256];
@@ -323,6 +328,9 @@ static const Cod2x_ClientIdentity *SV_Cod2xClientIdentity(int clientNum)
     return identity;
 }
 
+#if COD2_HOSTED
+#include "sv_client_mp/04.inc"
+#else
 /* The player's current cl_hwid2, as CoD2x reads it. */
 const char *SV_Cod2xClientHwid(int clientNum)
 {
@@ -331,6 +339,7 @@ const char *SV_Cod2xClientHwid(int clientNum)
         return "";
     return Info_ValueForKey(svs.clients[clientNum].userinfo, "cl_hwid2");
 }
+#endif
 
 const char *SV_Cod2xClientDigest(int clientNum)
 {
@@ -429,10 +438,13 @@ static void SV_Cod2xStoreClientIdentity(client_t *client)
         memcpy(identity->digest, challengeIdentity->suppliedDigest, sizeof(identity->digest));
         memcpy(identity->authorization, challengeIdentity->authorization, sizeof(identity->authorization));
     }
+#if COD2_HOSTED
+#include "sv_client_mp/05.inc"
+#endif
 }
 #endif
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
 void SV_UpdateLastTimeMasterServerCommunicated(netadr_t from)
 {
     if (NET_CompareBaseAdr(from, *SV_MasterAddress()))
@@ -490,6 +502,49 @@ void SV_AuthorizeRequest(struct netadr_t from, int challenge)
     NET_OutOfBandPrint( (netsrc_t)(1), svs.authorizeAddress, s);
 }
 
+#if COD2_RECONCILED
+extern int fs_loadStack;
+extern const dvar_t *fs_homepath;
+extern char fs_gamedir[256];
+extern void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath);
+extern FILE *FS_FileOpen(const char *path, const char *mode);
+extern int FS_FileClose(FILE *stream);
+extern void *Hunk_AllocateTempMemoryInternal(int size);
+
+/* The ban list, as FS_ReadFile returns it: its length or -1, with a buffer for FS_FreeFile.
+ * On a pure server the game that hosts and plays has the server's archive list too, and
+ * then opens no loose .txt file. The list was written and never found again. So when the
+ * search finds nothing, read it where SV_BanClient writes it. */
+static int SV_ReadBanList(void **buffer)
+{
+    int size = FS_ReadFile("ban.txt", buffer);
+    char path[256];
+    FILE *file;
+
+    if (size >= 0)
+        return size;
+
+    FS_BuildOSPath(fs_homepath->current.string, fs_gamedir, "ban.txt", path);
+    file = FS_FileOpen(path, "rb");
+    if (!file)
+        return -1;
+
+    if (fseek(file, 0, SEEK_END) || (size = (int)ftell(file)) < 0 || fseek(file, 0, SEEK_SET)) {
+        FS_FileClose(file);
+        return -1;
+    }
+
+    ++fs_loadStack;
+    *buffer = Hunk_AllocateTempMemoryInternal(size + 1);
+    size = (int)fread(*buffer, 1, size, file);
+    ((char *)*buffer)[size] = '\0';
+    FS_FileClose(file);
+    return size;
+}
+#else
+#define SV_ReadBanList(buffer) FS_ReadFile("ban.txt", buffer)
+#endif
+
 static qboolean __attribute_regparm__(1) SV_IsBannedGuid(int guid)
 {
     void *file;
@@ -500,7 +555,7 @@ static qboolean __attribute_regparm__(1) SV_IsBannedGuid(int guid)
         return 0;
     }
 
-    if (FS_ReadFile("ban.txt", &file) < 0) {
+    if (SV_ReadBanList(&file) < 0) {
         return 0;
     }
 
@@ -560,7 +615,7 @@ void SV_UnbanClient(const char *name)
     int nameLen;
     int found;
 
-    fileSize = FS_ReadFile("ban.txt", &file);
+    fileSize = SV_ReadBanList(&file);
     if (fileSize < 0) {
         return;
     }
@@ -640,7 +695,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
 
     status = SV_Cmd_Argv(2);
     reason = SV_Cmd_Argv(3);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xStoreAuthorization(i, challengeInfo, reason);
     /* sv_cracked admits every key; the real reply is still kept for scripts. */
     if (SV_Cod2xCracked()) {
@@ -651,7 +706,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
 
     if (!I_stricmp(status, "demo")) {
         /* A CoD2x server refuses demo keys even with fs_restrict. */
-#if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
+#if !(COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX)
         if (Dvar_GetBool("fs_restrict")) {
             NET_OutOfBandPrint(NS_SERVER, challengeInfo->adr,
                                va("challengeResponse %i", challengeInfo->challenge));
@@ -665,7 +720,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
     }
 
     if (!I_stricmp(status, "accept")) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         if (!SV_Cod2xHostAdmission()) {
 #endif
         int guid = atoi(SV_Cmd_Argv(4));
@@ -693,7 +748,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
                 }
             }
         }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         }
 #endif
 
@@ -720,7 +775,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
         } else if (!I_stricmp(reason, "BANNED_CDKEY")) {
             message = "error\nEXE_ERR_BAD_CDKEY";
         } else {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             /* CoD2x answers nothing to a denial it doesn't know. */
             message = NULL;
 #else
@@ -728,7 +783,7 @@ void SV_AuthorizeIpPacket(netadr_t from)
 #endif
         }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         if (message)
 #endif
         NET_OutOfBandPrint(NS_SERVER, challengeInfo->adr, message);
@@ -779,7 +834,7 @@ void SV_UserinfoChanged(client_t *cl)
         snaps = atoi(value);
         if (snaps <= 0) {
             cl->snapshotMsec = 1000;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         } else if (snaps > 40) {
             cl->snapshotMsec = 25;
 #else
@@ -891,7 +946,7 @@ void SV_SendClientGameState(client_t *client)
             if (sv.configstrings[i][0]) {
                 MSG_WriteByte(&msg, 2);
                 MSG_WriteShort(&msg, i);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 MSG_WriteBigString(&msg, sv.configstrings[i]);
 #else
                 MSG_WriteBigString(&msg, sv.configstrings[i], NULL, 0, 0, 0);
@@ -924,7 +979,7 @@ void SV_SendClientGameState(client_t *client)
 
     ZN10LargeLocalD1Ev(&msgBuffer_large_local);
 }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 
 static void SV_Cod2xClientBegin(client_t *client, int clientNum)
 {
@@ -949,7 +1004,7 @@ void SV_ClientEnterWorld(client_t *client, const dvar_t *(*cmd)[4])
     client->deltaMessage = -1;
     client->nextSnapshotTime = svs.time;
     client->lastUsercmd = *(usercmd_t *)cmd;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClientBegin(client, clientNum);
 #else
     ClientBegin(client - svs.clients);
@@ -1027,12 +1082,15 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
 #if COD2_IS_PATCH_13
 
         if (sv_wwwDownload->current.enabled && cl->wwwOk
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             /* With the server's own downloads switched off, only zPAM's own
                packs go to the web address (zPAM's site); the host's custom
                files follow the switch. The original redirects every file there. */
-            && ((*(const dvar_t **)imp_sv_allowDownload)->current.enabled ||
-                SV_Cod2xZpamManagedDownload(cl->downloadName))
+            && ((*(const dvar_t **)imp_sv_allowDownload)->current.enabled
+#if defined(COD2_X64)
+                || SV_Cod2xZpamManagedDownload(cl->downloadName)
+#endif
+                )
 #endif
         ) {
             if (!cl->wwwFallback) {
@@ -1045,7 +1103,7 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         cl->downloadingWWW = 0;
 #endif
         clientNum = SV_ClientNumForClient(cl);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(*(const dvar_t **)imp_sv_allowDownload)->current.enabled) {
             Com_Printf("clientDownload: %d : \"%s\" download disabled", clientNum, cl->downloadName);
             if ((*(const dvar_t **)imp_sv_pure)->current.enabled)
@@ -1064,7 +1122,7 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         I_strncpyz(iwdStem, cl->downloadName, sizeof(iwdStem));
         iwdStem[strlen(iwdStem) - 4] = '\0';
         if (FS_iwIwd(iwdStem, (char *)"main")) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("clientDownload: %d : \"%s\" cannot download IW iwd files\n", clientNum, cl->downloadName);
             Com_sprintf(errorMessage, sizeof(errorMessage), "EXE_CANTAUTODLGAMEPAK\x15%s", cl->downloadName);
 #else
@@ -1074,7 +1132,7 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
             goto send_error;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("clientDownload: %d : beginning \"%s\"\n", clientNum, cl->downloadName);
 #else
         if (!(*(const dvar_t **)imp_sv_allowDownload)->current.enabled) {
@@ -1130,7 +1188,7 @@ void SV_WriteDownloadToClient(client_t *cl, msg_t *msg)
         cl->downloadCurrentBlock++;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cl->downloadCount == cl->downloadSize && !cl->downloadEOF &&
         cl->downloadCurrentBlock - cl->downloadClientBlock <= 7) {
         cl->downloadBlockSize[cl->downloadCurrentBlock % 8] = 0;
@@ -1491,7 +1549,7 @@ void SV_GetChallenge(netadr_t from)
     }
 
     challenge = &svsLocal->challenges[oldest];
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     {
 #if defined(COD2_CODX) && COD2_CODX
         uint32_t high = (uint32_t)Cod2x_CrtRand();
@@ -1515,12 +1573,12 @@ void SV_GetChallenge(netadr_t from)
     i = oldest;
 
 challenge_found:
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* The CD-key hash a client supplies is kept until it sends another. */
     if (SV_Cmd_Argc() == 3)
         SV_Cod2xStoreChallengeDigest(i, challenge, SV_Cmd_Argv(2));
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (Dvar_GetInt("dedicated") == 1 ||
         (!(*(const dvar_t **)imp_net_lanauthorize)->current.enabled && Sys_IsLANAddress(from))) {
 #else
@@ -1532,7 +1590,7 @@ challenge_found:
     }
 
     if (svsLocal->authorizeAddress.ip[0] == 0 && svsLocal->authorizeAddress.type != NA_BAD) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         Com_Printf("Resolving authorization server %s\n", "cod2master.activision.com");
 #else
         Com_Printf("Resolving %s\n", "cod2master.activision.com");
@@ -1542,7 +1600,7 @@ challenge_found:
             return;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         svsLocal->authorizeAddress.port = (unsigned short)((20700 >> 8) | (20700 << 8));
         Com_Printf("%s resolved to %i.%i.%i.%i:%i\n", "cod2master.activision.com",
                    svsLocal->authorizeAddress.ip[0], svsLocal->authorizeAddress.ip[1],
@@ -1555,7 +1613,7 @@ challenge_found:
 #endif
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x admits a player 5 s after the first request when the authorization
        server is silent, unless the request comes from a master server. The
        supplied hash is forwarded as sent. */
@@ -1563,6 +1621,8 @@ challenge_found:
         SV_AuthorizeRequest(from, challenge->challenge, SV_Cmd_Argc() == 3 ? SV_Cmd_Argv(2) : NULL);
         return;
     }
+#elif COD2_HOSTED
+#include "sv_client_mp/02.inc"
 #else
 #if defined(COD2_X64) && COD2_IS_PATCH_13
     if (svsLocal->time - svsLocal->sv_lastTimeMasterServerCommunicated <= 1200000 ||
@@ -1595,14 +1655,14 @@ void SV_FreeClient(client_t *cl)
 
     SV_SetUserinfo(SV_ClientNumForClient(cl), "");
     SV_FreeClientScriptId(cl);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClearClientIdentity(cl);
 #endif
 }
 
 void SV_DropClient(client_t *drop, const char *reason)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     serverStatic_t *svsPtr = (serverStatic_t *)imp_svs;
     int clientNum;
     int i;
@@ -1633,7 +1693,7 @@ void SV_DropClient(client_t *drop, const char *reason)
 
     localized = SEH_StringEd_GetString(reason) != NULL;
     if (I_stricmp(reason, "EXE_DISCONNECTED") != 0) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         /* Without colour codes in the name, as CoD2x sends it to everyone. */
         char cleanName[64];
         SV_Cod2xStripTextCodes(playerName, cleanName, sizeof(cleanName));
@@ -1745,7 +1805,7 @@ void SV_BanClient(client_t *cl)
     cl->lastPacketTime = svs.time;
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static int SV_Cod2xTempBanned(int guid)
 {
     float duration = (*(const dvar_t **)imp_sv_kickBanTime)->current.value * 1000.0f;
@@ -1796,6 +1856,11 @@ static int SV_Cod2xAdmitConnect(netadr_t from, const char *userinfo)
     }
 
     hwid = SV_Cod2xHwidGuid(Info_ValueForKey(userinfo, "cl_hwid2"));
+#if COD2_HOSTED
+    /* A page without a player key has no identity, and still plays on its own server. */
+    if (!hwid && NET_IsLocalAddress(from))
+        return 1;
+#endif
     if (!hwid) {
         Com_Printf("rejected connection from client without HWID2\n");
         NET_OutOfBandPrint(NS_SERVER, from, "error\n\x15You have invalid HWID2");
@@ -1849,7 +1914,7 @@ void SV_DirectConnect(netadr_t from)
     client_t *cl;
     serverStatic_t *svs = (serverStatic_t *)imp_svs;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Com_DPrintf("SV_DirectConnect(%s)\n", NET_AdrToString(from));
 #else
     Com_DPrintf("SV_DirectConnect()\n");
@@ -1858,7 +1923,7 @@ void SV_DirectConnect(netadr_t from)
     I_strncpyz(userinfo, SV_Cmd_Argv(1), sizeof(userinfo));
 
     version = atoi(Info_ValueForKey(userinfo, "protocol"));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* Bots join through the stock checks, as on CoD2x servers. */
     if (SV_Cod2xHostAdmission() && from.type != NA_BOT) {
         if (!SV_Cod2xAdmitConnect(from, userinfo))
@@ -1895,6 +1960,9 @@ void SV_DirectConnect(netadr_t from)
        connections that never finish. A connection that is downloading is
        making progress and does not count; bots, this computer and the local
        network are not limited. */
+#if COD2_HOSTED
+#include "sv_client_mp/03.inc"
+#endif
     if (from.type != NA_BOT && !NET_IsLocalAddress(from) && !Sys_IsLANAddress(from)) {
         for (clientNum = 0, cl = svs->clients; clientNum < maxClients; ++clientNum, ++cl) {
             if (cl->state != 2 || !NET_CompareBaseAdr(from, cl->netchan.remoteAddress) ||
@@ -1935,7 +2003,7 @@ void SV_DirectConnect(netadr_t from)
         }
 
         guid = challengeEntry->guid;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ping = challengeEntry->firstPing;
         if (!ping) {
             ping = svs->time - challengeEntry->pingTime;
@@ -2007,7 +2075,7 @@ void SV_DirectConnect(netadr_t from)
     return;
 
 setup_client:
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClearClientIdentity(cl);
 #endif
     memset(cl, 0, sizeof(*cl));
@@ -2015,7 +2083,7 @@ setup_client:
     cl->gentity = (unsigned char *(*)[16])SV_GentityNum(clientNum);
     cl->scriptId = (unsigned short)Scr_AllocArray();
     cl->challenge = challenge;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!guid)
         Com_Printf("Connecting player #%i has a zero GUID\n", clientNum);
 #endif
@@ -2026,7 +2094,7 @@ setup_client:
     cl->sendVoice = 1;
 
     I_strncpyz(cl->userinfo, userinfo, sizeof(cl->userinfo));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xStoreClientIdentity(cl);
 #endif
 
@@ -2035,7 +2103,7 @@ setup_client:
         NET_OutOfBandPrint((netsrc_t)1, from, va("error\n%s", denied));
         Com_DPrintf("Game rejected a connection: %s.\n", denied);
         SV_FreeClientScriptId(cl);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         SV_Cod2xClearClientIdentity(cl);
 #endif
         return;
@@ -2050,7 +2118,7 @@ setup_client:
 
     SV_UserinfoChanged(cl);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0x17f417 indexes this reset by the admitted client slot. */
     svs->challenges[clientNum].firstPing = 0;
 #else
@@ -2060,7 +2128,7 @@ setup_client:
 #endif
 
     NET_OutOfBandPrint((netsrc_t)1, from, "connectResponse");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cl->gamestateMessageNum = -1;
 #else
     cl->deltaMessage = -1;
@@ -2090,7 +2158,7 @@ void SV_FreeClients(void)
     }
 
     Z_VirtualFreeInternal(svs.clients);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClearIdentities();
 #endif
 }
@@ -2166,7 +2234,7 @@ void SV_UserMove(client_t *cl, msg_t *msg, qboolean delta)
     usercmd_t *cmd;
     int newestServerTime;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (delta) {
 #else
     if (delta && cl->messageAcknowledge > cl->gamestateMessageNum) {
@@ -2221,7 +2289,7 @@ void SV_UserMove(client_t *cl, msg_t *msg, qboolean delta)
         cl->deltaMessage = -1;
         cl->nextSnapshotTime = svs->time;
         cl->lastUsercmd = cmds[0];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         SV_Cod2xClientBegin(cl, clientNum);
 #else
         ClientBegin(clientNum);
@@ -2317,7 +2385,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
                 cl->gentity = (unsigned char *(*)[16])ent;
                 cl->deltaMessage = -1;
                 cl->nextSnapshotTime = svs.time;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
                 SV_Cod2xClientBegin(cl, clientNum);
 #else
                 ClientBegin(clientNum);
@@ -2333,7 +2401,9 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
         if (cl->messageAcknowledge <= cl->gamestateMessageNum || cl->state == 4) {
             return;
         }
-#if !defined(COD2_X64)
+        /* Sending the first gamestate already sets CS_PRIMED. A primed
+           client can still have missed a fragment during the map change. */
+#if !COD2_RECONCILED
         if (cl->netchan.unsentFragments || cl->state == 3) {
             return;
         }
@@ -2342,7 +2412,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
         Com_DPrintf("%s : dropped gamestate, resending\n", cl->name);
         SV_SendClientGameState(cl);
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (!(*(const dvar_t **)imp_net_lanauthorize)->current.enabled &&
             Sys_IsLANAddress(cl->netchan.remoteAddress)) {
             return;
@@ -2361,7 +2431,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
         int c = MSG_ReadBits(&msgCompressed, 3);
         SV_ExecDbg("", c, cl->state, 0);
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (c == 3) {
             return;
         }
@@ -2398,7 +2468,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
                            I_strncmp(s, "mr ", 3) &&
                            I_strncmp(s, "userinfo ", 9);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* The first test is legacyHacks.cl_running (Mac 1.3 0x1803c4 reads +4): no flood
                    protection on a server with its own player. It had been read through a
                    dvar_t, which is cl_downloadSize on 64-bit and cl_stance on 32-bit. The 32-bit
@@ -2462,7 +2532,7 @@ void SV_ExecuteClientMessage(client_t *cl, msg_t *msg)
             return;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (c == 3)
             return;
 #endif
@@ -2494,7 +2564,7 @@ gentity_t *SV_AddTestClient(void)
             return NULL;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* The Mac, Windows and Linux 1.3 binaries all send cl_punkbuster. */
     sprintf(userinfo, "connect \"\\cg_predictItems\\1\\cl_punkbuster\\0\\cl_anonymous\\0\\color\\4\\head\\default\\model\\multi\\snaps\\20\\rate\\5000\\name\\bot%d\\protocol\\%d\"", botport, 0x76);
 #else
@@ -2532,7 +2602,7 @@ gentity_t *SV_AddTestClient(void)
     cl->nextSnapshotTime = svsPtr->time;
     cl->lastUsercmd = nullcmd;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClientBegin(cl, clientNum);
 #else
     ClientBegin(clientNum);

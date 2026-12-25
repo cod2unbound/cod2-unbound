@@ -1,16 +1,18 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include "common_types.h"
 #include "imports.h"
 #include "cod2_feature_config.h"
 #include "pb_public.h"
 #include "PC/qcommon/net_hardening.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_host_protocol.h"
+#if COD2_X64
 #include "cod2x_udp_operations_impl.h"
+#endif
 #include "cod2x_server.h"
+#if COD2_X64
 #include "cod2x_stop_gametype.h"
+#endif
 #endif
 #include <stdarg.h>
 /* dvar globals */
@@ -73,7 +75,7 @@ extern const char *Dvar_InfoString_Big(int bit);
 extern void SV_SetConfigstring(const int index, const char *val);
 extern void SV_DropClient(client_t *drop, const char *reason);
 extern void Com_DPrintf(const char *fmt, ...);
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
 extern void SV_UpdateLastTimeMasterServerCommunicated(netadr_t from);
 #endif
 
@@ -118,7 +120,7 @@ extern const dvar_t *sv_allowAnonymous;
 extern const dvar_t *sv_showCommands;
 extern const dvar_t *sv_packet_info;
 extern const dvar_t *sv_voice;
-#if defined(COD2_X64)
+#if COD2_RECONCILED && COD2_IS_PATCH_13
 extern const dvar_t *sv_punkbuster;
 #endif
 extern const dvar_t *sv_voiceQuality;
@@ -163,7 +165,7 @@ COD2_ASSERT_FIELD(struct LegacyHacks, sv_killreason, 0xde);
 
 void SV_AddServerCommand(client_t *client, svscmd_type type, const char *cmd)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int sequence;
     int replace = -1;
     int from;
@@ -539,7 +541,7 @@ void SVC_Status(netadr_t from)
 
     strcpy(infostring, Dvar_InfoString(0x404));
     Info_SetValueForKey(infostring, "challenge", SV_Cmd_Argv(1));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Info_SetValueForKey(infostring, "protocol", va("%i", SV_Cod2xDiscoveryProtocol()));
 #endif
 
@@ -553,7 +555,7 @@ void SVC_Status(netadr_t from)
 
     for (i = 0; i < sv_maxclients->current.integer; ++i) {
         client_t *cl = &svs.clients[i];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int score = 0;
 #endif
         int newStatusLength;
@@ -563,7 +565,7 @@ void SVC_Status(netadr_t from)
 
         SV_GameClientNum(i);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (gameInitialized)
             score = G_GetClientScore((int)(cl - svs.clients));
         Com_sprintf(player, sizeof(player), "%i %i \"%s\"\n", score, cl->ping, cl->name);
@@ -574,7 +576,7 @@ void SVC_Status(netadr_t from)
         Com_sprintf(player, sizeof(player), "%i %i \"%s\"\n", 0, cl->ping, cl->name);
 #endif
         newStatusLength = statusLength + (int)strlen(player);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((unsigned int)newStatusLength > 0x1ffff)
 #else
         if ((unsigned int)newStatusLength > 0x3fff)
@@ -599,7 +601,7 @@ void SVC_Status(netadr_t from)
     {
         const char *fs_game = Dvar_GetString("fs_game");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (sv_pure->current.enabled && (!fs_game || !fs_game[0])) {
 #else
         if (sv_pure->current.enabled && fs_game && fs_game[0]) {
@@ -646,7 +648,7 @@ void SVC_GameCompleteStatus(netadr_t from)
 
     strcpy(infostring, Dvar_InfoString(0x404));
     Info_SetValueForKey(infostring, "challenge", SV_Cmd_Argv(1));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Info_SetValueForKey(infostring, "protocol", va("%i", SV_Cod2xDiscoveryProtocol()));
 #endif
 
@@ -670,7 +672,7 @@ void SVC_GameCompleteStatus(netadr_t from)
         score = G_GetClientScore(i);
         Com_sprintf(player, sizeof(player), "%i %i \"%s\"\n", score, cl->ping, cl->name);
         newStatusLength = statusLength + (int)strlen(player);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((unsigned int)newStatusLength > 0x1ffff)
 #else
         if ((unsigned int)newStatusLength > 0x3fff)
@@ -808,11 +810,8 @@ void SVC_Info(netadr_t from)
 
     Info_SetValueForKey(infostring, "mod", va("%i", mod));
     Info_SetValueForKey(infostring, "voice", va("%i", sv_voice->current.enabled));
-#if defined(COD2_X64)
-    /* The original's last key (SVC_Info, Mac 1.3 0x15a937). It had been left out here, so this
-       server was the only 1.3 server whose reply lacked it. There is no PunkBuster for this
-       engine and the setting is held at 0, which is what a server without it has always said.
-       The 32-bit builds keep the upstream text, which is compared byte for byte. */
+#if COD2_RECONCILED && COD2_IS_PATCH_13
+    /* The final 1.3 field (Mac SVC_Info, 0x15a937). Advertise the actual setting. */
     Info_SetValueForKey(infostring, "pb", va("%i", sv_punkbuster->current.enabled));
 #endif
 
@@ -830,7 +829,7 @@ void SVC_Info(netadr_t from)
 void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
 {
     const char *c;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     const char *line;
 #endif
 
@@ -839,18 +838,14 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
     SV_Netchan_AddOOBProfilePacket(msg->cursize);
 
     c = MSG_ReadStringLine(msg);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     line = c;
 #endif
     SV_Cmd_TokenizeString(c);
     c = SV_Cmd_Argv(0);
-#if defined(COD2_X64)
     COD2_NATIVE_TRACE_ONLY(
-#endif
     Com_Printf("[cnx] SV_ConnectionlessPacket cmd='%s'\n", c);
-#if defined(COD2_X64)
     )
-#endif
 
 #if COD2_IS_PATCH_13
 
@@ -862,7 +857,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
 
     if (sv_packet_info->current.enabled)
         Com_Printf("SV packet %s : %s\n", NET_AdrToString(from), c);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* As CoD2x does, this shows the line as read, over the packet's length. */
     SV_Cod2xShowPacket(0, from, line, msg->cursize - 4 < 1024 ? msg->cursize - 4 : 1024, msg->cursize);
 #endif
@@ -877,7 +872,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
         if (!SV_Cod2xUdpAllow(from, COD2X_UDP_QUERY, "SV_Status"))
             return;
 #endif
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
         SV_UpdateLastTimeMasterServerCommunicated(from);
 #endif
         SVC_Status(from);
@@ -889,7 +884,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
         if (!SV_Cod2xUdpAllow(from, COD2X_UDP_QUERY, "SV_Info"))
             return;
 #endif
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
         SV_UpdateLastTimeMasterServerCommunicated(from);
 #endif
         SVC_Info(from);
@@ -901,7 +896,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
         if (!SV_Cod2xUdpAllow(from, COD2X_UDP_QUERY, "SV_GetChallenge"))
             return;
 #endif
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
         SV_UpdateLastTimeMasterServerCommunicated(from);
 #endif
         SV_GetChallenge(from);
@@ -914,7 +909,7 @@ void SV_ConnectionlessPacket(netadr_t from, msg_t *msg)
     }
 
     if (I_stricmp(c, "ipAuthorize") == 0) {
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
         SV_UpdateLastTimeMasterServerCommunicated(from);
 #endif
         SV_AuthorizeIpPacket(from);
@@ -985,7 +980,7 @@ void SV_PacketEvent(netadr_t from, msg_t *msg)
     cl->messageAcknowledge = MSG_ReadLong(msg);
     SV_PktEvtDbg("", netchanResult, cl->state, cl->serverId, cl->messageAcknowledge);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cl->messageAcknowledge < 0) {
         Com_Printf("Invalid reliableAcknowledge message from %s - reliableAcknowledge is %i\n",
                    cl->name, cl->reliableAcknowledge);
@@ -1009,7 +1004,7 @@ void SV_PacketEvent(netadr_t from, msg_t *msg)
     /* The original tested only the old end of the window; a number ahead of
        the server's own sequence was accepted. Both ends are checked now. */
     if (!NetHardening_ReliableAckInWindow(cl->reliableSequence, cl->reliableAcknowledge)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("Out of range reliableAcknowledge message from %s - cl->reliableSequence is %i, reliableAcknowledge is %i\n",
                    cl->name, cl->reliableSequence, cl->reliableAcknowledge);
 #endif
@@ -1110,7 +1105,7 @@ void SV_SendServerCommand(client_t *cl, svscmd_type type, const char *fmt, ...)
     message = (char *)LargeLocal_GetBuf(&message_large_local);
 
     va_start(argptr, fmt);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     vsnprintf(message, MAX_MSGLEN, fmt, argptr);
 #else
     vsnprintf(message, 0x4000, fmt, argptr);
@@ -1163,7 +1158,7 @@ void SV_Frame(int msec)
 
     legacyHacks = *(struct LegacyHacks **)imp_legacyHacks;
     if (legacyHacks->sv_killserver) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Shutdown(legacyHacks->sv_killreason[0] ? legacyHacks->sv_killreason : "EXE_SERVERKILLED");
 #else
         Com_Shutdown(legacyHacks->sv_killreason);
@@ -1297,7 +1292,7 @@ void SV_Frame(int msec)
         int frameIndex;
         byte *frame;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (cl->state != 4) {
             cl->ping = 999;
             continue;
@@ -1326,7 +1321,7 @@ void SV_Frame(int msec)
 
         if (pingCount) {
             int ping = pingTotal / pingCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             cl->ping = ping;
             if (ping > 999) {
                 Com_DPrintf("Giving %s a 999 ping - >999 calculated ping:\n", cl->name);
@@ -1336,8 +1331,8 @@ void SV_Frame(int msec)
             cl->ping = ping < 1000 ? ping : 999;
 #endif
         } else {
-#if defined(COD2_X64)
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             /* CoD2x servers leave this line out. */
 #else
             Com_DPrintf("Giving %s a 999 ping - !count:\n", cl->name);
@@ -1353,7 +1348,7 @@ void SV_Frame(int msec)
 
 #if !COD2_APPLE_SDK || !defined(DEDICATED)
         CL_FlushDebugData(1);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         {
             /* The wallbang damage labels outlive the flush. */
             extern void G_Cod2xWallbangLabelsFrame(void);
@@ -1396,7 +1391,7 @@ void SV_Frame(int msec)
         /* A test client sends no packets, so it never times out. Once dropped it
            gives its slot back like any other client; the original skipped it here
            too, and the slot of a kicked bot was never free again. */
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (cl->bIsTestClient && cl->state != 1) {
 #else
         if (*(int *)((byte *)cl + 0x765f4) && cl->state != 1) {

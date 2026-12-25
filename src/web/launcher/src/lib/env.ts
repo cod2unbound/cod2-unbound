@@ -1,0 +1,138 @@
+import type {FileEntry} from './game-files.ts';
+import type {HostedRecord} from './hosting-files.ts';
+import type {PlayerConfig} from './profile-config.ts';
+import type {LaunchPreferences, ServerState} from './server-state.ts';
+import type {Directory} from './servers.ts';
+import type {CopyOptions, ImportFile, OnCopy} from './setup.ts';
+
+/**
+ * A recording to watch, from a time in milliseconds after its start. `copied`: the game can't be given its name and
+ * plays the copy that Library made.
+ */
+export interface WatchedRecording { readonly name: string; readonly time: number; readonly copied: boolean }
+type Install = {files: FileEntry[]};
+type Manifest = {files: (FileEntry & {sha256: string})[]; relay?: string};
+
+// The launcher and game share these classic scripts. Top-level const and class
+// bindings can be read by name even when window has no matching property.
+declare global {
+  const GameLaunch: {
+    scope: string;
+    settings(options?: unknown): LaunchPreferences;
+    /** The extra options as the game gets them. Throws with the reason when it can't take one. */
+    launchOptions(text: string): readonly (readonly string[])[];
+    launch(address: string | null, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording, hosted?: string, loadout?: string): void;
+    cancelStart(gameURL: string): string;
+    readList(name: 'favorites' | 'recent'): string[];
+    invitation(hash: string): ServerState['invite'];
+    siteRelay(preferred: string | null, signal: AbortSignal): Promise<string | null>;
+  };
+  const GameConfig: {
+    /** The settings a new profile starts with, by console name. */
+    readonly firstRun: Readonly<Record<string, string>>;
+    read(file: File): Promise<PlayerConfig>;
+    summary(config: PlayerConfig): string;
+    pending(scope: string): PlayerConfig | null;
+  };
+  const HostedAssets: {
+    diskDirectory: string;
+    manifest(directory?: URL): Promise<Manifest | null>;
+  };
+  const Cod2Fs: {
+    hasFsAccess(): boolean;
+    hasOpfs(): boolean;
+    /** Whether the browser refused a file. Its storage or the player's folder can be meant. */
+    refusedStorage(error: unknown): boolean;
+    /** Keeps a small file for a moment: 'room' is a full disk, 'refused' any other reason. */
+    tryStorage(): Promise<'fine' | 'room' | 'refused'>;
+    pickDirectory(): Promise<FileSystemDirectoryHandle>;
+    opfsHomeDir(create: boolean): Promise<FileSystemDirectoryHandle>;
+    /** Puts the player's own loadout back after a join that chose another. Only with the game's lock. */
+    settleConnection(home: FileSystemDirectoryHandle, keep?: string): Promise<boolean>;
+    /** Removes the copy a recording was watched from, unless the game that starts now needs it. Only with the game's lock. */
+    settleWatched(home: FileSystemDirectoryHandle, keep?: boolean): Promise<boolean>;
+    getSavedHandle(): Promise<FileSystemDirectoryHandle | undefined>;
+    queryHandlePermission(handle: FileSystemDirectoryHandle): Promise<PermissionState>;
+    inspectInstall(handle: FileSystemDirectoryHandle): Promise<{files: (FileEntry & {file: File})[]}>;
+    getCacheMeta(): Promise<Install | null>;
+    readCached(file: FileEntry): Promise<File>;
+    clearCache(): Promise<void>;
+    enumerateInstall(handle: FileSystemDirectoryHandle, options?: Pick<CopyOptions, 'check'>): Promise<Install>;
+    ingestHandle(handle: FileSystemDirectoryHandle, progress: OnCopy, options?: CopyOptions): Promise<Install>;
+    folderFiles(files: ArrayLike<File>): ImportFile[];
+    cacheFolderFiles(entries: ImportFile[], progress: OnCopy, options?: CopyOptions): Promise<Install>;
+    /** The files of servers hosted in this browser, and their logs. */
+    hosted: {
+      space(): Promise<number>;
+      records(): Promise<[id: string, record: HostedRecord][]>;
+      /** Runs one change alone, whatever tab it comes from. */
+      change<Result>(task: (change: {
+        records(): Promise<[id: string, record: HostedRecord][]>;
+        /** Copies a file. Gives its name for a record. */
+        add(file: Blob): Promise<string>;
+        set(id: string, record: HostedRecord): Promise<void>;
+        delete(id: string): Promise<void>;
+      }) => Promise<Result>): Promise<Result>;
+      read(name: string): Promise<File>;
+      log(id: string): Promise<string | undefined>;
+    };
+    /** CoD2x's own menus and icons. The game page puts them in place. */
+    cod2xFiles: {
+      read(): Promise<File | null>;
+      keep(file: Blob): Promise<void>;
+      /** False while the game runs, with nothing removed. */
+      remove(): Promise<boolean>;
+    };
+  };
+  class PlayerKeyStore {
+    load(): Promise<string>;
+    save(value: string): Promise<void>;
+    forget(): Promise<void>;
+  }
+  class ServerPasswords {
+    load(address: string): Promise<string>;
+    save(address: string, password: string): Promise<void>;
+    forget(address: string): Promise<void>;
+    /** Keep a password, or a server to host, for one start of the game. The launch request carries only the name
+     *  this returns. With `keep` the game page saves a password for its server, once that has let the player in. */
+    hand(text: string, keep?: boolean): Promise<string>;
+  }
+  class HostedPasswords {
+    load(id: string): Promise<{join: string; admin: string} | null>;
+    save(id: string, passwords: {join: string; admin: string}): Promise<void>;
+    forget(id: string): Promise<void>;
+  }
+  const CoD2GameTransport: new () => object;
+  const LauncherServers: new (
+    transport: InstanceType<typeof CoD2GameTransport>, extended: boolean, changed: (message?: string) => void,
+  ) => Directory;
+}
+
+// Read on demand. A script retry can finish after this module loads, and
+// browsers that block storage can throw on access to either storage getter.
+export const pageEnv = {
+  get GameLaunch() { return GameLaunch; },
+  get GameConfig() { return GameConfig; },
+  get HostedAssets() { return HostedAssets; },
+  get Cod2Fs() { return Cod2Fs; },
+  get LauncherServers() { return LauncherServers; },
+  get CoD2GameTransport() { return CoD2GameTransport; },
+  get FileSystemFileHandle() { return typeof FileSystemFileHandle === 'undefined' ? undefined : FileSystemFileHandle; },
+  get PlayerKeyStore() { return typeof PlayerKeyStore === 'undefined' ? undefined : PlayerKeyStore; },
+  get ServerPasswords() { return ServerPasswords; },
+  get HostedPasswords() { return HostedPasswords; },
+  get location() { return globalThis.location; },
+  get history() { return globalThis.history; },
+  get document() { return globalThis.document; },
+  get navigator() { return globalThis.navigator; },
+  get Element() { return globalThis.Element; },
+  get AbortController() { return globalThis.AbortController; },
+  get localStorage() { return globalThis.localStorage; },
+  get indexedDB() { return globalThis.indexedDB; },
+  get caches() { return globalThis.caches; },
+  get sessionStorage() { return globalThis.sessionStorage; },
+  get matchMedia() { return globalThis.matchMedia?.bind(globalThis); },
+  get fetch() { return globalThis.fetch.bind(globalThis); },
+  get setTimeout() { return globalThis.setTimeout.bind(globalThis); },
+  get clearTimeout() { return globalThis.clearTimeout.bind(globalThis); },
+};

@@ -8,13 +8,13 @@
 #include <string.h>
 #include <math.h>
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define SCRIPT_ITEM_SIZE sizeof(itemDef_t)
 #else
 #define SCRIPT_ITEM_SIZE 0x2a0
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 #define UI_PULSE_DIVISOR 75
 #else
 #define UI_PULSE_DIVISOR 22
@@ -62,7 +62,7 @@ extern float Dvar_GetFloat(const char *name);
 extern const char *Dvar_GetString(const char *name);
 extern void Dvar_SetFromStringByName(const char *dvarName, const char *string);
 extern struct dvar_s *Dvar_FindVar(const char *name);
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
 extern void Com_LocalizedFloatToString(float value, char *buffer, unsigned int size, unsigned int decimals);
 #endif
 extern int UI_PlayLocalSoundAlias(snd_alias_list_t *aliasList);
@@ -72,7 +72,7 @@ extern qboolean UI_ClientIsInGame(void);
 extern void UI_Pause(qboolean pause);
 extern void UI_DrawHandlePic(float x, float y, float w, float h, int horzAlign, int vertAlign, const vec_t *color, MaterialHandle hMaterial);
 extern void UI_DrawRect(float x, float y, float w, float h, int horzAlign, int vertAlign, float size, const vec_t *color);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void UI_FillRect(float, float, float, float, int, int, const vec_t *);
 #else
 extern float UI_FillRect(float x, float y, float w, float h, int horzAlign, int vertAlign, const vec_t *color);
@@ -83,7 +83,7 @@ extern void UI_DrawLoadBar(float x, float y, float w, float h, int horzAlign, in
 extern int UI_TextWidth(const char *text, int maxChars, FontHandle font, float scale);
 extern int UI_TextHeight(FontHandle font, float scale);
 extern const char *UI_SafeTranslateString(const char *key);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int UI_OwnerDrawWidth(int, FontHandle, float);
 #else
 extern int UI_OwnerDrawWidth(int ownerDraw, float scale);
@@ -438,7 +438,7 @@ void Script_SetBackground(displayContextDef_t *dc, itemDef_t *item, const char *
     char name[0x400];
     if (String_Parse(args, name, 0x400)) {
         byte *it = (byte *)item;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         item->window.background = CL_RegisterMaterialNoMip(name, item->imageTrack);
 #else
         (*(MaterialHandle *)&((itemDef_t *)it)->window.background) = CL_RegisterMaterialNoMip(name, 3);
@@ -726,7 +726,7 @@ void Item_RunScript(displayContextDef_t *dc, itemDef_t *item, const char *s)
                 }
             }
         }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED_UI && defined(COD2_CODX) && COD2_CODX
         /* Windows 1.3 has getautoupdate in its command list; CoD2x answers it. */
         if (I_stricmp(command, "getautoupdate") == 0) {
             extern void Cod2x_UpdateConfirmed(void);
@@ -797,7 +797,7 @@ void Controls_SetConfig(qboolean restart)
                 Key_SetBinding(key2, g_bindings[i].command);
         }
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     Cbuf_ExecuteText(2, "in_restart\n");
 #else
     Cbuf_ExecuteText(2, "bindingsave\n");
@@ -1020,7 +1020,7 @@ qboolean Menu_CheckOnKey(displayContextDef_t *dc, menuDef_t *menu, int key)
         if (!((*(byte *)&((itemDef_t *)item)->window.dynamicFlags[0]) & 4))
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(((itemDef_t *)item)->window.dynamicFlags[0] & 2) &&
             !(((itemDef_t *)item)->window.staticFlags & 0x100000))
             continue;
@@ -1216,7 +1216,7 @@ void Menus_Close(displayContextDef_t *dc, menuDef_t *menu)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (i < 0) {
         Window_RemoveDynamicFlags((itemDef_t *)menu, 6);
         return;
@@ -1259,7 +1259,7 @@ void Menus_Close(displayContextDef_t *dc, menuDef_t *menu)
 
 void Menus_CloseAll(displayContextDef_t *dc)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (int i = 0; i < dc->menuCount; ++i)
         Menus_Close(dc, dc->Menus[i]);
 #else
@@ -1311,7 +1311,7 @@ compute:;
         int alignment = (((itemDef_s*)(it))->textalignment);
         if (alignment == 1 || alignment == 2)
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             originalWidth += UI_OwnerDrawWidth(((itemDef_t *)it)->window.ownerDraw, font, scale);
 #else
             originalWidth += UI_OwnerDrawWidth(((itemDef_t *)it)->window.ownerDraw, scale);
@@ -1392,7 +1392,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *textPtr, vec_t *co
 
     y = (((itemDef_s*)(it))->textaligny);
     buff[0] = '\0';
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     lineHeight = (float)(height + (height > 15 ? 4 : 1));
 #else
     lineHeight = (float)(height + 5);
@@ -1426,7 +1426,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *textPtr, vec_t *co
         if (ch == '\n' || ch == '\0')
             shouldBreak = 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (ch == ' ' && textWidth > iTargetLineWidth)
 #else
         if (ch == ' ' && textWidth >= iTargetLineWidth)
@@ -1448,7 +1448,7 @@ void Item_Text_AutoWrapped_Paint(itemDef_t *item, const char *textPtr, vec_t *co
                 if (alignment == 1) {
                     newTextRect[0] = (((itemDef_s*)(it))->textalignx) - (float)(newLineWidth / 2);
                 } else if (alignment == 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                     newTextRect[0] = item->textalignx - (float)newLineWidth;
 #else
                     newTextRect[0] = (((itemDef_s*)(it))->textalignx) + (((rectDef_t*)(textRect))->w) - (float)newLineWidth;
@@ -1841,14 +1841,14 @@ void Item_ListBox_Paint(displayContextDef_t *dc, itemDef_t *item)
             }
 
             if (i == ((itemDef_t *)it)->cursorPos[0]) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float selectedWidth = item->window.rect[0].w;
                 if (!((listBoxDef_t *)listPtr)->noScrollBars)
                     selectedWidth -= 16.0f;
                 selectedWidth -= 4.0f;
 #endif
                 UI_FillRect(preX2a, y + 2.0f,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             selectedWidth,
 #else
                             (((rectDef_t*)(it))->w) - 16.0f - 4.0f,
@@ -1996,7 +1996,7 @@ void Window_Paint(displayContextDef_t *dc, float (*w_param)[4][32], float fadeAm
 
                             float fadeAlpha = ((windowDef_t *)w)->backColor[3] - fadeAmount;
                             ((windowDef_t *)w)->backColor[3] = fadeAlpha;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             if (fadeAlpha <= 0.0f) {
 #else
                             if (!(fadeAlpha > 0.0f)) {
@@ -2007,7 +2007,7 @@ void Window_Paint(displayContextDef_t *dc, float (*w_param)[4][32], float fadeAm
 
                             float fadeAlpha = ((windowDef_t *)w)->backColor[3] + fadeInAmount;
                             ((windowDef_t *)w)->backColor[3] = fadeAlpha;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             if (fadeAlpha >= fadeClamp) {
 #else
                             if (!(fadeAlpha < fadeClamp)) {
@@ -2526,7 +2526,7 @@ qboolean Display_MouseMove(displayContextDef_t *dc, void *p, int x, int y)
                 Menu_HandleMouseMove(dc, (menuDef_t *)menu, (float)x, (float)y);
                 return 1;
             }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
             startIdx = i;
 #endif
             break;
@@ -2608,7 +2608,7 @@ itemDef_t *Menu_SetPrevCursorItem(displayContextDef_t *dc, menuDef_t *menu)
             cursor = (((menuDef_t*)(m))->cursorItem[0]);
             if (cursor < 0) {
                 if (wrapped)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     goto fail;
 #else
                     goto try_focus;
@@ -2699,7 +2699,7 @@ void Item_TextColor(displayContextDef_t *dc, itemDef_t *item, vec4_t *newColor)
         int pulseTime = curTime;
         if (pulseTime < 0)
             pulseTime += 255;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (pulseTime & 0x100) {
 #else
         if (!(pulseTime & 0x100)) {
@@ -2869,7 +2869,7 @@ void Item_Text_Paint(displayContextDef_t *dc, itemDef_t *item)
 
 static void Item_List_Paint(displayContextDef_t *dc, itemDef_t *item, const char *text)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     float color[4];
     if (!text)
         return;
@@ -2979,7 +2979,7 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
 
     buff[0] = '\0';
     if (item->dvar) {
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
         if (item->type == 17) {
             const dvar_t *numeric = Dvar_FindVar(item->dvar);
             if (numeric && numeric->type == 1)
@@ -2990,13 +2990,13 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
         if (value) {
             I_strncpyz(buff, value, sizeof(buff));
         }
-#ifdef COD2_X64
+#if COD2_RECONCILED_UI
         }
 #endif
     }
 
     Item_SetTextExtents(item, &width, &height, buff);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((item->window.dynamicFlags[0] & 6) == 6) {
         float lowLight[4];
         for (int i = 0; i < 4; ++i)
@@ -3062,7 +3062,7 @@ void Item_TextField_Paint(displayContextDef_t *dc, itemDef_t *item)
                        (void *)font,
                        newColor[0], newColor[1], newColor[2], newColor[3]);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (g_editingField && (item->window.dynamicFlags[0] & 6) == 6) {
 #else
     if (g_editingField && (item->window.staticFlags & 6) == 6) {
@@ -3244,7 +3244,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
     int i;
 
     editFieldDef_t *editPtr = Item_GetEditFieldDef(item);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     /* Mac 1.3 (0x16a4dd): without maxPaintChars the limit is 0x7fffffff and the key
        names are still drawn. Stock bind items never set it. */
     maxChars = editPtr && editPtr->maxPaintChars ? editPtr->maxPaintChars : 0x7fffffff;
@@ -3255,7 +3255,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
 #endif
 
     bindName = item->dvar;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Mac 1.3 (0x16a346) returns for neither a missing nor an empty dvar. An
      * empty one draws the label and the unbound text; a missing one draws
      * "FIXME" when there is no label, and with a label looks the binding up
@@ -3267,7 +3267,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
         return;
 #endif
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
     if (g_waitingForKey && g_bindItem == item) {
         drawText = UI_SafeTranslateString("EXE_KEYWAIT");
         newColor[0] = 0.8f;
@@ -3278,7 +3278,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
     }
 #endif
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     if (bindName)
         BindingFromName(bindName, bindText);
     else
@@ -3291,7 +3291,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
     int flags = ((itemDef_t *)it)->window.dynamicFlags[0];
     if ((flags & 4) && (flags & 2)) {
         float lowLight[4];
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         /* Windows 1.3 (0x540a12): keep the key name while the selected
          * binding pulses between the focus color and red. */
         if (g_bindItem == item) {
@@ -3310,7 +3310,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
 
         int curTime = dc->realTime;
         float t = sinf((float)(curTime / UI_PULSE_DIVISOR));
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         t = (t + 1.0f) * 0.5f;
 #else
         t = t * 0.5f + 0.5f;
@@ -3330,7 +3330,7 @@ void Item_Bind_Paint(displayContextDef_t *dc, itemDef_t *item)
             newColor[i] = ((itemDef_t *)it)->window.foreColor[i];
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
 draw:;
 #endif
 
@@ -3341,7 +3341,7 @@ draw:;
         textX = (((itemDef_s*)(it))->textRect[0].x) + (((itemDef_s*)(it))->textRect[0].w) + 8.0f;
     } else {
         textX = (((itemDef_s*)(it))->textRect[0].x);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         /* Mac 1.3 (0x16a346): a bind item without a label draws this text,
          * not the key. Stock menus always give the label. */
         drawText = "FIXME";
@@ -3415,7 +3415,7 @@ void Item_OwnerDraw_Paint(displayContextDef_t *dc, itemDef_t *item)
         int pt = curTime;
         if (pt < 0)
             pt += 255;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(pt & 0x100)) {
 #else
         if (pt & 0x100) {
@@ -3616,7 +3616,7 @@ qboolean Item_SetFocus(displayContextDef_t *dc, itemDef_t *item, float x, float 
             float prx = (((rectDef_t*)(parent))->x), pry = (((rectDef_t*)(parent))->y);
             float prw = (((rectDef_t*)(parent))->w), prh = ((menuDef_t *)parent)->window.rect[0].h;
             float pcx = x, pcy = y;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             CalcScreenX(&pcx, 4);
             CalcScreenY(&pcy, 4);
 #else
@@ -3626,7 +3626,7 @@ qboolean Item_SetFocus(displayContextDef_t *dc, itemDef_t *item, float x, float 
             CalcScreenPlacement(&prx, &pry, &prw, &prh, (((rectDef_t*)(parent))->horzAlign), (((rectDef_t*)(parent))->vertAlign));
             if (pcx < prx || pcx > prx + prw || pcy < pry || pcy > pry + prh)
                 goto check_dvar;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             return 0;
 #endif
         }
@@ -3817,7 +3817,7 @@ void Script_SetFocus(displayContextDef_t *dc, itemDef_t *item, const char **args
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 static qboolean Item_ListBox_HitRect(const itemDef_t *item, float x, float y,
                                     float rx, float ry, float rw, float rh)
 {
@@ -3831,7 +3831,7 @@ static qboolean Item_ListBox_HitRect(const itemDef_t *item, float x, float y,
 #endif
 int Item_ListBox_OverLB(itemDef_t *item, float x, float y)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     UI_FeederCount(item->special);
     if (!Item_GetListBoxDef(item))
         return 0;
@@ -4028,7 +4028,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
     if (!listPtr)
         return 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     count = UI_FeederCount(item->special);
 #else
     count = UI_FeederCount((*(int *)&((itemDef_t *)it)->special));
@@ -4074,7 +4074,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
         viewmax = Item_ListBox_Fits((((rectDef_t*)(it))->w), (((listBoxDef_s*)(listPtr))->elementWidth));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (key == 0x9c || key == 0xb9) {
 #else
         if (key == 0x9c) {
@@ -4095,7 +4095,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
             goto do_feeder_selection;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (key == 0x9d || key == 0xbb) {
 #else
         if (key == 0x9d) {
@@ -4124,7 +4124,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
         viewmax = Item_ListBox_Fits((((rectDef_t*)(it))->h), (((listBoxDef_s*)(listPtr))->elementHeight));
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (key == 0x9a || key == 0xb7 || key == 0xce) {
 #else
         if (key == 0x9a || key == 0xce) {
@@ -4145,7 +4145,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
             return 1;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (key == 0x9b || key == 0xbd || key == 0xcd) {
 #else
         if (key == 0x9b || key == 0xcd) {
@@ -4219,7 +4219,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
 
             {
                 int oldCursorPos = (((listBoxDef_s*)(listPtr))->cursorPos[0]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 if (oldCursorPos < UI_FeederCount(item->special))
 #else
                 if (oldCursorPos < UI_FeederCount((*(int *)&((itemDef_t *)it)->special)))
@@ -4230,7 +4230,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0xa5 || key == 0xb6) {
 #else
     if (key == 0xa5) {
@@ -4247,7 +4247,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
         goto do_feeder_selection;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0xa6 || key == 0xbc) {
 #else
     if (key == 0xa6) {
@@ -4269,7 +4269,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
         goto do_feeder_selection;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0xa4 || key == 0xb8) {
 #else
     if (key == 0xa4) {
@@ -4289,7 +4289,7 @@ qboolean Item_ListBox_HandleKey(displayContextDef_t *dc, itemDef_t *item, int ke
         goto do_feeder_selection;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0xa3 || key == 0xbe) {
 #else
     if (key == 0xa3) {
@@ -4365,7 +4365,7 @@ static void Scroll_ListBox_ThumbFunc(displayContextDef_t *dc, void *p)
 
         float cursorX = (float)((displayContextDef_t *)d)->cursorx;
         if (cursorX == (((scrollInfo_s*)(scroll))->xStart))
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             return;
 #else
             goto check_auto;
@@ -4404,13 +4404,13 @@ static void Scroll_ListBox_ThumbFunc(displayContextDef_t *dc, void *p)
 check_auto:;
 
     int curTime = (((displayContextDef_s*)(d))->realTime);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (curTime > (((scrollInfo_s*)(scroll))->nextScrollTime)) {
 #else
     while (curTime > (((scrollInfo_s*)(scroll))->nextScrollTime)) {
 #endif
         Item_ListBox_HandleKey(dc, (((scrollInfo_s*)(scroll))->item), (((scrollInfo_s*)(scroll))->scrollKey), 1, 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         curTime = dc->realTime;
 #endif
         (((scrollInfo_s*)(scroll))->nextScrollTime) = curTime + (((scrollInfo_s*)(scroll))->adjustValue);
@@ -4429,13 +4429,13 @@ static void Scroll_ListBox_AutoFunc(displayContextDef_t *dc, void *p)
     byte *scroll = (byte *)p;
     int curTime = (((displayContextDef_s*)(d))->realTime);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (curTime > (((scrollInfo_s*)(scroll))->nextScrollTime)) {
 #else
     while (curTime > (((scrollInfo_s*)(scroll))->nextScrollTime)) {
 #endif
         Item_ListBox_HandleKey(dc, (((scrollInfo_s*)(scroll))->item), (((scrollInfo_s*)(scroll))->scrollKey), 1, 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         curTime = dc->realTime;
 #endif
         (((scrollInfo_s*)(scroll))->nextScrollTime) = curTime + (((scrollInfo_s*)(scroll))->adjustValue);
@@ -4490,7 +4490,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
         const char *dvarName = item->dvar ? item->dvar : "";
 
         for (i = 0; i < 0x38; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (I_stricmp(dvarName, g_bindings[i].command) == 0)
 #else
             if (I_stricmp(dvarName, *(const char **)((byte *)g_bindings + i * 0x14)) == 0)
@@ -4499,7 +4499,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
         }
         if (i < 0x38) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int key1 = g_bindings[i].bind1;
 #else
             int idx = i * 0x14;
@@ -4507,20 +4507,20 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
 #endif
             if (key1 != -1) {
                 Key_SetBinding(key1, "");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 g_bindings[i].bind1 = -1;
 #else
                 *(int *)((byte *)g_bindings + idx + 12) = -1;
 #endif
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             int key2 = g_bindings[i].bind2;
 #else
             int key2 = *(int *)((byte *)g_bindings + idx + 16);
 #endif
             if (key2 != -1) {
                 Key_SetBinding(key2, "");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 g_bindings[i].bind2 = -1;
 #else
                 *(int *)((byte *)g_bindings + idx + 16) = -1;
@@ -4566,7 +4566,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
     const char *bindName = item->dvar ? item->dvar : "";
     int bindIdx = -1;
     for (i = 0; i < 0x38; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (I_stricmp(bindName, g_bindings[i].command) == 0) {
 #else
         if (I_stricmp(bindName, *(const char **)((byte *)g_bindings + i * 0x14)) == 0) {
@@ -4576,7 +4576,7 @@ qboolean Item_Bind_HandleKey(displayContextDef_t *dc, itemDef_t *item, int key, 
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (bindIdx >= 0) {
         bind_t *binding = &g_bindings[bindIdx];
         if (key == -1) {
@@ -4974,7 +4974,7 @@ void Item_MouseEnter(displayContextDef_t *dc, itemDef_t *item, float x, float y)
             return;
     }
     int flags = ((itemDef_t *)it)->window.dynamicFlags[0];
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     const rectDef_t *textRect = &item->textRect[0];
     float rx = textRect->x, ry = textRect->y - textRect->h;
     float rw = textRect->w, rh = textRect->h;
@@ -4985,7 +4985,7 @@ void Item_MouseEnter(displayContextDef_t *dc, itemDef_t *item, float x, float y)
     float cx = x, cy = y;
     CalcScreenX(&cx, 4);
     CalcScreenY(&cy, 4);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     CalcScreenPlacement(&rx, &ry, &rw, &rh, textRect->horzAlign, textRect->vertAlign);
 #else
     CalcScreenPlacement(&rx, &ry, &rw, &rh, (((rectDef_t*)(it))->horzAlign), (((rectDef_t*)(it))->vertAlign));
@@ -5010,7 +5010,7 @@ void Item_MouseEnter(displayContextDef_t *dc, itemDef_t *item, float x, float y)
             Window_AddDynamicFlags( (itemDef_t *)((void *)it), 1);
         }
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (!inside && item->type == 6)
 #else
     if ((((itemDef_s*)(it))->type) == 6)
@@ -5100,7 +5100,7 @@ qboolean Menu_HandleMouseMove(displayContextDef_t *dc, menuDef_t *menu, float x,
                     CalcScreenX(&tcx, 4);
                     CalcScreenY(&tcy, 4);
                     CalcScreenPlacement(&trx, &try_, &trw, &trh, textBuf[4], textBuf[5]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!(tcx >= trx) || !(trx + trw >= tcx) || !(tcy >= try_) || !(try_ + trh >= tcy))
 #else
                     if (tcx < trx || tcx > trx + trw || tcy < try_ || tcy > try_ + trh)
@@ -5259,19 +5259,19 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
 
         maxChars = editPtr->maxChars;
         if (maxChars == 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             goto post_character;
 #else
             return 1;
 #endif
         if (maxChars > ((itemDef_t *)it)->cursorPos[0])
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             goto post_character;
 #else
             return 1;
 #endif
         if (editPtr->maxCharsGotoNext == 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             goto post_character;
 #else
             return 1;
@@ -5283,7 +5283,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
                 ((1 << ((itemDef_s *)nextItem)->type) & 0x70210))
                 g_editItem = nextItem;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     post_character:
         if (key != 0x9b && key != 0xbd && key != 0x9a && key != 0xb7 && key != 0xbf)
             return 1;
@@ -5294,7 +5294,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
 
     switch (key) {
     case 0xa2:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xc1:
 #endif
         cursorPos = ((itemDef_t *)it)->cursorPos[0];
@@ -5305,14 +5305,14 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
         return 1;
 
     case 0x9d:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xbb:
 #endif
         Item_SetCursorPos(item, Item_GetCursorPosOffset(item, buff, 1));
         goto scroll_update;
 
     case 0x9c:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xb9:
 #endif
         Item_SetCursorPos(item, Item_GetCursorPosOffset(item, buff, -1));
@@ -5333,7 +5333,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
         return 1;
 
     case 0xa5:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xb6:
 #endif
         Item_SetCursorPos(item, 0);
@@ -5341,14 +5341,14 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
         return 1;
 
     case 0xa6:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xbc:
 #endif
         Item_SetCursorPos(item, len);
         goto scroll_update;
 
     case 0xa1:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xc0:
 #endif
         Key_SetOverstrikeMode(Key_GetOverstrikeMode() == 0);
@@ -5356,7 +5356,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
 
     case 9:
     case 0x9b:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xbd:
 #endif
     {
@@ -5368,7 +5368,7 @@ qboolean Item_TextField_HandleKey(displayContextDef_t *dc, itemDef_t *item, int 
         return 1;
 
     case 0x9a:
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     case 0xb7:
 #endif
     {
@@ -5418,7 +5418,7 @@ void Menu_HandleKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean 
                     g_editingField = 0;
                     g_editItem = NULL;
                     Display_MouseMove(dc, NULL, ((displayContextDef_t *)d)->cursorx, (((displayContextDef_s*)(d))->cursory));
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                     goto resume_menu;
 #endif
                 }
@@ -5427,7 +5427,7 @@ void Menu_HandleKey(displayContextDef_t *dc, menuDef_t *menu, int key, qboolean 
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 resume_menu:
 #endif
     if (!menu)
@@ -5512,7 +5512,7 @@ resume_menu:
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 9 || key == 0x9b || key == 0x9d || key == 0xbd || key == 0xcd) {
 #else
     if (key == 9 || key == 0x9b || key == 0x9d || key == 0x9c) {
@@ -5521,7 +5521,7 @@ resume_menu:
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     if (key == 0x9a || key == 0x9c || key == 0xb7 || key == 0xce) {
 #else
     if (key == 0x9a) {
@@ -5824,7 +5824,7 @@ void Item_Paint(displayContextDef_t *dc, itemDef_t *item)
 
     if (((itemDef_t *)it)->window.style == 6) {
         const char *dvarStr = Dvar_GetString(item->dvar);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         item->window.background = CL_RegisterMaterialNoMip(dvarStr, item->imageTrack);
 #else
         ((itemDef_t *)it)->window.background = CL_RegisterMaterialNoMip(dvarStr, 3);
@@ -6212,7 +6212,7 @@ void Menus_HandleOOBClick(displayContextDef_t *dc, menuDef_t *menu, int key, qbo
                 continue;
 
             int itemType = (((itemDef_s*)(item))->type);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (itemType == 0 && ((itemDef_t *)item)->text) {
 #else
             if (itemType != 0 && ((itemDef_t *)item)->text) {
@@ -6267,7 +6267,7 @@ count_visible:;
             visCount++;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         if (visCount == 0)
 #else
@@ -6304,7 +6304,7 @@ count_visible:;
                     CIN_StopCinematic(-((itemDef_t *)item)->window.ownerDraw);
             }
         }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     } else {
         UI_Pause(0);
 #endif

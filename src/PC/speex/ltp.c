@@ -30,6 +30,7 @@
    SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include "cod2_platform.h"
 #include <math.h>
 #include "misc.h"
 #include "ltp.h"
@@ -457,7 +458,7 @@ float last_pitch_gain)
       {
          int j;
          int pp=pitch+1-i;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
          /* Each tap reads past excitation, with one pitch-period repeat. */
          for (j=0;j<nsf;j++)
          {

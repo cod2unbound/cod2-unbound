@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "cod2_host.h"
 extern dvar_t *r_rendererInUse;
 #include "imports.h"
 extern refimport_t ri;
@@ -161,7 +162,7 @@ IDirect3DVertexBuffer9 *R_CreateWorldVertexBuffer(GfxWorldVertex *vertices, int 
         }
     }
 
-#if COD2_APPLE_SDK && !COD2_WIN32_D3D9
+#if (COD2_APPLE_SDK && !COD2_WIN32_D3D9) || defined(__EMSCRIPTEN__)
     /* World vertex colours are Direct3D colours, blue first in memory, as in
      * the map file. The draw path hands these two vertex layouts to OpenGL
      * as red first without converting them per draw, so the copy that goes
@@ -179,6 +180,9 @@ IDirect3DVertexBuffer9 *R_CreateWorldVertexBuffer(GfxWorldVertex *vertices, int 
     }
 #endif
     R_FinishStaticVertexBuffer(worldVb);
+#if COD2_HOSTED
+    Host_SetWorldVertices(dataPtr, vertexCount, sizeVerts);
+#endif
     return (IDirect3DVertexBuffer9 *)worldVb;
 }
 
@@ -297,7 +301,7 @@ void R_LoadWorld(const char *name, int *checksum)
 
     refimport = (refimport_t *)&ri;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 1.3 reads fields relative to one sunParse base (0xe1d3c onward). */
     const SunLightParseParams *sun = &((GfxWorld *)world)->sunParse;
     refimport->Dvar_SetFloat(R_DvarFromImport(imp_r_lightTweakAmbient), sun->ambientScale);
@@ -331,8 +335,9 @@ void R_LoadWorld(const char *name, int *checksum)
                             ((GfxWorld *)worldData)->sunParse.ambientColor[1]);
 #endif
 
-#if defined(COD2_X64)
-    /* Mac 0xe1e36 refreshes each lighting dvar reset value from its current value. */
+#if COD2_RECONCILED
+    /* Mac 0xe1e36 saves the map values here. A fast restart can reset
+     * these dvars from systeminfo without reloading the world. */
     dvar = R_DvarFromImport(imp_r_lightTweakAmbient);
     refimport->Dvar_ChangeResetValue(dvar, dvar->current);
     dvar = R_DvarFromImport(imp_r_lightTweakDiffuseFraction);

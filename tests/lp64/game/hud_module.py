@@ -8,7 +8,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 CASES = ['lookup', 'font', 'text-value', 'shader-value', 'map-value',
-         'timer-value', 'clock-value', 'reset-move', 'reuse-move', 'controls']
+         'timer-value', 'clock-value', 'reset-move', 'reuse-move', 'colors', 'duration', 'timer-duration', 'controls']
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--compile-db', type=Path, required=True)
 p.add_argument('--output', type=Path, required=True)

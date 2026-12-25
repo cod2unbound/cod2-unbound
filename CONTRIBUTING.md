@@ -38,7 +38,13 @@ Run `python3 tests/fixes13/legacy.py --base main` to check for new
 inactive-branch differences. It reports exact restorations at their upstream
 positions. Run the same command with `--base 410342a` to check the record
 against upstream. It reports intended differences and fails on unlisted or
-stale ones.
+stale ones. It also fails on every source the browser alone changes, in lines
+that end in `wasm 0` or `wasm 1`. The record reviews those against the last
+release, so only the first command accepts them. Any other line is a finding.
+
+That check compares text without its `#include` lines.
+`python3 tools/ci/check-32bit-compile.py` asks clang whether the original's
+32-bit builds still compile. It needs no 32-bit system and takes seconds.
 
 Verify behavior against actual commands, code and the original reference.
 Use reference implementations and retail behavior to check changes. cod2engine
@@ -154,6 +160,8 @@ python3 tools/abi/test_imports.py
 python3 tools/abi/test_raw_offsets.py
 python3 tools/abi/test_bit_conversions.py
 python3 tools/check_trace_guards.py
+python3 tools/ci/check-platform-guards.py
+python3 tools/ci/check-web-separation.py
 python3 tools/check_cod2x_standin.py
 python3 tests/rendering/shader_setup.py
 python3 -m unittest discover -s tests/lp64/renderer -p test_wine_draw_trace.py -v

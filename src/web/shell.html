@@ -2,59 +2,43 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+#if PTHREADS
+  <meta name="cod2-threads" content="required">
+#endif
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Call of Duty 2 (Web)</title>
-  <style>
-    :root { color-scheme: dark; }
-    html, body {
-      margin: 0; width: 100%; height: 100%;
-      background: #0b0d10; color: #d6d9de;
-      font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
-      overflow: hidden;
-    }
-    #canvas {
-      position: fixed; inset: 0; width: 100%; height: 100%;
-      display: none; background: #000; outline: none;
-    }
-    #overlay {
-      position: fixed; inset: 0; z-index: 5;
-      display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle at 50% 30%, #161b22, #0b0d10 70%);
-    }
-    #panel {
-      width: min(560px, 92vw);
-      padding: 28px 30px;
-      background: rgba(18, 22, 28, 0.92);
-      border: 1px solid #2a323d; border-radius: 12px;
-      box-shadow: 0 18px 60px rgba(0,0,0,0.5);
-    }
-    h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: 0.3px; }
-    .sub { margin: 0 0 20px; color: #8b95a3; font-size: 13px; }
-    button {
-      min-height: 38px; padding: 0 16px; margin: 0 8px 8px 0;
-      color: #f1f4f8; background: #2d6cdf; border: 1px solid #3f7cef;
-      border-radius: 7px; font: inherit; font-weight: 600; cursor: pointer;
-    }
-    button.secondary { background: #27313d; border-color: #3a4452; font-weight: 500; }
-    button:disabled { opacity: 0.45; cursor: default; }
-    button:hover:not(:disabled) { filter: brightness(1.08); }
-    #msg { margin: 16px 0 4px; min-height: 20px; font-size: 13px; color: #c4ccd6; white-space: pre-wrap; }
-    #msg.error { color: #ff8d8d; }
-    #bar { height: 8px; margin-top: 14px; border-radius: 5px; background: #1d242d; overflow: hidden; display: none; }
-    #barFill { height: 100%; width: 0; background: linear-gradient(90deg,#2d6cdf,#4f9bff); transition: width .15s; }
-    #fileLine { margin-top: 8px; font-size: 11px; color: #6f7a88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .note { margin-top: 18px; font-size: 11px; color: #6f7a88; line-height: 1.55; }
-    .row { display: flex; flex-wrap: wrap; align-items: center; }
-    #pickFallback { display: none; }
-  </style>
+  <link rel="stylesheet" href="launcher.css">
 </head>
 <body>
-  <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs><filter id="displayGamma" color-interpolation-filters="sRGB">
+      <feComponentTransfer><feFuncR type="table"/><feFuncG type="table"/><feFuncB type="table"/></feComponentTransfer>
+    </filter></defs>
+  </svg>
+  <canvas id="canvas" tabindex="-1"></canvas>
 
+  <button type="button" id="enterFullscreen" hidden>Full Screen</button>
+  <a id="openGameLink" target="_blank" rel="noopener noreferrer" hidden>Open game link</a>
+  <aside id="keyPrivacy" hidden>
+    <p id="keyRecipients"></p>
+    <button id="forgetPlayerKey" type="button">Forget my key</button>
+    <output id="keyStorageStatus" aria-live="polite"></output>
+  </aside>
+  <output id="buildNotice" hidden>A new build is available. Reload after your match to update.</output>
+  <output id="hostError" hidden></output>
+  <output id="downloadError" hidden></output>
+  <output id="frameMeter" hidden></output>
+  <div id="watchRecording" hidden>
+    <button type="button" id="watchButton"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z" fill="currentColor"/></svg>Click to Watch</button>
+    <p>A browser gives a page the mouse and the sound only after a click.</p>
+  </div>
+  <output id="freesMouse" hidden><kbd>Esc</kbd> frees the mouse</output>
   <div id="overlay">
     <div id="panel">
-      <h1>Call of Duty 2 &mdash; Web</h1>
-      <p class="sub">Runs from your local game files. They stay on your machine; nothing is uploaded.</p>
+      <div id="setup" hidden>
+      <div class="edition">Multiplayer</div>
+      <h1>CoD2 <span>Unbound</span></h1>
+      <p class="sub">Install Call of Duty 2 with Steam on a PC, then choose the game folder. <a id="installGuide" hidden target="_blank" rel="noopener noreferrer">Game files guide</a></p>
 
       <div class="row" id="actions">
         <button id="pickBtn" type="button" disabled>Select your Call of Duty 2 folder</button>
@@ -68,25 +52,74 @@
         <input id="folderInput" type="file" webkitdirectory multiple>
       </div>
 
-      <div id="msg">Loading runtime&hellip;</div>
-      <div id="bar"><div id="barFill"></div></div>
-      <div id="fileLine"></div>
 
-      <div class="note" id="note">
-        Choose the folder that contains <code>main/</code> (your CoD2 install).
-        Assets are cached on-device (OPFS) and the folder is remembered, so reloads just work.
-        The folder picker requires a Chromium browser (Chrome / Edge).
       </div>
+      <section class="status" aria-label="Startup progress">
+        <div id="msg" role="status">Loading runtime&hellip;</div>
+        <div id="bar" role="progressbar" aria-label="Game files" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
+        <div id="fileLine"></div>
+        <div id="shaders" hidden></div>
+        <div id="gpuPrograms" hidden>
+          <label for="gpuProgress">Graphics programs</label>
+          <progress id="gpuProgress"></progress>
+          <span id="gpuStatus"></span>
+        </div>
+        <button id="retry" type="button" class="secondary" hidden>Restart client</button>
+        <button id="saveLog" type="button" class="secondary" hidden>Save Log</button>
+      </section>
     </div>
   </div>
 
   <!-- Asset loader library (picker + OPFS cache + IndexedDB handle memory). -->
+  <script src="hosted_assets.js"></script>
+  <script src="player_key.js"></script>
+  <script src="game_launch.js"></script>
+  <script src="game_config.js"></script>
+  <script src="game_transport.js"></script>
+  <script src="game_host.js"></script>
+  <script src="voice_input.js"></script>
   <script src="cod2_fs.js"></script>
   <script>
   (function () {
     'use strict';
 
+    let gameLaunch;
+    const launchParams = new URLSearchParams(location.search);
+    const setup = document.getElementById('setup');
+    // export-begin: app
+    const guide = document.getElementById('installGuide');
+    guide.href = 'https://cod2unbound.com/guides';
+    guide.hidden = false;
+    // export-end
     var canvas    = document.getElementById('canvas');
+    canvas.addEventListener('contextmenu', event => event.preventDefault());
+    let publishCanvasSize;
+    function watchCanvasSize() {
+      const publish = Module._cod2_web_canvas_size;
+      if (!publish || typeof ResizeObserver !== 'function') return;
+      const signal = inputEvents.signal;
+      publishCanvasSize = () => {
+        const rect = canvas.getBoundingClientRect();
+        publish(rect.width, rect.height);
+      };
+      const observer = new ResizeObserver(publishCanvasSize);
+      observer.observe(canvas);
+      // Publish before SDL handles resize, even before the next layout callback.
+      window.addEventListener('resize', publishCanvasSize, {capture:true, signal});
+      document.addEventListener('fullscreenchange', publishCanvasSize, {capture:true, signal});
+      signal.addEventListener('abort', () => {
+        observer.disconnect();
+        publishCanvasSize = undefined;
+      }, {once:true});
+      publishCanvasSize();
+    }
+    function fitCanvas(width, height) {
+      const aspect = width / Math.max(1, height);
+      canvas.style.setProperty('--canvas-width', (100 * aspect) + 'vh');
+      canvas.style.setProperty('--canvas-height', (100 / aspect) + 'vw');
+      publishCanvasSize?.();
+    }
+    fitCanvas(canvas.width, canvas.height);
     var overlay   = document.getElementById('overlay');
     var pickBtn   = document.getElementById('pickBtn');
     var resumeBtn = document.getElementById('resumeBtn');
@@ -102,32 +135,171 @@
     var runtimeReady = false;
     var busy = false;
     var started = false;
+    let gameRelay = launchParams.get('relay');
+    let hostedHostRelay = launchParams.get('hostRelay');
 
     // Mount roots differ by FS backend:
-    //   WORKERFS (zero-copy): picked folder's File objects mounted read-only at
-    //           /cod2/main; writable /cod2home backed by OPFS. No asset copy.
+    //   Direct files: WasmFS mounts selected Files at /install and writes
+    //           profiles and downloaded content under /opfs/home.
     //   WASMFS: OPFS root mounted at /opfs; assets under /opfs/cod2, saves /opfs/home.
     //   MEMFS:  assets streamed into /cod2; saves under /cod2home (IDBFS-persisted).
     var FS_BASEPATH = '/cod2';
     var FS_HOMEPATH = '/cod2home';
-    var idbfsHome = false;            // MEMFS only: /cod2home backed by IDBFS
     var GAME_ARGS = [];               // built once the FS backend is known
 
     function buildArgs() {
       GAME_ARGS = ['+set', 'fs_basepath', FS_BASEPATH,
-                   '+set', 'fs_homepath', FS_HOMEPATH,
-                   '+set', 'fs_game', '',
-                   '+set', 'r_fullscreen', '0'];
+                   '+set', 'fs_homepath', FS_HOMEPATH];
       if (window.Module) Module.arguments = GAME_ARGS;
     }
 
+    const engineRecord = 'COD2_ENGINE_RECORD';
+    const saveLog = document.getElementById('saveLog');
+    // Console lines and status details can contain private values. Keep only
+    // fixed event names and elapsed times, even for an unrecognized error.
+    const events = [];
+    const stages = [
+      [/^(Scanning|Reading|Mounting|Preparing|Copying|Cached) /, 'game files'],
+      [/^Starting/, 'starting game'],
+      [/^(Waiting for server|Requesting a server|Receiving game|Waiting for the first)/, 'connecting'],
+      [/^Downloading /, 'downloading'],
+      [/^Loading /, 'loading'],
+      [/^Saving /, 'saving profile']
+    ];
+    const failures = [
+      [/out of memory/i, 'out of memory'],
+      [/storage|quota|free (?:some )?space|save files/i, 'storage'],
+      [/does not match this build|out of date|build record/i, 'build mismatch'],
+      [/too many requests/i, 'host busy'],
+      [/WebGL|graphics/i, 'graphics'],
+      [/could not download/i, 'download'],
+      [/could not save/i, 'save failed']
+    ];
+    function recordStatus(text, error) {
+      const event = (error ? failures : stages).find(([pattern]) => pattern.test(text))?.[1];
+      if (!event && !error) return;
+      const label = error ? 'error - ' + (event || 'other') : event;
+      if (events.length && events[events.length - 1].label === label) return;
+      if (events.length === 32) events.shift();
+      events.push({ms:Math.round(performance.now()), label});
+    }
+    saveLog.onclick = () => {
+      const lines = ['Multiplayer startup log', 'Build ' + engineRecord,
+        'Runtime ready ' + !!runtimeReady, 'Game started ' + !!started,
+        ...events.map(e => e.ms + ' ms  ' + e.label)];
+      const link = document.createElement('a');
+      link.download = 'multiplayer-log.txt';
+      link.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], {type:'text/plain'}));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+
+    // The starting card. A start from the launcher shows the launcher's own page here, Home dimmed under one card
+    // with one bar and Cancel, until the game draws. This page only reports how far the start is: file names,
+    // counts and graphics programs go to the console, and a failure goes on the card in plain words.
+    // Kept on the page's global object so that the startup code reaches it the same way wherever it runs.
+    const startCard = globalThis.cod2StartCard = {
+      frame: null, target: null, value: 0, pending: {}, keyTimer: 0, wait: null, keysSilent: false,
+      open(home) {
+        if (this.frame || !home) return;
+        const url = new URL(home);
+        url.search = 'start';
+        url.hash = '';
+        const frame = this.frame = document.createElement('iframe');
+        frame.id = 'startCard';
+        frame.title = 'Starting Call of Duty 2';
+        frame.src = url.href;
+        frame.addEventListener('load', () => {
+          this.target = frame.contentWindow?.cod2Start || null;
+          // A launcher that cannot draw the card leaves this page's own panel in view.
+          if (!this.target) return this.close();
+          this.send({});
+        }, {once:true});
+        document.documentElement.classList.add('starting');
+        document.body.append(frame);
+      },
+      get active() { return !!this.frame; },
+      send(patch) {
+        Object.assign(this.pending, patch);
+        if (!this.target) return;
+        try { this.target.update(this.pending); } catch { /* The card is gone. */ }
+        this.pending = {};
+      },
+      progress(value) {
+        if (!this.frame || !(value > this.value)) return;
+        this.value = Math.min(0.97, value);
+        this.send({progress: this.value});
+      },
+      // The engine names its loading stages one by one; each moves the bar a little within the last stretch.
+      step() { this.progress(Math.max(this.value, 0.5) + (0.97 - Math.max(this.value, 0.5)) * 0.15); },
+      // What the connection waits for. A server that doesn't accept the CD key asks for it again without end, as in
+      // the original, so after a while the card says so and offers the way to another key.
+      // `askKeys` is there while the server has not answered at all: it asks the relay whether the key server is why.
+      waiting(detail, forKey = false, askKeys = null) {
+        clearTimeout(this.keyTimer);
+        this.wait = null;
+        this.showSilence(false);
+        this.send({detail, offerSetup: false});
+        if (!forKey && askKeys) this.watchKeys(askKeys, this.wait = {}, 10000);
+        if (forKey) this.keyTimer = setTimeout(() =>
+          this.send({detail: 'The server hasn’t accepted your CD key yet.', offerSetup: 'key'}), 20000);
+      },
+      watchKeys(askKeys, wait, pause) {
+        this.keyTimer = setTimeout(async () => {
+          const answer = await askKeys();
+          if (this.wait !== wait) return;
+          this.showSilence(answer === 'silent');
+          // Null: a server that is no original match of this site. Its silence has other reasons.
+          if (answer !== null) this.watchKeys(askKeys, wait, 2000);
+        }, pause);
+      },
+      showSilence(keysSilent) {
+        if (keysSilent !== this.keysSilent) this.send({keysSilent: this.keysSilent = keysSilent});
+      },
+      // `server` is there for a saved server that didn't start, and the card has its own words for that.
+      fail(message, offerSetup = false, server = undefined) {
+        if (!this.frame) return;
+        clearTimeout(this.keyTimer);
+        this.wait = null;
+        console.error('[startup]', message);
+        this.send({failed: String(message), offerSetup, server});
+      },
+      // The card is a frame of its own and hears only the keys pressed in it. With the focus on this page Escape
+      // has to reach it too, and must not reach the game that is starting behind it.
+      press(event) {
+        let taken = false;
+        try { taken = !!this.target?.press(event); } catch { /* The card is gone. */ }
+        if (!taken) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+      close() {
+        if (!this.frame) return;
+        clearTimeout(this.keyTimer);
+        this.wait = null;
+        this.frame.remove();
+        this.frame = this.target = null;
+        document.documentElement.classList.remove('starting');
+      },
+    };
+
     function setMsg(t, isErr) {
+      if (globalThis.cod2StartCard?.active && t) (isErr ? console.warn : console.info)('[startup]', t);
+      recordStatus(t, isErr);
+      saveLog.hidden = !isErr;
       msgEl.textContent = t || '';
       msgEl.className = isErr ? 'error' : '';
     }
     function showBar(show) { barEl.style.display = show ? 'block' : 'none'; }
     function setProgress(done, total, name) {
-      if (total > 0) barFill.style.width = Math.min(100, (done / total) * 100) + '%';
+      if (total > 0) {
+        const pct = Math.min(100, 100 * done / total);
+        barFill.style.width = pct + '%';
+        barEl.setAttribute('aria-valuenow', String(Math.round(pct)));
+        // Reading the game files is the first stretch of the card's one bar.
+        if (globalThis.cod2StartCard?.active && !started) globalThis.cod2StartCard.progress(0.05 + 0.4 * Math.min(1, done / total));
+      }
+      if (globalThis.cod2StartCard?.active && name && !started) console.debug('[startup]', name);
       fileLine.textContent = name || '';
     }
     function fmtMB(n) { return (n / (1024 * 1024)).toFixed(1) + ' MB'; }
@@ -142,13 +314,7 @@
 
     // ---- emscripten FS helpers (legacy MEMFS path) ----------------------
     function mkdirTree(path) {
-      var parts = path.split('/').filter(Boolean);
-      var cur = '';
-      for (var i = 0; i < parts.length; i++) {
-        cur += '/' + parts[i];
-        try { FS.mkdir(cur); }
-        catch (e) { if (!FS.analyzePath(cur).exists) throw e; }
-      }
+      FS.mkdirTree(path);
     }
 
     function isWasmfsBuild() {
@@ -158,141 +324,202 @@
     }
 
     function isWorkerfsBuild() {
-      // The WORKERFS zero-copy build links -lworkerfs.js (WORKERFS global) and
-      // runs main() on a worker (PROXY_TO_PTHREAD). WORKERFS provides the
-      // synchronous on-demand reads of the picked folder's File objects.
-      return typeof WORKERFS !== 'undefined';
+      return typeof Module.mountPickedFiles === 'function';
     }
 
     // Pick mount roots + (MEMFS) persistent home, then build the launch args.
     // Must run once the runtime is up (Module._cod2_mount_opfs is then known).
     function configureFsBackend() {
-      if (isWorkerfsBuild()) {
-        // Zero-copy: read the iwds in place from disk. fs_homepath is a small
-        // OPFS-backed writable tree; assets are NOT copied anywhere.
-        FS_BASEPATH = '/cod2';
-        FS_HOMEPATH = '/cod2home';
-        idbfsHome = false;
-      } else if (isWasmfsBuild()) {
+      if (isWasmfsBuild()) {
+        if (!Cod2Fs.hasOpfs())
+          throw Error('Game files need browser storage. Allow site storage or try another browser, then reload.');
         FS_BASEPATH = '/opfs/cod2';
         FS_HOMEPATH = '/opfs/home';
-        idbfsHome = false;
-      } else {
-        FS_BASEPATH = '/cod2';
-        FS_HOMEPATH = '/cod2home';
-        // Persist savegames/config across reloads via IDBFS (MEMFS has no disk).
-        idbfsHome = (typeof IDBFS !== 'undefined');
       }
       buildArgs();
     }
 
-    var homeSyncTimer = 0;
-    function setupIdbfsHome() {
-      if (!idbfsHome) return Promise.resolve();
-      mkdirTree(FS_HOMEPATH);
-      try { FS.mount(IDBFS, {}, FS_HOMEPATH); } catch (e) { if (e && e.errno !== undefined) {/* already */} }
-      return new Promise(function (resolve) {
-        FS.syncfs(true, function () {            // populate from IndexedDB
-          if (!homeSyncTimer) {
-            homeSyncTimer = setInterval(function () {
-              FS.syncfs(false, function () {});
-            }, 15000);
-          }
+    function finishConfigImport() {
+      if (!Module.importedConfig?.saved) return;
+      Module.importedConfig.applied();
+      Module.importedConfig = null;
+    }
+
+    // export-begin: app
+    // The launcher's record of this game: its log, how it ended, and a report when it crashed. The game never waits for
+    // it, and plays on without it.
+    function keepRecord() {
+      const early = [];
+      Module.gameWrote = line => { if (early.length < 5000) early.push(line); };
+      const mounted = new Promise(resolve => { Module.homeMounted = resolve; });
+      import(new URL('home-game-record.js', gameLaunch.home).href).then(() => {
+        const record = new CoD2GameRecord(gameLaunch.scope);
+        early.forEach(line => record.line(line));
+        Module.gameWrote = line => record.line(line);
+        Module.gameStopped = reason => record.stopped(reason, !!Module._cod2_set_local_identity);
+        Module.gameClosed = () => record.closed();
+        return mounted.then(() => record.open());
+      }).catch(() => { Module.gameWrote = null; });
+    }
+    // export-end
+
+    let leavingFor;
+    async function returnHome() {
+      try {
+        if (!isWasmfsBuild()) {
+          await new Promise((resolve, reject) =>
+            FS.syncfs(false, error => error ? reject(error) : resolve()));
+        }
+        finishConfigImport();
+        await Module.gameClosed?.();
+        globalThis.cod2HostedServer?.running(false);
+        location.replace(leavingFor || gameLaunch.home);
+      } catch {
+        setMsg('Could not save your profile. Keep this tab open and try again.', true);
+        const retry = document.getElementById('retry');
+        retry.textContent = 'Retry Save';
+        retry.onclick = returnHome;
+        retry.hidden = false;
+      }
+    }
+
+    var homeReady;
+    let opfsHome;
+    // What the mounted installation holds, by path.
+    let installFiles = [];
+
+    async function hasActiveProfile() {
+      if (!opfsHome) {
+        return FS.analyzePath(FS_HOMEPATH + '/main/players/active.txt').exists;
+      }
+      try {
+        const main = await opfsHome.getDirectoryHandle('main');
+        const players = await main.getDirectoryHandle('players');
+        await players.getFileHandle('active.txt');
+        return true;
+      } catch (error) {
+        if (error.name === 'NotFoundError') return false;
+        throw error;
+      }
+    }
+
+    // export-begin: codx
+    // CoD2x's own menus and icons, when the player has them: there for CoD2x, away for the original game. An
+    // installation with its own keeps those in charge.
+    async function placeCod2xFiles() {
+      if (!opfsHome) return;
+      try { await Cod2Fs.cod2xFiles.place(opfsHome, !!Module._cod2_set_local_identity && !Cod2Fs.cod2xFiles.isIn(installFiles)); }
+      // Without them the game still runs, with the plain menus.
+      catch (error) { console.warn('CoD2x menus and icons: ' + error.message); }
+    }
+    // CoD2x has a switch of its own for the raw mouse, and it is off until something turns it on.
+    async function startWithRawMouse() {
+      try { if (opfsHome) await Cod2Fs.putRawMouseRight(opfsHome); }
+      catch (error) { console.warn('Raw mouse in older profiles: ' + error.message); }
+      try {
+        const mode = await Cod2Fs.rawMouse(opfsHome, Module.importedConfig?.script);
+        return mode === null ? [] : ['+set', 'm_rinput', mode];
+      } catch (error) {
+        console.warn('Raw mouse: ' + error.message);
+        return [];
+      }
+    }
+    // export-end
+
+    function setupHome() {
+      if (!homeReady) homeReady = acquireHome().catch(error => {
+        homeReady = null;
+        throw error;
+      });
+      return homeReady;
+    }
+
+    function acquireHome() {
+      if (!navigator.locks) {
+        return Promise.reject(new Error('This browser needs Web Locks to protect saved player profiles.'));
+      }
+      return new Promise((resolve, reject) => {
+        let waited = false;
+        const notice = setTimeout(() => {
+          waited = true;
+          setMsg('Waiting for the other game tab to close…');
+          globalThis.cod2StartCard?.send({detail:'The game is running in another tab. It starts here when you quit it there.'});
+        }, 500);
+        // All profiles share active.txt. Keep ownership through the final game writes.
+        navigator.locks.request('cod2-player-home', async () => {
+          clearTimeout(notice);
+          if (waited) globalThis.cod2StartCard?.send({detail:undefined});
+          await mountHome();
           resolve();
+          Module.homeMounted?.();
+          // The browser releases this lock when it destroys the document.
+          await new Promise(() => {});
+        }).catch(error => {
+          clearTimeout(notice);
+          reject(error);
         });
       });
     }
 
-    // ---- Zero-copy WORKERFS mount (the preferred no-copy path) ----------
-    // Mount the picked folder's File objects read-only via WORKERFS so the
-    // engine reads iwd bytes on demand straight off disk -- NO copy to OPFS,
-    // NO full-RAM load. /cod2home is an OPFS-backed writable tree (savegames,
-    // config, players/) -- the only thing that is persisted.
-    async function setupWorkerfsHome() {
-      // WORKERFS is read-only, so /cod2home cannot be WORKERFS. Use the regular
-      // (MEMFS) writable FS for the home tree and seed/persist it via OPFS.
-      mkdirTree(FS_HOMEPATH);
-      if (!Cod2Fs.hasOpfs()) return;        // RAM-only home (not persisted)
-      try {
-        // Mirror the small OPFS "home/" tree into MEMFS on boot, then flush it
-        // back on an interval and at exit. (Home is tiny -- config + saves.)
-        await mirrorOpfsHomeIn();
-        if (!homeSyncTimer) {
-          homeSyncTimer = setInterval(function () { mirrorOpfsHomeOut(); }, 15000);
+    async function mountHome() {
+      if (isWasmfsBuild()) {
+        // Surface a storage denial before the WasmFS worker starts its mount.
+        let root;
+        try {
+          root = await navigator.storage.getDirectory();
+        } catch (error) {
+          if (error?.name === 'QuotaExceededError') throw error;
+          throw new Error('Could not open browser storage for game files and profiles. Allow site storage in this browser, then reload.');
         }
-        window.addEventListener('pagehide', function () { mirrorOpfsHomeOut(); });
-      } catch (e) { /* best-effort persistence */ }
-    }
-
-    async function mirrorOpfsHomeIn() {
-      var dir = await Cod2Fs.opfsHomeDir(true);
-      async function walk(handle, prefix) {
-        for await (var entry of handle.values()) {
-          var rel = prefix ? prefix + '/' + entry.name : entry.name;
-          if (entry.kind === 'directory') { mkdirTree(FS_HOMEPATH + '/' + rel); await walk(entry, rel); }
-          else {
-            var f = await entry.getFile();
-            FS.writeFile(FS_HOMEPATH + '/' + rel, new Uint8Array(await f.arrayBuffer()));
-          }
+        const status = await new Promise(resolve => {
+          Module['opfsMounted'] = resolve;
+          const error = Module._cod2_mount_opfs();
+          if (error) resolve(error);
+        });
+        delete Module['opfsMounted'];
+        if (status !== 0) throw new DOMException('Could not mount browser storage (' + status + ').', 'UnknownError');
+        // A synchronous WasmFS call on the page can block Safari's OPFS worker.
+        opfsHome = await root.getDirectoryHandle('home', {create: true});
+        await Cod2Fs.discardAbandonedProfileWrites(opfsHome);
+      } else {
+        mkdirTree(FS_HOMEPATH);
+        FS.mount(FS.filesystems.IDBFS, {autoPersist: true}, FS_HOMEPATH);
+        try {
+          await new Promise((resolve, reject) =>
+            FS.syncfs(true, error => error ? reject(error) : resolve()));
+        } catch (error) {
+          FS.unmount(FS_HOMEPATH);
+          throw error;
         }
-      }
-      await walk(dir, '');
-    }
-
-    async function mirrorOpfsHomeOut() {
-      if (!Cod2Fs.hasOpfs()) return;
-      var dir = await Cod2Fs.opfsHomeDir(true);
-      function listFs(path, prefix, out) {
-        var ents;
-        try { ents = FS.readdir(path); } catch (e) { return; }
-        for (var i = 0; i < ents.length; i++) {
-          var n = ents[i]; if (n === '.' || n === '..') continue;
-          var p = path + '/' + n, rel = prefix ? prefix + '/' + n : n;
-          var st = FS.stat(p);
-          if (FS.isDir(st.mode)) listFs(p, rel, out);
-          else out.push({ rel: rel, data: FS.readFile(p) });
-        }
-      }
-      var files = [];
-      listFs(FS_HOMEPATH, '', files);
-      for (var i = 0; i < files.length; i++) {
-        var rel = files[i].rel, slash = rel.lastIndexOf('/');
-        var d = dir;
-        if (slash >= 0) {
-          var parts = rel.slice(0, slash).split('/');
-          for (var j = 0; j < parts.length; j++) d = await d.getDirectoryHandle(parts[j], { create: true });
-        }
-        var fh = await d.getFileHandle(rel.slice(slash + 1), { create: true });
-        var w = await fh.createWritable();
-        await w.write(files[i].data); await w.close();
       }
     }
 
-    // Mount the picked folder's live File objects (no copy) at /cod2.
-    async function mountDirect(install) {
-      mkdirTree(FS_BASEPATH);
-      // WORKERFS keys each node by its `name` (full '/'-separated rel path).
-      // install.files[i].path is "main/iw_00.iwd" etc.
-      var wf = install.files.map(function (rec) {
-        return { name: rec.path, data: rec.file };
-      });
-      setMsg('Mounting ' + wf.length + ' files (read-only, no copy)…');
-      FS.mount(WORKERFS, { files: wf }, FS_BASEPATH);
-      await setupWorkerfsHome();
+    // The game worker reads the selected files. Only the player home uses OPFS.
+    async function mountDirect(files) {
+      await setupHome();
+      installFiles = files;
+      FS_BASEPATH = '/install';
+      buildArgs();
+      setMsg('Mounting ' + files.length + ' files (read-only, no copy)…');
+      Module.mountPickedFiles(FS_BASEPATH, files);
     }
 
     // Mount the cached assets so FS_Startup sees <fs_basepath>/main/*.iwd.
     // WASMFS  -> mount OPFS at /opfs (engine reads iwd bytes on demand).
     // MEMFS   -> stream each cached file from OPFS into MEMFS once.
     async function mountAssets(meta) {
+      await setupHome();
+      installFiles = meta.files;
       if (isWasmfsBuild()) {
-        setMsg('Mounting OPFS at /opfs…');
-        var rc = Module.ccall('cod2_mount_opfs', 'number', [], []);
-        if (rc !== 0) throw new Error('OPFS mount failed (rc=' + rc + ')');
+        FS_BASEPATH = '/install';
+        buildArgs();
+        for (const file of meta.files) {
+          const path = FS_BASEPATH + '/' + file.path;
+          mkdirTree(path.slice(0, path.lastIndexOf('/')));
+          FS.symlink('/opfs/' + Cod2Fs.OPFS_ROOT + '/' + (file.storagePath || file.path), path);
+        }
         return;
       }
-      // Legacy MEMFS: stream cached files from OPFS into the in-memory FS.
-      await setupIdbfsHome();
       mkdirTree(FS_BASEPATH);
       mkdirTree(FS_HOMEPATH);
       var files = meta.files;
@@ -304,9 +531,9 @@
         var dst = FS_BASEPATH + '/' + rec.path;
         var slash = dst.lastIndexOf('/');
         if (slash >= 0) mkdirTree(dst.slice(0, slash));
-        var f = await Cod2Fs.readCached(rec.path);
+        var f = await Cod2Fs.readCached(rec);
         var buf = new Uint8Array(await f.arrayBuffer());
-        FS.writeFile(dst, buf);
+        FS.writeFile(dst, buf, { canOwn: true });
         done += rec.size;
         setMsg('Mounting ' + (i + 1) + '/' + files.length + ' (' + fmtMB(done) + ')');
         setProgress(done, total, rec.path);
@@ -332,12 +559,12 @@
       setBusy(true);
       try {
         if (isWorkerfsBuild()) {
-          // Zero-copy: enumerate the picked folder's File objects and mount
+          // Enumerate the picked folder's File objects and mount
           // them directly. The handle is remembered (inside enumerateInstall)
           // so reloads re-mount with no re-pick and no copy.
           setMsg('Reading your install…'); showBar(false);
           var install = await Cod2Fs.enumerateInstall(handle);
-          await mountDirect(install);
+          await mountDirect(install.files);
           setMsg('Starting…');
           startGame();
           return;
@@ -346,26 +573,337 @@
         await bootFromCache(meta);
       } catch (err) {
         setBusy(false);
-        setMsg((err && err.message) ? err.message : String(err), true);
+        const [message, offerSetup] = await folderMessage(err, handle);
+        setMsg(message, true);
+        globalThis.cod2StartCard?.fail(message, offerSetup);
       }
     }
 
     async function bootFromCache(meta) {
       if (!meta) meta = await Cod2Fs.getCacheMeta();
-      if (!meta) { setMsg('No cached assets. Select your CoD2 folder.', true); setBusy(false); return; }
+      if (!meta) {
+        setMsg('No cached assets. Select your CoD2 folder.', true); setBusy(false);
+        globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
+        return;
+      }
       await mountAssets(meta);
       setMsg('Starting…');
       startGame();
     }
 
-    function startGame() {
+    let failed = false;
+    const inputEvents = new AbortController();
+    const voiceInput = typeof CoD2VoiceInput === 'undefined' ? null :
+      new CoD2VoiceInput(() => acceptsGameInput() && connectionState === 8 &&
+        document.hasFocus() && !document.hidden && document.pointerLockElement === canvas);
+    function startupMessage(reason) {
+      const message = String(reason?.message || reason);
+      if (!globalThis.crossOriginIsolated && /SharedArrayBuffer|crossOriginIsolated/.test(message))
+        return 'The game needs shared memory. Open the game page directly. If this continues, the host must enable cross-origin isolation.';
+      if (reason?.name === 'QuotaExceededError' || /quota exceeded|disk full|no space (?:left|available)/i.test(message))
+        return 'Browser storage is full. Free some space, then reload. Your profile will be kept.';
+      if (/out of memory|allocation failed|cannot enlarge memory|failed to allocate|memory allocation failed/i.test(message))
+        return 'The game ran out of memory. Close other tabs or apps, then reload.';
+      return message;
+    }
+    // The browser made no file. Its own words say nothing to a player, so find out whether the disk is full.
+    async function storageMessage(reason) {
+      keepReason(reason);
+      const left = await Promise.race([Cod2Fs.tryStorage(), new Promise(resolve => setTimeout(resolve, 3000))]).catch(() => null);
+      return left === 'room' ? 'This browser has no room left for CoD2 Unbound. Free some space on this computer, then launch again.' :
+        'This browser didn’t let CoD2 Unbound save files. Close other tabs with it, or restart the browser, then launch again.';
+    }
+    // The browser's own words are only for a problem report.
+    function keepReason(reason) {
+      const words = reason.name + ': ' + reason.message;
+      console.error('[startup]', words);
+      Module.gameWrote?.('The game could not start. ' + words);
+    }
+    // Why the folder that the player chose gave no game, and whether choosing it again puts that right.
+    async function folderMessage(reason, handle) {
+      const files = 'Your game files could not be read. ', message = startupMessage(reason);
+      if (!(reason instanceof DOMException) || message !== reason.message) return [files + message, false];
+      const opens = await Cod2Fs.folderOpens(handle);
+      if (opens && Cod2Fs.refusedStorage(reason)) return [await storageMessage(reason), false];
+      keepReason(reason);
+      return [opens ? files + 'Set up again to add them.' :
+        'CoD2 Unbound can’t open your Call of Duty 2 folder any more. Choose it again in Settings › Game Data › Set Up Again, then launch again.', true];
+    }
+    // A server's own settings can hold "wait", so its map can come some frames later. The starting card stays until the
+    // game says that the map is missing, or has run for five seconds without the server. Only finished frames count:
+    // the game answers nothing while it loads a map, and by the end of that frame the page knows about the server.
+    let serverWait = null;
+    function awaitServer() {
+      if (serverWait) return;
+      const saved = globalThis.cod2HostedServer, wait = serverWait = {frames:0};
+      const look = () => {
+        if (wait.over || !saved.idle) return;
+        if (saved.missing || wait.frames === 10) return serverMissing();
+        setTimeout(() => {
+          Module.serverFrame = () => { Module.serverFrame = null; ++wait.frames; look(); };
+          Module._Sys_WebFrame();
+        }, 500);
+      };
+      // The player canceled. The page can take a moment to go.
+      window.addEventListener('beforeunload', () => { wait.over = true; }, {once:true});
+      look();
+    }
+    // The game runs, and the server it was started for doesn't: the card says so, and the game closes behind it.
+    function serverMissing() {
+      startupError('The server did not start.', false, true);
+      gameCommand('quit');
+    }
+    function startupError(reason, noKey = false, running = false) {
+      inputEvents.abort();
+      voiceInput?.reset();
+      if (failed) return;
+      failed = true;
+      globalThis.cod2HostPanel?.remove();
+      const saved = globalThis.cod2HostedServer, server = saved?.failed(String(reason?.message || reason));
+      const needsKey = noKey === true || String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
+      // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
+      // One that only lacks a CD key did not crash.
+      if (running) Module.gameClosed?.();
+      else if (started && gameLaunch) {
+        try { sessionStorage.setItem(gameLaunch.scope + 'stopped', needsKey ? 'key' : '1'); } catch { /* Only the notice on Home is lost. */ }
+        if (needsKey) Module.gameClosed?.();
+        else Module.gameStopped?.(reason);
+      }
+      overlay.style.display = 'grid';
+      showBar(false);
+      // A launcher start leads to the place that puts it right. Only the standalone panel has Reload.
+      const message = needsKey
+        ? 'A valid CD key is required to join. Reload to open the game menu, enter your key in Multiplayer Options, then open the server link again.'
+        : startupMessage(reason);
+      const tell = message => {
+        setMsg(message, true);
+        globalThis.cod2StartCard?.fail(needsKey
+          ? 'No CD key. The game needs one to join servers.'
+          // The page's own words about memory or storage help more than the server's log.
+          : message, needsKey && 'key', !needsKey && server && message === String(reason?.message || reason)
+            ? {...server, called:saved.server.name, log:saved.log.join('\n') + '\n'} : undefined);
+        const retry = document.getElementById('retry');
+        retry.textContent = 'Reload';
+        retry.hidden = false;
+      };
+      if (!needsKey && message === String(reason?.message) && globalThis.Cod2Fs?.refusedStorage(reason)) storageMessage(reason).then(tell);
+      else tell(message);
+    }
+    document.getElementById('retry').onclick = () => location.reload();
+    const loadError = 'Could not load the game files. Check your connection and restart the client.';
+    if (typeof GameLaunch === 'undefined' || typeof HostedAssets === 'undefined' ||
+        typeof HostedAssets.download !== 'function' || typeof PlayerKeyStore === 'undefined' ||
+        typeof CoD2GameTransport === 'undefined' || !voiceInput || typeof Cod2Fs === 'undefined') {
+      window.Module = {noInitialRun: true};
+      startupError(loadError);
+      return;
+    }
+    // Load failures target the script element. Errors thrown while executing
+    // the verified engine target the window, even before runtime initialization.
+    window.addEventListener('error', event => {
+      if (!runtimeReady && event.target instanceof HTMLScriptElement) startupError(loadError);
+      else if (!runtimeReady && event.filename && event.filename === window.Module?.mainScriptUrlOrBlob)
+        startupError(event.error || loadError);
+      else if (started && event.error) startupError(event.error);
+    }, true);
+
+    const shaderResults = new Map();
+    const shaderLine = document.getElementById('shaders');
+    const transport = new CoD2GameTransport();
+    const playerKeys = new PlayerKeyStore();
+    const keyStatus = document.getElementById('keyStorageStatus');
+    document.getElementById('forgetPlayerKey').onclick = async () => {
+      Module._cod2_forget_player_key();
+      try {
+        await playerKeys.forget();
+        keyStatus.textContent = 'Saved key removed.';
+      } catch {
+        keyStatus.textContent = 'Could not remove the saved key from browser storage.';
+      }
+      canvas.focus();
+    };
+
+    let failedStages = 0;
+    let latestStage = '';
+    let shaderFrame = 0;
+    function shaderResult(name, profile, ok) {
+      const key = profile + '/' + name;
+      if (shaderResults.get(key) === false) failedStages--;
+      shaderResults.set(key, ok);
+      if (!ok) failedStages++;
+      latestStage = name;
+      if (shaderFrame) return;
+      shaderFrame = requestAnimationFrame(() => {
+        shaderFrame = 0;
+        shaderLine.hidden = !!gameLaunch;
+        shaderLine.textContent = 'Material stages · ' + (shaderResults.size - failedStages) +
+          ' loaded · ' + failedStages + ' failed · ' + latestStage;
+      });
+    }
+    const gpuResults = new Map();
+    function gpuProgramResult(name, linked, total) {
+      gpuResults.set(name, linked);
+      const linkedPrograms = [...gpuResults.values()].filter(Boolean).length;
+      const progress = document.getElementById('gpuProgress');
+      progress.max = total;
+      progress.value = linkedPrograms;
+      globalThis.cod2StartCard?.progress(0.5 + 0.45 * linkedPrograms / Math.max(1, total));
+      document.getElementById('gpuStatus').textContent = linkedPrograms + '/' + progress.max +
+        ' linked · ' + [...gpuResults].map(([program, ok]) => program + (ok ? '' : ' failed')).join(', ');
+    }
+    // Use the page animation clock. Worker frames can be capped, delayed
+    // by rendering, or driven by a timer when Sync Every Frame is off.
+    function watchDisplayRate() {
+      let last, elapsed = 0, candidate = 0, reported = 0, uncertain = 0;
+      const intervals = [];
+      function sample(now) {
+        if (failed) return;
+        requestAnimationFrame(sample);
+        const dt = now - last;
+        last = now;
+        if (document.hidden || !(dt > 0)) {
+          elapsed = intervals.length = candidate = uncertain = 0;
+          return;
+        }
+        intervals.push(dt);
+        elapsed += dt;
+        if (elapsed < 1000) return;
+
+        // Only whole-millisecond clocks need a full millisecond of tolerance.
+        // On precise clocks that would blend nearby rates like 144 and 165 Hz.
+        intervals.sort((a,b) => a-b);
+        const median = intervals[intervals.length >> 1];
+        const coarse = intervals.every(ms => Math.abs(ms - Math.round(ms)) < .001);
+        const tolerance = coarse ? 1.05 : .25;
+        let count = 0, total = 0;
+        for (const ms of intervals) {
+          if (Math.abs(ms-median) <= tolerance) {
+            total += ms;
+            ++count;
+          }
+        }
+        // A long gap spoils this window. Repeated gaps must still advance
+        // the unstable-window count so an old reading can expire.
+        const usable = intervals[intervals.length - 1] < 100 && count >= intervals.length * .95;
+        const hz = usable ? Math.round(1000 * count / total) : 0;
+        elapsed = intervals.length = 0;
+        // A monitor change needs two matching windows. Return to Auto if
+        // the page stops receiving a stable cadence.
+        const stable = hz && hz === candidate;
+        candidate = hz;
+        if (stable) uncertain = 0;
+        else if (++uncertain < 3) return;
+        const rate = stable ? hz : 0;
+        if (rate !== reported) {
+          Module._Sys_WebSetDisplayRate(rate);
+          reported = rate;
+        }
+      }
+      requestAnimationFrame(sample);
+    }
+
+    async function startGame() {
       if (started) return;
       started = true;
-      overlay.style.display = 'none';
+      globalThis.cod2StartCard?.progress(0.5);
+      document.getElementById('actions').hidden = true;
       canvas.style.display = 'block';
-      canvas.focus();
-      try { Module.callMain(GAME_ARGS); }
-      catch (e) { console.error(e); }
+      watchCanvasSize();
+      showBar(false);
+      fileLine.textContent = '';
+      try {
+        // A redirected download can restore this panel after the launch card closes.
+        // Only the standalone page shows renderer diagnostics.
+        document.getElementById('gpuPrograms').hidden = !!gameLaunch;
+        setMsg('Starting renderer and loading shaders…');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (gameLaunch) {
+          try { Module.importedConfig = GameConfig.pending(gameLaunch.scope); }
+          catch { setMsg('Could not read the pending config. Using the game profile.', true); }
+        }
+        if (opfsHome && !await Cod2Fs.settleConnection(opfsHome, gameLaunch?.loadout) && gameLaunch?.loadout)
+          throw Error('The loadout chosen for this server is gone. Join again from the launcher.');
+        if (opfsHome && !await Cod2Fs.settleWatched(opfsHome, gameLaunch?.copied).catch(() => false) && gameLaunch?.copied)
+          throw Error('The copy of this recording is gone. Watch it again from Library.');
+        // export-begin: codx
+        await placeCod2xFiles();
+        // export-end
+        if (!await hasActiveProfile()) {
+          for (const [name,value] of Object.entries(GameConfig.firstRun)) {
+            if (!Module.importedConfig?.script.includes('seta ' + name + ' '))
+              GAME_ARGS.push('+set', name, value);
+          }
+        }
+        // export-begin: codx
+        if (Module._cod2_set_local_identity) GAME_ARGS.push(...await startWithRawMouse());
+        // export-end
+        GAME_ARGS.push('+set', 'com_introPlayed', '1');
+        const binds = opfsHome && await Cod2Fs.advancedBinds(opfsHome);
+        if (binds) GAME_ARGS.push('+exec', binds);
+        if (gameLaunch) GAME_ARGS.push(...gameLaunch.args);
+        if (gameLaunch?.hosted) await prepareSavedServer();
+        Module.prepareHosting?.();
+        FS.chdir(FS_BASEPATH);
+        try {
+          const savedKey = await playerKeys.load();
+          if (savedKey) Module.ccall('cod2_set_session_key', 'number', ['string'], [savedKey]);
+        } catch { keyStatus.textContent = 'The saved key could not be loaded.'; }
+        // export-begin: codx
+        // CoD2x registers its read-only identity during engine startup. Waiting
+        // for the first game packet is too late. Leave the play socket to the worker.
+        if (transport.acceptIdentity && transport.routeURL && transport.pageHost === '127.0.0.1') {
+          try { await transport.ensureRoute(); }
+          catch { console.warn('Local CoD2x relay unavailable. Continuing offline.'); }
+          finally { transport.close(); }
+        }
+        // export-end
+        if (gameLaunch?.password) {
+          const join = await new ServerPasswords().takeJoin(gameLaunch.password).catch(() => ({password:''}));
+          const {password} = join;
+          gameLaunch.answered = passwordAnswer(join);
+          if (!password || !Module.ccall('cod2_set_server_password', 'number', ['string'], [password]))
+            throw Error('The server password could not be read. Join again from the launcher.');
+        }
+        watchDisplayRate();
+        gameLaunch?.commit();
+        if (globalThis.cod2HostedServer) cod2HostedServer.launched = true;
+        Module.callMain(GAME_ARGS);
+      } catch (error) {
+        if (error !== 'unwind') {
+          console.error(error);
+          startupError(error);
+        }
+      }
+    }
+
+    // Waits for the server's first answer to the password this page was opened with.
+    function passwordAnswer(join) {
+      let asked = false;
+      return (state, refused) => {
+        asked ||= state >= 3;
+        if (!asked || state === 3 || state === 4) return;
+        gameLaunch.answered = null; // Another server joined from here has nothing to do with it.
+        if (state >= 5 || refused)
+          new ServerPasswords().answered(gameLaunch.address, join, state >= 5)
+            .catch(() => console.warn('The server password could not be kept or forgotten.'));
+      };
+    }
+
+    // A server the player saved in the launcher and started. It can be read once.
+    async function prepareSavedServer() {
+      const text = await new ServerPasswords().take(gameLaunch.hosted).catch(() => '');
+      const hosted = isWasmfsBuild() ? CoD2HostedServer.read(text, {scope:gameLaunch.scope, storage:Cod2Fs.hosted}) : null;
+      if (!hosted) throw Error('The server could not be read. Start it again in Servers › Hosting.');
+      if (!await hosted.claim()) throw Error('“' + hosted.server.name + '” already runs in another tab of this browser.');
+      const own = [];
+      // export-begin: codx
+      // CoD2x's own menus and icons are the player's, and belong to the game.
+      const menus = opfsHome && await Cod2Fs.cod2xFiles.placed(opfsHome);
+      if (menus) own.push(menus);
+      // export-end
+      hosted.mount(FS, own);
+      hosted.into(GAME_ARGS);
+      globalThis.cod2HostedServer = hosted;
     }
 
     // ---- Buttons --------------------------------------------------------
@@ -387,7 +925,7 @@
         if (!handle) return;
         var perm = await Cod2Fs.requestHandlePermission(handle);
         if (perm !== 'granted') {
-          // WORKERFS zero-copy has no asset cache: the folder is required.
+          // The direct-file build has no asset cache: the folder is required.
           if (!isWorkerfsBuild()) {
             var meta = await Cod2Fs.getCacheMeta();
             if (meta) { setBusy(true); await bootFromCache(meta); return; }
@@ -420,34 +958,34 @@
       })().catch(function (err) { setMsg((err && err.message) || String(err), true); });
     });
 
-    // Fallback <input webkitdirectory> path (non-Chromium): copies the picked
-    // files into OPFS via a synthetic handle-like adapter is overkill; for the
-    // fallback we just stream the selected files straight into MEMFS and boot.
     folderIn.addEventListener('change', function () {
       var files = Array.prototype.slice.call(folderIn.files || []);
       if (!files.length) return;
       (async function () {
         setBusy(true);
-        mkdirTree(FS_BASEPATH); mkdirTree(FS_HOMEPATH);
-        // Keep only the wanted assets, mapped under main/ (strip the chosen
-        // root folder name, like the File System Access path does).
-        var wanted = files.filter(function (f) {
-          var rel = (f.webkitRelativePath || f.name).toLowerCase();
-          return /\.(iwd|cfg|dat|txt|menu|str|gsc|csc|arena|bik|roq)$/.test(rel);
-        });
+        var wanted = Cod2Fs.folderFiles(files);
         if (!wanted.length) { setMsg('No game assets found in that folder.', true); setBusy(false); return; }
+        if (isWorkerfsBuild()) {
+          await mountDirect(wanted);
+          setMsg('Starting…');
+          await startGame();
+          return;
+        }
+        if (isWasmfsBuild()) {
+          await bootFromCache(await Cod2Fs.cacheFolderFiles(wanted, onProgress));
+          return;
+        }
+        await setupHome();
+        mkdirTree(FS_BASEPATH); mkdirTree(FS_HOMEPATH);
         var total = 0, done = 0;
-        wanted.forEach(function (f) { total += f.size; });
+        wanted.forEach(function (entry) { total += entry.file.size; });
         showBar(true);
         for (var i = 0; i < wanted.length; i++) {
-          var f = wanted[i];
-          var parts = (f.webkitRelativePath || f.name).split('/');
-          if (parts.length > 1) parts.shift();           // strip chosen-root
-          var rel = parts.join('/');
-          if (rel.toLowerCase().indexOf('main/') !== 0 && /\.iwd$/i.test(rel)) rel = 'main/' + rel;
+          var f = wanted[i].file;
+          var rel = wanted[i].path;
           var dst = FS_BASEPATH + '/' + rel;
           var s = dst.lastIndexOf('/'); if (s >= 0) mkdirTree(dst.slice(0, s));
-          FS.writeFile(dst, new Uint8Array(await f.arrayBuffer()));
+          FS.writeFile(dst, new Uint8Array(await f.arrayBuffer()), { canOwn: true });
           done += f.size;
           setMsg('Loading ' + (i + 1) + '/' + wanted.length + ' (' + fmtMB(done) + ')');
           setProgress(done, total, rel);
@@ -462,7 +1000,42 @@
     // ---- On runtime ready: try to resume silently -----------------------
     async function afterRuntime() {
       runtimeReady = true;
+      transport.onPacket = Module._cod2_web_packet_ready;
       configureFsBackend();
+      const hosted = await HostedAssets.manifest();
+      gameRelay ||= await GameLaunch.siteRelay(gameLaunch?.relay) || hosted?.relay;
+      transport.configureRuntime(gameRelay, Module);
+      if (gameLaunch?.address) await transport.checkJoin(gameLaunch.address);
+      if (hosted) {
+        hostedHostRelay ||= hosted.hostRelay;
+        pickBtn.hidden = true;
+        setBusy(true);
+        try {
+          setMsg('Preparing multiplayer archives…');
+          showBar(true);
+          await setupHome();
+          installFiles = hosted.files;
+          const diskBacked = isWasmfsBuild();
+          if (diskBacked) {
+            FS_BASEPATH = '/hosted';
+            buildArgs();
+          }
+          const folders = new Set(hosted.files.map(file => file.path.slice(0, file.path.lastIndexOf('/'))));
+          for (const folder of folders) mkdirTree(FS_BASEPATH + '/' + folder);
+          if (!diskBacked) mkdirTree(FS_HOMEPATH);
+          await HostedAssets.load(hosted.files, (file, bytes) => {
+            const path = FS_BASEPATH + '/' + file.path;
+            if (diskBacked) FS.symlink('/opfs/' + HostedAssets.diskDirectory + '/' + file.sha256, path);
+            else FS.writeFile(path, bytes, {canOwn: true});
+          }, setProgress, diskBacked);
+          showBar(false);
+          await startGame();
+        } catch (error) {
+          startupError(error);
+        }
+        return;
+      }
+      setup.hidden = false;
       setBusy(false);
       pickBtn.disabled = false;
 
@@ -473,11 +1046,18 @@
         setMsg('Folder memory needs a Chromium browser. You can still load a ' +
                'folder each session below.', true);
       }
-      // The WORKERFS zero-copy build persists only the directory handle (in
+      // The direct-file build persists only the directory handle (in
       // IndexedDB), not an OPFS asset cache -- so it resumes from the handle
       // alone and never offers "play from cache".
       var meta = workerfs ? null : (opfs ? await Cod2Fs.getCacheMeta() : null);
       if (!workerfs && !opfs) { return; }   // no persistence available
+      // A launcher start uses the installation selected during setup. Do not
+      // reread and hash the entire PC folder when the cache is already ready.
+      if (gameLaunch && meta?.files.length) {
+        setBusy(true);
+        await bootFromCache(meta);
+        return;
+      }
       var handle = fsa ? await Cod2Fs.getSavedHandle() : null;
 
       if (handle) {
@@ -497,6 +1077,8 @@
           clearBtn.style.display = 'inline-block';
           setMsg('Welcome back. Resume to re-authorize your folder' +
                  (meta ? ', or it will boot from the on-device cache.' : '.'));
+          // The browser asks again for the folder only after a click on this page.
+          globalThis.cod2StartCard?.close();
           return;
         }
       }
@@ -517,28 +1099,1022 @@
             setBusy(false); setMsg((err && err.message) || String(err), true);
           });
         };
+        globalThis.cod2StartCard?.close();
         return;
       }
 
       setMsg('Select your Call of Duty 2 folder to begin.');
+      globalThis.cod2StartCard?.fail('Your game files aren’t in this browser. Set up again to add them.', true);
     }
+
+    function frameMeter() {
+      if (!new URLSearchParams(location.search).has('perf')) return;
+      const label = document.getElementById('frameMeter');
+      let last = 0, times = [];
+      return function (now = performance.timeOrigin + performance.now()) {
+        if (document.hidden || overlay.style.display !== 'none') {
+          last = 0; times = []; label.hidden = true; return;
+        }
+        if (last) times.push(now - last);
+        last = now;
+        if (times.length < 60) return;
+        const fps = 1000 * times.length / times.reduce((a, b) => a + b, 0);
+        const sorted = times.sort((a, b) => a - b);
+        const p95 = sorted[Math.ceil(sorted.length * .95) - 1];
+        label.hidden = false;
+        label.textContent = fps.toFixed(1) + ' FPS · p95 ' + p95.toFixed(1) + ' ms';
+        times = [];
+      };
+    }
+
+    let localServerRunning = false;
+    let hostGeneration = 0;
+    // A server in this tab that others can join through the site's relay, and
+    // the page's own words about servers over the game.
+    let gameHost;
+    function serverLink(address) {
+      const url = new URL(gameLaunch.home);
+      url.search = '';
+      url.hash = 'join=' + address;
+      return url.href;
+    }
+    function gameCommand(line) {
+      if (!Module._cod2_web_command) return false;
+      Module.ccall('cod2_web_command', null, ['string'], [line]);
+      return true;
+    }
+    function prepareHosting() {
+      if (!gameLaunch?.home || hostedHostRelay || location.protocol !== 'https:') return;
+      // This tab's own note. A reload ends the match, and nothing else would say so.
+      const note = gameLaunch.scope + 'shared';
+      let shared = false;
+      try { shared = !!sessionStorage.getItem(note); sessionStorage.removeItem(note); }
+      catch { /* Only the notice after a reload is lost. */ }
+      const reloaded = shared && gameLaunch.reloaded;
+      if (reloaded) CoD2HostedServer.told(gameLaunch.scope);
+      const savedServer = globalThis.cod2HostedServer;
+      gameHost = new CoD2GameHost({
+        transport, command:gameCommand, kickPlayer:(id, session) => Module._cod2_web_kick?.(id, session),
+        matchAddress:(...ip) => Module._cod2_web_match_address?.(...ip),
+        // export-begin: codx
+        edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
+        // export-end
+        link:serverLink, notice:reloaded ? 'reloaded' : '', start:savedServer ? {listed:!!savedServer.server.listed} : null,
+        names:savedServer?.server.names,
+        changed({phase}) {
+          if (!leavingPage) {
+            try { phase === 'open' ? sessionStorage.setItem(note, '1') : sessionStorage.removeItem(note); }
+            catch { /* As above. */ }
+          }
+          enableBackgroundHost();
+          panel.show();
+        },
+      });
+      // During play the page draws nothing over the game.
+      const panel = globalThis.cod2HostPanel = new CoD2HostPanel({
+        home:gameLaunch.home, control:gameHost, closed:() => canvas.focus(),
+        free:() => connectionState === 8 && !gameWantsMouse && acceptsGameInput(),
+        menu:() => connectionState < 3 && !gameWantsMouse && acceptsGameInput(),
+        leave(url) {
+          leavingFor = url;
+          // The game saves the profile and closes itself, then goes on to the page.
+          if (!gameCommand('quit')) location.replace(url || gameLaunch.home);
+        },
+      });
+    }
+    function hostRelayState(generation, state) {
+      const host = transport.workerHost;
+      if (!host || generation !== hostGeneration) return;
+      host.ready = state === 1;
+      host.failed = state < 0;
+      if (host.ready) {
+        enableBackgroundHost();
+        return;
+      }
+      transport.onDisconnect();
+      const notice = document.getElementById('hostError');
+      notice.textContent = state === 0 ? 'The hosting relay disconnected.' :
+        'Could not open the multiplayer port. Check that the local hosting relay is running.';
+      notice.hidden = false;
+    }
+    async function localServerState(running, startWorker) {
+      localServerRunning = running;
+      if (!hostedHostRelay) {
+        // A page that is being left ends its server too, and the launcher tells about that.
+        if (!leavingPage) globalThis.cod2HostedServer?.running(running);
+        gameHost?.serverRunning(running);
+        return;
+      }
+      const generation = ++hostGeneration;
+      const notice = document.getElementById('hostError');
+      notice.hidden = true;
+      if (!running) {
+        transport.close();
+        return;
+      }
+      try {
+        const address = new URL(hostedHostRelay, location.href);
+        if (startWorker && !transport.suspended && location.hostname === '127.0.0.1' &&
+            address.hostname === '127.0.0.1' && /^wss?:$/.test(address.protocol)) {
+          const workerURL = new URL(address);
+          const match = address.pathname === '/host' && crypto.randomUUID?.();
+          if (match) workerURL.searchParams.set('match', match);
+          if (startWorker(workerURL.href, generation)) {
+            transport.close();
+            transport.workerHost = {
+              ready:false, stop:() => Module._cod2_web_stop_host(generation),
+              leave() {
+                if (!match) return;
+                const endpoint = new URL('/host', address);
+                endpoint.protocol = address.protocol === 'wss:' ? 'https:' : 'http:';
+                endpoint.searchParams.set('match', match);
+                fetch(endpoint, {method:'POST', keepalive:true, credentials:'omit', redirect:'error'})
+                  .catch(() => {});
+              }
+            };
+            return;
+          }
+        }
+        await transport.host(address);
+        if (generation !== hostGeneration) return;
+        enableBackgroundHost();
+        transport.socket.addEventListener('close', () => {
+          if (generation !== hostGeneration) return;
+          notice.textContent = 'The hosting relay disconnected.';
+          notice.hidden = false;
+        }, {once: true});
+      } catch (error) {
+        if (generation !== hostGeneration) return;
+        notice.textContent = 'Could not open the multiplayer port. ' + error.message;
+        notice.hidden = false;
+      }
+    }
+
+    let connectionState = 0;
+    // The server this player is on, until the game joins another or leaves.
+    let joinedServer;
+    // The one that just ended for this player. The game often hears of the end
+    // before the relay says why.
+    let endedServer;
+    let backgroundClock;
+    function stopBackgroundClock() {
+      backgroundClock?.terminate();
+      backgroundClock = null;
+    }
+    function needsBackgroundClock() {
+      return document.hidden && !failed && !transport.suspended && transport.connected &&
+        (transport.hosting || connectionState >= 3);
+    }
+    function enableBackgroundHost() {
+      if (!needsBackgroundClock()) { stopBackgroundClock(); return; }
+      if (backgroundClock) return;
+      backgroundClock = new Worker('host_clock.js');
+      backgroundClock.onmessage = event => {
+        if (event.target !== backgroundClock) return;
+        if (!needsBackgroundClock()) { stopBackgroundClock(); return; }
+        Module._Sys_WebFrame();
+      };
+      backgroundClock.postMessage(null);
+    }
+    let leavingPage = false;
+    let disconnectPending = false;
+    let retryDisconnectFrame = false;
+    let disconnectTimeout;
+    function requestDisconnect(leaving) {
+      // The pthread build queues a frame. Keep the existing socket usable
+      // until the engine has written its own final packets on that frame.
+      transport.suspended = true;
+      disconnectPending = retryDisconnectFrame = true;
+      // Release a stalled socket, but only the game thread can allow a new
+      // route. Otherwise a late disconnect could go to a different peer.
+      disconnectTimeout = setTimeout(() => transport.close(), 2000);
+      Module._cod2_web_connection_event(leaving ? 1 : 0);
+      Module._Sys_WebFrame();
+    }
+    function finishDisconnect() {
+      if (!disconnectPending) return;
+      clearTimeout(disconnectTimeout);
+      disconnectPending = retryDisconnectFrame = false;
+      transport.close();
+      transport.suspended = leavingPage || failed;
+    }
+    window.addEventListener('pageshow', () => {
+      leavingPage = false;
+      transport.suspended = disconnectPending || failed;
+      if (disconnectPending && !failed) Module._Sys_WebFrame();
+      enableBackgroundHost();
+    });
+    window.addEventListener('pagehide', event => {
+      if (leavingPage) return;
+      leavingPage = true;
+      // First, because Firefox can stop this function before its end.
+      globalThis.cod2HostedServer?.leave();
+      // Safari can freeze both the worker and our timeout in its back/forward
+      // cache. Give the local relay its own deadline for this match only.
+      if (event?.persisted) transport.workerHost?.leave();
+      voiceInput.reset();
+      stopBackgroundClock();
+      transport.suspended = true;
+      if (disconnectPending) { /* Its last packets are on their way. */ }
+      else if (!failed && connectionState >= 3 && transport.connected)
+        requestDisconnect(true);
+      else
+        transport.close();
+      gameHost?.leave();
+    });
+    transport.onDisconnect = () => {
+      voiceInput.reset();
+      stopBackgroundClock();
+      if (localServerRunning) gameHost?.disconnected();
+      // A listen server and its local player communicate through engine loopback.
+      if (!failed && !transport.suspended && connectionState >= 3 && !localServerRunning) {
+        requestDisconnect(false);
+        if (joinedServer) globalThis.cod2HostPanel?.serverEnded(transport.ending, serverLink(joinedServer));
+      } else if (!failed && !transport.suspended && !localServerRunning && connectionState < 3 && endedServer &&
+                 transport.ending !== 'offline' && performance.now() - endedServer.time < 5000)
+        globalThis.cod2HostPanel?.serverEnded(transport.ending, serverLink(endedServer.address));
+      endedServer = null;
+    };
+
+    let gameWantsMouse = false;
+    let rawMouse = false;
+    let movementBindings;
+    let captureAttempt = null;
+    function cancelCaptureAttempt() {
+      if (captureAttempt?.timer != null) clearTimeout(captureAttempt.timer);
+      captureAttempt = null;
+    }
+    function captureFocused(selectionKey) {
+      // Keyboard spawns can precede the first pointer event, even on retry.
+      return document.hasFocus() &&
+        (selectionKey ? document.activeElement === canvas : canvas.matches(':hover'));
+    }
+    function requestCapture(attempt, raw) {
+      if (attempt !== captureAttempt || !gameWantsMouse || !acceptsGameInput() ||
+          document.hidden || document.pointerLockElement || !canvas.requestPointerLock) return;
+      function refused() {
+        if (attempt !== captureAttempt) return;
+        attempt.onError = null;
+        attempt.asking = false;
+        if (raw) return requestCapture(attempt, false);
+        if (attempt.retried) {
+          // A quick selection may have ended before the worker requested
+          // capture. Keep one chance to retry on a new play gesture.
+          if (!attempt.fromMenu) cancelCaptureAttempt();
+          return;
+        }
+        // After Escape the browser can refuse even a fresh click for a second.
+        attempt.retried = true;
+        attempt.timer = setTimeout(() => {
+          if (attempt !== captureAttempt) return;
+          attempt.timer = null;
+          if (!captureFocused(attempt.selectionKey) || (attempt.activation && !attempt.activation.isActive))
+            return cancelCaptureAttempt();
+          requestCapture(attempt, rawMouse);
+        }, 1100);
+      }
+      attempt.asking = true;
+      try {
+        const result = raw ? canvas.requestPointerLock({unadjustedMovement:true}) : canvas.requestPointerLock();
+        if (result) result.catch(refused);
+        else attempt.onError = refused; // Event-only implementations.
+      } catch {
+        refused();
+      }
+    }
+    // The raw mouse setting changed while the game has the mouse. The browser can
+    // change a capture it already gave. If it refuses, that capture stays.
+    function changeCapture() {
+      try { canvas.requestPointerLock(rawMouse ? {unadjustedMovement:true} : undefined)?.catch(() => {}); }
+      catch { /* The capture stays as it was. */ }
+    }
+    function rememberPlayGesture(selectionKey = false, pointerId) {
+      // Wait for the game worker to confirm that the menu or console closed.
+      if (connectionState !== 8 || !acceptsGameInput() || !document.hasFocus() || document.hidden) return;
+      cancelCaptureAttempt();
+      // A slow first frame can delay the worker for seconds. Keep the gesture
+      // only while the browser grants transient activation, with a hard cap.
+      const activation = navigator.userActivation;
+      captureAttempt = {menu:true, activation, selectionKey, pointerId,
+        timer:setTimeout(cancelCaptureAttempt, activation?.isActive ? 5000 : 500)};
+    }
+    canvas.addEventListener('pointerdown', event => {
+      if (!event.isTrusted || document.pointerLockElement) return;
+      cancelCaptureAttempt();
+      if (!gameWantsMouse) {
+        if (event.button === 0 && event.pointerType === 'mouse') rememberPlayGesture(false, event.pointerId);
+        return;
+      }
+      // When the menu is already closed, this click belongs to the browser.
+      // Cancel the matching mouse events before SDL sees a bound action.
+      if (event.pointerType === 'mouse' && event.button === 0 && canvas.requestPointerLock && acceptsGameInput()) {
+        event.preventDefault();
+        canvas.focus({preventScroll:true});
+      }
+      captureAttempt = {};
+      requestCapture(captureAttempt, rawMouse);
+    });
+    // Safari can refuse the game worker's request even during transient
+    // activation. If the selection is still held, retry within its release.
+    canvas.addEventListener('pointerup', event => {
+      if (!event.isTrusted || event.pointerType !== 'mouse' || event.button !== 0 ||
+          !captureAttempt?.retried || captureAttempt.pointerId !== event.pointerId ||
+          connectionState !== 8 || !captureFocused(false)) return;
+      cancelCaptureAttempt();
+      captureAttempt = {};
+      requestCapture(captureAttempt, rawMouse);
+    });
+    canvas.addEventListener('pointerleave', cancelCaptureAttempt);
+    document.addEventListener('pointerlockerror', () => captureAttempt?.onError?.());
+    // Match SDL's keypad aliases with Num Lock off. Keypad Enter shares
+    // keyCode 13, so the worker gives it its own slot in the movement map.
+    function movementKey(event) {
+      if (event.location === 3) {
+        if (event.code === 'NumpadEnter') return 255;
+        if (event.code === 'NumpadDecimal') return 110;
+        if (/^Numpad[0-9]$/.test(event.code)) return 96 + Number(event.code[6]);
+      }
+      return event.keyCode;
+    }
+    function waitForMovement() {
+      cancelCaptureAttempt();
+      if (gameWantsMouse && movementBindings && connectionState === 8)
+        captureAttempt = {fromMenu:true, retried:true, movement:movementBindings};
+    }
+    // A recording from the launcher. The game holds it at its first picture
+    // while this page still needs its click.
+    let recordingWaits = false;
+    let toldFreesMouse = false;
+    const watchRecording = document.getElementById('watchRecording');
+    const watchButton = document.getElementById('watchButton');
+    const freesMouse = document.getElementById('freesMouse');
+    function recordingStarted() {
+      recordingWaits = !navigator.userActivation?.hasBeenActive;
+      return recordingWaits;
+    }
+    function watchNow() {
+      recordingWaits = false;
+      watchRecording.hidden = true;
+      Module._cod2_web_watch();
+      canvas.focus();
+    }
+    watchButton.onclick = watchNow;
+    function showRecording(state) {
+      if (!recordingWaits) return;
+      // A click while it was loading was enough.
+      if (state === 8 && navigator.userActivation?.hasBeenActive) return watchNow();
+      watchRecording.hidden = state !== 8;
+      if (state === 8) watchButton.focus();
+    }
+    // The free camera has the mouse to itself. Say once how to get it back.
+    function tellFreesMouse(captured) {
+      if (!captured) return void (freesMouse.hidden = true);
+      if (toldFreesMouse) return;
+      toldFreesMouse = true;
+      freesMouse.hidden = false;
+      setTimeout(() => { freesMouse.hidden = true; }, 8000);
+    }
+
+    // The game says so before it asks for the mouse.
+    let recordingCamera = false;
+    function setGameMouseCapture(wanted, raw, movement) {
+      gameWantsMouse = wanted;
+      const rawChanged = raw !== rawMouse;
+      rawMouse = raw;
+      if (wanted && rawChanged && document.pointerLockElement === canvas) changeCapture();
+      globalThis.cod2HostPanel?.show();
+      movementBindings = wanted ? movement : undefined;
+      if (wanted && captureAttempt?.escape) return waitForMovement();
+      if (wanted && captureAttempt?.menu) {
+        const {activation, selectionKey, pointerId} = captureAttempt;
+        cancelCaptureAttempt();
+        if (activation && !activation.isActive) return;
+        if (connectionState === 8 && captureFocused(selectionKey)) {
+          captureAttempt = {fromMenu:true, selectionKey, activation, pointerId, movement};
+          requestCapture(captureAttempt, rawMouse);
+        }
+      }
+      // The free camera is chosen with a key as well, and takes the mouse back
+      // when the bar has gone. If the browser refuses, a movement key asks again.
+      if (wanted && recordingCamera && !captureAttempt && !document.pointerLockElement && document.activeElement === canvas) {
+        captureAttempt = {fromMenu:true, selectionKey:true, movement};
+        requestCapture(captureAttempt, rawMouse);
+      }
+      if (!wanted) {
+        cancelCaptureAttempt();
+        cancelUnlockEscape();
+      }
+      if (!wanted && document.pointerLockElement === canvas) document.exitPointerLock();
+    }
+
+    // SDL can turn an absolute cursor position into a large relative delta
+    // between pointer release and the game opening its menu. Once capture
+    // works, keep free movement in menus and captured movement in play.
+    let usedPointerLock = false;
+    window.addEventListener('mousemove', event => {
+      if (usedPointerLock && gameWantsMouse && event.target === canvas && document.pointerLockElement !== canvas)
+        event.stopPropagation();
+    }, {capture:true, passive:true, signal:inputEvents.signal});
+
+    window.addEventListener('keydown', event => startCard.press(event), {capture:true, signal:inputEvents.signal});
+
+    let hadPointerLock = false;
+    let escapePressed = false;
+    let escapeReleaseArmed = false;
+    let unlockEscape;
+    function cancelUnlockEscape() {
+      if (unlockEscape != null) clearTimeout(unlockEscape);
+      unlockEscape = null;
+    }
+    function acceptsGameInput() { return started && !failed && overlay.style.display === 'none'; }
+    // Keep side-button navigation outside the game. A release can be off canvas.
+    const sideButtons = new Set();
+    function sideButton(event) {
+      const {button, type} = event;
+      if (!event.isTrusted || (button !== 3 && button !== 4)) return;
+      const release = type === 'mouseup' && sideButtons.has(button);
+      if (!release && (event.target !== canvas || !acceptsGameInput())) return;
+      event.preventDefault();
+      if (type === 'mousedown' && !sideButtons.has(button)) {
+        sideButtons.add(button);
+        Module._cod2_web_side_button(button, 1);
+      } else if (release) {
+        sideButtons.delete(button);
+        Module._cod2_web_side_button(button, 0);
+      }
+    }
+    function releaseSideButtons() {
+      for (const button of sideButtons) Module._cod2_web_side_button(button, 0);
+      sideButtons.clear();
+    }
+    inputEvents.signal.addEventListener('abort', () => sideButtons.clear());
+    for (const type of ['mousedown', 'mouseup', 'auxclick'])
+      window.addEventListener(type, sideButton, {capture:true, signal:inputEvents.signal});
+    for (const type of ['mousedown', 'mouseup', 'keydown', 'keyup']) {
+      window.addEventListener(type, event => voiceInput.input(event, type.endsWith('down')),
+        {capture:true, signal:inputEvents.signal});
+    }
+    document.addEventListener('keydown', event => {
+      const menuKey = !gameWantsMouse && !document.pointerLockElement && event.target === canvas &&
+          event.isTrusted && !event.repeat && !event.isComposing && !event.altKey && !event.ctrlKey &&
+          !event.metaKey && !event.shiftKey;
+      if (menuKey) {
+        const selectionKey = event.key === 'Enter' || /^[0-9]$/.test(event.key);
+        if (selectionKey || event.code === 'Backquote' || event.key === '`' || event.key === '~')
+          rememberPlayGesture(selectionKey);
+      }
+      // Safari can reject both asynchronous requests. A trusted movement
+      // key can restore mouse look without swallowing the player's first step.
+      if (gameWantsMouse && captureAttempt?.fromMenu && captureAttempt.retried &&
+          event.target === canvas && event.isTrusted && !event.repeat && !event.isComposing &&
+          !event.altKey && !event.ctrlKey && !event.metaKey && connectionState === 8 &&
+          captureAttempt.movement?.[movementKey(event)] && captureFocused(true)) {
+        cancelCaptureAttempt();
+        captureAttempt = {};
+        requestCapture(captureAttempt, rawMouse);
+      }
+      // SDL receives Tab, but the browser can move focus before the game handles it.
+      if (event.key === 'Tab' && event.target === canvas && acceptsGameInput() &&
+          !event.altKey && !event.ctrlKey && !event.metaKey)
+        event.preventDefault();
+      if (event.key === 'Escape') {
+        // A held Escape must not cancel the first press's pending mouse
+        // capture. Stop repeats before SDL, leaving browser exit available.
+        if (event.repeat && acceptsGameInput()) {
+          event.stopPropagation();
+          return;
+        }
+        escapeReleaseArmed = false;
+        cancelCaptureAttempt();
+        cancelUnlockEscape();
+        // Escape does not grant activation. Wait for the worker to resume
+        // play, then use a movement key instead of requiring a mouse click.
+        if (menuKey && connectionState === 8 && acceptsGameInput() && !document.hidden && captureFocused(true))
+          captureAttempt = {escape:true, timer:setTimeout(cancelCaptureAttempt, 500)};
+        escapePressed = true;
+      }
+    }, true);
+    document.addEventListener('keyup', event => {
+      if (event.key !== 'Escape') return;
+      // Safari can consume the first Escape down after capture but leave
+      // the mouse locked. Only fill in that missing press, never a normal
+      // SDL press or an unlock already handled by pointerlockchange.
+      const missed = escapeReleaseArmed && event.isTrusted && event.target === canvas;
+      escapeReleaseArmed = false;
+      escapePressed = false;
+      // With Options open, Safari can also take the next Escape down
+      // to leave fullscreen. The game still needs that press to resume.
+      const captured = gameWantsMouse && document.pointerLockElement === canvas;
+      const menu = !gameWantsMouse && !document.pointerLockElement && document.fullscreenElement;
+      if (missed && (captured || menu) &&
+          connectionState === 8 && !document.hidden && captureFocused(true) && acceptsGameInput())
+        Module._cod2_web_escape();
+    }, true);
+    document.addEventListener('pointerlockchange', () => {
+      cancelCaptureAttempt();
+      cancelUnlockEscape();
+      const locked = document.pointerLockElement === canvas;
+      if (locked && (!gameWantsMouse || !acceptsGameInput())) {
+        document.exitPointerLock();
+        return;
+      }
+      tellFreesMouse(locked && recordingCamera);
+      const openedMenu = hadPointerLock && !locked && !gameWantsMouse && !!document.fullscreenElement;
+      escapeReleaseArmed = !escapePressed && (locked || openedMenu);
+      if (locked) usedPointerLock = true;
+      else {
+        releaseSideButtons();
+        voiceInput.reset();
+      }
+      if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && !fullscreenAsking && acceptsGameInput()) {
+        // Chrome can run a zero-delay timer between unlocking the mouse and
+        // reporting blur. Give the tab switch one frame at 60 Hz to cancel
+        // this fallback. A real Escape key still reaches SDL immediately.
+        unlockEscape = setTimeout(() => {
+          unlockEscape = null;
+          if (!document.hidden && document.hasFocus() && !document.pointerLockElement &&
+              gameWantsMouse && acceptsGameInput()) {
+            // Closing a quick message leaves capture enabled in the worker.
+            // There is no new capture request. A normal menu cancels this
+            // retry as soon as the worker releases the mouse.
+            waitForMovement();
+            Module._cod2_web_escape();
+          }
+        }, 16);
+      }
+      if (hadPointerLock && !locked) refreshHiddenCursor();
+      hadPointerLock = locked;
+      if (fullscreenTries) goFullscreen();
+    });
+    function refreshHiddenCursor() {
+      // WebKit can keep the system arrow when the loading panel disappears
+      // or restore it after pointer lock or fullscreen ends. A single frame
+      // can finish before the arrow reappears.
+      canvas.dataset.unlocking = '';
+      requestAnimationFrame(() => setTimeout(() => {
+        delete canvas.dataset.unlocking;
+      }, 250));
+    }
+    function clearGameKeys() {
+      escapeReleaseArmed = false;
+      cancelCaptureAttempt();
+      cancelUnlockEscape();
+      releaseSideButtons();
+      voiceInput.reset();
+      escapePressed = false;
+      if (acceptsGameInput()) Module._cod2_web_input_blur();
+    }
+    window.addEventListener('blur', clearGameKeys);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearGameKeys(); });
+    document.addEventListener('paste', event => {
+      if (!acceptsGameInput() || document.activeElement !== canvas) return;
+      const line = event.clipboardData?.getData('text/plain')?.split(/[\r\n\t]/, 1)[0];
+      if (!line) return;
+      event.preventDefault();
+      for (const c of line.slice(0, 255)) Module._cod2_web_paste_char(c.codePointAt(0));
+    });
+
+    const fullscreenButton = document.getElementById('enterFullscreen');
+    // Brave tells every site a made-up screen, and a Native picture made before full screen is granted has that size.
+    // Then the renderer starts once more, in the menu or in a match, never while the player joins one. The game
+    // refuses that while it runs a server, so it waits for the end of that. The size is the true one from then on.
+    let toldScreen = null, screenTimer;
+    function trueScreen() {
+      if (!toldScreen || localServerRunning || connectionState > 2 && connectionState !== 8) return;
+      const {width, height} = toldScreen, scale = window.devicePixelRatio || 1;
+      toldScreen = null;
+      if (Math.abs(window.innerWidth * scale - width) > 1 || Math.abs(window.innerHeight * scale - height) > 1)
+        gameCommand('vid_restart');
+    }
+    // The page can change its size a few more times on the way to full screen. Leaving it ends the wait.
+    function lookAtScreen() {
+      clearTimeout(screenTimer);
+      if (toldScreen && document.fullscreenElement) screenTimer = setTimeout(trueScreen, 500);
+    }
+    window.addEventListener('resize', lookAtScreen, {signal:inputEvents.signal});
+    // A page gets full screen only from the player's own click or key. With r_fullscreen 1 the first one in the game
+    // asks for it, and after Esc has left it the next one does. The button is there only once the browser has refused.
+    // r_fullscreen stays 1 then: a 0 that a later video restart brings is the player's.
+    let fullscreenWanted = false, fullscreenRefused = false, fullscreenAsking = false;
+    let fullscreenTries = 0, fullscreenTimer, gamePress = null;
+    function offerFullscreen() {
+      fullscreenButton.hidden = failed || inputEvents.signal.aborted || !document.fullscreenEnabled || !!document.fullscreenElement ||
+        !fullscreenWanted || !fullscreenRefused || !!document.pointerLockElement;
+    }
+    document.addEventListener('pointerlockchange', offerFullscreen, {signal:inputEvents.signal});
+    // Full screen uses up the gesture, so what the same click or key does to the mouse goes first. A menu row can take
+    // the game a moment to answer.
+    function goFullscreen(waited = false) {
+      clearTimeout(fullscreenTimer);
+      const attempt = captureAttempt, active = navigator.userActivation?.isActive !== false;
+      const busy = attempt && (attempt.asking || attempt.timer != null && !attempt.escape && !(attempt.menu && waited));
+      if (busy && active && --fullscreenTries > 0) {
+        fullscreenTimer = setTimeout(() => goFullscreen(true), 250);
+        return;
+      }
+      fullscreenTries = 0;
+      if (active && acceptsGameInput() && !document.hidden) enterFullscreen();
+    }
+    function askForMouse() {
+      if (document.pointerLockElement || captureAttempt) return;
+      waitForMovement();
+      if (captureAttempt) requestCapture(captureAttempt, rawMouse);
+    }
+    async function enterFullscreen() {
+      if (!fullscreenWanted || fullscreenAsking || !document.fullscreenEnabled || document.fullscreenElement) return;
+      // The gesture is used up then. The browser can still give the mouse; if not, a movement key asks again.
+      if (captureAttempt?.menu) captureAttempt.activation = null;
+      fullscreenAsking = true;
+      try { await document.documentElement.requestFullscreen(); } catch { /* Refused. */ }
+      fullscreenAsking = false;
+      const granted = !!document.fullscreenElement;
+      if (failed || !fullscreenWanted) {
+        if (granted) await document.exitFullscreen();
+        return;
+      }
+      fullscreenButton.textContent = fullscreenRefused && !granted ? 'Try Full Screen Again' : 'Full Screen';
+      fullscreenRefused = !granted;
+      offerFullscreen();
+      if (!granted) return;
+      canvas.focus();
+      askForMouse(); // A browser can free it on the way.
+      await navigator.keyboard?.lock?.(['Escape']).catch(() => {});
+    }
+    fullscreenButton.onclick = enterFullscreen;
+    // The page's own buttons, panels and bars are not the game, and neither is a press that only ends on the picture.
+    function pressedGame() {
+      if (!fullscreenWanted || document.fullscreenElement || !document.fullscreenEnabled) return;
+      // A browser that refuses isn't asked again with every step and shot.
+      if (fullscreenRefused && document.pointerLockElement) return;
+      askForMouse();
+      fullscreenTries = 16;
+      goFullscreen();
+    }
+    const intoGame = event => event.isTrusted && !startCard.active;
+    window.addEventListener('pointerdown', event => {
+      gamePress = intoGame(event) && event.target === canvas && event.button === 0 ? event.pointerId : null;
+    }, {signal:inputEvents.signal});
+    // On release: the game has the press by then, and the page doesn't change its size under it.
+    window.addEventListener('pointerup', event => {
+      const whole = gamePress !== null && gamePress === event.pointerId && event.target === canvas;
+      gamePress = null;
+      if (whole && intoGame(event)) pressedGame();
+    }, {signal:inputEvents.signal});
+    // Esc leaves full screen, and the F keys and shortcuts are the browser's.
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        clearTimeout(fullscreenTimer);
+        fullscreenTries = 0;
+      }
+      if (intoGame(event) && event.target === canvas && !event.repeat && !event.isComposing &&
+          !event.altKey && !event.ctrlKey && !event.metaKey && !/^(?:Escape|F\d+)$/.test(event.key)) pressedGame();
+    }, {signal:inputEvents.signal});
+    // The renderer calls this whenever it starts.
+    function configureFullscreen(wanted) {
+      toldScreen = navigator.brave && Module.toldWidth ? {width:Module.toldWidth, height:Module.toldHeight} : null;
+      Module.toldWidth = 0;
+      fullscreenWanted = wanted;
+      if (!wanted) fullscreenRefused = false;
+      offerFullscreen();
+      if (!wanted && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+    // A runtime abort can show Reload without ever reaching gameQuit.
+    inputEvents.signal.addEventListener('abort', () => {
+      setGameMouseCapture(false, false);
+      watchRecording.hidden = freesMouse.hidden = true;
+      configureFullscreen(false);
+    });
+    document.addEventListener('fullscreenchange', () => {
+      lookAtScreen();
+      if (document.fullscreenElement) return;
+      navigator.keyboard?.unlock?.();
+      offerFullscreen();
+      if (!acceptsGameInput() || document.hidden || document.pointerLockElement) return;
+      refreshHiddenCursor();
+      // Safari briefly blurs the window during exit. Wait for a focused,
+      // bound movement key before requesting capture again.
+      waitForMovement();
+    });
 
     // ---- emscripten Module ---------------------------------------------
     window.Module = {
+      voiceInput,
+      gameLifetime: inputEvents.signal,
       noInitialRun: true,
+      enableBackgroundHost,
+      connectionEventComplete: finishDisconnect,
+      backgroundFrameComplete() {
+        Module.serverFrame?.();
+        // An older frame already past the event check can coalesce our wakeup.
+        if (retryDisconnectFrame) {
+          retryDisconnectFrame = false;
+          Module._Sys_WebFrame();
+        } else backgroundClock?.postMessage(null);
+      },
+      prepareHosting,
+      localServerState,
+      hostRelayState,
+      serverReport: (rotation, roster) => gameHost?.reported(rotation, roster),
+      renderFrame: frameMeter(),
+      setGameMouseCapture,
+      recordingStarted,
+      recordingCamera(on) { recordingCamera = on; },
+      showRecording,
+      configureFullscreen,
+      fitCanvas,
+      lookAtScreen,
+      gameTransport: transport,
+      rememberPlayerKey(value) {
+        playerKeys.save(value).then(() => { keyStatus.textContent = 'Key saved in this browser.'; },
+          () => { keyStatus.textContent = 'The key is available for this session only.'; });
+      },
+      playerKeyMenu(open) {
+        document.getElementById('keyPrivacy').hidden = !open;
+        if (!open) return;
+        const relay = transport.routeURL;
+        const recipients = relay ?
+          'Multiplayer authorization sends your key through ' + relay.host + ' to cod2master.activision.com over UDP. The game server receives a key digest.' :
+          'No multiplayer relay is configured.';
+        document.getElementById('keyRecipients').textContent =
+          'This browser stores your key encrypted. ' + recipients;
+      },
+      openGameURL(text) {
+        const link = document.getElementById('openGameLink');
+        link.hidden = true;
+        let url;
+        try { url = new URL(text); } catch { return; }
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return;
+        link.href = url.href;
+        link.textContent = 'Open ' + url.host;
+        link.onclick = () => { link.hidden = true; };
+        // export-begin: app
+        // A server redirect can arrive during an unrelated click or keypress.
+        // Only the fixed update destination may use the menu's gesture.
+        if (url.href === 'https://github.com/cod2unbound/cod2-unbound/releases' &&
+            navigator.userActivation?.isActive) {
+          link.click();
+          return;
+        }
+        // export-end
+        link.hidden = false;
+      },
+      gameQuit() {
+        const preserveError = failed;
+        Module.dismissDownloadError?.();
+        inputEvents.abort();
+        voiceInput.reset();
+        failed = true;
+        stopBackgroundClock();
+        // Quit from the menu ends the server without another frame.
+        globalThis.cod2HostedServer?.running(false);
+        ++hostGeneration;
+        globalThis.cod2HostPanel?.remove();
+        document.getElementById('hostError').hidden = true;
+        document.getElementById('frameMeter').hidden = true;
+        transport.suspended = true;
+        if (disconnectPending) finishDisconnect();
+        else transport.close();
+        canvas.style.display = 'none';
+        overlay.style.display = 'grid';
+        showBar(false);
+        if (preserveError) return;
+        if (gameLaunch) {
+          setMsg('Saving your profile…');
+          return returnHome();
+        }
+        setMsg('Game closed.');
+        document.getElementById('retry').hidden = false;
+      },
+      archiveProgress: function (path, percent) {
+        if (failed) return;
+        Module.dismissDownloadError?.();
+        showBar(!!path && percent >= 0);
+        if (percent < 0) {
+          fileLine.textContent = '';
+          const file = path.split('/').pop().replace(/\.tmp$/, '');
+          // The game leaves the server and says the same in its own message box.
+          if (percent === -2 || percent === -9) {
+            setMsg(percent === -2 ? 'Not enough room for ' + file + '. Free some space on this computer, then join again.' :
+              'Could not save ' + file + '. Free some space on this computer or restart the browser, then join again.', true);
+            return;
+          }
+          const reason = percent === -3 ? 'Could not install the file. Check for an existing file or low storage.' :
+            percent === -4 ? 'Could not reach the file host.' :
+            percent === -5 ? 'The transfer stalled for 30 seconds.' :
+            percent === -6 ? 'The file does not match the version requested by the game server.' :
+            percent === -7 ? 'The transfer was interrupted before the file finished downloading.' :
+            percent === -8 ? 'The file arrived damaged. Join again to download it once more.' :
+            percent === -429 ? 'The file host is receiving too many requests. Wait a moment before trying again.' :
+            percent === -1 ? 'The transfer was interrupted or the file was invalid.' : 'HTTP ' + (-percent);
+          const message = 'Could not download ' + file + '. ' + reason;
+          setMsg(message, true);
+          // Joining from the game hides the startup panel. Leave the game
+          // interactive while the server falls back to its own transfer.
+          if (overlay.style.display === 'none') {
+            const notice = document.getElementById('downloadError');
+            let timer;
+            const dismiss = Module.dismissDownloadError = () => {
+              clearTimeout(timer);
+              notice.hidden = true;
+              notice.textContent = '';
+              Module.dismissDownloadError = null;
+            };
+            const show = () => {
+              if (failed || overlay.style.display !== 'none') return dismiss();
+              notice.textContent = message;
+              notice.hidden = false;
+              timer = setTimeout(dismiss, 8000);
+            };
+            // A second host or the game connection can take over immediately.
+            // New progress cancels the pending notice as well as a visible one.
+            if (percent === -3) show();
+            else timer = setTimeout(show, 1000);
+          }
+          return;
+        }
+        if (!path) { fileLine.textContent = ''; return; }
+        const name = path.split('/').pop().replace(/\.tmp$/, '');
+        if (percent > 100) {
+          // The game reads the whole file once before it keeps it, and draws nothing meanwhile.
+          setMsg('Checking server files…');
+          setProgress(100, 100, name);
+          const notice = document.getElementById('downloadError');
+          const timer = setTimeout(() => {
+            notice.textContent = 'Checking ' + name + '…';
+            notice.hidden = overlay.style.display !== 'none';
+          }, 300);
+          Module.dismissDownloadError = () => {
+            clearTimeout(timer);
+            notice.hidden = true;
+            notice.textContent = '';
+            Module.dismissDownloadError = null;
+          };
+          return;
+        }
+        setMsg('Downloading server files…');
+        setProgress(percent, 100, name + ' · ' + percent + '%');
+      },
+      shaderResult: shaderResult,
+      gpuProgramResult,
+      startupError,
+      loadingStage: function (stage) {
+        if (failed) return;
+        setMsg('Loading ' + stage.replace(/^\s*-\s*/, '') + '…');
+        globalThis.cod2StartCard?.step();
+      },
+      configSaved() {
+        if (!Module.importedConfig?.read) return;
+        Module.importedConfig.saved = true;
+        // The memory-backed variants still need their final asynchronous sync.
+        if (isWasmfsBuild()) {
+          try { finishConfigImport(); }
+          catch { setMsg('Could not clear the pending config import.', true); }
+        }
+      },
+      clientState: function (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword) {
+        connectionState = state;
+        gameLaunch?.answered?.(state, refusedPassword);
+        if (receivingFromServer || state === 3 || state === 8) Module.dismissDownloadError?.();
+        if (gameLaunch && !failed && state === 8 && address) GameLaunch.remember(address, map, mode);
+        if (state === 8 && address && gameLaunch) {
+          joinedServer = address;
+          globalThis.cod2HostPanel?.prepare();
+          endedServer = null;
+        } else if (state < 5) {
+          if (joinedServer) endedServer = {address:joinedServer, time:performance.now()};
+          joinedServer = null;
+        }
+        if (state !== 8) voiceInput.reset();
+        enableBackgroundHost();
+        globalThis.cod2HostPanel?.show();
+        if (failed) return;
+        Module.lookAtScreen?.();
+        // A direct join borrows the canvas for the transfer. Restore its
+        // loading panel while the filesystem and renderer restart. A join
+        // from the game already owns the canvas throughout.
+        const restore = Module.restoreLoadingPanel;
+        Module.restoreLoadingPanel = downloading && (restore || overlay.style.display !== 'none');
+        if (!downloading && (transport.socket || transport.workerRoute) && state >= 3 && state < 8) {
+          if (restore) overlay.style.display = 'grid';
+          // Only fixed connection messages belong on the launcher card. Loading logs stay in the console.
+          const detail = {
+            3: awaitingKey ? 'Waiting for CD key authorization…' : 'Waiting for the server to respond…',
+            4: 'Requesting a server slot…',
+            5: 'Receiving game state…',
+            6: 'Loading the map…',
+            7: 'Waiting for the first game update…',
+          }[state];
+          setMsg(detail);
+          if (globalThis.cod2StartCard?.active) {
+            const server = state === 3 && !awaitingKey && gameLaunch?.address;
+            globalThis.cod2StartCard.waiting(detail, state === 3 && !!awaitingKey, server ? () => transport.keyServer(server) : null);
+          }
+          return;
+        }
+        // The game's own menu would say nothing about a server that doesn't start.
+        if (state < 3 && globalThis.cod2HostedServer?.idle && !hostedHostRelay) return awaitServer();
+        const revealingGame = overlay.style.display !== 'none';
+        overlay.style.display = 'none';
+        globalThis.cod2StartCard?.close();
+        globalThis.cod2HostPanel?.show();
+        canvas.focus();
+        Module.showRecording?.(state);
+        if (revealingGame) refreshHiddenCursor();
+      },
+      onAbort: startupError,
       canvas: canvas,
       arguments: GAME_ARGS,
-      print: function (t) { console.log(t); },
-      printErr: function (t) { console.error(t); },
+      print: function (t) { console.log(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
+      printErr: function (t) { console.error(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
       onRuntimeInitialized: function () {
+        const updateVisibility = () => {
+          Module._Sys_WebSetPageHidden(document.hidden ? 1 : 0);
+          enableBackgroundHost();
+        };
+        document.addEventListener('visibilitychange', updateVisibility);
+        updateVisibility();
         afterRuntime().catch(function (err) {
-          console.warn(err); setMsg((err && err.message) || String(err), true);
-          runtimeReady = true; pickBtn.disabled = false;
+          startupError(err);
         });
       }
     };
+
+    async function currentBuild() {
+      const response = await HostedAssets.download('cod2-build.txt', {
+        cache:'no-store', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(10000)
+      });
+      if (!response.ok) throw Error('Could not check the game build. Reload to try again.');
+      const record = (await response.text()).trim();
+      if (!/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(record))
+        throw Error('The game build record is incomplete. Reload to try again.');
+      return record === engineRecord;
+    }
+
+    async function verifiedFile(name, expected) {
+      const response = await HostedAssets.download(name, {cache:'no-cache', credentials:'omit', redirect:'error'});
+      if (!response.ok) throw Error('Could not load ' + name + '. Reload to try again.');
+      const bytes = await response.arrayBuffer();
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const actual = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+      if (actual !== expected) throw Error(name + ' does not match this build. Reload to get the current files.');
+      return bytes;
+    }
+
+    function checkGraphics() {
+      // Getting a context on the game canvas would prevent transfer to the worker.
+      const probe = document.createElement('canvas');
+      probe.width = probe.height = 1;
+      let gl;
+      try {
+        gl = probe.getContext('webgl2', {alpha:false, antialias:false, powerPreference:'high-performance'});
+      } catch { /* A browser may throw instead of returning null. */ }
+      if (!gl || gl.isContextLost())
+        throw Error('WebGL 2 is unavailable. Enable graphics acceleration or use a browser with WebGL 2, then reload.');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+
+    async function loadEngine() {
+      // Reading the launch request changes nothing until it is committed, so the card can open before the checks.
+      try { globalThis.cod2StartCard?.open(GameLaunch.prepare()?.home); } catch { /* The page's own panel reports it below. */ }
+      if (!globalThis.crypto?.subtle)
+        throw Error('Game file verification requires HTTPS or localhost.');
+      if (!await currentBuild()) throw Error('This page is out of date. Reload to get the current game.');
+      // A rejected worker transfer can leave the runtime waiting forever.
+      if (!globalThis.crossOriginIsolated && document.querySelector('meta[name="cod2-threads"]'))
+        throw Error('This build needs shared memory. The host must enable cross-origin isolation before you reload.');
+      checkGraphics();
+      const [js, wasm] = engineRecord.split('.');
+      const [script, binary] = await Promise.all([
+        verifiedFile('cod2.js', js), verifiedFile('cod2.wasm', wasm)
+      ]);
+      gameLaunch = GameLaunch.prepare();
+      // export-begin: app
+      if (gameLaunch) keepRecord();
+      // export-end
+      // A second URL fetch for a pthread could straddle a site update.
+      // All workers use the same verified script as the page.
+      const source = URL.createObjectURL(new Blob([script], {type:'text/javascript'}));
+      Module.mainScriptUrlOrBlob = source;
+      Module.wasmBinary = new Uint8Array(binary);
+      const element = document.createElement('script');
+      element.src = source;
+      document.head.appendChild(element);
+      let checked = performance.now();
+      document.addEventListener('visibilitychange', async function checkBuild() {
+        if (document.hidden || performance.now() - checked < 60000) return;
+        checked = performance.now();
+        try {
+          if (!await currentBuild()) {
+            document.getElementById('buildNotice').hidden = false;
+            document.removeEventListener('visibilitychange', checkBuild);
+          }
+        } catch { /* An offline check must never end a match. */ }
+      });
+    }
+    loadEngine().catch(startupError);
   })();
   </script>
-  {{{ SCRIPT }}}
+  <!-- The generated script stays inert. Start only the verified bytes below. -->
+  <template>{{{ SCRIPT }}}</template>
 </body>
 </html>

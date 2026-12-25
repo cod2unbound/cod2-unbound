@@ -80,14 +80,14 @@ extern Bool Scr_IsIdentifier(const char *token);
 extern unsigned int Scr_AllocArray(void);
 extern void *XAnimCreateAnims(const char *debugName, int size, Alloc_t Alloc);
 extern void XAnimBlend(XAnim *anims, unsigned int animIndex, const char *name, unsigned int children, unsigned int num, unsigned int flags);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern XAnimParts * XAnimPrecache(const char *, Alloc_t);
 #else
 extern void XAnimPrecache(const char *name, Alloc_t Alloc);
 #endif
 extern void XAnimCreate(struct XAnim_s *anims, unsigned int animIndex, const char *name);
 extern void XAnimSetupSyncNodes(XAnim *anims);
-extern byte *Scr_AddSourceBuffer(const char *filename, const char *extFilename, byte *oldFilename, int flag);
+extern char *Scr_AddSourceBuffer(const char *filename, const char *extFilename, const char *codePos, unsigned char archive);
 extern void Com_BeginParseSession(const char *name);
 extern void Com_EndParseSession(void);
 extern const char *Com_Parse(const char **buf);
@@ -308,7 +308,7 @@ static void ConnectScriptToAnim(unsigned int names, int index, unsigned int file
 
 struct XAnim_s *Scr_GetAnims(int index)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return scrAnimPub.xanim_lookup[1][index].anims;
 #else
     return *(struct XAnim_s **)(0x114e22c + index * 4);
@@ -400,7 +400,7 @@ static void Scr_CheckAnimsDefined(unsigned int names, unsigned int filename)
 #endif
             continue;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15%s", msg);
 #else
         Com_Error(1, "%s", msg);

@@ -2,10 +2,14 @@
 #include "PC/qcommon/frame_activity.h"
 #endif
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#if COD2_HOSTED
+#include <math.h>
+#endif
 #if COD2_APPLE_SDK
 #include "platform/macos_display.h"
 #endif
@@ -26,7 +30,7 @@ typedef void (*fnptr_t)(void);
 extern fnptr_t vtbl_CDirect3DDevice[];
 extern void *vtbl_CDirect3DTexture[];
 extern void *vtbl_CDirect3DCubeTexture[];
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 extern void *vtbl_CDirect3DVolumeTexture[];
 #endif
 extern void R_CapturePendingScreenshotBeforePresent(void);
@@ -120,15 +124,15 @@ extern void *imp___ZN13COpenGLMatrix9sIdentityE;
 
 extern void *CDirect3D_GetDirect3DInterface(void);
 
-extern int MacDisplay_GetSupportsSeparateBlendFunc(void);
-extern int MacDisplay_GetSupportsAnisotropicFiltering(void);
 extern float MacDisplay_GetMaxSupportedAnisotropy(void);
 extern int MacDisplay_GetMaxTextureImageUnits(void);
 extern int MacDisplay_GetMaxTextureUnits(void);
-#if !COD2_APPLE_SDK
+#if COD2_HOSTED
+extern uint16_t MacDisplay_ReleaseContext(void **ctx);
+#elif !COD2_APPLE_SDK
 extern void MacDisplay_ReleaseContext(void *ctx);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern uint16_t MacDisplay_SetGammaRamp(const unsigned short *);
 #else
 extern void MacDisplay_SetGammaRamp(const D3DGAMMARAMP *pRamp);
@@ -159,7 +163,7 @@ extern const char *MacDisplay_GetGLRenderer(void);
 extern const char *MacDisplay_GetGLExtensions(void);
 extern void game_dprintf(const char *fmt, ...);
 extern void COpenGLMatrix_SetIdentity(float *m);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern D3DXMATRIX * D3DXMatrixMultiply(D3DXMATRIX *, const D3DXMATRIX *, const D3DXMATRIX *);
 #else
 extern void D3DXMatrixMultiply(float *out, const float *a, const float *b);
@@ -250,6 +254,9 @@ static void *ps_stub_vtbl[] = {
 static IDirect3DVertexShader9 *g_activeVertexShader = NULL;
 static IDirect3DVertexDeclaration9 *g_activeVertexDeclaration = NULL;
 
+#if COD2_HOSTED
+#include "CDirect3DDevice/26.inc" /* WebGL's queries, which do not count */
+#else
 typedef struct {
     void **vtable;
     ULONG refCount;
@@ -365,6 +372,7 @@ static void *query_stub_vtbl[] = {
     (void *)Q_Issue, (void *)Q_GetData,
     (void *)Q_D1, (void *)Q_D0
 };
+#endif
 
 typedef struct {
     void **vtable;
@@ -899,7 +907,7 @@ static const D3DVERTEXELEMENT9 *CDirect3DDevice_FindVertexElement(
     CDirect3DVertexDeclarationImpl *declaration;
     UINT32 i;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (g_currentFVF) {
         static D3DVERTEXELEMENT9 element;
         UINT offset = 0;
@@ -948,7 +956,11 @@ static const D3DVERTEXELEMENT9 *CDirect3DDevice_FindVertexElement(
     return NULL;
 }
 
-#if defined(COD2_X64)
+#if COD2_HOSTED
+#include "CDirect3DDevice/01.inc"
+#endif
+
+#if COD2_RECONCILED
 static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT stride,
                                                      int colorOffset, UINT vertexCount, int byteOrder,
                                                      const unsigned short *indices, UINT indexCount)
@@ -963,9 +975,13 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
     if (colorOffset < 0 || vertexCount == 0)
         return NULL;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Callers already accept the original interleaved RGBA array on NULL. */
-    if (byteOrder == COLOR_BYTES_RGBA)
+    if (byteOrder == COLOR_BYTES_RGBA
+#if COD2_HOSTED
+#include "CDirect3DDevice/02.inc"
+#endif
+    )
         return NULL;
     if (!indexCount)
         return NULL;
@@ -989,7 +1005,7 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
         g_colorArrayScratchCapacity = bytesNeeded;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (i = firstVertex; i < vertexCount; ++i) {
 #else
     for (i = 0; i < vertexCount; ++i) {
@@ -1017,6 +1033,9 @@ static const byte *CDirect3DDevice_ConvertColorArray(const byte *vertBase, UINT 
             dst[3] = src[3];
             break;
         }
+#if COD2_HOSTED
+#include "CDirect3DDevice/03.inc"
+#endif
     }
 
     return g_colorArrayScratch;
@@ -1102,7 +1121,7 @@ static int CDirect3DDevice_IsRealTexture(IDirect3DBaseTexture9 *texture)
     if (!texture || (uintptr_t)texture < 0x10000u)
         return 0;
     vt = *(void ***)texture;
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     if (vt == vtbl_CDirect3DVolumeTexture) return 1;
 #endif
     return vt == (void **)vtbl_CDirect3DTexture || vt == (void **)vtbl_CDirect3DCubeTexture;
@@ -1112,6 +1131,11 @@ static unsigned int CDirect3DDevice_GetTextureGLId(IDirect3DBaseTexture9 *textur
 {
     if (!CDirect3DDevice_IsRealTexture(texture))
         return 0;
+#if COD2_HOSTED
+    extern GLuint CDirect3DVolumeTexture_GetGLName(const void *texture);
+    if (*(void ***)texture == vtbl_CDirect3DVolumeTexture)
+        return CDirect3DVolumeTexture_GetGLName(texture);
+#endif
     /* CDirect3DTexture.texIDStorage: 3 ptrs (2 vtbl + mpTexID) + 16 int fields(64B) +
        2 ptrs (surfaces,pixelData) => 5*sizeof(void*)+64. x86=0x54, x64=0x68.
        CDirect3DCubeTexture has the same layout up to this field. */
@@ -1135,7 +1159,7 @@ static GLenum CDirect3DDevice_GetTextureTarget(IDirect3DBaseTexture9 *texture)
 {
     if (!CDirect3DDevice_IsRealTexture(texture))
         return 0x0DE1;
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     if (*(void ***)texture == vtbl_CDirect3DVolumeTexture)
         return GL_TEXTURE_3D;
 #endif
@@ -1146,6 +1170,10 @@ static GLenum CDirect3DDevice_GetTextureTarget(IDirect3DBaseTexture9 *texture)
 
 static GLenum CDirect3DDevice_GetImageTextureTarget(const GfxImage *image)
 {
+#if COD2_HOSTED
+    if (image && image->mapType == 4)
+        return GL_TEXTURE_3D;
+#endif
     if (image && image->mapType == 5)
         return GL_TEXTURE_CUBE_MAP;
     return 0x0DE1;
@@ -1153,6 +1181,9 @@ static GLenum CDirect3DDevice_GetImageTextureTarget(const GfxImage *image)
 
 static void CDirect3DDevice_BindTextureTarget(GLenum target, unsigned int texID)
 {
+#if COD2_HOSTED
+#include "CDirect3DDevice/04.inc"
+#endif
     if (target == GL_TEXTURE_CUBE_MAP) {
         glDisable(0x0DE1);
         glEnable(GL_TEXTURE_CUBE_MAP);
@@ -1540,6 +1571,9 @@ static void CDirect3DDevice_ApplySamplerState(UINT sampler, GLenum target)
                     CDirect3DDevice_MapTextureMinFilter(minFilter, mipFilter));
     glTexParameteri(target, 0x2800 ,
                     CDirect3DDevice_MapTextureMagFilter(magFilter));
+#if COD2_HOSTED
+#include "CDirect3DDevice/05.inc"
+#endif
 }
 
 static void CDirect3DDevice_UpdateTextureIfNeeded(IDirect3DBaseTexture9 *texture)
@@ -1600,6 +1634,9 @@ static GfxImage *CDirect3DDevice_SelectMaterialColorImage(const Material *materi
     if (!material || !material->textures || !material->textureCount)
         return NULL;
 
+#if COD2_HOSTED
+#include "CDirect3DDevice/06.inc"
+#endif
     fallback = NULL;
     for (textureIndex = 0; textureIndex < material->textureCount; ++textureIndex) {
         const MaterialTextureDef *texture = &material->textures[textureIndex];
@@ -1771,6 +1808,10 @@ static unsigned int CDirect3DDevice_GetImageGLId(GfxImage *image)
     CDirect3DDevice_UpdateTextureIfNeeded(texture);
     return CDirect3DDevice_GetTextureGLId(texture);
 }
+
+#if COD2_HOSTED
+#include "CDirect3DDevice/07.inc"
+#endif
 
 ULONG CDirect3DDevice_AddRef(const CDirect3DDevice *_this)
 {
@@ -2206,6 +2247,10 @@ HRESULT CDirect3DDevice_CreateRenderTarget(const CDirect3DDevice *_this,
 
 HRESULT CDirect3DDevice_CreateQuery(const CDirect3DDevice *_this, D3DQUERYTYPE Type, bool (*ppQuery)())
 {
+#if COD2_HOSTED
+    (void)_this;
+    return Q_Create(Type, (void **)ppQuery);
+#else
     QueryStub *q;
     (void)_this;
 #if COD2_APPLE_SDK
@@ -2225,6 +2270,7 @@ HRESULT CDirect3DDevice_CreateQuery(const CDirect3DDevice *_this, D3DQUERYTYPE T
         *(void **)ppQuery = (void *)q;
     }
     return 0;
+#endif
 }
 
 HRESULT CDirect3DDevice_CreateOffscreenPlainSurface(const CDirect3DDevice *_this,
@@ -2547,6 +2593,9 @@ HRESULT CDirect3DDevice_Present(const CDirect3DDevice *_this, const RECT *pSourc
     if (g_showtexid) ViewSingleTexture(g_showtexid);
     if (g_ShowShadowCookies) ShowShadowCookies();
 #endif
+#if COD2_HOSTED
+#include "CDirect3DDevice/08.inc"
+#endif
     R_CapturePendingScreenshotBeforePresent();
 #if COD2_APPLE_SDK
     MacTrace_EndFrame();
@@ -2562,6 +2611,9 @@ HRESULT CDirect3DDevice_Present(const CDirect3DDevice *_this, const RECT *pSourc
 #endif
         SDL_GL_SwapWindowDirect();
     }
+#if COD2_HOSTED
+#include "CDirect3DDevice/09.inc"
+#endif
 #if defined(COD2_X64)
     CMemoryBuffer_Update();
     ++COpenGL_sFrameCount;
@@ -2649,6 +2701,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
     backEndState = (r_backEndGlobals_t *)imp_backEnd;
     is2D = backEndState && backEndState->projection2D;
     usesLightmap = !is2D && stride == 0x44;
+#if COD2_HOSTED
+#include "CDirect3DDevice/10.inc"
+#endif
     stage0Target = 0x0DE1;
 
     positionOffset = 0;
@@ -2668,6 +2723,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                    : stride == 0x24 ? 0x0c
                                     : -1;
 
+#if COD2_HOSTED
+#include "CDirect3DDevice/11.inc"
+#endif
     element = CDirect3DDevice_FindVertexElement(0, 0, 0);
     if (!element)
         element = CDirect3DDevice_FindVertexElement(0, 9, 0);
@@ -2691,8 +2749,17 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 #if defined(COD2_X64)
     colorByteOrder = MacShader_ColorByteOrder(stride, colorOffset, positionComponents);
 #else
+#if COD2_HOSTED
+    if (stride == 0x18 && (void *)dev->streams[0] == (void *)dx.smodelCacheVb)
+        colorByteOrder = COLOR_BYTES_BGRA;
+    else
+#endif
     if (stride == 0x44 || stride == 0x20 || stride == 0x18)
         colorByteOrder = COLOR_BYTES_RGBA;
+#if COD2_HOSTED
+    else if (stride == 0x40 && colorOffset == 0x18)
+        colorByteOrder = COLOR_BYTES_RGBA;
+#endif
     else if (stride == 0x40 && positionComponents == 3)
         colorByteOrder = COLOR_BYTES_ARGB;
     else
@@ -2722,7 +2789,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
     {
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             extern GLuint CDirect3DVertexShader_GetProgramId(const CDirect3DVertexShader *shader);
             GLuint vsId = (!is2D && g_activeVertexShader)
                               ? CDirect3DVertexShader_GetProgramId((const CDirect3DVertexShader *)g_activeVertexShader)
@@ -2734,6 +2801,8 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 #endif
 #if defined(COD2_X64)
             int useProg = vsId && dev->pixelShader && CDirect3DDevice_UsePrograms();
+#elif COD2_HOSTED
+            int useProg = vsId && dev->pixelShader;
 #else
             int useProg = vsId && dev->pixelShader && getenv("D3D_PROG");
 #endif
@@ -2779,9 +2848,12 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             (dev->colorWriteEnable & 2) != 0,
             (dev->colorWriteEnable & 4) != 0,
             (dev->colorWriteEnable & 8) != 0);
+        /* Full-screen passes can write just alpha, including the point-light clear. */
+#if !COD2_HOSTED
         if (is2D) {
             glColorMask(1, 1, 1, 1);
         }
+#endif
         glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
         if (!is2D) {
@@ -2797,6 +2869,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                                    ? ((float)dev->viewportW / (float)dev->viewportH)
                                    : (640.0f / 480.0f);
 
+#if COD2_HOSTED
+#include "CDirect3DDevice/12.inc"
+#endif
                 (void)aspect;
                 if (backEndState && backEndState->codeMatrixStackLevel >= 0 &&
                     backEndState->codeMatrixStackLevel < 3) {
@@ -2804,7 +2879,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                 }
                 if (activeMatrices) {
                     memcpy(world, &activeMatrices->world.matrix[0], sizeof(world));
+                    /* Screen-space flares push an identity view with their projection. */
                     memcpy(view, &activeMatrices->view.matrix[0], sizeof(view));
+                    /* The active projection includes the viewmodel near-plane override. */
                     memcpy(proj, &activeMatrices->projection.matrix[0], sizeof(proj));
                 } else {
                     D3DMATRIX *activeWorld = RB_GetActiveWorldMatrix();
@@ -2847,6 +2924,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                 0, 0, -1.0f, 0,
                 -1.0f, 1.0f, 0, 1.0f
             };
+#if COD2_HOSTED
+#include "CDirect3DDevice/25.inc"
+#endif
             glMatrixMode(0x1701);
             glLoadMatrixf(ortho);
             glMatrixMode(0x1700);
@@ -2863,6 +2943,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
             unsigned int glTexID;
             GfxImage *materialImage = NULL;
 
+#if COD2_HOSTED
+#include "CDirect3DDevice/13.inc"
+#endif
             if (is2D || stride != 0x44) {
                 CDirect3DDevice_UpdateTextureIfNeeded(g_boundTextures[0]);
                 glTexID = CDirect3DDevice_GetTextureGLId(g_boundTextures[0]);
@@ -2913,8 +2996,11 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                         const materialCommands_t *tess = (const materialCommands_t *)imp_tess;
                         int lmapIndex = tess->lmapIndex;
                         int lmapAllowed = !dev->alphaBlendEnable || dev->destBlend == 6;
+#if COD2_HOSTED
+                        lmapAllowed |= batch->techType >= TECHNIQUE_LIGHTMAP && batch->techType <= TECHNIQUE_LIGHTMAP_FOG_EXP;
+#endif
                         CDirect3DDevice_DisableExtraTextureUnits();
-                        if (lmapAllowed && stage0Target != GL_TEXTURE_CUBE_MAP && lmapIndex >= 0 && lmapIndex < 31 && s_world.lightmaps) {
+                        if (lmapAllowed && stage0Target != GL_TEXTURE_CUBE_MAP && lmapIndex >= 0 && lmapIndex < s_world.lightmapCount && s_world.lightmaps) {
                             GfxImage *lmapImg = s_world.lightmaps[lmapIndex][0];
                             if (lmapImg) {
                                 unsigned int lmTexID = CDirect3DDevice_GetImageGLId(lmapImg);
@@ -2953,6 +3039,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
                                     glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND0_ALPHA, 0x0302 );
                                     glTexEnvi(GL_TEXTURE_ENV, 0x0D1C , 1);
 
+#if COD2_HOSTED
+                                    if (!dx7World)
+#endif
                                     glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE,
                                               dev->alphaBlendEnable ? 1 : CDirect3DDevice_LightmapScale());
                                     glActiveTextureARB(GL_TEXTURE0_ARB);
@@ -2971,10 +3060,17 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         }
     }
 
+#if COD2_HOSTED
+#include "CDirect3DDevice/14.inc"
+#endif
+
     if (dev->alphaBlendEnable) {
         glEnable(0x0BE2);
-        glBlendFunc(CDirect3DDevice_MapBlendFunc(dev->srcBlend),
-                    CDirect3DDevice_MapBlendFunc(dev->destBlend));
+#if COD2_HOSTED
+#include "CDirect3DDevice/15.inc"
+#endif
+            glBlendFunc(CDirect3DDevice_MapBlendFunc(dev->srcBlend),
+                        CDirect3DDevice_MapBlendFunc(dev->destBlend));
     } else {
         glDisable(0x0BE2);
     }
@@ -2987,7 +3083,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         if (usesLightmap) {
             const byte *colors = CDirect3DDevice_ConvertColorArray(
                 vertBase, stride, colorOffset, MinVertexIndex + NumVertices,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 colorByteOrder, (const unsigned short *)(ibData + startIndex * 2), primCount * 3);
 #else
                 colorByteOrder);
@@ -3010,7 +3106,7 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
         } else if (colorOffset >= 0) {
             const byte *colors = CDirect3DDevice_ConvertColorArray(
                 vertBase, stride, colorOffset, MinVertexIndex + NumVertices,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 colorByteOrder, (const unsigned short *)(ibData + startIndex * 2), primCount * 3);
 #else
                 colorByteOrder);
@@ -3046,11 +3142,18 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
 
     {
         extern void glDrawElements(unsigned int, int, unsigned int, const void *);
+#if COD2_HOSTED
+#include "CDirect3DDevice/16.inc"
+#endif
         indexCount = primCount * 3;
 
         glDrawElements(0x0004 , indexCount,
                        0x1403 ,
                        ibData + startIndex * 2);
+#if COD2_HOSTED
+        if (cullFaces)
+            glDisable(0x0B44);
+#endif
     }
 
     glDisableClientState(0x8074);
@@ -3058,6 +3161,9 @@ HRESULT CDirect3DDevice_DrawIndexedPrimitive(const CDirect3DDevice *_this,
     glDisableClientState(0x8078);
     CDirect3DDevice_DisableExtraTextureUnits();
 
+#if COD2_HOSTED
+#include "CDirect3DDevice/17.inc"
+#endif
     return 0;
 #endif
 }
@@ -3101,7 +3207,14 @@ static void CDirect3DDevice_ApplyDepthBias(void)
     if (g_depthBias != 0.0f || g_slopeScaleDepthBias != 0.0f) {
         glEnable(0x8037 );
 
+#if COD2_HOSTED
+        /* MacOpenGLUtils_ConvertD3DProjectionMatrixToOpenGL maps [0,w]
+         * to [-w,w], so the window uses the full 24-bit depth range. */
+        ((void (*)(float, float))glPolygonOffset)(g_slopeScaleDepthBias * g_scale1,
+                                                  g_depthBias * g_scale2);
+#else
         ((void (*)(float, float))glPolygonOffset)(g_slopeScaleDepthBias, g_depthBias * 16777216.0f);
+#endif
     } else {
         glDisable(0x8037 );
     }
@@ -3201,6 +3314,9 @@ HRESULT COD2_FORCE_ALIGN_ARG_POINTER CDirect3DDevice_SetRenderState(const CDirec
     case D3DRS_ALPHABLENDENABLE:
         dev->alphaBlendEnable = (unsigned char)Value;
         break;
+#if COD2_HOSTED
+#include "CDirect3DDevice/18.inc"
+#endif
     case D3DRS_FOGENABLE:
         dev->fogEnable = Value;
         break;
@@ -3298,6 +3414,9 @@ HRESULT CDirect3DDevice_GetRenderState(const CDirect3DDevice *_this, D3DRENDERST
         *pValue = dev->alphaBlendEnable;
 #endif
         break;
+#if COD2_HOSTED
+#include "CDirect3DDevice/19.inc"
+#endif
     case D3DRS_FOGENABLE:
         *pValue = dev->fogEnable;
         break;
@@ -3761,6 +3880,9 @@ HRESULT CDirect3DDevice_SetLight(const CDirect3DDevice *_this, DWORD Index, cons
         COpenGL_SetLight((const COpenGL *)CDirect3DDevice_GL(), Index, light);
     return 0;
 #else
+#if COD2_HOSTED
+#include "CDirect3DDevice/20.inc"
+#endif
 
     (void)_this;
     (void)Index;
@@ -3792,6 +3914,9 @@ HRESULT CDirect3DDevice_LightEnable(const CDirect3DDevice *_this, DWORD Index, B
     }
     return 0;
 #else
+#if COD2_HOSTED
+#include "CDirect3DDevice/21.inc"
+#endif
 
     (void)_this;
     (void)Index;
@@ -3898,6 +4023,9 @@ HRESULT CDirect3DDevice_SetVertexDeclaration(const CDirect3DDevice *_this, IDire
     return 0;
 #else
     (void)_this;
+#if COD2_HOSTED
+    g_currentFVF = 0;
+#endif
     g_activeVertexDeclaration = pDecl;
     return 0;
 #endif
@@ -3934,6 +4062,11 @@ HRESULT CDirect3DDevice_SetFVF(const CDirect3DDevice *_this, DWORD FVF)
     CDirect3DDevice_mNeedsRasterizationValidation = 1;
 #else
     (void)_this;
+#endif
+#if COD2_HOSTED
+    /* Selecting a fixed-function format also unbinds the declaration.
+     * RB_ReleaseVertexDecl uses SetFVF(0) before releasing its storage. */
+    g_activeVertexDeclaration = NULL;
 #endif
     g_currentFVF = FVF;
     return 0;
@@ -4282,6 +4415,9 @@ HRESULT CDirect3DDevice_StretchRect(const CDirect3DDevice *_this, IDirect3DSurfa
 #if defined(COD2_X64)
     return DeviceTargets_Stretch((DeviceImpl *)_this, pSourceSurface, pSourceRect, pDestSurface, pDestRect, Filter);
 #else
+#if COD2_HOSTED
+#include "CDirect3DDevice/22.inc"
+#endif
 
 #if defined(COD2_X64)
     /* Mac 1.3 copies the backbuffer into the destination texture without
@@ -5114,6 +5250,9 @@ void CDirect3DDevice_Init(void *device)
     MacDisplay_GetVideoMemoryInfo(&videoMemory, &textureMemory);
     dev->videoMemory = (UINT32)videoMemory;
     dev->textureMemory = (UINT32)textureMemory;
+#if COD2_HOSTED
+#include "CDirect3DDevice/23.inc"
+#endif
 #if defined(COD2_X64)
     memset(dev->streams, 0, sizeof(dev->streams));
     memset(dev->streamOffsets, 0, sizeof(dev->streamOffsets));
@@ -5200,6 +5339,8 @@ void CDirect3DDevice_Init(void *device)
     dev->viewportW = renderWidth;
     dev->viewportH = renderHeight;
     glViewport(0, 0, renderWidth, renderHeight);
+#elif COD2_HOSTED
+#include "CDirect3DDevice/24.inc"
 #else
     glViewport(0, 0, 640, 480);
 #endif

@@ -23,7 +23,7 @@ extern DxGlobals dx;
 
 extern struct DxState dxState;
 extern r_backEndGlobals_t backEnd;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac 1.3 .data (file 0x329d5c/0x329d6c): alpha then color stage states, as
    {op, arg1, arg2, arg0}. Left zero-initialized, every DX7 stage change set
    texture stage state 0. */
@@ -74,7 +74,7 @@ typedef struct {
 extern void MatrixInverse44(const float *mat, float *dst);
 extern void MatrixIdentity44(float (*out)[4]);
 extern void MatrixSet44(float (*out)[4], const vec_t *origin, vec3_t *axis, vec_t scale);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int MacOpenGLUtils_GetSubPixelOffset(float *, float *);
 #else
 extern void MacOpenGLUtils_GetSubPixelOffset(float *xOffset, float *yOffset);
@@ -682,7 +682,7 @@ void RB_ChangeGenTexCoords(int samplerIndex, int genTexCoords)
         break;
     case 2:
         MatrixIdentity44(transform.m);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         transform._32 = -backEnd.texScrollAmountDx7;
 #else
         transform._32 = -backEnd.viewParms->depthHackNearClip;
@@ -843,7 +843,7 @@ void RB_InitSceneViewport(void)
     be->sceneViewport.height = vc->height;
 }
 
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
 /* Render scale. The engine keeps the scene's viewport in display pixels. While the
  * target bound is one of the scene's own, made smaller than the display
  * (r_rendertarget.c: R_SceneWidth), the viewport is put onto it edge by edge, so that
@@ -886,7 +886,7 @@ Bool RB_GetViewport(GfxViewport *outViewport)
         outViewport->y = be->sceneViewport.y;
         outViewport->width = be->sceneViewport.width;
         outViewport->height = be->sceneViewport.height;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
         RB_SceneScaleViewport(outViewport);
 #endif
     }
@@ -1254,12 +1254,12 @@ void RB_UpdateViewportConstants(void)
         viewport.height = dxState.renderTargetHeight;
     } else {
         viewport = backEnd.sceneViewport;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
         RB_SceneScaleViewport(&viewport);
 #endif
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     halfViewportWidth = (invRenderTargetWidth * (float)viewport.width) * 0.5f;
     halfViewportHeight = (invRenderTargetHeight * (float)viewport.height) * 0.5f;
 #else
@@ -1268,7 +1268,7 @@ void RB_UpdateViewportConstants(void)
 #endif
     viewportCenterX = viewport.x * invRenderTargetWidth + halfViewportWidth;
     viewportCenterY = viewport.y * invRenderTargetHeight + halfViewportHeight;
-#if COD2_APPLE_SDK && !COD2_WIN32_D3D9
+#if COD2_SYSTEM_SDK && !COD2_WIN32_D3D9
     viewportCenterY = 1.0f - viewportCenterY;
 #endif
 
@@ -1288,8 +1288,8 @@ void RB_UpdateViewportConstants(void)
     viewportCenterY += invRenderTargetHeight * yOffset;
 #endif
 
-#if COD2_APPLE_SDK
-    /* Native screen textures use the target's exact extent without POT padding. */
+#if COD2_SYSTEM_SDK
+    /* Screen textures use the target's exact extent without POT padding. */
     potWidth = dxState.renderTargetWidth;
     potHeight = dxState.renderTargetHeight;
     horizontalScale = 1.0f;
@@ -1330,6 +1330,8 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     int samplerIndex;
 #if defined(COD2_X64)
     GfxRenderTargetId oldTargetId = dxState.renderTargetId;
+#elif COD2_HOSTED
+#include "rb_state/01.inc"
 #endif
 
     if (dxState.renderTargetId == newTargetId) {
@@ -1338,6 +1340,10 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
 
 #if defined(COD2_X64)
     R_LOG("\n========== RB_SetRenderTarget( %i ) ==========\n\n", newTargetId);
+#endif
+
+#if COD2_HOSTED
+#include "rb_state/02.inc"
 #endif
 
     g_InhibitCopy = (newTargetId == R_RENDERTARGET_SHADOWCOOKIE && dxState.renderTargetId == R_RENDERTARGET_DYNAMICSHADOWS);
@@ -1357,8 +1363,8 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     RB_SetRenderTargetSurfaceDx7(renderTarget->colorSurface);
     dxState.renderTargetSurface = renderTarget->colorSurface;
 
-#if !COD2_WIN32_D3D9
-    /* The OpenGL layer keeps these targets in the frame buffer's attachments. */
+#if !COD2_WIN32_D3D9 && !defined(__EMSCRIPTEN__)
+    /* The desktop OpenGL layer keeps these targets in the frame buffer's attachments. */
     switch (newTargetId) {
     case R_RENDERTARGET_FRAME_BUFFER:
         glDrawBuffer(0x405);
@@ -1395,6 +1401,10 @@ void RB_SetRenderTarget(GfxRenderTargetId newTargetId)
     dxState.viewport.Height = renderTarget->height;
     dxState.viewport.MinZ = 0.0f;
     dxState.viewport.MaxZ = 1.0f;
+#if COD2_HOSTED
+    if (offscreen || wasOffscreen)
+        RB_SetViewportDx7(&dxState.viewport);
+#endif
 
     if (dxState.depthStencilSurface != renderTarget->depthStencilSurface
 #if defined(COD2_X64)
@@ -1705,7 +1715,7 @@ void RB_UpdateViewport(void)
         viewport.height = dxState.renderTargetHeight;
     } else {
         viewport = be->sceneViewport;
-#if COD2_MAC_D3D9
+#if COD2_RENDER_SCALE
         RB_SceneScaleViewport(&viewport);
 #endif
     }
@@ -1732,28 +1742,28 @@ void COD2_FORCE_ALIGN_ARG_POINTER RB_SetInitialState(void)
     D3DMATERIAL9 material;
     int stageIndex;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); extern int g_disableRendering; Com_Printf("[dr] SIS entry=%d sizeof(dxState)=%d\n", g_disableRendering, (int)sizeof(dxState)); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
     memset(&dxState, 0, sizeof(dxState));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); extern int g_disableRendering; Com_Printf("[dr] SIS after memset=%d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
     RB_DecideDefaultSamplerState_core();
     RB_SetAnisotropy_core();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); extern int g_disableRendering; Com_Printf("[dr] SIS after sampler=%d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 
@@ -1778,11 +1788,11 @@ void COD2_FORCE_ALIGN_ARG_POINTER RB_SetInitialState(void)
 
     dxState.renderTargetId = R_RENDERTARGET_NONE;
     RB_SetRenderTarget(R_RENDERTARGET_FRAME_BUFFER);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     { extern void Com_Printf(const char *, ...); extern int g_disableRendering; Com_Printf("[dr] SIS after setrendertarget=%d\n", g_disableRendering); }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
     dxState.viewportIsNull = 0;
@@ -1848,7 +1858,7 @@ void RB_SetWorldMatrixForEntity(const GfxEntity *re)
     RB_FinalizeWorldMatrixChange(activeMatrices, re->scale);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Windows 1.3 table at 0x1019087c: depth uses the scene viewport;
  * all three ping-pong targets use their full extent. */
 const GfxViewportBehavior s_viewportBehaviorForRenderTarget[13] = {

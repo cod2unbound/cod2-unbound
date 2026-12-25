@@ -8,13 +8,20 @@ UPSTREAM = '410342a82da1b2e8286c290274aeb0f1731a6859'
 CATALOG = Path('docs/macos-port/intended-differences.md')
 
 
-def read_catalog(path):
+def catalog_data(path):
     blocks = re.findall(r'^\`\`\`json\n(.*?)^\`\`\`$', path.read_text(), re.M | re.S)
     if len(blocks) != 1:
         raise ValueError(f'{path}: expected one JSON catalog')
-    catalog = json.loads(blocks[0])
+    return json.loads(blocks[0])
+
+
+def read_catalog(path, *, wasm=False):
+    catalog = catalog_data(path)
     if catalog['upstream'] != UPSTREAM or not re.fullmatch(r'[0-9a-f]{40}', catalog['reviewed']):
         raise ValueError(f'{path}: invalid upstream or reviewed commit')
+    wasm_reviewed = catalog.get('wasm_reviewed', catalog['reviewed'])
+    if not re.fullmatch(r'[0-9a-f]{40}', wasm_reviewed):
+        raise ValueError(f'{path}: invalid WebAssembly review commit')
     sources, objects = {}, {}
     for entry in catalog['entries']:
         label, source = entry['id'], entry['source']
@@ -28,7 +35,7 @@ def read_catalog(path):
                                                    re.escape(source) + r'\.o', obj):
                 raise ValueError(f'{path}: duplicate or invalid object {obj} for {label}')
             objects[obj] = label
-    return catalog['reviewed'], sources, objects
+    return (wasm_reviewed if wasm else catalog['reviewed']), sources, objects
 
 
 if __name__ == '__main__':

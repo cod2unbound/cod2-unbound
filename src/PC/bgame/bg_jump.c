@@ -3,8 +3,12 @@
 
 extern float sqrtf(float);
 
+#if COD2_HOSTED
+#include "bg_jump/01.inc"
+#else
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
 extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
+#endif
 extern int PM_GetEffectiveStance(playerState_t *ps);
 extern void PM_AddEvent(playerState_t *ps, int event);
 extern int PM_GroundSurfaceType(pml_t *pml);
@@ -197,7 +201,7 @@ Bool Jump_Check(pmove_t *pm, pml_t *pml)
             pushOffDir[2] = flatForward[2];
         } else {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 1.3 0x9d241: reflect the normalized horizontal direction. */
             dot = ps->vLadderVec[0] * flatForward[0] +
                   ps->vLadderVec[1] * flatForward[1] +

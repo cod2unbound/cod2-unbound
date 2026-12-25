@@ -1,6 +1,6 @@
 #include "common_types.h"
 #include "PC/client_mp/cl_demo_seek.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x_features.h"
 #endif
 #include "imports.h"
@@ -96,11 +96,11 @@ extern void AnglesToAxis(const vec_t *angles, vec3_t *axis);
 extern void Cmd_ArgvBuffer(int arg, char *buffer, int bufferLength);
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int value, int flags);
 extern const dvar_t *Dvar_RegisterString_mac(const char *name, const char *value, int flags);
-extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
-extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
-extern const dvar_t *Dvar_RegisterEnum(const char *name, const char **valueList, int defaultIndex, int flags);
+extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned short flags);
+extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, unsigned short flags);
+extern const dvar_t *Dvar_RegisterEnum(const char *name, const char **valueList, int defaultIndex, unsigned short flags);
 extern const dvar_t *Dvar_RegisterColor(const char *name, float r, float g, float b, float a, int flags);
-extern const dvar_t *Dvar_RegisterVec2(const char *name, float x, float y, float min, float max, int flags);
+extern const dvar_t *Dvar_RegisterVec2(const char *name, float x, float y, float min, float max, unsigned short flags);
 extern void CL_SetADS(int ads);
 extern void CG_OffhandRegisterDvars(void);
 extern void BG_RegisterDvars(void);
@@ -697,7 +697,7 @@ static inline __attribute__((always_inline)) void CG_PrintAliasSubtitle(const sn
         subtitleWidth = cg_subtitleWidthStandard->current.integer;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     minMsec = (int)__builtin_rintf(cg_subtitleMinTime->current.value * 1000.0f);
 #else
     minMsec = (int)(cg_subtitleMinTime->current.value * 1000.0f + 0.5f);
@@ -729,7 +729,7 @@ static inline __attribute__((always_inline)) int CG_PlayPickedAlias(const snd_al
 
 static inline __attribute__((always_inline)) int CG_LocalSoundEntityNum(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return cg->nextSnap->ps.clientNum;
 #else
     const byte *localSoundState;
@@ -741,7 +741,7 @@ static inline __attribute__((always_inline)) int CG_LocalSoundEntityNum(void)
 
 static inline __attribute__((always_inline)) const vec_t *CG_LocalSoundOrigin(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return cg->nextSnap->ps.origin;
 #else
     const byte *localSoundState;
@@ -777,7 +777,7 @@ void CG_GetDObjOrientation(int dobjHandle, orientation_t *orient)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     memcpy(orient->origin, cg->viewModelOrigin, sizeof(orient->origin));
 #else
     orient->origin[0] = *(const float *)((const byte *)&cgArray + 180412);
@@ -787,7 +787,6 @@ void CG_GetDObjOrientation(int dobjHandle, orientation_t *orient)
     AxisCopy((vec3_t *)&cg->viewModelAxis[0][0], orient->axis);
 }
 
-#ifndef __EMSCRIPTEN__
 static inline __attribute__((always_inline)) byte *CG_FindSmokeGrenadeEntityState(int minTime, int gametime)
 {
     byte *snap = (byte *)cg->nextSnap;
@@ -814,7 +813,7 @@ static inline __attribute__((always_inline)) byte *CG_FindSmokeGrenadeEntityStat
         if (gametime < eventTime)
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (bestTime == 0 || eventTime < bestTime) {
 #else
         if (!found || eventTime < bestTime) {
@@ -935,7 +934,7 @@ static inline __attribute__((always_inline)) void CG_RegisterSoundAlias(byte *cg
     *(snd_alias_list_t **)(cgsBase + offset) = Com_FindSoundAlias(aliasName);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CG_RegisterNativeSurfaceSounds(snd_alias_list_t **sounds, const char *base)
 {
     for (int surface = 0; surface < 23; ++surface) {
@@ -948,7 +947,7 @@ static void CG_RegisterNativeSurfaceSounds(snd_alias_list_t **sounds, const char
 
 static void CG_RegisterSounds(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cgs->media.noAmmoSound = Com_FindSoundAlias("player_out_of_ammo");
     cgs->media.landDmgSound = Com_FindSoundAlias("land_damage");
     CG_RegisterNativeSurfaceSounds(cgs->media.grenadeBounceSound, "grenade_bounce");
@@ -1033,7 +1032,7 @@ static inline __attribute__((always_inline)) void CG_ResetLegacyHackLoadingFlags
 
 static inline __attribute__((always_inline)) void CG_RegisterDvars(void)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2X_HUD_CONTROLS
     CG_Cod2xRadarInit();
 #endif
     cg_drawGun = Dvar_RegisterBool_mac("cg_drawGun", 1, 0x1080);
@@ -1154,7 +1153,7 @@ static inline __attribute__((always_inline)) void CG_RegisterDvars(void)
     cg_shock_screenBlendFadeTime = Dvar_RegisterFloat("cg_shock_screenBlendFadeTime", 1.0f, 0.00100000005f, 10.0f, 0x1080);
     cg_shock_viewKickPeriod = Dvar_RegisterFloat("cg_shock_viewKickPeriod", 0.75f, 0.00100000005f, 10.0f, 0x1080);
     cg_shock_viewKickRadius = Dvar_RegisterFloat("cg_shock_viewKickRadius", 0.0500000007f, 0.0f, 1.0f, 0x1080);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     cg_shock_viewKickFadeTime = Dvar_RegisterFloat("cg_shock_viewKickFadeTime", 3.0f, 0.00100000005f, 10.0f, 0x1080);
 #endif
     cg_shock_sound = Dvar_RegisterBool_mac("cg_shock_sound", 1, 0x1080);
@@ -1233,7 +1232,7 @@ static inline __attribute__((always_inline)) void CG_InitXAnimTrees(void)
 
 static inline __attribute__((always_inline)) void CG_ClearEntityDObjHandles(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (int i = 0; i < 1024; ++i)
         cg_entities[i].localClientNum = 0;
 #else
@@ -1326,11 +1325,11 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
     }
 
     CG_SetupWeaponDef();
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     Com_Printf("", *(int *)(scrMemTreeGlob + 525092), *(int *)(scrMemTreeGlob + 525096));
 #endif
     CGScr_LoadAnimTrees();
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     Com_Printf("", *(int *)(scrMemTreeGlob + 525092), *(int *)(scrMemTreeGlob + 525096));
 #endif
 
@@ -1388,5 +1387,3 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum)
 #    undef cgBase
 #    undef cgsBase
 }
-
-#endif

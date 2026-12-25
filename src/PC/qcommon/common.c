@@ -1,5 +1,5 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
+#if defined(COD2_X64)
 #if !defined(DEDICATED)
 #include "match_summary.h"
 #endif
@@ -8,6 +8,9 @@
 #include "cod2x.h"
 #endif
 #include "common_types.h"
+#if COD2_HOSTED
+#include "common/01.inc"
+#endif
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
@@ -68,7 +71,7 @@ extern const dvar_t *ui_errorMessage;
 extern const dvar_t *ui_errorTitle;
 extern int com_numConsoleLines;
 extern char *com_consoleLines[32];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 int com_runningStartCommands; /* the commands of the program's own command line run now */
 #endif
 static qboolean opening_qconsole;
@@ -113,7 +116,7 @@ extern void longjmp(jmp_buf env, int val);
 extern dvar_t *com_dedicated;
 extern int dvar_modifiedFlags;
 extern Bool updateScreenCalled;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int com_fileAccessed;
 #else
 extern int *com_fileAccessed;
@@ -140,14 +143,20 @@ extern void StatMon_Warning(int type, int timeout, const char *msg);
 extern void Sys_ShowConsole(int visLevel, qboolean quitOnClose);
 extern void Sys_NormalExit(void);
 extern void SV_AddDedicatedCommands(void);
+#if COD2_HOSTED
+extern Bool Com_HasPlayerProfile(void);
+#else
 extern qboolean Com_HasPlayerProfile(void);
-#if defined(COD2_X64)
+#endif
+#if COD2_RECONCILED
 extern int Com_BuildPlayerProfilePath(char *, int, const char *, ...);
 #else
 extern void Com_BuildPlayerProfilePath(char *buf, int bufsize, const char *suffix);
 #endif
 
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, int flags);
+#endif
 extern int Sys_Milliseconds(void);
 extern float floorf(float x);
 extern qboolean UI_SetActiveMenu(int menu);
@@ -172,12 +181,15 @@ void Com_ShutdownEvents(void);
 static void Com_Error_f(void);
 static void Com_Crash_f(void);
 void Com_WriteCDKey(void);
+#if COD2_HOSTED
+int cod2_set_session_key(const char *key);
+#endif
 static int Com_GpuStringCompare(const char *wild, const char *s);
 static int Com_GetConfigureDvarNames(const char **text, char *dvarNames);
 static void Com_GetConfigureDvarValues(int dvarCount, const char **text, char *dvarValues);
 static void Com_SetConfigureDvars(int dvarCount, const char *dvarNames, const char *dvarValues);
 static void Com_WriteConfigToFile(const char *filename);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static void Com_WriteConfigOnChange(const char *filename)
 {
     extern const dvar_t *Dvar_FindVar(const char *);
@@ -302,7 +314,7 @@ void Com_PrintMessage(print_msg_type_t type, const char *msg)
     if (rd_buffer) {
         if (type == 4)
             return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (strlen(msg) + strlen(rd_buffer) > (unsigned)(rd_buffersize - 1)) {
 #else
         if (strlen(msg) + strlen(rd_buffer) - 1 > (unsigned)(rd_buffersize - 1)) {
@@ -314,7 +326,7 @@ void Com_PrintMessage(print_msg_type_t type, const char *msg)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (type != 4 && com_dedicated && !com_dedicated->current.integer) {
 #else
     if (type != 4 && (!com_dedicated || !com_dedicated->current.integer)) {
@@ -354,11 +366,11 @@ void Com_PrintMessage(print_msg_type_t type, const char *msg)
         opening_qconsole = 1;
         {
             time_t aclock;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             struct tm *newtime;
 #endif
             time(&aclock);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             newtime = localtime(&aclock);
 #if COD2_APPLE_SDK && defined(DEDICATED)
             /* The Linux 1.3 server's name for it. */
@@ -402,7 +414,9 @@ void Com_DPrintf(const char *fmt, ...)
 
 static void Com_SetErrorMessage(const char *errMsg)
 {
+#if !COD2_HOSTED
     extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
+#endif
     extern void Dvar_SetString(const dvar_t *dvar, const char *value);
     extern const char *SEH_LocalizeTextMessage(const char *msg, const char *context, int flag);
     extern void I_strncpyz(char *dest, const char *src, int destsize);
@@ -528,7 +542,7 @@ void Com_Error(errorParm_t code, const char *fmt, ...)
     ;
 #endif
         code = (errorParm_t)(1);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     } else if (code != 1) {
 #else
     } else {
@@ -679,7 +693,7 @@ void Com_ShutdownEvents(void)
 
 static void Com_Error_f(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (Cmd_Argc() > 1)
         Com_Error((errorParm_t)1, "\x15" "Testing drop error");
     else
@@ -720,7 +734,10 @@ void Com_WriteCDKey(void)
     memcpy(regkey, cl_cdkey, 16);
     memcpy(regkey + 16, cl_cdkeychecksum, 4);
     regkey[20] = '\0';
-#if COD2_WINDOWS_NATIVE
+#if COD2_HOSTED
+    cod2_set_session_key(regkey);
+    MAIN_THREAD_EM_ASM({ Module['rememberPlayerKey'](UTF8ToString($0)); }, regkey);
+#elif COD2_WINDOWS_NATIVE
     Win_WriteCDKey(regkey);
     memset(regkey, 0, sizeof(regkey));
 #else
@@ -801,7 +818,7 @@ static int Com_GetConfigureDvarNames(const char **text, char *dvarNames)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void Com_GetConfigureDvarValues(int dvarCount, const char **text, char *dvarValues)
 {
     extern const char *Com_ParseOnLine(const char **text);
@@ -901,7 +918,7 @@ static void Com_SetConfigureDvars(int dvarCount, const char *dvarNames, const ch
     for (dvarIndex = 0; dvarIndex < dvarCount; dvarIndex++) {
         const char *name = dvarNames + dvarIndex * 0x20;
         const char *value = dvarValues + dvarIndex * 0x20;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         if (strncmp(name, "r_aaSamples", 12) == 0)
             Dvar_SetFromStringByNameFromSource(name, "1", 1);
         else
@@ -922,7 +939,7 @@ static void Com_SkipConfigureBlankLines(const char **text)
         Com_SkipRestOfLine(text);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 /* The message of the error being handled, NULL when there is none (the match
    service reports it when the server goes down with it). */
 const char *Com_Cod2xErrorMessage(void)
@@ -931,6 +948,10 @@ const char *Com_Cod2xErrorMessage(void)
 }
 
 #endif
+#if COD2_HOSTED
+static void Com_WriteConfigContents(int f)
+{
+#else
 static void Com_WriteConfigToFile(const char *filename)
 {
     int f;
@@ -940,6 +961,7 @@ static void Com_WriteConfigToFile(const char *filename)
         Com_Printf("Couldn't write %s.\n", filename);
         return;
     }
+#endif
     FS_Printf(f, "// generated by Call of Duty, do not modify\n");
     FS_Printf(f, "unbindall\n");
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
@@ -948,7 +970,11 @@ static void Com_WriteConfigToFile(const char *filename)
     ;
 #endif
     Dvar_WriteVariables(f);
+#if COD2_HOSTED
+#include "common/02.inc"
+#else
     FS_FCloseFile(f);
+#endif
 }
 
 void Com_WriteConfig_f(void)
@@ -1018,7 +1044,7 @@ int Com_AddToString(const char *add, char *msg, int len, int maxlen, qboolean ma
 
     if (mayAddQuotes) {
         if (*add) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((signed char)*add > ' ') {
 #else
             if ((unsigned char)*add > ' ') {
@@ -1032,7 +1058,7 @@ int Com_AddToString(const char *add, char *msg, int len, int maxlen, qboolean ma
                         if (!*p) {
                             break;
                         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         if ((signed char)*p <= ' ') {
 #else
                         if ((unsigned char)*p <= ' ') {
@@ -1097,7 +1123,7 @@ int Com_AddToString(const char *add, char *msg, int len, int maxlen, qboolean ma
 char Com_GetDecimalDelimiter(void)
 {
     int lang = (loc_language)->current.integer;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)(lang - 1) <= 3 || lang == 6 || lang == 7 || lang == 14)
 #else
     if ((unsigned int)(lang - 1) <= 3 || lang == 6 || lang == 7)
@@ -1106,7 +1132,7 @@ char Com_GetDecimalDelimiter(void)
     return '.';
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void Com_SetRecommended(qboolean restart)
 {
     extern void Sys_GetInfo(void *info);
@@ -1121,7 +1147,11 @@ void Com_SetRecommended(qboolean restart)
     extern void Com_EndParseSession(void);
     extern void Sys_ArchiveInfo(int checksum);
     extern void Cbuf_AddText(const char *text);
+#if COD2_HOSTED
+    extern Bool Dvar_AnyLatchedValues(void);
+#else
     extern qboolean Dvar_AnyLatchedValues(void);
+#endif
     SysInfo info;
     void *csv;
     const char *text;
@@ -1175,7 +1205,12 @@ void Com_SetRecommended(qboolean restart)
         rowMB = atoi(Com_ParseOnLine(&text));
         if (rowMB < 128)
             Com_Error((errorParm_t)0, "\x15" "configure_mp.csv: sys mb %i not allowed to be less than 128\n", rowMB);
+#if COD2_HOSTED
+        /* With no measured clock, keep the highest quality tier that fits memory. */
+        if ((info.cpuGHz == 0.0 || info.cpuGHz >= rowGHz) && info.sysMB >= rowMB &&
+#else
         if (info.cpuGHz >= rowGHz && info.sysMB >= rowMB &&
+#endif
             (rowGHz > bestGHz || (rowGHz == bestGHz && rowMB > bestMB))) {
             bestGHz = rowGHz;
             bestMB = rowMB;
@@ -1495,13 +1530,18 @@ void Com_CheckSetRecommended(void)
 {
     extern int FS_ReadFile(const char *path, void **buffer);
     extern void FS_FreeFile(void *buffer);
+#if COD2_HOSTED
+    extern Bool Sys_HasConfigureChecksumChanged(int checksum);
+    extern Bool Sys_HasInfoChanged(void);
+#else
     extern qboolean Sys_HasConfigureChecksumChanged(int checksum);
     extern qboolean Sys_HasInfoChanged(void);
     extern void Dvar_SetBool(const dvar_t *dvar, int value);
+#endif
 
     int needSet;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x never applies recommended settings (it removes both calls,
        src/mss32/hook.cpp:344-346). The machine values are still recorded:
        nothing else sets them, and with the memory size left at 0 the
@@ -1513,6 +1553,8 @@ void Com_CheckSetRecommended(void)
         Sys_ArchiveInfo(Dvar_GetInt("sys_configSum"));
     }
     return;
+#elif COD2_HOSTED
+#include "common/03.inc"
 #endif
     if (com_recommendedSet->current.enabled) {
         void *csv;
@@ -1525,7 +1567,7 @@ void Com_CheckSetRecommended(void)
             if (filesize > 0) {
                 int i;
                 for (i = 0; i < filesize; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     checksum = (int)((unsigned int)(int)((signed char *)csv)[i] +
                                      (unsigned int)checksum * 31337u);
 #else
@@ -1562,6 +1604,9 @@ void Com_CheckSetRecommended(void)
 }
 
 #if COD2_WINDOWS_NATIVE || !(COD2_APPLE_SDK && defined(DEDICATED))
+#if COD2_HOSTED
+#include "common/04.inc"
+#endif
 void Com_ReadCDKey(void)
 {
 #if defined(COD2_X64)
@@ -1581,7 +1626,11 @@ void Com_ReadCDKey(void)
         return;
     }
 #else
+#if COD2_HOSTED
+#include "common/05.inc"
+#else
     if (MacPreferences_GetString("codkey", regkey, 0x15, 0)) {
+#endif
         memcpy(cl_cdkey, regkey, 16);
         cl_cdkey[16] = '\0';
         memcpy(cl_cdkeychecksum, regkey + 16, 4);
@@ -1604,7 +1653,7 @@ void Com_LocalizedFloatToString(float f, char *buffer, unsigned int maxlen, unsi
     buffer[maxlen - 1] = '\0';
 
     lang = (loc_language)->current.integer;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)(lang - 1) > 3 && lang != 6 && lang != 7 && lang != 14)
 #else
     if ((unsigned int)(lang - 1) > 3 && lang != 6 && lang != 7)
@@ -1751,6 +1800,9 @@ void Com_ShutdownInternal(char *finalmsg)
     ;
 #endif
     SV_Shutdown(finalmsg);
+#if COD2_HOSTED
+#include "common/11.inc"
+#endif
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
     CL_UnloadFailedMod();
 #endif
@@ -1811,6 +1863,10 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     FS_PureServerSetLoadedIwds("", "");
     SEH_UpdateLanguageInfo();
     strcpy(szUnlocedMsg, com_errorMessage);
+#if COD2_HOSTED
+    if (!com_fullyInitialized)
+        MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, szUnlocedMsg);
+#endif
 
     if (errorcode == 3) {
         if (com_errorMessage[0]) {
@@ -1881,7 +1937,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     updateScreenCalled = 0;
 
     if (errorcode == 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_ShutdownInternal("EXE_DISCONNECTEDFROMOWNLISTENSERVER");
 #else
         Com_ShutdownInternal("Server fatal crashed: %s\n");
@@ -1917,7 +1973,7 @@ void Com_ExecStartupConfigs(const char *configFile)
     extern void Cbuf_AddText(const char *text);
     extern void Dvar_SetInAutoExec(int enabled);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     extern const char *fs_defaultConfigName;
     Cbuf_AddText(va("exec %s\n", fs_defaultConfigName));
 #else
@@ -1927,6 +1983,9 @@ void Com_ExecStartupConfigs(const char *configFile)
     if (configFile)
         Cbuf_AddText(va("exec %s\n", configFile));
     Cbuf_Execute();
+#if COD2_HOSTED
+    FS_LoadProfileLimits(configFile);
+#endif
     Dvar_SetInAutoExec(1);
     Cbuf_Execute();
     Dvar_SetInAutoExec(0);
@@ -1987,7 +2046,7 @@ int Com_EventLoop(void)
             evPtr = ev.evPtr;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((unsigned int)evType > 5) {
             Com_Error((errorParm_t)0, "\x15" "Com_EventLoop: bad event type %i", evType);
 #else
@@ -2017,7 +2076,7 @@ int Com_EventLoop(void)
 #endif
                 if (com_sv_running->current.enabled) {
                     SV_PacketEvent(evFrom, &buf);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                 } else {
 #if !(COD2_APPLE_SDK && defined(DEDICATED))
                     CL_PacketEvent(evFrom, &buf, evTime);
@@ -2066,7 +2125,7 @@ int Com_EventLoop(void)
         case 5:
         {
             netadr_t *from = (netadr_t *)evPtr;
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
             int dataLen = evPtrLength - (int)sizeof(netadr_t);
 #else
             int dataLen = evPtrLength - 12;
@@ -2082,7 +2141,7 @@ int Com_EventLoop(void)
             }
             memcpy(&evFrom, from, sizeof(netadr_t));
             buf.cursize = dataLen;
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
             memcpy(buf.data, (char *)evPtr + sizeof(netadr_t), dataLen);
 #else
             memcpy(buf.data, (char *)evPtr + 12, dataLen);
@@ -2166,7 +2225,7 @@ qboolean Debug_EventLoop(void)
             Z_FreeInternal(evPtr);
             break;
         default:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error((errorParm_t)0, "\x15" "Com_EventLoop: bad event type %i", evType);
 #else
             Com_Error( (errorParm_t)(0), "Com_EventLoop: bad event type %i", evType);
@@ -2177,7 +2236,7 @@ qboolean Debug_EventLoop(void)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void Com_DedicatedModified(void)
 {
     if (!(com_dedicated->flags & 0x40)) {
@@ -2227,7 +2286,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
         if (Com_HasPlayerProfile()) {
             char path[64];
             Com_BuildPlayerProfilePath(path, 64, "config_mp.cfg");
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             Com_WriteConfigOnChange(path);
 #else
             Com_WriteConfigToFile(path);
@@ -2251,6 +2310,9 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
     matchFrameCap = Cod2x_FrameFPS(matchFrameCap);
 #endif
 #endif
+#if COD2_HOSTED
+#include "common/06.inc"
+#else
 #if defined(COD2_CODX) && COD2_CODX
     if (Cod2x_FrameFPS(com_maxfps->current.integer) > 0 && !com_dedicated->current.integer) {
         minMsec = 1000 / Cod2x_FrameFPS(com_maxfps->current.integer);
@@ -2285,12 +2347,15 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
             NET_Sleep(0);
 #endif
     } while (rawMsec < minMsec);
+#endif
 
 #if COD2_APPLE_SDK && !defined(DEDICATED)
     MacSystem_ObserveFrame(com_frameTime);
 #endif
 #if defined(COD2_X64) && !defined(DEDICATED)
     MatchSummary_Frame(rawMsec, minMsec, matchFrameCap);
+#elif COD2_HOSTED
+#include "common/10.inc"
 #endif
     Cbuf_Execute();
     com_lastFrameTime = com_frameTime;
@@ -2304,7 +2369,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
             msec = rawMsec;
             useTimescale = 0;
         } else {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
             /* Windows Com_ModifyMsec 0x434cb0 uses nearest-even conversion. */
             msec = (int)__builtin_rintf((float)rawMsec * com_codeTimeScale * ts);
 #else
@@ -2345,7 +2410,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #endif
     SV_Frame(maxMsec);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_DedicatedModified();
 #else
     if (!(com_dedicated->flags & 0x40)) {
@@ -2447,7 +2512,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #endif
 
     if (com_statmon->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (com_fileAccessed) {
             StatMon_Warning(1, 3000, "gfx/2d/warning@file.jpg");
             com_fileAccessed = 0;
@@ -2463,7 +2528,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
             int now = Sys_Milliseconds();
             timeClientFrame = now;
             if (com_statmon->current.enabled && (now - prevTime) > 33 && prevTime != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 StatMon_Warning(0, 3000, "gfx/2d/warning@fps.jpg");
 #else
                 StatMon_Warning(0, 3000, "33 msec frame hit");
@@ -2493,7 +2558,7 @@ static BM_NOINLINE void Com_StartHunkUsers(void)
     jmp_buf *abortframe = (jmp_buf *)Sys_GetValue(2);
 
     if (setjmp(*abortframe)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Sys_Error("Error during initialization");
 #else
         Sys_Error("Error during initialization of hunk users");
@@ -2522,6 +2587,10 @@ static BM_NOINLINE void Com_StartHunkUsers(void)
     }
 }
 
+#if COD2_HOSTED
+#include "common/07.inc"
+#endif
+
 void Com_Frame(void)
 {
     jmp_buf *abortframe = (jmp_buf *)Sys_GetValue(2);
@@ -2529,6 +2598,9 @@ void Com_Frame(void)
     if (!setjmp(*abortframe)) {
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
         Com_Cod2xFrame();
+#endif
+#if COD2_HOSTED
+#include "common/08.inc"
 #endif
         Com_Frame_Try_Block_Function();
         com_frameNumber++;
@@ -2650,7 +2722,7 @@ static void Com_Freeze_f(void)
     int startTime;
 
     if (Cmd_Argc() != 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("freeze <seconds>\n");
 #else
         Com_Printf("Usage: freeze <seconds>\n");
@@ -2686,7 +2758,7 @@ static void Com_Freeze_f(void)
     for (;;) {
         ev = Sys_GetEvent();
         if (!ev.evType) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if ((ev.evTime - startTime) * 0.001 > (double)s)
 #else
             if ((ev.evTime - startTime) * 0.001 >= (double)s)
@@ -2714,7 +2786,7 @@ static void Com_Freeze_f(void)
     }
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static const char *com_cod2xCommandLine;
 static char com_cod2xCommandLineCopy[1024];
 
@@ -2790,12 +2862,16 @@ void Com_Init_Try_Block_Function(char *commandLine)
     extern void Cmd_Init(void);
     extern void CL_InitKeyCommands(void);
     extern void FS_InitFilesystem(void);
+#if !COD2_HOSTED
     extern const dvar_t *Dvar_RegisterBool(const char *name, int value, int flags);
     extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, int flags);
     extern const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags);
+#endif
     extern void Dvar_SetString(const dvar_t *dvar, const char *value);
     extern void Dvar_SetInt(const dvar_t *dvar, int value);
+#if !COD2_HOSTED
     extern void Dvar_SetBool(const dvar_t *dvar, int value);
+#endif
     extern void Com_InitPlayerProfiles(void);
     extern void SEH_InitLanguage(void);
     extern void SEH_UpdateLanguageInfo(void);
@@ -2848,7 +2924,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
     com_pushedEventsHead = 0;
     com_pushedEventsTail = 0;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     (void)p;
     Com_Cod2xParseCommandLine(commandLine);
 #else
@@ -2895,8 +2971,12 @@ void Com_Init_Try_Block_Function(char *commandLine)
         }
     }
 
+#if COD2_HOSTED
+    com_maxfps = Dvar_RegisterInt("com_maxfps", 0, 0, 1000, 0x1001);
+#else
     com_maxfps = Dvar_RegisterInt("com_maxfps", 85, 0, 1000, 0x1001);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Dvar_RegisterBool("com_writeConfig", 1, 0x1);
 #endif
     com_developer = Dvar_RegisterInt("developer", 0, 0, 2, 0x1000);
@@ -2969,14 +3049,16 @@ void Com_Init_Try_Block_Function(char *commandLine)
     Cmd_AddCommand("quit", Com_Quit_f);
     Cmd_AddCommand("writeconfig", Com_WriteConfig_f);
     Cmd_AddCommand("writedefaults", Com_WriteDefaults_f);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cmd_AddCommand("cmdLine", Com_Cod2xCommandLine_f);
 #endif
 
     {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         /* CoD2x's version text, without its author's name in the build field. */
         char *s = va("%s %s build %s %s", "CoD2 MP", COD2X_RELEASE, __DATE__ " " __TIME__, COD2X_PLATFORM);
+#elif COD2_HOSTED
+        char *s = va("CoD2 MP %s build %s WebAssembly", COD2_VERSION_SHORT, getBuildNumber());
 #elif defined(__APPLE__) && defined(COD2_X64)
         /* The Apple-silicon build names its own platform; servers and status queries see this text. */
         char *s = va("%s %s build %s %s", "CoD2 MP", COD2_VERSION_SHORT, getBuildNumber(), "macOS-arm64");
@@ -2988,7 +3070,7 @@ void Com_Init_Try_Block_Function(char *commandLine)
         version = Dvar_RegisterString("version", "", 0x1040);
         Dvar_SetString(version, s);
     }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     shortversion = Dvar_RegisterString("shortversion", COD2X_RELEASE, 0x1044);
 #else
     shortversion = Dvar_RegisterString("shortversion", COD2_VERSION_SHORT, 0x1044);
@@ -2997,7 +3079,11 @@ void Com_Init_Try_Block_Function(char *commandLine)
     FxMem_Init();
     Sys_Init();
 
+#if COD2_HOSTED
+#include "common/09.inc"
+#else
     Netchan_Init(Com_Milliseconds() & 0xffff);
+#endif
 
     Scr_Init();
     {
@@ -3115,11 +3201,11 @@ void Com_Init_Try_Block_Function(char *commandLine)
 
     com_fullyInitialized = 1;
     Com_Printf("--- Common Initialization Complete ---\n");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     com_runningStartCommands = 1;
 #endif
     Cbuf_Execute();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     com_runningStartCommands = 0;
 #endif
 
@@ -3165,14 +3251,12 @@ void Com_Init(char *commandLine)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     com_runningStartCommands = 0; /* one of them ended in an error */
+#endif
     COD2_NATIVE_TRACE_ONLY(
-#endif
     Com_Printf("[REALERROR] %s\n", com_errorMessage);
-#if defined(COD2_X64)
     )
-#endif
     Sys_Error("Error during initialization:\n%s\n", Com_FatalErrorText());
 }
 

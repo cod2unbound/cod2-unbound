@@ -95,7 +95,7 @@ static void init(playerState_t *ps, pmove_t *pm, pml_t *pml, int stance)
     animationCalls = 0; failAnimation = 0;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void test_acceleration_zero(void)
 {
     /* Literal original Mac 1.3 PM_Accelerate results: all signed-zero MAXSS
@@ -379,7 +379,7 @@ static void test_dispatch(void)
     puts("PASS intermission/frozen frame paths and mantle dispatch");
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void test_view_adjust_zero(void)
 {
     playerState_t ps; pmove_t pm; pml_t pml;
@@ -478,7 +478,7 @@ int main(int argc, char **argv)
 #ifdef GAMEPLAY_MATRIX
     Fixture_SetRevision(argc == 3 ? atoi(argv[2]) : 3);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!strcmp(argv[1], "acceleration-zero")) test_acceleration_zero();
     else
 #endif
@@ -491,7 +491,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "direction")) test_direction();
     else if (!strcmp(argv[1], "stance")) test_stance_events();
     else if (!strcmp(argv[1], "view")) test_view();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     else if (!strcmp(argv[1], "view-adjust-zero")) test_view_adjust_zero();
     else if (!strcmp(argv[1], "view-adjust-offset")) test_view_adjust_offset();
     else if (!strcmp(argv[1], "trace-routes")) test_trace_routes();

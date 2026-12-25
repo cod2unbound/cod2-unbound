@@ -14,7 +14,7 @@ extern WeaponDef * BG_GetWeaponDef(int iWeapon);
 extern XAnimTree *XAnimCreateTree(XAnim *anims, Alloc_t Alloc);
 extern struct XAnim_s *XAnimCreateAnims(const char *debugName, int size, void *Alloc);
 extern void XAnimBlend(XAnim *anims, unsigned int animIndex, const char *name, unsigned int children, unsigned int num, unsigned int flags);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern XAnimParts * XAnimPrecache(const char *, Alloc_t);
 #else
 extern void XAnimPrecache(const char *name, void *Alloc);
@@ -31,7 +31,7 @@ extern const float AngleSubtract(const float a1, const float a2);
 extern const float LerpAngle(const float from, const float to, const float frac);
 extern int DObjSetControlTagAngles(const struct DObj_s *obj, int *partBits, unsigned int tagName, float *angles);
 extern struct XAnimTree_s *DObjGetTree(const struct DObj_s *obj);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int XAnimSetCompleteGoalWeightKnobAll(XAnimTree *, unsigned int, unsigned int, float, float, float, unsigned int, int);
 #else
 extern void XAnimSetCompleteGoalWeightKnobAll(void *tree, int animIndex, float goalWeight, float goalTime, float rate, int notifyType, int notifyClient);
@@ -64,7 +64,7 @@ extern int BG_GetNumWeapons(void);
 extern int CG_PlaySoundAlias(int entitynum, const vec_t *origin, snd_alias_list_t *aliasList);
 extern int FX_GetBoneIndex(const int entNum, unsigned int bone);
 extern void FX_PlayEntityEffect(EffectTemplate *fx, const vec_t *org, vec3_t *axis, const FxBoltInfo *bolt);
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 extern void FX_PlayEffect(EffectTemplate *fx, const vec_t *org, const vec_t *fwd);
 extern void FX_PlayOrientedEffect(EffectTemplate *fx, const vec_t *org, const vec_t *fwd, const vec_t *up);
 #else
@@ -89,7 +89,7 @@ COD2_ASSERT_FIELD(cg_t, rumbleScale, 0x2c5a0);
 
 static clientInfo_t *CG_CorpseInfoForEntityNum(int entNum)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     return &cgs->corpseinfo[entNum - 64];
 #else
     return (clientInfo_t *)((byte *)cgs + CG_CORPSEINFO_BASE_ADJUST + entNum * sizeof(clientInfo_t));
@@ -217,7 +217,7 @@ static void CG_mg42_DoControllers(const centity_t *cent, int *partBits)
         float goalTime = 0.1f;
         float rate = 1.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         XAnimSetCompleteGoalWeightKnobAll(tree, animIndex, 0, goalWeight, goalTime, rate, 0, 0);
 #else
         XAnimSetCompleteGoalWeightKnobAll(tree, animIndex, goalWeight, goalTime, rate, 0, 0);
@@ -460,7 +460,7 @@ void CG_AdjustPositionForMover(const vec_t *in, int moverNum, int fromTime, int 
     }
 
     cent = &(*(centity_t **)imp_cg_entities)[moverNum];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (cent->nextState.eType != 6) {
 #else
     if (cent->currentState.eType != 6) {
@@ -476,7 +476,7 @@ void CG_AdjustPositionForMover(const vec_t *in, int moverNum, int fromTime, int 
     BG_EvaluateTrajectory(&cent->currentState.pos, toTime, origin);
     BG_EvaluateTrajectory(&cent->currentState.apos, toTime, angles);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     out[0] = (origin[0] - oldOrigin[0]) + in[0];
     out[1] = (origin[1] - oldOrigin[1]) + in[1];
     out[2] = (origin[2] - oldOrigin[2]) + in[2];
@@ -542,7 +542,7 @@ void CG_EntityEffects(centity_t *cent)
     int constantLight;
 
     if (loopSound) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (cent->nextState.solid == 0x00FFFFFF) {
 #else
         if (cent->nextState.constantLight == 0x00FFFFFF) {
@@ -563,7 +563,7 @@ void CG_EntityEffects(centity_t *cent)
     if (constantLight) {
         CL_AddLightToScene(cent->lerpOrigin,
                            (float)((unsigned int)constantLight >> 24) * 4.0f,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                            (float)(constantLight & 0xff) / 255.0f,
                            (float)((constantLight >> 8) & 0xff) / 255.0f,
                            (float)((constantLight >> 16) & 0xff) / 255.0f);
@@ -782,7 +782,7 @@ void CG_Missile(centity_t *cent)
         FxBoltInfo bolt;
 
         bolt.dobjHandle = s1->number;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         bolt.boneIndex = FX_GetBoneIndex(s1->number, scr_const.tag_origin);
 #else
         bolt.boneIndex = FX_GetBoneIndex(s1->number, scr_const.tag_flash);
@@ -825,7 +825,7 @@ void CG_ScriptMover(centity_t *cent)
     AnglesToAxis(cent->lerpAngles, ent.axis);
     ent.renderFxFlags = 0x40;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (s1->solid == 0x00FFFFFF) {
 #else
     if (s1->constantLight == 0x00FFFFFF) {
@@ -893,7 +893,7 @@ static void CG_PlayLoopedFx(centity_t *cent)
 
     cullDist = s1->angles2[0];
     if (cullDist != 0.0f) {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         float distSq = Vec3DistanceSq(cg->predictedPlayerState.origin, cent->lerpOrigin);
 #else
         float distSq = Vec3DistanceSq(cg->refdef.vieworg, cent->lerpOrigin);
@@ -921,7 +921,7 @@ static void CG_PlayLoopedFx(centity_t *cent)
             up[1] += scale * forward[1];
             up[2] += scale * forward[2];
             Vec3Normalize(up);
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
             FX_PlayOrientedEffect(fx, cent->lerpOrigin, forward, up);
 #else
             FX_PlayEffect(fx, cent->lerpOrigin, forward, up);

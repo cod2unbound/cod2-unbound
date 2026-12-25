@@ -83,16 +83,18 @@ set(COD2_SRC_DIR ${CMAKE_SOURCE_DIR}/src)
 # The common native trace state must not add an object to legacy builds.
 if(NOT COD2_X64)
   set_source_files_properties(src/PC/qcommon/port_debug.c PROPERTIES HEADER_FILE_ONLY TRUE)
-  set_source_files_properties(src/PC/qcommon/match_summary.c PROPERTIES HEADER_FILE_ONLY TRUE)
-  set_source_files_properties(src/PC/qcommon/demo_facts.c PROPERTIES HEADER_FILE_ONLY TRUE)
   set_source_files_properties(
     # export-begin: codx
     src/PC/gfx_d3d/r_cod2x_film.c
     # export-end
     src/PC/gfx_d3d/rb_fxlayer.c
     src/PC/gfx_d3d/rb_scenetarget.c
-    src/PC/universal/com_random.c
     PROPERTIES HEADER_FILE_ONLY TRUE)
+  if(NOT EMSCRIPTEN)
+    set_source_files_properties(src/PC/universal/com_random.c PROPERTIES HEADER_FILE_ONLY TRUE)
+    set_source_files_properties(src/PC/qcommon/match_summary.c PROPERTIES HEADER_FILE_ONLY TRUE)
+    set_source_files_properties(src/PC/qcommon/demo_facts.c PROPERTIES HEADER_FILE_ONLY TRUE)
+  endif()
 endif()
 
 # export-begin: codx
@@ -150,7 +152,7 @@ if(EMSCRIPTEN)
 # WEB (WebAssembly via Emscripten)
 # ----------------------------------------------------------------------------
 option(COD2_WEB_WASMFS  "OPFS-backed WASMFS variant (-pthread; needs COOP/COEP)" OFF)
-option(COD2_WEB_WORKERFS "True zero-copy WORKERFS variant (-pthread; needs COOP/COEP)" OFF)
+option(COD2_WEB_WORKERFS "Read picked files directly on the game worker (-pthread; needs COOP/COEP)" OFF)
 
 set(WEB_GEN ${CMAKE_SOURCE_DIR}/build/web_gen)
 
@@ -167,48 +169,130 @@ file(GLOB         WEB_ROOT_C  RELATIVE ${CMAKE_SOURCE_DIR} "${COD2_SRC_DIR}/*.c"
 set(WEB_C ${WEB_PC_C} ${WEB_MAC_C} ${WEB_STUBS_C} ${WEB_ROOT_C})
 # native asm-data .c, and the blobs replaced by the generated web versions.
 list(FILTER WEB_C EXCLUDE REGEX "^src/(data|import_pointers|literals|bss|rodata|strings)\\.c$")
-list(FILTER WEB_C EXCLUDE REGEX "^src/stubs/(link_stubs|missing_c_syms)\\.c$")
+list(FILTER WEB_C EXCLUDE REGEX "^src/stubs/(link_stubs|missing_c_syms|zlib_alloc)\\.c$")
 # the Linux platform layer + bundled zlib + web glue are added explicitly.
+list(REMOVE_ITEM WEB_C src/stubs/cpp_trampoline.c src/Mac/Tools/MacMSS.c src/PC/qcommon/dl_main.c
+  src/Mac/Main/mac_play_dsound.c src/Mac/Main/mac_record_dsound.c)
 list(APPEND WEB_C
+  src/win32/win_jpeg.c
+  src/platform/macos_audio.c src/platform/macos_voice.c
   src/unix/linux_common.c src/unix/linux_input.c src/unix/linux_net.c src/unix/sysdiff_statehash.c
   src/PC/zlib/adler32.c src/PC/zlib/infblock.c src/PC/zlib/infcodes.c src/PC/zlib/inffast.c
   src/PC/zlib/inflate.c src/PC/zlib/inftrees.c src/PC/zlib/infutil.c src/PC/zlib/zutil.c
-  src/web/webgl2_compat.c src/web/wasm_aliases.c src/web/cod2_wasmfs_mount.c)
+  src/web/web_download.c src/web/webgl2_compat.c src/web/wasm_aliases.c src/web/cod2_wasmfs_mount.c
+  src/web/host_main_loop.c src/web/host_system.c src/web/match_history.c src/web/voice_input.c
+  src/web/recording_player.c src/web/hosted_server.c src/web/goodbye.c)
 
+# export-begin: codx
+if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")
+  set_source_files_properties(src/PC/gfx_d3d/r_cod2x_film.c src/PC/qcommon/cod2x_features.c
+    src/PC/qcommon/cod2x_policy.c src/PC/qcommon/cod2x_demo.c
+    src/PC/qcommon/cod2x_text.c src/PC/qcommon/cod2x_pose.c
+    src/PC/cgame_mp/cg_cod2x_radar.c src/PC/cgame_mp/cg_cod2x_spectator.c
+    src/PC/server_mp/cod2x_server.c src/PC/game_mp/g_cod2x_wallbang.c
+    PROPERTIES HEADER_FILE_ONLY FALSE)
+  list(APPEND WEB_C src/web/cod2x_film.c src/web/cod2x_player_identity.c tools/shadergen/sha256.c)
+endif()
+# export-end
 add_executable(cod2 ${WEB_C} ${WEB_GEN_C})
-target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H)
+option(COD2_WEB_DRAW_TIMING "Log CPU draw submission times by rendering path" OFF)
+if(COD2_WEB_DRAW_TIMING)
+  target_sources(cod2 PRIVATE src/web/draw_timing.c)
+  set_property(SOURCE src/web/draw_timing.c src/PC/gfx_d3d/rb_shade.c src/PC/gfx_d3d/r_rendercmds.c
+    APPEND PROPERTY COMPILE_DEFINITIONS COD2_DRAW_TIMING=1)
+endif()
+option(COD2_WEB_NAME_SHADERS "Name each game shader the browser has no program for, once" OFF)
+if(COD2_WEB_NAME_SHADERS)
+  target_compile_definitions(cod2 PRIVATE COD2_NAME_SHADERS=1)
+endif()
+# Keep the native network reader bounds in both wasm32 editions.
+target_compile_definitions(cod2 PRIVATE WEB_BUILD=1 SDL_DISABLE_IMMINTRIN_H COD2_FEATURE_NET_HARDENING=1)
+# src/web/seams: the browser's blocks of shared files, which include them at
+# their COD2_HOSTED seams (tools/web/move_host_blocks.py).
 target_include_directories(cod2 PRIVATE
   ${COD2_SRC_DIR}/PC/speex ${COD2_SRC_DIR}/PC/zlib ${COD2_SRC_DIR}
-  ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR})
-target_compile_options(cod2 PRIVATE -w -O0 -gsource-map -flto ${COD2_WNO})
+  ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR} ${COD2_SRC_DIR}/web/seams)
+# Separate object files let wasm-ld compare the actual caller and callee types.
+option(COD2_WEB_CHECK_SIGNATURES "Diagnose wasm function signature mismatches without LTO" OFF)
+set(lto_options -flto)
+if(COD2_WEB_CHECK_SIGNATURES)
+  set(lto_options "")
+  target_link_options(cod2 PRIVATE -Wl,--fatal-warnings)
+endif()
+target_compile_options(cod2 PRIVATE -sUSE_SDL=2 -w ${lto_options} ${COD2_WNO}
+  -fno-strict-aliasing -fwrapv
+  "$<$<NOT:$<CONFIG:Release>>:-gsource-map>")
 set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
   COMPILE_DEFINITIONS "COD2_GIT_HASH=\"${COD2_GIT_HASH}\"")
 
+# A function that nobody defines ends the link, as on the other platforms (ERROR_ON_UNDEFINED_SYMBOLS is on by
+# default). Otherwise the page starts and stops in the middle of a game, at the first call. There are no exceptions.
+# A name that two files define ends it too: one of the two would be taken without a word.
 set(WEB_LINK
-  -flto -sUSE_SDL=2 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1
+  ${lto_options} -sUSE_SDL=2 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=256MB -sSTACK_SIZE=5242880
-  -sFORCE_FILESYSTEM=1 -sASSERTIONS=1 -sEXIT_RUNTIME=0 -sERROR_ON_UNDEFINED_SYMBOLS=0
+  -sFORCE_FILESYSTEM=1 "$<$<NOT:$<CONFIG:Release>>:-sASSERTIONS=1>" -sEXIT_RUNTIME=0
   -sEXPORTED_RUNTIME_METHODS=callMain,FS,ccall
   --shell-file ${COD2_SRC_DIR}/web/shell.html
-  -Wl,--allow-multiple-definition)
+  "$<$<NOT:$<CONFIG:Release>>:-g2>")
+if(COD2_WEB_WORKERFS AND NOT COD2_WEB_WASMFS)
+  set(COD2_WEB_DIRECT_FILES ON)
+  set(COD2_WEB_WASMFS ON)
+  set(COD2_WEB_WASMFS_GAME_WORKER ON)
+endif()
 if(COD2_WEB_WASMFS)
+  option(COD2_WEB_WASMFS_GAME_WORKER "Run the WasmFS client on a game thread with a transferred canvas" OFF)
+  target_sources(cod2 PRIVATE src/web/archive_hash.c tools/shadergen/sha256.c)
   target_compile_options(cod2 PRIVATE -DWEB_WASMFS -pthread)
-  list(APPEND WEB_LINK -sWASMFS -pthread -sPTHREAD_POOL_SIZE=2
-       -sEXPORTED_FUNCTIONS=_main,_cod2_mount_opfs)
-elseif(COD2_WEB_WORKERFS)
-  target_compile_options(cod2 PRIVATE -pthread)
-  list(APPEND WEB_LINK -pthread -sPTHREAD_POOL_SIZE=4 -sPROXY_TO_PTHREAD=1
-       -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas" -lworkerfs.js)
+  set(opfs_library "${COD2_SRC_DIR}/web/opfs_read.js")
+  set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${opfs_library}")
+  set(web_exports "_main,_cod2_mount_opfs")
+  if(COD2_WEB_DIRECT_FILES)
+    set(direct_files "${COD2_SRC_DIR}/web/direct_files.js")
+    set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS "${direct_files}")
+    list(APPEND WEB_LINK --post-js "${direct_files}")
+    string(APPEND web_exports ",_wasmfs_create_js_file_backend,_wasmfs_create_file,_close")
+  endif()
+  list(APPEND WEB_LINK --js-library "${opfs_library}"
+       -sWASMFS -pthread
+       -sEXPORTED_FUNCTIONS=${web_exports})
+  if(COD2_WEB_WASMFS_GAME_WORKER)
+    list(APPEND WEB_LINK -sPTHREAD_POOL_SIZE=3 -sPROXY_TO_PTHREAD=1
+         -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas")
+  else()
+    list(APPEND WEB_LINK -sPTHREAD_POOL_SIZE=2)
+  endif()
 else()
   list(APPEND WEB_LINK -lidbfs.js)   # legacy MEMFS default (matches `make web`)
 endif()
 target_link_options(cod2 PRIVATE ${WEB_LINK})
+include(src/web/mouse_motion.cmake)
+if((COD2_WEB_WASMFS AND COD2_WEB_WASMFS_GAME_WORKER) OR COD2_WEB_WORKERFS)
+  include(src/web/game_worker.cmake)
+endif()
 set_target_properties(cod2 PROPERTIES SUFFIX ".html"
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 # the browser-side loader sits next to cod2.html (shell.html loads it as a sibling).
+include(src/web/game_launch.cmake)
+set(WEB_ASSETS archive_writer.js player_key.js host_clock.js hosted_assets.js cod2_fs.js game_config.js game_transport.js game_host.js voice_input.js launcher.css)
+foreach(asset IN LISTS WEB_ASSETS)
+  configure_file("${COD2_SRC_DIR}/web/${asset}" "${CMAKE_BINARY_DIR}/${asset}" COPYONLY)
+endforeach()
+set_property(TARGET cod2 APPEND PROPERTY LINK_DEPENDS
+  "${COD2_SRC_DIR}/web/shell.html" "${COD2_SRC_DIR}/web/engine_record.cmake")
 add_custom_command(TARGET cod2 POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy ${COD2_SRC_DIR}/web/cod2_fs.js ${CMAKE_BINARY_DIR}/cod2_fs.js)
+  COMMAND ${CMAKE_COMMAND} "-DROOT=${CMAKE_BINARY_DIR}" -P "${COD2_SRC_DIR}/web/engine_record.cmake"
+  BYPRODUCTS "${CMAKE_BINARY_DIR}/cod2-build.txt" VERBATIM)
+# export-begin: app
+include(cmake/demofacts.cmake)
+cod2_add_web_demofacts()
+include(src/web/launcher/assets.cmake)
+# export-else
+#| add_custom_command(TARGET cod2 POST_BUILD
+#|   COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:cod2>" "${CMAKE_BINARY_DIR}/index.html"
+#|   VERBATIM)
+# export-end
 
 # =============================================================================
 elseif(APPLE AND COD2_X64)

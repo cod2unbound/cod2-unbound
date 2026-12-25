@@ -1,5 +1,8 @@
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_HOSTED
+#include "stringed_hooks/01.inc"
+#endif
+#if COD2_RECONCILED
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -8,7 +11,7 @@
 
 #include <string.h>
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 #define SEH_LANGUAGE_COUNT 15
 #define SEH_LANGUAGE_MAX 14
 
@@ -44,7 +47,7 @@ languageInfo_t g_languages[] = {
     { "chinese", 0 },
     { "thai", 0 },
     { "leet", 0 },
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     { "czech", 0 },
 #else
     { NULL, 0 },
@@ -62,12 +65,14 @@ extern void SE_ShutDown(void);
 extern STRINGED_NOINLINE const char *SE_GetString(const char *pszReference);
 extern const char *SE_LoadLanguage(int forceEnglish);
 extern qboolean FS_LanguageHasAssets(int iLanguage);
+#if !COD2_HOSTED
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned int flags);
 extern const dvar_t *Dvar_RegisterBool(const char *name, qboolean value, unsigned int flags);
+#endif
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
 extern int I_stricmp(const char *s1, const char *s2);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void I_strncat(char *, int, const char *);
 #else
 extern void I_strncat(char *dest, const char *src, int destsize);
@@ -105,12 +110,12 @@ int SEH_VerifyLanguageSelection(int iLanguageSelection)
         return iLanguageSelection;
     }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     for (i = 0; i < SEH_LANGUAGE_COUNT; i++) {
 #else
     for (i = 0; i < 14; i++) {
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
         int candidate = (i + iLanguageSelection) % SEH_LANGUAGE_COUNT;
 #else
         int candidate = (i + iLanguageSelection) % 14;
@@ -137,7 +142,7 @@ void SEH_Shutdown_StringEd(void)
 const char *SEH_GetLanguageName(const int iLanguage)
 {
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if ((unsigned int)iLanguage > SEH_LANGUAGE_MAX) {
 #else
     if ((unsigned int)iLanguage > 13) {
@@ -167,7 +172,7 @@ qboolean SEH_GetLanguageIndexForName(const char *pszLanguageName, int *piLanguag
 {
     int i;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     for (i = 0; i < SEH_LANGUAGE_COUNT; i++) {
 #else
     for (i = 0; i < 14; i++) {
@@ -184,7 +189,7 @@ qboolean SEH_GetLanguageIndexForName(const char *pszLanguageName, int *piLanguag
 
 void SEH_InitLanguage(void)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     loc_language = Dvar_RegisterInt("loc_language", 0, 0, SEH_LANGUAGE_MAX, 0x1021);
 #else
     loc_language = Dvar_RegisterInt("loc_language", 0, 0, 13, 0x1021);
@@ -215,7 +220,7 @@ static qboolean SEH_StringEd_SetLanguageStrings(int iLanguage)
         return 1;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Mac 1.3 (0x317f1) and Windows 1.3 (0x4ab4b0) stay quiet here when
      * localized files are being ignored; they do not look at developer. */
     {
@@ -256,7 +261,7 @@ void SEH_UpdateLanguageInfo(void)
         SEH_InitLanguage();
     }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Dvar_RegisterInt(loc_language->name, 0, 0, SEH_LANGUAGE_MAX, 0x1021);
 #else
     Dvar_RegisterInt(loc_language->name, 0, 0, 13, 0x1021);
@@ -266,7 +271,7 @@ void SEH_UpdateLanguageInfo(void)
     g_currentAsian = ((unsigned int)(loc_language->current.integer - 8) <= 4);
 
     iNumLanguages = 0;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     for (i = 0; i < SEH_LANGUAGE_COUNT; i++) {
 #else
     for (i = 0; i < 14; i++) {
@@ -287,7 +292,7 @@ void SEH_UpdateLanguageInfo(void)
         return;
     }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     for (i = 0; i < SEH_LANGUAGE_COUNT; i++) {
 #else
     for (i = 0; i < 14; i++) {
@@ -305,7 +310,7 @@ void SEH_UpdateLanguageInfo(void)
 
 static int SEH_IsJapaneseDoubleByte(unsigned char lead, unsigned char follow)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned char)(lead + 0x50) <= 0x18) {
 #else
     if ((unsigned char)(lead + 0x50) <= 0x18 || (unsigned char)(lead + 0x20) <= 0x0F) {
@@ -349,14 +354,14 @@ static int SEH_IsChineseDoubleByte(unsigned char lead, unsigned char follow)
 
 static int SEH_IsThaiDoubleByte(unsigned char hi, unsigned char lo)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned char)(hi + 0x7F) > 0x7D) {
 #else
     if ((unsigned char)(hi + 0x5F) > 0x56) {
 #endif
         return 0;
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (lo <= 0x40) {
 #else
     if (lo <= 0xA0) {
@@ -419,7 +424,7 @@ unsigned int SEH_ReadCharFromString(const char **ppsText, qboolean *pbIsTrailing
             if (SEH_IsThaiDoubleByte((unsigned char)(uiLetter >> 8), (unsigned char)uiLetter)) {
                 *ppsText = p + 2;
                 if (pbIsTrailingPunctuation) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     *pbIsTrailingPunctuation = ((unsigned int)(uiLetter - 0x8141) <= 0x0C);
 #else
                     *pbIsTrailingPunctuation = ((unsigned int)(uiLetter - 0xA1A1) <= 0x0C);
@@ -489,13 +494,13 @@ const char *SEH_SafeTranslateString(const char *pszReference)
         }
         strcpy(szErrorString, "^1UNLOCALIZED(^7");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         I_strncat(szErrorString, 1024, pszReference);
 #else
         I_strncat(szErrorString, pszReference, 1024);
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         I_strncat(szErrorString, 1024, "^1)^7");
 #else
         I_strncat(szErrorString, "^1)^7", 1024);
@@ -574,7 +579,7 @@ const char *SEH_LocalizeTextMessage(const char *pszInputBuffer, const char *pszM
                     pszTranslated = SE_GetString(szTokenBuf);
                 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (!pszTranslated && szTokenBuf[0] != '\0' && szTokenBuf[1] == '\0') {
                     pszTranslated = szTokenBuf;
                 }

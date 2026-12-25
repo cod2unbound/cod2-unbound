@@ -7,7 +7,7 @@
 struct displayContextDef_s;
 struct rectDef_s;
 
-#if defined(COD2_X64) && !defined(DEDICATED)
+#if COD2_RECONCILED && !defined(DEDICATED)
 void CL_DemoBarReset(void);
 void CL_DemoBarDraw(void); /* after the picture, before the menus */
 /* 1: the bar takes the key. Before the free camera and before any other use of it. */

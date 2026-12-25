@@ -3,7 +3,7 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "PC/cgame_mp/cg_demo_bar.h"
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #include "PC/client_mp/cl_demo_seek.h"
 #endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
@@ -47,13 +47,8 @@ typedef void (*re_floatp_func)(float *);
  * which truncates the 8-byte handle on x64 -> R_TextHeight etc. deref garbage. */
 typedef float (*re_font_height_func)(FontHandle, float);
 typedef int (*re_font_iheight_func)(FontHandle);
-#if defined(COD2_X64)
 typedef int (*re_draw_string_func)(const char *, int, FontHandle, float, float, float, float, const float *, int);
 typedef int (*re_draw_console_func)(const short int *, int, FontHandle, float, float, float, float, const float *, int);
-#else
-typedef void (*re_draw_string_func)(const char *, int, FontHandle, float, float, float, float, const float *, int);
-typedef void (*re_draw_console_func)(const short int *, int, int, float, float, float, float, const float *, int);
-#endif
 typedef void (*re_write_cubemap_func)(const char *, int, float, float);
 
 /* The offsets are x86 byte offsets into refexport_t's function-pointer table
@@ -127,11 +122,7 @@ void SCR_DrawConsoleString(int x, int y, const short int *string, int maxChars, 
     int fontHeight = RE_FUNC(re, 0x118, re_font_iheight_func)(font);
 
     RE_FUNC(re, 0x128, re_draw_console_func)(
-#if defined(COD2_X64)
         string, maxChars, font, (float)x, (float)y + (float)fontHeight,
-#else
-        string, maxChars, (int)font, (float)x, (float)y + (float)fontHeight,
-#endif
         1.0f, 1.0f, setColor, 0);
 }
 
@@ -300,6 +291,9 @@ static void SCR_UpdateFrame(void)
             CL_SetCGameTime();
             cs = clc_check->state;
         }
+#if COD2_HOSTED
+#include "cl_scrn_mp/01.inc"
+#endif
     }
 
     RE_FUNC(re, 0xa8, re_void_func)();
@@ -313,13 +307,9 @@ static void SCR_UpdateFrame(void)
         static int diagOnce2;
         if (!diagOnce2) {
             diagOnce2 = 1;
-#if defined(COD2_X64)
             COD2_NATIVE_TRACE_ONLY(
-#endif
             Com_Printf("[diag] SCR_UpdateFrame REACHED gameLoaded(uiStarted)=%d\n", gameLoaded);
-#if defined(COD2_X64)
             )
-#endif
         }
     }
 
@@ -336,7 +326,12 @@ static void SCR_UpdateFrame(void)
 
     UI_UpdateTime((((clientStatic_t *)(cls))->realtime));
 
-#if !defined(COD2_X64)
+#if COD2_HOSTED
+    /* Escape opens the main menu over a recording, as on the desktop. */
+    if (connstate >= 3 && connstate <= 8 && UI_GetActiveMenu() == 1 && !(connstate == 8 && clc->demoplaying)) {
+        UI_SetActiveMenu(0);
+    }
+#elif !defined(COD2_X64)
     if (connstate >= 3 && connstate <= 8 && UI_GetActiveMenu() == 1) {
         UI_SetActiveMenu(0);
     }
@@ -350,7 +345,7 @@ static void SCR_UpdateFrame(void)
         connstate = clc->state;
 
         if (connstate < 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(0, "\x15SCR_DrawScreenField: bad clc->state");
 #else
             Com_Error(0, "SCR_DrawScreenField: bad clc->state");
@@ -370,7 +365,7 @@ static void SCR_UpdateFrame(void)
             }
             goto check_ui;
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(0, "\x15SCR_DrawScreenField: bad clc->state");
 #else
             Com_Error(0, "SCR_DrawScreenField: bad clc->state");
@@ -382,7 +377,7 @@ static void SCR_UpdateFrame(void)
         connstate = clc->state;
 
         if ((unsigned int)connstate > 8) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(0, "\x15SCR_DrawScreenField: bad clc->state");
 #else
             Com_Error(0, "SCR_DrawScreenField: bad clc->state");
@@ -393,7 +388,7 @@ static void SCR_UpdateFrame(void)
         case 0:
             SND_StopSounds((snd_stopsounds_arg_t)0);
             if (Sys_IsMainThread()) {
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
                 if (((clientStatic_t *)cls)->wwwDlDisconnected) {
                     UI_Refresh();
                     UI_DrawConnectScreen();
@@ -433,7 +428,7 @@ static void SCR_UpdateFrame(void)
             clientActive_t *dv = *(clientActive_t **)dvar_ptr_195ee78;
             int serverTime = dv->serverTime;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!CG_DrawActiveFrame(serverTime, needRender, 0, 0, 1))
                 CL_SendCmdInternal();
 #else
@@ -444,7 +439,7 @@ static void SCR_UpdateFrame(void)
             clc = *(clientConnection_t **)clc_ptr_195ee8c;
             if (clc->demorecording) {
                 int pos = FS_FTell(clc->demofile);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 int posKB = pos / 1024;
 #else
                 int posKB = (pos + 0x3ff) >> 10;
@@ -460,9 +455,9 @@ static void SCR_UpdateFrame(void)
                 re = re_ptr_195eca8;
                 cls = cls_ptr_195ecac;
                 FontHandle font = (((clientStatic_t *)(cls))->consoleFont);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
                 float fontH = RE_FUNC(re, 0x110, re_font_height_func)(font, 0.2f);
-#elif defined(COD2_X64)
+#elif COD2_RECONCILED
                 float fontH = RE_FUNC(re, 0x110, re_font_height_func)(font, 1.0f / 3.0f);
 #else
                 float fontH = RE_FUNC(re, 0x110, re_font_height_func)(font, 0.333333f);
@@ -500,15 +495,11 @@ check_ui:
             static int diagOnce;
             if (!diagOnce) {
                 diagOnce = 1;
-#if defined(COD2_X64)
                 COD2_NATIVE_TRACE_ONLY(
-#endif
                 Com_Printf("[diag] check_ui REACHED state=%d activeMenu=%d keyCatchers=0x%x displayHUD=%d\n",
                            (*(clientConnection_t **)clc_ptr_195ee8c)->state, activeMenu,
                            dv->keyCatchers, dv->displayHUDWithKeycatchUI);
-#if defined(COD2_X64)
                 )
-#endif
             }
         }
 
@@ -520,7 +511,7 @@ check_ui:
             ++uiTraceCount;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((dv->keyCatchers & 8) &&
             (*(clientConnection_t **)clc_ptr_195ee8c)->state != 1)
 #else
@@ -595,7 +586,7 @@ void SCR_UpdateScreen(void)
 #endif
     if (g_cginit_loading || updateScreenCalled)
         return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* A jump in a recording runs the game module outside of this function. A frame drawn from inside it, when a
      * weapon is loaded, would end by clearing bgs, which the module still needs. */
     if (cl_demoSeekStepping)

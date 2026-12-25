@@ -22,7 +22,7 @@ extern int UI_TextWidth(const char *text, int maxChars, struct Font_s *font, flo
 extern const char *UI_SafeTranslateString(const char *ref);
 extern void UI_DrawText(const char *text, int maxChars, void *font, float x, float y, int horzAlign, int vertAlign, float scale, const float *color, int style);
 extern void UI_DrawLoadBar(float x, float y, float w, float h, int horzAlign, int vertAlign, const vec_t *color, MaterialHandle material);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void UI_FillRect(float x, float y, float width, float height, int horzAlign, int vertAlign, const vec_t *color);
 #else
 extern float UI_FillRect(float x, float y, float width, float height, int horzAlign, int vertAlign, const vec_t *color);
@@ -42,8 +42,15 @@ extern int ___tolower(int c);
 void CG_LoadingString(const char *s);
 void CG_DrawInformation(qboolean serverLoading);
 
+#if COD2_HOSTED
+#include <emscripten.h>
+#endif
 void CG_LoadingString(const char *s)
 {
+#if COD2_HOSTED
+    if (s && *s)
+        MAIN_THREAD_EM_ASM({ Module['loadingStage']?.(UTF8ToString($0)); }, s);
+#endif
 
     I_strncpyz(cg->infoScreenText, s, sizeof(cg->infoScreenText));
 
@@ -159,13 +166,13 @@ void CG_DrawInformation(qboolean serverLoading)
     }
 
     translated = UI_SafeTranslateString("CGAME_WAITINGFORSERVERLOAD");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     textWidth = UI_TextWidth(translated, 0, (struct Font_s *)font, 0.5f);
 #else
     textWidth = UI_TextWidth(translated, 0x7fffffff, (struct Font_s *)font, 0.5f);
 #endif
     x = (640.0f - (float)textWidth) * 0.5f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     UI_DrawText(va("%s%s", translated, dots), 0x7fffffff, font, x, 439.0f, 0, 0, 0.5f, (const vec_t *)imp_colorWhite, 3);
 #else
     UI_DrawText(va("%s%s", translated, dots), 0x7fffffff, font, x, 452.0f, 0, 0, 0.5f, (const vec_t *)imp_colorWhite, 3);

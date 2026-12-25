@@ -8,9 +8,10 @@ emcmake cmake -S . -B build-web
 cmake --build build-web -j
 ```
 
-Output is written to `build-web/` (`cod2.html`, `cod2.js`, `cod2.wasm`, and the
-asset-loader `cod2_fs.js`). Serve that directory over HTTP and supply your own
-data via the in-page folder picker.
+Serve the entire `build-web/` directory on localhost or HTTPS. The site
+root opens the launcher. **Launch** starts the multiplayer menu. The direct
+entry `cod2.html` still starts the game immediately. The game asks for the
+folder containing `main/` when files are needed.
 
 The build keeps no extra state; Emscripten's cache lives under the ignored
 build directory.
@@ -30,10 +31,17 @@ The page never bundles game assets. On first run it shows a landing screen with
    (`showDirectoryPicker`, Chromium-only). Pick either the install root (the
    folder that contains `main/`) or `main/` itself. The folder is validated to
    look like a CoD2 install (it must contain `main/*.iwd`).
+   The picker skips `players/` directories and loose `config.cfg`, `config_mp.cfg`,
+   `config_mp_server.cfg`, `autoexec.cfg` and `autoexec_mp.cfg` files. Earlier
+   copies of these files are excluded from the mounted game. They stay in
+   the cache until you clear it. To bring settings over, use
+   [Load Config](launcher/README.md#import-a-multiplayer-config).
 2. **Caches assets into OPFS** (Origin Private File System) — the iwd archives
    plus loose `*.cfg` / localization / config files the engine reads off disk.
    OPFS is disk-backed and persistent, so the data survives reloads and is never
-   uploaded. A per-file freshness check (same size ⇒ skip) avoids re-copying.
+   uploaded. The importer hashes file contents in 4 MiB chunks and reuses
+   matching files. The selected installation becomes available after every
+   file has been stored. **Clear cache** frees space used by earlier imports.
    `navigator.storage.persist()` is requested so the cache is not evicted.
    Progress (per file and total MB) is shown.
 3. **Remembers the folder**: the `FileSystemDirectoryHandle` is stored in
@@ -42,7 +50,7 @@ The page never bundles game assets. On first run it shows a landing screen with
    **"Resume from …"** button calls `requestPermission`. If the disk handle is
    gone or permission is refused, the game boots straight from the OPFS cache
    (**"Play from cached assets"**). **Change folder** re-runs the picker;
-   **Clear cache** wipes OPFS + the saved handle.
+   **Clear cache** removes imported files and the saved folder handle.
 4. **Mounts the assets into the engine FS** and launches with
    `+set fs_basepath /cod2 +set fs_homepath /cod2home`, so `FS_Startup` finds
    `/cod2/main/*.iwd` and config/savegames persist under `/cod2home`.
@@ -51,68 +59,26 @@ Non-Chromium browsers (no File System Access API) fall back to a
 `<input webkitdirectory>` picker that streams the selected assets straight into
 the engine FS for that session (no folder memory — that needs Chromium).
 
-### Zero-copy direct read (preferred): `make web WORKERFS=1`
+### Reading a selected folder directly
 
-This variant reads the iwd archives **directly from the picked disk folder** —
-**no copy into OPFS, no full-RAM load**. The folder is the live source; bytes are
-sliced on demand as the engine seeks the ZIP central directory and per-file data.
+Build with `-DCOD2_WEB_WORKERFS=ON` in a fresh CMake build directory.
+Leave `COD2_WEB_WASMFS` off in the cache. Enabling it explicitly selects
+the disk-backed installation described below.
 
-How it works:
+For a local folder the page enumerates the selected files, creates read-only
+WasmFS entries at `/install` and passes the File references to the pthread
+pool before starting the game. The worker reads slices with FileReaderSync
+and keeps a 16 KiB window per file for nearby ZIP reads. Larger requests
+read the requested range. No full IWD is staged in the browser file store.
+Profiles, saves and downloaded mods use the writable `/opfs/home` tree.
+A hosted manifest still selects the hosted asset loader.
 
-1. The shell (`src/web/shell.html`) calls `Cod2Fs.enumerateInstall(handle)`, which
-   validates the folder and returns live `File` objects from the picked
-   `FileSystemDirectoryHandle` (it also remembers the handle in IndexedDB). No
-   bytes are read or copied at this point.
-2. It mounts those File objects read-only with **WORKERFS**:
-   `FS.mount(WORKERFS, { files: [{name:'main/iw_00.iwd', data:File}, …] }, '/cod2')`.
-   WORKERFS serves **synchronous** slice reads via `FileReaderSync`, which only
-   exists on a **Worker** thread — so `main()` must run on a worker.
-3. `-sPROXY_TO_PTHREAD=1` (+ `-pthread`, SharedArrayBuffer) moves `main()` to a
-   worker; SDL2's canvas/GL then uses **OffscreenCanvas**
-   (`-sOFFSCREENCANVAS_SUPPORT=1`, `-sOFFSCREENCANVASES_TO_PTHREAD=#canvas` to
-   transfer `#canvas` at startup).
-4. The game launches with `+set fs_basepath /cod2 +set fs_homepath /cod2home`.
-   `/cod2/main/*.iwd` resolves to the WORKERFS-mounted File objects.
-5. **OPFS is used ONLY for `/cod2home`** (savegames, config, `players/`): the
-   shell mirrors the small OPFS `home/` subtree into the writable FS on boot and
-   flushes it back on an interval + at `pagehide`. The read-only assets are never
-   duplicated.
+The option retains its historical name. Emscripten's JS WORKERFS mount
+requires a worker even for setup, while the folder picker runs on the page.
+The direct build uses the WasmFS JavaScript file backend instead. It needs
+a cross-origin isolated page, browser storage and OffscreenCanvas.
 
-On reload the remembered handle is restored from IndexedDB and re-granted
-(silent if `granted`, one click if `prompt`), then re-mounted — **no re-pick, no
-copy**. There is no "play from cached assets" because nothing is cached.
-
-Because of `-pthread`, the page **must be served cross-origin isolated** with the
-COOP/COEP headers shown below. `make web-serve` (Python's `http.server`) does NOT
-send them — use a server that does.
-
-```text
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
-```
-
-Build:
-
-```sh
-source /tmp/emsdk/emsdk_env.sh
-EM_CACHE=/tmp/emscripten_cache TMPDIR=/tmp make web WORKERFS=1
-```
-
-> **Status / honesty note.** The `WORKERFS=1` build links and produces the
-> artifacts with the WORKERFS + `PROXY_TO_PTHREAD` + OffscreenCanvas flags. The
-> mount wiring matches the emscripten WORKERFS API for the bundled emsdk.
-> **In-browser verification (does SDL2's GL renderer run correctly on the worker
-> with OffscreenCanvas, and do the synchronous WORKERFS reads satisfy
-> `FS_Startup`'s random-access ZIP seeks) is the user's test — it has not been
-> run in a real browser here.** If the SDL+GL+OffscreenCanvas combination misbehaves
-> in your browser, the default `make web` (MEMFS) and `make web WASMFS=1` paths
-> remain available as fallbacks, but those DO copy assets (into RAM / OPFS
-> respectively).
-
-### Filesystem mount: MEMFS (default) vs WASMFS+OPFS vs WORKERFS
-
-There are three ways assets reach the C filesystem. **WORKERFS (above) is the
-only true zero-copy path.** The two below copy the assets:
+### Other filesystem options
 
 * **Default `make web` — legacy MEMFS.** On boot the OPFS-cached files are
   streamed once into the in-memory FS at `/cod2`. Works on **any** static
@@ -120,8 +86,8 @@ only true zero-copy path.** The two below copy the assets:
   (`-sALLOW_MEMORY_GROWTH=1` covers it), so trim to the maps you need.
 
 * **`make web WASMFS=1` — WASMFS + OPFS backend.** The C filesystem is backed by
-  WASMFS and the OPFS tree is mounted directly at `/cod2`, so the engine reads
-  iwd bytes **on demand** from OPFS — the archives are never copied into RAM.
+  WASMFS. Imported files appear under their game paths at `/install`, linked
+  to disk-backed data under `/opfs/cod2`. The engine reads IWDs on demand.
   This is the preferred architecture for full installs. It adds `-sWASMFS`,
   `-DWEB_WASMFS` (activates `cod2_mount_opfs()` in
   `src/web/cod2_wasmfs_mount.c`),
@@ -159,20 +125,20 @@ only true zero-copy path.** The two below copy the assets:
 6. Use **Clear cache** to reset, and **Change folder** to point at a different
    install.
 7. (Optional) Verify the OPFS cache exists: DevTools → Application → Storage →
-   *Origin Private File System* should show `cod2/main/*.iwd`.
+   *Origin Private File System* should show imported files in `cod2/.objects/`.
 8. For the WASMFS on-demand variant: `make web WASMFS=1`, serve with COOP/COEP
    headers, and confirm it boots without copying the iwds into RAM.
 
-### Manual browser test — WORKERFS zero-copy (`make web WORKERFS=1`)
+### Manual browser test for a local folder
 
-This is the no-copy path. The page must be **cross-origin isolated** (COOP/COEP).
+1. Build with the project's Emscripten SDK and generated web inputs.
 
-1. Build:
    ```sh
-   source /tmp/emsdk/emsdk_env.sh
-   EM_CACHE=/tmp/emscripten_cache TMPDIR=/tmp make web WORKERFS=1
+   emcmake cmake -S . -B build/direct -DCMAKE_BUILD_TYPE=Release -DCOD2_WEB_WORKERFS=ON
+   cmake --build build/direct
    ```
-2. Serve `build/web/` over HTTP **with COOP/COEP headers** (plain `http.server`
+
+2. Serve `build/direct/` over HTTP with COOP/COEP headers (plain `http.server`
    will not work — pthreads need cross-origin isolation). For example a tiny
    Python server that adds:
    ```text
@@ -193,7 +159,7 @@ This is the no-copy path. The page must be **cross-origin isolated** (COOP/COEP)
    permission is still `granted`, or via **"Resume from …"** (one click) if
    `prompt`. **No re-pick, no copy.**
 7. **Change folder** re-runs the picker and re-mounts. **Clear cache** forgets
-   the handle (and clears the OPFS `home/` profile).
+   the handle. Player profiles are stored separately under `home/`.
 
 ## Preloading (alternative)
 

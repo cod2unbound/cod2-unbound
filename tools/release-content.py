@@ -21,7 +21,23 @@ from release_components import disk_image_components, report_components
 
 RULES = Path(__file__).with_name("release-content-rules.json")
 MEMBER_LIMIT = 512 * 1024 * 1024
+# A folder with one of these is a page of the browser version, its sources or a build.
+PAGE_FILES = {"shell.html", "cod2.html", "home.js"}
 UTF16_ASCII = re.compile(rb"(?:[\x20-\x7e]\x00){4,}|(?:\x00[\x20-\x7e]){4,}")
+
+
+def in_pages(names):
+    """The files inside a page's folder, at any depth."""
+    names = [PurePosixPath(name) for name in names]
+    pages = {name.parent for name in names if name.name in PAGE_FILES}
+    return {name.as_posix() for name in names if not pages.isdisjoint(name.parents)}
+
+
+def media(data):
+    """A picture, sound, film or model by its first bytes, whatever its name."""
+    return (data.startswith((b"\x89PNG\r\n", b"\xff\xd8\xff", b"GIF8", b"DDS ", b"IWi", b"II*\x00", b"MM\x00*", b"OggS", b"ID3",
+                             b"fLaC", b"glTF", b"BIK", b"\x1aE\xdf\xa3"))
+            or data[4:8] == b"ftyp" or data.startswith(b"RIFF") and data[8:12] in (b"WEBP", b"WAVE", b"AVI "))
 
 
 def pe_wrapper(data):
@@ -78,6 +94,7 @@ class Gate:
             for key, rule in (("game_names", "game-file"), ("environment_files", "environment-file"),
                               ("private_key_files", "private-key-file"))
         }
+        self.media_names = re.compile("|".join(rules["media_files"]), re.IGNORECASE)
         self.contents = {
             rule: re.compile("|".join(rules[key]).encode(), re.IGNORECASE if rule in
                              {"cd-key-assignment", "personal-path"} else 0)
@@ -120,7 +137,7 @@ class Gate:
                 self.issue("fixture-code", location)
                 marker = False
 
-    def entry(self, location, name, stream, size, depth, inno_wrapper=False):
+    def entry(self, location, name, stream, size, depth, inno_wrapper=False, page=False):
         self.files += 1
         leaf = PurePosixPath(name).name
         for rule, pattern in self.names.items():
@@ -139,11 +156,13 @@ class Gate:
         if digest in self.rules["stock_sha256"]:
             self.issue("game-digest", location)
             return
+        if page and (self.media_names.search(leaf) or media(data)) and digest not in self.rules["page_media_sha256"]:
+            self.issue("page-media", location)
         if inno_wrapper:
             data = pe_wrapper(data)
         if data.startswith((b"PK\x03\x04", b"PK\x05\x06")) or leaf.lower().endswith(".zip"):
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                self.archive(archive, location, depth + 1)
+                self.archive(archive, location, depth + 1, page)
             return
         program = leaf.lower()
         launcher = program in self.rules["fixture_launchers"]
@@ -161,15 +180,17 @@ class Gate:
                 b"UpdatePublisherRules" not in data):
             self.issue("publisher-identity", location)
 
-    def archive(self, archive, prefix="", depth=0):
+    def archive(self, archive, prefix="", depth=0, page=False):
         if depth > 5:
             self.issue("archive-depth", prefix)
             return
+        pages = in_pages(archive.namelist())
         for member in archive.infolist():
             if not member.is_dir():
                 location = f"{prefix}!{member.filename}" if prefix else member.filename
                 with archive.open(member) as stream:
-                    self.entry(location, member.filename, stream, member.file_size, depth)
+                    self.entry(location, member.filename, stream, member.file_size, depth,
+                               page=page or PurePosixPath(member.filename).as_posix() in pages)
 
     def path(self, path, inno_wrapper=False):
         if inno_wrapper:
@@ -177,15 +198,18 @@ class Gate:
                 self.entry(path.name, path.name, stream, path.stat().st_size, 0, inno_wrapper=True)
             return
         if path.is_dir():
-            for child in sorted(path.rglob("*")):
+            children = {child.relative_to(path).as_posix(): child for child in sorted(path.rglob("*"))}
+            if (path / "shell.html").is_file():
+                # Packages for building the launcher lie beside its sources and never leave this computer.
+                children = {name: child for name, child in children.items() if "node_modules" not in PurePosixPath(name).parts}
+            pages = in_pages(children)
+            for name, child in children.items():
                 if child.is_symlink():
                     data = str(child.readlink()).encode()
-                    name = child.relative_to(path).as_posix()
-                    self.entry(name, name, io.BytesIO(data), len(data), 0)
+                    self.entry(name, name, io.BytesIO(data), len(data), 0, page=name in pages)
                 elif stat.S_ISREG(child.stat().st_mode):
-                    name = child.relative_to(path).as_posix()
                     with child.open("rb") as stream:
-                        self.entry(name, name, stream, child.stat().st_size, 0)
+                        self.entry(name, name, stream, child.stat().st_size, 0, page=name in pages)
         elif path.suffix.lower() == ".zip":
             with zipfile.ZipFile(path) as archive:
                 self.archive(archive)

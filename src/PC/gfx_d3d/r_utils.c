@@ -102,7 +102,7 @@ qboolean R_PickMaterial(const vec_t *org, const vec_t *dir, char *name, char *su
         ((void (*)(void *, const vec_t *, float *, void *, void *, int, int))vtable[0x158 / 4])(trace, org, end, worldPtr, worldPtr, 0, 0x0f83fff7);
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (((trace_t *)trace)->allsolid != 0 || ((trace_t *)trace)->startsolid != 0)
 #else
     if (((trace_t *)trace)->allsolid != 0)
@@ -126,7 +126,7 @@ qboolean R_PickMaterial(const vec_t *org, const vec_t *dir, char *name, char *su
     surfFlags = ((trace_t *)trace)->surfaceFlags;
     surfType = ((surfFlags & 0x1f00000) >> 20) - 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)surfType > 21) {
 #else
     if (surfType > 21) {
@@ -208,7 +208,7 @@ Bool R_ValidXModelName(const char *name)
         return 0;
     if (strnicmp(name, "xmodel", 6) != 0)
         return 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (name[6] != '/' && name[6] != '\\')
 #else
     if (name[6] != '/')
@@ -233,7 +233,7 @@ float FresnelTerm(float n0, float n1, float cosIncidentAngle)
     sinRefracted = (double)(n0 / n1) * sin(incidentAngle);
 
     if (sinRefracted > 1.0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         sinRefracted = 1.0;
 #else
         sinRefracted = sinRefracted;

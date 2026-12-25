@@ -4,7 +4,7 @@
 #include "cl_demo_control.h"
 #include "cl_demo_seek.h"
 
-#if !defined(__EMSCRIPTEN__) && !COD2_APPLE_SDK
+#if !COD2_SYSTEM_SDK
 #    include <mmintrin.h>
 #endif
 #include <string.h>
@@ -71,7 +71,7 @@ extern void FS_Printf(int handle, const char *fmt, ...);
 extern int Hunk_Used(void);
 extern void *Z_MallocInternal(int size);
 extern void Z_FreeInternal(void *ptr);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void LargeLocal_LargeLocal(const LargeLocal *_this, int size);
 extern void *LargeLocal_GetBuf(const LargeLocal *_this);
 extern void ZN10LargeLocalD1Ev(LargeLocal *_this);
@@ -102,7 +102,11 @@ extern void CalcScreenPlacement(float *x, float *y, float *w, float *h, int horz
 extern void SetScreenScaling(float scaleX, float scaleY, int x, int y, int w, int h);
 extern void StatMon_Warning(int type, int threshold, const char *msg);
 extern const char *va(const char *fmt, ...);
+#if COD2_HOSTED
+extern int ColorIndex(int c);
+#else
 extern unsigned char ColorIndex(unsigned char c);
+#endif
 extern int atoi(const char *str);
 #if !COD2_APPLE_SDK
 extern char *strcat(char *dest, const char *src);
@@ -112,7 +116,7 @@ static int warnCount;
 static int warnCount_00f13084;
 static char bigConfigString[8192];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* A long configstring comes in parts; a jump can leave between two of them. */
 void CL_ClearConfigStringParts(void)
 {
@@ -264,7 +268,7 @@ qboolean CL_GetUserCmd(int cmdNumber, usercmd_t *ucmd)
     int currentCmd = cl->cmdNumber;
 
     if (currentCmd < cmdNumber) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_GetUserCmd: %i >= %i", cmdNumber, currentCmd);
 #else
         Com_Error(ERR_DROP, "CL_GetUserCmd: %i >= %i", cmdNumber, currentCmd);
@@ -301,7 +305,7 @@ qboolean CL_GetSnapshot(int snapshotNumber, snapshot_t *snapshot)
     int i;
 
     if (cl->snap.messageNum < snapshotNumber) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_GetSnapshot: snapshotNumber > cl->snapshot.messageNum");
 #else
         Com_Error(ERR_DROP, "CL_GetSnapshot: snapshotNumber > cl.snap.messageNum");
@@ -336,7 +340,7 @@ qboolean CL_GetSnapshot(int snapshotNumber, snapshot_t *snapshot)
     count = clSnap->numEntities;
     if (count > 256) {
         if ((com_statmon)->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             StatMon_Warning(4, 3000, "gfx/2d/warning@snapshotents.jpg");
 #else
             StatMon_Warning(4, 3000, "CL_GetSnapshot: truncated entities");
@@ -389,7 +393,7 @@ void CL_AddCgameCommand(const char *cmdName)
 
 void CL_ConfigstringModified(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     LargeLocal oldGsStorage;
     gameState_t *oldGs;
     int index;
@@ -525,7 +529,7 @@ qboolean CL_GetServerCommand(int serverCommandNumber)
         if (clui->demoplaying) {
             return 0;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("===== CL_GetServerCommand =====\n");
 #else
         Com_Printf("CL_GetServerCommand: a]command was lost\n");
@@ -538,7 +542,7 @@ qboolean CL_GetServerCommand(int serverCommandNumber)
                 Com_Printf("cmd %5d: %s\n", j, clui2->serverCommands[j & 0x7f]);
             }
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_GetServerCommand: \x14" "EXE_ERR_RELIABLE_CYCLED_OUT");
 #else
         Com_Error(ERR_DROP, "CL_GetServerCommand: too many missed");
@@ -547,7 +551,7 @@ qboolean CL_GetServerCommand(int serverCommandNumber)
 
     clui = CLUI_STATE;
     if (serverCommandNumber > clui->serverCommandSequence) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_GetServerCommand: \x14" "EXE_ERR_NOT_RECEIVED");
 #else
         Com_Error(ERR_DROP, "CL_GetServerCommand: requested beyond last");
@@ -571,15 +575,17 @@ restart:
     }
 
     switch (cmd[0]) {
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     case 'd':
 #endif
     case 'w':
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (clui->demoplaying && cl_demoControl.active) {
             CL_DemoServerLeft();
             return 0;
         }
+#endif
+#if COD2_RECONCILED
         if (argc > 2 && I_stricmp(Cmd_Argv(2), "PB") == 0) {
             const char *reason = Cmd_Argv(1);
             const char *base = SEH_SafeTranslateString("EXE_SERVERDISCONNECTREASON");
@@ -601,7 +607,7 @@ restart:
             Com_Error(ERR_SERVERDISCONNECT, "%s", msg);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 'x':
 #else
     case 'B':
@@ -613,7 +619,7 @@ restart:
             Com_sprintf(bigConfigString, sizeof(bigConfigString), "%c %s %s", 'd', arg1, arg2);
         }
         return 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 'y':
 #else
     case 'b':
@@ -622,7 +628,7 @@ restart:
         {
             const char *arg2 = Cmd_Argv(2);
             if (strlen(bigConfigString) + strlen(arg2) > 0x1fff) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "bcs exceeded BIG_INFO_STRING");
 #else
                 Com_Error(ERR_DROP, "BCS overflow");
@@ -631,7 +637,7 @@ restart:
             strcat(bigConfigString, arg2);
         }
         return 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 'z':
 #else
     case 'c':
@@ -640,7 +646,7 @@ restart:
         {
             const char *arg2 = Cmd_Argv(2);
             if (strlen(bigConfigString) + strlen(arg2) + 1 > 0x1fff) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "bcs exceeded BIG_INFO_STRING");
 #else
                 Com_Error(ERR_DROP, "BCS overflow");
@@ -650,7 +656,7 @@ restart:
         }
         s = bigConfigString;
         goto restart;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 'B':
     case 'n':
 #else
@@ -661,7 +667,7 @@ restart:
         memset(CL_LOCAL->cmds, 0, sizeof(CL_LOCAL->cmds));
         RE->ClearFlares();
         return 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 'd':
 #else
     case 'C':
@@ -979,7 +985,7 @@ void CL_LoadSoundAliases(const char *loadspec)
 
 qboolean CL_Popup(const char *menu)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     clientConnection_t *clui = CLUI_STATE;
     if (clui->state != 8 || clui->demoplaying || UI_IsFullscreen())
         return 0;
@@ -1014,7 +1020,12 @@ qboolean CL_Popup(const char *menu)
     if (fullscreen)
         return 0;
 
-    if (I_stricmp(menu, "UIMENU_INGAME") == 0) {
+#if COD2_RECONCILED_UI
+    if (I_stricmp(menu, "UIMENU_WM_QUICKMESSAGE") == 0)
+#else
+    if (I_stricmp(menu, "UIMENU_INGAME") == 0)
+#endif
+    {
         UI_SetActiveMenu(8);
         return 1;
     }
@@ -1033,7 +1044,7 @@ qboolean CL_Popup(const char *menu)
 
 void CL_ClosePopup(const char *menu)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (UI_IsFullscreen())
         return;
     if (I_stricmp(menu, "UIMENU_SCRIPT_POPUP_NO_MOUSE") == 0 && UI_GetActiveMenu() == 9) {
@@ -1150,7 +1161,7 @@ void CL_UpdateLevelHunkUsage(void)
                 if (memusage == atoi(token)) {
                     Z_FreeInternal(buf);
                     Z_FreeInternal(outbuf);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     return;
 #else
                     goto write_new;
@@ -1165,7 +1176,7 @@ void CL_UpdateLevelHunkUsage(void)
 
         token = Com_Parse(&buftrav);
         if (!token || *token == '\0') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "EXE_ERR_HUNGUSAGE_CORRUPT");
 #else
             Com_Error(ERR_DROP, "CL_UpdateLevelHunkUsage: bad hunkusage.dat");
@@ -1197,7 +1208,7 @@ write_new:
 
     len = FS_FOpenFileByMode("hunkusage.dat", &handle, 2);
     if (!handle) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "EXE_ERR_HUNKUSAGE_CANT_WRITE");
 #else
         Com_Error(ERR_DROP, "CL_UpdateLevelHunkUsage: cannot open for append");
@@ -1258,7 +1269,7 @@ void CL_InitCGame(void)
         clientConnection_t *clui = CLUI_STATE;
         clui->state = (connstate_t)(6);
         cl->cgameInitCalled = 1;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0x17b4d2: CG_Init(serverMessageNum, serverCommandSequence, clientNum).
            The reversed order put a message sequence into cg.clientNum. */
         CG_Init(clui->serverMessageSequence, clui->lastExecutedServerCommand, clui->clientNum);
@@ -1330,7 +1341,7 @@ void CL_AdjustTimeDelta(void)
         cl->oldServerTime = cl->snap.serverTime;
         cl->serverTime = cl->snap.serverTime;
         if ((cl_showTimeDelta)->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("<RESET> ");
 #else
             Com_Printf("cl_showTimeDelta: reset\n");
@@ -1342,7 +1353,7 @@ void CL_AdjustTimeDelta(void)
     if (deltaDiff > 100) {
 
         if ((cl_showTimeDelta)->current.enabled) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Printf("<FAST> ");
 #else
             Com_Printf("cl_showTimeDelta: average\n");
@@ -1495,7 +1506,7 @@ void CL_SyncTimes(void)
     CL_FirstSnapshot();
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void CL_UpdateTimeDemo(void)
 {
     clientConnection_t *clui = CLUI_STATE;
@@ -1592,7 +1603,7 @@ void CL_SetCGameTime(void)
 
     cl = CL_LOCAL;
     if (!cl->snap.valid) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "CL_SetCGameTime: !cl->snap.valid");
 #else
         Com_Error(ERR_DROP, "CL_SetCGameTime: no snapshot");
@@ -1611,7 +1622,7 @@ void CL_SetCGameTime(void)
         if (serverTime < cl->oldFrameServerTime) {
             clientStatic_t *cls = CLS;
             if (I_stricmp(cls->servername, "localhost") != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_Error(ERR_DROP, "\x15" "cl->snap.serverTime < cl->oldFrameServerTime");
 #else
                 Com_Error(ERR_DROP, "cl.snap.serverTime < cl.oldFrameServerTime");
@@ -1655,21 +1666,21 @@ void CL_SetCGameTime(void)
             cl->oldServerTime = cl->serverTime;
 
             int serverTime = cl->snap.serverTime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (timeDelta + realtime >= serverTime - 5) {
 #else
             if (timeDelta + realtime < serverTime - 5) {
 #endif
                 cl->extrapolatedSnapshot = 1;
                 if (CL_DvarCurrentBool(imp_cl_showTimeDelta)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Printf("Extrapolating snapshot!\n");
 #else
                     Com_Printf("%.6f extrapolating\n");
 #endif
                 }
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         }
 #else
         } else {
@@ -1731,7 +1742,7 @@ void CL_SetCGameTime(void)
     if (!clui->demoplaying)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (clui->isTimeDemo)
         CL_UpdateTimeDemo();
     cl = CL_LOCAL;

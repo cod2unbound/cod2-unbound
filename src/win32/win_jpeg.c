@@ -1,7 +1,6 @@
-/* JPEG for the Windows client, on the src/PC/jpeg-6 objects it links. Unlike
- * r_jpeg.c's original path, every field comes from that library's jpeglib.h,
- * so the layout fits the i686 and x86_64 builds alike. */
-#if defined(COD2_X64)
+/* Use the bundled jpeg-6 headers for the Windows and browser clients. */
+#include "cod2_platform.h"
+#if COD2_RECONCILED
 #include <limits.h>
 #include <setjmp.h>
 #include <stdio.h>

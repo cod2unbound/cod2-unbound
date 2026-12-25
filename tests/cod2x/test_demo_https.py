@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix="cod2x-demo-tls.") as work:
     ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run([
         "clang", "-std=c11", "-Wall", "-Wextra", "-Werror",
-        "-DCOD2_X64=1", "-DCOD2_CODX=1",
+        "-DCOD2_X64=1", "-DCOD2_CODX=1", "-I", str(ROOT / "src/headers"),
         str(ROOT / "tests/cod2x/test_demo_https.c"), "-lcurl", "-o", str(binary),
     ], check=True)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Upload)

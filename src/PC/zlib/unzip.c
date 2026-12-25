@@ -14,7 +14,11 @@ enum {
     UNZ_PARAMERROR = -102,
     UNZ_BADZIPFILE = -103,
     UNZ_INTERNALERROR = -104,
+#if COD2_HOSTED
+    UNZ_BUFSIZE = 256 * 1024,
+#else
     UNZ_BUFSIZE = 0x4000,
+#endif
     UNZ_LOCAL_HEADER_SIZE = 0x1e,
     UNZ_SIZECENTRALDIRITEM = 0x2e
 };
@@ -173,6 +177,10 @@ static int unzlocal_CheckCurrentFileCoherencyHeader(
     return UNZ_OK;
 }
 
+#if COD2_HOSTED
+#include "unzip/01.inc"
+#endif
+
 static uLong unzlocal_SearchCentralDir(FILE *file)
 {
     unsigned char *buffer;
@@ -242,7 +250,11 @@ unzFile unzReOpen(const char *path, unzFile file)
     if (fin == NULL)
         return NULL;
 
+#if COD2_HOSTED
+    reopened = unzHostAlloc();
+#else
     reopened = (unz_s *)malloc(sizeof(*reopened));
+#endif
     if (reopened == NULL) {
         FS_FileClose(fin);
         return NULL;
@@ -317,6 +329,10 @@ int unzReadCurrentFile(unzFile file, voidp buf, unsigned int len)
             if (readInfo->rest_read_compressed < readThis)
                 readThis = readInfo->rest_read_compressed;
 
+#ifdef WEB_WASMFS
+            if (unzWebReadBlock(readInfo, readThis) != UNZ_OK)
+                return UNZ_ERRNO;
+#else
             if (FS_FileSeek(
                     readInfo->file,
                     readInfo->pos_in_zipfile + readInfo->byte_before_the_zipfile,
@@ -326,6 +342,7 @@ int unzReadCurrentFile(unzFile file, voidp buf, unsigned int len)
 
             if (FS_FileRead(readInfo->read_buffer, readThis, 1, readInfo->file) != 1)
                 return UNZ_ERRNO;
+#endif
 
             readInfo->pos_in_zipfile += readThis;
             readInfo->rest_read_compressed -= readThis;
@@ -432,26 +449,39 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
 
     s = (unz_s *)file;
 
+#if WEB_WASMFS
+    FILE *directoryStream = s->file;
+    uLong offset = s->pos_in_central_dir + s->byte_before_the_zipfile;
+    WebIndexedArchive *index = (WebIndexedArchive *)file;
+    if (index->directory) {
+        directoryStream = index->directory;
+        offset = s->pos_in_central_dir - s->offset_central_dir;
+    }
+#define UNZ_DIRECTORY_STREAM directoryStream
+    if (FS_FileSeek(directoryStream, offset, 0) != 0)
+#else
+#define UNZ_DIRECTORY_STREAM s->file
     if (FS_FileSeek(s->file, s->pos_in_central_dir + s->byte_before_the_zipfile, 0) != 0)
+#endif
         err = UNZ_ERRNO;
 
     /* check the magic */
     if (err == UNZ_OK) {
-        if (unzlocal_ReadLong(s->file, &uMagic) != UNZ_OK)
+        if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &uMagic) != UNZ_OK)
             err = UNZ_ERRNO;
         else if (uMagic != 0x02014b50)
             err = UNZ_BADZIPFILE;
     }
 
-    if (unzlocal_ReadShort(s->file, &file_info.version) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.version) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(s->file, &file_info.version_needed) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.version_needed) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(s->file, &file_info.flag) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.flag) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(s->file, &file_info.compression_method) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.compression_method) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(s->file, &file_info.dosDate) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.dosDate) != UNZ_OK)
         err = UNZ_ERRNO;
 
     {
@@ -464,25 +494,25 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
         file_info.tmu_date.tm_sec = (file_info.dosDate & 0x1f) * 2;
     }
 
-    if (unzlocal_ReadLong(s->file, &file_info.crc) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.crc) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(s->file, &file_info.compressed_size) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.compressed_size) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(s->file, &file_info.uncompressed_size) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.uncompressed_size) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(s->file, &file_info.size_filename) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.size_filename) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(s->file, &file_info.size_file_extra) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.size_file_extra) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(s->file, &file_info.size_file_comment) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.size_file_comment) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(s->file, &file_info.disk_num_start) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.disk_num_start) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadShort(s->file, &file_info.internal_fa) != UNZ_OK)
+    if (unzlocal_ReadShort(UNZ_DIRECTORY_STREAM, &file_info.internal_fa) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(s->file, &file_info.external_fa) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info.external_fa) != UNZ_OK)
         err = UNZ_ERRNO;
-    if (unzlocal_ReadLong(s->file, &file_info_internal.offset_curfile) != UNZ_OK)
+    if (unzlocal_ReadLong(UNZ_DIRECTORY_STREAM, &file_info_internal.offset_curfile) != UNZ_OK)
         err = UNZ_ERRNO;
 
     lSeek += file_info.size_filename;
@@ -500,7 +530,7 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
         }
 
         if ((file_info.size_filename > 0) && (fileNameBufferSize > 0))
-            if (FS_FileRead(szFileName, uSizeRead, 1, s->file) != 1)
+            if (FS_FileRead(szFileName, uSizeRead, 1, UNZ_DIRECTORY_STREAM) != 1)
                 err = UNZ_ERRNO;
         lSeek -= uSizeRead;
     }
@@ -513,13 +543,13 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
             uSizeRead = extraFieldBufferSize;
 
         if (lSeek != 0) {
-            if (FS_FileSeek(s->file, lSeek, 1) == 0)
+            if (FS_FileSeek(UNZ_DIRECTORY_STREAM, lSeek, 1) == 0)
                 lSeek = 0;
             else
                 err = UNZ_ERRNO;
         }
         if ((file_info.size_file_extra > 0) && (extraFieldBufferSize > 0))
-            if (FS_FileRead(extraField, uSizeRead, 1, s->file) != 1)
+            if (FS_FileRead(extraField, uSizeRead, 1, UNZ_DIRECTORY_STREAM) != 1)
                 err = UNZ_ERRNO;
         lSeek += file_info.size_file_extra - uSizeRead;
     } else {
@@ -536,19 +566,20 @@ unzlocal_GetCurrentFileInfoInternal(unzFile file, unz_file_info *pfile_info, unz
         }
 
         if (lSeek != 0) {
-            if (FS_FileSeek(s->file, lSeek, 1) == 0)
+            if (FS_FileSeek(UNZ_DIRECTORY_STREAM, lSeek, 1) == 0)
                 lSeek = 0;
             else
                 err = UNZ_ERRNO;
         }
         if ((file_info.size_file_comment > 0) && (commentBufferSize > 0))
-            if (FS_FileRead(szComment, uSizeRead, 1, s->file) != 1)
+            if (FS_FileRead(szComment, uSizeRead, 1, UNZ_DIRECTORY_STREAM) != 1)
                 err = UNZ_ERRNO;
         lSeek += file_info.size_file_comment - uSizeRead;
     } else {
         lSeek += file_info.size_file_comment;
     }
 
+#undef UNZ_DIRECTORY_STREAM
     if ((err == UNZ_OK) && (pfile_info != NULL))
         *pfile_info = file_info;
 
@@ -726,13 +757,20 @@ unzFile unzOpen(const char *path)
     us.central_pos = centralPos;
     us.pfile_in_zip_read = NULL;
 
+#if COD2_HOSTED
+    s = unzHostAlloc();
+#else
     s = (unz_s *)malloc(sizeof(*s));
+#endif
     if (s == NULL) {
         FS_FileClose(us.file);
         return NULL;
     }
 
     *s = us;
+#ifdef WEB_WASMFS
+    unzWebCacheDirectory((WebIndexedArchive *)s);
+#endif
     unzGoToFirstFile((unzFile)s);
     return (unzFile)s;
 }
@@ -749,6 +787,9 @@ int unzClose(unzFile file)
     if (s->pfile_in_zip_read != NULL)
         unzCloseCurrentFile(file);
 
+#ifdef WEB_WASMFS
+    unzWebReleaseDirectory(file);
+#endif
     FS_FileClose(s->file);
     free(s);
     return UNZ_OK;
@@ -774,6 +815,12 @@ int unzOpenCurrentFile(unzFile file)
     if (s->pfile_in_zip_read != NULL)
         unzCloseCurrentFile(file);
 
+#ifdef WEB_WASMFS
+    unsigned loaded;
+    err = unzWebOpenEntry(s, &readInfo, &sizeVar, &offsetLocalExtrafield, &sizeLocalExtrafield, &loaded);
+    if (err != UNZ_OK)
+        return err;
+#else
     err = unzlocal_CheckCurrentFileCoherencyHeader(
         s,
         &sizeVar,
@@ -787,7 +834,16 @@ int unzOpenCurrentFile(unzFile file)
         return UNZ_INTERNALERROR;
 
     memset(readInfo, 0, sizeof(*readInfo));
+#if COD2_HOSTED
+    /* One worker round trip per refill. Limit small entries to their
+     * compressed size and keep a valid buffer for empty entries. */
+    unsigned int bytes = s->cur_file_info.compressed_size;
+    if (bytes > UNZ_BUFSIZE) bytes = UNZ_BUFSIZE;
+    readInfo->read_buffer = (char *)malloc(bytes ? bytes : 1);
+#else
     readInfo->read_buffer = (char *)malloc(UNZ_BUFSIZE);
+#endif
+#endif
     readInfo->offset_local_extrafield = offsetLocalExtrafield;
     readInfo->size_local_extrafield = sizeLocalExtrafield;
 
@@ -811,6 +867,10 @@ int unzOpenCurrentFile(unzFile file)
     readInfo->pos_in_zipfile =
         s->cur_file_info_internal.offset_curfile + UNZ_LOCAL_HEADER_SIZE + sizeVar;
     readInfo->stream.avail_in = 0;
+
+#ifdef WEB_WASMFS
+    unzWebPrimeEntry(readInfo, sizeVar, loaded);
+#endif
 
     s->pfile_in_zip_read = readInfo;
     return UNZ_OK;

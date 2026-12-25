@@ -5,6 +5,7 @@
 #include "imports.h"
 #include <stdlib.h>
 #include <string.h>
+
 #if defined(COD2_X64)
 #include "lp64_gl_state.h"
 #include "lp64_surface.h"
@@ -198,6 +199,10 @@ int CDirect3DSurface_GetGLBlitInfo(const void *surf, unsigned int *texId, unsign
         *height = s->height;
     return 1;
 }
+
+#if COD2_HOSTED
+#include "CDirect3DSurface/01.inc"
+#endif
 
 ULONG CDirect3DSurface_AddRef(const CDirect3DSurface *_this);
 #if defined(COD2_X64)
@@ -434,9 +439,14 @@ void CDirect3DSurface_CreateOpenGLSurfaceObject(const CDirect3DSurface *_this)
         {
             FRAME_ACTIVITY_BEGIN(activityStart);
 #endif
+#if COD2_HOSTED
+        Host_UploadTexture(target, surface->level, surface->openGLInternalFormat, w, h, 1,
+                         surface->openGLFormat, surface->openGLElementType, surface->surfaceMemory, 1);
+#else
         glTexImage2D(target, surface->level,
                      surface->openGLInternalFormat, w, h, 0,
                      surface->openGLFormat, surface->openGLElementType, surface->surfaceMemory);
+#endif
 #if defined(COD2_X64) && !defined(DEDICATED)
             FRAME_ACTIVITY_END(FRAME_TEXTURE_UPLOAD, activityStart);
         }
@@ -495,8 +505,13 @@ void CDirect3DSurface_UpdateOpenGLSurfaceObject(const CDirect3DSurface *_this, i
         glCompressedTexSubImage2D(target, surface->level, 0, 0,
                                   w, h, surface->openGLInternalFormat, dataSize, surface->surfaceMemory);
     } else {
+#if COD2_HOSTED
+        Host_UploadTexture(target, surface->level, 0, w, h, 1,
+                         surface->openGLFormat, surface->openGLElementType, surface->surfaceMemory, 0);
+#else
         glTexSubImage2D(target, surface->level, 0, 0,
                         w, h, surface->openGLFormat, surface->openGLElementType, surface->surfaceMemory);
+#endif
     }
 
     surface->isDirty = 0;

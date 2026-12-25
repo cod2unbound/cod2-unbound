@@ -14,7 +14,11 @@ int CFNumberGetValue();
 int CFPreferencesAppSynchronize();
 int CFPreferencesCopyAppValue();
 int CFPreferencesSetAppValue();
+#if COD2_HOSTED
+void CFRelease(CFTypeRef cf);
+#else
 int CFRelease();
+#endif
 int CFStringCompare();
 int CFStringCreateWithCString();
 int CFStringCreateWithCharacters();

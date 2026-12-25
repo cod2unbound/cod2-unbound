@@ -274,7 +274,9 @@ Checking for updates asks the GitHub Releases API first and falls back to
 `https://cod2unbound.com/update/releases.json`. It runs on Check Now or, with
 Settings › Updates › Check for updates automatically on (the default), at most once a day while
 the launcher is open; an automatic check that fails says nothing, and the review harness and the
-lifecycle tests (`COD2_SETUP_NONINTERACTIVE=1`) never make one. It refreshes the release notes
+lifecycle tests (`COD2_SETUP_NONINTERACTIVE=1`) never make one. From either list it takes only
+releases that carry this Mac's archive: one for the browser version or for Windows only is neither
+offered nor listed in What's New. The check refreshes the release notes
 and What's New, which lists the newest release's Added, Changed and Fixed notes. The same check fetches
 the project's news file, `docs/news.json` on the main branch, from `raw.githubusercontent.com`.
 If that request fails to return 200 or 404, the launcher tries

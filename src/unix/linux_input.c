@@ -6,6 +6,10 @@
 #define __m128 __m128_cod2
 #include "common_types.h"
 #undef __m128
+#if COD2_HOSTED
+#include <emscripten.h>
+#include "platform/macos_input_policy.h"
+#endif
 #if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
 #include "imports.h"
 #endif
@@ -41,6 +45,10 @@ typedef struct LinuxInputEvent {
 } LinuxInputEvent;
 
 extern int Linux_PollInputEvent(LinuxInputEvent *event);
+
+#if COD2_HOSTED
+#include "linux_input/01.inc"
+#endif
 
 #define K_BACKSPACE  0x7f
 #define K_COMMAND    0x96
@@ -85,6 +93,10 @@ extern int Linux_PollInputEvent(LinuxInputEvent *event);
 #endif
 
 
+#if COD2_HOSTED
+#include "linux_input/05.inc"
+#endif
+
 #if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
 #include "platform/macos_rawmouse.h"
 #include "platform/macos_input_policy.h"
@@ -102,6 +114,8 @@ static float mac_wheel_remainder;
 #include "win32/win_window.h"
 static int win_cursor_mode;
 #endif
+
+
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "platform/cod2x_native_mouse.h"
 #include "platform/macos_system.h"
@@ -379,7 +393,13 @@ int SDL_PumpInputEvents(void)
         if (!eventTime) eventTime = 1;
 #endif
 #endif
+#if COD2_HOSTED
+        WebInput_TrackChatKey(&ev);
+#endif
         switch (ev.type) {
+#if COD2_HOSTED
+#include "linux_input/07.inc"
+#endif
 #if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
         case SDL_QUIT:
             { extern void Cbuf_AddText(const char *text); Cbuf_AddText("quit\n"); }
@@ -442,6 +462,8 @@ int SDL_PumpInputEvents(void)
                 CL_MouseEventAbsolute(x, y, 0, 0);
 #endif
             }
+#elif COD2_HOSTED
+#include "linux_input/02.inc"
 #else
             CL_MouseEventAbsolute(ev.motion.x, ev.motion.y,
                                   ev.motion.xrel, ev.motion.yrel);
@@ -517,7 +539,9 @@ int SDL_PumpInputEvents(void)
         }
 #else
         case SDL_MOUSEWHEEL: {
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
+#if COD2_HOSTED
+#include "linux_input/03.inc"
+#elif (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64)
             /* Cocoa already applies the user's scrolling direction, as Carbon
              * did. Undoing FLIPPED discards natural scrolling. */
             float motion = ev.wheel.preciseY != 0.0f ? ev.wheel.preciseY : (float)ev.wheel.y;
@@ -616,6 +640,8 @@ int SDL_PumpInputEvents(void)
                         }
                 free(bytes);
             }
+#elif COD2_HOSTED
+#include "linux_input/06.inc"
 #else
             if (ev.text.text[0]) {
                 CCallOfDutyEngine_DoTextInput(get_engine(),
@@ -812,16 +838,25 @@ void IN_Frame(void)
         extern SDL_Window *sdl_gl_window;
         byte *cl = imp_cl ? *(byte **)imp_cl : NULL;
         int keyCatchers = cl ? *(int *)(cl + 4) : -1;
+#if !COD2_HOSTED
         static int grabbed = -1;
+#endif
         int wantGrab = (cl && keyCatchers == 0) ? 1 : 0;
+#if COD2_HOSTED
+        WebInput_UpdateCapture(wantGrab);
+#else
         if (wantGrab != grabbed) {
             if (sdl_gl_window)
                 SDL_SetWindowGrab(sdl_gl_window, wantGrab ? SDL_TRUE : SDL_FALSE);
             SDL_SetRelativeMouseMode(wantGrab ? SDL_TRUE : SDL_FALSE);
             grabbed = wantGrab;
         }
+#endif
     }
 
+#if COD2_HOSTED
+#include "linux_input/04.inc"
+#else
     if (SDL_PumpInputEvents() > 0) {
         suppressNativeInputFrames = 12;
     }
@@ -873,5 +908,6 @@ void IN_Frame(void)
         }
         }
     }
+#endif
 #endif
 }

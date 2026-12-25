@@ -15,14 +15,14 @@ extern void AngleVectors(const vec_t *angles, vec_t *forward, vec_t *right, vec_
 extern const float AngleDelta(const float angle1, const float angle2);
 extern const float AngleNormalize180(const float angle);
 extern const float AngleNormalize360(const float angle);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void CalculateRanks(void);
 #else
 extern int CalculateRanks(void);
 #endif
 extern void Scr_Notify(gentity_t *ent, unsigned short name, unsigned int numArgs);
 extern int Scr_IsSystemActive(int flag);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddString(const char *);
 #else
 extern unsigned int Scr_AddString(const char *str);
@@ -33,7 +33,7 @@ extern void StopFollowing(gentity_t *ent);
 extern void HudElem_ClientDisconnect(gentity_t *ent);
 extern void G_FreeEntity(gentity_t *ed);
 extern void G_InitGentity(gentity_t *ent);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern unsigned char G_EntUnlink(gentity_t *);
 #else
 extern void G_EntUnlink(gentity_t *ent);
@@ -41,7 +41,11 @@ extern void G_EntUnlink(gentity_t *ent);
 extern void G_SetOrigin(gentity_t *ent, const vec_t *origin);
 extern void G_SetClientContents(gentity_t *ent);
 extern void G_ClientStopUsingTurret(gentity_t *ent);
+#if COD2_HOSTED
+extern int G_DObjGetWorldTagPos(gentity_t *ent, unsigned int tag, vec_t *origin);
+#else
 extern int G_DObjGetWorldTagPos(gentity_t *ent, unsigned short tag, vec_t *origin);
+#endif
 extern void SV_UnlinkEntity(gentity_t *ent);
 extern qboolean SV_inSnapshot(const vec_t *origin, int iEntityNum);
 extern int OnSameTeam(gentity_t *a, gentity_t *b);
@@ -142,7 +146,7 @@ void ClientDisconnect(int clientNum)
 
     if (Scr_IsSystemActive(1)) {
         Scr_AddString("disconnect");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_AddString("-1");
 #else
         Scr_AddString("^1teleport");
@@ -256,7 +260,7 @@ int G_GetNonPVSFriendlyInfo(gentity_t *pSelf, vec_t *vPosition, int iLastUpdateE
                 scaleY = ratioX;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (scaleX < scaleY) {
                 dy = (int)((float)dy * scaleX);
             } else if (scaleY < scaleX) {
@@ -346,7 +350,7 @@ void G_BroadcastVoice(gentity_t *talker, VoicePacket_t *voicePacket)
             continue;
 
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 1.3 bypasses team filtering for intermission recipients. */
             if (otherClient->sess.sessionState == SESS_STATE_INTERMISSION)
                 goto check_team;
@@ -375,7 +379,7 @@ void G_BroadcastVoice(gentity_t *talker, VoicePacket_t *voicePacket)
             if (otherSessState - 1 == 0 || talkerSessState - 1 == 0) {
                 if (!voice_deadChat->current.enabled)
                     continue;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             } else {
                 continue;
 #endif
@@ -412,7 +416,7 @@ void SetClientViewAngle(gentity_t *ent, const vec_t *angle)
 
     client = ent->client;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((client->ps.pm_flags & 1) != 0 && (client->ps.eFlags & 0x300) == 0) {
 #else
     if ((client->ps.pm_flags & 1) == 0 || (client->ps.eFlags & 0x300) != 0) {
@@ -622,7 +626,7 @@ void G_GetPlayerViewOrigin(const gentity_t *ent, vec_t *origin)
         gentity_s *turretEnt = G_EntityForNum(turretEntNum);
 
         if (!G_DObjGetWorldTagPos((gentity_t *)turretEnt, scr_data->tag_player, origin)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\x15G_GetPlayerViewOrigin: Couldn't find [tag_player] on turret\n");
 #else
             Com_Error(1, "G_GetPlayerViewOrigin: couldn't find tag");
@@ -661,7 +665,7 @@ void G_GetPlayerViewOrigin(const gentity_t *ent, vec_t *origin)
     origin[1] += horzBob * vRight[1];
     origin[2] += horzBob * vRight[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     AddLeanToPosition(origin, client->ps.viewangles[1], client->ps.leanf, 16.0f, 20.0f);
 #else
     AddLeanToPosition(origin, client->ps.viewangles[1], client->ps.leanf, 20.0f, 16.0f);
@@ -762,7 +766,7 @@ void ClientUserinfoChanged(int clientNum)
     client->sess.localClient = SV_IsLocalClient(clientNum);
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int predictItems = atoi(Info_ValueForKey(userinfo, "cg_predictItems"));
         client->sess.predictItemPickup = (predictItems != 0) ? 1 : 0;
 #else
@@ -792,7 +796,7 @@ void ClientUserinfoChanged(int clientNum)
                     if (*src == '^') {
                         if (src[1] == 0)
                             break;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
                         /* CoD2x keeps every code, so "^0" (black) stays in the name. */
                         {
 #else
@@ -857,7 +861,7 @@ void ClientUserinfoChanged(int clientNum)
                 if (*src == '^') {
                     if (src[1] == 0)
                         break;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
                     /* CoD2x keeps every code, so "^0" (black) stays in the name. */
                     {
 #else
@@ -902,7 +906,7 @@ void ClientUserinfoChanged(int clientNum)
             clientInfo_t *ci = &level_bgs.clientinfo[clientNum];
 
             ci->clientNum = clientNum;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             I_strncpyz(ci->name, client->sess.cs.name, sizeof(ci->name));
 #else
             I_strncpyz(ci->name, longName, sizeof(ci->name));
@@ -958,7 +962,7 @@ char *ClientConnect(int clientNum, int scriptPersId)
         const char *serverPassword = g_password ? g_password->current.string : "";
 
         if (*serverPassword != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (I_stricmp(serverPassword, "none")) {
 #else
             if (I_stricmp(serverPassword, "")) {

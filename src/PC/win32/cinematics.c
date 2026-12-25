@@ -16,7 +16,7 @@ extern void SND_StopSounds(snd_stopsounds_arg_t);
 extern void SND_EndRawSamples(void);
 extern void Sys_EndStreamedFile(fileHandle_t);
 extern void Sys_BeginStreamedFile(fileHandle_t, int);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int Sys_StreamedRead(void *, int, int, fileHandle_t);
 #else
 extern void Sys_StreamedRead(void *, int, int, fileHandle_t);
@@ -186,7 +186,7 @@ static void RoQPrepMcomp(long int xoff, long int yoff)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Windows 1.3 0x4b2350 queues nextmap directly. The Mac helper at
  * 0xb14f2 inserts an Aspyr distributor movie before IW_logo. */
 static void RoQ_ExecAnySubsequentMovies(void)
@@ -226,7 +226,7 @@ static void RoQShutdown(void)
             if (*clcState == 0) {
                 nextMapStr = (char *)(nextmap->current.string);
                 if (*nextMapStr != '\0') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     RoQ_ExecAnySubsequentMovies();
 #else
                     if (!sAspyrIntroPlayed) {
@@ -312,7 +312,7 @@ void ROQ_UploadCinematicFromHandle(int handle)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void RoQ_CopyRows(const byte *src, byte *dst, int srcStride, int dstStride,
                          int rows, int words)
 {
@@ -606,7 +606,7 @@ static void blitVQQuad32fs(byte **status, unsigned char *data)
                     break;
 
                 case 0x4000:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     move4_32(status[index] + (int32_t)cin.mcomp[*data], status[index], spl);
 #else
                     move4_32(status[index] + cin.mcomp[*data], status[index], spl);
@@ -619,7 +619,7 @@ static void blitVQQuad32fs(byte **status, unsigned char *data)
             break;
 
         case 0x4000:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             move8_32(status[index] + (int32_t)cin.mcomp[*data], status[index], spl);
 #else
             move8_32(status[index] + cin.mcomp[*data], status[index], spl);
@@ -641,7 +641,7 @@ extern void Com_Error(int level, const char *fmt, ...);
 extern void Com_Memset(void *dest, const int val, int count);
 extern int FS_Read(void *buffer, int len, fileHandle_t f);
 extern void SND_RawSamples(int samples, int rate, int width, int channels, const byte *data);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int SND_RawSamplesTime(void);
 #endif
 extern void Con_Close(void);
@@ -654,7 +654,7 @@ static int CIN_findHandle(void)
             return i;
         }
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Error(1, "\x15" "CIN_HandleForVideo: none free");
 #else
     Com_Error(1, "CIN_findHandle: none free");
@@ -684,14 +684,14 @@ int ROQ_PlayCinematic(const char *arg, int x, int y, int w, int h, int systemBit
 
     Com_DPrintf("SCR_PlayCinematic( %s )\n", arg);
     Com_Memset(&cin, 0, sizeof(cin));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The selected handle is stored below, as at Mac 0xb20d2. */
 #else
     cin.currentHandle = -1;
 #endif
     handle = CIN_findHandle();
     currentHandle = handle;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cin.currentHandle = handle;
 #endif
 
@@ -702,7 +702,7 @@ int ROQ_PlayCinematic(const char *arg, int x, int y, int w, int h, int systemBit
     if (cinTable[handle].ROQSize <= 0) {
         Com_DPrintf("play(%s), ROQSize<=0\n", arg);
         cinTable[currentHandle].fileName[0] = '\0';
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (CLC_CONN->state == 0 && *nextmap->current.string)
             RoQ_ExecAnySubsequentMovies();
 #endif
@@ -741,7 +741,7 @@ int ROQ_PlayCinematic(const char *arg, int x, int y, int w, int h, int systemBit
     }
 
     if (handle >= 0) {
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         cinTable[handle].VQ0 = blitVQQuad32fs;
         cinTable[handle].VQ1 = blitVQQuad32fs;
 #endif
@@ -753,7 +753,7 @@ int ROQ_PlayCinematic(const char *arg, int x, int y, int w, int h, int systemBit
             float f = (float)(i * 2 - 255);
             ROQ_UB_tab[i] = (long int)(f * 57.204f + 32.0f);
             ROQ_VR_tab[i] = (long int)(f * 45.364f + 32.0f);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ROQ_UG_tab[i] = (long int)(f * -0x1.70663cp+3f);
             ROQ_VG_tab[i] = (long int)(f * -0x1.75a3c2p+4f + 32.0f);
 #else
@@ -798,14 +798,14 @@ int ROQ_PlayCinematic(const char *arg, int x, int y, int w, int h, int systemBit
         cinTable[currentHandle].roq_id = cin.file[8] | (cin.file[9] << 8);
         cinTable[currentHandle].RoQFrameSize = cin.file[10] | (cin.file[11] << 8) | (cin.file[12] << 16);
         cinTable[currentHandle].roq_flags = cin.file[14] | (cin.file[15] << 8);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         cinTable[currentHandle].roqF0 = (signed char)cin.file[15];
         cinTable[currentHandle].roqF1 = (signed char)cin.file[14];
 #endif
     }
 
     Sys_BeginStreamedFile(cinTable[currentHandle].iFile, 0x10000);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cinTable[currentHandle].status = FMV_PLAY;
 #else
     cinTable[currentHandle].letterBox = 1;
@@ -837,7 +837,7 @@ void ROQ_DrawCinematicFromHandle(int handle)
     float barSize;
     int barSizeCeil;
     float xf, wf;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     MaterialHandle material;
 #else
     int material;
@@ -898,21 +898,21 @@ void ROQ_DrawCinematicFromHandle(int handle)
         barSizeCeil = (int)ceilf(barSize);
         xf = (float)x;
         wf = (float)w;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         material = cls->whiteMaterial;
 #else
         material = (int)(cls->whiteMaterial);
 #endif
 
         re = (refexport_t *)(void *)imp_re;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         re->DrawStretchPic(
 #else
         ((void (*)(float, float, float, float, float, float, float, float, const vec_t *, int))re->DrawStretchPic)(
 #endif
             xf, (float)y, wf, (float)(int)floorf(barSize),
             0.0f, 0.0f, 0.0f, 0.0f, clearColor, material);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         re->DrawStretchPic(
 #else
         ((void (*)(float, float, float, float, float, float, float, float, const vec_t *, int))re->DrawStretchPic)(
@@ -960,7 +960,7 @@ static void RoQReset(void)
         cinTable[currentHandle].roq_id = cin.file[8] | (cin.file[9] << 8);
         cinTable[currentHandle].RoQFrameSize = cin.file[10] | (cin.file[11] << 8) | (cin.file[12] << 16);
         cinTable[currentHandle].roq_flags = cin.file[14] | (cin.file[15] << 8);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         cinTable[currentHandle].roqF0 = (signed char)cin.file[15];
         cinTable[currentHandle].roqF1 = (signed char)cin.file[14];
 #endif
@@ -1014,7 +1014,7 @@ void ROQ_StopCinematic(void)
 
 extern void Com_Memcpy(void *dest, const void *src, int count);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void RoQ_CodebookPixel(byte *dst, int y, int cb, int cr, int bpp, const byte *gray)
 {
     long red, green, blue;
@@ -2158,7 +2158,7 @@ frame_done:
 
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void ROQ_RunCinematic(void)
 {
     if ((unsigned int)CL_handle <= 0xf)
@@ -2254,7 +2254,7 @@ void ROQ_PlayCinematic_f(void)
             if ((unsigned int)CL_handle <= 0xf) {
                 ROQ_RunCinematicFromHandle(CL_handle);
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* EOF shutdown clears currentHandle; Mac 0xb5e4c still indexes it. */
             if ((unsigned int)currentHandle > 0xf)
                 break;

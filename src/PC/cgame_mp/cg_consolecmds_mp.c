@@ -1,6 +1,6 @@
 #include "cod2_feature_config.h"
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "PC/universal/windows_number.h"
 #endif
 #include "imports.h"
@@ -57,7 +57,7 @@ qboolean CG_ConsoleCommand(void);
 qboolean CG_IsConsoleCommandName(const char *cmd);
 void CG_InitConsoleCommands(void);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static const consoleCommand_t commandsList[] = {
     { "viewpos", CG_Viewpos_f },
     { "+scores", CG_ScoresDown_f },
@@ -101,14 +101,14 @@ static const consoleCommand_t commandsList[] = {
     { "cg_shellshock_load", CG_ShellShock_Load_f },
     { "cg_shellshock_save", CG_ShellShock_Save_f },
     { "tell_target", CG_TellTarget_f },
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED_UI
     { "mp_QuickMessage", CG_QuickMessage_f },
 #else
     { "quickmessage", CG_QuickMessage_f },
 #endif
     { "VoiceChat", CG_VoiceChat_f },
     { "VoiceTeamChat", CG_TeamVoiceChat_f },
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     { "mr", NULL },
 #endif
     { NULL, NULL }
@@ -211,7 +211,7 @@ static void CG_ShellShock_f(void)
     CG_SetShellShockParmsFromDvars( (shellshock_parms_t *)((byte *)cgs->shellshockParms));
 
     cg->testShock.time = cg->time;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     cg->testShock.duration = (int)Q_WindowsScaleDoubleToInt(duration, 1000);
 #else
     cg->testShock.duration = (int)floorf((float)duration * 1000.0f + 0.5f);
@@ -393,7 +393,7 @@ void CG_InitConsoleCommands(void)
     CL_AddCgameCommand("stats");
     CL_AddCgameCommand("say");
     CL_AddCgameCommand("say_team");
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     CL_AddCgameCommand("tell");
 #endif
     CL_AddCgameCommand("team");

@@ -1,6 +1,6 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -15,7 +15,7 @@
 #include <string.h>
 #include <math.h>
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 #if defined(__APPLE__)
 #define PB_UNAVAILABLE "PunkBuster is unavailable in the native Mac engine. Choose a server that does not require it."
 #else
@@ -34,7 +34,7 @@ extern const dvar_t *cl_voice;
 extern const dvar_t *com_playerProfile;
 extern const dvar_t *sv_voice;
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
 extern serverStatusDvar_t serverStatusDvars[24];
 #else
 extern serverStatusDvar_t serverStatusDvars[23];
@@ -49,7 +49,7 @@ const char *netSources[3] = { (const char *)&str_002a9e74, (const char *)&str_00
 
 int lastColumn = 0xffffffff;
 
-#if !defined(__EMSCRIPTEN__) && !COD2_APPLE_SDK
+#if !COD2_SYSTEM_SDK
 #    define UI_REGPARM1 __attribute__((regparm(1)))
 #else
 #    define UI_REGPARM1
@@ -154,7 +154,7 @@ extern char xferText[15];
 extern int tleEstimates[80];
 static int tleIndex;
 static char g_mapname[64];
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 const char *UI_Cod2xRadarMapName(void)
 {
     return g_mapname;
@@ -164,7 +164,7 @@ static char g_gametype[64];
 static Bool g_ingameMenusLoaded;
 extern const char *MonthAbbrev[12];
 extern const char *netSources[3];
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
 /* Mac 0x36cf80; index 1 is accepted by the draw helpers and reads zero padding. */
 static const serverFilter_t serverFilters[2] = { { "EXE_ALL", "" }, { 0, 0 } };
 #else
@@ -221,7 +221,11 @@ extern void Menu_Paint(displayContextDef_t *dc, menuDef_t *menu, qboolean full);
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern void Dvar_SetIntByName(const char *name, int value);
+#if COD2_HOSTED
+extern void Dvar_SetBoolByName(const char *name, unsigned char value);
+#else
 extern void Dvar_SetBoolByName(const char *name, int value);
+#endif
 extern void Dvar_SetStringByName(const char *name, const char *value);
 extern int Dvar_GetInt(const char *name);
 extern Bool Dvar_GetBool(const char *name);
@@ -239,7 +243,7 @@ extern int LAN_GetServerStatus(char *serverAddress, char *serverStatus, int maxL
 extern int LAN_AddServer(int source, const char *name, const char *addr);
 extern void LAN_GetServerInfo(int source, int index, char *info, int infoSize);
 extern int LAN_GetServerCount(int source);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int LAN_GetServerPunkBuster(int source, int index);
 extern void CLUI_SetPbClStatus(int status);
 #endif
@@ -252,7 +256,7 @@ extern void LAN_MarkServerDirty(int source, int index, int dirty);
 extern int LAN_UpdateDirtyPings(int source);
 extern void LAN_GetServerAddressString(int source, int index, char *addr, int addrSize);
 extern void LAN_RemoveServer(int source, const char *addr);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void LAN_LoadCachedServers(void);
 #else
 extern int LAN_LoadCachedServers(void);
@@ -456,7 +460,7 @@ FontHandle UI_GetFontHandle(int fontEnum, float scale)
     if (fontEnum == 4) {
         if (ui_smallFont->current.value >= realHeight)
             return sharedUiInfo.assets.smallFont;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (realHeight >= ui_bigFont->current.value)
 #else
         if (ui_bigFont->current.value >= realHeight)
@@ -545,7 +549,7 @@ qboolean Load_ScriptMenu(const char *pszMenu, int imageTrack)
     return 1;
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void UI_DrawMapPreview(const rectDef_t *rect, const vec_t *color, int net)
 {
     int map;
@@ -618,7 +622,7 @@ const char *UI_GetGameTypeDisplayName(const char *pszGameType)
     return pszGameType;
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 void UI_BuildPlayerList(void)
 {
     char cs[0x844];
@@ -662,7 +666,6 @@ void UI_DrawMapLevelshot(void)
     UI_FillRect(0, 0, 640.0f, 480.0f, 0, 0, (const vec_t *)imp_colorBlack);
 }
 
-#ifndef __EMSCRIPTEN__
 void UI_LoadIngameMenus(void)
 {
     MenuList *menuList;
@@ -675,9 +678,8 @@ void UI_LoadIngameMenus(void)
     menuList = UI_LoadMenus("ui_mp/ingame.txt", 3);
     UI_AddMenuList(&uiInfo->uiDC, menuList);
 }
-#endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 void UI_SetMap(const char *mapname, const char *gametype)
 {
     I_strncpyz(g_mapname, mapname, 0x40);
@@ -707,7 +709,7 @@ qboolean UI_OwnerDrawVisible(int flags)
     return visible;
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static int UI_ServersQsortCompare(const void *arg1, const void *arg2)
 {
     int s1 = *(const int *)arg1;
@@ -720,7 +722,7 @@ static int UI_ServersQsortCompare(const void *arg1, const void *arg2)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static int UI_PlayerProfilesQsortCompare(const void *arg1, const void *arg2)
 {
     int idx1 = *(const int *)arg1;
@@ -741,7 +743,7 @@ static int UI_PlayerProfilesQsortCompare(const void *arg1, const void *arg2)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void UI_SelectCurrentMap(void)
 {
     byte cstate[0x844];
@@ -802,7 +804,7 @@ qboolean UI_CheckExecKey(int key)
     if (!menu)
         return 0;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
     if ((key >= 0xc8 && key <= 0xce) ||
         key == 0x0d || key == 0xbf ||
         key == 0x09 ||
@@ -821,7 +823,7 @@ qboolean UI_CheckExecKey(int key)
     return 0;
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void UI_VerifyLanguage(void)
 {
     int oldLanguage = Dvar_GetInt("loc_language");
@@ -840,12 +842,11 @@ static void UI_VerifyLanguage(void)
 
 extern void *imp_loc_warnings;
 extern void *imp_loc_warningsAsErrors;
-#ifndef __EMSCRIPTEN__
 const char *UI_SafeTranslateString(const char *reference)
 {
     const char *ref = reference;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     const char *translated = 0;
     if (ref[0] == 0x15)
         ref++;
@@ -876,9 +877,8 @@ const char *UI_SafeTranslateString(const char *reference)
     strcpy(errorString, ref);
     return errorString;
 }
-#endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void UI_AddServerToFavoritesList(const char *name, const char *address)
 {
     const char *message;
@@ -924,7 +924,7 @@ static void UI_AddServerToFavoritesList(const char *name, const char *address)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 Bool UI_GetOpenOrCloseMenuOnDvarArgs(const char **args, const char *cmd,
                                      char *dvarName, char *testValue, char *menuName)
 {
@@ -981,7 +981,7 @@ static void UI_AddServerStatusDvarRows(serverStatusInfo_t *info)
                 info->lines[index][3] = atoi(info->lines[index][3]) ? "@EXE_YES" : "@EXE_NO";
 
             index++;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             break;
 #endif
         }
@@ -1028,7 +1028,7 @@ static int __attribute_regparm__(2) UI_GetServerStatusInfo(const char *serverAdd
 
             key = p;
             slash = strchr(key, '\\');
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!slash) {
                 p = 0;
                 break;
@@ -1040,7 +1040,7 @@ static int __attribute_regparm__(2) UI_GetServerStatusInfo(const char *serverAdd
 
             *slash++ = '\0';
             value = slash;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             p = value;
 #endif
 
@@ -1133,7 +1133,7 @@ static int __attribute_regparm__(2) UI_GetServerStatusInfo(const char *serverAdd
     return 1;
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 void UI_FeederSelection(float feederID, int index)
 {
     if (feederID == 4.0f) {
@@ -1141,7 +1141,7 @@ void UI_FeederSelection(float feederID, int index)
         int mapVal = (ui_currentNetMap)->current.integer;
         /* A saved or typed map position past the list has no cinematic to stop. */
         int inList = mapVal >= 0 && mapVal < sharedUiInfo.mapCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         int cinHandle = inList ? sharedUiInfo.mapList[mapVal].cinematic : -1;
 #else
         int offset = mapVal * 164;
@@ -1151,7 +1151,7 @@ void UI_FeederSelection(float feederID, int index)
 
         if (cinHandle >= 0) {
             CIN_StopCinematic(cinHandle);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             sharedUiInfo.mapList[mapVal].cinematic = -1;
 #else
             *(int *)((byte *)&sharedUiInfo + 4960 + 12 + offset) = -1;
@@ -1215,7 +1215,7 @@ void UI_FeederSelection(float feederID, int index)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void UI_GetGameTypesList(void)
 {
     char szGameTypeList[0x1000];
@@ -1318,7 +1318,7 @@ void UI_Pause(qboolean b)
     }
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 #if defined(COD2_X64)
 static void UI_Sweep_f(void)
 {
@@ -1369,7 +1369,7 @@ void UI_OpenMenu_f(void)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 void UI_CloseMenu_f(void)
 {
     Menus_CloseByName(&uiInfo->uiDC, Cmd_Args(1));
@@ -1380,7 +1380,7 @@ void UI_CloseMenu_f(void)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 void UI_Init(void)
 {
     byte *legacyBase;
@@ -1580,14 +1580,14 @@ static inline __attribute__((always_inline)) void UI_KeyEvent_impl(int key, qboo
     Dvar_SetIntByName("cl_paused", 0);
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 void UI_KeyEvent(int key, qboolean down)
 {
     UI_KeyEvent_impl(key, down);
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 void UI_MouseEvent(int dx, int dy)
 {
     int *cursorX = &uiInfo->uiDC.cursorx;
@@ -1612,7 +1612,7 @@ void UI_MouseEvent(int dx, int dy)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 void UI_MouseEventAbsolute(int x, int y)
 {
     int *cursorX = &uiInfo->uiDC.cursorx;
@@ -1637,14 +1637,14 @@ void UI_MouseEventAbsolute(int x, int y)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 uiMenuCommand_t UI_GetActiveMenu(void)
 {
     return uiInfo->currentMenuType;
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 qboolean UI_SetActiveMenu(int menu)
 {
     byte *legacyBase;
@@ -1760,9 +1760,7 @@ qboolean UI_SetActiveMenu(int menu)
         (*(byte *)&((LegacyHacks *)legacyBase)->ui_newScriptMenu[0]) = 0;
         ((LegacyHacks *)legacyBase)->ui_newScriptMenuIndex = -1;
 
-#if defined(COD2_X64)
         if (COD2_NATIVE_TRACE_ENABLED())
-#endif
         Com_Printf("script menu '%s': join dvars auto='%s' allies='%s' axis='%s'\n",
                    ((LegacyHacks *)legacyBase)->ui_scriptMenu,
                    Dvar_GetVariantString("ui_allow_joinauto"),
@@ -1782,7 +1780,7 @@ qboolean UI_SetActiveMenu(int menu)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 qboolean UI_IsFullscreen(void)
 {
     return Menus_AnyFullScreenVisible(&uiInfo->uiDC);
@@ -1836,7 +1834,7 @@ float UI_GetBlurRadius(void)
     return uiInfo->uiDC.blurRadiusOut;
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 qboolean UI_AnyFullScreenMenuVisible(void)
 {
     return Menus_AnyFullScreenVisible(&uiInfo->uiDC);
@@ -1877,7 +1875,7 @@ const char *UI_ReplaceConversions(const char *sourceString, ConversionArguments 
 
 const char *UI_ReplaceConversionString(const char *sourceString, const char *replaceString)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     ConversionArguments arguments = { 1, { replaceString } };
     return UI_ReplaceConversions(sourceString, &arguments);
 #else
@@ -1889,7 +1887,7 @@ const char *UI_ReplaceConversionString(const char *sourceString, const char *rep
 #endif
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 void UI_CloseAll(void)
 {
     Menus_CloseAll(&uiInfo->uiDC);
@@ -2030,7 +2028,7 @@ MaterialHandle UI_FeederItemImage(const float feederID, int index)
 
     map = &sharedUiInfo.mapList[mapIndex];
     if (!map->levelShot) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         map->levelShot = CL_RegisterMaterialNoMip(map->imageName, 3);
 #else
         map->levelShot = CL_RegisterMaterialNoMip(map->mapLoadName, 3);
@@ -2040,7 +2038,6 @@ MaterialHandle UI_FeederItemImage(const float feederID, int index)
     return map->levelShot;
 }
 
-#ifndef __EMSCRIPTEN__
 void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, int horzAlign, int vertAlign, float scale, const vec_t *color, int style)
 {
     float xScale;
@@ -2053,7 +2050,7 @@ void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float
     CalcSplitScreenTextOffset(font, &y);
     CalcScreenPlacement(&x, &y, &xScale, &yScale, horzAlign, vertAlign);
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Windows 1.3 rounds with fistp(x + 2^-30) in Direct3D's single-precision
      * FPU mode (0x5322ee, 0x53238e): an exact half goes to the even pixel. */
     x = __builtin_rintf(x);
@@ -2065,7 +2062,6 @@ void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float
 
     CL_DrawTextPhysical(text, maxChars, font, x, y, xScale, yScale, color, style);
 }
-#endif
 
 void UI_DrawTextWithCursor(const char *text, int maxChars, FontHandle font, float x, float y, int horzAlign, int vertAlign, float scale, const vec_t *color, int style, int cursorPos, int cursor)
 {
@@ -2077,7 +2073,7 @@ void UI_DrawTextWithCursor(const char *text, int maxChars, FontHandle font, floa
     CalcSplitScreenTextOffset(font, &y);
     CalcScreenPlacement(&x, &y, &xScale, &yScale, horzAlign, vertAlign);
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Windows 1.3 rounds with fistp(x + 2^-30) in Direct3D's single-precision
      * FPU mode (0x5322ee, 0x53238e): an exact half goes to the even pixel. */
     x = __builtin_rintf(x);
@@ -2090,7 +2086,6 @@ void UI_DrawTextWithCursor(const char *text, int maxChars, FontHandle font, floa
     CL_DrawTextPhysicalWithCursor(text, maxChars, font, x, y, xScale, yScale, color, style, cursorPos, (signed char)cursor);
 }
 
-#ifndef __EMSCRIPTEN__
 static void UI_StartServerRefresh(qboolean full)
 {
     qtime_t q;
@@ -2139,16 +2134,14 @@ static void UI_StartServerRefresh(qboolean full)
         if (debugProtocol[0])
             Cbuf_ExecuteText(0, va("globalservers %d %s full empty\n", 0, debugProtocol));
         else
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
             Cbuf_ExecuteText(0, va("globalservers %d %d full empty\n", 0, 118));
 #else
             Cbuf_ExecuteText(0, va("globalservers %d %d full empty\n", 0, 0x73));
 #endif
     }
 }
-#endif
 
-#ifndef __EMSCRIPTEN__
 static void UI_InsertServerAtPosition(int serverIndex, int position)
 {
     int numServers = sharedUiInfo.serverStatus.numDisplayServers;
@@ -2170,9 +2163,8 @@ static void UI_InsertServerAtPosition(int serverIndex, int position)
 
     displayServers[position] = serverIndex;
 }
-#endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void UI_RemoveDuplicateFromFavorites(int serverIndex)
 {
     int numServers = sharedUiInfo.serverStatus.numDisplayServers;
@@ -2197,10 +2189,9 @@ static void UI_RemoveDuplicateFromFavorites(int serverIndex)
 }
 #endif
 
-#ifndef __EMSCRIPTEN__
 static void UI_BinaryInsertServer(int serverIndex)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
     /* Mac 0x15257d-0x152711 keeps the tested midpoint as the next base. */
     int remaining = sharedUiInfo.serverStatus.numDisplayServers;
     int offset = 0;
@@ -2266,9 +2257,8 @@ static void UI_BinaryInsertServer(int serverIndex)
     UI_InsertServerAtPosition(serverIndex, position);
 #endif
 }
-#endif
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static void __attribute_regparm__(0) UI_BuildServerDisplayList(qboolean force)
 {
     char info_buf[0x400];
@@ -2466,7 +2456,7 @@ static int UI_UpdateMapVisibility(int listIndex)
     int i, visCount = 0;
     byte *p = (byte *)&sharedUiInfo;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     (void)p;
     for (i = 0; i < numMaps; i++) {
         sharedUiInfo.mapList[i].active = 0;
@@ -2497,7 +2487,7 @@ static void UI_SelectFirstVisibleMap(int currentMapIdx)
     (void)p;
 #endif
     if (currentMapIdx >= 0 && currentMapIdx < numMaps) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (sharedUiInfo.mapList[currentMapIdx].active != 0) {
 #else
         int off = currentMapIdx * 0xa4;
@@ -2506,7 +2496,7 @@ static void UI_SelectFirstVisibleMap(int currentMapIdx)
 
             int listIdx = 0;
             for (i = 0; i < numMaps; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (sharedUiInfo.mapList[i].active != 0) {
 #else
                 if (*(int *)(p + 0x13f4 + i * 0xa4) != 0) {
@@ -2530,7 +2520,7 @@ static void UI_SelectFirstVisibleMap(int currentMapIdx)
             firstVisible = 0;
         } else {
             for (i = 1; i < numMaps; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (sharedUiInfo.mapList[i].active != 0) {
                     firstVisible = i;
 #else
@@ -2638,7 +2628,7 @@ qboolean UI_OwnerDrawHandleKey(int ownerDraw, int flags, float *special, int key
         }
         return 0;
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     case 0xf5:
 #else
     case 0xf4:
@@ -2708,7 +2698,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
             return "";
 
         for (i = 0; i < numMaps; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (sharedUiInfo.mapList[i].active) {
                 if (count == index)
                     return sharedUiInfo.mapList[i].mapName;
@@ -2744,6 +2734,17 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
         if (index < 0 || index >= sharedUiInfo.serverStatus.numDisplayServers)
             return "";
 
+#if COD2_HOSTED
+        if (ui_netSource->current.integer == 1 && LAN_ServerIsDirty(1, sharedUiInfo.serverStatus.displayServers[index])) {
+            /* The directory supplied only an address. Never show cached
+               details from another row while this one awaits its reply. */
+            if (column == 2) {
+                LAN_GetServerAddressString(1, sharedUiInfo.serverStatus.displayServers[index], clientBuff, sizeof(clientBuff));
+                return clientBuff;
+            }
+            return column == (COD2_IS_PATCH_13 ? 10 : 9) ? "..." : "";
+        }
+#endif
         if (column != lastColumn ||
             uiInfo->uiDC.realTime + 5000 < lastTime) {
             LAN_GetServerInfo((ui_netSource)->current.integer,
@@ -2755,7 +2756,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
 
         pingVal = atoi(Info_ValueForKey(info, "ping"));
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
         if (column <= 10) {
 #else
         if (column <= 9) {
@@ -2784,7 +2785,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
                 if (numM <= 0)
                     return mapName;
                 for (mi = 0; mi < numM; mi++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (I_stricmp(mapName, sharedUiInfo.mapList[mi].mapLoadName) == 0)
                         return sharedUiInfo.mapList[mi].mapName;
 #else
@@ -2821,7 +2822,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
                     return "X";
                 return "";
             case 9:
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
                 return atoi(Info_ValueForKey(info, "pb")) ? "X" : "";
             case 10:
 #endif
@@ -2837,7 +2838,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
         if ((unsigned)column > 3)
             return "";
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             const char *text = sharedUiInfo.serverStatusInfo.lines[index][column];
             if (!text)
                 return "";
@@ -2858,7 +2859,7 @@ const char *UI_FeederItemText(float feederID, int index, int column, MaterialHan
         if (index < 0 || index >= sharedUiInfo.modCount)
             return "";
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const char *desc = sharedUiInfo.modList[index].modDescr;
             if (desc && desc[0] != '\0')
                 return desc;
@@ -2987,7 +2988,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         if (gtName[0] == '\0')
             gtName = "EXE_ALL";
         text = UI_SafeTranslateString(gtName);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -3006,7 +3007,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         text = SEH_LocalizeTextMessage(
             va("EXE_NETSOURCE\x14%s", netSources[(ui_netSource)->current.integer]),
             "net source", 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -3033,7 +3034,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         text = SEH_LocalizeTextMessage(
             va("EXE_SERVERFILTER\x14%s", serverFilters[filterType].description),
             "server filter", 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
         UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -3060,7 +3061,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             if (gtName[0] == '\0')
                 gtName = "EXE_ALL";
             text = UI_SafeTranslateString(gtName);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -3103,7 +3104,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             int waitResponse;
             const char *countText;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             lowLight[0] = (float)((double)color[0] * 0.8);
             lowLight[1] = (float)((double)color[1] * 0.8);
             lowLight[2] = (float)((double)color[2] * 0.8);
@@ -3117,7 +3118,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
 
             {
                 int realTime = uiInfo->uiDC.realTime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float phase = (float)(realTime / 75);
 #else
                 float phase = (float)(realTime % 1000);
@@ -3139,14 +3140,14 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
                 serverCount = LAN_GetServerCount((ui_netSource)->current.integer);
                 {
                     char tempString[64];
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
                     int convArgs[10];
                     int ci;
 #endif
 
                     text = UI_SafeTranslateString("EXE_GETTINGINFOFORSERVERS");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                     sprintf(tempString, "%d", serverCount);
                     countText = UI_ReplaceConversionString(text, tempString);
 #else
@@ -3160,7 +3161,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
                 }
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             UI_DrawText(countText, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, newColor, textStyle);
 #else
             UI_DrawText(countText, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, newColor, textStyle);
@@ -3168,7 +3169,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         } else {
 
             char tempString[64];
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED_UI
             int convArgs[10];
             int ci;
 #endif
@@ -3176,7 +3177,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             I_strncpyz(tempString, Dvar_GetVariantString(va("ui_lastServerRefresh_%i", (ui_netSource)->current.integer)), 64);
             text = UI_SafeTranslateString("EXE_REFRESHTIME");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             text = UI_ReplaceConversionString(text, tempString);
 #else
             for (ci = 0; ci < 10; ci++)
@@ -3186,7 +3187,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             text = UI_ReplaceConversions(text, (ConversionArguments *)convArgs);
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -3207,7 +3208,9 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+    /* The 1.3 menus use 253 for the join filter, 254 for the movie
+       preview and 255 for the selected map. These IDs do not depend on pointer size. */
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
     case 253:
 #else
     case 252:
@@ -3223,7 +3226,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
             if (gtName[0] == '\0')
                 gtName = "EXE_ALL";
             text = UI_SafeTranslateString(gtName);
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
             UI_DrawText(text, 0x7fffffff, font, rect[0], rect[1], 0, 0, scale, color, textStyle);
@@ -3232,7 +3235,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
     case 254:
 #else
     case 253:
@@ -3255,7 +3258,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
     case 255:
 #else
     case 254:
@@ -3265,7 +3268,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 265:
 #else
     case 263:
@@ -3273,7 +3276,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         UI_DrawRecordLevel((rectDef_t *)rect);
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 266:
 #else
     case 264:
@@ -3290,7 +3293,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         return;
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     case 265:
     case 266:
 #endif
@@ -3299,7 +3302,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
     case 269:
     case 270:
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int targetTalker = ownerDraw - 267;
 #else
         int targetTalker = ownerDraw - 265;
@@ -3320,7 +3323,7 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
         if (clientNum < 0)
             return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (clientNum >= 64)
             return;
 #else
@@ -3351,13 +3354,13 @@ void UI_OwnerDraw(float x, float y, float w, float h, int horzAlign, int vertAli
 
             {
                 float scaledHeight = (float)((int)((float)textHeight * actualScale));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float textY = (scaledHeight + rect[1]) + (rect[3] - scaledHeight) * 0.5f;
 #else
                 float textY = rect[1] + (rect[3] - scaledHeight) * 0.5f + scaledHeight;
 #endif
                 float textX = rect[0] + rect[2] + 2.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* A talker absent from the rebuilt list has no owned name. */
                 UI_DrawText(num >= 0 ? sharedUiInfo.playerNames[num] : "", 32, font, textX, textY, *(int *)&rect[4], *(int *)&rect[5], scale, color, textStyle);
 #else
@@ -3395,7 +3398,7 @@ static int UI_StrContains(const char *str, const char *charset)
     return 0;
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 static inline __attribute__((always_inline)) void UI_UpdateServerCount(void)
 {
     int serverCount = LAN_GetServerCount((ui_netSource)->current.integer);
@@ -3433,7 +3436,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
     UI_UpdateServerCount();
 
     for (i = 0; i < 16; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         serverAddr = (byte *)sharedUiInfo.pendingServerStatus.server[i].adrstr;
         hostName = (byte *)sharedUiInfo.pendingServerStatus.server[i].name;
         hostName2 = hostName;
@@ -3447,7 +3450,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
 #endif
 
         if (!*pendingFlag) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         reuse_slot:
 #endif
             UI_GetServerStatusInfo((const char *)serverAddr, 0);
@@ -3475,7 +3478,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
                 sharedUiInfo.pendingServerStatus.num = curServer;
 
                 numResults = uiInfo->numFoundPlayerServers;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 Com_sprintf(uiInfo->foundPlayerServerNames[numResults], 0x40, "searching %d/%d...", curServer, numFound);
 #else
                 Com_sprintf((char *)((byte *)uiInfo + 0xc60 + numResults * 64), 0x40, "searching %d/%d...", curServer, numFound);
@@ -3489,7 +3492,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
         if (!statusResult) {
 
             if (!*pendingFlag)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 goto reuse_slot;
 #else
                 continue;
@@ -3501,7 +3504,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
                     continue;
             }
             numTimeOuts++;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             goto reuse_slot;
 #else
             continue;
@@ -3532,7 +3535,7 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
                         continue;
                     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     I_strncpyz(uiInfo->foundPlayerServerAddresses[numResults], (const char *)serverAddr, 0x40);
                     I_strncpyz(uiInfo->foundPlayerServerNames[numResults], (const char *)hostName2, 0x40);
 #else
@@ -3545,14 +3548,14 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_sprintf(uiInfo->foundPlayerServerNames[uiInfo->numFoundPlayerServers], 0x40, "searching %d/%d...", sharedUiInfo.pendingServerStatus.num, numFound);
 #else
         Com_sprintf((char *)((byte *)uiInfo + 0xc60 + uiInfo->numFoundPlayerServers * 64), 0x40, "searching %d/%d...", sharedUiInfo.pendingServerStatus.num, numFound);
 #endif
         *pendingFlag = 0;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         goto reuse_slot;
 #else
         if (!*pendingFlag)
@@ -3578,14 +3581,14 @@ static void BM_NOINLINE UI_BuildFindPlayerList(void)
 
     numResults = uiInfo->numFoundPlayerServers;
     if (numResults == 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_sprintf(uiInfo->foundPlayerServerNames[0], 0x40, "no servers found");
 #else
         Com_sprintf((char *)((byte *)uiInfo + 0xc60), 0x40, "no servers found");
 #endif
     } else {
         const char *plural = (numResults == 2) ? "" : "s";
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_sprintf(uiInfo->foundPlayerServerNames[numResults], 0x40, "%d server%s found with player %s", numResults - 1, plural, uiInfo->findPlayerName);
 #else
         Com_sprintf(uiInfo->foundPlayerServerNames[numResults - 1], 0x40, "%d server%s found with player %s", numResults - 1, plural, uiInfo->findPlayerName);
@@ -3660,6 +3663,9 @@ static void UI_REGPARM1 UI_BuildServerStatus(int force)
     UI_BuildServerStatus_impl(force);
 }
 
+#if COD2_HOSTED
+#include "ui_main_mp/01.inc"
+#endif
 void UI_Refresh(void)
 {
     int netSource;
@@ -3667,11 +3673,16 @@ void UI_Refresh(void)
     static int refreshTraceCount;
     static int fileTraceCount;
 
+#if COD2_HOSTED
+#include "ui_main_mp/02.inc"
+#endif
     if (Menu_Count(&uiInfo->uiDC) <= 0)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (COD2_NATIVE_TRACE_ENABLED() && fileTraceCount < 40) {
+#elif COD2_HOSTED
+    if (fileTraceCount < 40 && COD2_DEBUG_ENV("MTRACE")) {
 #else
     if (fileTraceCount < 40) {
 #endif
@@ -3694,13 +3705,15 @@ void UI_Refresh(void)
         fileTraceCount++;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (COD2_NATIVE_TRACE_ENABLED() && refreshTraceCount < 80 && (uiInfo->currentMenuType || uiInfo->uiDC.openMenuCount > 0)) {
+#elif COD2_HOSTED
+    if (refreshTraceCount < 80 && COD2_DEBUG_ENV("MTRACE") && (uiInfo->currentMenuType || uiInfo->uiDC.openMenuCount > 0)) {
 #else
     if (refreshTraceCount < 80 && (uiInfo->currentMenuType || uiInfo->uiDC.openMenuCount > 0)) {
 #endif
         int i;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (COD2_NATIVE_TRACE_ENABLED())
 #else
         if (COD2_DEBUG_ENV("MTRACE"))
@@ -3735,7 +3748,7 @@ void UI_Refresh(void)
 
         UI_UpdateServerCount();
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
         if (LAN_UpdateDirtyPings(ui_netSource->current.integer)) {
 #else
         if (LAN_UpdateDirtyPings(netSource)) {
@@ -3756,7 +3769,7 @@ void UI_Refresh(void)
                 Com_Printf("%d servers listed in browser with %d players.\n",
                            listedServers, listedPlayers);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 filteredServers = LAN_GetServerCount(ui_netSource->current.integer) - sharedUiInfo.serverStatus.numDisplayServers;
 #else
                 filteredServers = LAN_GetServerCount(netSource) - listedServers;
@@ -3797,7 +3810,7 @@ void UI_RunMenuScript(const char **args)
     char buff[1024];
     char buff2[2048];
     char out[32];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     char addr[4096];
 #else
     char addr[2048];
@@ -3813,7 +3826,7 @@ void UI_RunMenuScript(const char **args)
 
     if (I_stricmp(name, "StartServer") == 0) {
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
         if (ui_dedicated->current.integer == 0) {
             Bool serverPb = Dvar_GetBool("sv_punkbuster");
             Bool clientPb = Dvar_GetBool("cl_punkbuster");
@@ -3833,7 +3846,7 @@ void UI_RunMenuScript(const char **args)
                              sharedUiInfo.gameTypes[(ui_netGameType)->current.integer].gameType);
         {
             int mapIdx = (ui_currentNetMap)->current.integer;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const char *mapName = sharedUiInfo.mapList[mapIdx].mapLoadName;
 #else
             int offset = mapIdx * 41 + mapIdx;
@@ -3932,7 +3945,7 @@ void UI_RunMenuScript(const char **args)
             int numGT = sharedUiInfo.numGameTypes;
             if (numGT > 0) {
                 for (i = 0; i < numGT; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (I_stricmp(curGameType, sharedUiInfo.gameTypes[i].gameType) == 0) {
 #else
                     if (I_stricmp(curGameType, *(const char **)((byte *)&sharedUiInfo + 0x114c + i * 8)) == 0) {
@@ -3950,7 +3963,7 @@ void UI_RunMenuScript(const char **args)
             int numMaps = sharedUiInfo.mapCount;
             if (numMaps > 0) {
                 for (i = 0; i < numMaps; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     sharedUiInfo.mapList[i].active = (sharedUiInfo.mapList[i].typeBits >> gtIdx) & 1;
 #else
                     byte *entry = (byte *)&sharedUiInfo + i * 0xa4;
@@ -3997,7 +4010,7 @@ void UI_RunMenuScript(const char **args)
             modName = namePtr;
             modDesc = namePtr + nameLen;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             sharedUiInfo.modList[modCount].modName = String_Alloc(modName);
 
             modCount = sharedUiInfo.modCount;
@@ -4025,7 +4038,7 @@ void UI_RunMenuScript(const char **args)
         int mapIdx = (ui_currentNetMap)->current.integer;
         if (mapIdx < 0 || mapIdx >= sharedUiInfo.mapCount)
             return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         const char *mapName = sharedUiInfo.mapList[mapIdx].mapLoadName;
 #else
         int offset = mapIdx * 41 + mapIdx;
@@ -4041,7 +4054,7 @@ void UI_RunMenuScript(const char **args)
         if (mapIdx < 0 || mapIdx >= sharedUiInfo.mapCount)
             return;
         {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             const char *mapName = sharedUiInfo.mapList[mapIdx].mapLoadName;
 #else
             int offset = mapIdx * 41 + mapIdx;
@@ -4094,7 +4107,7 @@ void UI_RunMenuScript(const char **args)
         uiInfo->playerProfileCount = 0;
         uiInfo->playerProfileStatus.sortDir = 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         fileList = FS_ListFiles("players", "/", 1, &sortColumn, 3);
 #else
         fileList = FS_ListFiles("players", "/", 1, &sortColumn, 0);
@@ -4103,7 +4116,7 @@ void UI_RunMenuScript(const char **args)
         if (sortColumn > 0) {
             for (i = 0; i < sortColumn; i++) {
                 int profileIdx = uiInfo->playerProfileCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 /* A folder whose name starts with a dot is hidden on these systems and is
                  * never a player's profile (a launcher may keep its own files in one). */
                 if (fileList[i][0] == '.')
@@ -4114,7 +4127,7 @@ void UI_RunMenuScript(const char **args)
             }
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         FS_FreeFileList((const char **)fileList, 3);
 #else
         FS_FreeFileList((const char **)fileList, 0);
@@ -4240,7 +4253,7 @@ void UI_RunMenuScript(const char **args)
                 for (i = 0; i < np; i++)
                     uiInfo->playerProfileStatus.displayProfile[i] = i;
                 qsort(uiInfo->playerProfileStatus.displayProfile, np, 4, UI_PlayerProfilesQsortCompare);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 for (i = uiInfo->uiDC.openMenuCount - 1; i >= 0; i--) {
                     menuDef_t *menu = uiInfo->uiDC.menuStack[i];
                     if (menu->window.dynamicFlags[0] & 4)
@@ -4289,7 +4302,7 @@ void UI_RunMenuScript(const char **args)
             Menus_OpenByName(&uiInfo->uiDC, "profile_delete_fail_popmenu");
             return;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         selName = ui_playerProfileSelected->current.string;
         numProfiles = uiInfo->playerProfileCount;
 #endif
@@ -4383,7 +4396,7 @@ void UI_RunMenuScript(const char **args)
                 *(end - 4) = '\0';
 
             I_strupr(filePtr);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             sharedUiInfo.movieList[i] = String_Alloc(filePtr);
 #else
             *(const char **)((byte *)&sharedUiInfo + 0x677c + i * 4) = String_Alloc(filePtr);
@@ -4407,7 +4420,7 @@ void UI_RunMenuScript(const char **args)
         /* Without a mod in the list there is none to start. */
         if (sharedUiInfo.modIndex < 0 || sharedUiInfo.modIndex >= sharedUiInfo.modCount)
             return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Dvar_SetStringByName("fs_game", sharedUiInfo.modList[sharedUiInfo.modIndex].modName);
 #else
         Dvar_SetStringByName("fs_game",
@@ -4472,13 +4485,7 @@ void UI_RunMenuScript(const char **args)
             LAN_GetServerAddressString((ui_netSource)->current.integer,
                                        sharedUiInfo.serverStatus.displayServers[selectedServer],
                                        sharedUiInfo.serverStatusAddress, 0x40);
-#ifdef __EMSCRIPTEN__
-            Menu_SetFeederSelection(&uiInfo->uiDC, 0, 0xd, 0, 0);
-            sharedUiInfo.serverStatusInfo.numLines = 0;
-            sharedUiInfo.nextServerStatusRefresh = uiInfo->uiDC.realTime + 500;
-#else
             UI_BuildServerStatus(1);
-#endif
         }
         return;
     }
@@ -4501,12 +4508,16 @@ void UI_RunMenuScript(const char **args)
             int selectedServer = sharedUiInfo.serverStatus.currentServer;
             if (selectedServer < 0 || selectedServer >= sharedUiInfo.serverStatus.numDisplayServers)
                 return;
+#if COD2_HOSTED
+            if (ui_netSource->current.integer == 1 && LAN_ServerIsDirty(1, sharedUiInfo.serverStatus.displayServers[selectedServer]))
+                return;
+#endif
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
             if (LAN_GetServerPunkBuster(ui_netSource->current.integer,
                                        sharedUiInfo.serverStatus.displayServers[selectedServer]) == 1 &&
                 !Dvar_GetBool("cl_punkbuster")) {
-#if COD2_APPLE_SDK /* both game versions: there is no PunkBuster for this engine */
+#if COD2_SYSTEM_SDK /* both game versions: there is no PunkBuster for this engine */
                 Dvar_SetStringByName("com_errorMessage", PB_UNAVAILABLE);
                 Menus_OpenByName(&uiInfo->uiDC, "error_popmenu");
 #else
@@ -4688,11 +4699,11 @@ void UI_RunMenuScript(const char **args)
         return;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     if (I_stricmp(name, "setPbClStatus") == 0) {
         int status;
         if (Int_Parse(args, &status)) {
-#if COD2_APPLE_SDK /* both game versions: there is no PunkBuster for this engine */
+#if COD2_SYSTEM_SDK /* both game versions: there is no PunkBuster for this engine */
             Dvar_SetBoolByName("cl_punkbuster", 0);
             if (status) {
                 Dvar_SetStringByName("com_errorMessage", PB_UNAVAILABLE);
@@ -4778,7 +4789,7 @@ void UI_RunMenuScript(const char **args)
     Com_Printf("unknown UI script %s\n", name);
 }
 
-#ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 
 int UI_FeederCount(float feederID)
 {
@@ -4840,6 +4851,8 @@ int UI_FeederCount(float feederID)
     return 0;
 }
 
+#endif
+
 static void UI_DrawCenteredText(const char *text, FontHandle font, float scale, float y, const vec_t *color, int style)
 {
     float actualScale = CL_NormalizedTextScale(font, scale);
@@ -4849,7 +4862,7 @@ static void UI_DrawCenteredText(const char *text, FontHandle font, float scale, 
     UI_DrawText(text, 0x7fffffff, font, x, y, 0, 0, scale, color, style);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void UI_DrawCenteredTextAt(const char *text, FontHandle font, float scale, float centerPoint, float y, const vec_t *color, int style)
 {
     float actualScale = CL_NormalizedTextScale(font, scale);
@@ -4865,14 +4878,14 @@ static void UI_ReadableSize_wrap(char *buf, int bufsize, int value)
 
 static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, float yStart, FontHandle font, float scale)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     scale = 0.35f;
 #endif
     LegacyHacks *legacyBase = legacyHacks;
     int downloadSize = legacyBase->cl_downloadSize;
     int downloadCount = legacyBase->cl_downloadCount;
     int downloadTime = legacyBase->cl_downloadTime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int transferStarted = downloadCount > 0xfff && downloadTime != 0;
 #endif
     vec_t color[4];
@@ -4916,7 +4929,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
 
     {
         float yDl = yStart + 210.0f;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         float yEta = yStart + 230.0f;
         float yXfer = yStart + 250.0f;
 #else
@@ -4930,7 +4943,11 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
         UI_DrawText(UI_SafeTranslateString(xferText), 64, font, 24.0f, yXfer, 0, 0, scale, ltGrey, 3);
 
         if (downloadSize > 0)
+#if COD2_HOSTED
+            text = va("%s (%lld%%)", downloadName, (long long)downloadCount * 100 / downloadSize);
+#else
             text = va("%s (%d%%)", downloadName, downloadCount * 100 / downloadSize);
+#endif
         else
             text = downloadName;
 
@@ -4991,7 +5008,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                     int hours = timeleft / 3600;
                     int remainder = timeleft - hours * 3600;
                     int minutes = remainder / 60;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     const char *minutesText = UI_SafeTranslateString("EXE_MINUTES");
                     const char *hoursText = UI_SafeTranslateString("EXE_HOURS");
                     Com_sprintf(dlTimeBuf, 64, "%d %s %d %s", hours, hoursText, minutes, minutesText);
@@ -5003,7 +5020,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
 
                     int minutes = timeleft / 60;
                     int secs = timeleft - minutes * 60;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     const char *secondsText = UI_SafeTranslateString("EXE_SECONDS");
                     const char *minutesText = UI_SafeTranslateString("EXE_MINUTES");
                     Com_sprintf(dlTimeBuf, 64, "%d %s %d %s", minutes, minutesText, secs, secondsText);
@@ -5022,7 +5039,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                     const char *copiedStr = UI_SafeTranslateString("EXE_COPIED");
                     const char *ofStr = UI_SafeTranslateString("EXE_OF");
                     text = va("(%s %s %s %s)", dlSizeBuf, ofStr, totalSizeBuf, copiedStr);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     UI_DrawCenteredTextAt(text, font, scale, centerPoint, yStart + 320.0f, ltGrey, 6);
 #else
                     UI_DrawCenteredText(text, font, scale, yStart + 320.0f, ltGrey, 6);
@@ -5033,13 +5050,13 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
 
         estimating:
             text = UI_SafeTranslateString("EXE_ESTIMATING");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             UI_DrawCenteredTextAt(text, font, scale, centerPoint, yEta, ltGrey, 6);
 #else
             UI_DrawCenteredText(text, font, scale, yEta, ltGrey, 6);
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!transferStarted || downloadSize != 0) {
 #else
             if (downloadSize != 0) {
@@ -5053,7 +5070,7 @@ static void UI_DisplayDownloadInfo(const char *downloadName, float centerPoint, 
                 const char *copiedStr = UI_SafeTranslateString("EXE_COPIED");
                 text = va("(%s %s)", dlSizeBuf, copiedStr);
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             UI_DrawCenteredTextAt(text, font, scale, centerPoint, yStart + (transferStarted ? 320.0f : 340.0f), ltGrey, 6);
 #else
             UI_DrawCenteredText(text, font, scale, yStart + 320.0f, ltGrey, 6);
@@ -5099,7 +5116,7 @@ void UI_DrawConnectScreen(void)
 
     GetClientState(&cstate);
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED && COD2_IS_PATCH_13
     {
         extern clientStatic_t cls;
         if (cls.wwwDlDisconnected && ((LegacyHacks *)legacyBase)->cl_downloadName[0]) {
@@ -5118,7 +5135,7 @@ void UI_DrawConnectScreen(void)
             int gi;
             byte *base = (byte *)&sharedUiInfo;
             for (gi = 0; gi < numGameTypes; gi++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 if (I_stricmp(g_gametype, sharedUiInfo.gameTypes[gi].gameType) == 0) {
 #else
                 if (I_stricmp(g_gametype, sharedUiInfo.gameTypes[gi].gameTypeName) == 0) {   /* was base+0x114c+gi*8 (x86) */
@@ -5136,12 +5153,12 @@ void UI_DrawConnectScreen(void)
             int mi;
             mapDisplayName = g_mapname;
             for (mi = 0; mi < numMaps; mi++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 if (I_stricmp(g_mapname, sharedUiInfo.mapList[mi].mapLoadName) == 0)
 #else
                 if (I_stricmp(g_mapname, sharedUiInfo.mapList[mi].mapName) == 0)   /* was &sharedUiInfo+mi*0xa4+0x1358 (x86) */
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED_UI
                 {
                     mapDisplayName = sharedUiInfo.mapList[mi].mapName;
                     break;
@@ -5170,7 +5187,7 @@ void UI_DrawConnectScreen(void)
     goto check_connection_state;
 
 draw_tips:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         const char *message = UI_SafeTranslateString(cstate.messageString);
         int length = (int)strlen(message);
@@ -5207,14 +5224,14 @@ check_connection_state: {
 
             const char *translated;
             char tempString[64];
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             int convArgs[10];
             int ci;
 #endif
 
             translated = UI_SafeTranslateString("EXE_AWAITINGCHALLENGE");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             sprintf(tempString, "%d", cstate.connectPacketCount);
             translated = UI_ReplaceConversionString(translated, tempString);
 #else
@@ -5251,14 +5268,14 @@ check_connection_state: {
         {
             const char *translated;
             char tempString[64];
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             int convArgs[10];
             int ci;
 #endif
 
             translated = UI_SafeTranslateString("EXE_AWAITINGCONNECTION");
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             sprintf(tempString, "%d", cstate.connectPacketCount);
             translated = UI_ReplaceConversionString(translated, tempString);
 #else
@@ -5284,1120 +5301,11 @@ check_connection_state: {
     }
 }
 }
-#else
-static int UI_PlayerProfilesQsortCompare(const void *arg1, const void *arg2)
-{
-    int idx1 = *(const int *)arg1;
-    int idx2 = *(const int *)arg2;
-    int result;
-
-    if (idx1 == idx2)
-        return 0;
-
-    result = I_stricmp(
-        uiInfo->playerProfileName[idx1],
-        uiInfo->playerProfileName[idx2]);
-
-    if (uiInfo->playerProfileStatus.sortDir == 0)
-        result = -result;
-
-    return result;
-}
-
-static void UI_SelectCurrentMap(void)
-{
-    byte cstate[0x844];
-    char szMap[0x40];
-    int numMaps;
-    int i;
-    int visibleIndex;
-
-    GetClientState((uiClientState_t *)cstate);
-    if (*(int *)cstate != 8)
-        return;
-
-    {
-        const char *serverInfo = CL_GetConfigString(0);
-        if (!serverInfo[0])
-            return;
-        I_strncpyz(szMap, Info_ValueForKey(serverInfo, "mapname"), sizeof(szMap));
-    }
-
-    numMaps = sharedUiInfo.mapCount;
-    if (numMaps <= 0)
-        return;
-
-    visibleIndex = 0;
-    for (i = 0; i < numMaps; i++) {
-        byte *entry = (byte *)&sharedUiInfo + i * 0xa4;
-
-        if (!*(int *)(entry + 0x13f4))
-            continue;
-
-        if (I_stricmp(szMap, *(const char **)(entry + 0x1354)) == 0) {
-            Menu_SetFeederSelection(&uiInfo->uiDC, 0, 4, visibleIndex, "createserver_maps");
-            return;
-        }
-
-        visibleIndex++;
-    }
-}
-
-static void UI_VerifyLanguage(void)
-{
-    int oldLanguage = Dvar_GetInt("loc_language");
-    int newLanguage = Dvar_GetInt("ui_language");
-    int verified = SEH_VerifyLanguageSelection(newLanguage);
-
-    if (verified != newLanguage)
-        Dvar_SetIntByName("ui_language", verified);
-
-    Dvar_SetBoolByName("ui_languagechanged", oldLanguage != newLanguage);
-}
-
-static void UI_AddServerToFavoritesList(const char *name, const char *address)
-{
-    const char *message;
-    const char *dvarMessage;
-    int addResult;
-
-    if (!name[0]) {
-        message = UI_SafeTranslateString("EXE_FAVORITENAMEEMPTY");
-        Com_Printf("%s\n", message);
-        Dvar_SetStringByName("ui_favorite_message", "@EXE_FAVORITENAMEEMPTY");
-        return;
-    }
-
-    if (!address[0]) {
-        message = UI_SafeTranslateString("EXE_FAVORITEADDRESSEMPTY");
-        Com_Printf("%s\n", message);
-        Dvar_SetStringByName("ui_favorite_message", "@EXE_FAVORITEADDRESSEMPTY");
-        return;
-    }
-
-    addResult = LAN_AddServer(2, name, address);
-    if (addResult == 0) {
-        message = UI_SafeTranslateString("EXE_FAVORITEINLIST");
-        dvarMessage = "@EXE_FAVORITEINLIST";
-    } else if (addResult == -1) {
-        message = UI_SafeTranslateString("EXE_FAVORITELISTFULL");
-        dvarMessage = "@EXE_FAVORITELISTFULL";
-    } else if (addResult == -2) {
-        message = UI_SafeTranslateString("EXE_BADSERVERADDRESS");
-        dvarMessage = "@EXE_BADSERVERADDRESS";
-    } else {
-        message = UI_SafeTranslateString("EXE_FAVORITEADDED");
-        dvarMessage = "@EXE_FAVORITEADDED";
-    }
-
-    Com_Printf("%s\n", message);
-    Dvar_SetStringByName("ui_favorite_message", dvarMessage);
-}
-
-static Bool UI_GetOpenOrCloseMenuOnDvarArgs(const char **args, const char *cmd,
-                                            char *dvarName, char *testValue, char *menuName)
-{
-    if (!String_Parse(args, dvarName, 0x400)) {
-        Com_Printf("%s: invalid dvar name.\n", cmd);
-        return 0;
-    }
-
-    if (!String_Parse(args, testValue, 0x400)) {
-        Com_Printf("%s: invalid test value.\n", cmd);
-        return 0;
-    }
-
-    if (!String_Parse(args, menuName, 0x400)) {
-        Com_Printf("%s: invalid menu name.\n", cmd);
-        return 0;
-    }
-
-    return 1;
-}
-
-static void UI_UpdateServerCount(void)
-{
-    int serverCount = LAN_GetServerCount((ui_netSource)->current.integer);
-    if (serverCount != sharedUiInfo.serverStatus.serverCount) {
-        sharedUiInfo.serverStatus.serverCount = serverCount;
-        if (sharedUiInfo.serverStatus.numDisplayServers != 0) {
-            sharedUiInfo.serverStatus.currentServer = -1;
-            UI_BuildServerDisplayList(1);
-        }
-    }
-}
-
-static void UI_StartServerRefresh(qboolean full)
-{
-    qtime_t q;
-    char dvarName[0x18];
-    int source;
-    int now;
-
-    Com_RealTime(&q);
-    source = (ui_netSource)->current.integer;
-    snprintf(dvarName, sizeof(dvarName), "ui_lastServerRefresh_%i", source);
-    Dvar_SetStringByName(dvarName,
-                         va("%s %i, %i   %i:%02i",
-                            UI_SafeTranslateString(MonthAbbrev[q.tm_mon]),
-                            q.tm_mday,
-                            q.tm_year + 1900,
-                            q.tm_hour,
-                            q.tm_min));
-
-    now = uiInfo->uiDC.realTime;
-
-    if (!full) {
-        LAN_ResetPings(source);
-        sharedUiInfo.serverStatus.refreshActive = 1;
-        sharedUiInfo.serverStatus.refreshtime = now + 1000;
-        return;
-    }
-
-    sharedUiInfo.serverStatus.refreshActive = 1;
-    sharedUiInfo.serverStatus.nextDisplayRefresh = now + 1000;
-    sharedUiInfo.serverStatus.numDisplayServers = 0;
-    sharedUiInfo.serverStatus.numPlayersOnServers = 0;
-    sharedUiInfo.serverStatus.serverCount = LAN_GetServerCount(source);
-    LAN_MarkServerDirty(source, -1, 1);
-    LAN_ResetPings(source);
-
-    if (source == 0) {
-        Cbuf_ExecuteText(0, "localservers\n");
-        sharedUiInfo.serverStatus.refreshtime = now + 1000;
-        return;
-    }
-
-    sharedUiInfo.serverStatus.refreshtime = now + 5000;
-
-    if (source == 1) {
-        const char *debugProtocol = Dvar_GetVariantString("debug_protocol");
-        if (debugProtocol[0])
-            Cbuf_ExecuteText(0, va("globalservers %d %s full empty\n", 0, debugProtocol));
-        else
-            Cbuf_ExecuteText(0, va("globalservers %d %d full empty\n", 0, 0x73));
-    }
-}
-
-const char *UI_SafeTranslateString(const char *reference)
-{
-    const char *ref = reference;
-    const char *translated;
-
-    if (ref[0] == 0x15)
-        ref++;
-
-    translated = SEH_StringEd_GetString(ref);
-    if (translated)
-        return translated;
-
-    if ((loc_warnings)->current.enabled) {
-        if ((loc_warningsAsErrors)->current.enabled) {
-            Com_Error(6, "Could not translate string \"%s\"", ref);
-        } else {
-            Com_Printf("^3WARNING: Could not translate string \"%s\"\n", ref);
-        }
-
-        strcpy(errorString, "^1UNLOCALIZED(^7");
-        I_strncat(errorString, 0x400, ref);
-        I_strncat(errorString, 0x400, "^1)^7");
-        return errorString;
-    }
-
-    strcpy(errorString, ref);
-    return errorString;
-}
-
-void UI_FeederSelection(float feederID, int index)
-{
-    if (feederID == 4.0f) {
-        int mapVal = (ui_currentNetMap)->current.integer;
-        int offset = mapVal * 164;
-        int cinHandle = *(int *)((byte *)&sharedUiInfo + 4972 + offset);
-        int numMaps, visCount, actual, i;
-
-        if (cinHandle >= 0) {
-            CIN_StopCinematic(cinHandle);
-            *(int *)((byte *)&sharedUiInfo + 4960 + 12 + offset) = -1;
-        }
-
-        numMaps = sharedUiInfo.mapCount;
-        visCount = 0;
-        actual = 0;
-        for (i = 0; i < numMaps; i++) {
-            if (sharedUiInfo.mapList[i].active != 0) {
-                if (visCount == index) {
-                    actual = i;
-                    goto map_found;
-                }
-                visCount++;
-            }
-        }
-        actual = 0;
-    map_found:
-        Dvar_SetInt(ui_currentMap, actual);
-        Dvar_SetInt(ui_currentNetMap, actual);
-
-    } else if (feederID == 2.0f) {
-        char *name;
-        char *p;
-
-        if (sharedUiInfo.serverStatus.numDisplayServers >= 1)
-            sharedUiInfo.serverStatus.currentServer = index;
-
-        LAN_GetServerInfo((ui_netSource)->current.integer,
-                          sharedUiInfo.serverStatus.displayServers[index],
-                          info, 0x400);
-        name = (char *)va("levelshots/%s", Info_ValueForKey(info, "mapname"));
-
-        for (p = name; *p; p++)
-            *p = ___tolower((int)(signed char)*p);
-
-        sharedUiInfo.serverStatus.currentServerPreview = CL_RegisterMaterialNoMip(name, 3);
-        if (sharedUiInfo.serverStatus.currentServerCinematic >= 0) {
-            CIN_StopCinematic(sharedUiInfo.serverStatus.currentServerCinematic);
-            sharedUiInfo.serverStatus.currentServerCinematic = -1;
-        }
-
-    } else if (feederID == 7.0f || feederID == 20.0f) {
-        uiInfo->playerIndex = index;
-
-    } else if (feederID == 9.0f) {
-        sharedUiInfo.modIndex = index;
-
-    } else if (feederID == 24.0f) {
-        if (index >= 0 && index < uiInfo->playerProfileCount) {
-            int sortedIdx = uiInfo->playerProfileStatus.displayProfile[index];
-            const char *profileName = uiInfo->playerProfileName[sortedIdx];
-            Dvar_SetString(ui_playerProfileSelected, profileName);
-        }
-    }
-}
-
-static void UI_GetGameTypesList(void)
-{
-    char szGameTypeList[0x1000];
-    int iNumGameTypeScripts;
-    int i;
-    char *pszFileName;
-    const char *pBuffParse;
-
-    sharedUiInfo.numGameTypes = 0;
-    sharedUiInfo.numJoinGameTypes = 0;
-
-    *(const char **)((byte *)&sharedUiInfo + 4688) = String_Alloc("All");
-    {
-        int idx = sharedUiInfo.numJoinGameTypes;
-        sharedUiInfo.joinGameTypes[idx].gameTypeName = "";
-    }
-    sharedUiInfo.numJoinGameTypes += 1;
-
-    iNumGameTypeScripts = FS_GetFileList("maps/mp/gametypes", "gsc", 0, szGameTypeList, 0x1000);
-
-    if (iNumGameTypeScripts > 0) {
-        pszFileName = szGameTypeList;
-
-        for (i = 0; i < iNumGameTypeScripts; i++) {
-            int iLen = strlen(pszFileName);
-            char *pszEnd;
-            int numTypes;
-
-            if (pszFileName[0] == '_') {
-                pszFileName += iLen + 1;
-                continue;
-            }
-
-            pszEnd = pszFileName + iLen;
-            if (I_stricmp(pszEnd - 4, ".gsc") == 0) {
-                pszFileName[iLen - 4] = '\0';
-            }
-
-            numTypes = sharedUiInfo.numGameTypes;
-            if (numTypes == 32 || sharedUiInfo.numJoinGameTypes == 32) {
-                Com_Printf("Too many game type scripts found! Only loading the first %i\n", 31);
-                break;
-            }
-
-            sharedUiInfo.gameTypes[numTypes].gameType = String_Alloc(pszFileName);
-
-            {
-                int gt = sharedUiInfo.numGameTypes;
-                const char *scriptName = sharedUiInfo.gameTypes[gt].gameType;
-                int nameIdx = sharedUiInfo.numJoinGameTypes;
-                sharedUiInfo.joinGameTypes[nameIdx].gameType = scriptName;
-            }
-
-            pBuffParse = GetMenuBuffer(va("maps/mp/gametypes/%s.txt", pszFileName));
-            if (pBuffParse) {
-                const char *parsed = Com_Parse(&pBuffParse);
-                int gt2 = sharedUiInfo.numGameTypes;
-                sharedUiInfo.gameTypes[gt2].gameTypeName = String_Alloc(parsed);
-                {
-                    const char *displayName = sharedUiInfo.gameTypes[sharedUiInfo.numGameTypes].gameTypeName;
-                    int nameIdx2 = sharedUiInfo.numJoinGameTypes;
-                    sharedUiInfo.joinGameTypes[nameIdx2].gameTypeName = displayName;
-                }
-            } else {
-                int gt3 = sharedUiInfo.numGameTypes;
-                *(const char **)((byte *)&sharedUiInfo + 4432 + gt3 * 8) = *(const char **)((byte *)&sharedUiInfo + 4428 + gt3 * 8);
-                {
-                    const char *displayName2 = sharedUiInfo.gameTypes[sharedUiInfo.numGameTypes].gameTypeName;
-                    int nameIdx3 = sharedUiInfo.numJoinGameTypes;
-                    sharedUiInfo.joinGameTypes[nameIdx3].gameTypeName = displayName2;
-                }
-            }
-
-            sharedUiInfo.numGameTypes += 1;
-            sharedUiInfo.numJoinGameTypes += 1;
-            pszFileName = pszEnd + 1;
-        }
-    }
-
-    if (sharedUiInfo.numGameTypes == 0) {
-        Com_Error(0, "\x15No game type scripts found in maps/mp/gametypes folder");
-    }
-}
-
-void UI_Init(void)
-{
-    byte *legacyBase;
-    int width, height;
-    MenuList *menuList;
-    int netGameTypeIdx;
-    float mPitch;
-
-    *(int *)uiInfo = 0;
-    g_ingameMenusLoaded = 0;
-
-    UI_LoadSoundAliases();
-
-    Dvar_RegisterBool_mac("g_allowvote", 1, 0x1001);
-    Dvar_RegisterBool_mac("cg_brass", 1, 0x1001);
-    Dvar_RegisterBool_mac("cg_marks", 1, 0x1001);
-
-    Dvar_RegisterString_mac("server1", "", 0x1001);
-    Dvar_RegisterString_mac("server2", "", 0x1001);
-    Dvar_RegisterString_mac("server3", "", 0x1001);
-    Dvar_RegisterString_mac("server4", "", 0x1001);
-    Dvar_RegisterString_mac("server5", "", 0x1001);
-    Dvar_RegisterString_mac("server6", "", 0x1001);
-    Dvar_RegisterString_mac("server7", "", 0x1001);
-    Dvar_RegisterString_mac("server8", "", 0x1001);
-    Dvar_RegisterString_mac("server9", "", 0x1001);
-    Dvar_RegisterString_mac("server10", "", 0x1001);
-    Dvar_RegisterString_mac("server11", "", 0x1001);
-    Dvar_RegisterString_mac("server12", "", 0x1001);
-    Dvar_RegisterString_mac("server13", "", 0x1001);
-    Dvar_RegisterString_mac("server14", "", 0x1001);
-    Dvar_RegisterString_mac("server15", "", 0x1001);
-    Dvar_RegisterString_mac("server16", "", 0x1001);
-
-    ui_netSource = Dvar_RegisterInt("ui_netSource", 0, 0, 2, 0x1001);
-    ui_smallFont = Dvar_RegisterFloat("ui_smallFont", 0.25f, 0.0f, 1.0f, 0x1001);
-    ui_bigFont = Dvar_RegisterFloat("ui_bigFont", 0.4f, 0.0f, 1.0f, 0x1001);
-    ui_extraBigFont = Dvar_RegisterFloat("ui_extraBigFont", 0.55f, 0.0f, 1.0f, 0x1001);
-    ui_currentMap = Dvar_RegisterInt("ui_currentMap", 0, 0, 0x7fffffff, 0x1001);
-    ui_gametype = Dvar_RegisterInt("ui_gametype", 3, 0, 0x7fffffff, 0x1001);
-    ui_joinGameType = Dvar_RegisterInt("ui_joinGametype", 0, 0, 0x7fffffff, 0x1001);
-    ui_netGameTypeName = Dvar_RegisterString_mac("ui_netGametypeName", "", 0x1001);
-    ui_dedicated = Dvar_RegisterInt("ui_dedicated", 0, 0, 2, 0x1001);
-    ui_currentNetMap = Dvar_RegisterInt("ui_currentNetMap", 0, 0, 0x7fffffff, 0x1001);
-    ui_browserShowFull = Dvar_RegisterBool_mac("ui_browserShowFull", 1, 0x1001);
-    ui_browserShowEmpty = Dvar_RegisterBool_mac("ui_browserShowEmpty", 1, 0x1001);
-    ui_browserShowPassword = Dvar_RegisterBool_mac("ui_browserShowPassword", 1, 0x1001);
-    ui_browserShowNoPassword = Dvar_RegisterBool_mac("ui_browserShowNoPassword", 1, 0x1001);
-    ui_browserShowPure = Dvar_RegisterBool_mac("ui_browserShowPure", 1, 0x1001);
-    ui_browserShowDedicated = Dvar_RegisterBool_mac("ui_browserShowDedicated", 0, 0x1001);
-#    if COD2_IS_PATCH_13
-    ui_browserShowPunkBuster = Dvar_RegisterInt("ui_browserShowPunkBuster", -1, (int)0x80000000, 0x7fffffff, 0x1001);
-#    endif
-    ui_browserMod = Dvar_RegisterInt("ui_browserMod", -1, -1, 0x7fffffff, 0x1001);
-    ui_browserFriendlyfire = Dvar_RegisterInt("ui_browserFriendlyfire", -1, (int)0x80000000, 0x7fffffff, 0x1001);
-    ui_browserKillcam = Dvar_RegisterInt("ui_browserKillcam", -1, (int)0x80000000, 0x7fffffff, 0x1001);
-    ui_serverStatusTimeOut = Dvar_RegisterInt("ui_serverStatusTimeOut", 7000, 0, 0x7fffffff, 0x1001);
-    ui_playerProfileCount = Dvar_RegisterInt("ui_playerProfileCount", 0, (int)0x80000000, 0x7fffffff, 0x1040);
-    ui_playerProfileSelected = Dvar_RegisterString_mac("ui_playerProfileSelected", "", 0x1040);
-    ui_playerProfileNameNew = Dvar_RegisterString_mac("ui_playerProfileNameNew", "", 0x1000);
-
-    legacyBase = (byte *)imp_legacyHacksArray;
-    (*(byte *)&((LegacyHacks *)legacyBase)->ui_newScriptMenu[0]) = 0;
-    ((LegacyHacks *)legacyBase)->ui_newScriptMenuIndex = -1;
-    (*(byte *)&((LegacyHacks *)legacyBase)->ui_scriptMenu[0]) = 0;
-    ((LegacyHacks *)legacyBase)->ui_scriptMenuIndex = -1;
-    ((LegacyHacks *)legacyBase)->ui_scriptMenuAllowResponse = 1;
-    (*(byte *)&((LegacyHacks *)legacyBase)->ui_waitingScriptMenu[0]) = 0;
-    ((LegacyHacks *)legacyBase)->ui_waitingScriptMenuIndex = -1;
-    ((LegacyHacks *)legacyBase)->ui_waitingScriptMenuNoMouse = 0;
-
-    String_Init();
-    Menu_Setup(&uiInfo->uiDC);
-
-    CL_GetScreenDimensions(&uiInfo->uiDC.screenWidth, &uiInfo->uiDC.screenHeight, (int *)&uiInfo->uiDC.screenAspect);
-
-    width = uiInfo->uiDC.screenWidth;
-    height = uiInfo->uiDC.screenHeight;
-
-    if (width * 480 > height * 640) {
-        *(float *)uiInfo = ((float)width + (float)height * -1.3333333730697632f) * 0.5f;
-    } else {
-        *(int *)uiInfo = 0;
-    }
-
-    Sys_Milliseconds();
-    UI_GetGameTypesList();
-
-    ui_netGameType = Dvar_RegisterInt("ui_netGametype", 0, 0, sharedUiInfo.numGameTypes - 1, 0x1001);
-
-    UI_LoadArenas();
-
-    menuList = UI_LoadMenus("ui_mp/menus.txt", 3);
-    UI_AddMenuList(&uiInfo->uiDC, menuList);
-    UI_LoadIngameMenus();
-
-    if (g_mapname[0] != '\0') {
-        UI_MapLoadInfo(va("maps/mp/%s.csv", g_mapname));
-    }
-
-    UI_AssetCache();
-    Menus_CloseAll(&uiInfo->uiDC);
-
-    sharedUiInfo.serverHardwareIconList[0] = CL_RegisterMaterialNoMip("server_hardware_unknown", 3);
-    sharedUiInfo.serverHardwareIconList[1] = CL_RegisterMaterialNoMip("server_hardware_linux_dedicated", 3);
-    sharedUiInfo.serverHardwareIconList[2] = CL_RegisterMaterialNoMip("server_hardware_win_dedicated", 3);
-    sharedUiInfo.serverHardwareIconList[3] = CL_RegisterMaterialNoMip("server_hardware_mac_dedicated", 3);
-    sharedUiInfo.serverHardwareIconList[5] = CL_RegisterMaterialNoMip("server_hardware_win_listen", 3);
-    sharedUiInfo.serverHardwareIconList[6] = CL_RegisterMaterialNoMip("server_hardware_mac_listen", 3);
-
-    LAN_LoadCachedServers();
-
-    if (sharedUiInfo.serverStatus.sortKey != 9) {
-        sharedUiInfo.serverStatus.sortKey = 9;
-        qsort(sharedUiInfo.serverStatus.displayServers, sharedUiInfo.serverStatus.numDisplayServers, 4, UI_ServersQsortCompare);
-    }
-
-    mPitch = Dvar_GetFloat("m_pitch");
-    Dvar_SetBoolByName("ui_mousePitch", mPitch < 0.0f ? 1 : 0);
-
-    sharedUiInfo.serverStatus.currentServerCinematic = -1;
-    sharedUiInfo.previewMovie = -1;
-
-    netGameTypeIdx = (ui_netGameType)->current.integer;
-    Dvar_SetString(ui_netGameTypeName, sharedUiInfo.gameTypes[netGameTypeIdx].gameType);
-
-    Dvar_RegisterBool_mac("ui_multiplayer", 1, 0x1040);
-}
-
-void UI_KeyEvent(int key, qboolean down)
-{
-    UI_KeyEvent_impl(key, down);
-}
-
-static void UI_BuildPlayerList(void)
-{
-    char cs[0x844];
-    char name[0x20];
-    int count;
-    int n;
-
-    GetClientState((uiClientState_t *)cs);
-    count = atoi(Info_ValueForKey(CL_GetConfigString(0), "sv_maxclients"));
-    memset(sharedUiInfo.playerClientNums, -1, 0x100);
-    sharedUiInfo.playerCount = 0;
-
-    for (n = 0; n < count; n++) {
-        int playerCount;
-
-        if (!GetClientname(n, name, 0x20))
-            continue;
-
-        playerCount = sharedUiInfo.playerCount;
-        sharedUiInfo.playerClientNums[playerCount] = n;
-        I_strncpyz(sharedUiInfo.playerNames[playerCount], name, 0x20);
-        I_CleanStr(sharedUiInfo.playerNames[playerCount]);
-        sharedUiInfo.playerCount = playerCount + 1;
-    }
-}
-
-void UI_LoadIngameMenus(void)
-{
-    if (g_ingameMenusLoaded)
-        return;
-
-    g_ingameMenusLoaded = 1;
-
-    Load_ScriptMenu("ingame", 3);
-    Load_ScriptMenu("callvote", 3);
-    Load_ScriptMenu("muteplayer", 3);
-    Load_ScriptMenu("quickcommands", 3);
-    Load_ScriptMenu("quickresponses", 3);
-    Load_ScriptMenu("quickstatements", 3);
-    Load_ScriptMenu("serverinfo_dm", 3);
-    Load_ScriptMenu("serverinfo_tdm", 3);
-    Load_ScriptMenu("serverinfo_ctf", 3);
-    Load_ScriptMenu("serverinfo_hq", 3);
-    Load_ScriptMenu("serverinfo_sd", 3);
-    Load_ScriptMenu("team_americangerman", 3);
-    Load_ScriptMenu("team_britishgerman", 3);
-    Load_ScriptMenu("team_russiangerman", 3);
-    Load_ScriptMenu("weapon_american", 3);
-    Load_ScriptMenu("weapon_british", 3);
-    Load_ScriptMenu("weapon_german", 3);
-    Load_ScriptMenu("weapon_russian", 3);
-}
-
-static int UI_ServersQsortCompare(const void *arg1, const void *arg2)
-{
-    int s1 = *(const int *)arg1;
-    int s2 = *(const int *)arg2;
-
-    return LAN_CompareServers(
-        (ui_netSource)->current.integer,
-        sharedUiInfo.serverStatus.sortKey,
-        sharedUiInfo.serverStatus.sortDir,
-        s1, s2);
-}
-
-static void UI_InsertServerAtPosition(int serverIndex, int position)
-{
-    int numServers = sharedUiInfo.serverStatus.numDisplayServers;
-    int *displayServers = sharedUiInfo.serverStatus.displayServers;
-    int *selectedServer = &sharedUiInfo.serverStatus.currentServer;
-    int j;
-
-    if (position < 0 || numServers < position)
-        return;
-
-    if (*selectedServer >= position && numServers != 0)
-        *selectedServer += 1;
-
-    numServers++;
-    sharedUiInfo.serverStatus.numDisplayServers = numServers;
-
-    for (j = numServers - 1; j > position; j--)
-        displayServers[j] = displayServers[j - 1];
-
-    displayServers[position] = serverIndex;
-}
-
-static void UI_RemoveDuplicateFromFavorites(int serverIndex)
-{
-    int numServers = sharedUiInfo.serverStatus.numDisplayServers;
-    int *displayServers = sharedUiInfo.serverStatus.displayServers;
-    int i, j;
-
-    if (numServers <= 0)
-        return;
-
-    for (i = 0; i < numServers; i++) {
-        if (displayServers[i] == serverIndex)
-            break;
-    }
-    if (i >= numServers)
-        return;
-
-    numServers--;
-    sharedUiInfo.serverStatus.numDisplayServers = numServers;
-
-    for (j = i; j < numServers; j++)
-        displayServers[j] = displayServers[j + 1];
-}
-
-static void UI_BinaryInsertServer(int serverIndex)
-{
-    int numDisplay = sharedUiInfo.serverStatus.numDisplayServers;
-    int *displayServers = sharedUiInfo.serverStatus.displayServers;
-    int lo = 0;
-    int hi = numDisplay;
-    int position = 0;
-    int lastCmp = 0;
-    int source = (ui_netSource)->current.integer;
-    int sortKey = sharedUiInfo.serverStatus.sortKey;
-    int sortDir = sharedUiInfo.serverStatus.sortDir;
-
-    while (hi > 0) {
-        int mid = hi / 2;
-        int testIdx = lo + mid;
-        int cmp = LAN_CompareServers(source, sortKey, sortDir, serverIndex, displayServers[testIdx]);
-
-        lastCmp = cmp;
-        if (cmp == 0) {
-            UI_InsertServerAtPosition(serverIndex, testIdx);
-            return;
-        }
-        if (cmp > 0) {
-            hi -= mid;
-            position = testIdx + 1;
-            lo = position;
-            hi--;
-        } else {
-            hi -= mid;
-        }
-    }
-
-    if (lastCmp >= 0)
-        position = lo + 1;
-    else
-        position = lo;
-
-    UI_InsertServerAtPosition(serverIndex, position);
-}
-
-static void UI_BuildServerDisplayList(qboolean force)
-{
-    char info_buf[0x400];
-    int count, i, clients, ping;
-    int netSource;
-
-    if (!force) {
-        if (uiInfo->uiDC.realTime <= sharedUiInfo.serverStatus.nextDisplayRefresh)
-            return;
-    }
-
-    clients = 0;
-
-    {
-        const char *motdString = Dvar_GetString("cl_motdString");
-        int motdLen;
-
-        I_strncpyz(sharedUiInfo.serverStatus.motd, motdString, 0x400);
-        motdLen = strlen(sharedUiInfo.serverStatus.motd);
-        if (motdLen == 0) {
-            const char *translated = UI_SafeTranslateString("EXE_COD_MULTIPLAYER");
-            Com_sprintf(sharedUiInfo.serverStatus.motd, sizeof(sharedUiInfo.serverStatus.motd), "%s - 1.0", translated);
-            motdLen = strlen(sharedUiInfo.serverStatus.motd);
-        }
-        if (motdLen != sharedUiInfo.serverStatus.motdLen) {
-            sharedUiInfo.serverStatus.motdLen = motdLen;
-            sharedUiInfo.serverStatus.motdWidth = -1;
-        }
-    }
-
-    if (force) {
-        numclean = 0;
-        sharedUiInfo.serverStatus.numDisplayServers = 0;
-        sharedUiInfo.serverStatus.numPlayersOnServers = 0;
-        netSource = (ui_netSource)->current.integer;
-        sharedUiInfo.serverStatus.serverCount = LAN_GetServerCount(netSource);
-
-        if (sharedUiInfo.serverStatus.currentServer >= 0)
-            Menu_SetFeederSelection(&uiInfo->uiDC, 0, 2, 0, 0);
-
-        LAN_MarkServerDirty((ui_netSource)->current.integer, -1, 1);
-    }
-
-    netSource = (ui_netSource)->current.integer;
-    count = LAN_GetServerCount(netSource);
-
-    if (LAN_WaitServerResponse(netSource) || (netSource == 0 && count == 0)) {
-        sharedUiInfo.serverStatus.numDisplayServers = 0;
-        sharedUiInfo.serverStatus.numPlayersOnServers = 0;
-        sharedUiInfo.serverStatus.serverCount = LAN_GetServerCount((ui_netSource)->current.integer);
-        sharedUiInfo.serverStatus.nextDisplayRefresh = uiInfo->uiDC.realTime + 500;
-        return;
-    }
-
-    qsort(sharedUiInfo.serverStatus.displayServers, sharedUiInfo.serverStatus.numDisplayServers, 4, UI_ServersQsortCompare);
-
-    for (i = 0; i < count; i++) {
-        if (!LAN_ServerIsDirty((ui_netSource)->current.integer, i))
-            continue;
-
-        ping = LAN_GetServerPing((ui_netSource)->current.integer, i);
-        if (ping <= 0 && (ui_netSource)->current.integer != 2)
-            continue;
-
-        LAN_GetServerInfo((ui_netSource)->current.integer, i, info_buf, 0x400);
-        clients = atoi(Info_ValueForKey(info_buf, "clients"));
-        sharedUiInfo.serverStatus.numPlayersOnServers += clients;
-
-        if (I_strnicmp(Info_ValueForKey(info_buf, "addr"), "000.000.000.000", 15) == 0)
-            goto reject;
-        if (!(ui_browserShowEmpty)->current.enabled && clients == 0)
-            goto reject;
-        if (!(ui_browserShowFull)->current.enabled &&
-            clients == atoi(Info_ValueForKey(info_buf, "sv_maxclients")))
-            goto reject;
-        if (!(ui_browserShowPassword)->current.enabled &&
-            atoi(Info_ValueForKey(info_buf, "pswrd")) != 0)
-            goto reject;
-        if (!(ui_browserShowNoPassword)->current.enabled &&
-            atoi(Info_ValueForKey(info_buf, "pswrd")) == 0)
-            goto reject;
-        if ((ui_browserShowPure)->current.enabled &&
-            atoi(Info_ValueForKey(info_buf, "pure")) == 0)
-            goto reject;
-        if ((ui_browserShowDedicated)->current.enabled &&
-            (unsigned)(atoi(Info_ValueForKey(info_buf, "hw")) - 1) > 2)
-            goto reject;
-        if ((ui_browserMod)->current.integer >= 0 &&
-            atoi(Info_ValueForKey(info_buf, "mod")) != (ui_browserMod)->current.integer)
-            goto reject;
-        if ((ui_browserFriendlyfire)->current.integer >= 0 &&
-            atoi(Info_ValueForKey(info_buf, "ff")) != (ui_browserFriendlyfire)->current.integer)
-            goto reject;
-#if defined(COD2_X64)
-        if (ui_browserShowPunkBuster->current.integer >= 0 &&
-            atoi(Info_ValueForKey(info_buf, "punkbuster")) != ui_browserShowPunkBuster->current.integer)
-            goto reject;
-#endif
-        if ((ui_browserKillcam)->current.integer >= 0 &&
-            atoi(Info_ValueForKey(info_buf, "kc")) != (ui_browserKillcam)->current.integer)
-            goto reject;
-
-        {
-            int joinGTIdx = (ui_joinGameType)->current.integer;
-            const char *joinGTName;
-            /* A saved or typed value past the list filters as All (entry 0). */
-            if (joinGTIdx < 0 || joinGTIdx >= sharedUiInfo.numJoinGameTypes)
-                joinGTIdx = 0;
-            joinGTName = sharedUiInfo.joinGameTypes[joinGTIdx].gameTypeName;
-            if (joinGTName[0] != '\0') {
-                const char *joinGTShort = sharedUiInfo.joinGameTypes[joinGTIdx].gameType;
-                if (I_stricmp(Info_ValueForKey(info_buf, "gametype"), joinGTShort) != 0)
-                    goto reject;
-            }
-        }
-
-        if (ui_serverFilterType > 0) {
-#if defined(COD2_X64)
-            const char *filterBaseName = serverFilters[ui_serverFilterType].basedir;
-#else
-            const char *filterBaseName = *(const char **)((byte *)serverFilters + ui_serverFilterType * 8 + 4);
-#endif
-            if (I_stricmp(Info_ValueForKey(info_buf, "game"), filterBaseName) != 0)
-                goto reject;
-        }
-
-        if ((ui_netSource)->current.integer == 2)
-            UI_RemoveDuplicateFromFavorites(i);
-
-        UI_BinaryInsertServer(i);
-
-        if (ping > 0) {
-            LAN_MarkServerDirty((ui_netSource)->current.integer, i, 0);
-            numclean++;
-        }
-        continue;
-
-    reject:
-        LAN_MarkServerDirty((ui_netSource)->current.integer, i, 0);
-    }
-
-    sharedUiInfo.serverStatus.refreshtime = uiInfo->uiDC.realTime;
-}
-
-int UI_FeederCount(float feederID)
-{
-    if (feederID == 4.0f) {
-        int gameType = (ui_netGameType)->current.integer;
-        int numMaps = sharedUiInfo.mapCount;
-        int count = 0;
-        int i;
-
-        if (numMaps <= 0)
-            return 0;
-
-        for (i = 0; i < numMaps; i++) {
-            byte *entry = (byte *)&sharedUiInfo + i * 0xa4;
-            *(int *)(entry + 0x13f4) = 0;
-            if ((*(int *)(entry + 0x1368) >> gameType) & 1) {
-                count++;
-                *(int *)(entry + 0x13f4) = 1;
-            }
-        }
-        return count;
-    }
-
-    if (feederID == 9.0f)
-        return sharedUiInfo.modCount;
-
-    if (feederID == 2.0f) {
-        int serverCount = LAN_GetServerCount((ui_netSource)->current.integer);
-        if (serverCount != sharedUiInfo.serverStatus.serverCount) {
-            sharedUiInfo.serverStatus.serverCount = serverCount;
-            if (sharedUiInfo.serverStatus.numDisplayServers != 0) {
-                sharedUiInfo.serverStatus.currentServer = -1;
-                UI_BuildServerDisplayList(1);
-            }
-        }
-        return sharedUiInfo.serverStatus.numDisplayServers;
-    }
-
-    if (feederID == 13.0f)
-        return sharedUiInfo.serverStatusInfo.numLines;
-
-    if (feederID == 7.0f || feederID == 20.0f) {
-        int curTime = uiInfo->uiDC.realTime;
-        if (curTime > uiInfo->playerRefresh) {
-            uiInfo->playerRefresh = curTime + 3000;
-            UI_BuildPlayerList();
-        }
-        return sharedUiInfo.playerCount;
-    }
-
-    if (feederID == 24.0f)
-        return uiInfo->playerProfileCount;
-
-    return 0;
-}
-
-static void UI_DrawMapPreview(const rectDef_t *rect, const vec_t *color, int net)
-{
-    int map;
-    int mapCount;
-    MaterialHandle material;
-
-    if (net) {
-        map = (ui_currentNetMap)->current.integer;
-    } else {
-        map = (ui_currentMap)->current.integer;
-    }
-
-    mapCount = sharedUiInfo.mapCount;
-    if (map < 0 || map >= mapCount) {
-
-        if (net) {
-            Dvar_SetInt(ui_currentNetMap, 0);
-        } else {
-            Dvar_SetInt(ui_currentMap, 0);
-        }
-        map = 0;
-    }
-
-    material = sharedUiInfo.mapList[map].levelShot;
-
-    if (!material) {
-        material = CL_RegisterMaterialNoMip("menu/art/unknownmap", 3);
-    }
-
-    UI_DrawHandlePic(rect->x, rect->y, rect->w, rect->h,
-                     rect->horzAlign, rect->vertAlign,
-                     color, material);
-}
-
-void UI_SetMap(const char *mapname, const char *gametype)
-{
-    I_strncpyz(g_mapname, mapname, 0x40);
-    I_strncpyz(g_gametype, gametype, 0x40);
-    if (g_mapname[0]) {
-        UI_MapLoadInfo(va("maps/mp/%s.csv", g_mapname));
-    }
-}
-
-void UI_OpenMenu_f(void)
-{
-    Menus_OpenByName(&uiInfo->uiDC, Cmd_Args(1));
-}
-
-void UI_CloseMenu_f(void)
-{
-    Menus_CloseByName(&uiInfo->uiDC, Cmd_Args(1));
-}
-
-void UI_MouseEvent(int dx, int dy)
-{
-    int *cursorX = &uiInfo->uiDC.cursorx;
-    int *cursorY = &uiInfo->uiDC.cursory;
-
-    *cursorX += dx;
-    if (*cursorX < 0)
-        *cursorX = 0;
-    else if (*cursorX > 640)
-        *cursorX = 640;
-
-    *cursorY += dy;
-    if (*cursorY < 0)
-        *cursorY = 0;
-    else if (*cursorY > 480)
-        *cursorY = 480;
-
-    CL_WebQuestionPointer(*cursorX, *cursorY);
-    if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive()) {
-        Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
-    }
-}
-
-void UI_MouseEventAbsolute(int x, int y)
-{
-    int *cursorX = &uiInfo->uiDC.cursorx;
-    int *cursorY = &uiInfo->uiDC.cursory;
-
-    if (x < 0)
-        x = 0;
-    else if (x > 640)
-        x = 640;
-
-    if (y < 0)
-        y = 0;
-    else if (y > 480)
-        y = 480;
-
-    *cursorX = x;
-    *cursorY = y;
-
-    CL_WebQuestionPointer(*cursorX, *cursorY);
-    if (Menu_Count(&uiInfo->uiDC) > 0 && !CL_BoxActive())
-        Display_MouseMove(&uiInfo->uiDC, 0, *cursorX, *cursorY);
-}
-
-uiMenuCommand_t UI_GetActiveMenu(void)
-{
-    return uiInfo->currentMenuType;
-}
-
-qboolean UI_SetActiveMenu(int menu)
-{
-    byte *legacyBase;
-    menuDef_t *pFocus;
-    const char *errorMsg;
-
-    if (Menu_Count(&uiInfo->uiDC) <= 0)
-        return 0;
-
-    if (menu != 9 && menu != 10)
-        uiInfo->currentMenuType = menu;
-
-    if ((unsigned int)menu > 11)
-        return 0;
-
-    switch (menu) {
-    case 0:
-        Key_SetCatcher(Key_GetCatcher() & ~8);
-        Dvar_SetIntByName("cl_paused", 0);
-        Menus_CloseAll(&uiInfo->uiDC);
-        return 1;
-
-    case 1:
-        Key_SetCatcher(8);
-        Menus_OpenByName(&uiInfo->uiDC, "main");
-        errorMsg = Dvar_GetString("com_errorMessage");
-        if (errorMsg[0] != '\0' && I_stricmp(errorMsg, ";") != 0) {
-            Menus_OpenByName(&uiInfo->uiDC, "error_popmenu");
-        }
-        SND_FadeAllSounds(1.0f, 1000);
-        return 1;
-
-    case 2: {
-        const char *cgMenuName = cg->scriptMainMenu;
-        Key_SetCatcher(8);
-        Menus_CloseAll(&uiInfo->uiDC);
-        if (!Menus_OpenByName(&uiInfo->uiDC, cgMenuName)) {
-            Menus_OpenByName(&uiInfo->uiDC, "main");
-        }
-        return 1;
-    }
-
-    case 3:
-        Key_SetCatcher(8);
-        Menus_OpenByName(&uiInfo->uiDC, "needcd");
-        return 1;
-
-    case 4:
-        Key_SetCatcher(8);
-        Menus_OpenByName(&uiInfo->uiDC, "badcd");
-        return 1;
-
-    case 5:
-        Key_SetCatcher(8);
-        Menus_OpenByName(&uiInfo->uiDC, "team");
-        return 1;
-
-    case 6:
-    case 7:
-        return 0;
-
-    case 8:
-        uiInfo->uiDC.cursorx = 0x27f;
-        uiInfo->uiDC.cursory = 0x1df;
-        Key_SetCatcher(8);
-        (*(clientActive_t **)imp_cl)->displayHUDWithKeycatchUI = 1;
-        Menus_CloseAll(&uiInfo->uiDC);
-        Menus_OpenByName(&uiInfo->uiDC, "quickmessage");
-        return 1;
-
-    case 9:
-    case 10:
-        pFocus = Menu_GetFocused(&uiInfo->uiDC);
-        if (pFocus) {
-            int activeMenu = uiInfo->currentMenuType;
-            if (activeMenu != 9 && activeMenu != 10)
-                return 0;
-        }
-
-        legacyBase = (byte *)legacyHacks;
-        if (pFocus) {
-            if (I_stricmp(pFocus->window.name, ((LegacyHacks *)legacyBase)->ui_newScriptMenu) == 0)
-                return 1;
-        }
-
-        uiInfo->currentMenuType = 9;
-
-        if (menu == 10) {
-            uiInfo->uiDC.cursorx = 0x27f;
-            uiInfo->uiDC.cursory = 0x1df;
-        }
-
-        Key_SetCatcher(8);
-        Menus_CloseAll(&uiInfo->uiDC);
-        strcpy(((LegacyHacks *)legacyBase)->ui_scriptMenu, ((LegacyHacks *)legacyBase)->ui_newScriptMenu);
-        ((LegacyHacks *)legacyBase)->ui_scriptMenuIndex = ((LegacyHacks *)legacyBase)->ui_newScriptMenuIndex;
-        (*(byte *)&((LegacyHacks *)legacyBase)->ui_newScriptMenu[0]) = 0;
-        ((LegacyHacks *)legacyBase)->ui_newScriptMenuIndex = -1;
-        Menus_OpenByName(&uiInfo->uiDC, ((LegacyHacks *)legacyBase)->ui_scriptMenu);
-        return 1;
-
-    case 11:
-        Key_SetCatcher(8);
-        Menus_OpenByName(&uiInfo->uiDC, "player_profile");
-        SND_FadeAllSounds(1.0f, 1000);
-        return 1;
-    }
-
-    return 0;
-}
-
-qboolean UI_IsFullscreen(void)
-{
-    return Menus_AnyFullScreenVisible(&uiInfo->uiDC);
-}
-
-qboolean UI_AnyFullScreenMenuVisible(void)
-{
-    return Menus_AnyFullScreenVisible(&uiInfo->uiDC);
-}
-
-void UI_CloseAll(void)
-{
-    Menus_CloseAll(&uiInfo->uiDC);
-}
-
-void UI_DrawText(const char *text, int maxChars, FontHandle font, float x, float y, int horzAlign, int vertAlign, float scale, const vec_t *color, int style)
-{
-    float xScale;
-    float yScale;
-
-    diag_drawtext(text, (void *)font, x, y, scale);
-
-    xScale = CL_NormalizedTextScale(font, scale);
-    yScale = xScale;
-    CalcSplitScreenTextOffset(font, &y);
-    CalcScreenPlacement(&x, &y, &xScale, &yScale, horzAlign, vertAlign);
-
-#if COD2_APPLE_SDK
-    /* Windows 1.3 rounds with fistp(x + 2^-30) in Direct3D's single-precision
-     * FPU mode (0x5322ee, 0x53238e): an exact half goes to the even pixel. */
-    x = __builtin_rintf(x);
-    y = __builtin_rintf(y);
-#else
-    x = (float)(int)floorf(x + 0.5f);
-    y = (float)(int)floorf(y + 0.5f);
+#if COD2_HOSTED
+#include "ui_main_mp/03.inc"
 #endif
 
-    CL_DrawTextPhysical(text, maxChars, font, x, y, xScale, yScale, color, style);
-}
-#endif
-
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
 serverStatusDvar_t serverStatusDvars[24] = {
 #else
 serverStatusDvar_t serverStatusDvars[23] = {
@@ -6424,7 +5332,7 @@ serverStatusDvar_t serverStatusDvars[23] = {
     { (const char *)&str_002a9d04, (const char *)&str_002a9d10, (sscType_t)0x1 },
     { (const char *)&str_002a9d28, (const char *)&str_002a9d34, (sscType_t)0x1 },
     { (const char *)&str_002a71c8, (const char *)&str_002a9d4c, (sscType_t)0x1 },
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if COD2_RECONCILED_UI && COD2_IS_PATCH_13
     { "sv_punkbuster", "@MPUI_PUNKBUSTER", (sscType_t)0x1 },
 #endif
     { 0, 0, (sscType_t)0x0 }

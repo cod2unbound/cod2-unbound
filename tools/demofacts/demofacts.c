@@ -370,7 +370,11 @@ static int GiveUpRights(void)
 #else
 static FILE *OpenRecording(const char *path)
 {
+#if defined(__EMSCRIPTEN__)
+    static char readAhead[256 * 1024];
+#endif
     struct stat info;
+    FILE *file;
     int descriptor = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC); /* a pipe with nobody behind it must not wait */
 
     if (descriptor < 0)
@@ -379,9 +383,25 @@ static FILE *OpenRecording(const char *path)
         close(descriptor);
         return NULL;
     }
-    return fdopen(descriptor, "rb");
+    file = fdopen(descriptor, "rb");
+#if defined(__EMSCRIPTEN__)
+    /* Every read goes out to the browser there, and one takes most of a millisecond whatever its size. The room is
+     * our own because this C library takes no other size without it. */
+    if (file)
+        setvbuf(file, readAhead, _IOFBF, sizeof(readAhead));
+#endif
+    return file;
 }
 
+#if defined(__EMSCRIPTEN__)
+/* A page's worker holds the recording and nothing else of the player's: there are no other files, and the browser
+ * gives it no processes. The memory's limit is set when the program is linked, and the page ends a worker that takes
+ * too long. */
+static int GiveUpRights(void)
+{
+    return 1;
+}
+#else
 static int Limit(int what, rlim_t most)
 {
     struct rlimit limit;
@@ -424,6 +444,7 @@ static int GiveUpRights(void)
 #endif
     return done;
 }
+#endif
 #endif
 
 int main(int argc, char **argv)

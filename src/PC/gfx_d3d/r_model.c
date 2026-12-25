@@ -30,17 +30,9 @@ static int warnCount_00c85b08;
 static int warnCount_00c85b0c;
 static int warnCount_00c85b10;
 extern void *Hunk_AllocInternal(int size);
-extern void DB_EnumXAssets(int type, void (*func)(XAssetHeader, void *), void *data, qboolean overrides);
-#if defined(COD2_X64)
-extern int XModelBad(const XModel *);
-#else
-extern int XModelBad(union XAssetHeader header);
-#endif
-#if defined(COD2_X64)
-extern void XModelUnoptimize(XModel *);
-#else
-extern void XModelUnoptimize(union XAssetHeader header);
-#endif
+extern void DB_EnumXAssets(int type, XAssetEnum func, void *data, int includeOverride);
+extern int XModelBad(const XModel *model);
+extern void XModelUnoptimize(XModel *model);
 extern void XModelOptimize(XModel *xmodel);
 extern float Vec3Distance(const void *a, const void *b);
 extern int DObjGetLodForDist(const DObj *obj, int modelIndex, float dist);
@@ -138,11 +130,11 @@ qboolean R_GetIgnorePrecacheErrors(void);
 void R_UnlockSkinnedCache(void);
 struct DObj_s *R_GetGfxEntityDObj(GfxSceneEntity *sceneEnt, GfxEntity *ent);
 void R_DObjReplaceMaterial(struct DObj_s *obj, int lod, int surfaceIndex, MaterialHandle material);
-static void R_ReleaseModel(union XAssetHeader header, void *data);
+static void R_ReleaseModel(void *asset, void *data);
 void R_OptimizeAllModels(void);
 void R_ReleaseAllModels(void);
 void *Model_Alloc(int size);
-static void R_OptimizeModel(XAssetHeader header, void *data);
+static void R_OptimizeModel(void *asset, void *data);
 void R_GetRigidTransform(const DObjSkelMat *bone, const vec_t *origin, vec3_t *axis, float scale, vec3_t *boneAxis);
 void R_ModelBounds(GfxBrushModel *bmodel, vec_t *mins, vec_t *maxs);
 void R_LockSkinnedCache(GfxLockType lockType);
@@ -260,21 +252,11 @@ void R_DObjReplaceMaterial(struct DObj_s *obj, int lod, int surfaceIndex, Materi
     ((MaterialHandle **)skins)[lodVal][subMatIndex] = material;
 }
 
-static void R_ReleaseModel(union XAssetHeader header, void *data)
+static void R_ReleaseModel(void *asset, void *data)
 {
-
-#if defined(COD2_X64)
-    if (XModelBad(header.model))
-#else
-    if (XModelBad(header))
-#endif
-        return;
-
-#if defined(COD2_X64)
-    XModelUnoptimize(header.model);
-#else
-    XModelUnoptimize(header);
-#endif
+    XModel *model = asset;
+    if (!XModelBad(model))
+        XModelUnoptimize(model);
 }
 
 void R_OptimizeAllModels(void)
@@ -295,16 +277,11 @@ void *Model_Alloc(int size)
     return Hunk_AllocInternal(size);
 }
 
-static void R_OptimizeModel(XAssetHeader header, void *data)
+static void R_OptimizeModel(void *asset, void *data)
 {
-
-#if defined(COD2_X64)
-    if (XModelBad(header.model))
-#else
-    if (XModelBad(header))
-#endif
-        return;
-    XModelOptimize(header.model);
+    XModel *model = asset;
+    if (!XModelBad(model))
+        XModelOptimize(model);
 }
 
 void R_GetRigidTransform(const DObjSkelMat *bone, const vec_t *origin, vec3_t *axis, float scale, vec3_t *boneAxis)
@@ -621,7 +598,7 @@ void R_UpdateXModelBounds(GfxSceneEntity *sceneEnt, GfxEntity *ent)
     void *obj;
     int boneCount, i;
     int partBits[4];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     DSurface surfaces[64];
 #else
     short surfaces[67];
@@ -636,7 +613,7 @@ void R_UpdateXModelBounds(GfxSceneEntity *sceneEnt, GfxEntity *ent)
      * dereference each entry below. */
     void *boneInfo[200];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (sceneEnt->cullState > 1)
         return;
     if (InterlockedCompareExchange(&sceneEnt->cullState, 1, 0) != 0) {
@@ -653,7 +630,7 @@ void R_UpdateXModelBounds(GfxSceneEntity *sceneEnt, GfxEntity *ent)
 #endif
 
     if (((GfxEntity *)e)->reType != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* A model entity carries an XModel; all following DObj operations
          * use the renderer's single-model wrapper, as in the Mac original. */
         obj = rgg->modelDObj;
@@ -722,7 +699,7 @@ void R_UpdateXModelBounds(GfxSceneEntity *sceneEnt, GfxEntity *ent)
                 float bmin, bmax;
                 const float *bif = (const float *)bi;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Each matrix term multiplies the corresponding input axis of the bone
  * bounds. The original Mac selects +0/+4/+8 in addition to min/max. */
 #define AXIS_CONTRIB(rot, biOfs)                                          \
@@ -878,7 +855,7 @@ static int R_PreSkinXSurface(GfxSceneEntity *sceneEnt, const struct DObj_s *obj,
                 if (offset <= capacity) {
                     InterlockedExchange((volatile int *)lockPtr, offset);
                 }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (*(int *)fed != warnCount) {
                     warnCount = *(int *)fed;
                     (*(int (**)(int, const char *, ...))&ri)(2, "R_MAX_SKINNED_CACHE_VERTICES exceeded - not drawing surface\n");
@@ -886,7 +863,11 @@ static int R_PreSkinXSurface(GfxSceneEntity *sceneEnt, const struct DObj_s *obj,
 #else
                 if (*(int *)fed != warnCount) {
                     warnCount = *(int *)fed;
+#if COD2_HOSTED
+                    ri.Printf(2, "MAX_SKINNED_CACHE_VERTICES exceeded\n");
+#else
                     (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SKINNED_CACHE_VERTICES exceeded\n");
+#endif
                 }
 #endif
                 offset = -1;
@@ -914,7 +895,7 @@ static int R_PreSkinXSurface(GfxSceneEntity *sceneEnt, const struct DObj_s *obj,
         int current = ((DxGlobals *)dx)->tempSkinPos;
         if (current + needed > 0xa00000) {
             GfxBackEndData *fed = frontEndDataOut;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (*(int *)fed != warnCount_00c85b04) {
                 warnCount_00c85b04 = *(int *)fed;
                 (*(int (**)(int, const char *, ...))&ri)(2, "TEMP_SKIN_BUF_SIZE exceeded - not skinning surface\n");
@@ -922,7 +903,11 @@ static int R_PreSkinXSurface(GfxSceneEntity *sceneEnt, const struct DObj_s *obj,
 #else
             if (*(int *)fed != warnCount) {
                 warnCount = *(int *)fed;
+#if COD2_HOSTED
+                ri.Printf(2, "Exceeded dynamic vertex buffer limit\n");
+#else
                 (*(int (**)(int, const char *, ...))&ri)(2, "Exceeded dynamic vertex buffer limit\n");
+#endif
             }
 #endif
             return 0;
@@ -961,7 +946,7 @@ void R_SkinSceneDObj(GfxSceneEntity *sceneEnt, GfxEntity *ent)
     if (((GfxSceneEntity *)se)->cullState > 3)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (InterlockedCompareExchange(&sceneEnt->cullState, 3, 2) != 2) {
         while (sceneEnt->cullState <= 3) {
         }
@@ -1005,7 +990,7 @@ void R_SkinSceneDObj(GfxSceneEntity *sceneEnt, GfxEntity *ent)
             scene.sceneEntMaterialCount = 4096 /*MAX_SCENE_SURFS_PLUS_ENTITIES; was &__mh_execute_header magic (=0x1000 on Mac), garbage on x64*/;
             {
                 GfxBackEndData *fed = frontEndDataOut;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (*(int *)fed != warnCount_00c85b08) {
                     warnCount_00c85b08 = *(int *)fed;
                     typedef void (*PrintFunc)(int, const char *, ...);
@@ -1057,7 +1042,7 @@ void R_SkinSceneDObj(GfxSceneEntity *sceneEnt, GfxEntity *ent)
             if (offset + size > 0x20000) {
                 fed->surfPos = 0x20000;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (*(int *)fed != warnCount_00c85b08) {
                     warnCount_00c85b08 = *(int *)fed;
                     typedef void (*PrintFunc)(int, const char *, ...);
@@ -1147,7 +1132,7 @@ static int R_PreSkinStaticSurface(GfxSceneEntity *sceneEnt, GfxEntity *ent, int 
         void *xsurfMat = (void *)xsurf;
         if (XSurfaceGetBoneOffset((const XSurface *)xsurfMat) != -1) { /* was (int)(intptr_t) -> truncated */
             int isDx7 = (r_rendererInUse->current.integer == 2);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (isDx7) {
 #else
             if (!isDx7) {
@@ -1246,7 +1231,7 @@ no_smc:
             if (*(int *)lockPtr > *(int *)((char *)lockPtr + 4)) {
                 if (offset <= *(int *)((char *)lockPtr + 4))
                     InterlockedExchange((volatile int *)lockPtr, offset);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (*(int *)fed != warnCount) {
                     warnCount = *(int *)fed;
                     (*(int (**)(int, const char *, ...))&ri)(2, "R_MAX_SKINNED_CACHE_VERTICES exceeded - not drawing surface\n");
@@ -1254,7 +1239,11 @@ no_smc:
 #else
                 if (*(int *)fed != warnCount) {
                     warnCount = *(int *)fed;
+#if COD2_HOSTED
+                    ri.Printf(2, "MAX_SKINNED_CACHE_VERTICES exceeded\n");
+#else
                     (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SKINNED_CACHE_VERTICES exceeded\n");
+#endif
                 }
 #endif
                 offset = -1;
@@ -1278,7 +1267,7 @@ no_smc:
         int current = ((DxGlobals *)dx)->tempSkinPos;
         if (current + needed > 0xa00000) {
             GfxBackEndData *fed = frontEndDataOut;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (*(int *)fed != warnCount_00c85b0c) {
                 warnCount_00c85b0c = *(int *)fed;
                 (*(int (**)(int, const char *, ...))&ri)(2, "TEMP_SKIN_BUF_SIZE exceeded - not skinning surface\n");
@@ -1286,7 +1275,11 @@ no_smc:
 #else
             if (*(int *)fed != warnCount) {
                 warnCount = *(int *)fed;
+#if COD2_HOSTED
+                ri.Printf(2, "Exceeded dynamic vertex buffer limit\n");
+#else
                 (*(int (**)(int, const char *, ...))&ri)(2, "Exceeded dynamic vertex buffer limit\n");
+#endif
             }
 #endif
             return 0;
@@ -1327,7 +1320,7 @@ void R_SkinXModel(GfxSceneEntity *sceneEnt, GfxEntity *ent, int smodelIndex)
     if (((GfxSceneEntity *)se)->cullState > 3)
         return;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (InterlockedCompareExchange(&sceneEnt->cullState, 3, 2) != 2) {
         while (sceneEnt->cullState <= 3) {
         }
@@ -1339,11 +1332,7 @@ void R_SkinXModel(GfxSceneEntity *sceneEnt, GfxEntity *ent, int smodelIndex)
 #endif
 
 
-#if defined(COD2_X64)
     if (XModelBad(model)) {
-#else
-    if (XModelBad(*(union XAssetHeader *)&model)) {
-#endif
         if (developer->current.integer) {
             void *defaultObj = rgg->modelDObj;
             DObjSetModel((struct DObj_s *)defaultObj, model);
@@ -1378,7 +1367,7 @@ void R_SkinXModel(GfxSceneEntity *sceneEnt, GfxEntity *ent, int smodelIndex)
         if (startIdx + surfaceCount > 4096 /*MAX_SCENE_SURFS_PLUS_ENTITIES; was &__mh_execute_header magic (=0x1000 on Mac), garbage on x64*/) {
             scene.sceneEntMaterialCount = 4096 /*MAX_SCENE_SURFS_PLUS_ENTITIES; was &__mh_execute_header magic (=0x1000 on Mac), garbage on x64*/;
             GfxBackEndData *fed = frontEndDataOut;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (*(int *)fed != warnCount_00c85b10) {
                 warnCount_00c85b10 = *(int *)fed;
                 (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SCENE_MATERIALS exceeded - not drawing surface\n");
@@ -1386,7 +1375,11 @@ void R_SkinXModel(GfxSceneEntity *sceneEnt, GfxEntity *ent, int smodelIndex)
 #else
             if (*(int *)fed != warnCount) {
                 warnCount = *(int *)fed;
+#if COD2_HOSTED
+                ri.Printf(2, "MAX_SCENE_SURFS_PLUS_ENTITIES exceeded\n");
+#else
                 (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SCENE_SURFS_PLUS_ENTITIES exceeded\n");
+#endif
             }
 #endif
             ((GfxSceneEntity *)se)->cullState = 4;
@@ -1426,7 +1419,7 @@ void R_SkinXModel(GfxSceneEntity *sceneEnt, GfxEntity *ent, int smodelIndex)
             if (offset + size > 0x20000) {
                 fed->surfPos = 0x20000;
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (*(int *)fed != warnCount_00c85b10) {
                     warnCount_00c85b10 = *(int *)fed;
                     (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SCENE_SURFS_SIZE exceeded - not drawing surface\n");
@@ -1434,7 +1427,11 @@ void R_SkinXModel(GfxSceneEntity *sceneEnt, GfxEntity *ent, int smodelIndex)
 #else
                 if (*(int *)fed != warnCount) {
                     warnCount = *(int *)fed;
+#if COD2_HOSTED
+                    ri.Printf(2, "MAX_SKINNED_CACHE exceeded\n");
+#else
                     (*(int (**)(int, const char *, ...))&ri)(2, "MAX_SKINNED_CACHE exceeded\n");
+#endif
                 }
 #endif
                 ((GfxSceneEntity *)se)->cullState = 4;
@@ -1517,12 +1514,12 @@ static void R_SkinXSurfaceSkinned(struct GfxModelSkinnedSurface *skinnedSurf,
     {
         static int n;
         if ((n++ % 200) == 0)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             fprintf(stderr, "[skin] call#%d xsurf=%p cachedOff=%d bone=%p\n",
                     n, (void *)xsurf, cachedOffset, (void *)boneMatrix);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
         fflush(stderr);
@@ -1582,7 +1579,7 @@ static void R_SkinXSurfaceSkinned(struct GfxModelSkinnedSurface *skinnedSurf,
                         const DObjSkelMat *m2 =
                             (const DObjSkelMat *)((const char *)boneMatrix + (short)b->boneOffset);
                         float s = (float)b->boneWeight * 1.52587890625e-05f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         pos[0] += ((b->offset[0] * m2->axis[0][0] + b->offset[1] * m2->axis[1][0]) + (b->offset[2] * m2->axis[2][0] + m2->origin[0])) * s;
                         pos[1] += ((b->offset[0] * m2->axis[0][1] + b->offset[1] * m2->axis[1][1]) + (b->offset[2] * m2->axis[2][1] + m2->origin[1])) * s;
                         pos[2] += ((b->offset[0] * m2->axis[0][2] + b->offset[1] * m2->axis[1][2]) + (b->offset[2] * m2->axis[2][2] + m2->origin[2])) * s;
@@ -1651,7 +1648,7 @@ static void R_SkinXSurfaceSkinned(struct GfxModelSkinnedSurface *skinnedSurf,
             const XVertexInfo *v = (const XVertexInfo *)vp;
             const DObjSkelMat *mat =
                 (const DObjSkelMat *)((const char *)boneMatrix + (short)v->boneOffset);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             float pos[4], nrm[3], bin[3], tan[3];
 #else
             float pos[3], nrm[3], bin[3], tan[3];
@@ -1661,7 +1658,7 @@ static void R_SkinXSurfaceSkinned(struct GfxModelSkinnedSurface *skinnedSurf,
             pos[0] = (v->offset[0] * mat->axis[0][0] + v->offset[1] * mat->axis[1][0]) + (v->offset[2] * mat->axis[2][0] + mat->origin[0]);
             pos[1] = (v->offset[0] * mat->axis[0][1] + v->offset[1] * mat->axis[1][1]) + (v->offset[2] * mat->axis[2][1] + mat->origin[1]);
             pos[2] = (v->offset[0] * mat->axis[0][2] + v->offset[1] * mat->axis[1][2]) + (v->offset[2] * mat->axis[2][2] + mat->origin[2]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             pos[3] = (v->offset[0] * mat->axis[0][3] + v->offset[1] * mat->axis[1][3]) + (v->offset[2] * mat->axis[2][3] + mat->origin[3]);
 #endif
             nrm[0] = v->normal[0] * mat->axis[0][0] + v->normal[1] * mat->axis[1][0] + v->normal[2] * mat->axis[2][0];
@@ -1681,14 +1678,14 @@ static void R_SkinXSurfaceSkinned(struct GfxModelSkinnedSurface *skinnedSurf,
                 pos[0] *= scale;
                 pos[1] *= scale;
                 pos[2] *= scale;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 pos[3] *= scale;
 #endif
                 for (j = 0; j < w; j++, b++) {
                     const DObjSkelMat *m2 =
                         (const DObjSkelMat *)((const char *)boneMatrix + (short)b->boneOffset);
                     float s = (float)b->boneWeight * 1.52587890625e-05f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     pos[0] += ((b->offset[0] * m2->axis[0][0] + b->offset[1] * m2->axis[1][0]) + (b->offset[2] * m2->axis[2][0] + m2->origin[0])) * s;
                     pos[1] += ((b->offset[0] * m2->axis[0][1] + b->offset[1] * m2->axis[1][1]) + (b->offset[2] * m2->axis[2][1] + m2->origin[1])) * s;
                     pos[2] += ((b->offset[0] * m2->axis[0][2] + b->offset[1] * m2->axis[1][2]) + (b->offset[2] * m2->axis[2][2] + m2->origin[2])) * s;
@@ -1707,7 +1704,7 @@ static void R_SkinXSurfaceSkinned(struct GfxModelSkinnedSurface *skinnedSurf,
             ((float *)out)[0] = pos[0];
             ((float *)out)[1] = pos[1];
             ((float *)out)[2] = pos[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             ((float *)out)[3] = pos[3];
 #else
             ((float *)out)[3] = 1.0f;
@@ -1865,7 +1862,7 @@ void R_SkinRigidXModelCmd(SkinRigidXModelCmd *skinRigidCmd)
     float zz = sz * q[2], zw = sz * q[3];
 
     float mtx[16];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     mtx[0] = 1.0f - (yy + zz);
 #else
     mtx[0] = 1.0f - yy - zz;
@@ -1874,7 +1871,7 @@ void R_SkinRigidXModelCmd(SkinRigidXModelCmd *skinRigidCmd)
     mtx[2] = xz - yw;
     mtx[3] = 0.0f;
     mtx[4] = xy - zw;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     mtx[5] = 1.0f - (xx + zz);
 #else
     mtx[5] = 1.0f - xx - zz;
@@ -1883,7 +1880,7 @@ void R_SkinRigidXModelCmd(SkinRigidXModelCmd *skinRigidCmd)
     mtx[7] = 0.0f;
     mtx[8] = xz + yw;
     mtx[9] = yz - xw;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     mtx[10] = 1.0f - (xx + yy);
 #else
     mtx[10] = 1.0f - xx - yy;

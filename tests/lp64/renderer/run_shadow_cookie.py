@@ -26,7 +26,7 @@ def blur_ranges(defines):
     text = source('src/PC/gfx_d3d/rb_backend.c')
     body = text[text.index('static void RB_BlurShadowCookieCmd(GfxRenderCommandExecState *execState)\n{'):]
     body = body[:body.index('\n}\n')]
-    out = subprocess.run(['clang', '-E', '-P', '-x', 'c', *defines, '-'], input=body, text=True,
+    out = subprocess.run(['clang', '-E', '-P', '-include', str(ROOT / 'src/headers/cod2_platform.h'), '-x', 'c', *defines, '-'], input=body, text=True,
                          capture_output=True, check=True).stdout
     number = r'([0-9.]+f)'
     found = re.findall(r'screenHeight - 2\.0f,\s*' + r',\s*'.join([number] * 4), out)

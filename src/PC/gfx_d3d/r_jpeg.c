@@ -45,7 +45,7 @@ void R_LoadJpg(const char *filepath, byte **file, byte **pic, int *width, int *h
     *file = data;
     *imageFormat = (D3DFORMAT)0x15;
 }
-#elif defined(COD2_X64) && COD2_WINDOWS_NATIVE
+#elif (defined(COD2_X64) && COD2_WINDOWS_NATIVE) || defined(__EMSCRIPTEN__)
 /* The path below lays out an i386 libjpeg by hand: a 372-byte compress
  * struct, where the linked jpeg-6 has 376 on i686 and 520 on x86_64, so
  * libjpeg's size check exited the game. Its decompress side calls a data stub

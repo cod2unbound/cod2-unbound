@@ -108,7 +108,7 @@ void __attribute_regparm__(1) CG_RegisterGraphics(const char *mapname)
             CL_ModelBounds(model, mins, maxs);
 
             for (j = 0; j < 3; j++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float span = maxs[j] - mins[j];
                 float mid = (float)((double)mins[j] + (double)span * 0.5);
 #else
@@ -123,13 +123,14 @@ void __attribute_regparm__(1) CG_RegisterGraphics(const char *mapname)
     for (i = 1; i < 256; i++) {
         str = CL_GetConfigString(0x14e + i);
         if (str[0] == '\0')
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             break;
 #else
             continue;
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+        /* BeginFrame sorts newly loaded materials before the next model. */
         SCR_UpdateScreen();
 #endif
         cgs->gameModels[i] = CL_RegisterModel(str);
@@ -138,7 +139,7 @@ void __attribute_regparm__(1) CG_RegisterGraphics(const char *mapname)
     for (i = 1; i < 64; i++) {
         str = CL_GetConfigString(0x34e + i);
         if (str[0] == '\0')
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             break;
 #else
             continue;
@@ -153,7 +154,7 @@ void __attribute_regparm__(1) CG_RegisterGraphics(const char *mapname)
         if (str[0] == '\0')
             break;
         if (!CG_LoadShellShockDvars(str)) {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             Com_Error(ERR_DROP, "\x15" "couldn't register shell shock '%s' -- see console\n", str);
 #else
             Com_Error(ERR_DROP, "couldn't register shell shock '%s' -- see console\n", str);
@@ -169,7 +170,7 @@ void __attribute_regparm__(1) CG_RegisterGraphics(const char *mapname)
 
     cgs->media.fx = CG_RegisterImpactEffects(mapname);
     if (!cgs->media.fx) {
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         Com_Error(ERR_DROP, "\x15" "Error reading CSV files in the fx directory to identify impact effects");
 #else
         Com_Error(ERR_DROP, "Error reading CSV files in the fx directory to identify impact effects");

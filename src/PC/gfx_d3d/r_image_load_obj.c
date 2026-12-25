@@ -2,11 +2,14 @@
 #include "bytematch.h"
 extern dvar_t *r_rendererInUse;
 #include "imports.h"
+#if COD2_HOSTED
+#include "cod2_host.h"
+#endif
 extern r_global_permanent_t rgp;
 
 extern void Image_Setup(GfxImage *image, int width, int height, int depth, int semantic, int flags, int imageFormat);
 extern int Image_CubemapFace(int face);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Image_GetPicmip(const GfxImage *image, Picmip *picmip);
 #endif
 extern void Image_UploadData(GfxImage *image, int imageFormat, int face, int mipLevel, byte *pixels);
@@ -25,7 +28,7 @@ extern void R_GenerateOutdoorImage(GfxImage *image);
 extern void Image_BuildSpecularityMap(float shift, byte *pic);
 
 extern GfxImage *Image_Alloc(const char *name, int category, int semantic, int imageTrack);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac 1.3 image-generator constants, distinct from the renderer's 4x4 matrix. */
 static vec3_t lightGridLookupMatrix[3] = {
     {0.816496551f, -0.408248276f, -0.408248276f},
@@ -110,6 +113,10 @@ static void __attribute_regparm__(3) Image_LoadBitmap(GfxImage *image, const Gfx
 
     if (format == 0x16) {
         int pixelCount = image->width * image->height;
+#if COD2_HOSTED
+        if (image->mapType == 4)
+            pixelCount *= image->depth;
+#endif
         expandedData = (byte *)Hunk_AllocateTempMemoryInternal(pixelCount * 4);
     }
 
@@ -136,6 +143,9 @@ static void __attribute_regparm__(3) Image_LoadBitmap(GfxImage *image, const Gfx
             if (mipH < 1)
                 mipH = 1;
             mipPixels = mipW * mipH;
+#if COD2_HOSTED
+#include "r_image_load_obj/01.inc"
+#endif
             mipDataSize = mipPixels * bytesPerPixel;
 
             for (face = 0; face < faceCount; face++) {
@@ -147,7 +157,7 @@ static void __attribute_regparm__(3) Image_LoadBitmap(GfxImage *image, const Gfx
                     byte *dst = expandedData;
                     const byte *src = srcPtr;
                     for (p = 0; p < mipPixels; p++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         /* IWI RGB bytes are BGR; the native X8R8G8B8 upload is BGRA. */
                         dst[0] = src[0];
                         dst[1] = src[1];
@@ -183,8 +193,12 @@ static void __attribute_regparm__(3) Image_LoadDxtc(GfxImage *image, const GfxIm
     int picmip;
     const byte *srcPtr = data;
 
+#if COD2_HOSTED
+#include "r_image_load_obj/05.inc"
+#else
     Image_Setup(image, fileHeader->dimensions[0], fileHeader->dimensions[1], fileHeader->dimensions[2],
                 fileHeader->flags, 0, format);
+#endif
 
     faceCount = (image->mapType == 5) ? 6 : 1;
 
@@ -217,6 +231,9 @@ static void __attribute_regparm__(3) Image_LoadDxtc(GfxImage *image, const GfxIm
         blocksW = (mipW + 3) >> 2;
         blocksH = (mipH + 3) >> 2;
         mipDataSize = blocksW * blocksH * bytesPerBlock;
+#if COD2_HOSTED
+#include "r_image_load_obj/02.inc"
+#endif
 
         for (face = 0; face < faceCount; face++) {
             int uploadMip = mipLevel - picmip;
@@ -243,7 +260,7 @@ static void __attribute_regparm__(3) Image_LoadWavelet(GfxImage *image, const by
     int height = *(short *)(fileHeader + 8);
     int depth = *(short *)(fileHeader + 10);
     int mipmapCount = *(byte *)(fileHeader + 5);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int isCubemap;
     int faceCount;
 #else
@@ -260,7 +277,7 @@ static void __attribute_regparm__(3) Image_LoadWavelet(GfxImage *image, const by
 
     Image_Setup(image, width, height, depth, mipmapCount, 0, format);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     isCubemap = image->mapType == 5;
     faceCount = isCubemap ? 6 : 1;
 #endif
@@ -286,7 +303,7 @@ static void __attribute_regparm__(3) Image_LoadWavelet(GfxImage *image, const by
     decode.bpp = pixelStride;
     decode.mipLevel = startLevel;
     decode.dataInitialized = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     decode.end = NULL; /* Image_PackedFits has read the whole file before */
 #endif
 
@@ -307,7 +324,7 @@ static void __attribute_regparm__(3) Image_LoadWavelet(GfxImage *image, const by
         if (faceCount <= 0)
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac rounds down before copying sizeForLevel bytes. Keep the native
            allocation defined for the one- and two-byte smallest mip levels. */
         int allocSize = sizeForLevel;
@@ -439,7 +456,7 @@ static void Image_GetSunHalfAngleForVector(const vec_t *facePos, int ignored, by
     halfAngle[2] = sunDir[2] - dirFromEye[2];
     Vec3Normalize(halfAngle);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     pixel[0] = (byte)(int)floorf((halfAngle[2] * 0.5f + 0.5f) * 255.0f + 0.5f);
     pixel[1] = (byte)(int)floorf((halfAngle[1] * 0.5f + 0.5f) * 255.0f + 0.5f);
     pixel[2] = (byte)(int)floorf((halfAngle[0] * 0.5f + 0.5f) * 255.0f + 0.5f);
@@ -460,7 +477,7 @@ static void Image_GetWaterColorForVector(const vec_t *facePos, int packedColor, 
 
     Vec3NormalizeTo(facePos, dirFromEye);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     fresnel = FresnelTerm(1.0f, BM_I2F(0x3faa9fbe), dirFromEye[2]);
 #else
     fresnel = FresnelTerm(1.0f, BM_I2F(0x3faa9fbe), *(float *)&dirFromEye[1]);
@@ -468,7 +485,7 @@ static void Image_GetWaterColorForVector(const vec_t *facePos, int packedColor, 
 
     color = packedColor;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Windows 1.3 0x1001085a stores Fresnel in A8R8G8B8 alpha. */
     ((byte *)&color)[3] = (byte)(int)floorf(fresnel * 255.0f + 0.5f);
 #else
@@ -505,7 +522,7 @@ static void Image_GetLightGridWeightsForVector(const vec_t *facePos, int subMap,
     majorAxis = Vec3MajorAxis(transformedPos);
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float majorVal = __builtin_fabsf(transformedPos[majorAxis]);
 #else
         float majorVal = transformedPos[majorAxis];
@@ -540,7 +557,7 @@ static void Image_GetLightGridWeightsForVector(const vec_t *facePos, int subMap,
         float oneMinusSu = 1.0f - su;
         float oneMinusSv = 1.0f - sv;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float lower = oneMinusSv * sw;
         float upper = sw * sv;
         float blend_00 = lower * oneMinusSu;
@@ -566,7 +583,10 @@ extern void FS_FreeFile(void *buf);
 extern void Com_Printf(const char *fmt, ...);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
-#if defined(COD2_X64)
+#if COD2_HOSTED
+#include "r_image_load_obj/03.inc"
+#endif
+#if COD2_RECONCILED
 /* A picture that lacks no more than this is still drawn, with zeroes there. */
 #define IMAGE_FILL 16
 /* What the reader of a packed file looks at past the end: two bytes it is
@@ -712,7 +732,7 @@ Bool Image_LoadFromFile(GfxImage *image)
 
     fileData = (const byte *)imageFile;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (fileLen < (int)sizeof(GfxImageFileHeader)) {
         Com_Printf("^1ERROR: image '%s' is cut short\n", filepath);
         FS_FreeFile(imageFile);
@@ -738,7 +758,10 @@ Bool Image_LoadFromFile(GfxImage *image)
         return 0;
     }
 
-#if defined(COD2_X64)
+#if COD2_HOSTED
+#include "r_image_load_obj/04.inc"
+#endif
+#if COD2_RECONCILED
     /* Nothing is created before the file is known to hold what its header says. */
     {
         int packed = fileData[4] >= 6 && fileData[4] <= 10;
@@ -918,7 +941,7 @@ static void Image_LoadLightmapWeights(GfxImage *image)
     byte pic[32 * 32 * 4];
     int t, s;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 1.3's four weights partition unity; its byte order is part of the
        shader interface (BGRA upload), rather than an ordinary color. */
     for (t = 0; t < 32; ++t) {
@@ -1054,7 +1077,7 @@ static GfxImage *Image_CreateSolidColor(const char *name, int semantic, int imag
     return image;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Exact built-in image names; fixed-length memcmp read past shorter names. */
 #define IMAGE_NAME_IS(name, lit, len) (strcmp(name, lit) == 0)
 #else
@@ -1117,7 +1140,7 @@ GfxImage *Image_Load(const char *name, int semantic, int imageTrack)
         int waterColor;
         image = Image_Alloc(name, 1, (byte)semantic, imageTrack);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Windows 1.3 0x10010870: B=77, G=64, R=51, A=255. */
         waterColor = (int)0xFF33404Du;
 #else

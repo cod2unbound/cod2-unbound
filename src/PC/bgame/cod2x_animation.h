@@ -227,7 +227,7 @@ static void BG_Cod2xControllerGoals(const entityState_t *es, clientInfo_t *ci,
         }
         BG_Cod2xRotate(goals[6][1], goals[0]);
     } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float scale = 1.0f;
         if (ci->lerpLean < 0.0f)
             scale = (0.25f + ci->lerpLean) / 0.25f;
@@ -240,7 +240,7 @@ static void BG_Cod2xControllerGoals(const entityState_t *es, clientInfo_t *ci,
         const animation_t *torso = ci->torso.animation;
         int reload = torso && strstr(torso->name, "reload") != NULL;
         movement |= 262144U;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         goals[0][0] += -30.0f * scale;
         goals[1][0] += 30.0f * scale;
         if ((forward || backward) && !(left || right)) {
@@ -254,7 +254,7 @@ static void BG_Cod2xControllerGoals(const entityState_t *es, clientInfo_t *ci,
         goals[5][0] += 3.0f;
         if (backward && scale != 0.0f) {
             goals[7][1] -= 8.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             goals[7][2] -= 3.0f;
             goals[7][2] -= 3.0f;
 #else
@@ -290,7 +290,7 @@ static void BG_Cod2xControllerGoals(const entityState_t *es, clientInfo_t *ci,
         movement |= up ? 4096U : 8192U;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x animation.cpp:479-491: release the authoritative legs timer when
        the grenade throw animation no longer matches the player's stance. */
     if (bgs->anim_user == 1 && ci->legs.animation) {
@@ -306,14 +306,14 @@ static void BG_Cod2xControllerGoals(const entityState_t *es, clientInfo_t *ci,
 
 #endif
     if (state->stanceDuration > 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         float fraction = 1.0f - (float)(state->stanceStart + state->stanceDuration - bgs->time) / (float)state->stanceDuration;
 #else
         float fraction = (float)(bgs->time - state->stanceStart) / (float)state->stanceDuration;
 #endif
         if (fraction > 0.0f && fraction < 1.0f) {
             if (state->stance == 2) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float down = BG_Cod2xClamp((float)((double)fraction / 0.6), 0.0f, 1.0f);
                 float bounce = BG_Cod2xClamp((float)(((double)fraction - 0.4) / 0.6), 0.0f, 1.0f);
                 float curve = (float)(0.5 * (1.0 - __builtin_cos(6.283185307179586 * (double)bounce)));
@@ -329,7 +329,7 @@ static void BG_Cod2xControllerGoals(const entityState_t *es, clientInfo_t *ci,
                 goals[6][0] -= 10.0f * curve;
                 goals[0][0] += 10.0f * curve;
             } else if (state->stance == 3) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 float curve = (float)(0.5 * (1.0 - __builtin_cos(6.283185307179586 * (double)fraction)));
                 goals[7][0] += -5.0f * curve;
 #else
@@ -346,7 +346,7 @@ static void BG_Cod2xControllerGoals(const entityState_t *es, clientInfo_t *ci,
         state->movementRunning = 1;
         for (i = 0; i < 8; ++i)
             memcpy(state->start[i], BG_Cod2xController(ci, i), sizeof(vec3_t));
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         Cod2x_PoseMovement(bgs->anim_user != 0, bgs->time, movement, duration, 0);
 #endif
     }

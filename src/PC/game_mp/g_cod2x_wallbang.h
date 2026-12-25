@@ -1,7 +1,7 @@
 #ifndef G_COD2X_WALLBANG_H
 #define G_COD2X_WALLBANG_H
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* Rifle bullets through walls, as CoD2x's sv_wallbang does it (g_cod2x_wallbang.c). */
 
 /* Bullet_Fire_Extended, which the penetration continues behind a wall. */

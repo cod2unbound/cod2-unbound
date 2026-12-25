@@ -20,6 +20,10 @@ vidConfig_t vidConfig;
 refimport_t ri;
 Bool g_NoTextureID;
 static dvar_t feather, renderer;
+#ifdef __EMSCRIPTEN__
+static int hasFloatTarget;
+int webgl2_supports_float_target(void) { return hasFloatTarget; }
+#endif
 const dvar_t *r_zFeather = &feather, *r_rendererInUse = &renderer;
 int alwaysfails;
 void *imp_g_NoTextureID = &g_NoTextureID;
@@ -92,9 +96,15 @@ static void CheckIndependent(int destination, int source)
 
 int main(int argc, char **argv)
 {
+#ifdef __EMSCRIPTEN__
+    _Static_assert(sizeof(GfxRenderTarget) == 20, "wasm render target size");
+    _Static_assert(offsetof(GfxRenderTarget, depthStencilSurface) == 8, "wasm depth pointer");
+    _Static_assert(offsetof(GfxRenderTarget, width) == 12, "wasm target dimensions");
+#else
     _Static_assert(sizeof(GfxRenderTarget) == 32, "native render target size");
     _Static_assert(offsetof(GfxRenderTarget, depthStencilSurface) == 16, "native depth pointer");
     _Static_assert(offsetof(GfxRenderTarget, width) == 24, "native target dimensions");
+#endif
     device.vtable = deviceMethods;
     deviceMethods[0x38 / 4] = GetSwapChain;
     deviceMethods[0x48 / 4] = GetBackBuffer;
@@ -107,14 +117,17 @@ int main(int argc, char **argv)
     vidConfig.width = 1280;
     vidConfig.height = 720;
     ri.Printf = Print;
+#ifndef __EMSCRIPTEN__
     /* Real native pointers have nonzero high halves; aliases must retain them. */
     assert((uintptr_t)&surfaces[12] > UINT32_MAX);
+#endif
     R_InitRenderTargets();
     assert(!dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image);
     assert(argc == 1 || (argc == 2 && !strcmp(argv[1], "--shutdown-only")));
     if (argc == 1) {
         CheckIndependent(R_RENDERTARGET_RESOLVED_POST_SUN, R_RENDERTARGET_DYNAMICSHADOWS);
         CheckIndependent(R_RENDERTARGET_SAVED_SCREEN, R_RENDERTARGET_DYNAMICSHADOWS);
+        CheckIndependent(R_RENDERTARGET_SAVED_SCREEN, R_RENDERTARGET_RESOLVED_POST_SUN);
     }
     for (int i = 0; i < R_RENDERTARGET_COUNT; ++i) {
         dx.renderTargets[i].width = 1000 + i;
@@ -128,6 +141,16 @@ int main(int argc, char **argv)
     }
     assert((void *)dx.device == &device && !dx.singleSampleDepthStencilSurface);
     assert(imageReleases == 11 && releases == 21);
+#ifdef __EMSCRIPTEN__
+    feather.current.enabled = 1;
+    R_InitRenderTargets();
+    assert(!dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image);
+    CheckIndependent(R_RENDERTARGET_SAVED_SCREEN, R_RENDERTARGET_RESOLVED_POST_SUN);
+    R_ShutdownRenderTargets();
+    assert(imageReleases == 22 && releases == 42);
+    hasFloatTarget = 1;
+#endif
+    int previousImages = imageReleases, previousSurfaces = releases;
     feather.current.enabled = 1;
     R_InitRenderTargets();
     assert(dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image == &images[12]);
@@ -135,6 +158,6 @@ int main(int argc, char **argv)
            dx.renderTargets[R_RENDERTARGET_DYNAMICSHADOWS].depthStencilSurface);
     assert(dx.renderTargets[R_RENDERTARGET_FLOAT_Z].width == 1280);
     R_ShutdownRenderTargets();
-    assert(imageReleases == 23 && releases == 44);
-    puts("native render targets: independent saved/post-sun storage, dimensions and shutdown clearing passed");
+    assert(imageReleases == previousImages + 12 && releases == previousSurfaces + 23);
+    puts("render targets: independent saved/post-sun storage, dimensions and shutdown clearing passed");
 }

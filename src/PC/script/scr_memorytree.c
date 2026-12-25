@@ -24,7 +24,7 @@ void MT_FinishForceAlloc(byte *allocBits);
 #define MEMORY_NODE_BITS 16
 #define MEMORY_NODE_COUNT 0x10000
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 _Static_assert(sizeof(MemoryNode) == 8, "script arena bucket width");
 _Static_assert(offsetof(scrMemTreeGlob_t, leftBits) == 0x80000, "script arena extent");
 _Static_assert(sizeof(scrMemTreeGlob_t) <= 0x80330, "script arena encoding bound");
@@ -113,7 +113,7 @@ static void MT_ListRemove(int b, int size)
     mt_size[b] = 0;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac 1.3 orders each size class by this score, rather than free order. */
 static int MT_GetScore(unsigned int node)
 {
@@ -317,7 +317,7 @@ void MT_DumpTree(void)
 
     Com_Printf("********************************\n");
     for (size = 0; size <= MEMORY_NODE_BITS; size++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         count = (int)MT_GetSubTreeSize(MEMTREE_GLOB->head[size]);
         Com_Printf("%d subtree has %d * %d = %d free buckets\n",
 #else
@@ -329,7 +329,7 @@ void MT_DumpTree(void)
                    size, count, 1 << size, count << size);
     }
     Com_Printf("********************************\n");
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("********************************\n");
 #endif
     Com_Printf("total memory alloc buckets: %d (%d instances)\n",
@@ -436,7 +436,7 @@ static void MT_SafeFreeIndex(unsigned int nodeNum)
 {
     int size = 0, lowBit;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     unsigned int oldNode = nodeNum;
 
     /* Mac removes and reinserts a covering free node before returning. */

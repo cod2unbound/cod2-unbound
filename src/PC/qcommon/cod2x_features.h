@@ -5,6 +5,16 @@
 #include <stddef.h>
 #include <math.h>
 
+#if (defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64)) && defined(COD2_CODX) && COD2_CODX
+#define COD2X_HUD_CONTROLS 1
+void Cod2x_InitHudControls(void);
+void Cod2x_InitCompassControls(void);
+void Cod2x_InitMessageControls(void);
+void Cod2x_RegisterProcessedList(void);
+/* The browser build's share of Cod2x_FeaturesInit. */
+void Cod2x_InitClientControls(void);
+#endif
+
 void Cod2x_FeaturesInit(void);
 void Cod2x_FeaturesFrame(int active, int demo);
 void Cod2x_FeaturesClientState(int state);
@@ -18,10 +28,12 @@ int Cod2x_TextEnabled(void);
 int Cod2x_TextCode(const char *p, char *code);
 int Cod2x_IsStyleCode(char code);
 int Cod2x_ConsoleCode(const char *text, int *color);
-#if defined(COD2_X64)
+#if defined(COD2_X64) || (defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX)
 /* con_printDoubleColors (CoD2x 1.4.6.8 drawing.cpp): 0 takes the colour codes out of the
    killfeed's text instead of colouring it. Always 1 for a later revision, which has none. */
 int Cod2x_PrintDoubleColors(void);
+#endif
+#if defined(COD2_X64)
 /* r_autopriority (Windows 1.3, kept by CoD2x 1.4.6.8 window.cpp): the game runs in the
    background while its window is not in front. */
 void Cod2x_FocusPriority(int focused);

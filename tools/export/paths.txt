@@ -13,6 +13,34 @@ CMakePresets.json
 
 [exclude]
 # This project's app, packaging and names
+src/web/launcher/
+src/web/RELEASE_VERSION
+tools/web/pair_site.py
+tests/browser/pair_site.py
+tests/browser/core_cases.mjs
+tests/browser/core_files.mjs
+tests/browser/configs_files.mjs
+tests/browser/setups_catalogue.mjs
+tests/browser/launcher_configs*
+tests/browser/launcher_core_*
+tests/browser/launcher_env.mjs
+tests/browser/launcher_game_keys.mjs
+tests/browser/launcher_game_record.mjs
+tests/browser/launcher_home*
+tests/browser/launcher_hosting*
+tests/browser/launcher_library*
+tests/browser/launcher_player_report.mjs
+tests/browser/launcher_remove.mjs
+tests/browser/launcher_sending.mjs
+tests/browser/launcher_setup.mjs
+tests/browser/launcher_settings.mjs
+tests/browser/launcher_styles.mjs
+tests/browser/launcher_storage_words.mjs
+tests/browser/player_report_cases.json
+tests/browser/server_password.c
+tests/browser/server_passwords.mjs
+tests/browser/test_lan_site.py
+tests/browser/test_site_policy.py
 src/platform/mac_d3d9*
 tests/lp64/renderer/*metal_stencil_clear*
 src/platform/macos_home_adopt.h
@@ -49,6 +77,11 @@ tools/release-content.py
 tools/release-content-rules.json
 tools/release_components.py
 tools/build-version.py
+tools/tests/test_32bit_compile.py
+tools/tests/test_bench_state.py
+tools/tests/test_browser_source_review.py
+tools/tests/test_config_directory_sign.py
+tools/tests/test_verification.py
 tools/tests/test_recording_reader_in_app.py
 tools/tests/test_release_content.py
 tools/windows/release.sh
@@ -59,6 +92,7 @@ tools/tests/test_windows_signing.py
 tools/windows/README.md
 
 [codx only]
+tests/browser/profile_limits.c
 src/win32/win_rawmouse.c
 src/win32/win_film.*
 src/win32/win_freeze_watch.h

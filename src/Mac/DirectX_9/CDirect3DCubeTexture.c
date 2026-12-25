@@ -1,6 +1,4 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include "common_types.h"
 #include "imports.h"
 #include <stdlib.h>
@@ -280,13 +278,9 @@ void COpenGLTexture_UpdateOpenGLSurfaces(const COpenGLTexture *_this)
     {
         static int uos = 0;
         if (uos++ < 10)
-#if defined(COD2_X64)
             COD2_NATIVE_TRACE_ONLY(
-#endif
             fprintf(stderr, "[UOS] texID=%u texBase=%p\n", texID, texBase);
-#if defined(COD2_X64)
             )
-#endif
     }
     extern void CDirect3DTexture_UpdateOpenGLSurfaces(const void *);
     CDirect3DTexture_UpdateOpenGLSurfaces(texBase);
@@ -381,7 +375,7 @@ void CDirect3DCubeTexture_CDirect3DCubeTexture(const CDirect3DCubeTexture *_this
             width >>= 1;
         }
     }
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, tex->levelCount - 1);
 #endif
     glBindTexture(GL_TEXTURE_CUBE_MAP, previous);
@@ -424,7 +418,7 @@ void CDirect3DCubeTexture_CDirect3DCubeTexture(const CDirect3DCubeTexture *_this
     glGetIntegerv(GL_TEXTURE_BINDING_CUBE_MAP, &prevTex);
     glBindTexture(GL_TEXTURE_CUBE_MAP, tex->texIDStorage);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, tex->levelCount - 1);
 #endif
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);

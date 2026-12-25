@@ -96,8 +96,6 @@ OSStatus AudioHardwareGetProperty(unsigned int propID, unsigned int *size, void 
     return 0;
 }
 
-#ifndef __EMSCRIPTEN__
-#endif
 
 int CAudioRecorder_Initialize(void *recorder)
 {
@@ -185,7 +183,8 @@ void CSoundObject_get_3D_position(void *obj, float *x, float *y, float *z)
         *z = 0.0f;
 }
 
-#if !COD2_WINDOWS_NATIVE /* the Windows voice layer has these there */
+/* Windows and the hosted client supply the voice playback functions. */
+#if !COD2_WINDOWS_NATIVE && !defined(__EMSCRIPTEN__)
 unsigned char DSound_Frame(void)
 {
     return 0;

@@ -4,6 +4,8 @@
 #include "movement.c"
 #undef main
 #include "slidemove_source.h"
+/* Keep the fixture formatter separate from the production q_shared symbol. */
+#define va fixture_va
 #include "mantle_source.h"
 #include "jump_source.h"
 
@@ -25,6 +27,7 @@ int XAnimGetLengthMsec(const struct XAnim_s *anims, unsigned int index) { assert
 void XAnimGetAbsDelta(const struct XAnim_s *anims, unsigned int index, float *rot, float *delta, float frac)
 { (void)anims; (void)rot; delta[0] = frac * (index < 8 ? 16.0f : 31.0f); delta[1] = 0; delta[2] = frac * (index < 8 ? 57.0f - (float)(index-1)*6.0f : -18.0f); }
 const char *va(const char *fmt, ...) { return fmt; }
+#undef va
 
 static void collision_world(trace_t *tr, const vec_t *start, const vec_t *end, const vec_t *maxs)
 {
@@ -65,7 +68,7 @@ static void jump(void)
     puts("PASS jump: flat ladder reflection and 1802 slowdown timer cases");
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static unsigned int friction_bits(float value)
 {
     unsigned int bits;
@@ -277,7 +280,7 @@ int main(int argc, char **argv)
     if (all || !strcmp(argv[1], "step")) step_drop();
     if (all || !strcmp(argv[1], "mantle")) mantle();
     if (all || !strcmp(argv[1], "jump")) jump();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (all || !strcmp(argv[1], "friction")) friction_flags();
     if (all || !strcmp(argv[1], "friction_type4")) friction_type4();
 #endif

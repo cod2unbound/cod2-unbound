@@ -1,18 +1,19 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include "common_types.h"
 #if defined(COD2_X64)
 #include "PC/gfx_d3d/r_log.h"
 #endif
 #include "imports.h"
+#if COD2_HOSTED
+#include "r_screenshot/01.inc"
+#endif
 #include <stdlib.h>
 #include <string.h>
 
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 
 static int lastNumber;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static vec3_t cubemapShotAxis[7][3] = {
     {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
     {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}},
@@ -35,7 +36,7 @@ typedef struct PendingScreenshot {
 } PendingScreenshot;
 static PendingScreenshot *pendingScreenshotHead, *pendingScreenshotTail;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define dx ((DxGlobals *)imp_dx)
 #else
 extern DxGlobals *dx;
@@ -122,7 +123,7 @@ void R_BeginCubemapShot(const int pixelWidthHeight, const int pixelBorder)
         R_LOG("dx.device->Clear( 0, 0, 0x00000001l | 0x00000002l | 0x00000004l, ((D3DCOLOR)((((255)&0xff)<<24)|(((255)&0xff)<<16)|(((0)&0xff)<<8)|((255)&0xff))), 1, 0 )\n");
 #endif
 
-        ((void(D3DVTCC *)(void *, int, int, int, int, float, int))vtable[0xAC / 4])(device, 0, 0, 7, 0xFFFF00FF, 1.0f, 0);
+        ((HRESULT(D3DVTCC *)(void *, int, int, int, int, float, int))vtable[0xAC / 4])(device, 0, 0, 7, 0xFFFF00FF, 1.0f, 0);
     } while (*(volatile int *)&alwaysfails != 0);
 }
 
@@ -175,6 +176,9 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
         return 0;
     }
 
+#if COD2_HOSTED
+#include "r_screenshot/02.inc"
+#else
     R_ClearGLErrors();
 
     glPushAttrib(0xFFFFF);
@@ -237,7 +241,7 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     glReadBuffer(0x0405);
@@ -250,7 +254,7 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
               readBuffer, drawBuffer,
               centerBack[0], centerBack[1], centerBack[2], centerBack[3],
               centerFront[0], centerFront[1], centerFront[2], centerFront[3]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 
@@ -278,6 +282,7 @@ static Bool R_GetFrontBufferData(int width, int height, int bytesPerPixel, byte 
 
     glPopClientAttrib();
     glPopAttrib();
+#endif
 
     if (readErr != 0) {
         ri.Printf(0, "R_GetFrontBufferData: glReadPixels failed err=0x%x screen=%dx%d request=%dx%d bpp=%d\n",
@@ -338,7 +343,7 @@ void R_EndCubemapShot(const CubemapShot shotIndex)
     int *pixels;
     int gammaVal;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (shotIndex < 1 || shotIndex > 6)
         return;
     if (cubeShotGlob[shotIndex - 1]) {
@@ -350,7 +355,7 @@ void R_EndCubemapShot(const CubemapShot shotIndex)
     bufferSizeInBytes = res * res * 4;
     buffer = (byte *)ri.Z_MallocInternal(bufferSizeInBytes);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int border = dx->cubemapShotPixelBorder;
     int paddedRes = res + 2 * border;
     byte *padded = border ? (byte *)malloc((size_t)paddedRes * paddedRes * 4) : buffer;
@@ -388,7 +393,7 @@ void R_EndCubemapShot(const CubemapShot shotIndex)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     gammaVal = (*(const dvar_t **)imp_r_overbrightBits)->current.integer;
 #else
     gammaVal = (*r_gammaSetting)[2];
@@ -408,7 +413,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
     int forwardWeight;
     float colorScale;
     int i;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int sourceIndex = oldSize - 1;
 #endif
 
@@ -416,7 +421,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
     currSrc = src + (oldSize - 1) * nextSample;
 
     dst = dst + (newSize - 1) * nextSample;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     currSrc[nextSample] = currSrc[0];
     currSrc[nextSample + 1] = currSrc[1];
     currSrc[nextSample + 2] = currSrc[2];
@@ -431,7 +436,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
     colorScale = 0.5f / (float)newSize;
 
     for (i = 0; i < newSize; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (sourceIndex >= 0) {
 #else
         if (currSrc >= src) {
@@ -454,7 +459,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
             dst[2] = (byte)(int)floorf((float)((int)src[2] * totalWeight) * colorScale + 0.5f);
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (i + 1 == newSize)
             break;
 #endif
@@ -465,7 +470,7 @@ static void R_UpsamplePixelData(int oldSize, int newSize, int stride, int bytesP
         if (forwardWeight < 0) {
             backwardWeight -= newSize * 2;
             forwardWeight += newSize * 2;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (--sourceIndex >= 0)
                 currSrc -= nextSample;
 #else
@@ -482,7 +487,7 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
     int residual;
     int column;
     int accR, accG, accB;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int sourceIndex = 0;
 #endif
 
@@ -494,7 +499,7 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
         accR = (int)src[0] * residual;
         accG = (int)src[1] * residual;
         accB = (int)src[2] * residual;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (++sourceIndex < oldSize)
             src += nextSample;
 #else
@@ -507,7 +512,7 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
             accR += (int)src[0] * newSize;
             accG += (int)src[1] * newSize;
             accB += (int)src[2] * newSize;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (++sourceIndex < oldSize)
                 src += nextSample;
 #else
@@ -518,13 +523,13 @@ static void R_DownsamplePixelData(int oldSize, int newSize, int stride, int byte
 
         {
             int frac = newSize - residual;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (frac) {
 #endif
             accG += (int)src[1] * frac;
             accB += (int)src[2] * frac;
             accR += (int)src[0] * frac;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             }
 #endif
         }
@@ -548,7 +553,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
     int maxWidth, maxHeight;
 
     maxWidth = vidConfig.width;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (width > maxWidth) {
 #else
     if (width < maxWidth) {
@@ -556,7 +561,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
         maxWidth = width;
     }
     maxHeight = vidConfig.height;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (height > maxHeight) {
 #else
     if (height < maxHeight) {
@@ -567,7 +572,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
     allocSize = maxWidth * maxHeight * bytesPerPixel + headerSize;
     buffer = (byte *)ri.Z_MallocInternal(allocSize);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac reads at the allocation base, then resamples after the header.
      * Z_MallocInternal zeroes the allocation, including the trailing bytes. */
     if (!R_GetFrontBufferData(vidConfig.width, vidConfig.height, bytesPerPixel, buffer)) {
@@ -605,7 +610,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
         if (oldHeight > 0) {
             for (i = 0; i < oldHeight; i++) {
                 R_UpsamplePixelData(oldWidth, width, 1, bytesPerPixel, srcRow, dstRow);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (i + 1 == oldHeight)
                     break;
 #endif
@@ -633,7 +638,7 @@ static byte *R_TakeResampledScreenshot(int width, int height, int bytesPerPixel,
             srcRow = dstRow;
             for (i = 0; i < width; i++) {
                 R_UpsamplePixelData(oldHeight, height, width, bytesPerPixel, srcRow, dstRow);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (i + 1 == width)
                     break;
 #endif
@@ -669,8 +674,11 @@ void R_LevelShot(void)
         buffer[12] = 128;
         buffer[14] = 128;
         buffer[16] = 24;
+#if COD2_HOSTED
+        buffer[17] = 32; /* The first row in the readback is the top of the image. */
+#endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Native readback is RGB; preserve the original levelshot's BGR data. */
         for (int i = 18; i < 0xC012; i += 3) {
             byte red = buffer[i];
@@ -695,7 +703,7 @@ void R_SaveCubemapShot(const char *filename, const CubemapShot shotIndex, const 
     vec3_t dir;
     float scale;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (shotIndex < 1 || shotIndex > 6 || !cubeShotGlob[shotIndex - 1])
         return;
 #endif
@@ -780,7 +788,7 @@ void R_SaveCubemapShot(const char *filename, const CubemapShot shotIndex, const 
     ri.FS_WriteFile(filename, targa, fileSize);
     ri.Z_FreeInternal(targa);
     ri.Z_FreeInternal(((byte **)&cubeShotGlob)[imgIndex]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     cubeShotGlob[imgIndex] = NULL;
 #endif
 }
@@ -803,7 +811,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
     byte *pixel;
     float heightF;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (int face = 0; face < 6; ++face)
         if (!cubeShotGlob[face]) {
             for (int captured = 0; captured < 6; ++captured) {
@@ -843,7 +851,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                 for (y = 0; y < height; y++) {
                     for (x = 0; x < height; x++) {
                         byte *srcPixel = cubeShotPtr[faceIdx - 1] + pixelIndex * 4;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                         faceLinear[pixelIndex * 3 + 0] = (float)pow((double)((float)srcPixel[2] * (1.0f / 255.0f)), (double)2.2f);
                         faceLinear[pixelIndex * 3 + 1] = (float)pow((double)((float)srcPixel[1] * (1.0f / 255.0f)), (double)2.2f);
                         faceLinear[pixelIndex * 3 + 2] = (float)pow((double)((float)srcPixel[0] * (1.0f / 255.0f)), (double)2.2f);
@@ -929,7 +937,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
 
                             dot = dir[0] * sourceDir[0] + dir[1] * sourceDir[1] + dir[2] * sourceDir[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                             if (!(dot <= 0.0f)) {
 #else
                             if (dot > 0.0f) {
@@ -945,7 +953,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                 }
 
                 invSampleCount = 1.0f / (float)sampleCount;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ambientR = (float)pow((double)(sampleR * invSampleCount), (double)0.45454545f);
                 ambientG = (float)pow((double)(sampleG * invSampleCount), (double)0.45454545f);
                 ambientB = (float)pow((double)(sampleB * invSampleCount), (double)0.45454545f);
@@ -962,7 +970,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                 {
                     float rVal, gVal, bVal;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!(ambientR < 1.0f)) {
 #else
                     if (ambientR >= 1.0f) {
@@ -973,7 +981,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                     }
                     pixel[2] = (byte)(int)floorf(rVal + 0.5f);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!(ambientG < 1.0f)) {
 #else
                     if (ambientG >= 1.0f) {
@@ -984,7 +992,7 @@ void R_LightingFromCubemapShots(const vec_t *baseColor)
                     }
                     pixel[1] = (byte)(int)floorf(gVal + 0.5f);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     if (!(ambientB < 1.0f)) {
 #else
                     if (ambientB >= 1.0f) {
@@ -1015,36 +1023,36 @@ static void R_CaptureScreenshotNow(GfxScreenshotType type, const char *filename,
         height = vidConfig.height;
 
         buffer = (byte *)ri.Z_MallocInternal(width * height * 3);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         COD2_NATIVE_TRACE_ONLY(
 #endif
         ri.Printf(0, "[screenshot-trace] jpg filename='%s' size=%dx%d buffer=%p\n",
                   filename, width, height, buffer);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         )
 #endif
         if (R_GetFrontBufferData(width, height, 3, buffer)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             ri.Printf(0, "[screenshot-trace] readback ok, saving '%s'\n", filename);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
             R_SaveJpg(filename, 90, width, height, buffer);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             ri.Printf(0, "[screenshot-trace] save requested '%s'\n", filename);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
         } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             COD2_NATIVE_TRACE_ONLY(
 #endif
             ri.Printf(0, "[screenshot-trace] readback failed '%s'\n", filename);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             )
 #endif
         }
@@ -1070,8 +1078,8 @@ static void R_CaptureScreenshotNow(GfxScreenshotType type, const char *filename,
         buffer[17] = 32;
 
         if (R_GetFrontBufferData(width, height, 3, buffer + 18)) {
-#if defined(COD2_X64)
-            /* Native readback is RGB; TGA stores BGR pixels. */
+#if COD2_RECONCILED
+            /* TGA stores BGR pixels. */
             for (int i = 18; i < fileSize; i += 3) {
                 byte red = buffer[i];
                 buffer[i] = buffer[i + 2];
@@ -1098,7 +1106,10 @@ void R_CapturePendingScreenshotBeforePresent(void)
         PendingScreenshot *request = pendingScreenshotHead;
         pendingScreenshotHead = request->next;
         if (!pendingScreenshotHead) pendingScreenshotTail = NULL;
-        R_CaptureScreenshotNow(request->type, request->filename, request->silent);
+#if COD2_HOSTED
+#include "r_screenshot/03.inc"
+#endif
+            R_CaptureScreenshotNow(request->type, request->filename, request->silent);
         ri.Z_FreeInternal(request);
     }
 }
@@ -1126,23 +1137,29 @@ void R_ScreenshotCommand(GfxScreenshotType type)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     ri.Printf(0, "[screenshot-trace] command type=%d argc=%d arg1='%s'\n",
               type, ri.Cmd_Argc(), ri.Cmd_Argv(1));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 
     arg = ri.Cmd_Argv(1);
     if (strcmp(arg, "levelshot") == 0) {
+#if COD2_HOSTED
+        filename[0] = '\0';
+        silent = 0;
+        goto queue_screenshot;
+#else
         R_LevelShot();
         return;
+#endif
     }
 
     arg = ri.Cmd_Argv(1);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (strcmp(arg, "savegame") == 0 && ri.Cmd_Argc() == 3) {
 #else
     if (strcmp(arg, "savegame") == 0 && ri.Cmd_Argc() >= 3) {
@@ -1191,6 +1208,9 @@ void R_ScreenshotCommand(GfxScreenshotType type)
         lastNumber++;
     }
 
+#if COD2_HOSTED
+queue_screenshot:;
+#endif
     PendingScreenshot *request = ri.Z_MallocInternal(sizeof(*request));
     if (!request) return;
     request->next = NULL;
@@ -1201,11 +1221,11 @@ void R_ScreenshotCommand(GfxScreenshotType type)
     if (pendingScreenshotTail) pendingScreenshotTail->next = request;
     else pendingScreenshotHead = request;
     pendingScreenshotTail = request;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     COD2_NATIVE_TRACE_ONLY(
 #endif
     ri.Printf(0, "[screenshot-trace] queued '%s' type=%d\n", filename, type);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     )
 #endif
 }

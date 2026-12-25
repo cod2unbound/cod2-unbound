@@ -18,7 +18,7 @@ typedef unsigned char UInt8;
 typedef int SInt32;
 typedef short SInt16;
 typedef signed char SInt8;
-typedef int Boolean;
+typedef unsigned char Boolean;
 typedef unsigned int FourCharCode;
 typedef struct {
     short v;

@@ -1,5 +1,8 @@
 #include "common_types.h"
 #include "imports.h"
+#if COD2_HOSTED
+#include <emscripten.h>
+#endif
 
 #if !defined(__EMSCRIPTEN__) && defined(COD2_ENABLE_NULL_CALL_RECOVERY)
 #include <signal.h>
@@ -170,7 +173,7 @@ int UpdateSystemActivity(int activity)
 
 #if COD2_IS_PATCH_13
 
-#if !defined(__APPLE__) && !defined(__EMSCRIPTEN__)
+#if !defined(__APPLE__) && !COD2_HOSTED
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -231,7 +234,7 @@ int Sys_OpenWebPage(const char *address)
 #if defined(__APPLE__) && defined(COD2_X64)
     extern int MacLaunch_OpenURL(const char *text);
     return MacLaunch_OpenURL(address);
-#elif defined(__APPLE__) || defined(__EMSCRIPTEN__)
+#elif defined(__APPLE__) || COD2_HOSTED
     (void)address;
     return 0;
 #else
@@ -241,7 +244,9 @@ int Sys_OpenWebPage(const char *address)
 
 void Sys_OpenURL(const char *url, int activate)
 {
-#if defined(__APPLE__) && defined(COD2_X64)
+#if COD2_HOSTED
+#include "linux_common/01.inc"
+#elif defined(__APPLE__) && defined(COD2_X64)
     extern int MacLaunch_OpenURL(const char *text);
     extern void Cbuf_ExecuteText(int exec_when, const char *text);
     if (MacLaunch_OpenURL(url) && activate)
@@ -294,7 +299,12 @@ int main(int argc, char **argv)
     if (qosError)
         fprintf(stderr, "CoD2-native main thread QoS failed: %d\n", qosError);
 #endif
+#if defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
+    /* cmdLine remains available in the console after the browser event loop takes over. */
+    static char cmdLine[4096];
+#else
     char cmdLine[4096];
+#endif
     int i;
     int offset;
 

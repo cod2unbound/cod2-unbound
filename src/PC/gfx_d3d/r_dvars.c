@@ -1,6 +1,6 @@
 /* Original presets add archive flags to these five controls. CoD2x skips the
-   presets; preserve edited values without applying their hardware choices. */
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+   presets, as does the browser. Preserve edited values on both paths. */
+#if defined(__EMSCRIPTEN__) || (defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
 #define R_PRESET_ARCHIVE_FLAGS 0x2001
 #else
 #define R_PRESET_ARCHIVE_FLAGS 0x2000
@@ -105,7 +105,7 @@ extern const dvar_t *r_drawPrimCap;
 extern const dvar_t *r_drawPrimFloor;
 extern const dvar_t *r_drawWater;
 extern const dvar_t *r_depthPrepassModels;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 const dvar_t *r_zFeather;
 #endif
 extern const dvar_t *r_lockPvs;
@@ -198,9 +198,17 @@ static const char *s_aspectRatioNames[5] = {
     0,
 };
 static const char *s_displayModeNames[] = {
+#if COD2_HOSTED
+    "Native",
+#endif
     "640x480",
     "800x600",
     "1024x768",
+#if COD2_HOSTED
+    "1280x720", "1280x800", "1280x960", "1280x1024", "1366x768",
+    "1440x900", "1600x900", "1680x1050", "1920x1080", "1920x1200",
+    "2560x1080", "2560x1440", "2560x1600", "3440x1440", "3840x2160",
+#endif
     0,
 };
 static const char *s_displayRefreshNames[] = {
@@ -299,17 +307,17 @@ void R_RegisterDvars(void)
 
     r_smc_enable = ri.Dvar_RegisterBool("r_smc_enable", 1, 0x2000);
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     r_lodScale = ri.Dvar_RegisterFloat("r_lodScale", 1.0f, 0.0f, 1.0f, 0x2001);
 #else
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     r_lodScale = ri.Dvar_RegisterFloat("r_lodScale", 1.0f, 1.0f, 4.0f, 0x2080);
 #else
     r_lodScale = ri.Dvar_RegisterFloat("r_lodScale", 1.0f, 1.0f, 4.0f, 0x2001);
 #endif
 #endif
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     r_lodBias = ri.Dvar_RegisterFloat("r_lodBias", 0.0f, -1000.0f, 0.0f, 0x2080);
 #else
     r_lodBias = ri.Dvar_RegisterFloat("r_lodBias", 0.0f, -1000.0f, 0.0f, 0x2001);
@@ -327,7 +335,11 @@ void R_RegisterDvars(void)
 
     r_polygonOffsetBias = ri.Dvar_RegisterFloat("r_polygonOffsetBias", -1.0f, -16.0f, 16.0f, 0x2001);
 
+#if COD2_HOSTED
+    r_picmip_manual = ri.Dvar_RegisterBool("r_picmip_manual", 1, 0x2001);
+#else
     r_picmip_manual = ri.Dvar_RegisterBool("r_picmip_manual", 0, 0x2001);
+#endif
 
     r_picmip = ri.Dvar_RegisterInt("r_picmip", 0, 0, 3, 0x2001);
 
@@ -367,7 +379,7 @@ void R_RegisterDvars(void)
 
     r_showMissingLightGrid = ri.Dvar_RegisterBool("r_showMissingLightGrid", 0, 0x2080);
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 #define R_LIGHT_TWEAK_FLAGS 0x2280
     r_lightTweakAmbient = ri.Dvar_RegisterFloat("r_lightTweakAmbient", 0.1f, 0.0f, 4.0f, R_LIGHT_TWEAK_FLAGS);
 
@@ -443,7 +455,7 @@ void R_RegisterDvars(void)
     r_drawWater = ri.Dvar_RegisterBool("r_drawWater", 1, 0x2080);
 
     r_depthPrepassModels = ri.Dvar_RegisterBool("r_depthPrepassModels", 0, R_PRESET_ARCHIVE_FLAGS);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     r_zFeather = ri.Dvar_RegisterBool("r_zFeather", 1, R_PRESET_ARCHIVE_FLAGS);
 #endif
 #if COD2_MAC_D3D9
@@ -484,6 +496,8 @@ void R_RegisterDvars(void)
      * The launcher sets it (Settings > Display); it is not saved to a config. Takes a
      * vid_restart, and needs r_sceneTarget 1. */
     ri.Dvar_RegisterInt("r_renderScale", 100, 50, 100, 0);
+#elif COD2_RENDER_SCALE
+    ri.Dvar_RegisterInt("r_renderScale", 100, 50, 100, 0); /* as above, without r_sceneTarget */
 #endif
 
     r_lockPvs = ri.Dvar_RegisterBool("r_lockPvs", 0, 0x2080);
@@ -594,7 +608,7 @@ void R_RegisterDvars(void)
 
     fx_sort = ri.Dvar_RegisterBool("fx_sort", 1, R_PRESET_ARCHIVE_FLAGS);
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x registers these first in the executable (-100000..100000, archived,
        changeable reset); the renderer then adds its own flag. */
     vid_xpos = ri.Dvar_RegisterInt("vid_xpos", 3, -100000, 100000, 0x3001);
@@ -623,7 +637,11 @@ void R_RegisterDvars(void)
     r_fullscreen = ri.Dvar_RegisterBool("r_fullscreen", 1, 0x2021);
 #endif
 #else
+#if COD2_HOSTED
+    r_fullscreen = ri.Dvar_RegisterBool("r_fullscreen", 0, 0x2021);
+#else
     r_fullscreen = ri.Dvar_RegisterBool("r_fullscreen", 1, 0x2040);
+#endif
 #endif
 
     r_monitor = ri.Dvar_RegisterInt("r_monitor", 0, 0, 8, 0x2021);

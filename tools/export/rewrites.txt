@@ -33,5 +33,6 @@ retail unbound => retail engine
 args.unbound => args.engine
 /opt/cod2-silicon => /opt/cod2-source
 CoD2-native => CoD2
+CoD2 <span>Unbound</span> => CoD2
 CoD2 Unbound => CoD2
 CoD2 Silicon => CoD2

@@ -16,7 +16,6 @@ bgs_t *bgs;
 void *imp_bgs = &bgs;
 scr_const_t scr_const;
 animStringItem_t weaponStrings[128];
-void *(*controller_names[6])();
 char *globalFilename;
 const char str_002157b8[] = "";
 static dvar_t swing = {.current.value = 0.3f};
@@ -25,7 +24,11 @@ static WeaponDef weapon;
 static XAnim_s definitions;
 static XAnimTree_s animationTree;
 static struct DObj_s object;
+/* The browser seam already supplies the table using the real script tags. */
+#if !COD2_HOSTED
+void *(*controller_names[6])();
 static unsigned short tags[6] = {1, 2, 3, 4, 5, 6};
+#endif
 static int looped[8], revision, goalCount, setTimeCount;
 static int freeCount, createCount, clearTreeCount;
 static float weight, lastTime, lastRate;
@@ -128,8 +131,10 @@ static clientInfo_t *reset(void)
         anim->moveSpeed = 100;
         looped[i] = 1;
     }
+#if !COD2_HOSTED
     for (int i = 0; i < 6; ++i)
         controller_names[i] = (void *(*)())&tags[i];
+#endif
     revision = goalCount = setTimeCount = 0;
 #if defined(COD2_CODX) && COD2_CODX
     Cod2x_ResetAnimation();

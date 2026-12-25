@@ -1,5 +1,6 @@
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#include "PC/shared_calls.h"
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 #include "imports.h"
 #include "g_cod2x_script.h"
 #include "../qcommon/cod2x_http.h"
@@ -29,7 +30,6 @@ extern void Scr_AddBool(int value);
 extern void Scr_MakeArray(void);
 extern void Scr_AddArray(void);
 extern scr_thread_t Scr_ExecThread(scr_func_t handle, unsigned int paramcount);
-extern void Scr_FreeThread(int handle);
 extern int Scr_IsSystemActive(int inst);
 extern level_locals_t level;
 
@@ -472,9 +472,14 @@ void GScr_Cod2xDropCallbacks(void)
 {
     fetchPending = 0;
     ++scriptGeneration;
+#if COD2_FEATURE_SCRIPT_NET
+    /* Cancellation has completed. Free its contexts now, after invalidating
+       the old handles, even if shutdown is the final frame. */
+    Cod2x_HttpFrameFor(Fetch_Done);
+#endif
 }
 
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
 extern int Cmd_Argc(void);
 extern const char *Cmd_Argv(int index);
 extern void Cmd_AddCommand(const char *name, void (*function)(void));
@@ -586,7 +591,7 @@ typedef struct {
 } ScriptFunction;
 
 static const ScriptFunction scriptFunctions[] = {
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
     {"test_returnUndefined", GScr_Cod2xTestUndefined, 0},
     {"test_returnBool", GScr_Cod2xTestBool, 0},
     {"test_returnInt", GScr_Cod2xTestInt, 0},

@@ -19,7 +19,7 @@ static vec2_t sign[4] = {
 };
 
 extern char **compPointerConfig;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const vec_t colorWhite[4];
 #else
 extern const vec_t *colorWhite;
@@ -63,7 +63,7 @@ void CG_DrawStringExt(float x, float y, const char *string, const vec_t *setColo
     }
 
     FontHandle font = UI_GetFontHandle(5, fontScale);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int style = ((unsigned int)shadow >= 1) ? 3 : 0;
 #else
     int style = (shadow >= 1) ? 3 : 0;

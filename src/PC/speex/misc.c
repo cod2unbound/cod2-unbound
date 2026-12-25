@@ -30,8 +30,9 @@
    SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include "cod2_platform.h"
 #include "misc.h"
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #include "com_random.h"
 #endif
 #include <stdlib.h>
@@ -132,7 +133,7 @@ void speex_warning_int(char *str, int val)
 void speex_rand_vec(float std, float *data, int len)
 {
    int i;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
    /* Windows 1.3 4e2620 rounds each operation at x87 single precision. */
    for (i=0;i<len;i++) {
       float sample = (float)Com_CrtRand() * 0x1.0002p-15f;
@@ -149,7 +150,7 @@ void speex_rand_vec(float std, float *data, int len)
 
 float speex_rand(float std)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
    /* 4e2660 uses the same float reciprocal, with 3*std evaluated first. */
    return (3.0f * std) * ((float)Com_CrtRand() * 0x1.0002p-15f - .5f);
 #else

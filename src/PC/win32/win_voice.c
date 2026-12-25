@@ -3,12 +3,23 @@
 #include "bytematch.h"
 #include <stdio.h>
 
+/* The shared software mixer can receive speech without an input device. */
+#if (defined(__APPLE__) && defined(COD2_X64)) || COD2_HOSTED
+#define VOICE_OPTIONAL_CAPTURE 1
+#else
+#define VOICE_OPTIONAL_CAPTURE 0
+#endif
+
 int g_voice_initialized = 0x0;
 
+#if COD2_HOSTED
+#include "win_voice/01.inc"
+#else
 extern const dvar_t *Dvar_RegisterBool(const char *name, int defaultValue, int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, int flags);
+#endif
 extern int Record_Init(int callInit, const void *handle);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int Sound_Init(const unsigned char *);
 #else
 extern void Sound_Init(int freq);
@@ -55,7 +66,7 @@ extern int Decode_Sample(char *inData, int inSize, short *outData, int maxOutSiz
 
 extern byte *voice_freq_ptr;
 extern byte *voice_maxframe_ptr;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern int g_current_bandwidth_setting;
 extern int g_frame_size;
 #endif
@@ -93,7 +104,7 @@ static int count;
 static Bool recording;
 static Bool playing;
 static recordingSample_t *currentRecordingSample;
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
 static Bool voice_recording_initialized;
 #endif
 
@@ -114,7 +125,7 @@ Bool Voice_Init(void)
     int i;
     int level;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     /* CoD2x turns voice chat off: its client returns at once from the Windows
        function that opens and levels the microphone (0x4b8dd0), so voice is never
        set up, and it drops incoming voice (CL_ConnectionlessPacket). */
@@ -126,7 +137,7 @@ Bool Voice_Init(void)
     winvoice_save_voice = Dvar_RegisterBool("winvoice_save_voice", 0, 0x1001);
     winvoice_mic_scaler = Dvar_RegisterFloat("winvoice_mic_scaler", 1.0f, 0.25f, 2.0f, 0x1001);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 1.3 GOT slot 0x1acd9fd names g_current_bandwidth_setting. */
     freq = &g_current_bandwidth_setting;
 #else
@@ -134,9 +145,13 @@ Bool Voice_Init(void)
 #endif
     *freq = 0;
 
-#if defined(__APPLE__) && defined(COD2_X64)
+#if VOICE_OPTIONAL_CAPTURE
     /* Playback remains available when native microphone capture is absent. */
+#if COD2_HOSTED
+#include "win_voice/02.inc"
+#else
     voice_recording_initialized = Record_Init(0, 0);
+#endif
     if (!voice_recording_initialized) {
         if (!Sound_Init(0))
             return 0;
@@ -169,7 +184,7 @@ Bool Voice_Init(void)
     Encode_Init(*freq);
     Decode_Init(*freq);
 
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
     if (voice_recording_initialized) {
 #endif
     mixerGetRecordSource(old_rec_source);
@@ -183,7 +198,7 @@ Bool Voice_Init(void)
     mixerSetRecordLevel("Mic", level);
 
     mixerSetMicrophoneMute(winvoice_mic_mute->current.enabled);
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
     }
 #endif
 
@@ -206,7 +221,7 @@ float Voice_GetVoiceLevel(void)
 
     if (!g_voice_initialized)
         return 0.0f;
-#if defined(__APPLE__) && defined(COD2_X64)
+#if VOICE_OPTIONAL_CAPTURE && !COD2_HOSTED
     if (!voice_recording_initialized)
         return 0.0f;
 #endif
@@ -232,7 +247,7 @@ void Voice_Playback(void)
     if (!g_voice_initialized)
         return;
 
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
     if (voice_recording_initialized) {
 #endif
     level = (unsigned short)(int)winvoice_mic_reclevel->current.value;
@@ -241,7 +256,7 @@ void Voice_Playback(void)
         level = (unsigned short)(int)winvoice_mic_reclevel->current.value;
         mixerSetRecordLevel("Mic", level);
     }
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
     }
 #endif
 
@@ -266,7 +281,7 @@ void Voice_IncomingVoiceData(int talker, unsigned char *data, int packetDataSize
 #if COD2_WINDOWS_NATIVE
     if (!g_voice_initialized || (unsigned)talker >= 64)
         return;
-#elif defined(__APPLE__) && defined(COD2_X64)
+#elif VOICE_OPTIONAL_CAPTURE
     if (!g_voice_initialized)
         return;
 #endif
@@ -279,7 +294,7 @@ void Voice_IncomingVoiceData(int talker, unsigned char *data, int packetDataSize
     decodedLen = 0;
     if (packetDataSize > 0) {
         processedBytes = 0;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         maxFrameSize = g_frame_size;
         if (maxFrameSize <= 0)
             return;
@@ -328,27 +343,31 @@ void Voice_Shutdown(void)
         Sound_DestroySample((dsound_sample_t *)s_clientSamples[i]);
     }
 
+#if COD2_HOSTED
+    Host_StopVoice();
+#else
     if (recording) {
         Record_Stop(currentRecordingSample);
         Record_DestroySample(currentRecordingSample);
         recording = 0;
     }
 
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
     if (voice_recording_initialized)
 #endif
     Record_Shutdown();
+#endif
     Encode_Shutdown();
     Decode_Shutdown();
     Sound_Shutdown();
 
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
     if (voice_recording_initialized) {
 #endif
     mixerSetMicrophoneMute(1);
     mixerSetRecordLevel("Mic", (unsigned short)mic_old_reclevel);
     mixerSetRecordSource(old_rec_source);
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
     }
     voice_recording_initialized = 0;
 #endif
@@ -358,11 +377,16 @@ void Voice_Shutdown(void)
 
 int Voice_GetLocalVoiceData(ClientVoicePacket_t *voiceData)
 {
+#if COD2_HOSTED
+    (void)voiceData;
+    if (g_voice_initialized) Host_VoiceFrame();
+    return 0;
+#else
     float scaler;
 
     if (!g_voice_initialized)
         return 0;
-#if (defined(__APPLE__) || COD2_WINDOWS_NATIVE) && COD2_X64
+#if VOICE_OPTIONAL_CAPTURE || (COD2_WINDOWS_NATIVE && COD2_X64)
     if (!voice_recording_initialized)
         return 0;
 #endif
@@ -385,4 +409,5 @@ int Voice_GetLocalVoiceData(ClientVoicePacket_t *voiceData)
 
     Record_Frame();
     return 0;
+#endif
 }

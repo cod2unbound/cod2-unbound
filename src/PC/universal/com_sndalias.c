@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 /* dvar globals */
 extern const dvar_t *com_sv_running;
@@ -69,7 +70,6 @@ snd_alias_t *Com_PickSoundAliasFromList(snd_alias_list_t *aliasList);
 snd_alias_list_t *Com_FindSoundAlias(const char *name);
 Bool Com_AddAliasList(const char *name, snd_alias_list_t *aliasList);
 void Com_DuplicateSoundAlias(snd_alias_list_t *aliasCopy, const char *name);
-int SND_GetAliasOffset(const snd_alias_t *alias);
 snd_alias_t *SND_GetAliasWithOffset(const char *name, int offset);
 snd_alias_t *Com_PickSoundAlias(const char *aliasname);
 
@@ -161,7 +161,7 @@ void Com_LoadSoundAliases(const char *loadspec, const char *loadspecCurGame, snd
         vfcurveFiles = FS_ListFiles("soundaliases", "vfcurve", 0, &vfcurveCount, 0xa);
 
         if (vfcurveCount > 15) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             Com_Error(1, "\025Snd_Alias Curve initialization: '.vfcurve' file count (%d) exceeds maximum (%d)", vfcurveCount, 15);
 #else
             Com_Error(1, "Snd_Alias Curve initialization: '.vfcurve' file count (%d) ", vfcurveCount, 15);
@@ -198,7 +198,7 @@ void Com_LoadSoundAliases(const char *loadspec, const char *loadspecCurGame, snd
 
                 if (!Com_LoadVolumeFalloffCurve(namePtr, (SndCurve *)curvePtr)) {
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(0, "\025Failed to load sndcurve file '%s'", *(fptr - 1));
 #else
                     Com_Error(0, "Failed to load sndcurve file '%s'", *(fptr - 1));
@@ -225,7 +225,7 @@ void Com_LoadSoundAliases(const char *loadspec, const char *loadspecCurGame, snd
 
     strlwr(trimspec);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0xacc7c retains the menu aliases and the shared hash while loading. */
 #else
     if (system == SASYS_UI && g_sa.initialized[SASYS_UI]) {
@@ -251,7 +251,7 @@ void Com_LoadSoundAliases(const char *loadspec, const char *loadspecCurGame, snd
             goto after_load;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 0xacdd6 continues loading without discarding the menu hash. */
 #else
         if (g_sa.initialized[SASYS_UI]) {
@@ -329,7 +329,7 @@ after_load:
                 int errCode = (system != 0) ? 1 : 0;
                 {
                     extern const char *va(const char *fmt, ...);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     Com_Error(errCode, va("\025%i sound file(s) are missing or in a bad format\n", missCount));
 #else
                     Com_Error(errCode, "%s", va("%i sound file(s) are missing or in a bad format\n", missCount));
@@ -388,7 +388,7 @@ void Com_UnloadSoundAliasSounds(snd_alias_system_t system)
     for (index = 0; index < count; index++) {
         snd_alias_t *alias = &head[index];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         snd_alias_type_t type = Com_SoundAliasType(alias);
         if (type != SAT_LOADED && type != SAT_PRIMED) {
             continue;
@@ -406,7 +406,7 @@ void Com_UnloadSoundAliasSounds(snd_alias_system_t system)
             for (j = 0; j < index; j++) {
                 snd_alias_t *prev = &head[j];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (prev->soundFile->soundName == soundName && Com_SoundAliasType(prev) == type) {
 #else
                 if (prev->soundFile->soundName == soundName && Com_SoundAliasType(prev) == SAT_LOADED) {
@@ -592,7 +592,7 @@ snd_alias_t *Com_PickSoundAliasFromList(snd_alias_list_t *aliasList)
     return Com_PickSoundAliasFromList_core(aliasList);
 }
 
-#if COD2_APPLE_SDK || defined(COD2_X64)
+#if COD2_APPLE_SDK || COD2_RECONCILED
 snd_alias_list_t *Com_FindSoundAlias(const char *name)
 #else
 __forceinline snd_alias_list_t *Com_FindSoundAlias(const char *name)

@@ -1,3 +1,4 @@
+#include "cod2_platform.h"
 #include <ctype.h>
 #include <string.h>
 #include <stdlib.h>
@@ -14,8 +15,8 @@
 #if !((defined(__APPLE__) || defined(__linux__) || COD2_WINDOWS_NATIVE) && defined(COD2_X64) && defined(DEDICATED))
 #if !defined(_WIN32) || defined(W32_CLIENT)
 #    include <SDL2/SDL.h>
-#    ifdef __EMSCRIPTEN__
-#        include <GLES3/gl3.h>
+#if COD2_HOSTED
+#include "macos_compat/01.inc"
 #    elif defined(__APPLE__) && defined(COD2_X64)
 #        include <OpenGL/gl.h>
 #        include <OpenGL/glext.h>
@@ -62,7 +63,7 @@ int pthread_main_np(void)
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 typedef struct AbsoluteTime {
     unsigned int lo;
     unsigned int hi;
@@ -539,8 +540,15 @@ int Linux_PollInputEvent(LinuxInputEvent *out)
 
 #    endif
 
+#if COD2_HOSTED
+#include "macos_compat/02.inc"
+#endif
+
 void SDL_GL_SwapWindowDirect(void)
 {
+#if COD2_HOSTED
+#include "macos_compat/03.inc"
+#endif
 #    if defined(__APPLE__) && defined(COD2_X64)
     if (sdl_gl_window)
         SDL_GL_SwapWindow(sdl_gl_window);
@@ -619,7 +627,7 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
-#    elif defined(__EMSCRIPTEN__)
+#elif COD2_HOSTED
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -707,16 +715,29 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
         SDL_WarpMouseInWindow(sdl_gl_window, sdl_gl_width / 2, sdl_gl_height / 2);
     }
 
+#if COD2_HOSTED
+    SDL_SetWindowSize(sdl_gl_window, sdl_gl_width, sdl_gl_height);
+#    endif
+#if COD2_HOSTED
+#include "macos_compat/04.inc"
+#    else
     sdl_gl_context = SDL_GL_CreateContext(sdl_gl_window);
+#    endif
     if (!sdl_gl_context)
         return (ContextRef)0;
 
     {
         int got_depth = -1, got_stencil = -1, got_db = -1;
         const char *glver, *glrend;
-        SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &got_depth);
-        SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &got_stencil);
-        SDL_GL_GetAttribute(SDL_GL_DOUBLEBUFFER, &got_db);
+#if COD2_HOSTED
+#include "macos_compat/05.inc"
+#endif
+            SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &got_depth);
+            SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &got_stencil);
+            SDL_GL_GetAttribute(SDL_GL_DOUBLEBUFFER, &got_db);
+#if COD2_HOSTED
+#include "macos_compat/06.inc"
+#endif
         extern void Com_Printf(const char *fmt, ...);
         /* glGetString returns a pointer; without a prototype it defaults to int
          * return -> the 8-byte pointer is truncated to 32 bits on x64. */
@@ -737,11 +758,18 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
                     got_depth);
     }
 
+#if COD2_HOSTED
+#include "macos_compat/07.inc"
+#    endif
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+#    ifdef __EMSCRIPTEN_PTHREADS__
+    SDL_GL_SwapWindowDirect();
+#    else
     SDL_GL_SwapWindow(sdl_gl_window);
+#    endif
 
-#    ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 
     {
         float fogBlack[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -759,7 +787,7 @@ ContextRef MacDisplay_CreateScreenContext(int inDepthSize, int inUseStencil,
     return (ContextRef)ctx;
 }
 
-#    ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 #    endif
 
 void MacDisplay_FadeIn(float duration)
@@ -770,7 +798,7 @@ void MacDisplay_FadeOut(float duration)
 {
 }
 
-#    ifndef __EMSCRIPTEN__
+#if !COD2_HOSTED
 #    endif
 
 #endif

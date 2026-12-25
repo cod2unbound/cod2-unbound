@@ -1,6 +1,4 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include "common_types.h"
 #include "imports.h"
 #include <string.h>
@@ -110,7 +108,7 @@ COD2_ASSERT_FIELD(gclient_t, buttons,              0x27bc);
 COD2_ASSERT_FIELD(gclient_t, oldbuttons,           0x27c0);
 COD2_ASSERT_FIELD(gclient_t, buttonsSinceLastFrame, 0x27c8);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Com_Printf(const char *fmt, ...);
 #endif
 
@@ -492,19 +490,15 @@ void G_TouchTriggers(gentity_t *ent)
             continue;
 
         if (hit->s.eType == 3) {
-#if defined(COD2_X64)
             COD2_NATIVE_TRACE_ONLY(
-#endif
             Com_Printf("[touch] num=%d i=%d touch[i]=%d hit#=%d eType=%d posTr=%d\n",
                        num, i, touch[i], hit->s.number, hit->s.eType, hit->s.pos.trType);
-#if defined(COD2_X64)
             )
-#endif
         }
         if (hit->s.eType == 3 && !BG_PlayerTouchesItem(&client->ps, &hit->s, level.time))
             continue;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (hit->s.eType != 3 && !SV_EntityContact(mins, maxs, hit))
 #else
         if (!SV_EntityContact(mins, maxs, hit))
@@ -545,7 +539,7 @@ void ClientEvents(gentity_t *ent, int oldEventSequence)
             }
 
             if (eventParm > 99) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 G_Damage(ent, NULL, NULL, NULL, NULL, (int)(client->ps.stats[2] * 1.100000023841858f), 0, 11, 0, 0);
 #else
                 G_Damage(ent, NULL, NULL, NULL, NULL, (int)(client->ps.stats[0] * 1.100000023841858f), 0, 11, 0, 0);
@@ -553,7 +547,7 @@ void ClientEvents(gentity_t *ent, int oldEventSequence)
             } else {
                 float damageFrac = (float)eventParm * 0.009999999776482582f;
                 if (damageFrac != 0.0f) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     G_Damage(ent, NULL, NULL, NULL, NULL, (int)(client->ps.stats[2] * damageFrac), 0, 11, 0, 0);
 #else
                     G_Damage(ent, NULL, NULL, NULL, NULL, (int)(client->ps.stats[0] * damageFrac), 0, 11, 0, 0);
@@ -571,7 +565,7 @@ void ClientEvents(gentity_t *ent, int oldEventSequence)
         case 0:
         case 1:
         case 2:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         case 17:
 #else
         case 3:
@@ -583,49 +577,49 @@ void ClientEvents(gentity_t *ent, int oldEventSequence)
                 FireWeaponAntiLag(ent, level.time);
             }
             break;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         case 6:
 #else
         case 7:
 #endif
             FireWeaponMelee(ent);
             break;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         case 8:
 #else
         case 9:
 #endif
             G_UseOffHand(ent);
             break;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         case 10:
 #else
         case 11:
 #endif
             Scr_Notify(ent, SCR_CONST()->binocular_enter, 0);
             break;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         case 11:
 #else
         case 12:
 #endif
             Scr_Notify(ent, SCR_CONST()->binocular_exit, 0);
             break;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         case 12:
 #else
         case 13:
 #endif
             Scr_Notify(ent, SCR_CONST()->binocular_fire, 0);
             break;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         case 13:
 #else
         case 14:
 #endif
             Scr_Notify(ent, SCR_CONST()->binocular_release, 0);
             break;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         case 14:
 #else
         case 15:
@@ -702,7 +696,7 @@ void P_DamageFeedback(gentity_t *player)
 
         client->v_dmg_roll = (damageFrom[0] * viewaxis[1][0] + damageFrom[1] * viewaxis[1][1] + damageFrom[2] * viewaxis[1][2]) * negativeKick;
         client->v_dmg_pitch = (damageFrom[0] * viewaxis[0][0] + damageFrom[1] * viewaxis[0][1] + damageFrom[2] * viewaxis[0][2]) * kick;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac rounds the division before scaling to the network angle. */
         client->ps.damagePitch = (int)((angles[0] / 360.0f) * 256.0f);
         client->ps.damageYaw = (int)((angles[1] / 360.0f) * 256.0f);
@@ -730,7 +724,7 @@ qboolean StuckInClient(gentity_t *self)
     if (self->r.contents != 0x2000000 && self->r.contents != 0x4000000)
         return qfalse;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (i = 0; i < level.maxclients; ++i) {
 #else
     for (i = 0; i < level.num_entities; ++i) {
@@ -744,7 +738,7 @@ qboolean StuckInClient(gentity_t *self)
         float ejectSpeed;
         const dvar_t *ejectDvar;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!ent->r.inuse)
 #else
         if (!ent->takedamage)
@@ -802,7 +796,7 @@ qboolean StuckInClient(gentity_t *self)
         client->ps.velocity[0] = otherSpeed * vDelta[0];
         client->ps.velocity[1] = otherSpeed * vDelta[1];
         client->ps.pm_time = 300;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         client->ps.pm_flags |= 0x200;
 #else
         client->ps.eFlags |= 0x200;
@@ -811,7 +805,7 @@ qboolean StuckInClient(gentity_t *self)
         selfClient->ps.velocity[0] = -selfSpeed * vDelta[0];
         selfClient->ps.velocity[1] = -selfSpeed * vDelta[1];
         selfClient->ps.pm_time = 300;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         selfClient->ps.pm_flags |= 0x200;
 #else
         selfClient->ps.eFlags |= 0x200;
@@ -1011,15 +1005,11 @@ void ClientThink_real(gentity_t *ent, usercmd_t *ucmd)
     if (ent->s.number == 0 && (ucmd->buttons & 0x400)) {
         static int n;
         if (n++ < 40)
-#if defined(COD2_X64)
             COD2_NATIVE_TRACE_ONLY(
-#endif
             fprintf(stderr, "[srv-jump] cmd.buttons=0x%x oldcmd.buttons=0x%x pm_type=%d pm_flags=0x%x jumpTime=%d srvTime=%d cmdTime=%d\n",
                     ucmd->buttons, client->sess.oldcmd.buttons, client->ps.pm_type, client->ps.pm_flags,
                     client->ps.jumpTime, ucmd->serverTime, client->ps.commandTime);
-#if defined(COD2_X64)
             )
-#endif
         fflush(stderr);
     }
 #endif
@@ -1357,7 +1347,7 @@ void ClientEndFrame(gentity_t *ent)
     }
 
     ent->r.svFlags = (ent->r.svFlags | 2) & 0xfe;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac reference writes takedamage (i386 +0x161), not turret activity. */
     ent->takedamage = 1;
 #else
@@ -1366,7 +1356,7 @@ void ClientEndFrame(gentity_t *ent)
 
     client->ps.pm_flags |= 0x00800000;
     client->ps.pm_flags &= 0xfcffffff;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     client->ps.viewmodelIndex = client->sess.viewmodelIndex;
 #else
     client->ps.damageCount = client->sess.viewmodelIndex;
@@ -1384,13 +1374,13 @@ void ClientEndFrame(gentity_t *ent)
     } else if (client->ufo) {
         client->ps.pm_type = 3;
     } else if (client->sess.sessionState == SESS_STATE_DEAD) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         client->ps.pm_type = ent->tagInfo ? 7 : 6;
 #else
         client->ps.pm_type = (ent->count == 1) ? 6 : 7;
 #endif
         ent->r.svFlags = (ent->r.svFlags | 1) & 0xfd;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ent->takedamage = 0;
 #else
         ent->active = 0;
@@ -1405,15 +1395,11 @@ void ClientEndFrame(gentity_t *ent)
         int now = level.time;
         if (ent->s.number == 0 && now - last >= 1000) {
             last = now;
-#if defined(COD2_X64)
             COD2_NATIVE_TRACE_ONLY(
-#endif
             fprintf(stderr, "[state] cl=0 pm_type=%d sessState=%d health=%d noclip=%d ufo=%d tagInfo=%p count=%d eFlags=0x%x\n",
                     client->ps.pm_type, client->sess.sessionState, ent->health, client->noclip,
                     client->ufo, (void *)ent->tagInfo, ent->count, client->ps.eFlags);
-#if defined(COD2_X64)
             )
-#endif
             fflush(stderr);
         }
     }
@@ -1434,7 +1420,7 @@ void ClientEndFrame(gentity_t *ent)
     }
 
     client->ps.stats[0] = ent->health;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ent->s.loopSound = 0;
 #else
     ent->s.eventSequence = 0;
@@ -1473,7 +1459,7 @@ void ClientEndFrame(gentity_t *ent)
     ent->handler = (ent->health <= 0) ? 11 : 9;
 
     ci = G_ClientInfoForEntity(ent);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ci->lerpMoveDir = ent->s.angles2[1];
 #else
     ci->lerpMoveDir = (float)ent->s.eventParm;

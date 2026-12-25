@@ -1,10 +1,87 @@
 #include "cod2_feature_config.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#include "cod2x_features.h"
+#if COD2X_HUD_CONTROLS
+#include "common_types.h"
+#include <strings.h>
+extern char *Info_ValueForKey(const char *, const char *);
+extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
+extern const dvar_t *Dvar_RegisterFloat(const char *, float, float, float, unsigned short);
+static const dvar_t *drawSpectatedName, *drawCompass, *compassOffsetX, *compassOffsetY;
+static const dvar_t *messageOffsetX, *messageOffsetY, *messageScale;
+static const dvar_t *hideServerIp;
+static int ipHidden;
+
+#if COD2_HOSTED
+#include "cod2x_features/01.inc"
+#endif
+
+void Cod2x_InitCompassControls(void)
+{
+    drawSpectatedName = Dvar_RegisterBool("cg_drawSpectatedPlayerName", 1, 0x1000);
+    drawCompass = Dvar_RegisterBool("cg_drawCompass", 1, 0x1000);
+    compassOffsetX = Dvar_RegisterFloat("cg_hudCompassOffsetX", 0, -640, 640, 0x1000);
+    compassOffsetY = Dvar_RegisterFloat("cg_hudCompassOffsetY", 0, -480, 480, 0x1000);
+}
+
+void Cod2x_InitMessageControls(void)
+{
+    /* CoD2x text.cpp: position and size of the game messages and killfeed, in 640x480 units. */
+    messageOffsetX = Dvar_RegisterFloat("cg_gameMessageOffsetX", 0, -640, 640, 0x1001);
+    messageOffsetY = Dvar_RegisterFloat("cg_gameMessageOffsetY", 0, -480, 480, 0x1001);
+    messageScale = Dvar_RegisterFloat("cg_gameMessageScale", 1, .5f, 3, 0x1001);
+}
+
+/* The browser build registers these from cod2x_runtime.c, without Cod2x_FeaturesInit. */
+void Cod2x_InitHudControls(void)
+{
+#if COD2_HOSTED
+    hideServerIp = Dvar_RegisterBool("cl_hideServerIp", 0, 0x1001);
+    printDoubleColors = Dvar_RegisterBool("con_printDoubleColors", 1, 0x1000);
+#endif
+    Cod2x_InitCompassControls();
+    Cod2x_InitMessageControls();
+}
+
+/* The line height is whole (it also picks the font); the scale corrects the rest. */
+void Cod2x_GameMessageLayout(int *x, int *y, int *charHeight, float *scale)
+{
+    float height = 12.0f * (messageScale ? messageScale->current.value : 1.0f);
+    *charHeight = (int)(height + 0.5f);
+    if (*charHeight < 1)
+        *charHeight = 1;
+    *scale = height / (float)*charHeight;
+    if (messageOffsetX)
+        *x += (int)floorf(messageOffsetX->current.value + 0.5f);
+    if (messageOffsetY)
+        *y += (int)floorf(messageOffsetY->current.value + 0.5f);
+}
+
+int Cod2x_DrawSpectatedName(void)
+{
+    return !drawSpectatedName || drawSpectatedName->current.enabled;
+}
+
+int Cod2x_DrawCompass(void)
+{
+    return !drawCompass || drawCompass->current.enabled;
+}
+
+void Cod2x_CompassOffset(float *x, float *y)
+{
+    if (compassOffsetX)
+        *x += compassOffsetX->current.value;
+    if (compassOffsetY)
+        *y += compassOffsetY->current.value;
+}
+#endif
+
+#if COD2X_HUD_CONTROLS
 #include "common_types.h"
 #include "cod2x.h"
-#include "cod2x_features.h"
+#if COD2_X64
 #include "cod2x_http.h"
 #include "cod2x_json.h"
+#endif
 #include "cod2x_pose.h"
 #include "cod2x_policy.h"
 #include <stdarg.h>
@@ -14,7 +91,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <sys/stat.h>
 #if defined(__linux__)
 #include <sched.h>
@@ -26,11 +102,7 @@
 #include <unistd.h>
 #endif
 
-#if defined(_WIN32)
-#define COD2X_IWD_SEPARATOR "\\"
-#else
-#define COD2X_IWD_SEPARATOR "/"
-#endif
+
 
 extern const dvar_t *Dvar_RegisterInt(const char *, int, int, int, unsigned short);
 extern const dvar_t *Dvar_RegisterBool(const char *, unsigned char, unsigned short);
@@ -46,16 +118,16 @@ extern int Cmd_Argc(void);
 extern char *Cmd_Argv(int);
 extern void Com_Printf(const char *, ...);
 extern void Com_Error(int, const char *, ...);
-extern char *Info_ValueForKey(const char *, const char *);
 
 static const dvar_t *thirdPersonMode, *debugBullets;
-static const dvar_t *drawSpectatedName, *drawCompass, *compassOffsetX, *compassOffsetY;
 /* The CoD2x release whose client behaviour this implements. */
 #define COD2X_APP_VERSION COD2X_RELEASE
 
-static const dvar_t *hideServerIp, *messageOffsetX, *messageOffsetY, *messageScale;
-static int ipHidden;
-static int playingDemo, lastClientState = -1;
+#if COD2_X64
+static int playingDemo;
+#endif
+static int lastClientState = -1;
+#if COD2_X64
 /* The update prompt's dvars (the CoD2x update check below). */
 static const dvar_t *updateAvailable, *updateFiles, *updateVersion, *updateOldVersion;
 static const dvar_t *printDoubleColors, *autoPriority;
@@ -63,6 +135,7 @@ static const dvar_t *printDoubleColors, *autoPriority;
 /* src/win32/win_system.c */
 int Sys_Cod2xProcessorCount(void);
 int Sys_Cod2xSetAffinity(unsigned long long mask, unsigned long *error);
+#endif
 #endif
 
 static void Cod2x_IncreaseDecrease_f(void)
@@ -88,6 +161,7 @@ static void Cod2x_IncreaseDecrease_f(void)
         Com_Printf("%s is not an int or float\n", Cmd_Argv(1));
 }
 
+#if COD2_X64
 static int Cod2x_ProcessorCount(void)
 {
 #if defined(_WIN32)
@@ -137,6 +211,24 @@ static void Cod2x_AutoAffinity(void)
 {
     /* macOS has no process CPU affinity: com_autoaffinity is accepted and changes nothing. */
 }
+#endif
+#endif
+
+#endif
+
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && defined(COD2_CODX) && COD2_CODX
+#include "cod2x_policy.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+extern void Com_Printf(const char *, ...);
+extern void Cmd_AddCommand(const char *, void (*)(void));
+
+#if defined(_WIN32)
+#define COD2X_IWD_SEPARATOR "\\"
+#else
+#define COD2X_IWD_SEPARATOR "/"
 #endif
 
 /* ---- fs_processedList (CoD2x src/shared/iwd.cpp) ------------------------- */
@@ -221,6 +313,9 @@ void Cod2x_IwdLogFile(const char *directory, const char *file, int reason)
     case COD2X_IWD_LATEST_ZPAM_MAPS: snprintf(why, sizeof(why), "latest ZPAM_MAPS IWD file"); break;
     case COD2X_IWD_GAME: snprintf(why, sizeof(why), "fs_game folder"); break;
     case COD2X_IWD_REFERENCED: snprintf(why, sizeof(why), "referenced by non-pure server"); break;
+#if COD2_HOSTED
+#include "cod2x_features/02.inc"
+#endif
     default: snprintf(why, sizeof(why), "not required"); break;
     }
     Cod2x_IwdLog(reason ? "  ^2[LOADED]^7 %s" COD2X_IWD_SEPARATOR "%s ^9(%s)^7\n"
@@ -238,6 +333,13 @@ static void Cod2x_ProcessedList_f(void)
     Com_Printf("------------------------------------------------------\n");
 }
 
+void Cod2x_RegisterProcessedList(void)
+{
+    Cmd_AddCommand("fs_processedList", Cod2x_ProcessedList_f);
+}
+#endif
+
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 void Cod2x_FeaturesInit(void)
 {
 #ifndef DEDICATED
@@ -250,21 +352,15 @@ void Cod2x_FeaturesInit(void)
     /* CoD2x cgame.cpp:65 and drawing.cpp:270-279 describe these controls. */
     thirdPersonMode = Dvar_RegisterInt("cg_thirdPersonMode", 0, 0, 1, 0x1080);
     debugBullets = Dvar_RegisterBool("cg_debugBullets", 0, 0x1080);
-    drawSpectatedName = Dvar_RegisterBool("cg_drawSpectatedPlayerName", 1, 0x1000);
-    drawCompass = Dvar_RegisterBool("cg_drawCompass", 1, 0x1000);
-    compassOffsetX = Dvar_RegisterFloat("cg_hudCompassOffsetX", 0, -640, 640, 0x1000);
-    compassOffsetY = Dvar_RegisterFloat("cg_hudCompassOffsetY", 0, -480, 480, 0x1000);
+    Cod2x_InitCompassControls();
     /* Sent to servers; set by the match service's "match login" (cod2x_match.c). */
     Dvar_RegisterString("match_login", "", 0x12);
     /* CoD2x cgame.cpp: hides IP addresses on screen, for streaming. */
     hideServerIp = Dvar_RegisterBool("cl_hideServerIp", 0, 0x1001);
-    /* CoD2x text.cpp: position and size of the game messages and killfeed, in 640x480 units. */
-    messageOffsetX = Dvar_RegisterFloat("cg_gameMessageOffsetX", 0, -640, 640, 0x1001);
-    messageOffsetY = Dvar_RegisterFloat("cg_gameMessageOffsetY", 0, -480, 480, 0x1001);
-    messageScale = Dvar_RegisterFloat("cg_gameMessageScale", 1, .5f, 3, 0x1001);
+    Cod2x_InitMessageControls();
     Cmd_AddCommand("increase", Cod2x_IncreaseDecrease_f);
     Cmd_AddCommand("decrease", Cod2x_IncreaseDecrease_f);
-    Cmd_AddCommand("fs_processedList", Cod2x_ProcessedList_f);
+    Cod2x_RegisterProcessedList();
     Dvar_RegisterBool("com_autoaffinity", 1, 0x1001);
     Cod2x_AutoAffinity();
     /* CoD2x 1.4.6.8 drawing.cpp. */
@@ -297,7 +393,9 @@ void Cod2x_FeaturesFrame(int active, int demo)
 }
 
 static void Cod2x_UpdateFrame(int state);
+#endif
 
+#if COD2X_HUD_CONTROLS
 /* The IWD phase follows zPAM and precedes radar, demo and vMix each frame. */
 void Cod2x_IwdFrame(int state)
 {
@@ -322,7 +420,9 @@ void Cod2x_FeaturesClientState(int state)
         const char *before = (unsigned)previous < 9 ? names[previous] : "UNKNOWN";
         const char *after = (unsigned)state < 9 ? names[state] : "UNKNOWN";
         extern void Com_DPrintf(const char *, ...);
+#if COD2_X64
         Cod2x_Log("Client state changed from %d:%s to %d:%s", previous, before, state, after);
+#endif
         Com_DPrintf("Client state changed from %d:%s to %d:%s\n", previous, before, state, after);
     }
     lastClientState = state;
@@ -356,6 +456,24 @@ void Cod2x_FeaturesClientState(int state)
     Com_Printf("---------------------------------------------------------------------------------\n");
 }
 
+#if COD2_HOSTED
+void Cod2x_InitClientControls(void)
+{
+    Cod2x_PoseInit();
+    /* As Cod2x_FeaturesInit registers them. */
+    thirdPersonMode = Dvar_RegisterInt("cg_thirdPersonMode", 0, 0, 1, 0x1080);
+    debugBullets = Dvar_RegisterBool("cg_debugBullets", 0, 0x1080);
+    Cmd_AddCommand("increase", Cod2x_IncreaseDecrease_f);
+    Cmd_AddCommand("decrease", Cod2x_IncreaseDecrease_f);
+    /* A page chooses neither the cores nor the priority it runs with. */
+    Dvar_RegisterBool("com_autoaffinity", 1, 0x1001);
+    Dvar_RegisterInt("com_affinity", -1, -1, 64, 0x1001);
+    Dvar_RegisterBool("r_autopriority", 0, 0x1001);
+}
+#endif
+#endif
+
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 void Cod2x_FeaturesUpdateFrame(void)
 {
     Cod2x_UpdateFrame(lastClientState);
@@ -382,7 +500,9 @@ void Cod2x_FocusPriority(int focused)
     (void)focused;
 #endif
 }
+#endif
 
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 int Cod2x_TextEnabled(void)
 {
     /* CoD2x's own text codes came after 1.4.6.8, and they are read in the menus whatever a server
@@ -392,6 +512,9 @@ int Cod2x_TextEnabled(void)
     return lastClientState < CA_CONNECTING || Cod2x_GameVersion() >= 7;
 }
 
+#endif
+
+#if COD2X_HUD_CONTROLS
 /* ---- Hidden IP addresses (CoD2x cgame.cpp and text.cpp) -------------------
    With cl_hideServerIp, or sv_hideServerIp "1" in the connected server's info,
    the scoreboard leaves the server address out and every IPv4 address drawn on
@@ -524,21 +647,9 @@ const short *Cod2x_HideIpCells(const short *cells, int count, short *buffer, int
     }
     return buffer;
 }
+#endif
 
-/* The line height is whole (it also picks the font); the scale corrects the rest. */
-void Cod2x_GameMessageLayout(int *x, int *y, int *charHeight, float *scale)
-{
-    float height = 12.0f * (messageScale ? messageScale->current.value : 1.0f);
-    *charHeight = (int)(height + 0.5f);
-    if (*charHeight < 1)
-        *charHeight = 1;
-    *scale = height / (float)*charHeight;
-    if (messageOffsetX)
-        *x += (int)floorf(messageOffsetX->current.value + 0.5f);
-    if (messageOffsetY)
-        *y += (int)floorf(messageOffsetY->current.value + 0.5f);
-}
-
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 int Cod2x_FeaturesDemo(void)
 {
     return playingDemo;
@@ -549,7 +660,9 @@ int Cod2x_ClientState(void)
 {
     return lastClientState < 0 ? 0 : lastClientState;
 }
+#endif
 
+#if COD2X_HUD_CONTROLS
 int Cod2x_ThirdPersonMode(void)
 {
     return thirdPersonMode ? thirdPersonMode->current.integer : 0;
@@ -560,24 +673,9 @@ int Cod2x_DebugBullets(void)
     const dvar_t *cheats = Dvar_FindVar("sv_cheats");
     return debugBullets && debugBullets->current.enabled && cheats && cheats->current.enabled;
 }
+#endif
 
-int Cod2x_DrawSpectatedName(void)
-{
-    return !drawSpectatedName || drawSpectatedName->current.enabled;
-}
-
-int Cod2x_DrawCompass(void)
-{
-    return !drawCompass || drawCompass->current.enabled;
-}
-
-void Cod2x_CompassOffset(float *x, float *y)
-{
-    if (compassOffsetX)
-        *x += compassOffsetX->current.value;
-    if (compassOffsetY)
-        *y += compassOffsetY->current.value;
-}
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 
 /* Archive installation belongs to the launcher. The engine must not modify
    the licensed game-data directory or extract Windows binaries there. */
@@ -892,6 +990,10 @@ static void Cod2x_UpdateFrame(int state)
     Cod2x_HttpFrameFor(Cod2x_UpdateDone);
 }
 
+#endif
+
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
+#include <ctype.h>
 /* ---- zPAM from CoD2x's web site (CoD2x downloading.cpp, zpam.cpp) -------------
    With cl_wwwDownload on, a missing main/zpamNNN.iwd or main/zpam_maps_vNNN.iwd is
    fetched from CoD2x's web site instead of the game server, once per name. A failed
@@ -916,7 +1018,6 @@ static int Cod2x_ZpamVersion(const char *name, const char *prefix)
 
 int Cod2x_ZpamDirectURL(const char *remoteName, int wwwDownload, char *url, size_t size)
 {
-    char address[1024], stand[1024];
     size_t i;
     zpamActive = 0;
     if (!wwwDownload || !remoteName || strncasecmp(remoteName, "main/", 5) ||
@@ -931,8 +1032,13 @@ int Cod2x_ZpamDirectURL(const char *remoteName, int wwwDownload, char *url, size
     zpamTried = grown;
     zpamTried[zpamTriedCount++] = name;
     zpamRemote = name;
+#if COD2_HOSTED
+    snprintf(url, size, "%s/%s", COD2X_ZPAM_URL, remoteName);
+#else
+    char address[1024], stand[1024];
     snprintf(address, sizeof(address), "%s/%s", COD2X_ZPAM_URL, remoteName);
     snprintf(url, size, "%s", Cod2x_ServiceURL(address, stand, sizeof(stand)));
+#endif
     zpamActive = 1;
     return 1;
 }

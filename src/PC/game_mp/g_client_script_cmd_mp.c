@@ -1,8 +1,9 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/server_mp/cod2x_client_identity.h"
 #if defined(COD2_CODX_147) && COD2_CODX_147
 #include "PC/server_mp/cod2x_server.h"
@@ -146,7 +147,6 @@ extern void SV_LinkEntity(gentity_t *gEnt);
 extern const char *SL_ConvertToString(unsigned int stringValue);
 extern const dvar_t *g_voiceChatTalkingDuration;
 extern Bool Dvar_IsValidName(const char *dvarName);
-extern int I_CleanChar(char character);
 extern int G_IndexForMeansOfDeath(const char *pszMOD);
 extern hitLocation_t G_GetHitLocationIndexFromString(int string);
 extern const vec_t Vec3NormalizeTo(const vec_t *v, vec_t *out);
@@ -388,7 +388,7 @@ void PlayerCmd_SetViewmodel(scr_entref_t entref)
 
     modelName = Scr_GetString(0);
     if (!modelName || !modelName[0])
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_ParamError(0, "usage: setviewmodel(<model name>)");
 #else
         Scr_ParamError(0, "model name string is empty");
@@ -471,7 +471,7 @@ void PlayerCmd_OpenMenu(scr_entref_t entref)
     static int traceCount;
 
     pSelf = PlayerCmd_GetPlayerEntity(entref);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     menuName = pSelf->client->sess.connected == CON_CONNECTED ? Scr_GetString(0) : "";
 #else
     menuName = Scr_GetString(0);
@@ -504,7 +504,7 @@ void PlayerCmd_OpenMenuNoMouse(scr_entref_t entref)
     static int traceCount;
 
     pSelf = PlayerCmd_GetPlayerEntity(entref);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     menuName = pSelf->client->sess.connected == CON_CONNECTED ? Scr_GetString(0) : "";
 #else
     menuName = Scr_GetString(0);
@@ -558,7 +558,7 @@ void PlayerCmd_SetWeaponSlotWeapon(scr_entref_t entref)
     slot = PlayerCmd_GetWeaponSlotParam(0);
     weaponName = Scr_GetString(1);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (I_stricmp(weaponName, "none")) {
 #else
     if (weaponName[0]) {
@@ -771,9 +771,7 @@ void PlayerCmd_SetClientDvar(scr_entref_t entref)
     }
 
     PlayerCmd_CleanDvarValue(pszText, szOutString, sizeof(szOutString));
-#if defined(COD2_X64)
     if (COD2_NATIVE_TRACE_ENABLED())
-#endif
     if (strncmp(pszDvar, "ui_allow_join", 13) == 0) {
         Com_Printf("setClientCvar client=%u %s='%s'\n",
                    entref.entnum, pszDvar, szOutString);
@@ -861,7 +859,7 @@ void PlayerCmd_DeactivateReverb(scr_entref_t entref)
         fadetime = Scr_GetFloat(1);
 
     priority = PlayerCmd_GetEnvEffectPriority(0);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* 1.3 on every platform builds this command with the activate format
      * (Mac 0x1c1b42) and hands it a double where the text goes. The text comes
      * out as "(null)" and three stray numbers follow, so the client counts
@@ -914,7 +912,7 @@ void PlayerCmd_DeactivateChannelVolumes(scr_entref_t entref)
         fadetime = Scr_GetFloat(1);
 
     priority = PlayerCmd_GetChannelVolPriority(0);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* 1.3 on every platform builds this command with the activate format
      * (Mac 0x1c1dfc) and hands it a double where the text goes. The text comes
      * out as "(null)" and three stray numbers follow, so the client counts
@@ -1328,7 +1326,7 @@ void PlayerCmd_finishPlayerDamage(scr_entref_t entref)
             tent = G_TempEntity(impactPoint, secondEvent);
             tent->s.surfType = 7;
             tent->s.otherEntityNum = attacker->s.number;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             tent->s.clientNum = clientNum;
 #else
             tent->s.attackerEntityNum = clientNum;
@@ -1570,7 +1568,7 @@ void PlayerCmd_GetWeaponSlotAmmo(scr_entref_t entref)
         Scr_AddInt(pSelf->client->ps.ammo[BG_AmmoForWeapon(weaponIndex)]);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 extern void G_GetPlayerViewOrigin(const gentity_t *ent, vec_t *origin);
 extern int Com_sprintf(char *dest, int size, const char *fmt, ...);
 
@@ -1670,12 +1668,15 @@ static void PlayerCmd_Cod2xIsUsingTurret(scr_entref_t entref)
         Scr_AddBool((PlayerCmd_Cod2xEntity(entref)->s.eFlags & 0x300) != 0);
 }
 
+#endif
+
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 /* The match service's player methods (cod2x_match.c). */
 extern void GScr_Cod2xMatchPlayerGetData(scr_entref_t entref);
 extern void GScr_Cod2xMatchPlayerSetData(scr_entref_t entref);
 extern void GScr_Cod2xMatchPlayerIsAllowed(scr_entref_t entref);
 
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
 extern void GScr_Cod2xTestPlayerGetName(scr_entref_t entref);
 #endif
 
@@ -1683,7 +1684,7 @@ extern void GScr_Cod2xTestPlayerGetName(scr_entref_t entref);
 BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type)
 {
     static const BuiltinMethodDef extensionMethods[] = {
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
         { "test_playerGetName", (BuiltinMethod)GScr_Cod2xTestPlayerGetName, 0 },
 #endif
         { "getIp", (BuiltinMethod)PlayerCmd_Cod2xGetIp, 0 },

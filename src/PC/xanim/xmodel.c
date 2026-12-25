@@ -390,7 +390,7 @@ int XModelTraceLine(const XModel *model, trace_t *results, const DObjAnimMat *bo
             float n1 = results->normal[1];
             float n2 = results->normal[2];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             results->normal[0] = (1.0f - (yy + zz)) * n0 + (xy - zw) * n1 + (xz + yw) * n2;
             results->normal[1] = (xy + zw) * n0 + (1.0f - (xx + zz)) * n1 + (yz - xw) * n2;
             results->normal[2] = (xz - yw) * n0 + (yz + xw) * n1 + (1.0f - (xx + yy)) * n2;

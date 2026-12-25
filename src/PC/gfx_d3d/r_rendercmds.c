@@ -1,5 +1,9 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#if COD2_HOSTED
+#include <emscripten.h>
+#endif
+
 #include "r_cod2x_xray.h"
 #include "imports.h"
 #include "r_cod2x_film.h"
@@ -22,7 +26,7 @@ extern const dvar_t *r_multiGpu;
 extern const dvar_t *r_skinCache;
 extern const dvar_t *r_specularColorScale;
 extern const dvar_t *r_sun_from_dvars;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const dvar_t *r_zFeather;
 extern const dvar_t *r_rendererInUse;
 #endif
@@ -62,7 +66,7 @@ extern struct r_globals_t rg;
 
 static void R_X64TraceStretchPic(MaterialHandle material, float x, float y, float w, float h)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED())
         return;
 #endif
@@ -206,7 +210,7 @@ static void R_DumpCommandListForMenu(const GfxCmdArray *cl)
     int limit;
     int count;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!COD2_NATIVE_TRACE_ENABLED()) {
         return;
     }
@@ -407,6 +411,9 @@ static inline __attribute__((always_inline)) void *R_AllocCmd(int byteCount, int
     int availBytes;
     GfxCmdHeader *cmd;
 
+    /* The record's length has sixteen bits. */
+    if (byteCount <= 0 || byteCount > 65528)
+        return NULL;
     usedBytes = cl->usedTotal;
     availBytes = (int)sizeof(cl->cmds) - usedBytes;
     availBytes += cl->usedCritical;
@@ -480,6 +487,9 @@ static inline __attribute__((always_inline)) void *R_AllocCriticalCmd(int byteCo
     int usedBytes;
     GfxCmdHeader *cmd;
 
+    /* The record's length has sixteen bits. */
+    if (byteCount <= 0 || byteCount > 65528)
+        return NULL;
     usedBytes = cl->usedTotal;
     if ((int)sizeof(cl->cmds) - usedBytes <= byteCount - 1) {
         cl->lastCmd = NULL;
@@ -603,7 +613,7 @@ void R_AbortRenderCommands(void)
     cl->lastCmd = NULL;
 #endif
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     dx = (DxGlobals *)imp_dx;
     if (!dx->tempSkinPos) {
         return;
@@ -655,7 +665,7 @@ static void R_BeginFrame_impl(void)
         R_UpdateGpuSyncType();
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (R_ClearModifiedDvar(r_zFeather) && r_rendererInUse->current.integer != 2 &&
         r_zFeather->current.enabled && !dx.renderTargets[R_RENDERTARGET_FLOAT_Z].colorSurface) {
         ri.Printf(0, "Because r_zFeather was 0 during renderer initialization,\n"
@@ -681,7 +691,7 @@ static void R_BeginFrame_impl(void)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Scale applied to 2D pictures and text as they are queued. The console sets it
  * while it draws, so that it stays readable above 1080 lines; 1 everywhere else. */
 static float s_cmd2DScale = 1.0f;
@@ -694,7 +704,7 @@ void R_SetCmd2DScale(float scale)
 
 void R_BeginFrame(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     s_cmd2DScale = 1.0f;
 #endif
     R_BeginFrame_impl();
@@ -742,7 +752,7 @@ void R_InitBackendData(void)
 
     data = (GfxBackEndData *)s_backEndData;
     frontEndDataOut = data;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0xc7e63 decommits pending temporary skin storage before reuse. */
     dx = (DxGlobals *)imp_dx;
     if (dx->tempSkinPos != 0) {
@@ -751,6 +761,7 @@ void R_InitBackendData(void)
     }
 #endif
     data->frameCount = ++rg.frameCountInternal;
+
 
     R_UnlockSkinnedCache();
 
@@ -794,7 +805,7 @@ static void R_EndFrame_impl(void)
 
     data = (GfxBackEndData *)s_backEndData;
     frontEndDataOut = data;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0xc8038 releases the previous frame before selecting its cache. */
     dx = (DxGlobals *)imp_dx;
     if (dx->tempSkinPos != 0) {
@@ -803,13 +814,16 @@ static void R_EndFrame_impl(void)
     }
 #endif
     data->frameCount = ++rg.frameCountInternal;
+#if COD2_HOSTED
+#include "r_rendercmds/01.inc"
+#endif
 
     R_UnlockSkinnedCache();
     dx = (DxGlobals *)imp_dx;
     R_SelectSkinnedCacheForFrame(dx);
     R_ResetFrameBackendData();
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (dx->tempSkinPos != 0) {
         ri.Z_VirtualDecommitInternal(dx->tempSkinBuf, dx->tempSkinPos);
         dx->tempSkinPos = 0;
@@ -893,7 +907,7 @@ void R_AddCmdDrawStretchPic(float x, float y, float w, float h, float s0, float 
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     x *= s_cmd2DScale;
     y *= s_cmd2DScale;
     w *= s_cmd2DScale;
@@ -953,7 +967,7 @@ void R_AddCmdDrawStretchRaw(int x, int y, int w, int h, int cols, int rows, cons
     cmd->dirty = dirty;
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
 /* CoD2x text.cpp: drawn text first has its IP addresses hidden (cl_hideServerIp),
    then text with CoD2x codes is drawn in pieces (r_font.c); the rest is one command. */
 extern const char *Cod2x_HideIpText(const char *text, char *buffer, size_t size);
@@ -965,8 +979,10 @@ void R_AddCmdDrawTextWithCursor(const char *text, int maxChars, FontHandle font,
 {
     char hidden[1024];
     text = Cod2x_HideIpText(text, hidden, sizeof(hidden));
+#if COD2_RECONCILED
     if (R_Cod2xDrawText(text, maxChars, font, x, y, xScale, yScale, color, style, cursorPos, cursor))
         return;
+#endif
     R_AddCmdDrawTextCmd(text, maxChars, font, x, y, xScale, yScale, color, style, cursorPos, cursor);
 }
 
@@ -993,7 +1009,7 @@ void R_AddCmdDrawTextWithCursor(const char *text, int maxChars, FontHandle font,
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     x *= s_cmd2DScale;
     y *= s_cmd2DScale;
     xScale *= s_cmd2DScale;
@@ -1015,7 +1031,7 @@ void R_AddCmdDrawTextWithCursor(const char *text, int maxChars, FontHandle font,
     cmdText[len] = '\0';
 
     if (R_ShouldTraceTextCmd(cmdText)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         COD2_NATIVE_TRACE_ONLY(
 #endif
         printf("[textcmd-front] used=%d bytes=%d text='%.96s' xy=(%.1f,%.1f) scale=(%.3f,%.3f) style=%d max=%d cursor=%d/%d colorBytes=(%u,%u,%u,%u) font=%p\n",
@@ -1026,7 +1042,7 @@ void R_AddCmdDrawTextWithCursor(const char *text, int maxChars, FontHandle font,
                style, maxChars, cursorPos, cursor,
                cmd->color.array[0], cmd->color.array[1], cmd->color.array[2], cmd->color.array[3],
                font);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         )
 #endif
     }
@@ -1177,7 +1193,7 @@ void R_AddCmdLightProperties(int lightIndex, const GfxLight *light)
     cmd->lightDef = light->def;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac 1.3 0xb0fb0: command 9 carries the lookup matrix and fade. */
 void R_AddCmdShadowCookie(const D3DMATRIX *lookup, float fade)
 {

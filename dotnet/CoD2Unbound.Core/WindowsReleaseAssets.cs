@@ -10,6 +10,8 @@ public static class WindowsReleaseAssets
     public static Uri NotesPage(string version) => ParseVersion(version) is null ? ReleasesPage : new($"{Project}/tag/v{version}");
     public static readonly Uri Feed = new("https://api.github.com/repos/cod2unbound/cod2-unbound/releases?per_page=10");
 
+    public static string SetupName(string version) => $"CoD2-Unbound-{version}-windows-x64-setup.exe";
+
     public static Version? ParseVersion(string value) => ReleaseNotes.ParseReleaseVersion(value);
 
     public static bool IsNewer(string candidate, string current) => ReleaseNotes.IsNewer(candidate, current);
@@ -30,7 +32,7 @@ public static class WindowsReleaseAssets
         string downloads = loopbackOrigin is null ? ReleasePackage.GitHubDownloads : new Uri(loopbackOrigin, "releases/download/").AbsoluteUri;
         string root = $"{downloads}v{version}/";
         string? mirror = loopbackOrigin is null ? $"{ReleasePackage.MirrorDownloads}v{version}/" : null;
-        string name = $"CoD2-Unbound-{version}-windows-x64-setup.exe";
+        string name = SetupName(version);
         var list = assets.ToLookup(asset => asset.Name, StringComparer.Ordinal);
         var setup = Trusted(list[name], SetupLimit, root, mirror, name, out problem);
         if (setup is null)

@@ -1,6 +1,4 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #include "common_types.h"
 #include "imports.h"
 #include "bytematch.h"
@@ -187,7 +185,7 @@ static inline __attribute__((always_inline)) unsigned int Scr_AllocArray_core(vo
 unsigned int AllocThread(unsigned int self);
 unsigned int AllocChildThread(unsigned int self, unsigned int parentLocalId);
 static void MakeVariableExternal(VariableValueInternal *entry, VariableValueInternal *parentValue) __attribute_regparm__(2);
-#ifdef __EMSCRIPTEN__
+#if COD2_HOSTED
 void RemoveRefToObject(unsigned int id);
 void FreeValue(unsigned int id);
 void Var_Shutdown(void);
@@ -326,12 +324,10 @@ static inline __attribute__((always_inline)) unsigned int AllocVariable(void)
 
         id = VG_ID(index);
         s_varNetDbg++;
+#if defined(COD2_X64) || !COD2_RECONCILED
         if ((s_varNetDbg & 0x7ff) == 0)
-#if defined(COD2_X64)
             COD2_NATIVE_TRACE_ONLY(
-#endif
             fprintf(stderr, "[varleak] net=%u\n", s_varNetDbg);
-#if defined(COD2_X64)
             )
 #endif
         return id;
@@ -414,7 +410,7 @@ static int ThreadInfoCompare(const void *info1, const void *info2)
 {
     const JCOEF *threadInfo1 = (const JCOEF *)info1;
     const JCOEF *threadInfo2 = (const JCOEF *)info2;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     int count1 = ((const ThreadDebugInfo *)info1)->posSize;
     int count2 = ((const ThreadDebugInfo *)info2)->posSize;
 #else
@@ -427,12 +423,16 @@ static int ThreadInfoCompare(const void *info1, const void *info2)
         return count1 - count2;
 
     for (i = 0; i < count1 && i < count2; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         const ThreadDebugInfo *first = (const ThreadDebugInfo *)info1;
         const ThreadDebugInfo *second = (const ThreadDebugInfo *)info2;
 
         if (first->pos[i] != second->pos[i])
+#if defined(COD2_X64)
             return (int)(SCR_CODEPOS_ENC(first->pos[i]) - SCR_CODEPOS_ENC(second->pos[i]));
+#else
+            return first->pos[i] < second->pos[i] ? -1 : 1;
+#endif
 #else
         if (threadInfo1[i] != threadInfo2[i])
             return threadInfo1[i] - threadInfo2[i];
@@ -742,7 +742,7 @@ unsigned int Scr_EvalVariableObject(unsigned int id)
             return objectId;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_Error(va("%s is not a field object", var_typename[type]));
 #else
     Com_Printf("^3%s is not a field object\n", var_typename[type]);
@@ -1459,7 +1459,8 @@ static float __attribute_regparm__(1)
 
     return usage;
 }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
+#include <stdlib.h>
 extern void *Z_TryMallocInternal(int size);
 extern void Z_FreeInternal(void *ptr);
 extern void Scr_PrintPrevCodePos(print_msg_type_t type, const char *codePos, unsigned int index);
@@ -1502,7 +1503,7 @@ static float Scr_GetArchivedThreadUsage(const VariableStackBuffer *stack, float 
 #endif
 void Scr_DumpScriptThreads(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     ThreadDebugInfo *threads = Z_TryMallocInternal((int)(sizeof(*threads) * 0xfffe));
     unsigned int count = 0;
     unsigned int id;
@@ -1934,7 +1935,7 @@ static void __attribute_regparm__(2)
             unsigned int entryNextSiblingIndex = entryValue->nextSibling;
             unsigned int swapPrevIndex = swapEntry->hash.u.prev;
             unsigned int swapNextSiblingIndex = swapValue->nextSibling;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             unsigned int entryHash;
 #else
             unsigned int entryHash = *(unsigned int *)&entry->hash;
@@ -1947,7 +1948,7 @@ static void __attribute_regparm__(2)
             VG_PREV(entryNextSiblingIndex) = (unsigned short)swapIndex;
             VG_NEXT_SIBLING(VG_ID(entryPrevIndex)) = (unsigned short)swapIndex;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Adjacent siblings can update entry->hash.prev above. Mac reads
                the hash after those updates (MakeVariableExternal, 0x8cc5e). */
             entryHash = *(unsigned int *)&entry->hash;
@@ -2428,7 +2429,7 @@ static inline __attribute__((always_inline)) void Scr_CastBool_core(VariableValu
 
     RemoveRefToValue_core(type, value->u);
     value->type = SCRVL_VAR_UNDEFINED;
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Windows and Linux 1.3 say "bool"; the Mac build's "Bool" is its own
      * type name leaking into the message. */
     Scr_Error(va("cannot cast %s to bool", var_typename[type]));
@@ -2499,7 +2500,7 @@ static unsigned int Scr_CopyArrayForWrite(unsigned int fieldId, unsigned int arr
     return newArrayId;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static Bool Scr_GetEntityArrayValue(VariableValue *value)
 {
     unsigned int entId = scrVarPub.entId;
@@ -2528,7 +2529,7 @@ static Bool Scr_GetEntityArrayValue(VariableValue *value)
 #endif
 unsigned int Scr_EvalArrayRef(unsigned int parentId)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     VariableValue value;
     unsigned int arrayId;
 
@@ -2668,7 +2669,7 @@ void Scr_StopThread(unsigned int threadId)
 
 void ClearObjectInternal(unsigned int parentId)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_FreeObjectChildren(parentId);
 #else
     unsigned int guard = 0;
@@ -2743,7 +2744,7 @@ unsigned int Scr_EvalFieldObject(unsigned int tempVariable, VariableValue *value
         }
 
         RemoveRefToObject(objectId);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_Error(va("%s is not a field object", var_typename[objectType]));
 #else
         Com_Printf(va("%s is not a field object", var_typename[objectType]));
@@ -2752,7 +2753,7 @@ unsigned int Scr_EvalFieldObject(unsigned int tempVariable, VariableValue *value
     }
 
     RemoveRefToValue(type, value->u);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_Error(va("%s is not a field object", var_typename[type]));
 #else
     Com_Printf(va("%s is not a field object", var_typename[type]));
@@ -2880,7 +2881,7 @@ void Scr_EvalDivide(VariableValue *value1, VariableValue *value2)
         value1->u.floatValue = (float)value1->u.intValue;
     } else if (value1->type != value2->type) {
         Scr_UnmatchingTypesError(value1, value2);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         return;
 #endif
     }
@@ -2945,14 +2946,14 @@ void Scr_EvalPlus(VariableValue *value1, VariableValue *value2)
         if (value1->type == SCRVL_VAR_STRING) {
             if (!Scr_CastPlusOperandToString(value2)) {
                 Scr_UnmatchingTypesError(value1, value2);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                 return;
 #endif
             }
         } else if (value2->type == SCRVL_VAR_STRING) {
             if (!Scr_CastPlusOperandToString(value1)) {
                 Scr_UnmatchingTypesError(value1, value2);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
                 return;
 #endif
             }
@@ -2964,7 +2965,7 @@ void Scr_EvalPlus(VariableValue *value1, VariableValue *value2)
             value1->u.floatValue = (float)value1->u.intValue;
         } else {
             Scr_UnmatchingTypesError(value1, value2);
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             return;
 #endif
         }
@@ -2978,7 +2979,7 @@ void Scr_EvalPlus(VariableValue *value1, VariableValue *value2)
         const char *rhs = SL_ConvertToString(rhsString);
         int lhsLen = SL_GetStringLen(lhsString);
         int rhsLen = SL_GetStringLen(rhsString);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         size_t totalLen = (size_t)(unsigned int)lhsLen + (size_t)(unsigned int)rhsLen + 1;
 
         /* Mac 0x9042d checks only the left length. Preserve that acceptance
@@ -2998,7 +2999,7 @@ void Scr_EvalPlus(VariableValue *value1, VariableValue *value2)
             return;
         }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* SL stores the NUL and four-byte header inside MT's 0xffff-byte
            allocation limit. With lhsLen <= 0x2000, totalLen <= 0x11ffb.
            The MSVC compatibility shim maps this builtin to _alloca; stack
@@ -3119,7 +3120,7 @@ static inline __attribute__((always_inline)) qboolean Scr_CastNumericPair(Variab
     }
 
     Scr_UnmatchingTypesError(value1, value2);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Evaluation and script loading let Scr_Error return to the opcode. */
     return 1;
 #else
@@ -3198,7 +3199,7 @@ void Scr_EvalEquality(VariableValue *value1, VariableValue *value2)
         int rhsIsArray = (VG_STATUS(rhs) & SCRVL_VAR_MASK) == SCRVL_VAR_ARRAY;
         int result;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if ((lhsIsArray || rhsIsArray) && !scrVarPub.evaluate) {
 #else
         if ((lhsIsArray || rhsIsArray) && !scrVarPub.developer) {
@@ -3587,7 +3588,7 @@ void ClearArray(unsigned int parentId, VariableValue *value)
     unsigned int name;
     unsigned int type;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     VariableValue arrayValue;
 
     if (parentId == 0xfffe) {
@@ -3647,7 +3648,7 @@ void ClearArray(unsigned int parentId, VariableValue *value)
         }
 
         name = GetInternalVariableIndex_core((unsigned int)value->u.intValue);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         SafeRemoveVariable_core(arrayId, name);
 #else
         RemoveVariable(arrayId, name);
@@ -3657,7 +3658,7 @@ void ClearArray(unsigned int parentId, VariableValue *value)
 
     if (value->type == SCRVL_VAR_STRING) {
         name = value->u.stringValue;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         SL_RemoveRefToString(name);
         SafeRemoveVariable_core(arrayId, name);
 #else

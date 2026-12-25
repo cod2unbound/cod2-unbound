@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 from policy_build import compile_policy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,13 +45,19 @@ end = weapon.index('\nint BG_GetFirstAvailableOffhand(', start)
 (out / 'sway_source.h').write_text(weapon[start:end])
 initpath = 'src/PC/game_mp/g_main_mp.c'
 server = subprocess.check_output(['git', 'show', f'{a.baseline}:{initpath}'], cwd=ROOT, text=True) if a.baseline else (ROOT / initpath).read_text()
-end = server.index('    *(void **)imp_bgs = (void *)&level_bgs;')
-# Native script loading can occur earlier than the legacy-only load block.
-# Keep the initializer after the last load footer, including its native guard.
-footers = list(re.finditer(
-    r'    Scr_EndLoadScripts\(\);\n    COD2_DEBUG_ONLY\(DBG_PrintFreeVars\(str_dbg_endload\);\)\n(?:#endif\n)?',
-    server[:end]))
-start = footers[-1].end()
+init = '    Mantle_CreateAnims(Hunk_AllocXAnimServer);'
+if init in server:
+    # The reconciled listen server initializes the animation tree before the script reload block.
+    start = server.index(init)
+    end = start + len(init)
+else:
+    end = server.index('    *(void **)imp_bgs = (void *)&level_bgs;')
+    # Native script loading can occur earlier than the legacy-only load block.
+    # Keep the initializer after the last load footer, including its native guard.
+    footers = list(re.finditer(
+        r'    Scr_EndLoadScripts\(\);\n    COD2_DEBUG_ONLY\(DBG_PrintFreeVars\(str_dbg_endload\);\)\n(?:#endif\n)?',
+        server[:end]))
+    start = footers[-1].end()
 (out / 'server_anim_init_source.h').write_text(server[start:end])
 snappath = 'src/PC/win32/win_shared.c'
 snap = subprocess.check_output(['git', 'show', f'{a.baseline}:{snappath}'], cwd=ROOT, text=True) if a.baseline else (ROOT / snappath).read_text()
@@ -76,6 +83,38 @@ rows = json.loads((a.compile_db or a.build / 'compile_commands.json').read_text(
 entry = next(x for x in rows if x['file'].endswith('/' + source))
 source_root = entry['file'][:-len('/' + source)]
 flags = entry.get('arguments') or shlex.split(entry['command'])
+cases = ['acceleration-zero', 'spectator-vertical', 'spectator-horizontal', 'bob', 'scale', 'snap',
+         'walk', 'lean', 'timers', 'direction', 'stance', 'view', 'view-adjust-zero', 'view-adjust-offset',
+         'trace-routes', 'linked-weapon', 'ladder', 'prone', 'dispatch']
+if Path(flags[0]).stem == 'emcc':
+    if a.baseline or a.revision_matrix:
+        p.error('Use a build of the requested revision for wasm32')
+    if set(a.test or []) - set(cases) - {'collision'}:
+        p.error('The wasm32 runner supports the Pmove and collision cases')
+
+    sys.path.insert(0, str(ROOT / 'tests/browser'))
+    from entity_events import compile_object, link
+
+    # Resolve relative includes from the original source directory.
+    (out / 'pmove_source.h').write_text(f'#include "{ROOT / source}"\n')
+    for unit in ['com_math', 'q_shared']:
+        path = 'src/PC/universal/' + unit + '.c'
+        compile_object(rows, path, ROOT / path, out / (unit + '.o'))
+    def build_fixture(name):
+        path = ROOT / 'tests/movement' / (name + '.c')
+        cmd = compile_object(rows, source, path, out / (name + '.o'))
+        link(cmd, out, name + '.js', name + '.o', 'com_math.o', 'q_shared.o')
+
+    selected = [name for name in (a.test or cases) if name != 'collision']
+    if selected:
+        build_fixture('movement')
+        for name in selected:
+            subprocess.run(['node', 'movement.js', name], cwd=out, check=True)
+    if not a.test or 'collision' in a.test:
+        build_fixture('collision')
+        subprocess.run(['node', 'collision.js'], cwd=out, check=True)
+    sys.exit(0)
+
 flags = flags[:flags.index('-o')]
 flags = [x.replace(source_root, str(ROOT)) for x in flags if x != '-DNDEBUG']
 flags += ['-UNDEBUG', '-I' + str(out), '-ffunction-sections', '-fdata-sections',
@@ -94,7 +133,7 @@ for source in ['src/PC/universal/com_math.c', 'src/PC/universal/q_shared.c',
     objects.append(extra)
 exe = out / 'movement'
 subprocess.run(['clang', '-arch', 'arm64', '-fsanitize=address,undefined', '-Wl,-dead_strip', *map(str, objects), '-o', str(exe)], check=True)
-for name in a.test or ['acceleration-zero', 'spectator-vertical', 'spectator-horizontal', 'bob', 'scale', 'snap', 'walk', 'lean', 'timers', 'direction', 'stance', 'view', 'view-adjust-zero', 'view-adjust-offset', 'trace-routes', 'linked-weapon', 'ladder', 'prone', 'dispatch']:
+for name in a.test or cases:
     if name in ('collision', 'events', 'sway'):
         continue
     for revision in ([0, 3, 4, 6, -1] if a.revision_matrix else [None]):

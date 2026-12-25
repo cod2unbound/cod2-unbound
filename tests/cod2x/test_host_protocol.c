@@ -33,6 +33,8 @@ void *imp_sv_minPing = &pointers[12], *imp_sv_maxPing = &pointers[13];
 void *imp_sv_privatePassword = &pointers[14], *imp_sv_privateClients = &pointers[3];
 void *imp_sv_kickBanTime = &pointers[15], *imp_com_dedicated = &pointers[8];
 static int numIwds;
+static const char *gameDirectory = "";
+static const char *referencedIwd = "";
 void *imp_fs_numServerIwds = &numIwds;
 qboolean gameInitialized;
 
@@ -66,7 +68,12 @@ int I_stricmp(const char *a, const char *b);
 void I_strncpyz(char *a, const char *b, int n);
 Bool Dvar_GetBool(const char *name) { (void)name; return 0; }
 int Dvar_GetInt(const char *name) { (void)name; return 0; }
-const char *Dvar_GetString(const char *name) { (void)name; return ""; }
+const char *Dvar_GetString(const char *name)
+{
+    if (!strcmp(name, "fs_game")) return gameDirectory;
+    if (!strcmp(name, "sv_referencedIwdNames")) return referencedIwd;
+    return "";
+}
 const dvar_t *Dvar_RegisterString(const char *n, const char *v, int f) { (void)n; (void)v; (void)f; static dvar_t d; d.current.string=""; return &d; }
 const char *Dvar_InfoString(int bit) { (void)bit; return "\\protocol\\118\\hostname\\fixture"; }
 int SV_IsBannedGuid(int guid) { return banned && guid == -2033168971; }
@@ -77,10 +84,13 @@ char *ClientConnect(int n, int id) { (void)n; (void)id; ++connects; return NULL;
 void SV_FreeClient(client_t *cl) { (void)cl; }
 void SV_FreeClientScriptId(client_t *cl) { (void)cl; }
 void SV_Heartbeat_f(void) {}
-void SV_Cmd_TokenizeString(const char *s) { (void)s; }
-qboolean FS_iwIwd(char *s, char *base) { (void)s; (void)base; return 1; }
+void SV_Cmd_TokenizeString(const char *s)
+{
+    if (s == referencedIwd) { argv[0] = s; argc = 1; }
+}
+qboolean FS_iwIwd(char *s, char *base) { return !strcmp(base, "main") && !strcmp(s, "main/iw_00"); }
 playerState_t *SV_GameClientNum(int n) { (void)n; return NULL; }
-int G_GetClientScore(int n) { (void)n; return 0; }
+int G_GetClientScore(int n) { assert(gameInitialized && n >= 0 && n < 2); return n ? -7 : 12; }
 void LargeLocal_LargeLocal(const LargeLocal *l, int s) { (void)l; (void)s; }
 void *LargeLocal_GetBuf(const LargeLocal *l) { (void)l; static char b[MAX_MSGLEN]; return b; }
 void ZN10LargeLocalD1Ev(LargeLocal *l) { (void)l; }
@@ -227,6 +237,7 @@ static void reset(void)
     settings[1].current.string="fixture"; settings[2].current.string="mp_fixture";
     settings[4].current.string="dm"; settings[14].current.string="";
     settings[9].current.string=""; settings[15].current.value=10;
+    gameInitialized=0; gameDirectory=""; referencedIwd="";
     packet[0]=0; argc=0; connects=0; banned=0; cracked=0;
 }
 
@@ -505,6 +516,39 @@ static void discovery(void)
     }
 }
 
+static void status_roster(void)
+{
+    const netadr_t local = { .type = NA_LOOPBACK };
+    reset();
+    clients[1].state = 4;
+    clients[1].ping = 19;
+    strcpy(clients[1].name, "Guest");
+    SVC_Status(local);
+    Verify(strstr(packet, "\n0 19 \"Guest\"\n") != NULL, "score before game initialization");
+    gameInitialized = 1;
+    clients[0].state = 4;
+    clients[0].ping = 8;
+    strcpy(clients[0].name, "Host");
+    settings[5].current.enabled = 1;
+    SVC_Status(local);
+    Verify(strstr(packet, "\n12 8 \"Host\"\n-7 19 \"Guest\"\n") != NULL, "signed scores by client slot");
+    Verify(strstr(packet, "\\mod\\0\n") != NULL, "pure base game status");
+    referencedIwd = "main/iw_00";
+    SVC_Status(local);
+    Verify(strstr(packet, "\\mod\\0\n") != NULL, "pure stock archive status");
+    referencedIwd = "main/custom_map";
+    SVC_Status(local);
+    Verify(strstr(packet, "\\mod\\1\n") != NULL, "pure custom archive status");
+    referencedIwd = "";
+    gameDirectory = "testmod";
+    SVC_Status(local);
+    Verify(strstr(packet, "\\mod\\1\n") != NULL, "custom game directory status");
+    gameDirectory = "";
+    settings[5].current.enabled = 0;
+    SVC_Status(local);
+    Verify(strstr(packet, "\\mod\\1\n") != NULL, "impure server status");
+}
+
 static void admission_bans(void)
 {
 #if defined(COD2_CODX) && COD2_CODX
@@ -540,7 +584,7 @@ int main(void)
     connect_case(0,118,0,"",remote,1,123);
 #if defined(COD2_CODX) && COD2_CODX
     connect_case(COD2X_REVISION,118,0,"",remote,0,0);
-    connect_case(COD2X_REVISION,118,5,hwid,remote,0,0);
+    connect_case(COD2X_REVISION,118,COD2X_REVISION-1,hwid,remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"short",remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"0123456789abcdef0123456789abcde",remote,0,0);
     connect_case(COD2X_REVISION,118,COD2X_REVISION,"0123456789abcdef0123456789abcdef0",remote,0,0);
@@ -590,6 +634,7 @@ int main(void)
     connect_case(COD2X_REVISION,118,0,"",remote,1,123);
 #endif
     discovery();
+    status_roster();
     printf("host admission/auth/discovery: %d failures\n",failures);
     return failures != 0;
 }

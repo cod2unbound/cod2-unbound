@@ -1,9 +1,9 @@
-#if defined(COD2_X64)
+#if defined(COD2_X64) || defined(__EMSCRIPTEN__)
 #include "com_random.h"
 #endif
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #define COD2_IMAGE_CONSTANT_4096 4096
 #else
 #define COD2_IMAGE_CONSTANT_4096 (int)&__mh_execute_header
@@ -11,9 +11,13 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x.h"
+#endif
+#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_udp_operations.h"
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_server.h"
 #endif
 #include <string.h>
@@ -146,12 +150,18 @@ extern char *Com_Parse(const char **data_p);
 extern void ReplaceStringInternal(const char **dest, const char *src);
 extern char *CopyStringInternal(const char *in);
 extern void SV_SendServerCommand(client_t *client, svscmd_type type, const char *fmt, ...);
+#if COD2_HOSTED
+#include "sv_init_mp/01.inc"
+#else
 extern dvar_t *Dvar_RegisterString(const char *dvarName, const char *defaultValue, int flags);
 extern dvar_t *Dvar_RegisterInt(const char *dvarName, int defaultValue, int min, int max, int flags);
 extern dvar_t *Dvar_RegisterBool(const char *dvarName, qboolean defaultValue, int flags);
 extern dvar_t *Dvar_RegisterFloat(const char *dvarName, float defaultValue, float min, float max, int flags);
+#endif
 extern void Dvar_SetInt(const dvar_t *dvar, int value);
+#if !COD2_HOSTED
 extern void Dvar_SetBool(dvar_t *dvar, int value);
+#endif
 extern void Dvar_SetString(const dvar_t *dvar, const char *value);
 extern void Dvar_SetStringByName(const char *dvarName, const char *value);
 extern void Dvar_ClearModified(const dvar_t *dvar);
@@ -209,16 +219,13 @@ extern int Sys_Milliseconds(void);
 extern int Sys_MillisecondsRaw(void);
 extern void NET_Sleep(int msec);
 extern Bool NET_OutOfBandPrint(int sock, netadr_t adr, const char *data);
-#if defined(COD2_X64)
 extern int G_GetSavePersist(void);
-#else
-extern int *G_GetSavePersist(void);
-#endif
-extern const char *ClientConnect(int clientNum, unsigned short scriptId);
+extern char *ClientConnect(int clientNum, int scriptPersId);
 extern int __mh_execute_header;
 
-#if defined(COD2_X64)
-/* The retail Mach header symbol has value 0x1000: this is a dvar flag, not an address. */
+#if COD2_RECONCILED
+/* Retail uses the absolute symbol value for DVAR_CHANGEABLE_RESET. The
+ * WebAssembly linker assigns an ordinary data address to its stand-in. */
 #define SV_RESET_FLAGS 0x1000
 #else
 #define SV_RESET_FLAGS (int)&__mh_execute_header
@@ -235,7 +242,7 @@ COD2_ASSERT_FIELD(server_t, checksumFeed,  0xc);
 COD2_ASSERT_FIELD(server_t, configstrings, 0x418);
 COD2_ASSERT_FIELD(server_t, num_entities,  0x5f424);
 COD2_ASSERT_FIELD(server_t, gametype,      0x5f4f4);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_client_identity.h"
 #endif
 
@@ -266,7 +273,7 @@ void SV_Shutdown(char *finalmsg);
 void SV_Startup(void);
 void SV_ChangeMaxClients(void);
 void SV_SpawnServer(const char *server);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_stop_gametype.h"
 void Com_DPrintf(const char *fmt, ...);
 #endif
@@ -324,7 +331,7 @@ void SV_SetUserinfo(int index, const char *val)
     const char *name;
 
     if (index < 0 || index >= (sv_maxclients)->current.integer) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025SV_SetUserinfo: bad index %i\n", index);
 #else
         Com_Error(1, "SV_SetUserinfo: bad index %i\n", index);
@@ -433,7 +440,7 @@ void SV_InitArchivedSnapshot(void)
 void SV_InitDvar(void)
 {
     Dvar_ResetScriptInfo();
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_ServerSpawn();
 #endif
 }
@@ -444,12 +451,17 @@ void SV_Init(void)
     Cod2x_ServerInit(com_dedicated->current.integer != 0);
     SV_Cod2xUdpInit();
     SV_Cod2xServerInit();
+#elif COD2_HOSTED && defined(COD2_CODX) && COD2_CODX
+#if COD2_FEATURE_SCRIPT_NET
+    Dvar_RegisterString("match_login", "", 0x12);
+#endif
+    SV_Cod2xServerInit();
 #endif
     SV_AddOperatorCommands();
 
     sv_gametype = Dvar_RegisterString("g_gametype", "dm", 0x1024);
     Dvar_RegisterString("sv_keywords", "", 0x1004);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     {
         int protocol = Cod2x_HostRevision() >= COD2X_HOST_REVISION_MIN ? COD2X_PROTOCOL : COD2X_CONNECT_PROTOCOL;
         Dvar_RegisterInt("protocol", protocol, protocol, protocol, 0x1044);
@@ -462,7 +474,7 @@ void SV_Init(void)
     sv_maxclients = Dvar_RegisterInt("sv_maxclients", 20, 1, 0x40, 0x1025);
     sv_hostname = Dvar_RegisterString("sv_hostname", "CoD2Host", 0x1005);
 #if COD2_IS_PATCH_13
-#if COD2_APPLE_SDK /* both game versions: there is no PunkBuster for this engine */
+#if COD2_SYSTEM_SDK /* No PunkBuster provider on these ports. */
     extern void Dvar_SetBoolByName(const char *, unsigned char);
     sv_punkbuster = Dvar_RegisterBool("sv_punkbuster", 0, 0x1055);
     Dvar_SetBoolByName("sv_punkbuster", 0); /* Never advertise unavailable protection. */
@@ -540,7 +552,7 @@ void SV_SetConfigstring(const int index, const char *val)
     byte *client;
     char cmd;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if ((unsigned int)index > 0x7ff) {
         Com_Error(1, "\025SV_SetConfigstring: bad index %i\n", index);
 #else
@@ -568,7 +580,7 @@ void SV_SetConfigstring(const int index, const char *val)
 
     len = strlen(val);
     sprintf(buf, "%i", index);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     maxChunk = 0x3fd - (strlen(buf) + 1);
 #else
     maxChunk = 0x3fd - strlen(buf);
@@ -620,7 +632,7 @@ void SV_SetConfigValueForKey(int start, int max, const char *key, const char *va
             break;
     }
     if (i == max) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025SV_SetConfigValueForKey: overflow");
 #else
         Com_Error(1, "SV_SetConfigValueForKey: overflow");
@@ -636,10 +648,10 @@ void SV_Shutdown(char *finalmsg)
     int i, j;
     int maxclients;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Com_DPrintf("SV_Shutdown(%s)\n", finalmsg);
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!com_sv_running || !com_sv_running->current.enabled)
         return;
 #else
@@ -655,7 +667,7 @@ void SV_Shutdown(char *finalmsg)
 
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xBeforeMapChange(1, "shutdown");
 #endif
     Com_Printf("----- Server Shutdown -----\n");
@@ -751,7 +763,7 @@ void SV_Shutdown(char *finalmsg)
         svs->cachedSnapshotFrames = 0;
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xClearIdentities();
 #endif
     memset(svs, 0, sizeof(serverStatic_t));
@@ -763,7 +775,7 @@ void SV_Shutdown(char *finalmsg)
     }
 
     Dvar_SetBool( (dvar_t *)(com_sv_running), 0);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_ServerShutdown();
 #endif
     Com_Printf("---------------------------\n");
@@ -779,7 +791,7 @@ void SV_Shutdown(char *finalmsg)
         DObjAbort();
         XAnimAbort();
         Scr_Abort();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         *(void **)imp_bgs = NULL;
 #else
         *(int *)imp_com_errorEntered = 0;
@@ -796,7 +808,7 @@ void SV_Startup(void)
 
     svs = (serverStatic_t *)imp_svs;
     if (svs->initialized) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\025SV_Startup: svs.initialized");
 #else
         Com_Error(0, "SV_Startup: svs.initialized");
@@ -817,18 +829,14 @@ void SV_Startup(void)
     svs->clients = (client_t *)(Z_VirtualAllocInternal(numClients * sizeof(client_t)));
     Dvar_SetSizedLimit("sv_maxclients", numClients);
     if (!svs->clients) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\025SV_Startup: unable to allocate svs.clients");
 #else
         Com_Error(0, "SV_Startup: unable to allocate svs.clients");
 #endif
     }
 
-#if defined(COD2_X64)
     isDedicated = com_dedicated->current.integer;
-#else
-    isDedicated = *(int *)((byte *)(void *)imp_com_dedicated + 8);
-#endif
     maxclients = (dvar_t *)(sv_maxclients);
     numClients = maxclients->current.integer;
     if (isDedicated) {
@@ -839,7 +847,7 @@ void SV_Startup(void)
         svs->numSnapshotClients = numClients * numClients * 4;
     }
 
-#if defined(COD2_X64) && COD2_IS_PATCH_13
+#if (defined(COD2_X64) || COD2_HOSTED) && COD2_IS_PATCH_13
     svs->sv_lastTimeMasterServerCommunicated = svs->time;
 #endif
     svs->initialized = 1;
@@ -902,7 +910,7 @@ void SV_ChangeMaxClients(void)
     svs->clients = (client_t *)(Z_VirtualAllocInternal(numClients * sizeof(client_t)));
     Dvar_SetSizedLimit("sv_maxclients", numClients);
     if (!svs->clients) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(0, "\025SV_Startup: unable to allocate svs.clients");
 #else
         Com_Error(0, "SV_Startup: unable to allocate svs.clients");
@@ -921,11 +929,7 @@ void SV_ChangeMaxClients(void)
 
     Hunk_FreeTempMemory(oldClients);
 
-#if defined(COD2_X64)
     isDedicated = com_dedicated->current.integer;
-#else
-    isDedicated = *(int *)((byte *)(void *)imp_com_dedicated + 8);
-#endif
     numClients = (sv_maxclients)->current.integer;
     svs = (serverStatic_t *)imp_svs;
     if (isDedicated) {
@@ -1018,11 +1022,7 @@ void SV_SpawnServer(const char *server)
 #endif
     }
 
-#if defined(COD2_X64)
     isDedicated = com_dedicated->current.integer;
-#else
-    isDedicated = *(int *)((byte *)(void *)imp_com_dedicated + 8);
-#endif
     if (isDedicated) {
         FX_FreeSystem();
     }
@@ -1042,16 +1042,18 @@ void SV_SpawnServer(const char *server)
 
 #if defined(COD2_X64)
     Com_CrtSrand(Sys_MillisecondsRaw());
+#elif COD2_HOSTED
+    Com_WebSeedRandom(Sys_MillisecondsRaw());
 #else
     srand(Sys_MillisecondsRaw());
 #endif
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int r1 = Com_CrtRand();
 #else
         int r1 = rand();
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         int r2 = Com_CrtRand();
 #else
         int r2 = rand();
@@ -1069,7 +1071,7 @@ void SV_SpawnServer(const char *server)
     SV_SetExpectedHunkUsage(filename);
 #if !COD2_APPLE_SDK || !defined(DEDICATED)
     CL_StartLoading(server, svg->gametype);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     UI_LoadIngameMenus();
 #endif
 #endif
@@ -1104,18 +1106,18 @@ void SV_SpawnServer(const char *server)
     }
 
     Dvar_ResetScriptInfo();
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     Cod2x_ServerSpawn();
 #endif
 
     {
         serverStatic_t *svsPtr = (serverStatic_t *)imp_svs;
         int numSnapEnts = svsPtr->numSnapshotEntities;
-        svsPtr->snapshotEntities = (entityState_t *)(Hunk_AllocInternal((numSnapEnts * 256) - (numSnapEnts * 16)));
+        svsPtr->snapshotEntities = (entityState_t *)(Hunk_AllocInternal(numSnapEnts * sizeof(entityState_t)));
         svsPtr->nextSnapshotEntities = 0;
         {
             int numSnapClients = svsPtr->numSnapshotClients;
-            *(void **)&svsPtr->snapshotClients = Hunk_AllocInternal(numSnapClients * 92);
+            *(void **)&svsPtr->snapshotClients = Hunk_AllocInternal(numSnapClients * sizeof(clientState_t));
         }
         svsPtr->nextSnapshotClients = 0;
 
@@ -1175,11 +1177,7 @@ void SV_SpawnServer(const char *server)
     }
     SV_InitGameProgs(savepersist);
 
-#if defined(COD2_X64)
     isDedicated = com_dedicated->current.integer;
-#else
-    isDedicated = *(int *)((byte *)(void *)imp_com_dedicated + 8);
-#endif
     if (isDedicated) {
         FX_InitSystem(0);
         FX_CreateDefaultEffect();
@@ -1193,7 +1191,7 @@ void SV_SpawnServer(const char *server)
     }
     COD2_DEBUG_ONLY(Com_Printf("[ckpt] SV_RunFrame loop done\n");)
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     for (i = 1; i < svg->num_entities; i++) {
         gentity_t *gent = SV_GentityNum(i);
         archivedEntity_t *baseline = &svg->svEntities[i].baseline;

@@ -9,7 +9,7 @@ extern GfxBackEndData *backEndData;
 
 extern float floorf(float x);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* Mac 1.3 table at 0x32b2c0. */
 static const vec3_t gridBasisDirs[8] = {
     { 0.0f, 0.0f, -1.0f },
@@ -24,7 +24,7 @@ static const vec3_t gridBasisDirs[8] = {
 #else
 static vec3_t gridBasisDirs[8];
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void *s_vc_log;
 #else
 static int s_vc_log;
@@ -40,7 +40,7 @@ extern const float colorRed[];
 extern const float colorGreen[];
 extern const float colorYellow[];
 extern const float colorWhite[];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const float colorBlue[];
 #endif
 extern const float vec3_origin[];
@@ -72,7 +72,7 @@ static inline __attribute__((always_inline)) void BuildGridFilename(const char *
     Com_StripExtension(baseName, filename);
     len = strlen(filename) + 5;
     if (len > 63) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15light grid log filename '%s.grid' is too long\n", filename);
 #else
         Com_Error(1, "light grid log filename '%s.grid' is too long\n", filename);
@@ -232,7 +232,7 @@ int RB_DeriveEntityLights(vec4_t *colorForDir, float sunVisibility, const Materi
     if (!technique)
         goto fallback;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!technique->passArray.dx7[0].ambientLighting)
 #else
     if (*((unsigned char *)technique + 0xe) == 0)
@@ -296,7 +296,7 @@ fallback:
 
     for (;;) {
         lightCount++;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (lightCount >= maxLights)
 #else
         if (lightCount > maxLights)
@@ -410,7 +410,7 @@ fallback:
                 newError += dot * dot;
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (errorTotal - newError < 0.020000001415610313f) {
 #else
             if (errorTotal - newError < 0.02f) {
@@ -429,7 +429,7 @@ fallback:
 
         {
             float lenSq = errorDirAvg[0] * errorDirAvg[0] + errorDirAvg[1] * errorDirAvg[1] + errorDirAvg[2] * errorDirAvg[2];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (lenSq < 1.0000001111620804e-06f) {
 #else
             if (lenSq < 0.000001f) {
@@ -561,7 +561,7 @@ void RB_ShowLightVisCachePoints(const vec_t *viewOrigin, const DpvsPlane *clipPl
                 if ((unsigned int)dz <= 1) {
                     debugColor = colorGreen;
                 } else {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     debugColor = colorYellow;
 #else
                     debugColor = colorRed;
@@ -588,7 +588,7 @@ static int GridPointLookup(const GfxLightGrid *lightGrid, unsigned int keyHigh, 
         int cmp;
         GfxLightGridPoint *p = &points[mid];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         cmp = (int)((unsigned int)p->xyzHighBits - keyHigh);
 #else
         cmp = (int)p->xyzHighBits - (int)keyHigh;
@@ -612,7 +612,7 @@ static int GridPointLookup(const GfxLightGrid *lightGrid, unsigned int keyHigh, 
 
 static inline __attribute__((always_inline)) void PackGridKey(int gridX, int gridY, int gridZ, unsigned int *keyHigh, unsigned char *keyLow)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     *keyHigh = (((unsigned int)gridX & ~3u) << 19) |
                (((unsigned int)gridY & ~3u) << 8) | (unsigned int)(gridZ >> 2);
 #else
@@ -651,7 +651,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         float fy = samplePos[1] + 131072.0f;
         float fz = samplePos[2] + 131072.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         x0 = ((int)fx) >> 5;
 #else
         x0 = ((int)floorf(fx)) >> 5;
@@ -659,7 +659,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         wx1 = fx * 0.03125f - (float)x0;
         wx0 = 1.0f - wx1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         y0 = ((int)fy) >> 5;
 #else
         y0 = ((int)floorf(fy)) >> 5;
@@ -667,7 +667,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         wy1 = fy * 0.03125f - (float)y0;
         wy0 = 1.0f - wy1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         z0 = ((int)fz) >> 6;
 #else
         z0 = ((int)floorf(fz)) >> 6;
@@ -698,7 +698,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         sampleBoxMaxs[0] = samplePos[0] + 0.5f;
         sampleBoxMaxs[1] = samplePos[1] + 0.5f;
         sampleBoxMaxs[2] = samplePos[2] + 0.5f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         R_AddDebugBox(debugGlobals, sampleBoxMins, sampleBoxMaxs, colorBlue);
 #else
         R_AddDebugBox(debugGlobals, sampleBoxMins, sampleBoxMaxs, colorYellow);
@@ -821,7 +821,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
                 bmax[0] = gridPosX + 1.0f;
                 bmax[1] = gridPosY + 1.0f;
                 bmax[2] = gridPosZ + 1.0f;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 R_AddDebugBox(&backEndData->debugGlobals, bmin, bmax, colorYellow);
 #else
                 R_AddDebugBox(&backEndData->debugGlobals, bmin, bmax, colorRed);
@@ -858,7 +858,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!(maxWeight < 0.98f))
 #else
     if (maxWeight >= 0.98f)
@@ -896,7 +896,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
                 GfxLightGridPoint *p = &points[mid];
                 int cmp;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 cmp = (int)((unsigned int)p->xyzHighBits - keyHigh);
 #else
                 cmp = (int)p->xyzHighBits - (int)keyHigh;
@@ -914,7 +914,7 @@ float RB_GetLightingAtPoint(const GfxLightGrid *lightGrid, const vec_t *samplePo
                     top = mid - 1;
                 }
             }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Mac 0xec095 chooses the predecessor after an unsuccessful
                search. Keep the native first-point fallback when no predecessor
                exists instead of reading before the allocated point array. */

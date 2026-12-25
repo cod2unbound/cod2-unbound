@@ -1,5 +1,5 @@
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 #include "cod2x_server.h"
 #include "cod2x_stop_gametype.h"
 #include "../game_mp/g_cod2x_script.h"
@@ -475,6 +475,9 @@ static void Match_Send(MatchRequest *request, const char *method, const char *bo
     http.bodyLength = body ? strlen(body) : 0;
     http.timeoutMs = MATCH_TIMEOUT_MSEC;
     http.connectTimeoutMs = MATCH_TIMEOUT_MSEC;
+#if COD2_FEATURE_SCRIPT_NET
+    http.matchService = 1;
+#endif
     /* CoD2x answers these at once, from inside the call. */
     if (!Cod2x_HttpValidUrl(match.url) || headers.failed || !Cod2x_HttpStart(&http, Match_Done, request)) {
         Cod2xHttpResponse failed;
@@ -841,6 +844,16 @@ void SV_Cod2xMatchBeforeMapChange(int shutdown)
     }
     if (shutdown)
         Cod2x_HttpFrameFor(Match_Done);
+#if COD2_FEATURE_SCRIPT_NET
+    extern void Cod2x_EndMatch(void);
+    Cod2x_EndMatch();
+    if (shutdown) {
+        /* Retire anything still in flight after the final frame. */
+        ++match.generation;
+        Cod2x_HttpCancelFor(Match_Done);
+        Cod2x_HttpFrameFor(Match_Done);
+    }
+#endif
     if (match.canceling)
         Com_Printf("Match ended.\n");
     match.canceling = 0;
@@ -919,6 +932,13 @@ static void Match_Create(void)
         Com_Printf("Match endpoint URL too long (max %zu characters)\n", sizeof(match.url) - 1);
         return;
     }
+#if COD2_FEATURE_SCRIPT_NET
+    extern int Cod2x_ApproveMatch(const char *url);
+    if (!Cod2x_HttpValidUrl(endpoint) || !Cod2x_ApproveMatch(endpoint)) {
+        Com_Printf("Match service not approved.\n");
+        return;
+    }
+#endif
     snprintf(match.url, sizeof(match.url), "%s", endpoint);
     match.downloading = 1;
     match.loading = 0;

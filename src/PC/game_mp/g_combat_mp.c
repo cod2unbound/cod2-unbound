@@ -27,7 +27,7 @@ extern const vec_t Vec3Normalize(vec_t *v);
 extern const vec_t Vec3NormalizeTo(const vec_t *v, vec_t *out);
 extern int G_LocationalTracePassed(const vec_t *start, const vec_t *end, int entityNum, int contentmask);
 extern void Scr_AddEntity(gentity_t *ent);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_AddInt(int);
 #else
 extern unsigned int Scr_AddInt(int value);
@@ -43,7 +43,7 @@ extern struct DObj_s * Com_GetServerDObj(int);
 extern int Com_GetServerDObj(int clientNum);
 #endif
 extern int BG_AnimScriptEvent(playerState_t *ps, scriptAnimEventTypes_t event, qboolean isContinue, qboolean force);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_PlayerKilled(gentity_t *, gentity_t *, gentity_t *, int, int, int, const vec_t *, const hitLocation_t, int, int);
 #else
 extern void Scr_PlayerKilled(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int meansOfDeath, int iWeapon, const vec_t *vDir, hitLocation_t hitLoc, int psTimeOffset);
@@ -146,7 +146,7 @@ void G_ParseHitLocDmgTable(void)
 
     iFileLength = FS_FOpenFileByMode("info/mp_lochit_dmgtable", &hFile, 0);
     if (iFileLength <= 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "Could not load hitloc damage table %s\n", "info/mp_lochit_dmgtable");
 #else
         Com_Error(1, "Could not load hitloc damage table %s\n", "info/mp_lochit_dmgtable");
@@ -157,7 +157,7 @@ void G_ParseHitLocDmgTable(void)
      * also read bytes the file did not fill, and the length below would go
      * negative. */
     if (FS_Read(buffer, 11, hFile) != 11 || memcmp(buffer, "LOCDMGTABLE", 11) != 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "\"%s\" does not appear to be a hitloc damage table\n", "info/mp_lochit_dmgtable");
 #else
         Com_Error(1, "\"%s\" does not appear to be a hitloc damage table\n", "info/mp_lochit_dmgtable");
@@ -166,7 +166,7 @@ void G_ParseHitLocDmgTable(void)
 
     iFileLength -= 11;
     if (iFileLength > 0x1fff) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "\"%s\" Is too long of a hitloc damage table to parse\n", "info/mp_lochit_dmgtable");
 #else
         Com_Error(1, "\"%s\" Is too long of a hitloc damage table to parse\n", "info/mp_lochit_dmgtable");
@@ -178,7 +178,7 @@ void G_ParseHitLocDmgTable(void)
     FS_FCloseFile(hFile);
 
     if (!Info_Validate(buffer)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "\"%s\" is not a valid hitloc damage table\n", "info/mp_lochit_dmgtable");
 #else
         Com_Error(1, "\"%s\" is not a valid hitloc damage table\n", "info/mp_lochit_dmgtable");
@@ -190,7 +190,7 @@ void G_ParseHitLocDmgTable(void)
 #else
     if (!ParseConfigStringToStruct(g_fHitLocDamageMult, hitLocDmgFields, 19, buffer, 0, 0, G_HitLocStrcpy)) {
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\x15" "Error parsing hitloc damage table %s\n", "info/mp_lochit_dmgtable");
 #else
         Com_Error(1, "Error parsing hitloc damage table %s\n", "info/mp_lochit_dmgtable");
@@ -444,14 +444,21 @@ void G_Damage(gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const 
     Scr_AddInt(damage);
     Scr_Notify(targ, SCR_CONST()->damage, 2);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac reloads the entity field across the notification boundary. */
     health = targ->health;
 #endif
     if (health > 0) {
 
+#if COD2_RECONCILED
 #if defined(COD2_X64)
         fn_pain pain = ((entityHandler_t *)imp_entityHandlers)[targ->handler].pain;
+#else
+        /* The header keeps the 32-bit program's shorter type; the handlers take the direction too. */
+        void (*pain)(gentity_t *, gentity_t *, int, const vec_t *, int, const vec_t *, hitLocation_t) =
+            (void (*)(gentity_t *, gentity_t *, int, const vec_t *, int, const vec_t *, hitLocation_t))
+            ((entityHandler_t *)imp_entityHandlers)[targ->handler].pain;
+#endif
         if (pain != NULL) {
             pain(targ, attacker, damage, point, mod, localdir, hitLoc);
         }
@@ -555,7 +562,7 @@ qboolean G_RadiusDamage(const vec_t *origin, gentity_t *inflictor, gentity_t *at
             }
         }
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         /* Windows 1.3 0x5232f6: preserve the sum before the radius gate. */
         dist = sqrtf((v[1] * v[1] + v[2] * v[2]) + v[0] * v[0]);
 #else
@@ -594,7 +601,7 @@ qboolean G_RadiusDamage(const vec_t *origin, gentity_t *inflictor, gentity_t *at
             dest[2] = (ent->r.absmin[2] + ent->r.absmax[2]) * 0.5f;
 
             {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 const byte *pw = (const byte *)imp_vec3_origin;
 #else
                 byte *pw = *(byte **)&g_phys_world;
@@ -609,7 +616,7 @@ qboolean G_RadiusDamage(const vec_t *origin, gentity_t *inflictor, gentity_t *at
             dest[0] -= origin[0];
             dest[1] -= origin[1];
             dest[2] -= origin[2];
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             /* The near-wall route uses z, y, x order at 0x5234eb. */
             float traceDist = sqrtf((dest[2] * dest[2] + dest[1] * dest[1]) + dest[0] * dest[0]);
 #else
@@ -667,7 +674,7 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
     }
 
     {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         /* Mac 1.3 stores &level_bgs through the bgs slot here (bgs = &level_bgs,
            as in the 1.3 server). Writing level_bgs.time left bgs pointing at a
            time value, and the death animation lookup faulted through it. */
@@ -716,7 +723,7 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
         launchspot[1] = self->r.currentOrigin[1];
         launchspot[2] = self->r.currentOrigin[2] + 40.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         fire_grenade(self, launchspot, launchvel,
                      cl->ps.offHandIndex, cl->ps.grenadeTimeLeft);
 #else
@@ -736,7 +743,7 @@ void player_die(gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int 
 
     animResult = BG_AnimScriptEvent(&cl->ps, ANIM_ET_DEATH, 0, 1);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_PlayerKilled(self, inflictor, attacker, damage, meansOfDeath,
                      iWeapon, vDir, hitLoc, psTimeOffset, animResult);
 #else

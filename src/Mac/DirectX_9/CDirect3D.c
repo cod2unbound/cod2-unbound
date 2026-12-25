@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include <stdlib.h>
 #include <string.h>
@@ -71,8 +72,6 @@ extern uint16_t MacDisplay_GetNthMode(int, int *, int *, int *, int *);
 extern uint16_t MacDisplay_GetCurrentMode(int *, int *, int *, int *);
 extern int MacDisplay_GetCurrentDepth(void);
 extern uint16_t MacDisplay_GetAntiAliasingMultiSampleInfo(int *, int *, unsigned char *, unsigned char *, unsigned char *);
-extern int MacDisplay_GetSupportsSeparateBlendFunc(void);
-extern int MacDisplay_GetSupportsAnisotropicFiltering(void);
 extern float MacDisplay_GetMaxSupportedAnisotropy(void);
 extern int MacDisplay_GetMaxTextureImageUnits(void);
 extern int MacDisplay_GetMaxTextureUnits(void);
@@ -489,7 +488,7 @@ HRESULT CDirect3D_CreateDevice(const void *_this, UINT Adapter, int DeviceType, 
             height = pp[1];
     }
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     {
         extern int sdl_gl_width, sdl_gl_height;
         sdl_gl_width = width;
@@ -498,6 +497,7 @@ HRESULT CDirect3D_CreateDevice(const void *_this, UINT Adapter, int DeviceType, 
     /* The original Mac build already had a current AGL context here, so
      * CDirect3DDevice_Init could issue GL calls. The SDL display layer creates
      * the context on demand, so create it before Init touches GL state. */
+#if COD2_APPLE_SDK
     dvar_t *borderless = Dvar_RegisterBool("r_borderless", 1, 0x1001);
 #if defined(COD2_X64)
     int fullscreen = pp ? !pp[7] : (r_fullscreen && r_fullscreen->current.enabled);
@@ -505,6 +505,7 @@ HRESULT CDirect3D_CreateDevice(const void *_this, UINT Adapter, int DeviceType, 
     int fullscreen = r_fullscreen && r_fullscreen->current.enabled;
 #endif
     MacPlatform_ConfigureWindow(width, height, fullscreen ? (borderless->current.enabled ? MAC_BORDERLESS : MAC_FULLSCREEN) : MAC_WINDOWED, pp ? pp[12] : 0);
+#endif
 #if defined(COD2_X64)
     /* r_init supplies native presentation words, not the imported LP64 struct. */
     ctx = MacDisplay_CreateScreenContext(24, 1, 0, 0, pp ? pp[11] : 0, NULL);

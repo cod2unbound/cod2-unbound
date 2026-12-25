@@ -20,15 +20,17 @@ The stalled map change (issue 1073) affects two files the record already lists.
 The 0.5.2 download recovery (issues 1088, 1092 and 1095) affects `dl_main.c`, which the
 record's comparisons do not include. The unanswered file request (issue 1089) affects one
 file the record already lists.
-The menus that fail to load (issue 1107) affect `cl_main_mp.c`, which the record already lists, and `common.c`.
-The bolted effect without memory (issue 1106) affects `FxPrimitives.c`.
+The menu loading fix (issue 1107) affects `cl_main_mp.c` and `common.c`.
+The effects memory fix (issue 1106) affects `FxPrimitives.c`. Each file has
+one catalog entry. The entries for Engine error predicate and Effect attachment
+orientation also cover these fixes and retain the original object paths.
 The slot of a dropped test client (issue 1109) affects a file the record already lists.
 The saved settings file (issue 1108) affects one file the record already lists.
 The round restart during a download (issue 40) affects one file the record already lists.
 The finished download that cannot be saved affects two files the record already lists and one declaration.
 The same restart on the server side (issue 40) affects one file the record already lists.
 The local server list on every network (issue 1104) affects two files the record already lists.
-The player slots raised during a match (issue 1115) add three catalogued files, `dvar.c`, `sv_init_mp.c` and `sv_ccmds_mp.c`.
+The player slots raised during a match (issue 1115) affect `sv_init_mp.c` and add `dvar.c` and `sv_ccmds_mp.c` to the catalog.
 The five checks on client packets (issue 1114) affect two files the record already lists.
 The file copies and the unused parser (issue 907) affect files the record already lists.
 Damaged map trees and nested effects (issue 884) add their files to the list.
@@ -39,12 +41,16 @@ The fatal error text (issue 1185) affects `common.c`, which the record already l
 The resolution the display lacks (issue 912) affects two files the record already lists and `dvar.c`, inside a platform guard.
 The question before a server's web page (issue 1060) affects three files the record already lists and adds two catalogued files, `linux_common.c` and `win32_stubs.c`.
 The damaged model and animation files (found under issue 1140) affect one file the record already
-lists and add three catalogued files, `xanim_load_obj.c`, `r_staticmodelcache.c` and `dobj.c`.
+lists, plus cached static model triangles in `r_staticmodelcache.c`. The catalog adds `xanim_load_obj.c` and `dobj.c`.
 The damaged image files (issue 1146) affect one file the record already lists and add two catalogued
 files, `r_image_wavelet.c` and `r_image_load_common.c`.
 The damaged archives (issue 1205) affect one file the record already lists and add `unzip.c`.
-The totals that follow were counted before these entries. Fifty-two catalogued files differ in all ten include-free
-configurations, bringing the total to 520. Player effects come from source
+The bans on a server the host plays on affect one file the record already lists.
+Recording playback also uses three files already listed. Jumping within a recording updates messages and ambience in `cg_main_mp.c` and the health display in `cg_newDraw_mp.c`. The recording control bar is drawn in `cl_scrn_mp.c`.
+The earlier review catalogued 52 files
+in ten include-free configurations.
+The browser port review adds 32-bit native source and object controls. Its
+The release check records the browser reviews per source below. Each names a reviewed commit and the commit of the published version it was compared with. Player effects come from source
 inspection. The compiler controls establish which objects change.
 
 ## Shared fixes
@@ -52,11 +58,38 @@ inspection. The compiler controls establish which objects change.
 | Entry | Source and functions | Upstream | CoD2 Unbound and player impact | Evidence |
 | --- | --- | --- | --- | --- |
 | Mac OpenGL decal depth bias | [`lp64_device_render_state.inc`](../../src/Mac/DirectX_9/lp64_device_render_state.inc), `DeviceRenderState_Set` | Halves the constant polygon offset even though the projection and viewport already preserve the Direct3D depth scale. Decals can remain behind the surface they should cover. | Mac OpenGL uses the full constant offset. The slope term and the game's bias settings stay the same. | The projection maps the Direct3D clip depth to `2z - w`. At the default settings, the constant for a one-step material goes from −128 to −256 units of 24-bit depth. The slope remains −1. [Issue 1097](https://github.com/cod2unbound/cod2-unbound/issues/1097) |
-| Original 1.3 chat background | [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_DrawChatMessages` | Selects the white material for Original 1.3, leaving a hard edge beside short messages. The original game draws this background with the HUD color bar. | Both editions use the registered `hudcolorbar` material, so short messages fade at the right edge. | The original game's registration writes the HUD color bar into the same material slot that the chat draw reads. A draw-submission check captured the white material on the previous Original 1.3 and legacy paths and the HUD color bar after the fix. CoD2x submitted the HUD color bar in both checks. [Issue 1096](https://github.com/cod2unbound/cod2-unbound/issues/1096) |
+| Original 1.3 chat background | [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_DrawChatMessages` | Selects the white material for Original 1.3, leaving a hard edge beside short messages. The original game draws this background with the HUD color bar. | Both editions use the registered `hudcolorbar` material, so short messages fade at the right edge. | The original game's registration writes the HUD color bar into the same material slot that the chat draw reads. A draw-submission check captured the white material on the previous Original 1.3 and legacy paths and the HUD color bar after the fix. CoD2x submitted the HUD color bar in both checks. [Issue 1096](https://github.com/cod2unbound/cod2-unbound/issues/1096). See the [browser comparison with Windows DX7](../../tests/browser/spectator.py) at matching demo snapshots. |
+| Drawing command length | [`r_rendercmds.c`](../../src/PC/gfx_d3d/r_rendercmds.c), `R_AllocCmd` and `R_AllocCriticalCmd` | Writes the length of a drawing command into sixteen bits without a check. A longer one is stored with the wrong length. | The browser and the 32-bit variant leave out a command longer than 65,528 bytes. The Mac and Windows builds already do so in `R_AllocNativeCmd`. | The length field and the parameter in the same functions show the difference in size. |
+| Effect flag terminator | `FxTemplate.c`, `PrimitiveTemplate_ParseFlags` | Allocates `strlen(line)` bytes for a token subsequently read with `%s`. A single flag spanning the line needs one more byte for the terminator. | Reserves the terminator on every target. | The allocation size and the string conversion in the same function establish the off-by-one. |
+| Lightmap array bounds | `CDirect3DDevice.c`, `CDirect3DDevice_DrawIndexedPrimitive` | Checks the lightmap index against 31 before indexing the world's array, independently of its length. | Checks the actual lightmap count before reading a material's lightmap. | The array access uses the same world and index as the revised check. |
+| Console enum completion | `cl_console_mp.c`, `ConDrawInput_DetailedDvarMatch` | Reads the enumeration branch of a dvar's domain for a two-argument completion even when the dvar has a different type. | Restricts the enumeration lookup to enum dvars. Other settings can be queried without interpreting their numeric limits as a string table. | The caller passes `domain.enumeration.strings` and `stringCount` to the completion routine. |
+| Character cleanup declaration | `msg_mp.c`, `MSG_ReadString` | Declares the parameter of `I_CleanChar` as `int`. | Uses the same `char` argument type on both sides of the call when reading a message string. | The definition in `q_shared.c` takes `char`. |
+| Retail key editor registration | `cl_ui_mp.c`, `CLUI_GetCDKey` | Declares the flags argument to `Dvar_RegisterString` as an unsigned int. | Uses the unsigned short accepted by the registry. Opening the key editor succeeds in the stock browser client. | The otherwise identical release trapped on opening this menu. GCC 14.2 produced identical stripped Linux i386 objects before and after the declaration change. |
+| Offhand setting registration | `offhandweapons_mp.c`, `Dvar_RegisterFloat` declaration | Declares the flags parameter as `int`. | Uses the same flags type as the registration function when initializing the offhand HUD. | The definition in `dvar.c` takes `unsigned short`. |
+| Script source declarations | `scr_animtree.c` and `scr_main.c`, `Scr_AddSourceBuffer` | Both callers declare a byte-pointer result, a writable byte-pointer third argument and an integer archive flag. | Uses the parser's character-pointer result, constant code position and single-byte archive flag when loading scripts and animation trees. | The definition in `scr_parser.c` specifies all three types. |
+| Weapon accuracy parser declaration | `bg_weapons_load_obj.c`, `G_ParseWeaponAccurayGraphs` | The weapon loader declares an integer result for a function returning `Bool`. | Tests the parser result with the declared return type when loading weapon definitions. | The implementation in `g_weapon_load_obj.c` returns `Bool`. |
+| Effect attachment orientation | `FxPrimitives.c`, `FX_GetBoneOrientation` callers | Reads a Boolean result as an integer and casts the attachment record to an integer pointer. | Passes the attachment record with its declared type and uses the Boolean result when an effect loses its attachment. | `FxUtil.c` defines the function with a constant `FxBoltInfo` pointer and a `Bool` result. |
+| Static model flags | `r_bsp_load_obj.c`, `XModelGetFlags` declaration | The map loader expects an integer result. | Reads the unsigned byte of flags returned by the model helper. | The definition in `xmodel_utils.c` and the declaration in `xanim_funcs.h` agree. |
+| Model control tags | `g_misc_mp.c`, `DObjSetControlTagAngles` declaration | Supplies a short tag identifier and declares a void result. | Uses the same tag width, object type and result type as the animation helper. | The definition in `dobj.c` and the declaration in `xanim_funcs.h` agree. |
+| Quit-on-error result | `common.c`, `QuitOnError` declaration | Reads an engine Boolean as a `qboolean`. | Reads the declared result when deciding whether to quit after an engine error. | The definition in `assertive.c` returns `Bool`. |
+| Settings registration and iteration | `cg_main_mp.c`, `cg_newDraw_mp.c` and `dvar_cmds.c` | Callers redeclare registration flags as integers. The command layer also widens the domain type and Boolean setter argument, and casts an unprototyped visitor for each call. | Uses the declared widths when registering HUD settings or handling console commands. The visitor takes the setting name directly. | The definitions in `dvar.c` and the call on `dvar->name` in `Dvar_ForEach` establish the types. |
+| Renderer text callbacks | `com_math.h` and `cl_scrn_mp.c`, `DrawText` and `DrawConsoleText` | The renderer export table and screen call sites use void-returning function types on 32-bit builds. | Matches the integer-returning renderer functions when drawing text during demo recording or drawing the console. | Compare the export table assignments in `GetRefAPI` with the screen callback declarations. |
+| Model iteration callbacks | `r_model.c`, `R_ReleaseModel` and `R_OptimizeModel` | Goes through a union-valued callback parameter while the enumerator passes an asset pointer. | Receives the asset pointer directly and validates the model before releasing or optimizing it. | `DB_EnumXAssets` accepts `XAssetEnum`, a callback taking two pointers. `XModelBad` takes a model pointer. |
+| Server animation object creation | `g_main_mp.c`, `G_CreateDObj` | Reads a result from a function that creates a server object and returns void. | Calls the creation function and supplies the wrapper's own result. | The definition in `dobj_management.c` returns void. |
+| Script system initialization | `scr_funcs.h` and `scr_vm.c`, `Scr_InitSystem` | Declares and defines a zero-argument initializer where game startup passes the system index. | Accepts the argument used by startup and retains the existing shared initialization steps. | The game calls `Scr_InitSystem(1)` in `g_main_mp.c`. |
+| Queued game message opcode | `g_client_script_cmd_mp.c` and `g_scr_main_mp.c`, player and global print commands | Holds the result of `va` as the opcode across message construction, which can reuse formatting buffers. | Keeps the two fixed opcodes in string literals until the complete message is formatted. | Both print routes call `Scr_MakeGameMessage_core`, which constructs the message before its final `va` call. |
+| BSP tree declaration | `r_bsp_load_obj.c`, `R_FinishLoadingAabbTrees_r` | On legacy builds the forward declaration takes a byte pointer while the definition takes a tree pointer. GCC rejects the translation unit. | Uses the tree pointer for both and shares the wrapper across targets. | GCC 14.2 rejected the 32-bit Linux object before this change and produced an ELF i386 object after it. |
+| Main thread query | `cl_console_mp.c` and `cl_scrn_mp.c`, `Sys_IsMainThread` | Reads an integer result where the thread helper returns a byte. | Tests the declared Boolean result before drawing on the main thread. | `win_threads.c` defines the return type as `Bool`. |
+| Graphics object cleanup and state changes | `r_init.c`, `r_material.c`, `r_material_load_obj.c`, `r_staticmodelcache.c`, `r_xsurface_optimize.c` and `rb_shade.c` | Several virtual calls use void or integer signatures for methods returning a reference count or status. Vertex buffer lock failure and model teardown duplicate the release call. | Uses the Direct3D reference-count result and calling convention for release, and the status result for buffer unlock and render state calls. Surface cleanup uses the same typed vertex buffer helper as other callers. | The Release methods in the Direct3D implementation return `ULONG`. The buffer wrapper declares Unlock as `HRESULT`. |
+| Server snapshot client indexing | `sv_snapshot_mp.c`, archive and snapshot client lookups | Steps through clients in fixed increments of 495372 bytes, while `SV_Startup` allocates the array using the compiled client type. | Selects the intended client after slot zero in both patches. Cached-client indexing also uses its record type. | A GCC 14.2 ILP32 build measured client sizes of 495380 bytes for patch 1.0 and 725092 for patch 1.3. Cached clients were 9992 bytes in both. |
+| Server initialization and allocation | `sv_init_mp.c`, `SV_Startup`, `SV_ChangeMaxClients` and `SV_SpawnServer` | Reads the dedicated flag relative to the import slot. Declares the persistence query as returning a pointer and gives the connection helper a narrower script identifier. | Reads the setting through its dvar and matches the game functions' signatures. Entity and client snapshot allocations use their element sizes. | The game defines `G_GetSavePersist` with an integer result and `ClientConnect` with an integer script identifier. Both ILP32 patches measured snapshot elements of 240 and 92 bytes respectively. |
+| Script field and builtin callbacks | `g_client_fields_mp.c`, `g_client_script_cmd_mp.c`, `g_scr_main_mp.c`, `g_funcs.h` and `scr_vm.c` | Several script callbacks fabricate a C return value or forward a value from a void stack-writing helper. | Returns script values on the VM stack and uses a void callback at dispatch. The entity-method path supplies its entity reference and the field access path supplies the client and field. | `VM_CandidateCompleteCall` consumes the VM state after dispatch. The field table invokes void setters and getters. |
+| Boolean results read as integers | `common.c` (`QuitOnError`), `bg_weapons_load_obj.c` (`G_ParseWeaponAccurayGraphs`), `cl_console_mp.c` and `cl_scrn_mp.c` (`Sys_IsMainThread`) | Declares a function that returns a one-byte `Bool` as returning an integer and tests the whole result register, whose upper bits the function does not set. | Declares the `Bool` result, so the caller tests the byte the function returns. The Mac code is unchanged; the Windows build tests the byte. | `assertive.c`, `g_weapon_load_obj.c` and `win_threads.c` define the functions with a `Bool` result. |
 | Query allocation | [`CDirect3DDevice.c`](../../src/Mac/DirectX_9/CDirect3DDevice.c), `CDirect3DDevice_CreateQuery`, `Q_Release` | If allocation fails, query initialization writes through a null pointer. | Returns `E_OUTOFMEMORY` before initializing the query. A player avoids a crash on this failure path. The release braces and omitted unused `Type` cast also differ in source. | The Linux i386 object matches upstream after stripping debug and reversing only the allocation check. This control retains the braces and cast changes. |
 | Clipboard byte | [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), `Field_PasteClipboard` | A clipboard byte such as `0xe9` reaches `Field_CharEvent` as a negative value on signed-char targets and is rejected as a control character. | Converts the byte to `unsigned char`. Extended characters in the game's encoding survive paste. | Reversing the cast alone reproduces the stripped upstream Linux i386 object. |
 | Image filter pass limit | [`rb_imagefilter.c`](../../src/PC/gfx_d3d/rb_imagefilter.c), `RB_GenerateGaussianFilterChain` | Always allows 16 passes even when glow has already used one. Downsampling can also run with no passes left. | Mac, Windows and browser clients keep the existing filter order and stop at the remaining capacity. Ordinary blur and glow settings keep their original passes. No observed gameplay failure motivated this change. | [Image filter test](../../tests/lp64/renderer/imagefilter.c), `pass-budget`, issue 557; it fails against `ac5ec7ac` and passes after, in both editions. Mac Metal pictures of Toujane at the default glow and with `r_blur 2`, both editions: the change differs from `ac5ec7ac` by 0.12 to 0.17 of 255 on average, the same as two pictures of one build taken a second apart (0.13 to 0.18). |
 | Screenshot queue | [`r_screenshot.c`](../../src/PC/gfx_d3d/r_screenshot.c), `R_ScreenshotCommand`, `R_HasPendingScreenshot`, `R_CapturePendingScreenshotBeforePresent` | One pending slot holds the filename and delay. A second request overwrites the first and resets its delay. | Holds requests in a queue with their own filename and delay. Closely spaced requests can each produce a screenshot. | Reversing the queue alone reproduces the stripped upstream Linux i386 object. |
+| Server cache lengths | `cl_ui_pc_mp.c`, `LAN_SaveServersToCache` and `LAN_LoadCachedServers` | On the legacy path the header records only the global array length. The reader expects the combined length. Both functions use fixed prefixes of the arrays and the reader rejects a full table. | Stores both complete arrays with their combined size, accepts a full table and restores complete entries from previous 32-bit files. A truncated file clears the counts. | The GCC 14.2 i386 round-trip failed before the change. The corrected full-table, old-format and truncated-file checks pass. The native arm64 round-trip and truncation checks also pass. |
 | Favorite selection | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_RunMenuScript` for `deleteFavorite` | Copies the selected row before refreshing the count. A rebuild can reset selection while deletion still uses the old index. | Refreshes first, then reads and bounds-checks selection. If the rebuild clears selection, deletion stops before removing a favorite. | Reversing the call order alone reproduces the stripped upstream Linux i386 object. |
 | Fatal error text (issue 1185) | [`common.c`](../../src/PC/qcommon/common.c), `Com_ErrorCleanup`, `Com_Init` | A message the game knows by a name, such as `EXE_ERR_INVALID_CD_KEY`, reaches the fatal error box as that name, and an error during startup is passed on as a format string. | Every client looks the name up, so the box shows the game's sentence. The message is passed as text, on servers too. Without the archive that holds the sentences the name stays. | The Windows CoD2x client on Windows 11: a join without a CD key shows the sentence, and the name when `localized_english_iw09.iwd` is missing. The Mac clients of both editions, with Metal: the same join to a made-up address shows the sentence, and the game ends with status 1 after OK. |
 | Fatal exit status | [`mac_main.c`](../../src/Mac/Main/mac_main.c), `Sys_Error`, `Sys_Quit` | Normal cleanup exits with status 0 after a fatal error. | Stores status 1 before fatal cleanup. Launchers, shells and service supervisors can distinguish failure from normal shutdown. Players still get the fatal error message. | Reversing the status change alone reproduces both stripped upstream Linux i386 entry-point objects. These are the client and dedicated compile targets that the ordinary build never reaches. |
@@ -89,11 +122,7 @@ inspection. The compiler controls establish which objects change.
 | Archive lifetime for thread locals | [`scr_vm.c`](../../src/PC/script/scr_vm.c), `VM_TerminateStack`, `VM_TrimStack`, `Scr_Init` | A canceled wait in the legacy 32-bit VM can leave cached locals behind after the thread ends or its locals are cleared. A later restore can select the old entry by its recycled thread ID. | Clears the cache entry when a saved stack is terminated or trimmed and resets the cache with the ID allocator. The next restore uses the live locals, including when cancellation resumes a caller. The cache is used by the legacy reference builds. | A 32-bit regression check using the VM code and test stand-ins failed four cancellation and trimming cases before the fix. All four, a normal resume and the caller handoff passed afterwards. |
 | Script parser counter size | [`bss.c`](../../src/blobs/bss.c) and its [generated snapshot](../../build/lp64_gen/bss_native.c), `yy_start`, `yy_n_chars`, `yy_did_buffer_switch_on_eof`, `yyleng`, `yynerrs` | Defines the five counters with pointer-width storage. The parser accesses them as `int`. | Defines each counter as `int`. The native definitions agree on four bytes and the i386 size stays four bytes. No player-visible change was observed. | GCC 14 and GNU ld report five 4-to-8-byte discrepancies before the fix. Both Linux dedicated editions link with four-byte symbols after the fix. |
 | Material colour fallback | [`r_material_load_obj.c`](../../src/PC/gfx_d3d/r_material_load_obj.c), `Material_SetPassShaderArguments_impl` | Compares a fallback sampler's name with `materialColor` after `Com_Parse` has read the following tokens into the same buffer, so the comparison never matches and the constant is dropped. | Reads the name before parsing on. A `materialColor` fallback constant reaches `env[0]`, where the native channel mixer reads its weights. | `Com_ParseExt` in `q_parse.c` returns the parse level's single `token` buffer. |
-| Server cache lengths | `cl_ui_pc_mp.c`, `LAN_SaveServersToCache` and `LAN_LoadCachedServers` | On the legacy path the header records only the global array length. The reader expects the combined length. Both functions use fixed prefixes of the arrays and the reader rejects a full table. | Stores both complete arrays with their combined size, accepts a full table and restores complete entries from previous 32-bit files. A truncated file clears the counts. | The GCC 14.2 i386 round-trip failed before the change. The corrected full-table, old-format and truncated-file checks pass. The native arm64 round-trip and truncation checks also pass. |
 | Follow banner without a next snapshot | [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_DrawFollow` | Reads the next snapshot's player flags without checking that a next snapshot exists. | Draws no follow banner until a next snapshot arrives instead of reading through a null pointer. | `CG_DrawGrenadeWarnings` in the same file tests `cg->nextSnap` before using it. |
-| Effect attachment orientation | `FxPrimitives.c`, `FX_GetBoneOrientation` callers | Reads a Boolean result as an integer and casts the attachment record to an integer pointer. | Passes the attachment record with its declared type and uses the Boolean result when an effect loses its attachment. | `FxUtil.c` defines the function with a constant `FxBoltInfo` pointer and a `Bool` result. |
-| Script field and builtin callbacks | `g_client_fields_mp.c`, `g_client_script_cmd_mp.c`, `g_scr_main_mp.c`, `g_funcs.h` and `scr_vm.c` | Several script callbacks fabricate a C return value or forward a value from a void stack-writing helper. | Returns script values on the VM stack and uses a void callback at dispatch. The entity-method path supplies its entity reference and the field access path supplies the client and field. | `VM_CandidateCompleteCall` consumes the VM state after dispatch. The field table invokes void setters and getters. |
-| Boolean results read as integers | `common.c` (`QuitOnError`), `bg_weapons_load_obj.c` (`G_ParseWeaponAccurayGraphs`), `cl_console_mp.c` and `cl_scrn_mp.c` (`Sys_IsMainThread`) | Declares a function that returns a one-byte `Bool` as returning an integer and tests the whole result register, whose upper bits the function does not set. | Declares the `Bool` result, so the caller tests the byte the function returns. The Mac code is unchanged; the Windows build tests the byte. | `assertive.c`, `g_weapon_load_obj.c` and `win_threads.c` define the functions with a `Bool` result. |
 | Menu list bounds | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_BuildServerDisplayList` (both copies), `UI_OwnerDraw` and `UI_OwnerDrawWidth` for the Join Server Game Type header and the game type label, `UI_FeederSelection` for the Create Server map list | Reads the game type and map lists at the saved `ui_joinGametype`, `ui_gametype` and `ui_currentNetMap` settings, which accept any non-negative number. The Join Server filter has no check, and the Game Type header compares with `>` where `>=` is needed, so a value equal to the count passes. A value at or past the end of the list, from a config file or the console, read past it. Join Server crashed on opening, and choosing a map, which Create Server also does on opening, stopped the preview cinematic named past the map list and wrote over that entry or crashed. CoD2x already resets the Join Server game type when the client disconnects, so there a typed value reaches it but a saved one does not. | A Join Server game type past the list filters as All, and the header resets it to All, as it already did for larger values. A game type label past the list reads as an entry with no name, which the label shows as All. A map position past the list has no preview to stop. Valid values behave as before. | `tests/lp64/ui/join_gametype.py` compiles the filter (both copies), the header, the label and its width, and the map selection out of the source with the address and undefined-behaviour sanitizers. Against `eb30f239` ten of nineteen cases fail: a null read for a value equal to the count and an index outside the 32-entry or 128-entry array for larger ones. All pass after the change. Mac OpenGL game windows, original shader cache: at `eb30f239` the Original edition stopped with signal 11 in the owner draw on opening Join Server with the setting at 6, the count, and with a bus error in the map selection on opening Create Server with `ui_currentNetMap 1000000`. After the change both editions opened both menus, the header read All at 6 and 2147483647 and listed both local servers, and Deathmatch (5) still listed only the Deathmatch one. |
 | Create Server list bounds | [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_Init` (the Mac and Windows copy) for `ui_netGametype`, `UI_OwnerDraw` for the Create Server game type (owner draw 245), `UI_RunMenuScript` for `StartServer` and `voteTypeMap` | Registers `ui_netGametype` with the game type count as its upper limit, but registering it again when the menus load after a change of mod keeps the first limit. With fewer game types the saved choice could name an entry past the new list; with more, the new ones could not be chosen. The game type owner draw resets the setting only for a value past the count, so a value equal to the count read the entry after the last one. Start Server and the vote menu's map type read the map list at `ui_currentNetMap` without a check; voteMap beside them has one. | The limit follows the list each time the menus load, and a choice past it is clamped as the first registration clamps a saved value. The owner draw resets any value outside the list, as the Join Server header does. Start Server and the map type vote do nothing for a map position outside the list. Valid values behave as before. The browser build keeps its own copy of the menu loading code; its registration is unchanged. | `tests/lp64/ui/join_gametype.py` compiles the owner draw, the registration and the code after it up to the arena list, Start Server and the map type vote out of the source with the address and undefined-behaviour sanitizers, with a stand-in for the dvar system that keeps a setting's first limit as `Dvar_RegisterVariant_impl` in `dvar.c` does. Against `1c7352fd` eight of the thirteen new cases fail: a null read for the owner draw at the count, the limit kept at 8 for three game types and at 4 for nine, Start Server and the vote sending a command for the empty entry at the position equal to the count and reading outside the 128-entry list for 2147483647. All 32 cases pass after the change in both editions. Mac Metal game windows, both editions, shader cache built by the app's setup in a private home: Create Server opens with its game types and maps listed; Start Server with `ui_currentNetMap 1000000` starts nothing and the game stays up; with `mp_toujane` chosen it starts a listen server on that map. |
 | Local servers on the first refresh | [`cl_main_pc_mp.c`](../../src/PC/client_mp/cl_main_pc_mp.c), `CL_ServerInfoPacket` | Records a newly found local server with its refresh mark cleared. A Local refresh marks every local slot before it broadcasts, and only marked servers are pinged and listed, so the servers that answered stayed off the list until a second refresh marked them again. | The new entry keeps the mark. The servers that answer a Local refresh are pinged and listed by that refresh, as in the Mac 1.3 game. | The Mac 1.3 `CL_ServerInfoPacket` writes the new entry's other fields but not the mark byte, which `LAN_MarkServerDirty` and `CL_LocalServers_f` address at the same offset; its `CL_LocalServers_f` keeps the mark through the clear, as ours does. `tests/online/browser_packets.c`: the new `lan-refresh` case and the changed `lan-reset` case fail at `1c7352fd` and pass after the change in both editions. Mac Metal game windows with three dedicated servers on this Mac, reached through relays on 127.0.0.1 because the test sandbox cannot broadcast (each relay hands the client its server's answer right after the refresh's broadcast and then carries the pings): the 0.5.0 release game printed `0 servers listed in browser` and `3 servers not listed` after the first refresh, sent no ping, and listed the three only after Quick Refresh; with the change both editions listed all three after the first refresh. A broadcast on a real local network was not run. |
@@ -173,6 +202,7 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Round restart during a download | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_ServerIdWhileConnected`, `CL_SystemInfoFromCommand`, `CL_ParseServerMessage` | A server that restarts the round gives itself a new id and tells its clients in a server command. A client that is still downloading has no game module to run the command, so it keeps sending the old id. The server ignores its "donedl", and once the file has arrived the player is left on a black screen. | While connected without a game module, the client takes the id from the command itself, also when a long one comes in parts, and says so in the console. The join goes on when the file is there. Nothing changes in what travels, so it also works on servers without a fix of their own. | `server_id` test, both editions. Live Mac runs, both editions, with `fast_restart` during a transfer over the game connection: against `e60eb1a9` the file arrived and the client still showed a black screen after 28 seconds; now it is in the match after 13. The same during a web download from a server without the "Web download after a map restart" fix: 28 seconds and still waiting before, in the match after 9 now. `map_restart` and two restarts in a row also end in the match. |
 | Finished download that cannot be saved | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_ParseDownload`, `CL_WWWDownload`; [`files.c`](../../src/PC/qcommon/files.c), `FS_SV_Rename`, `FS_SameFiles` | A finished file is moved to its name, and copied when it cannot be moved. Whether the copy arrived is not checked. With something at that name that cannot be replaced (a folder, a link to a folder, a locked file), the file is still missing, and the game fetches it again, without end and without a word. | After a copy the two files are compared. When the file is not there, the download ends with "Download failure while getting '…': the file could not be saved in the game folder", over the game connection and from a web address, and the game server is not asked for it again. A file that can be moved is handled as before. | `download_parse`, `download_record` and `www_download` tests, both editions. Found on Windows with a link to a folder at the file's name. |
 | Round restart during a download, server | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_ExecuteClientMessage`, `SV_BeginDownload_f`, `SV_SendClientGameState`, `SV_DownloadWait` | After `fast_restart` a client that was downloading sends the outdated id. Its first message after the last block is taken for that of a client done loading: the server puts it into the world and never reads its "donedl", and the player is left on a black screen. | From a client's download request until its next gamestate, its commands are read although the round restarted, so "donedl" gets the gamestate. Until the client uses the new id it counts as connecting: it is not put into the world, and gets a lost gamestate again. This holds only for a client that is still connecting (primed) and asked for a file; a client in the match, and one that downloaded nothing, are treated as before. Players of the original game and of CoD2x benefit on our servers. | `client_message` test, both editions: 6 checks fail against `ffc7afa7`. Live Mac runs, both editions, with a client without the entry above: `fast_restart` during a transfer over the game connection, and just after its last block, left it waiting after 28 seconds before, and in the match after 14 now. Two restarts in a row, `map_restart`, a web download, a download without a restart and a client with the entry above also end in the match. |
+| Bans on a server the host plays on | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_ReadBanList`, used by `SV_IsBannedGuid`, `SV_UnbanClient` and `SV_BanClient` | `banUser` and `banClient` write the player to `ban.txt`. With `sv_pure 1`, the default, a game that hosts and plays opens no loose text file once its own client has the server's archive list, so the list was never found again: a banned player came straight back in, and `unbanUser` did nothing. A dedicated server has no such list and was not affected. | When the search finds no list, it is read from the folder the game writes it to, that one file only. A ban holds, also after the server starts again. The Mac, Windows, Linux and browser builds have this; the 32-bit builds do not. | Played in the browser build, CoD2x edition, before the change: the list held the right number and the player came back at once; with `sv_pure 0` the same player was refused. The compiled functions keep and lift the bans in the Mac game and dedicated server of both editions when the search finds no list; the same check fails before the change. The change has not been played in a match yet. |
 | Local server list on every network | [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_LocalServers_f`; [`win_net.c`](../../src/PC/win32/win_net.c), `Sys_GetBroadcastAddresses`, `Sys_SendPacket` (native builds) | Sends the query for local servers to 255.255.255.255 only. On a computer with more than one network (Wi-Fi and Ethernet, a virtual machine's network) the system sends it out on one of them, so servers on the others are never asked. | Sends it there first, as before, and then to the broadcast address of each active IPv4 network that has one, each address once and at most eight. The networks are read at every refresh. When they cannot be listed, the query goes out as before. A network that cannot be reached prints nothing. The browser build and the old configurations keep the original's single address. | `lan_query` online suite, both editions: with a stand-in list of interfaces the old source asks only 255.255.255.255. A server that shares two networks with the player, such as one on the player's own computer, answers from an address on each and is listed once for each. Finding a server from a second computer is not yet checked. |
 | Game state arrival line | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_ParseGamestate` | Prints nothing when a game state arrives, so a log cannot tell a game state that never came from one that came and stopped later. | Prints one line when a game state arrives (outside demo playback) and one when its server settings are applied, with the message number, the connection state and whether the server is pure. Console text only. | Local relay runs of the stalled map change. |
 | File read count | [`com_files.c`](../../src/PC/universal/com_files.c), `FS_Read` (the Mac and Windows copy) | Loops until the count reaches zero and passes the count to the system read, and to the IWD read, as an unsigned number. A negative count read the rest of the file into the caller's buffer. | A count below zero reads nothing and returns 0, as a count of zero did; the file position does not move. The browser build's copy already did this. | `file_read` test: against `1c7352fd` counts -1, -4096 and the most negative value give a heap-buffer-overflow write of the 4 KB file into a 64-byte buffer, and the IWD read is asked for 4294967295 and 2147483648 bytes; after the change none reads and the next ordinary read starts at the beginning, in both editions. |
@@ -181,7 +211,7 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | Client packets that cannot be right | [`sv_main_mp.c`](../../src/PC/server_mp/sv_main_mp.c), `SV_PacketEvent`, `SV_VoicePacket`, `SVC_Info`, `SVC_Status`; [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_ExecuteClientMessage`, `SV_NextDownload_f` | Moves a client to the port of any packet with its address and channel number, before looking at the packet, and of any voice packet. Accepts from a player in the game the acknowledgement of a message it never sent, runs any number of commands from one message, takes a download block as received that it has not read yet, and sends back a query's challenge of any length. | The port changes with a new, valid game packet only. A packet that acknowledges a message not yet sent is ignored once the player is in the game; a connecting client may still name a message of its last connection. The commands after the 128th in one message are left, the most a client can hold. The answer for an unread block is ignored. A query with a challenge over 128 characters gets no reply. Nobody is dropped by these checks. | `packet` and `client_message` hardening tests, red on `3104a255` in both editions. Real client behind a local relay, both editions: it stays in the match through two port changes, 40 percent loss, a gap of 1.5 s and a map change that lost its first game states; another sender with its channel number got server packets before and none after. A download from the game server arrives whole. |
 | Sizes of file copies and movie reads | [`com_files.c`](../../src/PC/universal/com_files.c), `FS_CopyFile`; [`com_sndalias_load_obj.c`](../../src/PC/universal/com_sndalias_load_obj.c), `Com_CopyFinalStringEdFile`; [`mac_common.c`](../../src/Mac/Main/mac_common.c), `Sys_StreamedRead` | The copies take the position at the end of the file as its size. That is -1 when it cannot be told, as for a pipe, and was read as a very large number. The movie read multiplies a size and a count without a check; no caller passes sizes that overflow. | The copies stop with the message they already had for a short read. The movie read returns nothing for sizes that do not fit. The unused `G_ParseWeaponAccuracyGraph`, which wrote one byte past an array, is removed from `g_weapon_load_obj.c`. | `file_copy` hardening test, red on `3104a255` in both editions. |
 | Table sizes in mods | [`xanim.c`](../../src/PC/xanim/xanim.c), `XAnimInsertClientNotify`; [`scr_compiler.c`](../../src/PC/script/scr_compiler.c), `Scr_CalcLocalVarsMergeBranchChildBlocks`; [`bg_animation_mp.c`](../../src/PC/bgame/bg_animation_mp.c), `BG_AnimParseAnimScript`; [`bg_weapons.c`](../../src/PC/bgame/bg_weapons.c), `BG_SetupWeaponDef` | Adds animation notes and an animation script's defines without comparing with the size of their tables. The 64-bit builds also leave out the limit for a script's local variables where branches meet, and the limit for weapons. | A 129th note in one frame is left out. A 17th define of one kind, a 65th local variable and a 128th weapon end the load with a message; the last two use the limits and texts of the 32-bit builds. The defines have an empty place after the 16th, where the search for a name stops. | Small runs of the four functions with an address checker: every number up to the limit gives the same result as before, one more ran past the end before and doesn't after. The game's own animation script has at most four defines of one kind, and its archives have 42 multiplayer weapons. |
-| Damaged archives | [`unzip.c`](../../src/PC/zlib/unzip.c), `unzlocal_GetCurrentFileInfoInternal`, `unzReadCurrentFile`; [`com_files.c`](../../src/PC/universal/com_files.c), `FS_LoadIwd`, `FS_Read` | Takes the names, lengths and number of files in an IWD as its headers give them, also where they do not agree with what the archive holds. | Whatever the headers say, each file ends where its data ends, a name is cut to 255 characters, the archive has as many files as its list really names, and a file that claims more than 1 GB is not found. A read returns the number of bytes that were there and clears the rest of the buffer. An intact archive gives the same list, checksums and contents. The second copy of the file system in `com_files.c`, for builds without `COD2_X64`, keeps its own list. | `archive` hardening test in both editions: made archives and 206,150 changed copies of a good one, red on `5f931d4d`. The 28 archives of an installed game give the same names, lengths, checksums and contents before and after. |
+| Damaged archives | [`unzip.c`](../../src/PC/zlib/unzip.c), `unzlocal_GetCurrentFileInfoInternal`, `unzReadCurrentFile`; [`com_files.c`](../../src/PC/universal/com_files.c), `FS_LoadIwd`, `FS_Read` | Takes the names, lengths and number of files in an IWD as its headers give them, also where they do not agree with what the archive holds. | Whatever the headers say, each file ends where its data ends, a name is cut to 255 characters, the archive has as many files as its list really names, and a file that claims more than 1 GB is not found. A read returns the number of bytes that were there and clears the rest of the buffer. An intact archive gives the same list, checksums and contents. | `archive` hardening test in both editions: made archives and 206,150 changed copies of a good one, red on `5f931d4d`. The 28 archives of an installed game give the same names, lengths, checksums and contents before and after. |
 | Damaged maps | [`com_bsp_load_obj.c`](../../src/PC/qcommon/com_bsp_load_obj.c), `Com_LoadBsp`, `Com_CheckBspTables`; [`q_parse.c`](../../src/PC/universal/q_parse.c), `Com_ParseExt` | The collision code and the renderer follow the numbers in a map as the file gives them. A tree that loops never ends or runs the stack out, and most numbers that point outside their table are read, and some written, wherever they lead. | A map is refused with the message "The map ... is damaged" and the reason if a tree loops, is over 1024 levels deep (the deepest of the 54 stock maps has 69) or points outside its table, or if a leaf's brush, a brush's side or plane, a node's plane or a cell's surface tree is not there: these have no value that stands for nothing. It is also refused if one leaf or moving part lists over 4096 brushes (the most is 1155 in the stock maps and 1611 in 75 maps made by players) or all of them together over 131,072 (42,111 and 49,579), more than the loader can go through in a reasonable time. Any other wrong number is replaced in the loaded copy by one that names nothing, the map loads, and one console line says how many there were. A table that lies over another gets its own place, and entity text always ends. | `bsp` and `map_tables` hardening tests, red on `3104a255`; every stock map loads unchanged and without the line; a damaged map on a dedicated server. |
 | Effects nested without end | [`GenericParser2.c`](../../src/PC/EffectsCore/GenericParser2.c), `GPGroup_Parse`; [`FxScheduler_load_obj.c`](../../src/PC/EffectsCore/FxScheduler_load_obj.c), `FX_ParseEffectFile`; [`FxScheduler.c`](../../src/PC/EffectsCore/FxScheduler.c), `FX_TryRegisterEffect` | Each group inside a group, and each effect that names another, is one call deeper with no limit. An effect that names itself is loaded again and again until the stack runs out. | Groups may be 32 deep and effects may name each other 32 deep (stock: 3 and 4). An effect past that, or one that names itself, is left out with a message and the default effect stands in, as for a missing file. With 256 effects loaded, a further one is refused before its file is read. An error while an effect loads clears the count of effects being loaded ([`common.c`](../../src/PC/qcommon/common.c), `Com_ErrorCleanup`). | `fx_nesting` hardening test, red on `3104a255`. |
 | Numbers from a server that fit nothing | [`cg_ents_mp.c`](../../src/PC/cgame_mp/cg_ents_mp.c), `CG_CheckSnapshotNumbers`, `CG_WrongServerNumber`; [`cg_snapshot_mp.c`](../../src/PC/cgame_mp/cg_snapshot_mp.c); [`cg_event_mp.c`](../../src/PC/cgame_mp/cg_event_mp.c); [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c); [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_SetupWeaponDef`; [`r_dpvs.c`](../../src/PC/gfx_d3d/r_dpvs.c), `R_GetFurtherCellList_r`; [`q_parse.c`](../../src/PC/universal/q_parse.c), `Com_ParseExt` | The client game follows most numbers in a snapshot, an event or a server command as an index without a check, and copies the weapon list into 127 places without a count. A wrong number is read, and for bodies and players written, wherever it leads. The list of visible cells and a table with an open quote have no end either. | A thing with a wrong moving part, model, body or player number is not drawn, makes no sound and is not in the way; a wrong weapon counts as none, a wrong surface as the default one; a wrong effect or command is ignored. One console line per map says so. A join, or a change of the list in a match, ends with a message at the 128th weapon. The list of visible cells ends at 1024 (stock maps have 58 at most); an open quote ends with the text. Right numbers, 127 weapons included, are untouched. | `server_numbers`, `far_cells` and `csv_text` hardening tests, red on `cd89e8f4`. |
@@ -197,13 +227,14 @@ The shared `va()` limit and its error behavior remain in place.
 | Directory name alias | [`mac_common.c`](../../src/Mac/Main/mac_common.c), `Sys_ListFiles` | Reads `d->d_name` directly. | Reads the same directory entry through a local `name` alias. No legacy behavior change. | The stripped Linux i386 object matches upstream. |
 | DPVS cell declaration | [`r_dpvs.c`](../../src/PC/gfx_d3d/r_dpvs.c), `R_AddWorldSurfacesDpvs_impl` | Initializes `cell` in its declaration. | Declares `cell` separately so the native code can select an alternate value. The legacy branch still makes the same call and assignment. No legacy player effect. | The stripped Linux i386 object matches upstream. |
 | Vertex color block | [`rb_shade.c`](../../src/PC/gfx_d3d/rb_shade.c), `RB_CopyVerticesWithColorConvert` | Issues the conversion call as a bare statement. | Wraps the same call in an extra block in the legacy branch. No legacy player effect. | The stripped Linux i386 object matches upstream. |
+| Server record layout and trace lines | [`sv_types.h`](../../src/headers/PC/server_mp/sv_types.h), `serverStatic_t`; [`mac_main.c`](../../src/Mac/Main/mac_main.c), `Sys_DirectXFatalError`, `cr_atexit_diag`; [`g_client_script_cmd_mp.c`](../../src/PC/game_mp/g_client_script_cmd_mp.c), `PlayerCmd_SetClientDvar`; [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c). The settings code in [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c), [`cl_demo_seek.c`](../../src/PC/client_mp/cl_demo_seek.c) and [`dvar_cmds.c`](../../src/PC/qcommon/dvar_cmds.c) has its own row, "The player's settings while a recording plays". | Checks the layout of the server's record with fixed offsets. Writes its trace lines directly. | The browser build keeps the time of the last contact with the master server in the record, as the Mac and Windows builds do, so three layout checks add four bytes there and nothing elsewhere. Trace lines stand in the macros of `port_debug.h`, which always write them in the 32-bit builds. No legacy player effect. | The three C files of the first group compile to the same i386 assembly as v0.5.3 with Clang for Linux, for 1.0 and 1.3. The original's own compilers were not part of that comparison. |
 | Depth target predicate | [`rb_state.c`](../../src/PC/gfx_d3d/rb_state.c), `RB_SetRenderTarget` | Places the closing parenthesis on the pointer-comparison line. | Places it after the native-only clauses. The legacy predicate is the same pointer comparison. No legacy player effect. | The stripped Linux i386 object matches upstream. |
 | File handles and removal | [`com_files.c`](../../src/PC/universal/com_files.c), `FS_HandleForFile`, `FS_Shutdown`, `FS_Read`, `FS_DisplayPath`, `FS_OpenFileOverwrite`, `FS_WriteFile`, `FS_FOpenTextFileWrite`, `FS_FOpenFileAppend` | Spells the handle bounds as 61 and 74 and calls `remove` directly on write failure. | Expresses the same bounds arithmetically and calls `FS_Remove`, which forwards to libc `remove` on the legacy path. No legacy player effect. | The stripped Linux i386 object matches upstream. |
 | Sound global expression | [`snd_driver.c`](../../src/PC/win32/snd_driver.c), `SND_StartAlias2DSample`, `SND_StartAlias3DSample`, `SND_StartAliasStreamOnChannel`, `SND_Update3DChannel`, `SND_InitDriver`, `SND_SetStreamChannelFromSaveInfo` | Dereferences the imported sound-global pointer directly. | Parenthesizes the same dereference in the macro that selects the native or legacy pointer. No legacy player effect. | The stripped Linux i386 object matches upstream. |
 | Ban-list symbol spelling | [`bss.c`](../../src/blobs/bss.c), file-scope `g_banIPs_dvar` alias | Emits the ELF symbol spelling in the assembly alias even on Apple i386. | Emits leading underscores for Mach-O and 32-bit native PE, matching those ABIs. This affects symbol resolution at link time. | Both Apple i386 source projections show the prefix change. The Linux i386 object matches upstream. Mach-O i386 linking was outside the comparison. |
 | Bloom at a cutoff of 1 | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_ApplyLatePostEffectsCmd` | Divides by one minus the cutoff, so a cutoff of exactly 1 hands the shader an infinite scale. Pure white is not a number there and gets no bloom. | Passes a scale of 1 at that cutoff; pure white blooms, as it does just below it. Every other cutoff keeps its value. | `post_effects` test, case `bloom-cutoff`: fails before and passes after in both editions. With white fog on Burgundy the white areas glow after the change on Metal and OpenGL. At the default cutoff the frames are byte-identical. |
-| Whole view at odd display sizes | [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), `CG_CalcViewValues` | Rounds the view down to an even width and height at every `cg_viewsize`. On a display with an odd side, such as 1728 x 1117, which a 16-inch MacBook Pro starts with, the view is then one pixel smaller than the display. The renderer treats it as a partial view: no glow and no blur, and the last row keeps the clear color. | At `cg_viewsize` 100 the view is the display. Smaller views are still rounded. | A recording paused on Toujane, with a test copy of the Mac game that offers 1280 x 657 and 1728 x 1117. Before, with Direct3D 9, turning glow or `r_blur` on changed no pixel, and the last row was nearly white with both renderers. After, glow and blur change the picture as they do at 1280 x 720, and the last row belongs to the scene, with both renderers and in both editions. At 1280 x 720 the Original edition's pictures are byte-identical. Metal only; OpenGL and Windows use the same code and were not run. The legacy builds are unchanged. |
-| Icons in the world in a smaller view | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_SetViewportCmd` | A viewport command marks the state as 3D and leaves the matrices as they are. The client sends one before its icons whenever the view is smaller than the display. After glow or the sun's glare, head icons and objective markers are then drawn with the flat matrices and don't appear. | Loads the view's matrices with the mark. | Seen with `cg_viewsize` 99 and at the odd sizes above, with Direct3D 9 in both editions: no icons before, all of them after. DirectX 7 always showed them. The legacy builds are unchanged. |
+| Whole view at odd display sizes | [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), `CG_CalcViewValues` | Rounds the view down to an even width and height at every `cg_viewsize`. On a display with an odd side, such as 1728 x 1117, which a 16-inch MacBook Pro starts with, the view is then one pixel smaller than the display, and the last row keeps the clear color. The Mac and Windows builds treat it as a partial view and leave out glow and blur. | At `cg_viewsize` 100 the view is the display, in every build of the port, the browser's included. Smaller views are still rounded. | On the Mac, a recording paused on Toujane, with a test copy of the 0.5.3 game that offers 1280 x 657 and 1728 x 1117. Before, with Direct3D 9, turning glow or `r_blur` on changed no pixel, and the last row was nearly white with both renderers. After, glow and blur change the picture as they do at 1280 x 720, and the last row belongs to the scene, with both renderers and in both editions. At 1280 x 720 the Original edition's pictures are byte-identical. Metal only; OpenGL and Windows use the same code and were not run. The legacy builds are unchanged. |
+| Icons in the world in a smaller view | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_SetViewportCmd` | A viewport command marks the state as 3D and leaves the matrices as they are. The client sends one before its icons whenever its view is smaller than the display. After glow or the sun's glare, head icons and objective markers are then drawn with the flat matrices and don't appear. | Loads the view's matrices with the mark in every build of the port, the browser's included. | `tests/browser/flat_to_world.c`: fails before and passes after in both editions. Seen in a browser on a recording at 1280 x 657 (no icons before the fix) and 1280 x 656 (icons). On the Mac with Direct3D 9 at `cg_viewsize` 99 and at odd sizes, both editions: no icons before, all of them after. DirectX 7 always showed them. The legacy builds are unchanged. |
 | Far distance at the fog's start | [`rb_fog.c`](../../src/PC/gfx_d3d/rb_fog.c), `RB_SetIteratorFog` | `r_zfar`, a cheat-protected setting, replaces the far end of the map's fog. Set to exactly the fog's near distance it makes the range zero and the fog constants infinite. | The fog then keeps the map's own far end; the setting still limits the view distance. Every other value works as before. | `fog_mapping` test: fails before and passes after. On Burgundy with fog from 500 to 3,000 and `r_zfar 500` the whole world was drawn in the fog's colour on Metal and OpenGL; it is drawn normally after the change. |
 
 ## Recording playback controls
@@ -212,6 +243,7 @@ The shared `va()` limit and its error behavior remain in place.
 | --- | --- | --- | --- | --- |
 | Recording pause, speed and step (issue 1139) | [`cl_demo_control.c`](../../src/PC/client_mp/cl_demo_control.c), `CL_DemoControlAdvance`; [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SetCGameTime`; [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_Frame`, `CL_Disconnect`; [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_DrawDisconnect`; [`snd.c`](../../src/PC/snd.c), `SND_Update` | Demo playback uses the client clock. | After the first recording control, playback tracks an independent target server time with fractional milliseconds. `demo_pause` toggles playback, `demo_speed` selects 0.1× through 4×, and `demo_step` advances one snapshot and pauses. Sound follows speeds from 0.5× to 2× and is silent at the other speeds. Pausing holds the picture and sound channels without a connection warning. | The client-clock and timeout tests cover the recording clock, round reset and live packet handling. Whole-recording Mac OpenGL traces match the prior build with the controls unused. Paused pictures taken ten seconds apart are identical on Mac OpenGL and Metal. The clock stays paused after stepping across a round restart on Metal. These checks cover both editions. |
 | Jumping in a recording (issue 1139) | [`cl_demo_seek.c`](../../src/PC/client_mp/cl_demo_seek.c), `CL_DemoSeek`, `CL_DemoSeekFrame`, `CL_DemoHoldAtEnd`, `CL_DemoStartAt`; [`cl_cgame_mp.c`](../../src/PC/client_mp/cl_cgame_mp.c), `CL_SetCGameTime`, `CL_GetServerCommand`; [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_PlayDemo_f`, `CL_ReadDemoMessage`; [`msg_mp.c`](../../src/PC/qcommon/msg_mp.c), `MSG_UnpackByTable`; one-line checks in [`cg_event_mp.c`](../../src/PC/cgame_mp/cg_event_mp.c), [`cg_main_mp.c`](../../src/PC/cgame_mp/cg_main_mp.c), [`cg_marks_mp.c`](../../src/PC/cgame_mp/cg_marks_mp.c), [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c), [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), [`cg_newDraw_mp.c`](../../src/PC/cgame_mp/cg_newDraw_mp.c), [`Fxexport.c`](../../src/PC/EffectsCore/Fxexport.c), [`r_scene.c`](../../src/PC/gfx_d3d/r_scene.c), [`snd.c`](../../src/PC/snd.c), [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), [`cl_scrn_mp.c`](../../src/PC/client_mp/cl_scrn_mp.c) (`SCR_UpdateScreen`) and [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c) | A recording plays from its first message to its last and then returns to the menu. | `demo_seek <milliseconds>` goes to that time of the recording, forward or back and over a map change; `demo_round next` and `demo_round previous` go to a round's start; `demo <name> <milliseconds>` starts there. Every message up to the target is read and every snapshot taken without being drawn; for a jump back the state after the map's first message is put back first. No frame is drawn from inside a jump, also when an item is loaded that the recording's own list leaves out; such a frame ended by clearing state the jump still needed. The last five seconds run with effects, marks and kill lines, without sound. Escape stops a long jump where it is. Once a control has been used, the last picture stays at the end, and a damaged recording stops at its last good moment with one line in the console. A new map inside a recording starts the playback clock afresh; before, a controlled clock kept the old map's time. The Mac and Windows builds have this; the 32-bit builds do not. | The `demo_seek` and `demo_unpack` tests cover every kind of jump, both ends, damaged and overlong recordings and the table for unpacking. On Metal, in both editions, players, entities, config strings, scores, HUD and clock after jumps equal straight playback in search and destroy with and without bombs, in deathmatch and over a map change. 400 random jumps and 60 damaged recordings with the address sanitizer gave no report from this code. A recording played without any control gives the same line of numbers for every frame as the build before. |
+| The player's settings while a recording plays | [`cl_demo_seek.c`](../../src/PC/client_mp/cl_demo_seek.c), `CL_DemoRememberDvar`, `CL_DemoDvarChanged`, `CL_DemoSavedValue`, `CL_DemoSeekReset`; [`cg_servercmds_mp.c`](../../src/PC/cgame_mp/cg_servercmds_mp.c), `CG_SetClientDvarFromServer`; [`dvar_cmds.c`](../../src/PC/qcommon/dvar_cmds.c), `Dvar_WriteVariables` | A server can set a setting of the player's game, and the command that does it is part of the recording. Watching the recording sets it again, the game saves it, and it stays after the recording. | The recording still sets it for as long as it plays. The player's file keeps the value from before, also while the recording plays, so a crash or a closed tab in the middle changes nothing. On leaving, the setting itself goes back as well. A setting that the player changes while watching stays changed. On a server nothing is different. The Mac, Windows and browser builds have this; the 32-bit builds do not and get two functions that do nothing in [`cl_demo_seek.h`](../../src/PC/client_mp/cl_demo_seek.h). | The `demo_settings` test runs the real server command, settings and writer: during playback, after leaving, after quitting without another frame, over a map change, after a jump back, for a value outside a setting's limits and for a setting that waits for a restart. |
 | Recording cameras (issue 1139) | [`cg_demo_camera.c`](../../src/PC/cgame_mp/cg_demo_camera.c), `CL_DemoCameraAllowed`, `CG_DemoCameraUpdate`; [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), `CG_OffsetThirdPersonView`; [`cg_players_mp.c`](../../src/PC/cgame_mp/cg_players_mp.c), `CG_Player` | Playback opens from the recording player's viewpoint. | `demo_camera` selects the recording player, follow camera or free camera. `demo_follow` switches players. Follow uses the third-person wall trace and holds its view if the player is absent. Free camera moves within map bounds on wall time, including while paused. Both camera controls require local recording playback. A player whose eyes are closer than 40 units to such a camera is not drawn. | The `demo_camera` hardening test covers command refusal in connected, recording, and timedemo states, pointer capture, free movement at all six playback speeds, map bounds, and a followed player leaving and reappearing. |
 | Recording control bar (issue 1139) | [`cg_demo_bar.c`](../../src/PC/cgame_mp/cg_demo_bar.c), [`cg_demo_bar_layout.c`](../../src/PC/cgame_mp/cg_demo_bar_layout.c); [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), `CL_KeyEvent`; [`cl_demo_control.c`](../../src/PC/client_mp/cl_demo_control.c), `CL_DemoLeave_f`; [`cl_input.c`](../../src/PC/client_mp/cl_input.c), `CL_MouseEvent`; [`cl_scrn_mp.c`](../../src/PC/client_mp/cl_scrn_mp.c), `SCR_UpdateFrame`; [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_Draw2D`; [`cg_hudelem_mp.c`](../../src/PC/cgame_mp/cg_hudelem_mp.c), `CG_Draw2dHudElems`; [`ui_shared_mp.c`](../../src/PC/ui_mp/ui_shared_mp.c), `Menu_Paint` | A recording has no controls. Almost any key opens the main menu over it, and at its end the game goes back to the menu. | Moving the mouse shows a bar with a time line, the rounds, kills and bombs on it, and the controls; it goes after three seconds and is never in a screenshot. While it is there, what the HUD draws in the lower part of the screen is left out. Until a control is used every key does what it did. After that the bar's keys work with the bar hidden too, other keys no longer open the menu, and at the end the last picture stays with "Watch Again" and "Leave". "Leave" is `demo_leave`: it quits a game that was started with the recording on its command line, and otherwise goes to the main menu as a recording's own end does, without the error box `disconnect` puts there. Escape, the console and the function keys never change. The pictures are the game's own, looked up by name; without them plain fills are drawn. | The `demo_bar` hardening test covers the places, the marks and the keys. A scripted player used every control by mouse and by key in all three cameras, over rounds, a change of maps, the end and a damaged recording, in both editions. Playback with the bar unused matches the build without it pose for pose. |
 
@@ -275,6 +307,15 @@ Huffman link slots use integer zero. The Windows socket option passes the intege
 buffer through the byte pointer its API takes. These edits preserve the
 values passed by existing callers.
 
+Fourteen functions were declared with one type where they are called and
+another where they are defined, such as a byte against an integer. The
+declarations now stand in `headers/PC/shared_calls.h`, which both sides read.
+The optimised browser build turns such a call into a stop, so a hosted match
+ended when a player touched a trigger that fires once. The stand-ins for
+Apple's functions take the types their callers use. In the other builds only
+the width of a returned value changes.
+`tests/browser/call_types.py` looks for new mismatches.
+
 ## Native dedicated server privacy
 
 The native Original and CoD2x servers treat `dedicated 1` as unlisted. A
@@ -304,6 +345,664 @@ point a profile can have loaded it as an unregistered string. Reading the
 integer union member directly stored bits from the string pointer as the
 checksum. A saved zero or a checksum from an Original session now survives a
 CoD2x start unchanged. CoD2x continues to skip the recommended settings table.
+
+## Browser legacy effect channel scale
+
+In #923 the browser normalized the keys of older effects and then applied the same inverse scale a second time. At `505938ad`, the browser takes the Mac and Windows calculation in `FxChannel_CreateViaMigration`. The curve keys use the inverse and the scale range retains the original magnitude. The pointer layout and the legacy native paths are unchanged.
+
+The heavy smoke size channel on macOS grew from 18.5 to 45 at the midpoint of the range. In Chrome 156 the previous browser path produced 0.00514 to 0.0125. All 601 samples in each edition now match the Mac within 0.00001. The regression test in `tests/browser/fx_migration.c` also covers constant, decreasing and unit scales. All four WebAssembly configurations passed. Eight Mac and two Windows cross-build object comparisons preserved the native code sections.
+
+## Browser menu macro expansion
+
+A mod can form a button label's setting name by joining a quoted prefix to a
+quoted number with `##`. The old wasm32 path treated both `#` and `##` as
+requests to turn a parameter into text. The four buttons in issue #983 had
+outlines but no labels. The browser now uses the desktop `PC_ExpandDefine`
+implementation, which leaves `##` for `PC_MergeTokenPaste`. Token layout and
+the legacy i386 path stay unchanged.
+
+The menu source regression covers quoted suffixes, identifier pasting and a
+single `#`. It failed on the old wasm32 code and passed on the updated code
+and Mac arm64. An offline comparison with the same mod popup showed all four
+test labels on Mac and in both browser editions. On the occupied Original
+server, all four downloaded archives matched by SHA-256 across the two runs.
+Chrome showed the four server labels after the change. Eight Mac objects
+and two Windows client objects matched the previous build.
+
+## Browser function declarations
+
+Browser callers use the shared prototypes in `headers/dvar_register.h`, either directly or through `web/dvar_register.h`. Five callers in the shared registration review matched their preprocessed bodies on main after excluding the registration declarations and giving the compiler the same source file names. Clang targeting wasm32 checked the shared declarations against the registry and both Mac wrappers in Original and CoD2x with both patch settings. The server command file also changes CoD2x behavior and needs a separate review.
+
+Five more files needed prototype corrections. Offhand settings and the retail key editor use the registry's unsigned short flags. Message decoding passes a `char` to `I_CleanChar`. Animation tree loading uses the parser's `Scr_AddSourceBuffer` signature, and the script VM header declares the integer argument to `Scr_InitSystem`. In all four browser projections the compiler accepted each revised declaration alongside the active definition and rejected the previous declaration. The key editor shares a file with the server list, so its current review also covers the changes below.
+
+The wasm32 compiler checked both renderer text export types against the definitions in `r_font.c` and verified pointer slots 71 and 74 used by `GetRefAPI`. It also checked the screen draw callback types against those exports and compiled the screen caller alongside the actual main-thread query definition. In both editions and patch settings the old export header failed both type checks. The old screen caller failed both callback checks and conflicted with the main-thread query definition.
+
+The recording indicator uses completed kilobytes and the edition’s font scale. For ten file positions from zero through the maximum signed 32-bit file position, the browser painter submitted the same label and scale as the arm64 painter in both editions. The CoD2x scale of 0.2 matches the released 1.4.6.8 patch.
+
+The main-based release check matches both revisions of each caller and checks the shared header against the reviewed revision. Each source review applies only to the named browser files. The catalog below lists the paths and revisions.
+
+Two files of this review change more than a declaration. `Sys_SnapVector` in `win_shared.c` rounds to the nearest whole number, as the Mac build does. The browser cut the fraction off before, so a hosted match moved players slightly differently. `macos_compat.c` makes the WebGL context in the thread that runs the game, prepares the drawing programs with it and keeps it when the video system restarts.
+
+The review at `306a28da` covers two new declarations in `webgl2_compat.h`: one for binding a vertex layout, which the engine's own name now leads to, and one for the number of vertices a draw may name. Screenshots include this header and use neither.
+
+## Browser server list and favourites
+
+The page fetches the directory and signals the game thread to populate the Internet list. The game still queries the selected servers for their details. In 1.3 the browser packs voice and the advertised PunkBuster flag into bits 0 and 1 of byte 32. This keeps the cache record at 144 bytes and preserves old voice-only entries. The browser sorts maps by display name and uses separate columns for the server flag and ping. The 1.0 layout keeps ping in column 9.
+
+The browser reserves the same 16 typed ping records as the native client. It starts up to 28 directory queries in 1,050 ms, leaving space for other requests within the relay’s limit. Waiting for a slot keeps the refresh active and does not count towards a server’s ping. Both editions listed all 64 local test servers on two consecutive refreshes in headless Chrome 156 on macOS.
+
+The fallback for an empty directory message uses the engine patch version. Both editions passed the cache and sorting tests. The Mac arm64 and wasm32 list builders agreed on the results of all 8,640 combinations of ten filter settings for five test servers. Chrome on macOS showed the expected players, scores and pings for each server in both editions. A favourite saved from Internet remained selectable after a full browser restart and returned the same dedicated server details.
+
+## Browser server ports and settings without a number
+
+Two differences from the Mac's Original 1.3 are kept on purpose.
+
+`NET_AdrToString` in `net_chan_mp.c` writes a port above 32767 as it is. Original 1.3 writes it as a negative number, and so does the Mac outside the CoD2x edition. The page reads a server's address from this text before a join, and a favourite saved from the server list is kept in it. Neither can use a negative port.
+
+`dvar.c` does not take a value that is not a number, such as `nan` or `inf`. `Dvar_FloatInDomain` refuses it, as it does a value out of range. Where the game brings a value into range, `Dvar_ClampFloatToDomain` and `Dvar_ClampVectorToDomainWithReset` take the setting's reset value instead, or zero or the lowest allowed value when that is no number either. On the Mac `nan` passes the range check and stays.
+
+## Browser multiplayer compass markers
+
+The browser reads teammates and packed compass positions from the next snapshot, as the native client does. A teammate action marker fades over the direction arrow. Free-for-all skips the teammate pass. The previous browser code read the older snapshot and kept the action marker opaque through the fade. The draw-call test in `tests/browser/compass_markers.c` checks both ways of receiving a position, the fade endpoints and midpoint, and filtering of local players and spectators.
+
+## Browser multiplayer scoreboard
+
+The browser uses the native client-info array, scoreboard column order and widths, team ping column, six border rectangles and expired-fade return. The original Mac 1.3 column table is at 0x36e6e0, the team ping placement at 0x1c5a0a and the expired-fade return at 0x1c76cb. A draw-call comparison on arm64 and wasm32 checked both editions, all 64 client slots and row widths of 374 and 382. The keyless Beltot match check holds and releases the scores binding and verifies the panel and return to gameplay. In both editions, the DX7 panel showed the two team flags, the local player and separate score, deaths and ping columns.
+
+## Browser render-target storage
+
+The browser allocates separate full-size images for the post-sun and saved-screen captures and releases each at renderer shutdown. The previous build shared both with the dynamic shadow image. In a Farmhouse replay, red, green and blue writes to the three textures read back as blue in all three. Both revised editions retained the three colors and restarted from 800×600 to 1024×768 before playing the demo. The renderer fixture checks independence and release counts across two initializations.
+
+## Browser Gaussian and glow filters
+
+WebGL allocates color targets at their requested dimensions, so each pass samples the full normalized texture extent. The browser uses the native per-axis radius, unsigned viewport height, empty-pass source selection and residual-radius comparisons. Eight filter construction cases passed on arm64 and wasm32 in both editions. A four-corner WebGL readback on Chrome, Edge, Firefox and Safari checked 200×150 and 201×151 targets and a 256×128 control. The previous wasm32 code missed three corners per pass on both non-power-of-two targets. The revised passes sampled all four in each orientation.
+
+The 15 December review at `2e80224b` includes the shared pass limit from #557. The other changes since the prior review select the native Windows orientation for Direct3D 9. The WebGL path and its dependencies are unchanged by those Windows edits. The filter test checks capacities zero through sixteen with and without downsampling. Both wasm32 editions and the Mac test passed. In live Firefox DX9 matches, Original with one sample and CoD2x with four retained every byte in the three full scene copies checked per edition.
+
+## Browser Farmhouse DX9 replay
+
+At 12,050 ms in the outdoor CoD2x demo, the 800×600 Chrome 156 WebGL 2
+capture on macOS and the Mac OpenGL capture with the original shaders
+differed by 0.01855 RGB levels out of 255 on average. No patch was visible
+at normal size. In the 232×206 first-person crop at (398, 324), one pixel
+at (405, 453) differed by eight levels in its largest channel. Two hedge
+pixels at (40, 248) and (163, 264) differed by 45 and nine levels with
+glow enabled. These isolated differences remain in this view. Switching
+glow off left the same three locations above or at the eight-level threshold.
+
+## Browser scripted multiplayer HUD
+
+The browser shares the port's scripted HUD placement, timing, snapshot selection and draw order. Separate stock and CoD2x Farmhouse matches each recorded overlapping server-created HUD elements. At 800×600 in DX9, each browser replay and its Mac counterpart drew exactly 5,000 magenta and 10,000 cyan pixels at the reference coordinates. The compiled HUD checks also cover the clock needle, player names, fractional countdown, fade and waypoints.
+
+Browser hosts use the native script field conversions, method lookup, type changes and movement resets. The stock and CoD2x host fixtures cover 13 cases and agree with the Mac arm64 sanitizer tests. In fresh matches, both browser hosts returned the expected font, alpha and color and rounded the half-byte inputs to even.
+
+## Browser multiplayer loading stages
+
+The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. The host check in Chrome verifies all 13 notifications and their page messages when a player starts a Beltot server from the retail menu. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and ten of ten GPU programs linked, including scene depth, soft particles and the debug normal display.
+
+The 25 December review at `af540807` found one changed dependency, the page. Its changes concern full screen, the raw mouse and one more startup argument. The loading messages and what shows them are unchanged.
+
+## Browser host chat recipients and status replies
+
+Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1. The same game command source queues a fast restart for restart votes and clears voting flags across all configured slots. In two consecutive votes with slot 1 vacant, both higher-numbered clients could vote once each in stock and CoD2x.
+
+In Chrome on El Alamein, the browser host called two restart votes in each edition. The guest pressed F2 first. Both screens showed “Vote failed” and the server ID stayed at 16. The guest then pressed F1. Both screens showed “Vote passed” and the ID advanced to 17. The guest returned to play and the host still answered after the guest left. These were separate browser processes on one Mac using loopback. The server’s 1.3 information reply also includes the same final setting as the desktop build. The separate voice channel change described above still requires the legacy build comparison.
+
+## Browser stream playback and Web Audio
+
+The browser opens the SDL audio device on the page and detaches its callbacks before shutdown. The mixer briefly retries a busy lock without blocking the page. The page mixes resident audio without waiting for a decoder thread. Long regular MP3s use a packet index and a bounded ring of decoded samples. Other supported streams use their full decoded length. Seeking retains the cached audio but starts the downsampling history at the requested frame, as the desktop stream worker does.
+
+The spatial audio driver uses the adjusted playback rate for both the mixer and the duration it reports to the compass. The previous wasm32 path used the original rate for the timer. The spatial duration test in `tests/browser/entity_events.py` checks the channel and compass times with a synthetic sample at three playback rates. This change leaves stream decoding and the Web Audio output path untouched.
+
+On December 15 the first frame after a pitched seek matched the desktop minimp3 path on all 71 local tracks. The comparison used the Windows port's decoder and worker code compiled on macOS. Chrome and Firefox matched the WebAssembly test hashes for all seven playback windows per track. Both installed editions produced stereo output in Chrome and quit normally. The compiled native mixer code was unchanged in four Mac and two Windows configurations.
+
+Keep the browser MP3 timeline aligned with the original Windows decoder (#950). On December 20 the first 16,384 frames of all 70 non-silent tracks had their strongest correlation at zero shift in both channels. Core Audio was 529 frames earlier at 44.1 kHz. The silent track cannot establish timing. On five full-length tracks, the browser also aligned with windows taken from the Windows decoder output at the requested seek, end and loop positions. Advancing every track by 529 frames would change the ending of the rain ambience.
+
+Stream duration is a separate difference. Both current mixers report decoded frame time. The original Windows library under Wine reported 72–73 ms more on all 71 files. Removing only the leading and trailing tags on temporary copies of two tracks reduced that estimate by 64 and 8 ms respectively. The decoded music was identical. Keep loop boundaries at the end of the decoded audio. A seek specified as a fraction of the reported duration can still start at a different position.
+
+## Browser archive installation
+
+The browser declares `DL_InstallArchive` for both direct and redirected downloads. The game connection still needs to install files when HTTP redirects are disabled. The browser uses a copy fallback when browser storage cannot rename an archive. Mac and Windows keep their existing declarations and installation paths.
+
+The 16 December review at `071b0cf2` covers the three Emscripten declarations in `www_download.h`. The client reconstructs the server’s full download block number when the wire counter wraps (#967). Both download routes install through the same function. The browser checks redirected archives against the requested version (#972) and releases the matching partial after a successful transfer through the game connection (#973). The client also handles the CoD2x source and rebuilds the list on reconnect (#975, #976). A new game state can arrive before the last download completes. The filesystem now checks for completed installs before comparing the required archives again (#980). It clears the marker on startup after rebuilding the search paths. Mac and Windows do not use these declarations.
+
+In `d17c7c3e` the browser also declares `DL_CanRetryFromServer` (#981). The desktop client reports an error if a mirror fails after the server disconnected the player. For a missing, stale or unreachable file, the browser can reconnect once. It reports the failure on the next redirect only if the server and archive still match within 60 seconds. The game server decides whether to supply the file directly. This preserves the saved web download preference. Cancellation, storage errors, access denials and HTTP 429 do not trigger this recovery.
+
+The follow-up review at `d52068a9` (#989) found one change in the five dependencies since `d17c7c3e`. For a valid requested archive, the browser acknowledges a malformed redirect before reporting failure. This lets the server offer the game transfer without opening the address. The archive declarations, installer and file checks are unchanged. Chrome 156 on macOS received the file directly in Original 1.3 and CoD2x and verified the stored bytes in both cases.
+
+On December 15 the installer passed move, copy, existing-file and failed-install checks with redirects compiled out in both editions. With redirects enabled, Chrome verified two different maps with the same name after an interruption. Original 1.3 and CoD2x also reached a local match after restarting Chrome when a host omitted its file validator. Both installed files matched their server digests.
+
+The follow-up review at `25e0db14` found one change among the installer dependencies. The browser retries HTTP 408 and 500 once. With the relay timeout handling in `b8e439b3`, both editions recovered in Chrome from a temporary error at byte 131,072 after a browser restart. When the file host stayed unavailable, both accepted the archive over the game connection and rejoined without another transfer. The installed files matched the server digests. See #960.
+
+On December 16 at `cb9a1769`, the four declarations were unchanged from `d52068a9`. They appear only in the two WebAssembly editions for both patch settings. The block counter, installation and archive change tracking implementations are unchanged. The retry decision now also accepts an interrupted response after the web host's retry failed (#996). The worker continues matching partial responses without using the retry (#994). The review now includes the partial cache header because the worker can reclaim older incomplete files when they cover a browser storage shortfall (#999).
+
+In Chrome 156 and Firefox 161 on macOS, a simulated shortage of 4,096 bytes with real browser storage removed one older partial. The second server's map installed and the first resumed at byte 131,072. Both maps matched their expected contents. With regular storage estimates, both Chrome game editions resumed a 3,146,004-byte mod after restarting the browser, entered a local match and verified its digest after Quit. The Mac and Windows client parser object comparisons matched. All four WebAssembly download configurations compiled.
+
+On 16 December, the review at `7a2a9d0b` found one changed dependency since `cb9a1769`. A completed response without an IWD signature now takes the same recovery path as a mismatched archive. Local read errors still stop the download. The four browser declarations and the retry limit are unchanged. In Chrome 156 on macOS, both editions recovered from an HTTP 200 error page on Brecourt and again on Toujane after the server replaced its mod under the same filename. Each join used one direct transfer. Both stored versions matched their expected SHA-256 digests after Quit.
+
+The 16 December review at `cddcf846` covers the downloader change since `7a2a9d0b`. When a file host omits Content-Length, the worker can use the size from the game redirect to check available space. This estimate does not determine the archive checksum or the end of the stream. A full reply with a matching strong ETag can keep the previously verified prefix and length. The four declarations, native code and retry count are unchanged. Chrome 156 and Firefox 161 on macOS retained the same 131,072 bytes across two full replies to a range request, including an interruption before that offset. Both editions in Chrome joined Brecourt and then Toujane after a mod changed under the same name. Both stored hashes matched after Quit.
+
+The 16 December review at `5e818b9c` covers the download cache and writer since `cddcf846`. The worker now checks available storage before reserving space for a new or resumed transfer. The first chunk triggers the slot and byte limits. This order prevents a delayed storage estimate from charging the same shortage twice. A failed reservation keeps the saved prefix. A failed write still discards it. Chrome 156 and Firefox 161 on macOS kept the newer partial downloads when removing the oldest one met both limits. Chrome kept all 64 when their combined size could not cover the shortage. The four browser declarations and the native parser are unchanged.
+
+The browser reads archives with fewer and larger requests, because each one crosses to another thread. It keeps the file lists of the open archives in memory, up to 8 MB in total, and reads up to 256 KB at a time. An entry's header and its first block come in one read. Archives beyond the limit are read from storage as before. The checks for damaged archives are the same code as on Mac and Windows. Their test cases also passed on the browser's own path, compiled natively and for wasm32.
+
+When a server names a web address that fails and then never sends the file, the engine's own watch ends the wait. It reconnects once after 15 seconds and then reports an error (`cl_main_mp.c`). Until a web address is named, the browser times the request itself.
+
+After the game has asked a server for a file, the browser sends the server nothing else until the answer is there (`cl_main_mp/01.inc`, `cl_input.c`). A server disguises each message with the last command it has from the player, and the relay fetches a web address only when it can read the server's answer under the request itself. A player who joined a CoD2x match in competitive mode for the first time spoiled that: the server's settings raise `rate` and `snaps`, the game sent its changed settings right behind the request, and the relay refused the address with 403. The file then came over the game connection, far slower. The changed settings and any other command now follow the answer, in their order and none lost. They also go out when the attempt ends without an answer. Mac and Windows send them at once, as before; they fetch the address themselves.
+
+The 25 December review at `7587c929` read this against the eleven other reviews that depend on `cl_main_mp.c`, `cl_input.c`, `cl_parse_mp.c` or their browser files. The change decides only when a command leaves while a file request is open. It touches nothing in the installation of archives, the start, the server list, the controls or the match summaries. Voice packets go out on their own and only in a match, and a recording sends nothing. `tests/browser/file_request.c` runs the engine's packet code on both sides, for both editions, and gives the server's answers to the relay. In Brave on Windows 11 a new profile then joined the server that had refused it twice, and fetched three files with 260 MB from the web address.
+
+A join ends with a message when the browser cannot store a server's file. "Not enough room" names the file and asks the player to free some space. "Could not save" covers a browser that makes no new file, and also suggests restarting it. The client leaves the server instead of asking it for its own transfer, which would end the same way, only slower. What was stored of a file that did not fit is removed. An interrupted download keeps its part, as before. A write that stores less than it was given counts as a full disk at once (`cl_parse_mp.c`, `web_download.c`). With 34 MB free and a 52 MB map, Chrome and Firefox on macOS showed the message within three seconds. With room again, the same browser downloaded the map and played it without a restart. A server without a web address sends the file itself; when that cannot be stored, the join ends with the older message about browser storage.
+
+## Browser mod selection
+
+The mod list keeps a terminating zero after each folder name and description. The browser uses the same base game title and mod records as the desktop clients. The December 15 review of the host and arena dependencies found changes only in the mod list writer, display and selection. Host chat, status replies and arena mode handling are unchanged. In Chrome, both editions launched a mod from the second row, hosted Beltot and transferred the required archive to a guest. CoD2x opens the list with Mods. Original 1.3 exposes it through `/openmenu mods_menu`.
+
+## Browser arena game modes
+
+The browser reads the retail arena field `gametype` used by the native port. In the retail Create Server menu, both browser editions showed a Deathmatch-only test map when Deathmatch was selected and hid it for the other four modes. Sixteen map filtering cases per edition covered retained selections, fallback to the first visible map and an empty list. A separate comparison exercised 480 combinations of visibility, game mode and current selection per edition on Mac arm64, Node and headless Chrome 156. The hosted list count and the game’s selection logic agreed for all five game modes.
+
+The launcher now uses the same 15 English titles as the stock arena file. Both the title and map ID found the same server in Chrome for Original 1.3 on Beltot and CoD2x on El Alamein. The arena loader, map visibility, first visible selection, map count and title lookup still match the tested code. After the saved selection and game type limit fixes, both editions passed four registration cases each in Chrome.
+
+The browser connection screen matches game type and map IDs against the same fields as the native menu. It draws the translated game type and the map title, keeping unknown IDs for custom content. In both editions the DX7 and DX9 Beltot loading screens showed “Team Deathmatch” and “Beltot, France”. The rest of each captured frame matched the earlier browser build pixel for pixel.
+
+At `7f7682e5` (#862), the two dependencies changed since `88aa3711` handle Internet server rows, sorting, selection, joining and refresh timing. The arena loader, game type registration, map feeder and game type filter predicate are unchanged. The browser server list test passed all five game types and 8,640 filter combinations.
+
+## Browser CoD2x map-change callbacks
+
+The browser CoD2x server uses the same map-change callback declarations as native CoD2x. In keyless local matches, the two hosts agreed on the source, flags, player count, veto or allow result and number of game initializations for fast restart, map restart, map, map rotation and shutdown. A mod with no callback restarted normally. The stock browser builds omit the four declarations with either patch setting.
+
+## Browser world vertex colors
+
+The map stores vertex colors in BGRA order. The Mac GL and browser renderers upload those colors in RGBA order. A byte comparison on arm64 and both WebAssembly editions checked the 68-byte DX9 layout and the compact 32-byte DX7 layout with 0, 1 and 257 vertices. Both layouts preserved alpha, the other uploaded fields and the original map data.
+
+WebGL keeps a copy of the static map vertices until the buffer is locked, replaced or released. It expands each color channel with the same floating-point division used for streamed draws. A WebGL readback test checked both formats in Chrome and Firefox, including a separate color array and a new map buffer at the same address. In Chrome, five Toujane views per renderer and edition matched the streamed path byte for byte.
+
+The browser also uses the desktop map lighting fields and records all seven reset values on world load. A fast restart updates the server settings without loading the map again. Restoring the startup defaults there turned the sunlight green. The world lighting test checks the values passed to the renderer and the reset calls. In Chrome on Brecourt, the tree at the right edge of the frame kept its color after a restart vote in both editions with DX7 and DX9.
+
+The static DXT upload declaration added to the host header has no effect on the world buffer calls. The vertex data, light settings and their upload functions are unchanged.
+
+DX9 point lights read the same vertex color, tangent frame and texture coordinates as the directional pass. The browser now preserves the alpha-only write mask when clearing the destination before a light. The next pass uses the light's position, color, radius and attenuation texture, including fog and blended layers. The WebGL pixel check covers the clear, two opacity values and the edge of the light. On three Carentan views with a controlled light the change in RGB matched the Mac exactly on 99.37% to 99.999% of pixels per view, rounded. Smaller differences remain under #345. DX7 skips the pass on both platforms.
+
+In 40 DX9 comparisons on Carentan and Toujane (#290), Chrome and Mac OpenGL showed the same baked brightness and highlight shape at normal size. Both editions used 800 × 600, one sample, gamma 1 and glow off. A separate Mac run without static models identified the affected pixels. Over those pixels the mean absolute RGB channel difference at full detail was 0.0195 of 255 in Original 1.3 and 0.0365 in CoD2x. Some edge pixels differed by up to 85. Reducing the specular texture detail by one level changed the measured static scenery by the same amount on both platforms to within one channel level.
+
+The DX9 browser renderer applies the projected shadow mask to lightmaps and moving probes. The static model programs in the reference set do not sample it. On Toujane at 38,800 and 39,800 ms, the right-edge palm patch in Chrome with CoD2x at 800 × 600 now matches Mac OpenGL in all 275 pixels. Previously 204 pixels changed with shadows enabled. At 1920 × 1080 with two samples, the 45 × 20 patch starting at (1635, 794) stays unchanged at 38,800 ms in both editions, matching the archived Mac and Windows comparisons. Both ground regions still respond to shadows. The Windows images came from Wine with DXVK and have no independent frame time readback.
+
+Moving shadows still differ slightly from Mac OpenGL (#289). In the 600 × 315 player region starting at (800, 540), the shadow centers differed by 0.49 to 0.75 pixels across seven views from 14,950 to 16,450 ms. The two masks overlapped by 96.07% to 97.32% of their union, counting pixels darkened by more than 16 levels in mean RGB. Total darkening in that region differed by at most 0.53%. At 16,700 ms both shadows fell below the threshold and a faint difference remained. Both were gone at 16,950 and 17,200 ms. Original 1.3 and CoD2x gave the same measurements in Chrome on macOS at 1920 × 1080 with two samples.
+
+The review at `306a28da` covers two shorter ways through the same drawing. The usual vertex layouts, with positions and texture coordinates as floats and colors as four bytes, are copied in one loop that writes the same bytes as the general conversion. Any other layout still takes the general one. A batch of the world, which lies on the card, no longer has all its indices read first. The draw call says how many vertices it may name. That number applies to one draw only, and a draw that does not fit inside the world takes the old way. WebGL checks each index itself. The world vertex test draws with and without the number.
+
+## Browser DX9 model detail
+
+On Breakout at 39,750 ms, the directional model detail pass left the entire third-person image unchanged in Original 1.3 (#468). In the 7 × 6 region starting at (1138, 398), the mean absolute channel difference from the Windows DX9 capture under Wine with DXVK was 0.83 of 255. The maximum was 3 with or without model detail. In the full 1920 × 1080 image the mean was 0.097. An earlier draw trace showed no model detail lookup there. The last smoke layer covered all 42 pixels. The same test changed 95,118 pixels across the overview, road and first-person images, bringing each closer to Windows.
+
+On Toujane the detail pass improved all five views against the Windows reference (#467). At 39,800 ms the third-person mean fell from 0.41016 to 0.40945. The sandbag material uses the burlap texture at 32 × 32 scale. Across the 262 affected sandbag pixels the mean fell from 3.08 to 1.81 with detail enabled. Comparing the earlier browser draw before the mist layer with the finished Windows image gives 22.90 instead. The saved Windows image does not show its intermediate layers. At the lower weapon edge (1032, 1055), a channel still differs by 138 levels. Toggling detail changes that pixel by just one level.
+
+Flags are drawn whole and take the sun on both sides, because the opacity stored in a flag is the distance from its pole. The screen of a concussion fades with its own opacity and loses a quarter of its color. Heat haze is left out, since the browser has no program for it.
+
+## Browser static 2D textures
+
+The browser loads each compressed 2D mip level directly from its image file. It checks the block count against the file length and restores the previous texture binding after upload. The previous browser path first filled a second buffer with zeroes, then replaced each level through a lock. A file supplies the complete level before the texture can be drawn. The browser can release those bytes with the file. Dynamic textures, cube maps and volume slices keep their own storage.
+
+The browser sets the last available mip level just as the native GL renderer does. It removes deleted names from its material bindings so a later image cannot inherit a cached binding. A synthetic chain checks DXT1, DXT3 and DXT5 on WebGL with S3TC and with software decoding. The two paths produced the same colors on all 48 sampled levels in Chrome, including single levels and reduced chains.
+
+In Chrome for Testing 156 on an Apple silicon Mac, the two editions each loaded 7,345 compressed levels through spawn on Beltot. The old and new texture payload checksums agreed at six points from the main menu through disconnect. On the Carentan replay, five frames per edition and renderer matched the saved browser frames byte for byte at 1920 × 1080 in DX7 and DX9.
+
+The file loader shares the desktop header length check, BGR channel order and generated image calculations for the light grid, sun, water and specular maps. The earlier native and WebAssembly comparison matched 24 generated faces byte for byte. The browser also accounts for the depth of each volume mip and checks all slices before upload. The volume fixture checks two slices and a smaller level in nine formats.
+
+For wavelet images the browser now shares the native staging size at every mip level, six zero bytes of lookahead and cube detection after texture setup. The loader test compares small one-channel and two-channel mip levels and six distinct cube faces. The native and wasm32 decoders also agreed on the upload checksums for 244 levels in 25 stock images. The point-light programs leave compressed texture upload, mip bounds and vertex color conversion unchanged.
+
+At `306a28da` the drawing layer changes the texture unit only when something happens on it. Each upload in the texture files follows a bind, and the bind goes to the right unit first. The upload functions of the layer do the same. Formats, sizes and mip levels are unchanged.
+
+## Browser pixel centers and R32F texture mapping
+
+The browser uses the Mac GL half-texel offset for screen sampling and projection. The wasm32 pixel-center check verifies sample positions and depth at 640×480, 1280×720 and 1920×1080. The viewport check verifies the shader bounds, scale and vertical origin for full-screen, clipped and one-pixel viewports. On a 1280×720 target the previous code divided the horizontal bound by 2048 and returned 0.624756. Using the allocated width gives 0.999609. Single-channel 32-bit floating-point surfaces use R32F with RED/FLOAT uploads. Chrome, Edge, Firefox and Safari preserved 17.25 in a framebuffer readback on the Mac.
+
+## Browser frame pacing
+
+The browser pumps input and network events on every animation callback. A capped frame uses the display timestamp to choose the refresh nearest its deadline. The hidden-tab host clock and browsers without worker animation frames use the monotonic timer. With `com_maxfps` at 0, the browser's default, the game follows the display and draws one frame per refresh; only a cap above the display's rate, with `r_swapInterval` 0, runs on a timer. In a match on the screen a new frame waits while the graphics chip still has two unfinished ones, whoever sets the pace, so that a slow chip doesn't show the player's input several frames late. Input and packets are read meanwhile, and a waiting frame keeps its place on the cap's clock. The menu, loading, recordings and hidden tabs don't have this limit. In eight stock and CoD2x Chrome runs at 30 FPS on a 60 Hz display, each of 432 measured frame intervals spanned two refreshes. The uncapped stock run rendered every refresh, and the 24 FPS run alternated two and three refreshes. Both editions answered UDP status queries while hidden and resumed the retail console on returning to the foreground.
+
+The game reads a clock that only goes forward (`MacWin32.c`). A change of the computer's time during a match no longer moves the game's time.
+
+## Browser packets to a server on the local network
+
+The game sends a server on the local network one packet for every frame and leaves `cl_maxpackets` out. In a browser those packets pass the relay, which takes 400 a second from each player and drops the rest until the second is over. With 600 frames a second the server heard nothing for up to 450 ms, again and again. The browser build now leaves 4 ms between two such packets, so at most 250 go out in a second, and no move is lost: the next packet carries all since the last. A server in the same page has no relay and still gets one for every frame. Servers on the Internet follow `cl_maxpackets` as before. `tests/browser/local_packets.c` counts the packets of the engine's own code at 30 to 1,000 frames a second.
+
+## Browser GPU and memory detection for recommended settings
+
+The retail table reads the WebGL renderer description before creating the game window. On the same Mac, Chrome and Edge identified the Apple M6, Firefox returned a generalized Apple M1 description and Safari returned “Apple GPU.” A controlled GeForce FX 5900 description selected the retail DX7, 800×600, four-sample row in both browser editions. A masked renderer selected the wildcard row. A worker check in all four browsers verified bounded output, the unknown-GPU fallback, and the engine’s existing SIMD capability return value.
+
+The browser supplies the device memory estimate in MiB to the retail configuration table. When the browser omits the estimate, the game uses the larger of 512 MiB and the current WebAssembly heap. The 512 MiB value selects the retail recommendation row for a desktop browser. This fallback excludes any claim about installed RAM. The original 256 MiB startup heap caused Firefox to reduce all three automatic DX9 texture settings to low on a machine that ran both editions at full detail. A browser-provided estimate still takes precedence, including one below 512 MiB. The graphics memory budget is separate. In the full Chrome game, a retail reset selected the 512 MB row and 44 kHz audio in stock and CoD2x, matching native audio on the same machine.
+
+Stock initializes recommended settings on first launch and preserves custom settings when upgrading an existing browser profile. With an outdated checksum or changed hardware, accepting the Chrome confirmation selected 640×480 and declining preserved 1024×768. CoD2x records hardware at startup and preserves the profile's existing checksum and graphics preferences.
+
+## Browser automatic texture detail
+
+The browser shares the native port's Windows 1.3 texture tiers. At a 256 MB texture budget the DX7 renderer selected full detail for all three maps. DX9 selected full detail for color and normal maps and one mip level lower for specular maps. With each edition and renderer, the automatic and corresponding manual settings produced byte-identical 800×600 Farmhouse captures. The Mac reported a 1024 MB texture budget on the same machine. In each edition, switching only the DX9 specular maps to full detail changed 5,473 pixels in the same 800×600 frame. Issue #762 tracks the browser budget.
+
+## Browser display modes and archived graphics settings
+
+Fresh browser profiles start windowed at native resolution with manual texture quality enabled. Stock and CoD2x saved all five preset-managed settings, four texture settings, resolution and window mode across separate Chrome processes. Both rendered at the selected 1024×768 after restart. A separate dimension-selection test covered all eighteen fixed modes and native device-pixel sizing. In-game soft-particle rendering remains tracked in #614.
+
+When the page receives Escape, the browser shell passes the first press to the game and filters auto-repeat. With Keyboard Lock granted in Chrome, a short press and a press with ten injected repeats each opened the pause menu once in both editions. Firefox consumed Escape and left fullscreen. Losing pointer lock opened the pause menu once, and the game restored windowed mode in the saved profile. These tests used automated keyboard input. The browser's physical hold-to-exit gesture still needs a separate check.
+
+The 25 December review at `af540807` covers full screen by the first click or key. With `r_fullscreen` 1 the first click or key in the game asks the browser for full screen, and after Escape has left it the next one does. The page's own buttons and panels, Escape, the F keys and shortcuts do not count. What the same press does to the mouse goes first, because full screen uses up the browser's gesture. The button is there only once the browser has refused. Leaving no longer sets `r_fullscreen` to 0, so a 0 that a video restart brings is the player's own and ends it. The two functions that set it from the page (`r_init`'s browser part) have no caller any more. The page's own code did all this in a headless Chromium on a small page. In a CoD2x match in Brave on Windows 11, at `7a4bb5f6`, the first click filled the screen, and after leaving it the next click brought it back, without the button. The settings themselves (`r_dvars.c`) are unchanged.
+
+## Browser DX9 float-depth program image
+
+The browser reserves program image 12 for the full-size DX9 float-depth target. The image list uses the expanded table length. A wasm32 allocation check in each edition registered distinct raw and float-depth images under their expected names. The scene depth shader reproduces the retail far clear, interpolated D3D clip-space depth and alpha-tested coverage, including scrolling textures. R32F readbacks passed on Chrome, Edge, Firefox and Safari on the Mac. Both browser editions rendered the Farmhouse depth prepass into an 800×600 float target and bound that depth texture for feathered smoke draws. Issue #614 tracks the remaining visual comparison.
+
+## Browser decal depth and surface slope
+
+The browser uses both WebGL 2 polygon offset terms. The default one-step decal uses a slope factor of −1 and a constant offset of −256. The projection conversion maps Direct3D clip depth to the full OpenGL range. A bias of −1/65536 therefore spans 256 steps in 24-bit window depth. The slope term already measures window depth.
+
+On Carentan at 800×600, two flat surfaces differ by 210.66 depth steps at (500,253). Six retail Windows 1.3 DX9 runs at snapshot 755 put the visibility threshold between bias −0.80 and −0.85, consistent with 210.66 / 256. At the default −1, the decal covers all 210 samples of the window patch. Halving the constant hides it. Native Mac OpenGL still applies the half factor (#1097).
+
+In Chrome 156 on macOS, both editions retained all 24 pixels of the Farmhouse row 305 fix at 13,650 ms. Against the preceding browser build, six pixel samples changed by more than 32 levels across nine ordinary DX9 views. The corresponding nine debug and off views had 725 such changes. A physical Windows retail comparison of those Farmhouse frames remains open. The reference client exited before its first screenshot.
+
+### Earlier slope comparison at half bias
+
+The following measurements describe the earlier change from (0, −256) to (−1, −128). They predate the full-range correction.
+
+In nine 800×600 DX9 Farmhouse captures per edition (#746), Chrome on macOS and Mac OpenGL showed the same four debug views and the disabled control at matching scene times. Enabling slope support reduced the number of pixels differing by more than 32 levels in any channel from 2,843 to 130 per edition. The 24-pixel discrepancy on row 305 at 13,650 ms disappeared. Remaining differences above that threshold formed groups of at most two adjacent pixels. Individual channels at edges can still differ by 255 levels. Mean absolute RGB error stayed below 0.014 levels in each full frame.
+
+For ordinary movement with the default bob limit of 1.25, the same nine scene times in Original 1.3 and CoD2x gave the following results per edition. The reference was Mac OpenGL and the browser was Chrome 156 on macOS. Each scene crop measures 700×250. The last column counts pixels across all nine crops where a channel differs by at least 8 levels.
+
+| Renderer | Mean absolute RGB error in full frames (0–255) | Mean in scene crops | Pixels before → after |
+| --- | ---: | ---: | ---: |
+| DX7 (#745) | 0.04333 | 0.02302 | 292 → 87 |
+| DX9 (#693) | 0.00844 | 0.00141 | 166 → 52 |
+
+At that threshold the largest connected group in a crop contains three pixels. No patch was visible at normal size in the reviewed frames. Foliage edges can still differ by up to 57 levels. At (280, 295) in frame 20, DX7 shows the brighter leaf in Chrome and DX9 shows it on Mac. The two triangles tie in the isolated draw on both systems, so the last triangle wins there. The final native draw order in the game remains unconfirmed. Reordering the entire batch corrected one edge while introducing a difference elsewhere, so the browser retains the game’s ordering.
+
+## Browser weapon attachments
+
+The browser barrel table now points at the four script strings assigned on map load. The old table contained zeroes. The attachment transform also puts the axes before the translation when passing a pose to the matrix routines. A rotated pose at (10, 20, 30) with a bone at local (2, 3, 4) now gives world (7, 22, 34). The same transform already ran on Mac and Windows.
+
+In the 800×600 Farmhouse MG42 replay, Chrome 156 on macOS and native Mac OpenGL processed ten firing events in Original 1.3 and nine in CoD2x. In both DX7 and DX9 the flash and trailing smoke reappeared. Mean absolute RGB error at frame 100 fell from 9.65–11.50 to 0.012–0.035 levels out of 255 across the four comparisons. The flash center was still faint at frame 70.
+
+At `01908499` the browser uses the preceding position to draw a moving streak, converts its endpoint to world coordinates once and reads the material’s columns across the texture. The MG42 uses four images in a single row. The former line renderer sampled a horizontal slice of all four images at once.
+
+At frame 70 the mean absolute RGB error in the flash region (334–465, 517–599) fell from 3.59–8.04 to 0.0017–0.075 levels out of 255. No visible streaks remained in the four paired views. The browser and Mac agreed on every pixel above red 155 and green 45 except (380, 587) in CoD2x DX7, where the browser measured (155, 110, 67) and Mac (156, 110, 68). The largest DX9 difference in this region was nine levels at (339, 596), outside the pixels changed by the fix. The other eight sampled frames per combination were unchanged from the preceding browser build.
+
+## Browser grenade debris
+
+At `8cac2156` the browser uses the same axis order as the desktop clients for debris emitted around a cylinder. The reversed cross product sent dirt into the ground. The wasm32 regression case now measures +400 units per second vertically where it previously measured −400.
+
+In the Farmhouse replay, a fixed third-person view at 345 degrees and range 300 shows the fireball, dirt and smoke against the tank. Chrome Headless Shell 156 on macOS with ANGLE Metal and native Mac OpenGL used 800×600, with depth feathering and distortion both enabled for DX9. At frame 185 in Original 1.3, mean absolute RGB error fell from 3.84772 to 0.05528 in DX7 and from 3.67521 to 0.01520 in DX9. No patch was visible in the fireball or smoke at normal size.
+
+Across eleven frame pairs per configuration, the highest full-frame means out of 255 were 0.05977 and 0.01804 for Original DX7 and DX9, and 0.13703 and 0.10338 for CoD2x DX7 and DX9. The 500×520 region starting at (300, 0) peaked at 0.06782. Small DX7 differences remain near the lower tank edge. The largest CoD2x differences occur around the compass even before detonation, up to 101 levels in one channel. Excluding the lower-left 150×148 pixels, the largest mean was 0.06257. The comparison for #291 covers the effects. The cause of the compass difference is unresolved.
+
+## Browser DX9 sleeve threads
+
+The translucent threads on the first-person uniform retain a small edge difference (#689). In the controlled Farmhouse replay at 10,000 ms, Chrome 156 on macOS and Mac OpenGL differed by more than one level at five of the 185 high-contrast thread pixels in both Original 1.3 and CoD2x. The maximum difference in a channel was 13 out of 255. Mean absolute RGB error was 0.1622 on those 185 pixels, 0.0054 over the 98×92 sleeve region, and 0.0073 over the full 800×600 image. No patch was visible at normal size.
+
+At (404, 452), overlapping triangles cover the same pixel. Replaying the captured browser geometry one triangle at a time in Mac OpenGL and WebGL gave matching texture coordinates, derivatives and mip choices for the six samples at the five positions. This isolated check did not reproduce the difference in the complete draw. The earlier full-game texture controls showed mip choices differing in both directions. The original filter and texture levels are retained.
+
+## Browser DX7 smoke intensity
+
+In the Farmhouse replay at 800×600 with 128-unit fog, glow on and the crosshair off, the Original and CoD2x frames agreed with each other. Against native Mac, Chrome 156 on macOS averaged 0.02051 levels of absolute RGB error out of 255 with smoke and 0.02020 without. No patch stood out at normal size. Both had the same smoke bounds and peak change of 162. Of 98,432 affected pixels, 690 differed in smoke contribution by one level and two by two levels.
+
+At a threshold of 12 levels, six pixels counted only on Mac and one only in Chrome (#688). Four crossed because the clear background differed by one red level. Three had the same background and differed by one blue level after smoke. Replaying Chrome’s two layers on the same backgrounds in native OpenGL reproduced Chrome’s RGB values at all nine sampled positions with dithering on and off. The remaining small differences in the original frames do not justify adjusting blend strength.
+
+## Browser rotation around an axis
+
+The browser uses the Mac perpendicular basis, angle conversion and component summation in `RotatePointAroundVector`. The previous basis reversed the direction of rotation. Of 240 rotated points, 134 differed from the Mac by more than 0.000003 units in each browser edition. The corrected stock and CoD2x results each matched within 0.000001 units. In the Farmhouse grenade-smoke replay the previously mirrored cylinder positions matched the Mac within 0.001 units across all fully captured samples.
+
+## Browser visibility-plane caches
+
+A plane marked `0xff` still needs testing. The browser now uses the Mac comparison in the frustum, occluder and bounding-box traversal paths and skips a plane accepted at a smaller ancestor level. The previous comparison admitted an outside box at the root and submitted a hedge over the Farmhouse sky in dense fog. Both WebAssembly editions pass the native plane-cache and traversal fixture. In a 240×60 region of that sky opening, the root-mean-square RGB difference from the matching Mac capture fell from 105.66 to 0.023 levels in both editions with glow enabled on both clients.
+
+## Browser DX9 outdoor height map
+
+The browser uses the Mac map dimensions of 512×512 and encodes the height from a downward collision trace. The wasm32 fixture checks every texel in both editions, including hits at fractions 0, 0.25, 0.5 and 1, which give height bytes 255, 191, 127 and 0. It also checks the matrix that maps world coordinates into the height texture.
+
+## Browser CoD2x film controls
+
+The browser CoD2x renderer applies the shared film settings before the HUD. The program and its scene copy use WebGL 2. Carentan replay comparisons cover both renderer modes with film off, grayscale, channel tint and sky-only grading. A same-size RGB8 to RGBA8 switch in the multisample pass originally retained the old RGB8 copy, producing a stale frame. The regression test changes the scene format twice and reads back both the graded color and the original destination alpha. Chrome, Edge, Firefox and Safari passed all three 4× MSAA cases. Each browser also preserved the graded color and alpha after switching from a float depth texture back to the multisampled scene.
+
+At `306a28da` the drawing layer leaves a vertex layout bound after its draw. The film's full-screen pass reads no vertex arrays, and it restores the texture unit and texture it found. With contrast, saturation and sky saturation changed, a build of `306a28da` and one of its base gave the same picture in every pixel at one moment of a recorded match in Chrome.
+
+## Browser CoD2x profile and archive selection
+
+CoD2x reads and saves the active multiplayer profile in main when a mod is active. The browser uses the native tokenizer for server archive names. During a demo, listing the movie directory preserves its name so the filesystem can find the player's movie packs. Loose demo files still resolve under main. The arm64 and wasm32 policy tests cover the active and inactive profile, quoted archive names, version-dependent stock files and server-list clearing. The full browser client read a config contained only in a movie archive during playback. The same console command reported the file missing before playback and after disconnect. This archive check also passed with native CoD2x playback settings enabled in Chrome. Natural demo completion restored the prior developer value, and an ordinary listen match restored its own cheat restrictions. Movie archive visibility in the immediate nextdemo callback is tracked separately in #695.
+
+## Browser DX7 light-grid lookup and directional lighting
+
+The browser reads the native unsigned grid keys and uses the preceding grid point when a lookup falls between entries. The light fitter uses the typed ambient material flag, reserves space for the sun light and derives the other lights from eight native basis directions. The original Wasm projection failed a grid sample between two points. The later projection with an empty direction table returned no diffuse component for a directional sample. An arm64 and wasm32 fixture checked exact points, samples before, between and after them, the ambient-only material, a one-light budget and all eight directional samples. Both browser editions produced the native direction and intensity values. In the 800×600 stock Farmhouse replay, the rifle and crate crops improved from 4.798 and 5.186 to 0.153 and 0.118 mean absolute RGB error against Mac. In the 1920×1080 Toujane replay, both editions improved the early Webley cylinder from 4.563 to 0.396.
+
+The review of `r_shadowcookie.c` belongs here because it uses the same light directions. The browser compiles the player shadows of the Mac build: which players cast one, how it fades with distance and how it is blurred.
+
+## Browser grass lighting in Carentan
+
+The DX9 renderer keeps both lighting contributions on cached grass models. In the Carentan street replay at 19,750 ms, the old browser image was visibly darker than the Windows reference between the truck and the shed. In the 230 × 150 region starting at (810, 640), the mean absolute RGB channel error fell from 13.35 to 0.22 on a 0–255 scale. Chrome on macOS produced the same pixels in this region for Original 1.3 and CoD2x at 1920 × 1080 with one sample per pixel. The corresponding DX7 error against Windows was 0.32.
+
+Keep the native alpha test for standing grass. In the Original DX9 replay, 223 of the 34,500 pixels differed from Windows by more than eight levels in at least one channel. Moving the cutoff from 128 to 127.5 or 128.5 increased that count to 250 or 240 respectively. Both changes also increased the difference from the Mac image. The cause of the remaining pixel differences is unresolved.
+
+## Browser offhand HUD opacity
+
+The grenade name, icon and count use the alpha returned by the HUD fade function. The earlier Wasm draws initialized only the RGB components. In an 800×600 CoD2x Farmhouse replay, the grenade HUD crop's mean absolute RGB error against the Mac capture fell from 4.233 to 0.799 on a 0–255 scale. Both editions completed the replay in Chrome. The offhand dvar declaration retains the reviewed unsigned-short flags parameter.
+
+## Browser console toggle and menu keyboard input
+
+The browser reads the physical Shift key when handling backtick. Shift with an open console toggles expanded output and keeps the prompt active. Stock and CoD2x each passed all eight combinations of Shift, a backtick binding and an open or closed console. In both renderer modes the retail output window and its scrollbar appeared and disappeared on successive Shift–backtick presses. The release compiler also selects the retail keyboard handler for menu input in both editions. After a failed runtime request and a restart in Chrome, both editions accepted commands in the expanded and compact consoles and restored the original menu binding after an edit.
+
+The browser uses the Mac wheel policy. Each SDL wheel event with vertical motion sends one key press and release, regardless of magnitude. In Chrome, both editions accepted fractional and large wheel movements in the controls menu and during play. Horizontal and zero-motion events triggered no action.
+
+For languages with a single-byte encoding, the browser converts typed and pasted characters to the code page for the selected language. Both editions matched the Mac encoder for 1,068 character and language combinations across Windows-1252, 1250, 1251 and 874. In Chrome, the English profile and the local server retained all ten letters of `ZoéÅØÑŒŠžŸ`. The chat message kept the same letters. The sender label follows the game's existing ASCII filter. The paste check used a synthetic event. Double-byte language packs still need separate verification.
+
+The 14 December review at `afb878d8` checked the three changed guards in `cl_keys_mp.c`. Both browser editions now select the same twenty extended key labels and French number row as the Mac with either patch setting. The Mac selections are unchanged. Blur, Escape and paste now enter the SDL queue before the game thread processes them. The input test and all seven browser includes match the version that passed the typed and pasted character, wheel, blur and Escape checks in both editions. The Chrome multiplayer test also retained keyboard focus and pointer capture while switching spectator targets and returning to free movement.
+
+The 15 December review at `39cb4688` covers the page change for #922. The console key now uses the same brief capture window as a keyboard menu selection. The game must request mouse look again while the canvas still has focus and the pointer is over it. In Chrome 156 on macOS, both editions stayed unlocked for five seconds before the change. The next click also switched the player being followed. After the change, closing the console restored mouse look without a click and kept the same player selected. Closing it over Options left the pointer free. Both input translation units compiled for all four browser configurations. The other dependencies and the keyboard handler match the prior review.
+
+The 15 December startup check at `2de805f5` adds a marker for threaded builds and tests shared memory availability before graphics initialization. The six added lines in the page leave input handling unchanged. The keyboard handler and all other dependencies still match `39cb4688`. The console mouse-look test passed, and both editions reached the folder picker after isolation was restored and the page reloaded.
+
+The 15 December review at `dce45a4f` covers the download panel handoff in #936 and #937. Only the page’s connection callback changed among the keyboard dependencies. A direct join gives the canvas focus during the transfer and restores loading feedback when it ends. In Chrome 156, both editions accepted movement and console reconnect after HTTP and in-game downloads. The key handlers, labels and bindings are unchanged.
+
+The 15 December review at `2de4b4b4` covers launch recovery in #940. The page recognizes Chrome's storage error and consumes the launch request just before entering the engine. The input handlers and all other keyboard dependencies are unchanged. In Chrome 156, both editions accepted movement and showed the scoreboard after an interrupted Join and Reload.
+
+The 15 December check at `9d6281cd` covers #961. The page’s connection callback now clears a web error when file data arrives over the game connection. The keyboard handlers are unchanged. In Chrome, both editions accepted the console Quit command after a server transfer, returned to the launcher, joined again with the installed file and accepted Quit a second time.
+
+The 25 December review at `af540807` covers full screen by the first click or key, and the raw mouse. The page listens for the whole press of the main button on the picture and for keys that reach it; both go to the game as before, and the request for full screen comes after them. An unlocked mouse during that request is not taken for Escape. Escape ends a request that still waits. When the raw mouse setting changes during capture, the page asks the browser again for the same capture; if the browser refuses, the old one stays. The console key, the keyboard and both input sources are unchanged.
+
+## Browser console viewport height
+
+The browser shares the native viewport-height getter used for console sizing. Setting an actual viewport and reading it back on arm64 and wasm32 produced the same console scales in both editions, including 1 at 1080 lines, 4/3 at 1440 and 2 at 2160. A 1080-line viewport inside a 2160-line display still yielded 1. The browser follows the retail single-precision operation order for screen placement, including the reciprocal multiply used by Windows 1.3 to scale the height. All ten placement values matched the Mac across 384 viewport and alignment cases. At 800×600 the timer matched all 211 bright pixels in both editions and renderers.
+
+## Browser multiplayer movement and weapon state
+
+The browser uses the native movement and weapon timers. Movement updates the movement and animation clocks, and the weapon step owns the firing cooldown and delayed actions. In each edition, 8,832 timer cases on arm64 and wasm32 checked 23 weapon states across the expiry boundary, including semiautomatic trigger holds and release. Earlier keyless matches also verified semiautomatic fire and reload.
+
+Browser movement uses the native stride cycle and surface event rules. Each wasm32 edition passed 98,304 combinations of stance, speed, frame duration and starting cycle, and emitted three footsteps over 333 movement steps at 3 ms. In real Farmhouse replays the stock browser and Mac reported matching asphalt and grass footsteps, and CoD2x reported matching dirt footsteps. Previously, a browser host recorded a zero stride cycle even at 189.5 units per second.
+
+Weapon changes use the native selection and completion rules, including the mantle predicate's return type. In each edition, 29,440 direct state transitions on arm64 and wasm32 produced the same selected weapon, state, timers, animation, spread, event and animation callbacks. The comparison covers mantle suppression, ordinary and alternate weapon requests, active action timers, unchanged weapons and unavailable slots.
+
+Sliding along walls, climbing steps and the prone check use the same code as the Mac build in `bg_slidemove.c`. That covers the number of planes a player can slide along, the speed kept after a step, the size of the step shown by the camera, and landing on another player.
+
+## Browser server brush and entity collision
+
+Both browser editions use the native map brush partitions, capsule contact calculations and sight hit identifiers. Across all 15 retail multiplayer maps, each edition matched its native build on 1.8 million complete collision results. The comparison covered point and capsule sweeps, point and capsule sight, point contents and stationary contacts. In a Farmhouse listen match the player stayed on the rotating brush at all 18 sampled positions and settled at the native height after leaving it. The sector tests also checked the child split axis and propagation of positive and negative entity sight identifiers.
+
+On Farmhouse the deathmatch upper floor is inline brush model 13. Browser physics and bullet traces originally missed it and hit the basement at Z −127.875. Both browser editions now register the inline model in the entity state, retain dynamic boxes in the collision sectors and use one-based sector links. Their bounds checks use opposite signs for the two planes of each axis. Both hit the same floor as the Mac at Z 262.125. The collision checks cover 2,007 box traces per edition and sector insertion, query and unlink for player zero and the highest entity index.
+
+## Browser multiplayer use selection
+
+The browser reads the usable content bit, sorts the full candidate list before removing ineligible items and applies the native team and player restrictions to use hints. Both editions passed the use-list fixture and nine team/user combinations. On the Farmhouse upper floor the use key mounted the MG42, the attack button fired it and the second use dismounted. The camera matched the native mounted position and yaw.
+
+## Browser player end-frame state
+
+The browser server updates damage eligibility independently of mounted activity. It copies the session viewmodel into player state, chooses dead movement from the attachment, clears the loop sound and takes the animation direction from the entity angles. Stock and CoD2x each passed all 12 player end-frame cases, including preservation of damage feedback and the event sequence. The live mounted test also verified that ordinary player frames preserve interaction with the MG42.
+
+The host uses the native player event numbers for firing, melee, offhand use and binocular notifications. Rechambering produces no second shot. Landing damage scales with maximum health. Both editions passed the event, fall, and wrapped-queue cases. In a Farmhouse match, each host emitted one grenade and the same binocular enter and exit notifications as the Mac.
+
+## Browser CoD2x shotgun spread
+
+The browser host reads the registered game setting and uses the independent CoD2x random stream for the eight-impact pattern and its fallback. In fresh Farmhouse matches, changing the setting reproduced the corresponding eight native impact locations in each mode. A seven-impact test asset reproduced all seven native locations. Stock and CoD2x each passed 135 deterministic game-code cases covering dispatch, endpoints, damage and stream selection.
+
+## Browser server item movement and attachment points
+
+After an entity runs its think callback, the host checks whether a dropped item or corpse still exists before settling it. The corpse landing transform uses all three rotation components. Tagged weapon drops inherit their owner's angles and use the native random draw order for spin. Stock and CoD2x passed the live and freed entity cases and the deterministic drop checks on arm64 and Wasm.
+
+The browser server includes the entity translation when converting a bone's point or matrix to world coordinates. Both calls returned the same expected position for a rotated bone on a translated entity. In Farmhouse the tagged M1 landed within 0.63 game units of the corresponding Mac observations, down from more than 43 units. Both editions also mounted and released the MG42 after the matrix change.
+
+## Browser player and corpse animation
+
+The browser advances each snapshot model before prediction and processes its animation notes once. The player and corpse render paths use the updated model. Snapshot resets use the eight initialized corpse slots and the native clone flag. Arm64 and Wasm checks cover the timing, held-weapon flag and corpse slot boundaries in both editions. Matched Farmhouse demo frames show the same character pose on Mac and Chrome.
+
+When following a player, the browser checks the same snapshot flag as the desktop client (0x400000). The snapshot test also checks that 0x40 alone does not trigger the transition. Both editions read the player and viewer teams from the current client records. CoD2x 1.4.6.8 applies its icon scale and offset to the ordinary teammate sprites. On Farmhouse, Chrome and the Mac OpenGL client showed the icon for the followed player’s team and hid it when the server disabled teammate icons. The additional spectator labels require a later CoD2x revision.
+
+Animations blend, loop and report their notes with the rules of the Mac build (`xanim.c`). The older browser rules could drop or repeat a note, and with it the sound of a step or a reload. A finished animation could keep its weight. A bone with more than 4,096 keys stood still.
+
+## Browser graphics device and texture memory
+
+Device creation records the requested framebuffer dimensions and creates the browser GL context before initializing the device. Both multiplayer editions started in DX9, switched through the retail console to DX7, and hosted a match from the menu on hardware and software WebGL. DX9 draws use the program identifier stored in the vertex shader.
+
+The display adapter supplies video memory in bytes. Wasm checks in both editions verified the program identifier and the texture memory calculation with equal, constrained and unknown video memory. The equal-budget case returned 256 MiB. With 256 MiB of video memory and a 512 MiB device report, the renderer reserved 16 MiB and returned 240 MiB.
+
+Textures reach WebGL through one upload function of the host layer. A texture can also take a copy of the back buffer, scaled to its own size (`CDirect3DSurface.c`).
+
+`r_aaAlpha` smooths the edges of leaves, fences and wire when anti-aliasing is on. WebGL 2 cannot repeat the alpha test for each sample, so "supersample" is drawn as "dither". A material that subtracts, or takes the smaller or larger value, is drawn that way instead of black. The map loader joins at most two by two lightmaps, as on the Mac, to stay within the memory of the Original edition.
+
+The review at `306a28da` covers the two declarations `webgl2_compat.h` gained, for binding a vertex layout and for the number of vertices a draw may name. The device gives that number right before each indexed draw: the first vertex plus the count of the same call. Creating the device and its textures did not change.
+
+## Browser fixed drawing programs
+
+The game has eight small drawing programs of its own for the sky, plain surfaces and lightmaps. The browser recognises each by its whole text in `D3DXShader.c` and draws it with a WebGL program of the same kind. Any other text is not taken for one of them. A shader's constant table is empty in the browser, because its WebGL programs carry their own constants.
+
+The review at `306a28da` covers the later change of vertex layouts and texture units in the drawing layer. Choosing a program and its constants did not change. Preparing the programs still ends with no layout bound.
+
+## Browser skinned vertices and sprite projection
+
+Skinned model colors arrive in BGRA order. The browser converts them to the dynamic tessellation buffer's input format when it draws a model outside the vertex cache. In a Farmhouse replay, cached and uncached uniforms retain the same color in stock and CoD2x on DX7 and DX9. Both browser vertex cache slots receive 16-byte-aligned buffers, as required by the engine's lock routine. Alternating draws use both slots.
+
+The same tessellator uses the native camera calculation for minimum-size and fixed-height sprites. DX7 and DX9 checks at 16, 128 and 512 world units matched the expected projected radius within 0.002 units. The renderer skipped the sprite behind the camera.
+
+A world sprite following a HUD batch restores the camera projection. The DX9 browser renderer also respects the plain unlit technique selected for player head icons. Applying scene fog to that technique dimmed the chat balloon with distance. World surfaces can still select the linear and exponential fog variants.
+
+In controlled Farmhouse captures at 800×600, the Mac OpenGL client and Chrome 156 on macOS drew the chat balloon at the same bounds in both editions. Reversing the draw order of icons at 96 and 512 units left the icon regions unchanged. With scene fog enabled, all 103 pixels of the distant balloon matched on DX9. Near the camera, the largest remaining difference was one level per color channel.
+
+## Browser renderer commands and sun settings
+
+The browser registers the engine handlers for loading and saving sun settings, printing and flushing the static model cache, and reloading material textures. The old command slots were empty. Both editions passed the nine registration and removal checks and the eight native sun cases compiled for wasm32. On Farmhouse, both editions saved the same sun file as the Mac client. The cache reported 39.60% allocated in Chrome and 39.65% on Mac before the flush. Both reported zero afterward. Reloading an unknown material gave the same diagnostic apart from the final period, which the browser omits.
+
+## Browser sun sprites and flares
+
+The DX9 sprite uses a direction with W equal to zero. WebGL now preserves that component, so moving the camera does not translate the sun. The flare uses the view and projection pushed by the renderer, even after a CoD2x HUD pass. Three-component positions still use W equal to one.
+
+In Chrome 156 on macOS and native Mac OpenGL, toggling sun drawing with the Farmhouse sun file missing left the central 360×220 sky region unchanged. At 800×600 the mean absolute RGB differences for those frames were 0.0014 out of 255 in DX7 and at most 0.0059 in DX9. Loading a test sun facing the camera produced the disc and flare in DX9. After correcting fog on the unlit pass, the full-frame mean differences were 0.0056 for Original and 0.0057 for CoD2x. The largest channel difference in the central sky region was one level. No visible patch remained at normal size. In DX7 the test sun left the image unchanged on both clients.
+
+The missing materials `american` and `menuback_cw` drew the same default pattern in every 80×80 test rectangle. Both clients rejected the absent `beep` sample before playback. In separate wasm32 tests, local requests by name and by alias list passed the active snapshot's player number and origin to the sound system.
+
+Walls, models and players cover the sun. WebGL only says whether anything of a drawing was visible, and only after the game has returned. The browser therefore asks about the sun in sixteen pieces, counts the visible ones and uses the answer in a later frame, without waiting. The Mac asks without waiting too. The sun test covers late answers.
+
+The review at `306a28da` covers the later change of vertex layouts and texture units in the drawing layer. The questions about the sun's visibility and their late answers did not change.
+
+## Browser mover collision masks
+
+Browser hosts trace with the pushed entity's collision mask and apply the native corpse exclusion bit. Both editions passed the push, missile-owner, mask and jitter cases. In a Farmhouse listen match both kept the player grounded as a floor brush rotated two degrees, matching the native player yaw. The seven-unit horizontal displacement difference remains tracked in issue 771. During the same rotation test the stock release emitted 26 mover diagnostic lines before the logging change. Both releases now emit zero, and debug builds retain the trace.
+
+## Browser JPEG capture and texture decoding
+
+The browser renderer uses the linked jpeg-6 library's types for encoding and decoding. In both multiplayer editions, the retail screenshot command produced a decodable 800×600 JPEG within a mean RGB difference of 1.62 levels out of 255 of the same-frame TGA. The release codec objects also passed an RGB-to-RGBA round trip, a decoded-size limit and a bounded-output check.
+
+## Browser multiplayer event dispatch
+
+The browser selects a one-shot map effect from the registered table and passes both the forward and up directions to the scheduler. Dropping the up direction loses the rotation around the forward axis. In a keyless Farmhouse game, three colored effects shared one origin and forward direction. Reversing the two side directions swapped the cyan and magenta markers while the green marker stayed above them. In Original and CoD2x, on both DX7 and DX9, the centers of the marker masks in Chrome were within 0.05 pixels of the native Mac centers at 800×600.
+
+The browser also uses the native event logic for sound selection, camera shake and obituary messages with the browser's own structure sizes. Both editions passed the ten Mac event cases on wasm32. These tests check dispatch and arguments. They do not compare the sound output or the entire rendered frame.
+
+At the December 14 review, the event source still matched the previous review. The changes in the script dependency affect declarations, animation arguments, CoD2x method lookup and debug logging. The fourteen script routines checked for effects, timing, shell shock and sound were unchanged. Both wasm32 editions passed the ten event cases again.
+
+In a local Beltot match, a Chrome 156 guest with extra logging received the same timing values from a Firefox 161 host and a native Mac dedicated server. Original and CoD2x both rounded a 562.5 ms camera shake to 562 ms and an 812.5 ms shell shock to 812 ms. The guest received the music start and a 312 ms stop fade. The ambience start and stop deadlines were 1062 ms and 562 ms after the respective script calls. Audible output requires a separate check.
+
+## Browser moving platforms and looped effect dispatch
+
+A recurring map effect uses the distance from the predicted player to the emitter. At the cutoff it stops emitting. A zero cutoff keeps it active. In a local Farmhouse match, the spectator camera sat eight units above the player. With a five-unit cutoff, raising the player eight units exchanged the visible markers. Moving onto a third emitter confirmed that its absence at exactly five units was due to distance. Original 1.3 and CoD2x gave the same visibility results on native Mac and Chrome in both DX7 and DX9. Across the 16 full frames, mean absolute error per color channel ranged from 1.0211 to 1.3125 out of 255. Every pair exceeded the target of less than one.
+
+For moving platforms, the next state identifies the mover and the position difference is computed before adding the input position. The browser uses its own structure layout to find corpse records. The solid field identifies brush models for drawing and loop sound placement. The low byte of a packed light is red. Both wasm32 editions passed checks for mover transitions, rounding, corpse slots, sound origins and light channels.
+
+The browser now uses the animation definitions' return and argument types, including the root index between the animation index and the goal weight. The message dependency selects the two-argument big-string writer. The moving platform and looped effect routines are unchanged since the prior review. In the same Beltot comparison, both hosts sent a 312 ms repeat for a 312.5 ms interval in both editions. The guest recorded six consecutive intervals of 312 ms per match. The existing dispatch, orientation, distance and host timing checks also passed in both wasm32 editions.
+
+At `29c79e53` (#491), the only change among the dependencies since `35026119` is in `MSG_WriteDeltaUsercmdKey`. The client now includes changed buttons and slots even when the time delta fits in a byte. Entity processing, snapshot decoding and effect dispatch are unchanged. In a live Toujane match, both browser editions matched the Mac for all 303 samples of position, ground contact, active slot and count.
+
+## Browser script compiler and script memory
+
+The browser compiles and runs scripts with the code of the Mac build. Before, it had a shorter routine for linking functions, and two tables of comparison and arithmetic operators were in another order. A script path was read as a plain name. Every `.size` kept a reference to its text, so the text table filled up from map to map.
+
+Script memory hands out free blocks in the Mac's order and never enters a block twice. A branch that joins more than 64 local variables ends the load with a message. Error messages have the same line breaks as on the Mac. The script tests cover messages, errors and memory in both editions.
+
+## Browser player prediction
+
+Browser prediction uses the native argument types for command view angles and trigger box traces. It initializes the movement flag before checking for acknowledged commands, corrects the mover from physics time to the previous frame time, and uses the native arithmetic for error decay and scoped view offset. Losing reticle zoom clears the offset latch. The arm64 and wasm32 prediction checks cover command and snapshot angles, platform motion, acknowledged commands, trigger traces and zoom reentry in both editions. Separate mover checks cover entry, exit and preservation of small player offsets on large map coordinates. Temporary player and solid box models retain their entity contents across both capsule argument values. Tests exercise matching and excluded masks. In live games both editions stopped against another player and moved forward after the path cleared.
+
+On Farmhouse, the camera coordinates on both the Mac client and Chrome truncated to -2507 and -2506 during a single stop against another player (issue 779). Both editions used a local listen server at 20 Hz and a 30 fps limit. The comparison used normal timing and a separate run with fixedtime set to 33. At each movement command time during contact, the server stopped near -2508.13 and the client predicted about -2507.13. The camera applied a correction that faded over 100 ms. The viewpos command truncates the camera coordinate toward zero, so sampling at different points during the correction can change the integer by one. Both clients reached -2473.26 after the other player moved away.
+
+A change of player state plays each event once. The browser now skips the event that is exactly four back, as the Mac build does (`cg_playerstate_mp.c`).
+
+## Browser player profile storage
+
+The browser builds and removes player profiles under the writable game home. The profile code uses the engine's declared dvar argument types. On a confirmed deletion the browser walks the selected directory depth first and reports filesystem errors to the menu. Both retail browser editions created two profiles, saved different graphics and control settings, and restored them after switching. Cancel preserved the inactive profile. Confirming deletion removed its nested files, and deleting the active profile left the other profile available after restart. Both installed Mac editions produced the same directory contents after restarting.
+
+The 14 December review at `d9501933` found one changed dependency, `mac_common.c`. Only the Windows build uses the new install path. With literals preserved, the browser code matched the previous review for both editions and both patch settings. The two profile sources and the other four dependencies were unchanged.
+
+## Browser game links and startup arguments
+
+The game worker asks the page to open links. Confirming the CoD2x update opens the same HTTPS releases page as the desktop client and closes the prompt. The game stays available in the original tab. Only that fixed destination can open during an active user gesture. Other accepted links wait for a click and remain accessible after Quit. Chrome and Firefox tests checked the requested destination and substituted a local page for the new tab. They used a simulated update offer. The browser also keeps the CoD2x command line available to the console after startup. Chrome retained all 195 bytes and nine commands from a fresh launch.
+
+The 25 December review at `bf9e746e` covers one more startup argument. A CoD2x start can add `+set m_rinput`, described under the client controls. The engine reads 32 commands and drops the rest. The fullest start of a new player stays within that, which `tests/browser/game_launch.mjs` checks. The links and `linux_common.c` are unchanged.
+
+The 25 December review at `18001a45` found one changed dependency, the game page's stylesheet. Its loading panel has a plain background in place of a picture. The links, the startup arguments and the page itself are unchanged.
+
+## Browser retail menu controls
+
+Both editions use the native menu logic with the browser's 32-bit layouts. This covers list drawing and selection, scrollbar hit regions, text wrapping, field editing, key bindings and menu scripts. Reading a floating-point list identifier as an integer left the server and map lists with a count of zero. The same 25-row test exercises the Mac and wasm32 handlers. In Chrome, five wheel steps down and one up selected the fifth server, and Server Info queried that server. The saved map index followed wheel and arrow input in Start New Server.
+
+## Browser spectator instructions
+
+The browser uses the next snapshot and the current key bindings to show the spectator instructions. Turning descriptive text off hides the instructions and leaves the heading in place. Font 4 selects bold at or above the large font threshold after checking for small text. The previous comparison selected the regular face at the spectator heading size.
+
+In 16 Farmhouse comparisons at 800×600, Chrome and native Mac showed both follow prompts and a bold heading in Original 1.3 and CoD2x on DX7 and DX9. Mean absolute error per color channel over the full frame fell from 1.02111–1.31254 to 0.05581–0.26961 out of 255. Up to four pixels per text line differed when counting pixels with all three channels above 170. Live particles, scenery and text edges still differ between captures.
+
+## Browser language selection
+
+The browser includes Czech at index 14 when registering and updating the language. This matches the desktop language table. Each browser configuration passed the Czech-only test and 108 font selection cases. The tests use the game code and stub file lookups. Localized game files still need visual checks.
+
+## Browser memory and CoD2x recordings
+
+The four browser configurations passed `tests/browser/hunk.c` with ordinary allocations before and after the reservation, heap growth, clearing and reuse. The native diagnostic for a failed allocation now refers to line 404 in place of line 400 in the previous revision.
+
+The 14 December review at `4319d136` found only Windows-specific edits in the changed dependency, `dvar.c`. Its preprocessed browser code matched the previous review in both editions with both patch settings. The allocation, growth, clear and reuse test passed again under Emscripten 4.0.16 and Node for both editions.
+
+The game reserves 160 MiB by default in Original 1.3 and a fixed 512 MiB in CoD2x. The wasm32 build reserves this process-lifetime arena from the zeroed linear heap with one call to `sbrk`. The Emscripten 4.0.16 allocator never trims the heap. This avoids writing the whole reservation during startup. The engine can clear and reuse the arena but must never pass its base to `free`. Recheck those assumptions when changing the allocator or SDK.
+
+The hosted CoD2x playback test checks that no upload marker is created and Quit returns immediately. Both editions can record and replay a local match. CoD2x also accepts server-selected automatic recording and registers the upload URL and timeout. Browser recordings stay in the profile under the active game directory. After Disconnect, select the same mod again before playing its demos. Browser builds have no upload transport and create no upload markers. Native clients retain their existing transfer behavior.
+
+## Browser CoD2x client controls
+
+The CoD2x edition in the browser takes the same client controls as the desktop. A new connection turns the mouse on again after a server set `m_enable` to 0, and the console says when a server's CoD2x changes start, end or belong to an older version. `increase`, `decrease`, `sensitivity_MG`, `cg_thirdPersonMode`, `cg_debugBullets`, `m_debug` and the cheat-protected `player_` pose settings work. A command keeps `//` inside a web address, and a cached model surface that is in no list yet is left alone. The Original edition is unchanged.
+
+`com_autoaffinity`, `com_affinity` and `r_autopriority` are accepted and do nothing, because a page chooses neither its processor cores nor its priority. The mouse rate counters are absent because a page cannot count the reports of a mouse. With `m_debug` on, the browser prints each movement but not the menu cursor's place.
+
+These parts of the desktop's CoD2x edition stay out of the browser:
+
+| Part | Reason |
+| --- | --- |
+| Notice of a newer CoD2x | The page is always the current version, and the desktop's request sends details of the machine |
+| vMix control for broadcasts | It is plain HTTP to a machine at home, which an `https` page normally may not reach |
+| `sv_master1` to `sv_master3` and the `getIp` query | The relay announces matches and knows the address, so the page has nothing to ask |
+| `sv_rateLimiter` for queries and `rcon` | The relay limits queries and passes no `rcon` |
+| zPAM version choice and updates, server update check | The desktop does this only on dedicated servers, and a page never runs one |
+
+Six tests, `tests/browser/cod2x_*.c`, and the pose test run the browser's code as wasm32. They fail on the revision before the change. The controls have not been seen in a running browser yet, including whether the bullet and pose lines are drawn.
+
+The radar draws its map image in the browser's own function. In DX7 the image moves by 1/256 of a pixel when its upper and lower edge both fall on the middle of a pixel, because WebGL fills the other row in that case.
+
+The console reads every CoD2x text code and names CoD2x in its prompt (`cl_console_mp.c`).
+
+CoD2x registers `m_rinput` as 0 and takes the raw mouse only above that, so the browser captured the mouse with the system's acceleration. The page now starts CoD2x with 1 unless the loadout sets `m_rinput` itself; a loadout with `in_rawmouse` 0 gets 0, as in the desktop launcher. The engine's own default is unchanged, and the Original edition gets nothing. The game had saved its 0 in every profile played in the browser. The first CoD2x start changes that to 1, once, in profiles with `in_rawmouse` 1. A 0 that History shows to come from an import or from the player stays. A 0 typed in the console before that cannot be told apart and is changed too; typed again, it stays. `tests/browser/raw_mouse.mjs` covers these cases with the page's own code. In Brave on macOS, at `bf9e746e`, a profile saved with 0 by the build before asked for the raw mouse at its first start and saved 1, and a new player's start asked for it. Setting 0 and 1 during play asked the browser again at once, and the capture stayed.
+
+## Browser CoD2x player identity
+
+A CoD2x server refuses a player whose `cl_hwid2` is not 32 characters long and makes its ban entry from it. A page cannot read the serial numbers a desktop build uses, so the browser's value belongs to the player key: `c0d2eb` and 26 hexadecimal digits of a SHA-256 over a fixed line and the key's 16 characters in capitals. The same key gives the same value in every browser and on every computer, and clearing the site changes nothing. `cl_hwid` comes from the same digest. The start marks a browser player, so a server can recognise or refuse one and never mistakes the value for a machine's.
+
+The game works the value out at each connection, so a new key counts from the next one. Neither the key nor the value is stored or printed. Without a valid key the value is empty and a CoD2x server refuses the player. On loopback, the relay's identity helper keeps its place. A person banned by machine on a desktop has one more identity in the browser, bound to their key, as with a second computer.
+
+`tests/browser/cod2x_player_identity.c` checks the value, the refused keys and each connection against `tests/browser/cod2x_player_identity.json`, which was computed separately and which the relay's check shares. No server has accepted a browser player with this value yet.
+
+## Browser CoD2x match host
+
+A CoD2x match hosted in a page makes the desktop host's join checks in the same order: game version, CoD2x version, a 32-character `cl_hwid2`, the challenge, then bans. A player older than the host is refused and a newer one is let in. Bans follow a number made from `cl_hwid2`, not the key server's number. The host's own player may join without a key, which the desktop never needs because it always has an identity. When the key server is silent, a player gets in after five seconds. `sv_cracked`, `unbanAll` and `showPacketStrings` work, and `getstatus` reports protocol 120.
+
+Scripts can use `getHWID`, `getIp`, `getCDKeyHash`, `getAuthorizationStatus`, `getStance`, `getViewOrigin`, `isUsingTurret` and `stripColorCodes`. Player names in script, say and leave messages lose their colour codes, and `obituary` sends the kill feed icons a script gives it. `sv_playerBroadcastLimit`, 40 updates a second, the leg timer after a grenade throw and `sv_wallbang` follow the desktop. The Original edition is unchanged.
+
+Not shared: the rule that sends only zPAM's own files to the web when a host's downloads are off. It belongs to the desktop's built-in zPAM, which the page does not have.
+
+`tests/browser/cod2x_host.c`, `cod2x_host_script.c`, `cod2x_host_names.c`, `cod2x_host_players.c`, `cod2x_leg_timer.c` and `cod2x_wallbang.c` run this code as wasm32. Two players in other browsers have played such a match: they joined in the same second, one shot the other, the round ended and the next began, a kick kept a player out for five minutes, and joins without an ID, with another player's ID or with another version were refused. The relay and the page offer matches of both editions.
+
+In both editions a player who joins a match hosted in a browser is told only about the archives beside the game's own (`hosted_server.c`). The host plays too, so nearly all of the game's own archives were named as well, and three custom archives filled the room the game has for these lists. The lists that a player's files are checked against still name every archive.
+
+Players in other browsers reach such a match from the relay's one address. The rule that an address has one unfinished connection (Server client input) leaves that address out, or the second of two players who join in the same moment would be sent back to the menu (`Web_FromMatchAddress`). The relay limits each of them instead, to eight connections. Players on a computer keep the rule.
+
+The original game's question to the key server about such a player names the hash of their key, as the 1.3 protocol allows and CoD2x does (`SV_GetChallenge`). The relay then gives each of them a number of their own to be banned by. For everybody else the question is the Mac's.
+
+In a CoD2x match hosted in a browser a mod's `getHWID()` gives the ID a player joined with (`SV_Cod2xClientHwid`), which the relay checked. On the Mac and Windows it gives the player's current setting, as CoD2x does; a changed page could send another player's in the middle of the match.
+
+## Browser recording player
+
+A page plays recordings with the desktop's player: the bar with marks for rounds and kills, jumps, speed, pause, single pictures, the three cameras, the scoreboard, the keys, starting at a time and the box at the end. The files are the desktop's own. `src/web/recording_player.c` gives them the browser's keys, mouse and first click. These parts differ on purpose:
+
+| In the browser | On the desktop |
+| --- | --- |
+| The first jump, and a start at a time, wait while the list of what is in the recording is read 100 ms at a time. The picture stays, and Escape stops the wait. Rounds and skips pressed meanwhile are kept, up to 32, and done in order once the list is there. Until then the page says that it is reading the recording | The first jump reads the list in one piece of up to five seconds. The bar's round, skip and Watch Again controls do nothing before the list is there |
+| Escape in the free camera shows the bar, as a right click does, because the browser frees the mouse with that key. The next Escape opens the menu | Escape opens the menu at once |
+| Outside the free camera the mouse is not captured, and its place in the window is the bar's pointer | The game holds the mouse and moves a pointer of its own |
+| A recording started from the page counts as controlled from the first picture. A stray key does not leave it, and its end always offers to watch again or to leave | This begins with the first use of a control |
+| A recording waits at its first picture, or at the time it was started from, until the page has had a click. A browser allows sound and mouse capture only after one | It plays at once |
+
+Leaving quits the game, and the page goes back to where the recording was started from. The reader's limits on lengths, counts and numbers in a recording are the desktop's.
+
+Elsewhere the browser closes the game's main menu in every frame of a running map, because a match is entered and left through the page. Over a recording the menu stays, since Escape opens it there. `tests/browser/recording_menu.c` runs frames of all three cases.
+
+`tests/browser/recording_state.c` runs the real message reader, decoder, list and jumps as wasm32 on a made-up recording of two maps. After more than 70 jumps in both directions, the client's state and everything the game module was given were the same as after playing straight through. `tests/browser/recording_player.c` sends keys, the mouse and the first click through the browser's key code, and `tests/browser/fullscreen.mjs` covers the page. The player has not been seen in a running browser yet, so the time a long recording's list takes and the look of the bar there are still to be checked.
+
+## Browser render scale
+
+`r_renderScale` works in the browser as it does with Metal on the Mac: from 50 to 100 percent of the display each way, rounded to an even number of pixels, worked out when the renderer starts and kept in no config. The 3D scene is drawn at that size and stretched smoothly over the picture where it ends. Glow, blur, CoD2x's film colors, the HUD, menus, text, the console and a recording's bar are drawn after that, in the display's own pixels. `COD2_RENDER_SCALE` names the rules both builds share: the scene's size, its viewports, the sun's test square, glow's radius, and which commands end the scene. The original game has no such setting.
+
+| In the browser | On the Mac with Metal |
+| --- | --- |
+| Both looks of the game, DirectX 7 and Direct3D 9, are drawn with WebGL, so the choice is always there | OpenGL always draws at full size |
+| The scene has a WebGL buffer of its own (`src/web/webgl2_compat.c`), and outside it the canvas is drawn on directly. With anti-aliasing the samples are resolved first and stretched after | The scene has a Direct3D target of its own (`rb_scenetarget.c`) |
+| CoD2x's film pass finds the sky by the smaller scene's depth, which the canvas is given for it whenever the sky has a saturation of its own | It reads the depth that soft particles or dynamic shadows left, and asks for one when neither runs |
+| When WebGL can't make the smaller buffer, the scene is drawn at full size, with a line in the console | The game stops with a message |
+
+A display can also be larger than WebGL's largest texture. The browser's picture is then the largest that fits, in the display's proportions, with a line in the console. The page stretches it as it does a smaller resolution.
+
+`tests/browser/browser_render_scale.c` draws on a real WebGL 2 context at 85, 75, 67 and 50 percent, for three canvas sizes, with and without anti-aliasing: the scene reaches every corner, lines one pixel wide stay one pixel wide, the copies have the right size and content, and only the sky takes the film's sky saturation. It passed in Chrome 159 on macOS. `render_scale_size.c` checks sizes from 640 x 480 to 8191 x 4607, views that meet, and the mouse's place on the menus at each step. `render_scale_commands.c` follows whole frames of both looks. The Mac's objects are unchanged in both editions. The setting has not been seen in a running game in a browser yet.
+
+The review at `306a28da` covers how the browser's drawing layer changes the vertex layout and the texture unit. Both now wait until a draw, a bind, an upload or a changed texture setting needs them. The layer remembers what WebGL has, and every place that depends on it settles the unit first, including the engine's own question for the active unit and its texture. The film pass calls WebGL directly. It reads the real unit and puts it back, so the two stay in step. A restart of the video system keeps the WebGL context, and a lost context ends the game, so the remembered values never outlive the context they describe. Deleting the bound layout also clears what is remembered.
+
+A build of `306a28da` and one of its base played the same recorded CoD2x match in Chrome on macOS, with WebGL asked for an error before and after every draw. Neither reported one, through jumps in the recording, the film settings, three restarts of the video system and both looks. Where both pictures showed the same moment they were equal in every pixel. The others differ only in moving players, their icons and muzzle flashes. Firefox, Safari and the original edition were not part of this run.
+
+## Browser menu field declarations
+
+The browser follows the Mac parser's edit-field initialization order. A menu can name the variable before specifying a numeric field or declare the slider range before its type. In Chrome 156 on macOS, both editions kept the first four digits of five entered in all eight score and time fields across Deathmatch, Team Deathmatch, Capture the Flag and Headquarters. The live game variables returned 4321 and 1342 after typing 43219 and 13426. A separate test menu declared a 20–220 range before the slider type. Mouse clicks yielded 20, 220 and 119.606 near the midpoint in both editions. The retail Record Level slider declares its type first.
+
+The browser also uses the desktop rules for full-screen alignment, visibility and localized fonts. Chrome and the Mac client agreed on the loaded item attributes in both editions. Chrome showed Shadows with DX9 and offered only the software mixer for Sound Provider. The font tests cover the selection rules. Visual checks with localized game files remain open.
+
+## Browser voice settings
+
+Stock registers its four archived mixer settings when sound starts. With a fresh Chrome profile, clicking the retail Record Level slider selected 0, 65535 and an intermediate value of 32638.3. The same profile restored the intermediate value after restarting the browser client. CoD2x follows its native early return before registration. Browser microphone capture and playback remain open in issue 272.
+
+## Browser speech codec
+
+The browser uses the Mac code for pitch, gain, clipping, noise and the Speex callbacks. Its decoder asks the decoder control function for the frame size. The native source calls the encoder control function on the decoder for that query. The browser decodes 160 samples and returns their size in bytes.
+
+For both editions and both patch settings, the five Speex files and the encoder matched the Mac source after preprocessing. The decoder differed only in that frame size query. In both Original builds the device-free test rendered 55,125 output frames at a measured tone frequency of 512 Hz. CoD2x skipped voice setup.
+
+## Browser voice capture and relay
+
+The browser selects the shared recording callback, microphone level and scaling code. The server checks its voice setting and sends the same voice command as the native Mac host. The recording and server source matched the preprocessed Mac code in both editions and both patch settings.
+
+In a local two-player match on macOS, the Chrome 156 guest used a synthetic input after a simulated permission denial. The Firefox 161 host received the tone in Original 1.3. One speaker icon and the guest name appeared during transmission and cleared after release. At 1280×634 that name overlapped the team score. A native frame comparison is still due. CoD2x made no capture request and showed no remote talker. Physical microphone and native peer checks remain open.
+
+The 16 December reviews cover game state recovery at `b9697c44` and `68b37f0b` (#974), zPAM source selection at `629d9b31` (#975), and unanswered download requests between files at `ea024b71` (#977) and after a map change at `c3f3dfb8` (#979). Only `cl_main_mp.c` changed among the ten dependencies. The first-request retry at `e9575d7a` (#982) now covers every unanswered file request, including a rebuilt list after a map change. The retry resets on progress or a new join. It leaves the voice command branch unchanged. Both voice sources match the earlier review byte for byte. The release checks for client voice routing and server relay passed in both editions.
+
+The follow-up review at `ddeaed6d` covers the round restart timer (#986) and the map change at the end of a download (#987). The only changes to `cl_main_mp.c` pass connection state to the download checks and send pending commands before loading a replacement map. The extra call to `CL_WritePacket` runs while connected, before play. Voice uses the separate `CL_WriteVoicePacket` path. Both reviewed sources and the other nine dependencies match `e9575d7a` byte for byte. The release checks for voice routing and relay passed in both editions.
+
+At `7cf61fae` (#995) the next-file timeout check in `cl_main_mp.c` also receives the current client state. After a round restart during a download, it checks that the latest snapshot is current before retrying early. This was the only change among the ten voice dependencies. Both voice sources are unchanged. The Mac and Windows client object comparisons matched in both editions.
+
+At `ab4efe05` (#986) the only change among the ten voice dependencies is a browser-only call in `cl_main_mp.c` after the client accepts a server message. While a download is pending, the new helper reads recently accepted server commands and remembers whether a round restarted. It does not modify the commands or the voice path. Both voice sources are unchanged.
+
+At `29c79e53` (#491), the only change among the ten voice dependencies since `ab4efe05` is the input field selection in `MSG_WriteDeltaUsercmdKey`. Its caller is `CL_WritePacket`. Voice uses `CL_WriteVoicePacket` and sends its own message. Both reviewed voice sources and the voice packet path are unchanged. The voice routing and host checks passed in both release builds.
+
+## Browser match summaries
+
+The browser's game writes a line about each match into `main/stats/matches.jsonl` in the player's folder, in the desktop's format and under the same setting, `cl_matchSummaries`. Three things differ. The host layer writes the file (`src/web/match_history.c`), because a browser cannot replace a file that is still open and the page's lock already keeps a second game away. The renderer's counters are left out. A frame longer than a tenth of a second is counted in the line but not printed, because a browser slows a hidden page down on purpose. A tab closed during a match leaves no line.
+
+`tests/matches/run.py --browser` drives this writer with the desktop's cases, natively. The changed files compile for wasm32 in both editions. The game has not written a line in a running browser yet.
+
+The 25 December review at `76b4e177` covers the frame clock that `common.c` includes. The limit of waiting frames described under browser frame pacing is new there. `common.c` itself, its call that asks whether a frame is due and the match summaries are unchanged: a frame that waits leaves the function at the same place as one that a cap holds back, and is not counted.
 
 ## Mac multiplayer menu parity
 
@@ -351,7 +1050,1290 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "e3096799b8fbc638fe91c5ec05618c316695e98c",
+  "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+  "wasm_reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+  "wasm_source_reviews": [
+    {
+      "label": "Browser whole view at odd display sizes",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/gfx_d3d/r_scene.c",
+        "src/PC/cgame_mp/cg_drawtools_mp.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_view_mp.c"
+      ]
+    },
+    {
+      "label": "Browser icons at odd display sizes and the menu over a recording",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/gfx_d3d/rb_state.c",
+        "src/PC/client_mp/cl_keys_mp.c",
+        "src/PC/cgame_mp/cg_drawtools_mp.c",
+        "src/web/recording_player.c"
+      ],
+      "sources": [
+        "src/PC/client_mp/cl_scrn_mp.c",
+        "src/PC/gfx_d3d/rb_backend.c"
+      ]
+    },
+    {
+      "label": "Browser stream playback and Web Audio",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/win32/snd_driver.c",
+        "src/web/seams/macos_audio/01.inc",
+        "src/web/seams/macos_audio/02.inc",
+        "src/web/seams/macos_audio/03.inc",
+        "src/web/seams/macos_audio/04.inc",
+        "src/web/seams/macos_audio/05.inc",
+        "src/web/seams/macos_audio/06.inc",
+        "src/web/seams/macos_audio/07.inc"
+      ],
+      "sources": [
+        "src/platform/macos_audio.c",
+        "src/platform/macos_audio.h"
+      ]
+    },
+    {
+      "label": "Browser archive installation",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_feature_config.h",
+        "src/web/web_download.c",
+        "src/web/download_cache.h",
+        "src/PC/client_mp/cl_parse_mp.c",
+        "src/web/seams/cl_parse_mp/01.inc",
+        "src/PC/universal/com_files.c"
+      ],
+      "sources": [
+        "src/headers/www_download.h",
+        "src/PC/zlib/unzip.c"
+      ]
+    },
+    {
+      "label": "Browser legacy effect channel scale",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/EffectsCore/FxTemplate.c",
+        "src/PC/EffectsCore/FxCurve_load_obj.c",
+        "src/PC/EffectsCore/FxPrimitives.c"
+      ],
+      "sources": [
+        "src/PC/EffectsCore/FxChannel.c"
+      ]
+    },
+    {
+      "label": "Browser player profile storage",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/web/dvar_register.h",
+        "src/Mac/Main/mac_common.c",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/seams/com_playerprofile/01.inc"
+      ],
+      "sources": [
+        "src/Mac/Tools/MacFiles.c",
+        "src/PC/qcommon/com_playerprofile.c"
+      ]
+    },
+    {
+      "label": "Browser executable and library random seed initialization",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/universal/com_math.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/server_mp/sv_init_mp.c",
+        "src/PC/game_mp/g_main_mp.c"
+      ],
+      "sources": [
+        "src/headers/com_random.h",
+        "src/PC/universal/com_random.c"
+      ]
+    },
+    {
+      "label": "Browser confirmation of recommended settings changes",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/Mac/Main/mac_main.c",
+        "src/PC/qcommon/common.c"
+      ],
+      "sources": [
+        "src/Mac/Tools/MacWin32.c"
+      ]
+    },
+    {
+      "label": "Browser GPU and memory detection for recommended settings",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/Mac/Main/mac_main.c",
+        "src/PC/qcommon/common.c"
+      ],
+      "sources": [
+        "src/Mac/Main/mac_configure.c",
+        "src/Mac/Tools/MacFeatures.c"
+      ]
+    },
+    {
+      "label": "Browser server brush and entity collision",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/qcommon/cm_trace.c",
+        "src/PC/qcommon/cm_mesh.c",
+        "src/PC/qcommon/cm_test.c",
+        "src/PC/server_mp/sv_world_mp.c",
+        "src/PC/server_mp/sv_game_mp.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_spawn_mp.c",
+        "src/PC/qcommon/cm_load_obj.c",
+        "src/PC/qcommon/cm_mesh.c",
+        "src/PC/qcommon/cm_test.c",
+        "src/PC/qcommon/cm_trace.c",
+        "src/PC/qcommon/cm_tracebox.c",
+        "src/PC/qcommon/cm_world.c"
+      ]
+    },
+    {
+      "label": "Browser multiplayer use selection",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/game_mp/g_utils_mp.c",
+        "src/PC/game_mp/g_misc_mp.c",
+        "src/PC/qcommon/cm_world.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/player_use_mp.c"
+      ]
+    },
+    {
+      "label": "Browser CoD2x shotgun spread",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/game_mp/g_main_mp.c",
+        "src/PC/game_mp/g_active_mp.c",
+        "src/PC/universal/com_random.c",
+        "src/headers/com_random.h"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_weapon_mp.c"
+      ]
+    },
+    {
+      "label": "Browser player end-frame state",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/game_mp/player_use_mp.c",
+        "src/PC/bgame/bg_misc.c",
+        "src/PC/bgame/bg_weapons.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_active_mp.c"
+      ]
+    },
+    {
+      "label": "Browser game links and startup arguments",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "18001a45db2df9a26341a2b99877ec59c723d608",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/cod2_feature_config.h",
+        "src/Mac/Main/mac_main.c",
+        "src/PC/qcommon/common.c",
+        "src/PC/client_mp/cl_parse_mp.c",
+        "src/PC/qcommon/cod2x_features.c",
+        "src/web/seams/cod2x_features/01.inc",
+        "src/web/seams/linux_common/01.inc",
+        "src/PC/ui_mp/ui_shared_mp.c",
+        "src/web/shell.html",
+        "src/web/launcher.css"
+      ],
+      "sources": [
+        "src/unix/linux_common.c"
+      ]
+    },
+    {
+      "label": "Browser retail menu controls",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/cod2_feature_config.h",
+        "src/PC/ui/ui_shared_obj.c",
+        "src/PC/ui_mp/ui_main_mp.c",
+        "src/web/seams/ui_main_mp/03.inc",
+        "src/PC/client_mp/cl_keys_mp.c",
+        "src/web/seams/cod2x_features/01.inc"
+      ],
+      "sources": [
+        "src/PC/ui_mp/ui_shared_mp.c"
+      ]
+    },
+    {
+      "label": "Browser menu field declarations",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/ui_mp/ui_shared_mp.c",
+        "src/headers/cod2_platform.h"
+      ],
+      "sources": [
+        "src/PC/ui/ui_shared_obj.c"
+      ]
+    },
+    {
+      "label": "Browser voice settings",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/snd.c",
+        "src/web/dvar_register.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/seams/snd/01.inc",
+        "src/web/seams/win_voice/01.inc"
+      ],
+      "sources": [
+        "src/PC/win32/win_voice.c"
+      ]
+    },
+    {
+      "label": "Browser speech codec",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/com_random.h",
+        "src/PC/universal/com_random.c",
+        "src/PC/speex/speex/speex.h",
+        "src/PC/speex/bits.c",
+        "src/PC/speex/modes.c",
+        "src/PC/speex/modes.h",
+        "src/PC/speex/nb_celp.h",
+        "src/PC/speex/filters.h",
+        "src/PC/speex/ltp.h",
+        "src/PC/speex/misc.h",
+        "src/PC/win32/win_voice.c",
+        "src/PC/groupvoice/play.c"
+      ],
+      "sources": [
+        "src/PC/speex/filters.c",
+        "src/PC/speex/ltp.c",
+        "src/PC/speex/misc.c",
+        "src/PC/speex/nb_celp.c",
+        "src/PC/speex/speex.c",
+        "src/PC/groupvoice/decode.c",
+        "src/PC/groupvoice/encode.c"
+      ]
+    },
+    {
+      "label": "Browser voice capture and relay",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/win32/win_voice.c",
+        "src/PC/groupvoice/encode.c",
+        "src/PC/client_mp/cl_input.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/server_mp/sv_main_mp.c",
+        "src/PC/game_mp/g_client_mp.c",
+        "src/PC/qcommon/msg_mp.c",
+        "src/web/voice_input.c",
+        "src/web/voice_input.js"
+      ],
+      "sources": [
+        "src/PC/groupvoice/record.c",
+        "src/PC/server_mp/sv_voice_mp.c",
+        "src/platform/macos_voice.c"
+      ]
+    },
+    {
+      "label": "Browser scripted HUD drawing",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/universal/win_sort.h",
+        "src/PC/cgame_mp/cg_draw_mp.c",
+        "src/PC/cgame_mp/cg_view_mp.c",
+        "src/PC/cgame_mp/cg_snapshot_mp.c",
+        "src/PC/client_mp/screen_placement_mp.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_hudelem_mp.c"
+      ]
+    },
+    {
+      "label": "Browser host scripted HUD fields",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/script/scr_vm.c",
+        "src/PC/qcommon/msg_mp.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_hudelem_mp.c"
+      ]
+    },
+    {
+      "label": "Browser multiplayer loading stages",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/cgame_mp/cg_main_mp.c",
+        "src/PC/cgame_mp/cg_registergraphics_new.c",
+        "src/web/shell.html",
+        "src/headers/cod2_platform.h",
+        "src/PC/qcommon/cod2x_features.h"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_info_mp.c"
+      ]
+    },
+    {
+      "label": "Browser host chat recipients and status replies",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/game_mp/g_main_mp.c",
+        "src/PC/qcommon/files.c",
+        "src/PC/server_mp/sv_game_mp.c",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/g_main_mp/01.inc",
+        "src/web/seams/g_main_mp/02.inc",
+        "src/web/seams/sv_game_mp/01.inc"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_cmds_mp.c",
+        "src/PC/server_mp/sv_main_mp.c"
+      ]
+    },
+    {
+      "label": "Browser display modes and archived graphics settings",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/gfx_d3d/r_init.c",
+        "src/web/shell.html",
+        "src/PC/qcommon/dvar_cmds.c",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/r_init/01.inc",
+        "src/web/seams/r_init/02.inc",
+        "src/web/seams/r_init/03.inc",
+        "src/web/seams/r_init/04.inc",
+        "src/web/seams/r_init/05.inc",
+        "src/web/seams/r_init/06.inc",
+        "src/web/seams/r_init/07.inc"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_dvars.c"
+      ]
+    },
+    {
+      "label": "Browser arena game modes",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/ui_mp/ui_main_mp.c",
+        "src/headers/cod2_platform.h",
+        "src/web/seams/ui_main_mp/01.inc",
+        "src/web/seams/ui_main_mp/02.inc",
+        "src/web/seams/ui_main_mp/03.inc"
+      ],
+      "sources": [
+        "src/PC/ui_mp/ui_gameinfo_mp.c"
+      ]
+    },
+    {
+      "label": "Browser CoD2x map-change callbacks",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/web/seams/sv_ccmds_mp/01.inc",
+        "src/web/seams/sv_init_mp/01.inc",
+        "src/web/dvar_register.h",
+        "src/headers/dvar_register.h",
+        "src/PC/game_mp/g_scr_main_mp.c",
+        "src/PC/server_mp/cod2x_match.c",
+        "src/PC/server_mp/sv_ccmds_mp.c",
+        "src/PC/server_mp/sv_init_mp.c",
+        "src/PC/server_mp/sv_main_mp.c"
+      ],
+      "sources": [
+        "src/PC/server_mp/cod2x_stop_gametype.h"
+      ]
+    },
+    {
+      "label": "Browser world vertex colors",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/Mac/DirectX_9/CDirect3DDevice.c",
+        "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
+        "src/headers/common_types.h",
+        "src/headers/cod2_defs.h",
+        "src/headers/cod2_host.h",
+        "src/web/seams/CDirect3DDevice/10.inc",
+        "src/web/seams/CDirect3DDevice/11.inc",
+        "src/web/seams/CDirect3DDevice/13.inc",
+        "src/web/texture_state.h",
+        "src/web/webgl2_compat.h",
+        "src/web/webgl2_compat.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_bsp.c"
+      ]
+    },
+    {
+      "label": "Browser pixel centers and R32F texture mapping",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/Mac/DirectX_9/CDirect3DDevice.c",
+        "src/PC/gfx_d3d/rb_backend.c",
+        "src/PC/gfx_d3d/rb_shade.c",
+        "src/PC/gfx_d3d/rb_state.c"
+      ],
+      "sources": [
+        "src/Mac/DirectX_9/MacOpenGLUtils.c"
+      ]
+    },
+    {
+      "label": "Browser CoD2x film controls",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/gfx_d3d/r_cod2x_film.c",
+        "src/PC/gfx_d3d/r_init.c",
+        "src/PC/gfx_d3d/r_rendercmds.c",
+        "src/PC/gfx_d3d/rb_backend.c",
+        "src/platform/cod2x_film_gl.h",
+        "src/web/cod2x_film.c",
+        "src/web/webgl2_compat.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_cod2x_film.h"
+      ]
+    },
+    {
+      "label": "Browser CoD2x profile and archive selection",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/qcommon/cod2x_policy.h",
+        "src/PC/universal/com_files.c",
+        "src/PC/client_mp/cl_parse_mp.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/qcommon/cod2x_runtime.c",
+        "src/headers/cod2_platform.h",
+        "src/web/seams/com_files/01.inc",
+        "src/web/seams/com_files/02.inc",
+        "src/web/seams/com_files/03.inc",
+        "src/web/seams/cl_main_mp/01.inc",
+        "src/web/seams/cl_main_mp/02.inc",
+        "src/web/seams/cl_main_mp/03.inc",
+        "src/web/seams/cod2x_runtime/01.inc"
+      ],
+      "sources": [
+        "src/PC/qcommon/cod2x_policy.c"
+      ]
+    },
+    {
+      "label": "Browser DX7 light-grid lookup and directional lighting",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/PC/gfx_d3d/r_bsp.c",
+        "src/PC/gfx_d3d/r_staticmodelcache.c",
+        "src/PC/gfx_d3d/rb_shade.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/rb_light.c",
+        "src/PC/gfx_d3d/r_shadowcookie.c"
+      ]
+    },
+    {
+      "label": "Browser Gaussian and glow pass construction",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/web/seams/r_rendertarget/01.inc",
+        "src/web/seams/r_rendertarget/02.inc",
+        "src/headers/cod2_defs.h",
+        "src/PC/gfx_d3d/r_rendertarget.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/rb_imagefilter.c"
+      ]
+    },
+    {
+      "label": "Browser rotation around an axis",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/EffectsCore/FxUtil.c",
+        "src/PC/EffectsCore/FxScheduler.c",
+        "src/headers/common_types.h"
+      ],
+      "sources": [
+        "src/PC/universal/com_math.c"
+      ]
+    },
+    {
+      "label": "Browser visibility-plane caches",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/common_types.h",
+        "src/PC/gfx_d3d/r_scene.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_dpvs.c"
+      ]
+    },
+    {
+      "label": "Browser DX9 outdoor height map",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/web/seams/rb_shade/01.inc",
+        "src/web/seams/rb_shade/02.inc",
+        "src/web/seams/rb_shade/03.inc",
+        "src/web/seams/rb_shade/04.inc",
+        "src/web/seams/rb_shade/05.inc",
+        "src/web/seams/rb_shade/06.inc",
+        "src/PC/gfx_d3d/rb_shade.c",
+        "src/PC/universal/com_math.c",
+        "src/headers/common_types.h"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_outdoor.c"
+      ]
+    },
+    {
+      "label": "Browser program images and automatic texture detail",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/gfx_d3d/r_rendertarget.c",
+        "src/PC/gfx_d3d/r_texturemem.c",
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/web/seams/r_rendertarget/01.inc",
+        "src/web/seams/r_rendertarget/02.inc"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_image.c"
+      ]
+    },
+    {
+      "label": "Browser post-sun and saved-screen image ownership",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/web/seams/r_rendertarget/01.inc",
+        "src/web/seams/r_rendertarget/02.inc",
+        "src/PC/gfx_d3d/r_image.c",
+        "src/headers/common_types.h"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_rendertarget.c"
+      ]
+    },
+    {
+      "label": "Browser screen text callbacks, renderer export slots and recording label",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/gfx_d3d/r_font.c",
+        "src/PC/gfx_d3d/r_init.c",
+        "src/PC/win32/win_threads.c",
+        "src/headers/PC/universal/com_math.h",
+        "src/PC/client_mp/cl_scrn_mp.c"
+      ],
+      "sources": [
+        "src/headers/PC/universal/com_math.h"
+      ]
+    },
+    {
+      "label": "Browser font drawing uses the typed command submission call",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/qcommon/cod2x.h"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_font.c"
+      ]
+    },
+    {
+      "label": "Browser static 2D textures",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/cod2_host.h",
+        "src/headers/PC/gfx_d3d/gfx_types.h",
+        "src/PC/gfx_d3d/r_image_load_common.c",
+        "src/PC/gfx_d3d/r_image.c",
+        "src/Mac/DirectX_9/CDirect3DDevice.c",
+        "src/Mac/DirectX_9/CDirect3DSurface.c",
+        "src/Mac/DirectX_9/MacOpenGLUtils.c",
+        "src/web/seams/CDirect3DTexture/01.inc",
+        "src/web/seams/r_image_load_obj/01.inc",
+        "src/web/seams/r_image_load_obj/02.inc",
+        "src/web/seams/r_image_load_obj/03.inc",
+        "src/web/seams/r_image_load_obj/04.inc",
+        "src/web/seams/r_image_load_obj/05.inc",
+        "src/web/webgl2_compat.c",
+        "src/web/webgl2_compat.h",
+        "src/web/texture_state.h"
+      ],
+      "sources": [
+        "src/Mac/DirectX_9/CDirect3DTexture.c",
+        "src/PC/gfx_d3d/r_image_load_obj.c"
+      ]
+    },
+    {
+      "label": "Browser volume image mip and slice upload dispatch",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [],
+      "sources": [
+        "src/PC/gfx_d3d/r_image_load_common.c"
+      ]
+    },
+    {
+      "label": "Browser CoD2x HUD settings and chat placeholder handling",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/qcommon/cod2x.h"
+      ],
+      "sources": [
+        "src/PC/qcommon/cod2x_features.c",
+        "src/PC/qcommon/cod2x_features.h"
+      ]
+    },
+    {
+      "label": "Browser multiplayer event dispatch",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/PC/cgame_mp/cg_local.h",
+        "src/PC/universal/com_math.c",
+        "src/PC/game_mp/g_scr_main_mp.c",
+        "src/PC/EffectsCore/Fxexport.c",
+        "src/PC/EffectsCore/FxScheduler.c",
+        "src/PC/EffectsCore/FxUtil.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_event_mp.c"
+      ]
+    },
+    {
+      "label": "Browser moving platforms and looped effect dispatch",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/common_types.h",
+        "src/headers/cod2_platform.h",
+        "src/headers/PC/cgame_mp/cg_local.h",
+        "src/PC/universal/com_math.c",
+        "src/PC/game_mp/g_scr_main_mp.c",
+        "src/PC/qcommon/msg_mp.c",
+        "src/PC/xanim/xanim.c",
+        "src/PC/cgame_mp/cg_view_mp.c",
+        "src/PC/EffectsCore/Fxexport.c",
+        "src/PC/EffectsCore/FxScheduler.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_ents_mp.c"
+      ]
+    },
+    {
+      "label": "Browser server item movement and attachment points",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/universal/com_math.c"
+      ],
+      "sources": [
+        "src/PC/game_mp/g_items_mp.c",
+        "src/PC/game_mp/g_utils_mp.c"
+      ]
+    },
+    {
+      "label": "Browser graphics device and texture memory",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/Mac/Tools/MacDisplay.c",
+        "src/Mac/DirectX_9/CDirect3DDevice.c",
+        "src/headers/common_types.h"
+      ],
+      "sources": [
+        "src/Mac/DirectX_9/CDirect3D.c",
+        "src/Mac/DirectX_9/CDirect3DVertexShader.c",
+        "src/PC/gfx_d3d/r_texturemem.c",
+        "src/Mac/DirectX_9/CDirect3DCubeTexture.c",
+        "src/Mac/DirectX_9/CDirect3DSurface.c",
+        "src/Mac/DirectX_9/CDirect3DVolumeTexture.c",
+        "src/web/webgl2_compat.h"
+      ]
+    },
+    {
+      "label": "Browser skinned vertices and sprite projection",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [],
+      "sources": [
+        "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
+        "src/PC/gfx_d3d/rb_tess.c"
+      ]
+    },
+    {
+      "label": "Browser player and corpse animation",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/cgame_mp/cg_view_mp.c",
+        "src/PC/cgame_mp/cg_ents_mp.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_players_mp.c",
+        "src/PC/cgame_mp/cg_snapshot_mp.c",
+        "src/PC/xanim/xanim.c"
+      ]
+    },
+    {
+      "label": "Browser mover collision masks",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [],
+      "sources": [
+        "src/PC/game_mp/g_mover_mp.c"
+      ]
+    },
+    {
+      "label": "Browser JPEG capture and texture decoding",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/win32/win_jpeg.h",
+        "src/PC/jpeg-6/jpeglib.h",
+        "src/PC/gfx_d3d/r_screenshot.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_jpeg.c",
+        "src/win32/win_jpeg.c"
+      ]
+    },
+    {
+      "label": "Browser player prediction",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/PC/cgame_mp/cg_ents_mp.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_predict_mp.c",
+        "src/PC/cgame_mp/cg_playerstate_mp.c"
+      ]
+    },
+    {
+      "label": "Browser movement and weapon state",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [],
+      "sources": [
+        "src/PC/bgame/bg_pmove.c",
+        "src/PC/bgame/bg_weapons.c",
+        "src/PC/bgame/bg_slidemove.c"
+      ]
+    },
+    {
+      "label": "Browser console toggle and menu keyboard input",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/platform/macos_input_policy.h",
+        "src/platform/macos_system.c",
+        "src/PC/client_mp/cl_console_mp.c",
+        "src/web/shell.html",
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc",
+        "src/web/seams/linux_input/03.inc",
+        "src/web/seams/linux_input/04.inc",
+        "src/web/seams/linux_input/05.inc",
+        "src/web/seams/linux_input/06.inc",
+        "src/web/seams/linux_input/07.inc",
+        "src/web/seams/cl_console_mp/01.inc"
+      ],
+      "sources": [
+        "src/PC/client_mp/cl_keys_mp.c",
+        "src/unix/linux_input.c"
+      ]
+    },
+    {
+      "label": "Browser console viewport height",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [],
+      "sources": [
+        "src/PC/client_mp/screen_placement_mp.c"
+      ]
+    },
+    {
+      "label": "Browser multiplayer compass markers",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_compassfriendlies_mp.c"
+      ]
+    },
+    {
+      "label": "Browser multiplayer scoreboard",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_scoreboard_mp.c"
+      ]
+    },
+    {
+      "label": "Browser renderer commands and sun settings",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/web/seams/r_sky/01.inc",
+        "src/PC/universal/dvar.c",
+        "src/stubs/link_stubs.c",
+        "src/PC/gfx_d3d/r_material.c",
+        "src/PC/gfx_d3d/r_staticmodelcache.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/r_cmds.c",
+        "src/PC/gfx_d3d/r_sky.c"
+      ]
+    },
+    {
+      "label": "Browser sun sprites and flares",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/common_types.h",
+        "src/PC/gfx_d3d/r_sky.c",
+        "src/PC/gfx_d3d/rb_backend.c",
+        "src/PC/gfx_d3d/rb_state.c",
+        "src/Mac/DirectX_9/CDirect3DDevice.c",
+        "src/Mac/DirectX_9/MacOpenGLUtils.c",
+        "src/web/seams/CDirect3DDevice/10.inc",
+        "src/web/webgl2_compat.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/rb_sky.c"
+      ]
+    },
+    {
+      "label": "Browser shared registration declarations",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/PC/universal/dvar.c",
+        "src/stubs/link_stubs.c",
+        "src/web/seams/bg_jump/01.inc",
+        "src/web/seams/bg_mantle/01.inc",
+        "src/web/seams/cl_input/01.inc",
+        "src/web/seams/sv_game_mp/01.inc"
+      ],
+      "sources": [
+        "src/Mac/Main/mac_input.c",
+        "src/PC/bgame/bg_jump.c",
+        "src/PC/bgame/bg_mantle.c",
+        "src/PC/client_mp/cl_input.c",
+        "src/PC/server_mp/sv_game_mp.c"
+      ]
+    },
+    {
+      "label": "Browser language selection",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/PC/universal/dvar.c",
+        "src/stubs/link_stubs.c",
+        "src/web/seams/stringed_hooks/01.inc",
+        "src/PC/ui/ui_shared_obj.c"
+      ],
+      "sources": [
+        "src/PC/stringed/stringed_hooks.c"
+      ]
+    },
+    {
+      "label": "Browser game memory reservation",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/dvar_register.h",
+        "src/PC/universal/dvar.c",
+        "src/stubs/link_stubs.c",
+        "src/web/seams/com_memory/01.inc"
+      ],
+      "sources": [
+        "src/PC/universal/com_memory.c"
+      ]
+    },
+    {
+      "label": "Browser local automatic recordings",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/qcommon/cod2x_demo.h",
+        "src/headers/cod2_feature_config.h"
+      ],
+      "sources": [
+        "src/PC/qcommon/cod2x_demo.c"
+      ]
+    },
+    {
+      "label": "Browser dvar declarations",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/dvar_register.h",
+        "src/web/seams/sv_ccmds_mp/01.inc",
+        "src/PC/server_mp/cod2x_stop_gametype.h",
+        "src/PC/universal/dvar.c",
+        "src/web/dvar_register.h"
+      ],
+      "sources": [
+        "src/PC/server_mp/sv_ccmds_mp.c"
+      ]
+    },
+    {
+      "label": "Browser offhand HUD opacity",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/cgame_mp/cg_newDraw_mp.c",
+        "src/PC/universal/dvar.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/offhandweapons_mp.c"
+      ]
+    },
+    {
+      "label": "Browser server list and cached flags",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/headers/cod2_feature_config.h",
+        "src/PC/client_mp/cl_ui_pc_mp.c",
+        "src/PC/ui_mp/ui_main_mp.c",
+        "src/PC/universal/dvar.c",
+        "src/web/seams/cl_main_pc_mp/01.inc",
+        "src/web/seams/cl_main_pc_mp/02.inc",
+        "src/web/seams/ui_main_mp/03.inc",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/web/seams/cl_main_mp/01.inc",
+        "src/web/seams/cl_main_mp/02.inc",
+        "src/web/seams/cl_main_mp/03.inc"
+      ],
+      "sources": [
+        "src/PC/client_mp/cl_main_pc_mp.c",
+        "src/PC/client_mp/cl_ui_mp.c",
+        "src/headers/cod2_defs.h"
+      ]
+    },
+    {
+      "label": "Browser menu macro expansion",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_platform.h",
+        "src/PC/botlib/l_script.c",
+        "src/PC/botlib/l_memory.c"
+      ],
+      "sources": [
+        "src/PC/botlib/l_precomp.c"
+      ]
+    },
+    {
+      "label": "Browser function declarations",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [],
+      "sources": [
+        "src/PC/qcommon/msg_mp.c",
+        "src/PC/script/scr_animtree.c",
+        "src/headers/PC/script/scr_funcs.h",
+        "src/Mac/DirectX_9/CColorConverter.c",
+        "src/Mac/Main/mac_syscon.c",
+        "src/Mac/Tools/MacDisplay.c",
+        "src/Mac/Tools/MacMSS_Object.c",
+        "src/Mac/Tools/MacTools.c",
+        "src/PC/win32/win_shared.c",
+        "src/headers/PC/bgame/bg_funcs.h",
+        "src/imports/agl.h",
+        "src/imports/corefoundation.h",
+        "src/imports/libc.h",
+        "src/imports/opengl.h",
+        "src/stubs/audio_stubs.c",
+        "src/stubs/corefoundation_stubs.c",
+        "src/stubs/macos_compat.c",
+        "src/web/wasm_aliases.c"
+      ]
+    },
+    {
+      "label": "Browser CoD2x client controls, identity and match host",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/web/seams/cod2x_runtime/01.inc",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc",
+        "src/PC/cgame_mp/cg_view_mp.c",
+        "src/PC/client_mp/cl_input.c",
+        "src/PC/game_mp/g_cmds_mp.c",
+        "src/PC/game_mp/g_weapon_mp.c",
+        "src/PC/qcommon/cod2x_features.c",
+        "src/PC/qcommon/cod2x_features.h",
+        "src/PC/server_mp/sv_main_mp.c"
+      ],
+      "sources": [
+        "src/PC/bgame/bg_animation_mp.c",
+        "src/PC/bgame/cod2x_animation.h",
+        "src/PC/cgame_mp/cg_weapons.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/game_mp/g_client_script_cmd_mp.c",
+        "src/PC/game_mp/g_cod2x_wallbang.c",
+        "src/PC/game_mp/g_cod2x_wallbang.h",
+        "src/PC/game_mp/g_main_mp.c",
+        "src/PC/game_mp/g_scr_main_mp.c",
+        "src/PC/gfx_d3d/r_staticmodelcache.c",
+        "src/PC/qcommon/cmd.c",
+        "src/PC/qcommon/cod2x.h",
+        "src/PC/qcommon/cod2x_pose.c",
+        "src/PC/qcommon/cod2x_runtime.c",
+        "src/PC/qcommon/net_chan_mp.c",
+        "src/PC/server_mp/cod2x_client_identity.h",
+        "src/PC/server_mp/cod2x_host_protocol.h",
+        "src/PC/server_mp/cod2x_server.c",
+        "src/PC/server_mp/cod2x_server.h",
+        "src/PC/server_mp/sv_client_mp.c",
+        "src/PC/server_mp/sv_init_mp.c",
+        "src/PC/cgame_mp/cg_cod2x_radar.c",
+        "src/PC/cgame_mp/cg_cod2x_spectator.h",
+        "src/PC/qcommon/cdkey_hash.h",
+        "src/PC/qcommon/cod2x_identity.c"
+      ]
+    },
+    {
+      "label": "Browser match summaries",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/web/match_history.c",
+        "src/web/seams/common/10.inc",
+        "src/headers/cod2_host.h",
+        "src/PC/client_mp/cl_main_mp.c"
+      ],
+      "sources": [
+        "src/PC/client_mp/cl_parse_mp.c",
+        "src/PC/qcommon/frame_activity.h",
+        "src/PC/qcommon/match_summary.c",
+        "src/PC/qcommon/match_summary.h",
+        "src/PC/qcommon/common.c"
+      ]
+    },
+    {
+      "label": "Browser recording player",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/headers/cod2_host.h",
+        "src/web/seams/cl_demo_seek/01.inc",
+        "src/web/seams/cl_main_mp/01.inc",
+        "src/web/seams/linux_input/01.inc",
+        "src/web/seams/linux_input/02.inc",
+        "src/PC/cgame_mp/cg_players_mp.c",
+        "src/PC/client_mp/cl_demo_seek.c",
+        "src/PC/client_mp/cl_demo_seek.h",
+        "src/PC/client_mp/cl_keys_mp.c",
+        "src/PC/client_mp/cl_main_mp.c",
+        "src/PC/qcommon/common.c"
+      ],
+      "sources": [
+        "src/PC/cgame_mp/cg_demo_bar.c",
+        "src/PC/cgame_mp/cg_demo_bar.h",
+        "src/PC/cgame_mp/cg_draw_mp.c",
+        "src/PC/client_mp/cl_cgame_mp.c",
+        "src/PC/gfx_d3d/r_scene.c",
+        "src/PC/qcommon/demo_facts.c"
+      ]
+    },
+    {
+      "label": "Browser render scale",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/web/seams/r_rendertarget/03.inc",
+        "src/web/seams/rb_backend/01.inc",
+        "src/web/seams/r_init/01.inc",
+        "src/web/seams/r_init/05.inc",
+        "src/web/seams/r_init/06.inc",
+        "src/PC/gfx_d3d/r_dvars.c",
+        "src/PC/gfx_d3d/r_rendertarget.c",
+        "src/PC/gfx_d3d/rb_backend.c",
+        "src/PC/gfx_d3d/rb_imagefilter.c"
+      ],
+      "sources": [
+        "src/PC/gfx_d3d/rb_state.c",
+        "src/headers/cod2_platform.h",
+        "src/web/webgl2_compat.c"
+      ]
+    },
+    {
+      "label": "Browser fixed drawing programs",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [
+        "src/web/webgl2_compat.c"
+      ],
+      "sources": [
+        "src/Mac/DirectX_9/D3DXShader.c"
+      ]
+    },
+    {
+      "label": "Browser script compiler and script memory",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [],
+      "sources": [
+        "src/PC/script/scr_compiler.c",
+        "src/PC/script/scr_memorytree.c",
+        "src/PC/script/scr_parser.c",
+        "src/PC/script/scr_stringlist.c",
+        "src/PC/script/scr_yacc.c",
+        "src/PC/script/yyparse_impl.h"
+      ]
+    },
+    {
+      "label": "Browser corrections the Mac and Windows builds already had",
+      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
+      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "dependencies": [],
+      "sources": [
+        "src/PC/EffectsCore/FxArchive.c",
+        "src/PC/EffectsCore/FxMemMgr.c",
+        "src/PC/EffectsCore/FxSystem.c",
+        "src/PC/EffectsCore/FxUtil.c",
+        "src/PC/EffectsCore/fx_memory.h",
+        "src/PC/cgame_mp/cg_consolecmds_mp.c",
+        "src/PC/cgame_mp/cg_drawtools_mp.c",
+        "src/PC/cgame_mp/cg_localents_mp.c",
+        "src/PC/cgame_mp/cg_registergraphics_new.c",
+        "src/PC/client_mp/cl_cin_mp.c",
+        "src/PC/client_mp/cl_net_chan_mp.c",
+        "src/PC/game/g_load_utils.c",
+        "src/PC/game_mp/g_client_mp.c",
+        "src/PC/game_mp/g_missile_mp.c",
+        "src/PC/game_mp/g_svcmds_mp.c",
+        "src/PC/game_mp/g_trigger_mp.c",
+        "src/PC/gfx_d3d/r_font_load_obj.c",
+        "src/PC/gfx_d3d/r_light.c",
+        "src/PC/gfx_d3d/r_light_load_obj.c",
+        "src/PC/gfx_d3d/r_marks.c",
+        "src/PC/gfx_d3d/r_material_disk.h",
+        "src/PC/gfx_d3d/r_specularityimage.c",
+        "src/PC/gfx_d3d/r_staticmodel_load_obj.c",
+        "src/PC/gfx_d3d/r_utils.c",
+        "src/PC/gfx_d3d/r_water.c",
+        "src/PC/gfx_d3d/r_water_load_obj.c",
+        "src/PC/gfx_d3d/rb_debug.c",
+        "src/PC/gfx_d3d/rb_fog.c",
+        "src/PC/qcommon/cm_load.c",
+        "src/PC/qcommon/cod2x_text.c",
+        "src/PC/qcommon/dobj_management.c",
+        "src/PC/qcommon/statmonitor.c",
+        "src/PC/server_mp/sv_net_chan_mp.c",
+        "src/PC/xanim/xmodel.c",
+        "src/PC/server_mp/sv_world_mp.c",
+        "src/PC/ui_mp/ui_atoms.c",
+        "src/PC/universal/com_shared.c",
+        "src/PC/universal/com_sndalias.c",
+        "src/PC/universal/surfaceflags.c",
+        "src/PC/win32/cinematics.c",
+        "src/headers/PC/EffectsCore/fx_public.h",
+        "src/headers/PC/gfx_d3d/gfx_types.h"
+      ]
+    }
+  ],
   "native_entries": [
     {
       "id": "Mac OpenGL decal depth bias",
@@ -375,6 +2357,40 @@ and their reviewed commit.
     }
   ],
   "entries": [
+    {"id": "Effect attachment orientation", "source": "src/PC/EffectsCore/FxPrimitives.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxPrimitives.c.o"]},
+    {"id": "Effect flag terminator", "source": "src/PC/EffectsCore/FxTemplate.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/EffectsCore/FxTemplate.c.o"]},
+    {"id": "Weapon parser result and file header check", "source": "src/PC/bgame/bg_weapons_load_obj.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/bgame/bg_weapons_load_obj.c.o"]},
+    {"id": "Client setting registration", "source": "src/PC/cgame_mp/cg_main_mp.c"},
+    {"id": "HUD setting registration", "source": "src/PC/cgame_mp/cg_newDraw_mp.c"},
+    {"id": "Offhand setting registration", "source": "src/PC/cgame_mp/offhandweapons_mp.c"},
+    {"id": "Console completion and thread query", "source": "src/PC/client_mp/cl_console_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/client_mp/cl_console_mp.c.o"]},
+    {"id": "Server cache lengths", "source": "src/PC/client_mp/cl_ui_pc_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/client_mp/cl_ui_pc_mp.c.o"]},
+    {"id": "Retail key editor registration", "source": "src/PC/client_mp/cl_ui_mp.c"},
+    {"id": "Screen text and thread query", "source": "src/PC/client_mp/cl_scrn_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/client_mp/cl_scrn_mp.c.o"]},
+    {"id": "Client script field callbacks", "source": "src/PC/game_mp/g_client_fields_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_client_fields_mp.c.o"]},
+    {"id": "Player script method results and weapon comparison declaration", "source": "src/PC/game_mp/g_client_script_cmd_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_client_script_cmd_mp.c.o"]},
+    {"id": "Model control tags and mounted gun floor placement (server)", "source": "src/PC/game_mp/g_misc_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_misc_mp.c.o"]},
+    {"id": "Script builtin results", "source": "src/PC/game_mp/g_scr_main_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_scr_main_mp.c.o"]},
+    {"id": "Map tree and model flags declarations", "source": "src/PC/gfx_d3d/r_bsp_load_obj.c"},
+    {"id": "Graphics device release", "source": "src/PC/gfx_d3d/r_init.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/r_init.c.o"]},
+    {"id": "Material resource release", "source": "src/PC/gfx_d3d/r_material.c"},
+    {"id": "Shader constant table release", "source": "src/PC/gfx_d3d/r_material_load_obj.c"},
+    {"id": "Model enumeration callback", "source": "src/PC/gfx_d3d/r_model.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/r_model.c.o"]},
+    {"id": "Static buffer unlock", "source": "src/PC/gfx_d3d/r_staticmodelcache.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/r_staticmodelcache.c.o"]},
+    {"id": "Surface buffer release", "source": "src/PC/gfx_d3d/r_xsurface_optimize.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/r_xsurface_optimize.c.o"]},
+    {"id": "Engine error predicate", "source": "src/PC/qcommon/common.c", "objects": ["CMakeFiles/cod2_linux.dir/src/PC/qcommon/common.c.o", "CMakeFiles/cod2_lnxded.dir/src/PC/qcommon/common.c.o"]},
+    {"id": "Console setting types", "source": "src/PC/qcommon/dvar_cmds.c"},
+    {"id": "Server record layout and trace lines", "source": "src/headers/PC/server_mp/sv_types.h"},
+    {"id": "The player's settings while a recording plays", "source": "src/PC/client_mp/cl_demo_seek.c"},
+    {"id": "The player's settings while a recording plays, declarations", "source": "src/PC/client_mp/cl_demo_seek.h"},
+    {"id": "Message character cleanup", "source": "src/PC/qcommon/msg_mp.c"},
+    {"id": "Script source loading", "source": "src/PC/script/scr_main.c"},
+    {"id": "Server initialization types", "source": "src/PC/server_mp/sv_init_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/server_mp/sv_init_mp.c.o"]},
+    {"id": "Snapshot client record stride", "source": "src/PC/server_mp/sv_snapshot_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/server_mp/sv_snapshot_mp.c.o"]},
+    {"id": "Game script callback declarations", "source": "src/headers/PC/game_mp/g_funcs.h"},
+    {"id": "Script initializer declaration", "source": "src/headers/PC/script/scr_funcs.h"},
+    {"id": "Renderer text export types", "source": "src/headers/PC/universal/com_math.h"},
+
     {
       "id": "Original 1.3 chat background",
       "source": "src/PC/cgame_mp/cg_draw_mp.c",
@@ -539,11 +2555,6 @@ and their reviewed commit.
     {"id": "File handles and removal", "source": "src/PC/universal/com_files.c"},
     {"id": "Hit location table shorter than its header", "source": "src/PC/game_mp/g_combat_mp.c"},
     {
-      "id": "Mounted gun floor placement (server)",
-      "source": "src/PC/game_mp/g_misc_mp.c",
-      "objects": ["CMakeFiles/cod2_objs.dir/src/PC/game_mp/g_misc_mp.c.o"]
-    },
-    {
       "id": "Mounted gun floor placement (client)",
       "source": "src/PC/cgame_mp/cg_players_mp.c",
       "objects": ["CMakeFiles/cod2_objs.dir/src/PC/cgame_mp/cg_players_mp.c.o"]
@@ -551,7 +2562,6 @@ and their reviewed commit.
     {"id": "Damaged archives", "source": "src/PC/zlib/unzip.c"},
     {"id": "Table sizes in mods, animation notes", "source": "src/PC/xanim/xanim.c"},
     {"id": "Table sizes in mods, animation script", "source": "src/PC/bgame/bg_animation_mp.c"},
-    {"id": "Weapon file shorter than its header", "source": "src/PC/bgame/bg_weapons_load_obj.c"},
     {"id": "Sound global expression", "source": "src/PC/win32/snd_driver.c"},
     {"id": "Ban-list symbol spelling and script parser counter size", "source": "src/blobs/bss.c"},
     {"id": "Image filter pass limit", "source": "src/PC/gfx_d3d/rb_imagefilter.c"},
@@ -561,13 +2571,9 @@ and their reviewed commit.
     {"id": "Void shader helpers", "source": "src/Mac/DirectX_9/CDirect3DPixelShader.c"},
     {"id": "Void video card helper", "source": "src/Mac/Main/mac_configure.c"},
     {"id": "Void preferences writer", "source": "src/Mac/Tools/MacPreferences.c"},
-    {"id": "Script weapon comparison declaration", "source": "src/PC/game_mp/g_client_script_cmd_mp.c"},
     {"id": "Unused entity attachment mask", "source": "src/PC/game_mp/g_utils_mp.c"},
     {"id": "Socket option buffer type", "source": "src/PC/win32/win_net.c"},
-    {"id": "Menus that fail to load", "source": "src/PC/qcommon/common.c"},
-    {"id": "Bolted effect with the effects memory full", "source": "src/PC/EffectsCore/FxPrimitives.c"},
     {"id": "More player slots during a match", "source": "src/PC/universal/dvar.c"},
-    {"id": "More player slots during a match, server start", "source": "src/PC/server_mp/sv_init_mp.c"},
     {"id": "More player slots during a match, restart", "source": "src/PC/server_mp/sv_ccmds_mp.c"},
     {"id": "Effects nested without end", "source": "src/PC/EffectsCore/GenericParser2.c"},
     {"id": "Effects nested without end, effects that name each other", "source": "src/PC/EffectsCore/FxScheduler.c"},
@@ -575,7 +2581,6 @@ and their reviewed commit.
     {"id": "Outside web page request, the opening call", "source": "src/unix/linux_common.c"},
     {"id": "Outside web page request, the older Windows build", "source": "src/win32/win32_stubs.c"},
     {"id": "Damaged model and animation files", "source": "src/PC/xanim/xanim_load_obj.c"},
-    {"id": "Cached static model triangles", "source": "src/PC/gfx_d3d/r_staticmodelcache.c"},
     {"id": "Damaged maps, text that ends within quotes", "source": "src/PC/universal/q_parse.c"},
     {"id": "Damaged image files", "source": "src/PC/gfx_d3d/r_image_wavelet.c"},
     {"id": "Image levels a texture lacks", "source": "src/PC/gfx_d3d/r_image_load_common.c"},
@@ -584,17 +2589,24 @@ and their reviewed commit.
     {"id": "Numbers from a server, events", "source": "src/PC/cgame_mp/cg_event_mp.c"},
     {"id": "Two bones of one name", "source": "src/PC/xanim/dobj.c"},
     {"id": "Jumping in a recording, effects", "source": "src/PC/EffectsCore/Fxexport.c"},
-    {"id": "Jumping in a recording, messages and ambience", "source": "src/PC/cgame_mp/cg_main_mp.c"},
     {"id": "Jumping in a recording, marks", "source": "src/PC/cgame_mp/cg_marks_mp.c"},
     {"id": "Jumping in a recording, frames that are not drawn", "source": "src/PC/cgame_mp/cg_view_mp.c"},
-    {"id": "Jumping in a recording, health display", "source": "src/PC/cgame_mp/cg_newDraw_mp.c"},
     {"id": "Jumping in a recording, scene", "source": "src/PC/gfx_d3d/r_scene.c"},
     {"id": "Recording control bar, HUD elements", "source": "src/PC/cgame_mp/cg_hudelem_mp.c"},
     {"id": "Recording control bar and cameras, mouse", "source": "src/PC/client_mp/cl_input.c"},
-    {"id": "Recording control bar, drawing", "source": "src/PC/client_mp/cl_scrn_mp.c"},
     {"id": "Recording playback, sound", "source": "src/PC/snd.c"},
     {"id": "Menu files with mistakes, loader", "source": "src/PC/ui/ui_shared_obj.c"},
-    {"id": "Menu files with mistakes, items", "source": "src/PC/ui/ui_utils.c"}
+    {"id": "Menu files with mistakes, items", "source": "src/PC/ui/ui_utils.c"},
+    {"id": "Outside web page request, the question", "source": "src/PC/client_mp/cl_web_question.c"},
+    {"id": "Drawing command length", "source": "src/PC/gfx_d3d/r_rendercmds.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/r_rendercmds.c.o"]},
+    {"id": "One declaration for caller and definition, texture formats", "source": "src/Mac/DirectX_9/MacOpenGLUtils.c", "objects": ["CMakeFiles/cod2_objs.dir/src/Mac/DirectX_9/MacOpenGLUtils.c.o"]},
+    {"id": "One declaration for caller and definition, display", "source": "src/Mac/Tools/MacDisplay.c"},
+    {"id": "One declaration for caller and definition, spawning", "source": "src/PC/game_mp/g_spawn_mp.c"},
+    {"id": "One declaration for caller and definition, renderer", "source": "src/PC/gfx_d3d/rb_backend.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/gfx_d3d/rb_backend.c.o"]},
+    {"id": "One declaration for caller and definition, server game", "source": "src/PC/server_mp/sv_game_mp.c", "objects": ["CMakeFiles/cod2_objs.dir/src/PC/server_mp/sv_game_mp.c.o"]},
+    {"id": "One declaration for caller and definition, sound aliases", "source": "src/PC/universal/com_sndalias.c"},
+    {"id": "One declaration for caller and definition, Apple's functions", "source": "src/stubs/carbon_stubs.c"},
+    {"id": "One declaration for caller and definition, Apple's types", "source": "src/stubs/carbon_stubs.h"}
   ]
 }
 ```

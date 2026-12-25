@@ -1,6 +1,4 @@
-#if defined(COD2_X64)
 #include "PC/qcommon/port_debug.h"
-#endif
 #if defined(COD2_X64)
 #include <stdlib.h>
 #endif
@@ -16,7 +14,7 @@ extern unsigned int FindVariable(unsigned int parentId, unsigned int value);
 extern unsigned long long Scr_EvalVariable(unsigned int id);
 extern VariableUnion *GetVariableValueAddress(unsigned int id);
 extern void AddRefToValue(int type, VariableUnion u);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void RemoveRefToValue(int type, VariableUnion u);
 #endif
 extern void Scr_EvalBinaryOperator(int op, VariableValue *value1, VariableValue *value2);
@@ -31,7 +29,7 @@ extern unsigned int GetArray(unsigned int id);
 extern void SetVariableValue(unsigned int id, VariableValue *value);
 extern void Com_Error(int code, const char *fmt, ...);
 extern void CompileError(unsigned int sourcePos, const char *fmt, ...);
-#if defined(COD2_X64) && (defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
+#if COD2_RECONCILED && (COD2_HOSTED || defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
 extern void CompileError2(const char *codePos, const char *msg, ...);
 #else
 extern void CompileError2(int codePos, const char *msg);
@@ -90,7 +88,7 @@ static const char str_dbg_before_lt[] = "before-LinkThread";
 #define SCRAP ((scrAnimPub_t *)imp_scrAnimPub)
 #define SCRPP ((scrParserPub_t *)imp_scrParserPub)
 #define SCRVP (&scrVarPub)
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
 /* Bytecode operands remain packed even when an allocator name says Align. */
 static void Scr_StorePackedShort(void *destination, short value)
@@ -139,11 +137,7 @@ static void Scr_StorePackedFloat(void *destination, float value)
 #define SCRCOMP_CHILD_BLOCK_BYTES 0x1000
 #endif
 
-#ifndef __EMSCRIPTEN__
 static unsigned int LinkThread(unsigned int threadId, VariableValue *pos, int allowFarCall) __attribute_regparm__(3);
-#else
-static unsigned int LinkThread(unsigned int threadId, VariableUnion (*pos)[16]);
-#endif
 static unsigned int SpecifyThreadPosition(unsigned int threadId, unsigned int name, unsigned int sourcePos, int type) __attribute_regparm__(3);
 static void Scr_EvalVariableValue(unsigned int id, VariableValue *value);
 #if defined(COD2_X64)
@@ -187,7 +181,6 @@ static void Scr_EmitLocalVarsRemove(scr_block_t *block, int count);
 static void Scr_MergeBranchChildBlocks(scr_block_t *block, scr_block_t **childBlocks, int childCount);
 static intptr_t *ScriptStatementListFirstExecNode(sval_t val);
 
-#ifndef __EMSCRIPTEN__
 static unsigned int __attribute_regparm__(3)
     LinkThread(unsigned int threadId, VariableValue *pos, int allowFarCall)
 {
@@ -216,12 +209,12 @@ static unsigned int __attribute_regparm__(3)
 
         if (pos->type == SCRCOMP_VAR_DEVELOPER_CODEPOS) {
             if (type == SCRCOMP_VAR_CODEPOS) {
-#    if defined(COD2_X64) && (defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
+#    if COD2_RECONCILED && (COD2_HOSTED || defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
                 CompileError2(codePtr, "normal script cannot reference a function in a /# ... #/ comment");
 #    else
                 CompileError2( (int)(codePtr), "normal script cannot reference a function in a /# ... #/ comment");
 #    endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 return 0;
 #else
                 continue;
@@ -233,22 +226,22 @@ static unsigned int __attribute_regparm__(3)
                 fprintf(stderr, "[UNKFN-LINKTHREAD-169 nodef] threadId=%u count=%d i=%d valueId=%u progoff=%d\n",
                         threadId, count, i, valueId, (int)(codePtr - SCRVP->programBuffer));
 #    endif
-#    if defined(COD2_X64) && (defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
+#    if COD2_RECONCILED && (COD2_HOSTED || defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
                 CompileError2(codePtr, "unknown function");
 #    else
                 CompileError2( (int)(codePtr), "unknown function");
 #    endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 return 0;
 #else
                 continue;
 #endif
             }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         }
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (!allowFarCall && Scr_LoadPackedInt(codePtr) == 1) {
 #else
             if (!allowFarCall && *(int *)codePtr == 1) {
@@ -257,18 +250,18 @@ static unsigned int __attribute_regparm__(3)
                 fprintf(stderr, "[UNKFN-LINKTHREAD-174 farcall] threadId=%u progoff=%d\n",
                         threadId, (int)(codePtr - SCRVP->programBuffer));
 #    endif
-#    if defined(COD2_X64) && (defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
+#    if COD2_RECONCILED && (COD2_HOSTED || defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64))
                 CompileError2(codePtr, "unknown function");
 #    else
                 CompileError2( (int)(codePtr), "unknown function");
 #    endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 return 0;
 #else
                 continue;
 #endif
             }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
         }
 #endif
 
@@ -498,13 +491,13 @@ static Bool __attribute_regparm__(2)
 
         for (i = 0; i < 3; ++i) {
             if (constValue2[i].value.type == 5) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 vec[2 - i] = constValue2[i].value.u.floatValue;
 #else
                 vec[i] = constValue2[i].value.u.floatValue;
 #endif
             } else if (constValue2[i].value.type == 6) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 vec[2 - i] = (float)constValue2[i].value.u.intValue;
 #else
                 vec[i] = (float)constValue2[i].value.u.intValue;
@@ -709,7 +702,7 @@ static Bool __attribute_regparm__(3)
     constValue->sourcePos = sourcePos;
     return 1;
 }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
 static Bool Scr_CalcLocalVarsIsConstantTrue(sval_t expr)
 {
@@ -833,7 +826,7 @@ Scr_CalcLocalVarsNormalizeChildBlock(scr_block_t *child, const scr_block_t *pare
 {
     int i;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!child || !parent || parent->abortLevel) {
 #else
     if (!child || !parent) {
@@ -919,7 +912,7 @@ Scr_CalcLocalVarsMergeBranchChildBlocks(scr_block_t *block, scr_block_t **childB
         }
 
         if (child == childCount) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (block->localVarsCount > 63) {
                 Com_Error(1, "LOCAL_VAR_STACK_SIZE exceeded");
             }
@@ -1034,7 +1027,7 @@ Scr_CalcLocalVarsSwitchStatement(sval_t stmtlist, scr_block_t *block)
 
         if (currentBlock) {
             Scr_CalcLocalVarsStatement((uintptr_t)stmt, currentBlock);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (currentBlock->abortLevel) {
                 if (currentBlock->abortLevel == 2) {
                     currentBlock->abortLevel = 0;
@@ -1159,7 +1152,7 @@ static unsigned int __attribute_regparm__(2)
         oldContinueChildBlocks = SCRCG->continueChildBlocks;
         oldContinueChildCount = SCRCG->continueChildCount;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         breakChildBlocks = Scr_CalcLocalVarsIsConstantTrue(node[1])
             ? (scr_block_t **)Hunk_AllocateTempMemoryHighInternal(SCRCOMP_CHILD_BLOCK_BYTES) : NULL;
 #else
@@ -1212,7 +1205,7 @@ static unsigned int __attribute_regparm__(2)
         oldContinueChildBlocks = SCRCG->continueChildBlocks;
         oldContinueChildCount = SCRCG->continueChildCount;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         sval_t *condition = (sval_t *)(uintptr_t)node[2].node;
         breakChildBlocks = (condition[0].type != 0x41 || Scr_CalcLocalVarsIsConstantTrue(condition[1]))
             ? (scr_block_t **)Hunk_AllocateTempMemoryHighInternal(SCRCOMP_CHILD_BLOCK_BYTES) : NULL;
@@ -2055,14 +2048,10 @@ static unsigned int __attribute_regparm__(2)
             scope = FindVariable(scriptThreadTable, name);
             if (!scope) {
 #    ifdef LT_TRACE
-#if defined(COD2_X64)
                 COD2_NATIVE_TRACE_ONLY(
-#endif
                 fprintf(stderr, "[UNKFN-1844] file='%s' func='%s' pos=%u\n",
                         SL_ConvertToString((unsigned int)entry->filename), SL_ConvertToString(name), sourcePos);
-#if defined(COD2_X64)
                 )
-#endif
 #    endif
                 CompileError(sourcePos, "unknown function");
                 return 0;
@@ -2070,14 +2059,10 @@ static unsigned int __attribute_regparm__(2)
 
             if (GetVarType(scope) != SCRCOMP_VAR_POINTER) {
 #    ifdef LT_TRACE
-#if defined(COD2_X64)
                 COD2_NATIVE_TRACE_ONLY(
-#endif
                 fprintf(stderr, "[UNKFN-1849] file='%s' func='%s' pos=%u\n",
                         SL_ConvertToString((unsigned int)entry->filename), SL_ConvertToString(name), sourcePos);
-#if defined(COD2_X64)
                 )
-#endif
 #    endif
                 CompileError(sourcePos, "unknown function");
                 return 0;
@@ -2102,14 +2087,10 @@ static unsigned int __attribute_regparm__(2)
 
             if (value.type == SCRCOMP_VAR_INCLUDE_CODEPOS) {
 #    ifdef LT_TRACE
-#if defined(COD2_X64)
                 COD2_NATIVE_TRACE_ONLY(
-#endif
                 fprintf(stderr, "[UNKFN-1871] file='%s' func='%s' pos=%u\n",
                         SL_ConvertToString((unsigned int)entry->filename), SL_ConvertToString(name), sourcePos);
-#if defined(COD2_X64)
                 )
-#endif
 #    endif
                 CompileError(sourcePos, "unknown function");
                 return 0;
@@ -2259,7 +2240,7 @@ static int __attribute_regparm__(2)
         return 0;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (scrCompilePub.developer_statement) {
 #else
     if (scrCompilePub.programLen) {
@@ -2269,14 +2250,14 @@ static int __attribute_regparm__(2)
     }
 
     if (SCRVP->developer_script) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         scrCompilePub.developer_statement = 1;
 #else
         scrCompilePub.programLen = 1;
 #endif
     } else {
         *savedPos = TempMalloc(0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         scrCompilePub.developer_statement = 2;
 #else
         scrCompilePub.programLen = 2;
@@ -2293,7 +2274,7 @@ static void __attribute_regparm__(2)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     scrCompilePub.developer_statement = 0;
 #else
     scrCompilePub.programLen = 0;
@@ -3214,7 +3195,7 @@ static Bool __attribute_regparm__(3)
         return 0;
 
     case 74:
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!SCRAP->animTreeIndex) {
             CompileError(node[1].sourcePosValue, "#using_animtree was not specified");
             return 0;
@@ -4353,7 +4334,7 @@ static unsigned int __attribute_regparm__(3)
         return 0;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     case 0x38: {
         intptr_t *firstNode = ScriptStatementListFirstExecNode(node[2]);
         intptr_t *listNode = firstNode ? (intptr_t *)(uintptr_t)firstNode[1] : NULL;
@@ -4434,7 +4415,7 @@ static unsigned int __attribute_regparm__(3)
         int exprCount = 0;
         int signedCount = 0;
         intptr_t *firstNode;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         intptr_t *list = (intptr_t *)(uintptr_t)node[2].node;
         intptr_t *eventNode = NULL;
 #endif
@@ -4442,7 +4423,7 @@ static unsigned int __attribute_regparm__(3)
         EmitOpcode(0x7b, 1, 0);
         AddOpcodePos(node[3].sourcePosValue, 1);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         for (listNode = list ? (intptr_t *)(uintptr_t)list[0] : NULL; listNode; listNode = (intptr_t *)(uintptr_t)listNode[1]) {
 #else
         for (listNode = ScriptStatementListFirstExecNode(node[2]); listNode; listNode = (intptr_t *)(uintptr_t)listNode[1]) {
@@ -4450,7 +4431,7 @@ static unsigned int __attribute_regparm__(3)
             sval_t *exprNode = (sval_t *)(uintptr_t)listNode[0];
             if (exprNode && EmitOrEvalExpression(exprNode[0], &constValue, block))
                 EmitValue(&constValue);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             eventNode = listNode;
 #endif
             ++exprCount;
@@ -4462,7 +4443,7 @@ static unsigned int __attribute_regparm__(3)
             EmitValue(&constValue);
         EmitOpcode(0x79, signedCount - 2, 0);
         AddOpcodePos(node[4].sourcePosValue, 0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         firstNode = eventNode;
 #else
         firstNode = ScriptStatementListFirstExecNode(node[2]);
@@ -5564,7 +5545,7 @@ emit_switch_table:
 
     if (numCases > 1) {
         for (i = 0; i < numCases - 1; ++i) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             unsigned int value = (unsigned int)Scr_LoadPackedInt((byte *)caseTable + i * 8);
             if (value == (unsigned int)Scr_LoadPackedInt((byte *)caseTable + (i + 1) * 8)) {
 #else
@@ -6278,7 +6259,7 @@ static void Scr_MergeBranchChildBlocks(scr_block_t *block, scr_block_t **childBl
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     localVarsCreateCount = childBlocks[0]->localVarsPublicCount;
     for (child = 1; child < childCount; ++child) {
         if (localVarsCreateCount > childBlocks[child]->localVarsPublicCount) {
@@ -6611,50 +6592,3 @@ unsigned int EmitDeveloperStatementList(sval_t val, scr_block_t *block, sval_t *
     );
 }
 #    endif
-
-#else
-static unsigned int LinkThread(unsigned int threadId, VariableUnion (*pos)[16])
-{
-
-    unsigned int varId;
-    int count, i;
-    int allowFarCall = 0;
-
-    varId = FindVariable(threadId, 0);
-    if (!varId)
-        return 0;
-
-    count = Scr_EvalVariable(varId);
-    if (count <= 0)
-        return 0;
-
-    for (i = 0; i < count; i++) {
-        unsigned int valueId = FindVariable(threadId, i + 2);
-        int *value = (int *)GetVariableValueAddress(valueId);
-        int type = GetVarType(valueId);
-        int posType = ((int *)pos)[1];
-
-        if (posType == 0xc) {
-            if (type == 7) {
-                CompileError2(*value, (const char *)"normal script cannot reference a function in a /# ... #/ comment");
-                continue;
-            }
-        } else {
-            if (!posType) {
-                CompileError2(*value, (const char *)"unknown function");
-                continue;
-            }
-            if (!allowFarCall) {
-                int *target = (int *)*value;
-                if (*target == 1) {
-                    CompileError2(*value, (const char *)"unknown function");
-                    continue;
-                }
-            }
-        }
-
-        *(int *)*value = *(int *)pos;
-    }
-    return 0;
-}
-#endif

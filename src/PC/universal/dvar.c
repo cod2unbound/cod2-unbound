@@ -11,7 +11,7 @@ extern int dvar_modifiedFlags;
 extern dvar_t *sortedDvars;
 extern int dvarCount;
 static const dvar_t *dvar_cheats;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static dvar_t dvarPool[4096];
 #else
 static dvar_t dvarPool[1280];
@@ -38,7 +38,7 @@ enum {
     DVAR_FLAG_READONLY = 0x40,
     DVAR_FLAG_CHEAT = 0x80,
     DVAR_FLAG_EXTERNAL = 0x4000,
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     DVAR_MAX_COUNT = 4096,
 #else
     DVAR_MAX_COUNT = 0x500,
@@ -340,7 +340,7 @@ static inline __attribute__((always_inline)) byte Dvar_FloatToColorComponent(flo
         value = 0.0f;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     /* Windows color dvars (0x438419) round packed channels to nearest-even. */
     return (byte)(int)__builtin_rintf(value * 255.0f);
 #else
@@ -506,7 +506,7 @@ static int Dvar_StringToEnumIndex(DvarLimits domain, const char *string)
         index = 0;
         for (i = 0; string[i]; ++i) {
             if (string[i] < '0' || string[i] > '9') {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 return DVAR_INVALID_ENUM_INDEX;
 #else
                 index = DVAR_INVALID_ENUM_INDEX;
@@ -682,6 +682,11 @@ static Bool Dvar_CanChangeValue(const dvar_t *dvar, DvarSetSource source)
         (dvar->flags & DVAR_FLAG_CHEAT) &&
         dvar_cheats &&
         !dvar_cheats->current.enabled) {
+#if defined(__EMSCRIPTEN__) && !defined(DEDICATED)
+        extern int CL_AllowDemoCameraSetting(const dvar_t *);
+        if (CL_AllowDemoCameraSetting(dvar))
+            return 1;
+#endif
         Com_Printf("%s is cheat protected.\n", dvar->name);
         return 0;
     }
@@ -851,7 +856,9 @@ const char *__attribute_regparm__(2) Dvar_ValueToString(const dvar_t *dvar, Dvar
     return Dvar_ValueToString_impl(dvar, value);
 }
 
-#if COD2_WINDOWS_NATIVE
+#if COD2_HOSTED
+#include "dvar/01.inc"
+#elif COD2_WINDOWS_NATIVE
 static int Dvar_IsCDKeyField(const dvar_t *dvar)
 {
     const char *name = dvar->name;
@@ -862,7 +869,9 @@ static int Dvar_IsCDKeyField(const dvar_t *dvar)
 
 const char *Dvar_DisplayableValue(const dvar_t *dvar)
 {
-#if COD2_WINDOWS_NATIVE
+#if COD2_HOSTED
+    if (Dvar_IsPlayerKeyField(dvar->name)) return "";
+#elif COD2_WINDOWS_NATIVE
     if (Dvar_IsCDKeyField(dvar)) return "";
 #endif
     return Dvar_ValueToString_impl(dvar, dvar->current);
@@ -870,7 +879,9 @@ const char *Dvar_DisplayableValue(const dvar_t *dvar)
 
 const char *Dvar_DisplayableResetValue(const dvar_t *dvar)
 {
-#if COD2_WINDOWS_NATIVE
+#if COD2_HOSTED
+    if (Dvar_IsPlayerKeyField(dvar->name)) return "";
+#elif COD2_WINDOWS_NATIVE
     if (Dvar_IsCDKeyField(dvar)) return "";
 #endif
     return Dvar_ValueToString_impl(dvar, dvar->reset);
@@ -878,7 +889,9 @@ const char *Dvar_DisplayableResetValue(const dvar_t *dvar)
 
 const char *Dvar_DisplayableLatchedValue(const dvar_t *dvar)
 {
-#if COD2_WINDOWS_NATIVE
+#if COD2_HOSTED
+    if (Dvar_IsPlayerKeyField(dvar->name)) return "";
+#elif COD2_WINDOWS_NATIVE
     if (Dvar_IsCDKeyField(dvar)) return "";
 #endif
     return Dvar_ValueToString_impl(dvar, dvar->latched);
@@ -1214,7 +1227,7 @@ const char *Dvar_GetString(const char *dvarName)
         return "";
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (var->type == DVAR_TYPE_STRING) {
         return var->current.string;
     }
@@ -1237,7 +1250,7 @@ float Dvar_GetFloat(const char *dvarName)
         return var->current.value;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (var->type == DVAR_TYPE_STRING) {
         return (float)atof(var->current.string);
     }
@@ -1258,7 +1271,7 @@ int Dvar_GetInt(const char *dvarName)
         return var->current.integer;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (var->type == DVAR_TYPE_STRING) {
         return atoi(var->current.string);
     }
@@ -1279,7 +1292,7 @@ Bool Dvar_GetBool(const char *dvarName)
         return var->current.enabled;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (var->type == DVAR_TYPE_STRING) {
         return atoi(var->current.string) != 0;
     }
@@ -1353,7 +1366,7 @@ static const char *__attribute_regparm__(3) Dvar_DomainToString_Internal_impl(
     int i;
     int len;
 
-#ifdef COD2_X64
+#if COD2_RECONCILED
     if (outBufferLen <= 0) {
         if (outLineCount)
             *outLineCount = 0;
@@ -1392,7 +1405,7 @@ static const char *__attribute_regparm__(3) Dvar_DomainToString_Internal_impl(
         if (len < 0) {
             break;
         }
-#ifdef COD2_X64
+#if COD2_RECONCILED
         if (len >= outBufferLen) {
             cursor = outBufferEnd - 1;
             break;
@@ -1404,7 +1417,7 @@ static const char *__attribute_regparm__(3) Dvar_DomainToString_Internal_impl(
             if (len < 0) {
                 break;
             }
-#ifdef COD2_X64
+#if COD2_RECONCILED
             if (len >= (int)(outBufferEnd - cursor)) {
                 if (outLineCount && outBufferEnd - cursor > 1)
                     ++*outLineCount;
@@ -1580,7 +1593,7 @@ static void __attribute_regparm__(3) Dvar_MakeExplicitType(
         dvar->current.string = NULL;
     }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     /* Mac 1.3 compares the live slots after each clear (0x52c48, 0x52c67).
        Keeping the old aliases here leaked startup +set strings on promotion. */
     Dvar_FreeOwnedString(oldLatchedString, dvar->current.string, oldResetString);
@@ -1589,7 +1602,7 @@ static void __attribute_regparm__(3) Dvar_MakeExplicitType(
 #endif
     dvar->latched.string = NULL;
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Dvar_FreeOwnedString(oldResetString, dvar->current.string, NULL);
 #else
     Dvar_FreeOwnedString(oldResetString, oldCurrentString, oldLatchedString);
@@ -1631,6 +1644,9 @@ static void __attribute_regparm__(3) Dvar_SetVariant(
         return;
     }
 
+#if COD2_HOSTED
+    if (!Dvar_IsPlayerKeyField(dvar->name))
+#endif
     Com_PrintMessage(
         CON_CHANNEL_LOGFILEONLY,
         va("      dvar set %s %s\n", dvar->name, Dvar_ValueToString_impl(dvar, value)));
@@ -1774,12 +1790,12 @@ void Dvar_SetString(const dvar_t *dvar, const char *value)
 void Dvar_SetColorFromSource(const dvar_t *dvar, float r, float g, float b, float a, DvarSetSource source)
 {
     DvarValue newValue;
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     DvarLimits domain;
 #endif
     char string[128];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (dvar->type == DVAR_TYPE_COLOR) {
         newValue.color[0] = Dvar_FloatToColorComponent(r);
         newValue.color[1] = Dvar_FloatToColorComponent(g);
@@ -1964,7 +1980,7 @@ static const dvar_t *Dvar_RegisterVariant_impl(
     }
 
     if (dvarCount > DVAR_MAX_COUNT - 1) {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
         Com_Error(0, "Error while registering cvar '%s'.\nUnable to create more than %i dvars.\n\n"
                   "There is too many cvars in your config!\nClean your config from unused dvars and try again.\n\n"
                   "Normal config should contains no more than 400 lines of dvars. Compare your config with a default one to find the differences.",
@@ -2118,7 +2134,7 @@ const dvar_t *Dvar_RegisterBool(const char *dvarName, unsigned char value, unsig
     return Dvar_RegisterVariantReg(dvarName, DVAR_TYPE_BOOL, flags, valueUnion, domain);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && defined(DEBUG) && DEBUG
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && defined(DEBUG) && DEBUG
 static void Dvar_Cod2xTestLimit_f(void)
 {
     extern int Cmd_Argc(void);
@@ -2153,7 +2169,7 @@ void Dvar_Init(void)
     memset(&domain, 0, sizeof(domain));
     dvar_cheats = Dvar_RegisterVariantReg("sv_cheats", DVAR_TYPE_BOOL, 0x1018, valueUnion, domain);
     Dvar_AddCommands();
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX && defined(DEBUG) && DEBUG
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && defined(DEBUG) && DEBUG
     {
         extern void Cmd_AddCommand(const char *name, void (*function)(void));
         Cmd_AddCommand("dvarTestLimit", Dvar_Cod2xTestLimit_f);
@@ -2212,7 +2228,7 @@ qboolean Com_LoadDvarsFromBuffer(const char **dvarnames, int numDvars, const cha
             wasRead[i] = 1;
             ++numRead;
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_SkipRestOfLine(&buffer);
 #endif
     }
@@ -2223,7 +2239,7 @@ qboolean Com_LoadDvarsFromBuffer(const char **dvarnames, int numDvars, const cha
         return 1;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("^1ERROR: the following dvars were not specified in file '%s'\n", filename);
 #else
     Com_Printf("^1ERROR: the following dvars were not specified in file '%s'", filename);
@@ -2283,7 +2299,7 @@ void Dvar_SetInt(const dvar_t *dvar, int value)
 void Dvar_SetVec2(const dvar_t *dvar, float x, float y)
 {
     DvarValue newValue;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The retail type-4 path reads four words from two supplied components.
        Keep its dispatch and supplied values, with defined zero padding. */
     vec4_t vector = { 0, 0, 0, 0 };
@@ -2400,7 +2416,7 @@ static inline __attribute__((always_inline)) void Dvar_SetFloat_inl(const dvar_t
 static inline __attribute__((always_inline)) void Dvar_SetVec2_inl(const dvar_t *dvar, float x, float y)
 {
     DvarValue newValue;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The retail type-4 path reads four words from two supplied components.
        Keep its dispatch and supplied values, with defined zero padding. */
     vec4_t vector = { 0, 0, 0, 0 };

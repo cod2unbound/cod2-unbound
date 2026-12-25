@@ -1,8 +1,9 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "client_mp/cl_demo_control.h"
 #include "client_mp/cl_demo_seek.h"
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
 #include "snd_rounding.h"
 #endif
 
@@ -63,7 +64,7 @@ void Com_Printf(const char *fmt, ...);
 void Com_DPrintf(const char *fmt, ...);
 void Z_FreeInternal(void *ptr);
 void AxisCopy(vec3_t *in, vec3_t *out);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 void Voice_Shutdown(void);
 #else
 unsigned int Voice_Shutdown(void);
@@ -75,13 +76,17 @@ int Cmd_Argc(void);
 char *Cmd_Argv(int arg);
 int atoi(const char *str);
 double atof(const char *str);
+#if COD2_HOSTED
+#include "snd/01.inc"
+#else
 const dvar_t *Dvar_RegisterBool(const char *name, int defaultValue, unsigned int flags);
 const dvar_t *Dvar_RegisterInt(const char *name, int defaultValue, int min, int max, unsigned int flags);
 const dvar_t *Dvar_RegisterFloat(const char *name, float defaultValue, float min, float max, unsigned int flags);
+#endif
 Bool SND_InitDriver(void);
 int Sys_Milliseconds(void);
 void Cmd_AddCommand(const char *cmdName, void (*function)(void));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 Bool Voice_Init(void);
 #else
 void Voice_Init(void);
@@ -126,7 +131,6 @@ void MemFile_WriteData(MemoryFile *memFile, int bytes, const void *data);
 void MemFile_ReadData(MemoryFile *memFile, int bytes, void *data);
 void MemFile_WriteCString(MemoryFile *memFile, const char *str);
 const char *MemFile_ReadCString(MemoryFile *memFile);
-short SND_GetAliasOffset(const snd_alias_t *alias);
 const snd_alias_t *SND_GetAliasWithOffset(const char *name, int offset);
 int SND_Get3DChannelLength(int index);
 int SND_Get2DChannelLength(int index);
@@ -761,7 +765,7 @@ void SND_GetCurrent3DPosition(int entnum, const vec_t *offset, vec_t *pos_out)
     pos_out[2] = org[2] + scale * axis[2][2];
 }
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
 void SND_SetChannelInfo(int index, int entnum, const snd_alias_t *pAlias0, const snd_alias_t *pAlias1, float lerp, const vec_t *origin, float volume, float pitch, int srcChannelCount, int baserate, int total_msec, int start_msec, int startDelay, int master, snd_alias_system_t system)
 {
     snd_channel_info_t *info = &g_snd.chaninfo[index];
@@ -986,7 +990,7 @@ scan_replace:
         if (g_snd.chaninfo[channel].entchannel != g_snd.chaninfo[i].entchannel) {
             diff = g_snd.chaninfo[i].entchannel - g_snd.chaninfo[channel].entchannel;
         } else if (g_snd.chaninfo[channel].endtime != g_snd.chaninfo[i].endtime) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             diff = g_snd.chaninfo[i].endtime - g_snd.chaninfo[channel].endtime;
 #else
             diff = g_snd.chaninfo[channel].endtime - g_snd.chaninfo[i].endtime;
@@ -1035,7 +1039,7 @@ found:
     if (entchannel <= 10 && ((1 << entchannel) & 0x786)) {
 
     } else if (!g_snd.listeners[0].active) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "attempted to play spatialized alias '%s' while there is no active listener. Most likely this means you tried to play a spatialized sound while not in a level.\n", pAlias0->pszAliasName);
 #else
         Com_Error(1, "attempted to play spatialized alias '%s' while there is no active listener\n", pAlias0->pszAliasName);
@@ -1087,7 +1091,7 @@ void SND_Init(void)
 {
     int i;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("\n------- sound system initialization -------\n");
 #else
     Com_Printf("------- Sound Initialization -------\n");
@@ -1154,7 +1158,7 @@ void SND_Init(void)
     Cmd_AddCommand("snd_setEnvironmentEffects", SND_SetEnvironmentEffects_f);
     Cmd_AddCommand("snd_deactivateEnvironmentEffects", SND_DeactivateEnvironmentEffects_f);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Com_Printf("------- sound system successfully initialized -------\n");
 #else
     Com_Printf("------- Sound Initialized -------\n");
@@ -1222,7 +1226,7 @@ static __attribute_regparm__(3) int SND_PlaySoundAlias_Internal(const snd_alias_
             continue;
 
         g_snd.chaninfo[i].basevolume = (1.0f - lerp) * pAlias0->fVolMin + lerp * pAlias1->fVolMin;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         rate = SND_WindowsRate(g_snd.chaninfo[i].baserate, g_snd.chaninfo[i].pitch, g_snd.timescale);
 #else
         rate = (int)floorf((float)g_snd.chaninfo[i].baserate * g_snd.chaninfo[i].pitch * g_snd.timescale + 0.5f);
@@ -1249,7 +1253,7 @@ static __attribute_regparm__(3) int SND_PlaySoundAlias_Internal(const snd_alias_
             continue;
 
         g_snd.chaninfo[i].basevolume = (1.0f - lerp) * pAlias0->fVolMin + lerp * pAlias1->fVolMin;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         rate = SND_WindowsRate(g_snd.chaninfo[i].baserate, g_snd.chaninfo[i].pitch, g_snd.timescale);
 #else
         rate = (int)floorf((float)g_snd.chaninfo[i].baserate * g_snd.chaninfo[i].pitch * g_snd.timescale + 0.5f);
@@ -1275,7 +1279,7 @@ static __attribute_regparm__(3) int SND_PlaySoundAlias_Internal(const snd_alias_
             continue;
 
         g_snd.chaninfo[i].basevolume = (1.0f - lerp) * pAlias0->fVolMin + lerp * pAlias1->fVolMin;
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
         rate = SND_WindowsRate(g_snd.chaninfo[i].baserate, g_snd.chaninfo[i].pitch, g_snd.timescale);
 #else
         rate = (int)floorf((float)g_snd.chaninfo[i].baserate * g_snd.chaninfo[i].pitch * g_snd.timescale + 0.5f);
@@ -1563,7 +1567,7 @@ static __attribute_regparm__(3) void SND_StartBackground(int track, const snd_al
     flags = pAlias->flags;
     entchannel = (flags & 0x780) >> 7;
     if (entchannel > 10 || !((1 << entchannel) & 0x786)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025alias %s sound %s played as an ambient / music track uses a 3D channel type; should probably be channel 'local'\n", pAlias->pszAliasName, Com_GetSoundFileName(pAlias));
 #else
         Com_Error(1, "\025alias %s sound %s played as an ambient / music track uses a 3D channel\n", pAlias->pszAliasName, Com_GetSoundFileName(pAlias));
@@ -1572,7 +1576,7 @@ static __attribute_regparm__(3) void SND_StartBackground(int track, const snd_al
     }
 
     if ((unsigned)((flags & 0x60) >> 5) - 2 > 1) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Error(1, "\025alias %s sound %s played as an ambient / music track is not streamed; type must be 'streamed'\n", pAlias->pszAliasName, Com_GetSoundFileName(pAlias));
 #else
         Com_Error(1, "\025alias %s sound %s played as an ambient / music track is not streamed\n", pAlias->pszAliasName, Com_GetSoundFileName(pAlias));
@@ -1693,7 +1697,7 @@ void SND_StopMusic(int fadetime)
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (!(g_snd.background[0].goalvolume > 0.0f))
 #else
     if (g_snd.background[0].goalvolume <= 0.0f)
@@ -1787,7 +1791,7 @@ void SND_FadeAllSounds(float volume, int fadetime)
     }
 }
 
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 void SND_SetEnvironmentEffects_f(void)
 {
     const char *priorities[] = { "none", "level", "shellshock" };
@@ -1857,7 +1861,7 @@ void SND_DeactivateEnvironmentEffects_f(void)
     int i;
 
     if (Cmd_Argc() != 3) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("USAGE: snd_deactivateEnvironmentEffects <int priority> <int fademsec>\n");
 #else
         Com_Printf("usage: snd_deactivateenveffects <priority> <fademsec>\n");
@@ -1884,7 +1888,7 @@ void SND_DeactivateEnvironmentEffects_f(void)
     }
 
     if (priority < 0) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Com_Printf("invalid priority string '%s', it must be one of the following strings:\n", priorityName);
 #else
         Com_Printf("invalid priority string '%s', it must be one of the following:\n", priorityName);
@@ -1990,7 +1994,7 @@ void SND_Save(MemoryFile *memFile)
                 continue;
 
             if (SND_IsStreamChannelFree(i)) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 if (i == 32)
                     MemFile_WriteCString(memFile, "");
 #else
@@ -2088,7 +2092,7 @@ static __attribute_regparm__(2)
 
     SND_SetStreamChannelFromSaveInfo(channel, info);
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     rate = SND_WindowsRate(*(int *)&info[4], g_snd.chaninfo[channel].pitch, g_snd.timescale);
 #else
     rate = (int)floorf((float)(*(int *)&info[4]) * g_snd.chaninfo[channel].pitch * g_snd.timescale + 0.5f);
@@ -2288,7 +2292,7 @@ void SND_Update(void)
     for (i = 0; i < 11; i++) {
         vi = &g_snd.channelvol->channelvol[i];
         vi->volume += frametime_f * vi->goalrate;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(vi->goalrate < 0.0f)) {
 #else
         if (vi->goalrate >= 0.0f) {
@@ -2309,7 +2313,7 @@ void SND_Update(void)
     Bool muteDemo = demoRate == 0.0f || demoSoundPaused;
     if (g_snd.mastervol.goalrate != 0.0f) {
         g_snd.mastervol.volume += frametime_f * g_snd.mastervol.goalrate;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (!(g_snd.mastervol.goalrate < 0.0f)) {
 #else
         if (g_snd.mastervol.goalrate >= 0.0f) {
@@ -2364,7 +2368,7 @@ void SND_Update(void)
         timescale = Com_GetTimescaleForSnd();
         if (demoRate > 0.0f)
             timescale *= demoRate;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         newTimescale = (timescale <= 0.0f) ? 1.0f : timescale;
 #else
         newTimescale = (timescale > 0.0f) ? timescale : 1.0f;
@@ -2377,7 +2381,7 @@ void SND_Update(void)
                 if (SND_Is3DChannelFree(i))
                     continue;
                 rate = SND_Get3DChannelPlaybackRate(i);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                 SND_Set3DChannelPlaybackRate(i, SND_WindowsScale(rate, ratio));
 #else
                 SND_Set3DChannelPlaybackRate(i, (int)floorf((float)rate * ratio + 0.5f));
@@ -2388,7 +2392,7 @@ void SND_Update(void)
                 if (SND_IsStreamChannelFree(i))
                     continue;
                 rate = SND_GetStreamChannelPlaybackRate(i);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                 SND_SetStreamChannelPlaybackRate(i, SND_WindowsScale(rate, ratio));
 #else
                 SND_SetStreamChannelPlaybackRate(i, (int)floorf((float)rate * ratio + 0.5f));
@@ -2399,7 +2403,7 @@ void SND_Update(void)
                 if (SND_Is2DChannelFree(i))
                     continue;
                 rate = SND_Get2DChannelPlaybackRate(i);
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
                 SND_Set2DChannelPlaybackRate(i, SND_WindowsScale(rate, ratio));
 #else
                 SND_Set2DChannelPlaybackRate(i, (int)floorf((float)rate * ratio + 0.5f));
@@ -2408,7 +2412,7 @@ void SND_Update(void)
         }
 
         eff = g_snd.effect;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Bool updateReverbs = eff->dryrate != 0.0f || eff->wetrate != 0.0f;
 #endif
         if (eff->dryrate != 0.0f) {
@@ -2439,7 +2443,7 @@ void SND_Update(void)
                 }
             }
         }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (updateReverbs)
             SND_UpdateReverbs();
 #else
@@ -2478,7 +2482,7 @@ void SND_Update(void)
             g_snd.slaveLerp += delta;
         else
             g_snd.slaveLerp -= delta;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         g_snd.slaveLerp = g_snd.slaveLerp > 0.0f
             ? (g_snd.slaveLerp < 1.0f ? g_snd.slaveLerp : 1.0f) : 0.0f;
 #else

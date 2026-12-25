@@ -2,7 +2,11 @@
 #include <stdlib.h>
 #endif
 #include "common_types.h"
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
+#include "PC/qcommon/cod2x.h"
+#include "PC/qcommon/cod2x_features.h"
+#endif
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/qcommon/cod2x.h"
 #include "PC/qcommon/cod2x_features.h"
 #define CON_MATCH_NAME_CHARS 40
@@ -52,17 +56,21 @@ extern void Cmd_TokenizeString(const char *text);
 extern void Dvar_ForEach(void (*callback)(const char *));
 extern void Cmd_ForEach(void (*callback)(const char *));
 extern void Cmd_AddCommand(const char *name, void (*function)(void));
+#if COD2_HOSTED
+#include "cl_console_mp/01.inc"
+#else
 extern const dvar_t *Dvar_RegisterVec4(const char *name, float x, float y, float z, float w, float min, float max, unsigned int flags);
 extern const dvar_t *Dvar_RegisterFloat(const char *name, float value, float min, float max, unsigned int flags);
 extern const dvar_t *Dvar_RegisterInt(const char *name, int value, int min, int max, unsigned int flags);
 extern const dvar_t *Dvar_RegisterBool_mac(const char *name, int value, unsigned int flags);
+#endif
 extern const dvar_t *Dvar_FindVar(const char *dvarName);
 extern Bool Dvar_HasLatchedValue(const dvar_t *dvar);
 extern const char *Dvar_DisplayableValue(const dvar_t *dvar);
 extern const char *Dvar_DisplayableLatchedValue(const dvar_t *dvar);
 extern const char *Dvar_DisplayableResetValue(const dvar_t *dvar);
 extern const char *Dvar_GetVariantString(const char *dvarName);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern const char * Dvar_DomainToString_GetLines(unsigned char, DvarLimits, char *, int, int *);
 #else
 extern void Dvar_DomainToString_GetLines(int type, int v0, int v1, char *outBuf, int outBufSize, int *outLineCount);
@@ -79,7 +87,7 @@ extern void CL_LookupColor(int colorIndex, float *color);
 extern void SCR_DrawSmallStringExt(int x, int y, const char *str, const float *color);
 extern void SCR_DrawConsoleString(int x, int y, const short int *text, int len, const float *color);
 extern int SEH_PrintStrlen(const char *str);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern qboolean Language_IsAsian(void);
 extern unsigned int SEH_ReadCharFromString(const char **text, qboolean *trailingPunctuation);
 #endif
@@ -161,12 +169,11 @@ void Con_Bottom(void);
 static void Con_Dump_f(void);
 void Con_Shutdown(void);
 static void __attribute_regparm__(3) Con_UpdateMessageWindowLine(MessageWindow *msgwnd, qboolean linefeed, int duration);
-#ifndef __EMSCRIPTEN__
 static inline __attribute__((always_inline)) short Con_FillChar(void)
 {
     return (short)((ColorIndex(0x37) << 8) | 0x20);
 }
-#endif
+
 static void __attribute_regparm__(2) Con_Linefeed(print_msg_type_t type, int duration);
 static int CL_ConsolePrint_AddLine(print_msg_type_t type, const char *txt, int duration, int linewidth, int color);
 static void Con_UpdateMessageWindowLine_impl(MessageWindow *msgwnd, qboolean linefeed, int duration);
@@ -287,7 +294,7 @@ void Con_Bottom(void)
     con.display = con.currentLine;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void Con_Dump_f(void)
 {
     int f;
@@ -490,7 +497,6 @@ static void Con_UpdateMessageWindowLine_impl(MessageWindow *msgwnd, qboolean lin
     }
 }
 
-#ifndef __EMSCRIPTEN__
 static void __attribute_regparm__(3) Con_UpdateMessageWindowLine(MessageWindow *msgwnd, qboolean linefeed, int duration)
 {
     Con_UpdateMessageWindowLine_impl(msgwnd, linefeed, duration);
@@ -562,7 +568,7 @@ void Con_AutoCompleteFromList(const char **strings, int stringCount, const char 
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 /* The console is laid out in pixels (16 to a row), which is unreadable on a
  * 4K or 6K picture. Above 1080 lines it is laid out as if the picture were 1080
  * lines high and drawn enlarged, so it covers the same share of the screen. */
@@ -723,6 +729,8 @@ static BM_NOINLINE void Con_DrawOuputWindow(void)
 #else
     version = va("Build %s %s", getBuildNumber(), "macOS arm64");
 #endif
+#elif COD2_HOSTED
+    version = va("Build %s WebAssembly", getBuildNumber());
 #elif defined(COD2_X64)
     version = va("Build %s %s", getBuildNumber(), COD2_BUILD_PLATFORM);
 #else
@@ -812,6 +820,8 @@ static BM_NOINLINE void Con_DrawOuputWindow(void)
 #else
     version = va("Build %s %s", getBuildNumber(), "macOS arm64");
 #endif
+#elif COD2_HOSTED
+    version = va("Build %s WebAssembly", getBuildNumber());
 #elif defined(COD2_X64)
     version = va("Build %s %s", getBuildNumber(), COD2_BUILD_PLATFORM);
 #else
@@ -972,7 +982,7 @@ static int Con_MessageLineScrollOffset(MessageWindow *msgwnd, MessageLine *line,
     if (remaining <= 0)
         return 0;
 
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
     return (int)__builtin_rintf(((float)remaining / (float)msgwnd->scrolltime) * (float)charHeight);
 #else
     return (int)floorf(((float)remaining / (float)msgwnd->scrolltime) * (float)charHeight + 0.5f);
@@ -1093,7 +1103,7 @@ static void Con_DrawMessageWindowBottomUp(MessageWindow *msgwnd, int x, int y, i
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void Con_DrawMessageWindow(MessageWindow *msgwnd, int x, int y, int charHeight, int horzAlign, int vertAlign, float alpha, float msgwndScale, msgwnd_mode_t mode)
 {
     clientActive_t *cl = *(clientActive_t **)imp_cl;
@@ -1272,7 +1282,7 @@ void Con_DrawNotify(int xPos, int yPos, float alpha, msgwnd_mode_t mode)
 {
     Con_DrawMessageWindow(&con.messageBuffer->gamemsg, xPos, yPos, 12, 1, 3, alpha, 1.0f, mode);
 }
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 void Con_DrawNotifyScaled(int xPos, int yPos, int charHeight, float alpha, float scale, msgwnd_mode_t mode)
 {
     Con_DrawMessageWindow(&con.messageBuffer->gamemsg, xPos, yPos, charHeight, 1, 3, alpha, scale, mode);
@@ -1403,7 +1413,7 @@ static void Con_CheckResize(void)
     CalcScreenX(&con.screenMax[0], 3);
     CalcScreenY(&con.screenMax[1], 3);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     {
         float pixelScale = Con_PixelScale();
 
@@ -1538,7 +1548,7 @@ static void Con_OneTimeInit(void)
     con.initialized = 1;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static int CL_ConsolePrint_AddLine(print_msg_type_t type, const char *txt, int duration, int linewidth, int color)
 {
     const char *buf = txt;
@@ -1561,7 +1571,7 @@ static int CL_ConsolePrint_AddLine(print_msg_type_t type, const char *txt, int d
             const char *word = buf;
             unsigned int ch = SEH_ReadCharFromString(&word, NULL);
             int charWidth;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || COD2_HOSTED) && defined(COD2_CODX) && COD2_CODX
             {
                 /* CoD2x text.cpp: CoD2x codes become the colour byte too. */
                 int length = Cod2x_ConsoleCode(buf, &color);
@@ -1643,7 +1653,7 @@ static int CL_ConsolePrint_AddLine(print_msg_type_t type, const char *txt, int d
         while (*buf) {
             unsigned char c = (unsigned char)*buf;
             int wordLen = 0;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || COD2_HOSTED) && defined(COD2_CODX) && COD2_CODX
             {
                 /* CoD2x text.cpp: CoD2x codes become the colour byte too. */
                 int length = Cod2x_ConsoleCode(buf, &color);
@@ -1821,21 +1831,21 @@ void CL_ConsolePrint(print_msg_type_t type, const char *txt, int duration, int l
     if (!duration) {
         switch (type) {
         case PMSG_CONSOLE:
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             duration = (int)__builtin_rintf(con_minicontime->current.value * 1000.0f);
 #else
             duration = (int)floorf(con_minicontime->current.value * 1000.0f + 0.5f);
 #endif
             break;
         case PMSG_GAME:
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             duration = (int)__builtin_rintf(con_gamemessagetime->current.value * 1000.0f);
 #else
             duration = (int)floorf(con_gamemessagetime->current.value * 1000.0f + 0.5f);
 #endif
             break;
         case PMSG_BOLDGAME:
-#if COD2_APPLE_SDK
+#if COD2_RECONCILED
             duration = (int)__builtin_rintf(con_boldgamemessagetime->current.value * 1000.0f);
 #else
             duration = (int)floorf(con_boldgamemessagetime->current.value * 1000.0f + 0.5f);
@@ -1911,7 +1921,7 @@ static inline __attribute__((always_inline)) void ConDrawInput_NextLine(void)
     conDrawInputGlob.x = conDrawInputGlob.leftX;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void ConDrawInput_DrawHintBox(int lineCount, float width)
 {
     float x = conDrawInputGlob.x - 6.0f;
@@ -1939,7 +1949,7 @@ static void ConDrawInput_DrawHintBox(int lineCount, float width)
 }
 #endif
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void ConDrawInput_AutoCompleteArg(const char **strings, int stringCount)
 {
     FontHandle font = cls.consoleFont;
@@ -2111,7 +2121,7 @@ static void ConDrawInput_DetailedDvarMatch(const char *str)
         return;
 
     hasLatchedValue = Dvar_HasLatchedValue(dvar);
-#ifdef COD2_X64
+#if COD2_RECONCILED
     lineCount = hasLatchedValue ? 3 : 2;
     ConDrawInput_DrawHintBox(lineCount, 0.0f);
     ConDrawInput_DrawText(str, CON_MATCH_NAME_CHARS, con_inputDvarMatchColor);
@@ -2158,7 +2168,7 @@ static void ConDrawInput_DetailedDvarMatch(const char *str)
         ConDrawInput_NextLine();
     }
 
-    if (Cmd_Argc() == 2)
+    if (dvar->type == 6 && Cmd_Argc() == 2)
         ConDrawInput_AutoCompleteArg(dvar->domain.enumeration.strings, dvar->domain.enumeration.stringCount);
 #endif
 }
@@ -2184,7 +2194,7 @@ static void ConDrawInput_DetailedCmdMatch(const char *str)
     }
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static BM_NOINLINE void Con_DrawInput(void)
 {
     clientActive_t *cl = *(clientActive_t **)imp_cl;
@@ -2200,7 +2210,7 @@ static BM_NOINLINE void Con_DrawInput(void)
     if (!Sys_IsMainThread())
         return;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if ((defined(COD2_X64) && COD2_X64) || COD2_HOSTED) && defined(COD2_CODX) && COD2_CODX
     prompt = va("%s: %s> ", "CoD2x MP", COD2X_RELEASE);
 #else
     prompt = va("%s: %s> ", "CoD2 MP", COD2_VERSION_SHORT);
@@ -2280,7 +2290,7 @@ static BM_NOINLINE void Con_DrawInput(void)
     if (!Sys_IsMainThread())
         return;
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if defined(__EMSCRIPTEN__) && defined(COD2_CODX) && COD2_CODX
     prompt = va("%s: %s> ", "CoD2x MP", COD2X_RELEASE);
 #else
     prompt = va("%s: %s> ", "CoD2 MP", COD2_VERSION_SHORT);
@@ -2349,13 +2359,13 @@ void Con_DrawConsole(void)
     Con_CheckResize();
     if (!((*(clientActive_t **)imp_cl)->keyCatchers & 1))
         return;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     R_SetCmd2DScale(Con_PixelScale());
 #endif
     if (con.outputVisible)
         Con_DrawOuputWindow();
     Con_DrawInput();
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     R_SetCmd2DScale(1.0f);
 #endif
 }
@@ -2405,14 +2415,14 @@ static void CL_WriteConsoleEncodedByte(int info, int value)
     if (con.linewidth <= 0 || con.totallines <= 0)
         return;
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (con.lineOffset >= con.linewidth)
         return;
 #endif
 
     row = con.currentLine % con.totallines;
     textIndex = row * con.linewidth + con.lineOffset;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac icon metadata can cross a logical row, but never invent storage
      * beyond the actual native ring allocation. */
     if ((unsigned int)textIndex >= sizeof(con.textBuffer) / sizeof(con.textBuffer[0]))
@@ -2455,16 +2465,20 @@ static const char *CL_SkipConsoleColorCode(const char *text)
 
 static void CL_WriteDeathMessageText(const char *text, int color)
 {
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     int ch, currentColor = color < 0 ? 7 : color;
+#if COD2_RECONCILED
     char clean[256];
+#endif
     if (!text)
         return;
+#if COD2_RECONCILED
     /* CoD2x text.cpp: names in the team colour lose every code, doubles and CoD2x codes too. */
     if (color >= 0 && Cod2x_TextEnabled()) {
         SV_Cod2xStripTextCodes(text, clean, sizeof(clean));
         text = clean;
     }
+#endif
     while (con.lineOffset < con.linewidth &&
            (ch = Cod2x_NextConsoleChar(&text, color, Cod2x_PrintDoubleColors(), &currentColor)) >= 0)
         CL_WriteConsoleEncodedByte(currentColor, ch);
@@ -2514,8 +2528,8 @@ static void CL_WriteDeathMessageIcon(const char *iconShader, float iconWidth, fl
 }
 #endif
 
-#if defined(COD2_X64)
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* CoD2x text.cpp killfeed icons. A mod's obituary() can send the weapon and up to
    four more icons (shader config strings); CG_Obituary hands them over just before
    the line is printed. */
@@ -2585,7 +2599,7 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
     if (!con.initialized)
         Con_OneTimeInit();
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     duration = (int)__builtin_rintf(con_gamemessagetime->current.value * 1000.0f);
 #else
     duration = (int)floorf(con_gamemessagetime->current.value * 1000.0f + 0.5f);
@@ -2604,13 +2618,17 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
         CL_WriteDeathMessageText(" ", defaultColor);
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     {
         /* CoD2x text.cpp: lines keep at most 78 cells; with a mod's icons the weapon icon,
            then the extra ones while there is room for the victim behind them. The victim
            wraps by its length without codes, or when the line would pass cg_gameMessageWidth. */
         extern const dvar_t *cg_gameMessageWidth;
+#if COD2_RECONCILED
         int limit = initialLinewidth > 78 && Cod2x_TextEnabled() ? 78 : initialLinewidth, i;
+#else
+        int limit = initialLinewidth, i;
+#endif
         char cleanVictim[256];
         CL_Cod2xKillfeedIcon(iconShader, iconWidth, iconHeight, iconColor, (unsigned char)horzFlipIcon);
         for (i = 0; cod2xKillfeedExtended && i < 4; ++i) {
@@ -2623,9 +2641,11 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
         }
         CL_WriteDeathMessageText(" ", defaultColor);
         CL_AddConsoleInfoColor(0x0a, victimColor);
+#if COD2_RECONCILED
         if (Cod2x_TextEnabled())
             SV_Cod2xStripTextCodes(victimName ? victimName : "", cleanVictim, sizeof(cleanVictim));
         else
+#endif
             I_strncpyz(cleanVictim, victimName ? victimName : "", sizeof(cleanVictim));
         if ((int)strlen(cleanVictim) + con.lineOffset + 3 >= limit ||
             (cg_gameMessageWidth &&
@@ -2694,442 +2714,7 @@ void CL_DeathMessagePrint(const char *attackerName, const vec_t *attackerColor, 
     con.prevType = PMSG_GAME;
 }
 #endif
-#else
-static short Con_FillChar(void)
-{
-    return (short)((ColorIndex(0x37) << 8) | 0x20);
-}
 
-static void Con_ClearMessageWindow(MessageWindow *wnd)
-{
-    if (!wnd)
-        return;
-    MsgWnd_Clear(wnd);
-}
-
-static void Con_CheckResize(void)
-{
-    short tbuf[65536];
-    int oldLinewidth;
-    int oldTotalLines;
-    int lineCount;
-    int charCount;
-    int i;
-    int j;
-    short fillChar;
-    int screenWidth;
-    int newLinewidth;
-
-    con.screenMin[0] = 4.0f;
-    con.screenMin[1] = 4.0f;
-    con.screenMax[0] = -4.0f;
-    con.screenMax[1] = -4.0f;
-
-    CalcScreenX(&con.screenMin[0], 1);
-    CalcScreenY(&con.screenMin[1], 1);
-    CalcScreenX(&con.screenMax[0], 3);
-    CalcScreenY(&con.screenMax[1], 3);
-
-    con.screenMin[0] = floorf(con.screenMin[0]);
-    con.screenMin[1] = floorf(con.screenMin[1]);
-    con.screenMax[0] = floorf(con.screenMax[0]);
-    con.screenMax[1] = floorf(con.screenMax[1]);
-
-    screenWidth = (int)(con.screenMax[0] - con.screenMin[0]);
-    if (screenWidth > 639)
-        screenWidth >>= 3;
-    else
-        screenWidth = 80;
-
-    newLinewidth = screenWidth - 2;
-    oldLinewidth = con.linewidth;
-    if (newLinewidth == oldLinewidth)
-        return;
-
-    fillChar = Con_FillChar();
-
-    if (newLinewidth <= 0) {
-        con.linewidth = 78;
-        con.totallines = 0x348;
-        for (i = 0; i < 65536; i++)
-            con.textBuffer[i] = fillChar;
-        con.currentLine = con.totallines - 1;
-        con.display = con.currentLine;
-        return;
-    }
-
-    con.linewidth = newLinewidth;
-    oldTotalLines = con.totallines;
-    lineCount = 65536 / newLinewidth;
-    con.totallines = lineCount;
-    if (oldTotalLines < lineCount)
-        lineCount = oldTotalLines;
-
-    charCount = oldLinewidth;
-    if (charCount > newLinewidth)
-        charCount = newLinewidth;
-
-    memcpy(tbuf, con.textBuffer, sizeof(tbuf));
-
-    for (i = 0; i < 65536; i++)
-        con.textBuffer[i] = fillChar;
-
-    if (lineCount > 0 && charCount > 0 && oldTotalLines > 0) {
-        for (i = 0; i < lineCount; i++) {
-            int destBase = (con.totallines - i - 1) * con.linewidth;
-            int srcLine = (con.currentLine - i + oldTotalLines) % oldTotalLines;
-            int srcBase = srcLine * oldLinewidth;
-
-            for (j = 0; j < charCount; j++)
-                con.textBuffer[destBase + j] = tbuf[srcBase + j];
-        }
-    }
-
-    if (con.messageBuffer) {
-        Con_ClearMessageWindow(&con.messageBuffer->gamemsg);
-        Con_ClearMessageWindow(&con.messageBuffer->boldgamemsg);
-        Con_ClearMessageWindow(&con.messageBuffer->minicon);
-        Con_ClearMessageWindow(&con.messageBuffer->subtitle);
-    }
-
-    con.currentLine = con.totallines - 1;
-    con.display = con.currentLine;
-}
-
-static void Con_UpdateMessageWindowLine(MessageWindow *msgwnd, qboolean linefeed, int duration)
-{
-    Con_UpdateMessageWindowLine_impl(msgwnd, linefeed, duration);
-}
-
-static void Con_Linefeed(print_msg_type_t type, int duration)
-{
-    int cursor;
-    short fillChar;
-
-    if (con.currentLine >= 0 && con.messageBuffer) {
-        switch (type) {
-        case PMSG_CONSOLE:
-            Con_UpdateMessageWindowLine(&con.messageBuffer->minicon, 1, duration);
-            break;
-        case PMSG_GAME:
-            Con_UpdateMessageWindowLine(&con.messageBuffer->gamemsg, 1, duration);
-            break;
-        case PMSG_BOLDGAME:
-            Con_UpdateMessageWindowLine(&con.messageBuffer->boldgamemsg, 1, duration);
-            break;
-        case PMSG_SUBTITLE:
-            Con_UpdateMessageWindowLine(&con.messageBuffer->subtitle, 1, duration);
-            break;
-        default:
-            break;
-        }
-    }
-
-    con.lineOffset = 0;
-    if (con.display == con.currentLine)
-        con.display++;
-    con.currentLine++;
-
-    if (con.linewidth <= 0 || con.totallines <= 0)
-        return;
-
-    fillChar = Con_FillChar();
-    for (cursor = 0; cursor < con.linewidth; cursor++) {
-        int textIndex = (con.currentLine % con.totallines) * con.linewidth + cursor;
-        con.textBuffer[textIndex] = fillChar;
-    }
-}
-
-static void Con_Clear_f(void)
-{
-    int i;
-    short fillChar = Con_FillChar();
-
-    for (i = 0; i < 65536; i++)
-        con.textBuffer[i] = fillChar;
-
-    con.display = con.currentLine;
-}
-
-static void Con_OneTimeInit(void)
-{
-    MessageBuffer *messageBuffer;
-
-    con_inputBoxColor = Dvar_RegisterVec4("con_inputBoxColor", 0.25f, 0.25f, 0.2f, 1.0f, 0.0f, 1.0f, 0x1001);
-    con_inputHintBoxColor = Dvar_RegisterVec4("con_inputHintBoxColor", 0.4f, 0.4f, 0.35f, 1.0f, 0.0f, 1.0f, 0x1001);
-    con_outputBarColor = Dvar_RegisterVec4("con_outputBarColor", 1.0f, 1.0f, 0.95f, 0.6f, 0.0f, 1.0f, 0x1001);
-    con_outputSliderColor = Dvar_RegisterVec4("con_outputSliderColor", 0.15f, 0.15f, 0.1f, 0.6f, 0.0f, 1.0f, 0x1001);
-    con_outputWindowColor = Dvar_RegisterVec4("con_outputWindowColor", 0.35f, 0.35f, 0.3f, 0.75f, 0.0f, 1.0f, 0x1001);
-
-    con_gamemessagetime = Dvar_RegisterFloat("con_gamemessagetime", 5.0f, 0.0f, 3.402823466e38f, 0x1000);
-    con_boldgamemessagetime = Dvar_RegisterFloat("con_boldgamemessagetime", 8.0f, 0.0f, 3.402823466e38f, 0x1000);
-    con_minicontime = Dvar_RegisterFloat("con_minicontime", 4.0f, 0.0f, 3.402823466e38f, 0x1001);
-    con_miniconlines = Dvar_RegisterInt("con_miniconlines", 5, 0, 100, 0x1001);
-
-    messageBuffer = con.messageBufferArray;
-    con.messageBuffer = messageBuffer;
-
-    messageBuffer->gamemsg.lines = messageBuffer->gamemsg_lines;
-    messageBuffer->gamemsg.current_line = 0;
-    messageBuffer->gamemsg.count = 8;
-    messageBuffer->gamemsg.padding = 3;
-    messageBuffer->gamemsg.scrolltime = 250;
-    messageBuffer->gamemsg.fadein = 250;
-    messageBuffer->gamemsg.fadeout = 500;
-
-    messageBuffer->boldgamemsg.lines = messageBuffer->boldgamemsg_lines;
-    messageBuffer->boldgamemsg.current_line = 0;
-    messageBuffer->boldgamemsg.count = 8;
-    messageBuffer->boldgamemsg.padding = 3;
-    messageBuffer->boldgamemsg.scrolltime = 250;
-    messageBuffer->boldgamemsg.fadein = 250;
-    messageBuffer->boldgamemsg.fadeout = 500;
-
-    messageBuffer->subtitle.lines = messageBuffer->subtitle_lines;
-    messageBuffer->subtitle.current_line = 0;
-    messageBuffer->subtitle.count = 8;
-    messageBuffer->subtitle.padding = 3;
-    messageBuffer->subtitle.scrolltime = 250;
-    messageBuffer->subtitle.fadein = 250;
-    messageBuffer->subtitle.fadeout = 500;
-
-    messageBuffer->minicon.lines = messageBuffer->minicon_lines;
-    messageBuffer->minicon.current_line = 0;
-    messageBuffer->minicon.count = con_miniconlines->current.integer;
-    messageBuffer->minicon.padding = 0;
-    messageBuffer->minicon.scrolltime = 0;
-    messageBuffer->minicon.fadein = 0;
-    messageBuffer->minicon.fadeout = 0;
-
-    memcpy(con.color, imp_colorWhite, sizeof(con.color));
-    con.linewidth = -1;
-    Con_CheckResize();
-    con.initialized = 1;
-}
-
-static int CL_ConsolePrint_AddLine(print_msg_type_t type, const char *txt, int duration, int linewidth, int color)
-{
-    const char *buf;
-    int targetLineWidth;
-    int lineBroken;
-
-    {
-        int clamp;
-
-        if (type == PMSG_CONSOLE || type == PMSG_LOGFILE)
-            clamp = con.linewidth;
-        else
-            clamp = (con.linewidth >= 78) ? 78 : con.linewidth;
-
-        if (linewidth <= 0 || clamp < linewidth)
-            linewidth = clamp;
-    }
-
-    if (type == PMSG_GAME || type == PMSG_BOLDGAME) {
-        int printLen = SEH_PrintStrlen(txt);
-        if (printLen > linewidth) {
-            float lines = ceilf((float)printLen / (float)linewidth);
-            targetLineWidth = (int)((float)printLen / lines);
-        } else {
-            targetLineWidth = linewidth;
-        }
-    } else {
-        targetLineWidth = linewidth;
-    }
-
-    if (con.prevType != type && con.lineOffset > 0)
-        Con_Linefeed(type, duration);
-
-    buf = txt;
-    lineBroken = 0;
-
-    while (*buf) {
-        unsigned char c = (unsigned char)*buf;
-
-        if (c == '^' && buf[1] != '\0' && buf[1] != '^' && (unsigned char)buf[1] > '/' && (unsigned char)buf[1] <= '9') {
-            color = ColorIndex((unsigned char)buf[1]);
-            buf += 2;
-            continue;
-        }
-
-        if (linewidth > 0) {
-            if (c > ' ') {
-                int wordLen = 0;
-                do {
-                    wordLen++;
-                    if (wordLen == linewidth)
-                        break;
-                } while ((unsigned char)buf[wordLen] > ' ');
-
-                if (wordLen != linewidth && con.lineOffset + wordLen > linewidth) {
-                    Con_Linefeed(type, duration);
-                    lineBroken = 1;
-                }
-            } else if (con.lineOffset > linewidth) {
-                Con_Linefeed(type, duration);
-                lineBroken = 1;
-            }
-        }
-
-        buf++;
-
-        if (c == '\n') {
-            Con_Linefeed(type, duration);
-            continue;
-        }
-
-        if (c == '\r') {
-            con.lineOffset = 0;
-            continue;
-        }
-
-        if (con.lineOffset == 0 && c == ' ' && lineBroken)
-            continue;
-
-        {
-            int textIndex = (con.currentLine % con.totallines) * con.linewidth + con.lineOffset;
-            con.textBuffer[textIndex] = (short)((color << 8) | c);
-            con.lineOffset++;
-        }
-
-        if (con.lineOffset >= linewidth || (con.lineOffset >= targetLineWidth && c == ' ')) {
-            Con_Linefeed(type, duration);
-            lineBroken = 1;
-        }
-    }
-
-    if (con.lineOffset > 0) {
-        if (type != PMSG_CONSOLE) {
-            Con_Linefeed(type, duration);
-        } else if (con.currentLine >= 0) {
-            Con_UpdateMessageWindowLine(&con.messageBuffer->minicon, 0, duration);
-        }
-    }
-
-    con.prevType = type;
-    return color;
-}
-
-void CL_ConsolePrint(print_msg_type_t type, const char *txt, int duration, int linewidth)
-{
-    const dvar_t *noPrint;
-    int color;
-
-    noPrint = cl_noprint;
-    if (!noPrint)
-        return;
-    if (noPrint->current.enabled)
-        return;
-    if (type == PMSG_LOGFILE)
-        return;
-
-    if (!con.initialized)
-        Con_OneTimeInit();
-
-    if (!duration) {
-        switch (type) {
-        case PMSG_CONSOLE:
-            duration = (int)floorf(con_minicontime->current.value * 1000.0f + 0.5f);
-            break;
-        case PMSG_GAME:
-            duration = (int)floorf(con_gamemessagetime->current.value * 1000.0f + 0.5f);
-            break;
-        case PMSG_BOLDGAME:
-            duration = (int)floorf(con_boldgamemessagetime->current.value * 1000.0f + 0.5f);
-            break;
-        case PMSG_SUBTITLE:
-            duration = 5000;
-            break;
-        default:
-            duration = 0;
-            break;
-        }
-    }
-
-    if (duration < 0)
-        duration = 0;
-
-    color = ColorIndex(0x37);
-
-    if (type == PMSG_GAME || type == PMSG_BOLDGAME) {
-        const char *lineStart = txt;
-        const char *newline;
-        char lineText[0x1000];
-
-        while ((newline = strchr(lineStart, '\n')) != NULL) {
-            int charCount = (int)(newline - lineStart) + 1;
-            int copyCount = charCount;
-
-            if (copyCount > 0xfff)
-                copyCount = 0xfff;
-
-            memcpy(lineText, lineStart, copyCount);
-            lineText[copyCount] = '\0';
-            color = CL_ConsolePrint_AddLine(type, lineText, duration, linewidth, color);
-            lineStart = newline + 1;
-        }
-
-        CL_ConsolePrint_AddLine(type, lineStart, duration, linewidth, color);
-        return;
-    }
-
-    CL_ConsolePrint_AddLine(type, txt, duration, linewidth, color);
-}
-
-void CL_ConsoleFixPosition(void)
-{
-    CL_ConsolePrint(PMSG_CONSOLE, "\n", 0, 0);
-    con.display = con.currentLine - 1;
-}
-
-void Con_Init(void)
-{
-    field_t *consoleField;
-    field_t *history;
-    int i;
-
-    con_restricted = Dvar_RegisterBool_mac("con_restricted", 0, 0x1001);
-
-    consoleField = (field_t *)imp_g_consoleField;
-    Field_Clear((field_t *)(consoleField));
-    consoleField->widthInPixels = g_console_field_width;
-    consoleField->charHeight = g_console_char_height;
-    consoleField->fixedSize = 1;
-
-    history = (field_t *)imp_historyEditLines;
-    for (i = 0; i < 32; i++) {
-        Field_Clear((field_t *)(&history[i]));
-        history[i].widthInPixels = g_console_field_width;
-        history[i].charHeight = g_console_char_height;
-        history[i].fixedSize = 1;
-    }
-
-    Cmd_AddCommand("toggleconsole", Con_ToggleConsole_f);
-    Cmd_AddCommand("chatmodepublic", Con_ChatModePublic_f);
-    Cmd_AddCommand("chatmodeteam", Con_ChatModeTeam_f);
-    Cmd_AddCommand("clear", Con_Clear_f);
-    Cmd_AddCommand("condump", Con_Dump_f);
-
-    registeredIconMaterialCount = 0;
-    CL_RegisterHudMsgIconMaterial_core("killiconcrush");
-    CL_RegisterHudMsgIconMaterial_core("killicondied");
-    CL_RegisterHudMsgIconMaterial_core("killiconfalling");
-    CL_RegisterHudMsgIconMaterial_core("killiconheadshot");
-    CL_RegisterHudMsgIconMaterial_core("killiconmelee");
-    CL_RegisterHudMsgIconMaterial_core("killiconsuicide");
-}
-
-void Con_Close(void)
-{
-    int *legacyHacks = *(int **)imp_legacyHacks;
-    if (!legacyHacks[1])
-        return;
-
-    Field_Clear((field_t *)(imp_g_consoleField));
-    Con_ClearAllMessageWindows();
-    Con_GetClientActive()->keyCatchers &= ~1;
-}
-#endif
 
 const vec4_t con_versionColor = { 1.0f, 1.0f, 0.0f, 1.0f };
 

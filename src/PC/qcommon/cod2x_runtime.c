@@ -1,6 +1,11 @@
 #if defined(COD2_CODX) && COD2_CODX
 #include "common_types.h"
 #include "cod2x.h"
+#if COD2_HOSTED
+#include "PC/cgame_mp/cg_cod2x_spectator.h"
+#include "cod2x_policy.h"
+#include "cod2x_features.h"
+#endif
 #if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
 #include "cod2x_features.h"
 #include "cod2x_policy.h"
@@ -10,7 +15,7 @@
 #include "cod2x_pose.h"
 #endif
 #include <string.h>
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 #include <stdio.h>
 #include <strings.h>
 #endif
@@ -28,7 +33,7 @@ static const dvar_t *cod2x_game, *cod2x_competitive;
 static const dvar_t *cod2x_revision, *cod2x_identity;
 static char cod2x_hwid[33];
 static int cod2x_playing, cod2x_demo;
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 static int cod2x_serverActive, cod2x_remotePolicy, cod2x_dedicated;
 
 int Cod2x_HostRevision(void)
@@ -39,7 +44,8 @@ int Cod2x_HostRevision(void)
     return COD2X_REVISION;
 #endif
 }
-
+#endif
+#if COD2_RECONCILED
 const char *Cod2x_HostRelease(void)
 {
 #if defined(COD2_CODX_147) && COD2_CODX_147
@@ -52,12 +58,16 @@ const char *Cod2x_HostRelease(void)
 
 int Cod2x_GameVersion(void)
 {
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     if (cod2x_serverActive)
         return COD2X_HOST_REVISION;
 #endif
     return cod2x_game ? cod2x_game->current.integer : 0;
 }
+
+#if COD2_HOSTED
+#include "cod2x_runtime/01.inc"
+#endif
 
 int Cod2x_Competitive(void)
 {
@@ -74,7 +84,7 @@ const char *Cod2x_Hwid(void)
 {
     return cod2x_hwid;
 }
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
 
 static void Cod2x_SharedInit(int dedicated)
 {
@@ -87,14 +97,18 @@ static void Cod2x_SharedInit(int dedicated)
                                   0x18);
 #endif
     cod2x_competitive = Dvar_RegisterBool("g_competitive", 0, dedicated ? 0x1008 : 0x1018);
+#if defined(COD2_X64) && COD2_X64
     Dvar_RegisterInt("sv_playerBroadcastLimit", 15, 0, 64, 0x1000);
     Dvar_RegisterBool("g_shotgun_spread_fix", 1, 0x1080);
 #if defined(DEBUG) && DEBUG
     extern void GScr_Cod2xDebugInit(void);
     GScr_Cod2xDebugInit();
 #endif
+#endif
 }
+#endif
 
+#if defined(COD2_X64) && COD2_X64
 void Cod2x_ServerInit(int dedicated)
 {
     /* Dedicated startup has no client identity, features, or connection state. */
@@ -117,12 +131,16 @@ int Cod2x_ServerActive(void)
 {
     return cod2x_serverActive;
 }
+#endif
 
+#if COD2_RECONCILED
 int Cod2x_ServerGameVersion(void)
 {
     return cod2x_serverActive ? COD2X_HOST_REVISION : 0;
 }
+#endif
 
+#if COD2_RECONCILED
 void Cod2x_ServerSpawn(void)
 {
     Cod2x_SharedInit(0);
@@ -166,7 +184,7 @@ void Cod2x_Init(void)
 {
     /* NOWRITE allows internal server updates, blocks console/config changes.
        CoD2x src/shared/game.cpp:14, src/shared/server.cpp:1313-1315. */
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     Cod2x_SharedInit(0);
 #else
     cod2x_game = Dvar_RegisterInt("g_cod2x", 0, 0, COD2X_REVISION, 0x18);
@@ -183,6 +201,8 @@ void Cod2x_Init(void)
         if (!Sys_Cod2xHwidRetry(code, error))
             exit(1);
     }
+#elif COD2_HOSTED
+    Cod2x_WebIdentity();
 #else
     if (!Cod2x_ReadMachineHwid(cod2x_hwid))
         Com_Printf("CoD2x: machine identity unavailable; CoD2x servers will reject this client.\n");
@@ -194,6 +214,12 @@ void Cod2x_Init(void)
     cod2x_identity = Dvar_RegisterString("cl_hwid2", cod2x_hwid, 0x12);
 #if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
     Cod2x_FeaturesInit();
+#elif COD2_HOSTED
+    CG_Cod2xSpectatorInit();
+    CG_Cod2xRadarInit();
+    Cod2x_InitHudControls();
+    Cod2x_InitClientControls();
+    Cod2x_RegisterProcessedList();
 #endif
 #if defined(COD2_X64) && COD2_X64
     /* Sends what an earlier crash left for CoD2x (CoD2x exception_init). */
@@ -254,6 +280,9 @@ void Cod2x_PrepareConnect(void)
     /* A previous server may have used an internal cvar command. Always send
        this machine's identity and the implemented revision on a new connection. */
     Dvar_SetInt(cod2x_revision, COD2X_REVISION);
+#if COD2_HOSTED
+    Cod2x_WebIdentity();
+#endif
     Dvar_SetString(cod2x_identity, cod2x_hwid);
 }
 
@@ -326,10 +355,10 @@ void Cod2x_Disconnect(void)
     if (cod2x_competitive)
         Dvar_SetBool(cod2x_competitive, 0);
     Cod2x_Frame(0, 0);
-#if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
+#if ((defined(COD2_X64) && COD2_X64) || defined(__EMSCRIPTEN__)) && !defined(DEDICATED)
     Cod2x_IwdSystemInfo("");
 #endif
-#if defined(COD2_X64) && COD2_X64
+#if COD2_RECONCILED
     cod2x_remotePolicy = 0;
     if (cod2x_serverActive || cod2x_dedicated)
         return;

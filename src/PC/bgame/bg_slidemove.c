@@ -19,7 +19,7 @@ extern Bool Jump_GetStepHeight(playerState_t *ps, const vec_t *origin, float *st
 extern void Jump_ClampVelocity(playerState_t *ps, const vec_t *origin);
 extern qboolean BG_CheckProne(int passEntityNum, const vec_t *vPos, const float fSize, const float fHeight, const float fYaw, float *pfTorsoHeight, float *pfTorsoPitch, float *pfWaistPitch, const qboolean bAlreadyProne, const qboolean bOnGround, vec_t *vGroundNormal, int handler, proneCheckType_t proneCheckType, float prone_feet_dist);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 #define MAX_CLIP_PLANES 8
 #else
 #define MAX_CLIP_PLANES 5
@@ -49,7 +49,7 @@ static qboolean PM_SLIDEMOVE_ABI PM_SlideMove(pmove_t *pm, pml_t *pml, qboolean 
     float dots[MAX_CLIP_PLANES];
 
     ps = pm->ps;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     vec3_t primalVelocity = {ps->velocity[0], ps->velocity[1], ps->velocity[2]};
 #endif
 
@@ -59,7 +59,7 @@ static qboolean PM_SLIDEMOVE_ABI PM_SlideMove(pmove_t *pm, pml_t *pml, qboolean 
 
     if (gravity) {
         endVelocity[2] -= (float)ps->gravity * pml->frametime;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         primalVelocity[2] = endVelocity[2];
 #endif
         ps->velocity[2] = (endVelocity[2] + ps->velocity[2]) * 0.5f;
@@ -157,7 +157,7 @@ static qboolean PM_SLIDEMOVE_ABI PM_SlideMove(pmove_t *pm, pml_t *pml, qboolean 
                 ps->velocity[0] += trace.normal[0] * overbounce;
                 ps->velocity[1] += trace.normal[1] * overbounce;
                 ps->velocity[2] += trace.normal[2] * overbounce;
-#elif defined(COD2_X64)
+#elif COD2_RECONCILED
                 PM_ClipVelocity(ps->velocity, trace.normal, ps->velocity);
 #endif
                 ps->velocity[0] = trace.normal[0] + ps->velocity[0];
@@ -191,7 +191,7 @@ static qboolean PM_SLIDEMOVE_ABI PM_SlideMove(pmove_t *pm, pml_t *pml, qboolean 
                     int pos = k;
                     int prev = pos - 1;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                     while (prev >= 0 && dot <= dots[permutation[prev]]) {
 #else
                     while (prev >= 0 && dot < dots[permutation[prev]]) {
@@ -280,7 +280,7 @@ static qboolean PM_SLIDEMOVE_ABI PM_SlideMove(pmove_t *pm, pml_t *pml, qboolean 
                     return 1;
                 }
             }
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
             break;
 #endif
         }
@@ -300,7 +300,7 @@ static qboolean PM_SLIDEMOVE_ABI PM_SlideMove(pmove_t *pm, pml_t *pml, qboolean 
     }
 
     if (ps->pm_time) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         ps->velocity[0] = primalVelocity[0];
         ps->velocity[1] = primalVelocity[1];
         ps->velocity[2] = primalVelocity[2];
@@ -314,7 +314,7 @@ static qboolean PM_SLIDEMOVE_ABI PM_SlideMove(pmove_t *pm, pml_t *pml, qboolean 
     return (bumpcount != 0);
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static void PM_ApplyStepEvent(pmove_t *pm, pml_t *pml, playerState_t *ps,
                               const vec_t *start_o, const vec_t *down_o, float fStepSize)
 #else
@@ -326,7 +326,7 @@ static void PM_ApplyStepEvent(pmove_t *pm, pml_t *pml, playerState_t *ps,
     int rounded;
     int stepEvent;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     stepDelta = ps->origin[2] - down_o[2];
 #else
     stepDelta = ps->origin[2] - start_o[2];
@@ -341,7 +341,7 @@ static void PM_ApplyStepEvent(pmove_t *pm, pml_t *pml, playerState_t *ps,
         }
     }
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     /* Windows 1.3 0x531081 rounds the signed step to nearest-even. */
     rounded = (int)__builtin_rintf(stepDelta);
 #else
@@ -369,7 +369,7 @@ static void PM_ApplyStepEvent(pmove_t *pm, pml_t *pml, playerState_t *ps,
         if (frac < 0.0f)
             frac = -frac;
         frac = frac / fStepSize;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         scale = (1.0f - frac) * 0.8f + 0.19999999f;
 #else
         scale = (1.0f - frac) * 0.8f + 0.2f;
@@ -380,7 +380,7 @@ static void PM_ApplyStepEvent(pmove_t *pm, pml_t *pml, playerState_t *ps,
         ps->velocity[2] *= scale;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     stepEvent -= 128;
 #endif
     if (stepEvent < 0) {
@@ -421,7 +421,7 @@ static qboolean PM_StepCheckProne(pmove_t *pm, playerState_t *ps,
         if (!BG_CheckProne(
                 ps->clientNum,
                 ps->origin,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 ps->maxs[0],
                 30.0f,
 #else
@@ -434,7 +434,7 @@ static qboolean PM_StepCheckProne(pmove_t *pm, playerState_t *ps,
                 &ps->fWaistPitch,
                 1,
                 1,
-#if defined(COD2_X64)
+#if COD2_RECONCILED
                 NULL,
 #else
                 ps->vLadderVec,
@@ -557,7 +557,7 @@ do_step:
 
         up[0] = start_o[0];
         up[1] = start_o[1];
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         up[2] = (1.0f + fStepSize) + start_o[2];
 #else
         up[2] = start_o[2] + 1.0f + fStepSize;
@@ -567,7 +567,7 @@ do_step:
 
         stepSize = (1.0f + fStepSize) * trace.fraction - 1.0f;
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (stepSize < 1.0f) {
 #else
         if (stepSize <= 1.0f) {
@@ -604,7 +604,7 @@ do_step:
 
     PM_playerTrace(pm, &trace, ps->origin, pm->mins, pm->maxs, down, ps->clientNum, pm->tracemask);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (trace.entityNum < 64) {
 #else
     if (trace.entityNum > 0x3f) {
@@ -717,7 +717,7 @@ check_landing:
         return;
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     PM_ApplyStepEvent(pm, pml, ps, start_o, down_o, fStepSize);
 #else
     PM_ApplyStepEvent(pm, pml, ps, start_o, fStepSize);

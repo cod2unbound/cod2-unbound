@@ -1,10 +1,11 @@
 #include "PC/qcommon/port_debug.h"
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
 #include <stdlib.h>
 #include <string.h>
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #include "PC/server_mp/cod2x_stop_gametype.h"
 #include "PC/server_mp/cod2x_server.h"
 #endif
@@ -16,10 +17,10 @@ extern scr_const_t scr_const;
    always reach the global even inside functions that declare their own `scr_const`. */
 static scr_const_t * const scr_const_g = &scr_const;
 extern BuiltinMethod Player_GetMethod(const char **pName);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
 extern BuiltinMethod Player_Cod2xGetMethod(const char **pName, int *type);
 #endif
-#if (defined(COD2_X64) && COD2_X64) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 extern void Scr_AddExecThread(scr_func_t handle, unsigned int paramcount);
 extern int Scr_IsSystemActive(int inst);
 extern scrVmPub_t scrVmPub;
@@ -43,7 +44,7 @@ extern unsigned int Scr_AllocString(const char *s, int user);
 extern void Scr_AddString(const char *);
 extern void Scr_AddInt(int);
 extern void Scr_AddArray(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern void Scr_MakeArray(void);
 #else
 extern unsigned int Scr_MakeArray(void);
@@ -76,7 +77,7 @@ extern void Dvar_SetFromStringByName(const char *dvarName, const char *string);
 extern void Scr_AddFloat(float);
 extern void Scr_AddBool(int);
 extern const char *Scr_GetDebugString(unsigned int index);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern scr_anim_t Scr_GetAnim(unsigned int, struct XAnimTree_s *);
 #else
 extern unsigned int Scr_GetAnim(unsigned int index, int treeIndex);
@@ -105,7 +106,6 @@ extern void I_strncat(char *dest, int size, const char *src);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 extern int ___tolower(int c);
 extern int ___maskrune(int c, unsigned long flags);
-extern char I_CleanChar(char character);
 extern void Com_Printf(const char *fmt, ...);
 extern void Com_DPrintf(const char *fmt, ...);
 extern void Com_Error(int code, const char *fmt, ...);
@@ -137,8 +137,6 @@ extern double sin(double x);
 extern double cos(double x);
 extern float floorf(float x);
 extern scr_thread_t Scr_ExecThread(scr_func_t handle, unsigned int paramCount);
-extern void Scr_FreeThread(int threadId);
-extern scr_thread_t Scr_ExecEntThread(gentity_t *ent, scr_func_t handle, unsigned int paramcount);
 extern void SV_GameSendServerCommand(int clientnum, svscmd_type type, const char *text);
 extern void Scr_Notify(gentity_t *ent, unsigned short stringValue, unsigned int paramcount);
 extern struct XModel *SV_XModelGet(const char *name);
@@ -690,7 +688,7 @@ void Scr_LoadLevel(void)
     }
     return;
 }
-#if (defined(COD2_X64) && COD2_X64) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 static qboolean cod2xAllowOneMapChange;
 
 void GScr_Cod2xAllowOneMapChange(void)
@@ -747,7 +745,7 @@ qboolean GScr_Cod2xBeforeMapChange(qboolean shutdown, const char *source)
 void GScr_FreeScripts(void)
 {
     int classnum;
-#if (defined(COD2_X64) && COD2_X64) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     cod2xStopGameType = 0;
 #if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     cod2xTestStart = cod2xTestStartReturn = cod2xTestStartUndefined = 0;
@@ -914,7 +912,7 @@ void Scr_GetWeaponModel(void)
     return;
 }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 static unsigned int GScr_GetPackedAnim(void)
 {
     scr_anim_t anim = Scr_GetAnim(0, NULL);
@@ -924,7 +922,7 @@ static unsigned int GScr_GetPackedAnim(void)
 
 void GScr_GetAnimLength(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     unsigned int anim = GScr_GetPackedAnim();
 #else
     unsigned int anim = Scr_GetAnim(0, 0);
@@ -939,7 +937,7 @@ void GScr_GetAnimLength(void)
 
 void GScr_AnimHasNotetrack(void)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     unsigned int anim = GScr_GetPackedAnim();
 #else
     unsigned int anim = Scr_GetAnim(0, 0);
@@ -1149,7 +1147,7 @@ void GScr_WorldEntNumber(void)
     Scr_AddInt(0x3fe);
 }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* obituary(victim, attacker, weapon, meansOfDeath[, icon1 .. icon4]): up to four
    precached shaders after the weapon, for CoD2x clients' kill feed. With icons,
    the weapon goes in s.weapon (also for a headshot or melee) and the shader
@@ -1188,7 +1186,7 @@ void GScr_Obituary(void)
     pOtherEnt = Scr_GetEntity(0);
 
     pEnt = G_TempEntity(*(vec3_t *)imp_vec3_origin, 0xc6);
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     GScr_Cod2xObituaryIcons(pEnt);
 #endif
     pEnt->s.otherEntityNum = pOtherEnt->s.number;
@@ -1465,7 +1463,7 @@ void GScr_sin(void)
 {
     float val = Scr_GetFloat(0);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_AddFloat((float)sin((double)val * 0.017453292519943295));
 #else
     Scr_AddFloat((float)sin(val * 0.017453292519943295f));
@@ -1476,7 +1474,7 @@ void GScr_cos(void)
 {
     float val = Scr_GetFloat(0);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_AddFloat((float)cos((double)val * 0.017453292519943295));
 #else
     Scr_AddFloat((float)cos(val * 0.017453292519943295f));
@@ -1500,7 +1498,7 @@ void GScr_asin(void)
 
     if (x < -1.0f || x > 1.0f)
         Scr_Error(va("%g out of range", (double)x));
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_AddFloat((float)((double)asinf(x) * 57.29577951308232));
 #else
     Scr_AddFloat(asinf(x) * 57.29577951308232f);
@@ -1513,7 +1511,7 @@ void GScr_acos(void)
     if (x < -1.0f || x > 1.0f) {
         Scr_Error(va("%g out of range", (double)x));
     }
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_AddFloat((float)((double)acosf(x) * 57.29577951308232));
 #else
     Scr_AddFloat(acosf(x) * 57.29577951308232f);
@@ -1524,7 +1522,7 @@ void GScr_acos(void)
 void GScr_atan(void)
 {
     float val = Scr_GetFloat(0);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     Scr_AddFloat((float)((double)atanf(val) * 57.29577951308232));
 #else
     Scr_AddFloat(atanf(val) * 57.29577951308232f);
@@ -1790,7 +1788,7 @@ void Scr_PrecacheShader(void)
         Scr_Error("precacheShader must be called before any wait statements in the gametype or level script\n");
     shaderName = Scr_GetString(0);
     if (!shaderName[0])
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         Scr_ParamError(0, "Shader name string is empty");
 #else
         Scr_ParamError(0, "shader name can't be empty");
@@ -1824,7 +1822,7 @@ void GScr_RadiusDamage(void)
     min_damage = Scr_GetFloat(3);
 
     level.bPlayerIgnoreRadiusDamage = level.bPlayerIgnoreRadiusDamageLatched;
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     G_RadiusDamage(origin, NULL, &g_entities[1022], max_damage, min_damage, range, NULL, 0xe);
 #else
     G_RadiusDamage(origin, &g_entities[1022], NULL, max_damage, min_damage, range, NULL, 0xe);
@@ -1863,7 +1861,7 @@ static void GScr_GetAnimDeltaTimes(float *startTime, float *endTime)
 
 static inline __attribute__((always_inline)) int GScr_SecondsToMilliseconds(float seconds)
 {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     return (int)__builtin_rintf(seconds * 1000.0f);
 #else
     return (int)floorf(seconds * 1000.0f + 0.5f);
@@ -1892,7 +1890,7 @@ void GScr_GetMoveDelta(void)
     vec3_t trans;
 
     GScr_GetAnimDeltaTimes(&startTime, &endTime);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
     anim = GScr_GetPackedAnim();
 #else
@@ -1913,7 +1911,7 @@ void GScr_GetAngleDelta(void)
     vec3_t trans;
 
     GScr_GetAnimDeltaTimes(&startTime, &endTime);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 
     anim = GScr_GetPackedAnim();
 #else
@@ -2672,7 +2670,7 @@ void GScr_ReleaseClaimedTrigger(scr_entref_t entref)
     triggerEnt->trigger.singleUserEntIndex = 0x3ff;
 }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
 /* No-op for Xbox-360-only script builtins that stock PC scripts still reference inside dead
    level.xenon branches (e.g. endparty() at maps/mp/gametypes/_menus.gsc:92). The PC
    engine registers these as no-ops so the scripts compile; without it the GSC compiler aborts
@@ -2682,7 +2680,7 @@ static void Scr_XenonStub(void)
 }
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 /* stripColorCodes(text): the text without colour and style codes. */
 static void GScr_Cod2xStripColorCodes(void)
 {
@@ -2696,7 +2694,7 @@ BuiltinFunction Scr_GetFunction(const char **pName, int *type)
 {
     int i;
     for (i = 0; i < FUNCTIONS_COUNT; i++) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         if (strcmp(*pName, functions[i].actionString) == 0) {
 #else
         if (I_stricmp(*pName, functions[i].actionString) == 0) {
@@ -2707,7 +2705,7 @@ BuiltinFunction Scr_GetFunction(const char **pName, int *type)
         }
     }
 
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     if (I_stricmp(*pName, "endparty") == 0) {
         static const char endparty_name[] = "endparty";
         *pName = endparty_name;
@@ -2716,12 +2714,14 @@ BuiltinFunction Scr_GetFunction(const char **pName, int *type)
     }
 #endif
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
     if (I_stricmp(*pName, "stripColorCodes") == 0) {
         *pName = "stripColorCodes";
         *type = 0;
         return (BuiltinFunction)GScr_Cod2xStripColorCodes;
     }
+#endif
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
     {
         /* http_fetch, the websocket and match calls (g_cod2x_script.c). */
         extern void *GScr_Cod2xGetFunction(const char **name, int *type);
@@ -2763,7 +2763,7 @@ BuiltinMethod Scr_GetMethod(const char **pName, int *type)
         }
     }
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
     return Player_Cod2xGetMethod(pName, type);
 #else
     return (BuiltinMethod)0;
@@ -2963,15 +2963,15 @@ static void GScr_Cod2xTestPlayerConnect(int number)
 void Scr_StartupGameType(void)
 {
     unsigned int handle = g_scr_data.gametype.startupgametype;
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if (COD2_X64 || COD2_FEATURE_SCRIPT_NET) && defined(COD2_CODX) && COD2_CODX
     {
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
         GScr_Cod2xTestStartGameType();
 #endif
         /* A match's first map starts the match before the mod's callback runs. */
         extern void SV_Cod2xMatchStartGameType(void);
         SV_Cod2xMatchStartGameType();
-#if defined(DEBUG) && DEBUG
+#if COD2_X64 && defined(DEBUG) && DEBUG
         if (cod2xTestMatchStart && Scr_IsSystemActive(1))
             Scr_FreeThread(Scr_ExecThread(cod2xTestMatchStart, 0));
 #endif
@@ -3513,7 +3513,7 @@ void Scr_PlayLoopedFX(void)
         cullDist = 0.0f;
 
     Scr_GetVector(2, pos);
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     repeat = (int)__builtin_rintf(Scr_GetFloat(1) * 1000.0f);
 #else
     repeat = (int)floorf(Scr_GetFloat(1) * 1000.0f + 0.5f);
@@ -3587,7 +3587,7 @@ unsigned int Scr_ConstructMessageString(int firstParmIndex, int lastParmIndex, c
             if (!ent->client)
                 Scr_ParamError(parmIndex, "Entity is not a player");
 
-#if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
             {
                 /* The name without colour codes, as CoD2x sends it. */
                 char cleanName[64];
@@ -3620,7 +3620,7 @@ unsigned int Scr_ConstructMessageString(int firstParmIndex, int lastParmIndex, c
                         Com_Error(6, va("non-localized %s strings are not allowed to have letters in them: \"%s\"",
                                         errorContext, token));
                     } else {
-#if !(defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX)
+#if !(COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX)
                         Com_Printf("^3WARNING: Non-localized %s string is not allowed to have letters in it. Must be changed over to a localized string: \"%s\"\n",
                                    errorContext, token);
 #endif
@@ -4271,7 +4271,7 @@ void ScrCmd_SetNormalHealth(scr_entref_t entref)
         normalHealth = 1.0f;
 
     if (ent->client) {
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
         newHealth = (int)__builtin_rintf((float)ent->client->sess.maxHealth * normalHealth);
 #else
         newHealth = (int)floorf((float)ent->client->sess.maxHealth * normalHealth + 0.5f);
@@ -4461,7 +4461,7 @@ void GScr_ShellShock(scr_entref_t entref)
         return;
     }
 
-#if COD2_APPLE_SDK
+#if COD2_SYSTEM_SDK
     duration = (int)__builtin_rintf(Scr_GetFloat(1) * 1000.0f);
 #else
     duration = (int)floorf(Scr_GetFloat(1) * 1000.0f + 0.5f);
@@ -4588,7 +4588,7 @@ void GScr_PlaceSpawnPoint(scr_entref_t entref)
     vStart[2] = vStart[2] + (vEnd[2] - vStart[2]) * trace.fraction;
 
     G_TraceCapsule(&trace, vStart, playerMins, playerMaxs, vStart, pEnt->s.number, 0x2810011);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     if (trace.allsolid) {
 #else
     if (trace.startsolid) {
@@ -4726,7 +4726,7 @@ void Scr_PlayFX(void)
                      GScr_EffectName(fxId, fxName, sizeof(fxName))));
 
     Vec3Cross(axis[2], axis[0], axis[1]);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     crossLen = sqrtf(axis[1][0] * axis[1][0] + axis[1][1] * axis[1][1] + axis[1][2] * axis[1][2]);
     if (crossLen < 0.001f) {
         Scr_Error(va("%s (effect = %s)\n",
@@ -4801,7 +4801,7 @@ void GScr_LoadGameTypeScript(void)
     g_scr_data.gametype.playerdisconnect = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerDisconnect", 1);
     g_scr_data.gametype.playerdamage = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerDamage", 1);
     g_scr_data.gametype.playerkilled = GScr_LoadScriptFunction(callbackSetup, "CodeCallback_PlayerKilled", 1);
-#if (defined(COD2_X64) && COD2_X64) && defined(COD2_CODX) && COD2_CODX
+#if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX
 #if defined(COD2_X64) && COD2_X64 && defined(DEBUG) && DEBUG
     cod2xTestStart = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType", 1);
     cod2xTestStartReturn = GScr_LoadScriptFunction("_callback_tests", "callback_test_onStartGameType2", 1);
@@ -4829,7 +4829,7 @@ void GScr_LoadScripts(int inst)
     int i;
     char s[64];
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     g_scr_data.delete_ = GScr_LoadScriptFunction("codescripts/delete", "main", 1);
     g_scr_data.initstructs = GScr_LoadScriptFunction("codescripts/struct", "initstructs", 1);
     g_scr_data.createstruct = GScr_LoadScriptFunction("codescripts/struct", "createstruct", 1);
@@ -4855,7 +4855,7 @@ void GScr_LoadScripts(int inst)
         }
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Finish compilation before publishing the script class field maps. */
     {
         extern void Scr_PostCompileScripts(void);
@@ -5009,7 +5009,7 @@ BuiltinFunctionDef functions[145] = {
     { "matchend", (BuiltinFunction)GScr_MatchEnd, 0 },
     { "setplayerteamrank", (BuiltinFunction)GScr_SetPlayerTeamRank, 0 },
     { "sendranks", (BuiltinFunction)GScr_SendXboxLiveRanks, 0 },
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     { "endparty", (BuiltinFunction)GScr_EndXboxLiveLobby, 0 },
 #endif
     { "setvotestring", (BuiltinFunction)GScr_SetVoteString, 0 },
@@ -5029,7 +5029,7 @@ BuiltinFunctionDef functions[145] = {
     { "stopallrumbles", (BuiltinFunction)Scr_StopAllRumbles, 0 },
     { "soundexists", (BuiltinFunction)ScrCmd_SoundExists, 0 },
     { "issplitscreen", (BuiltinFunction)Scr_IsSplitscreen, 0 },
-#if !defined(COD2_X64)
+#if !COD2_RECONCILED
     { "issplitscreen", (BuiltinFunction)GScr_EndXboxLiveLobby, 0 },
 #endif
 };

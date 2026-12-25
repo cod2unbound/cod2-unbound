@@ -277,7 +277,7 @@ void Image_UploadData(GfxImage *image, D3DFORMAT format, int face, int mipLevel,
     }
 
     if (image->mapType == 4) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         srcWidth = Image_Max1(image->width >> mipLevel);
         srcHeight = Image_Max1(image->height >> mipLevel);
         srcDepth = Image_Max1(image->depth >> mipLevel);
@@ -335,7 +335,7 @@ void Image_UploadData(GfxImage *image, D3DFORMAT format, int face, int mipLevel,
 #if defined(COD2_X64)
             R_LOG("image->texture.map->LockRect( mipLevel, &lockedRect, 0, 0 )\n");
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             /* Sides that are no powers of two name a level the texture lacks. */
             if (((LockRectFn)vtable[VTABLE_LOCKRECT])(texture, mipLevel, &lockedRect, 0, 0) < 0)
                 return;
@@ -355,7 +355,7 @@ void Image_UploadData(GfxImage *image, D3DFORMAT format, int face, int mipLevel,
 #if defined(COD2_X64)
             R_LOG("image->texture.cubemap->LockRect( cubemapFace, mipLevel, &lockedRect, 0, 0 )\n");
 #endif
-#if defined(COD2_X64)
+#if COD2_RECONCILED
             if (((LockRectCubeFn)vtable[VTABLE_LOCKRECT])(texture, face, mipLevel, &lockedRect, 0, 0) < 0)
                 return;
 #else

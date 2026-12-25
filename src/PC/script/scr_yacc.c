@@ -99,7 +99,7 @@ YY_BUFFER_STATE yy_create_buffer(FILE *file, int size)
     b = (YY_BUFFER_STATE)malloc(0x28);
 #endif
     if (!b) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         fprintf(stderr, "%s\n", "out of dynamic memory in yy_create_buffer()");
 #else
         fprintf(stderr, "%s\n", "fatal flex scanner internal error--no action found");
@@ -112,7 +112,7 @@ YY_BUFFER_STATE yy_create_buffer(FILE *file, int size)
     buf = (char *)malloc(size + 2);
     b->yy_ch_buf = buf;
     if (!buf) {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
         fprintf(stderr, "%s\n", "out of dynamic memory in yy_create_buffer()");
 #else
         fprintf(stderr, "%s\n", "fatal flex scanner internal error--no action found");
@@ -152,7 +152,7 @@ YY_BUFFER_STATE yy_create_buffer(FILE *file, int size)
 
 void ScriptParse(sval_t *parseData, int user)
 {
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* The global scanner retains this descriptor across returns and longjmp. */
     static struct yy_buffer_state buffer_state;
 #else

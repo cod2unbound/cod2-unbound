@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/shared_calls.h"
 #include "imports.h"
 #include "bytematch.h"
 #include <dlfcn.h>
@@ -87,14 +88,11 @@ int MacDisplay_GetCardType(void);
 const char *MacDisplay_GetGLVendor(void);
 const char *MacDisplay_GetGLRenderer(void);
 const char *MacDisplay_GetGLExtensions(void);
-Boolean MacDisplay_IsGLExtensionSupported(const char *inExtension);
 void MacDisplay_GetVideoMemoryInfo(long int *outVideoMemory, long int *outTextureMemory);
 long int MacDisplay_GetMaxTextureUnits(void);
 long int MacDisplay_GetMaxTextureImageUnits(void);
 short unsigned int MacDisplay_GetAntiAliasingMultiSampleInfo(int *outMaxSampleBuffers, int *outMaxSamples, Boolean *outDoesSuperSampling, Boolean *outDoesMultiSampling, Boolean *outDoesAlphaSampling);
 UInt32 MacDisplay_GetPCPixelShaderVersion(void);
-Boolean MacDisplay_GetSupportsSeparateBlendFunc(void);
-Boolean MacDisplay_GetSupportsAnisotropicFiltering(void);
 float MacDisplay_GetMaxSupportedAnisotropy(void);
 short unsigned int MacDisplay_SetGammaRamp(const _D3DGAMMARAMP *inRamp);
 short unsigned int MacDisplay_LocalToGlobal(Point *ioPoint);
@@ -103,7 +101,11 @@ int MacDisplay_GetNumModes(void);
 short unsigned int UserPaneDrawProc(ControlRef theControl);
 static ControlPartCode UserPaneTrackingProc(ControlRef theControl, Point theStartPt);
 void ZN16OpaqueContextRefD1Ev(char *this_ptr);
+#if COD2_HOSTED
+uint16_t MacDisplay_ReleaseContext(void **ioContextRef);
+#else
 short unsigned int MacDisplay_ReleaseContext(int *ioContextRef);
+#endif
 void MacDisplay_ReleaseDisplay(void);
 static ContextRef MacDisplay_CreateScreenContext_orig(int inDepthSize, int inUseStencil, int inMultiSampleType, int inMultiSampleQuality, int inPresentationInterval, Boolean *outHasAuxBuffer);
 short unsigned int MacDisplay_GetCurrentMode(int *outWidth, int *outHeight, int *outDepth, int *outRefreshRate);
@@ -470,9 +472,15 @@ void ZN16OpaqueContextRefD1Ev(char *this_ptr)
     *(int *)this_ptr = 0;
 }
 
+#if COD2_HOSTED
+uint16_t MacDisplay_ReleaseContext(void **ioContextRef)
+{
+    uintptr_t ctx = (uintptr_t)*ioContextRef;
+#else
 short unsigned int MacDisplay_ReleaseContext(int *ioContextRef)
 {
     int ctx = *ioContextRef;
+#endif
 
     if (ctx == sScreenContext)
         sScreenContext = 0;
@@ -482,6 +490,9 @@ short unsigned int MacDisplay_ReleaseContext(int *ioContextRef)
         __ZdlPv((void *)ctx);
     }
     *ioContextRef = 0;
+#if COD2_HOSTED
+    return 0;
+#endif
 }
 
 void MacDisplay_ReleaseDisplay(void)

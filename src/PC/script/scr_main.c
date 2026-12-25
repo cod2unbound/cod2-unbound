@@ -17,7 +17,7 @@ extern unsigned int SL_FindLowercaseString(const char *str);
 extern void SL_ShutdownSystem(int user);
 
 extern unsigned int Scr_CreateCanonicalFilename(const char *filename);
-extern byte *Scr_AddSourceBuffer(const char *filename, const char *extFilename, byte *oldFilename, int flag);
+extern char *Scr_AddSourceBuffer(const char *filename, const char *extFilename, const char *codePos, unsigned char archive);
 extern int Scr_AllocArray(void);
 extern void Scr_LoadAnimTreeAtIndex(int index, Alloc_t Alloc, int user);
 #if defined(COD2_X64)
@@ -26,7 +26,7 @@ extern void Scr_ResetAnimRefs(void);
 extern void Scr_InitOpcodeLookup(void);
 extern void Scr_ShutdownOpcodeLookup(void);
 extern void Scr_ClearErrorMessage(void);
-#if defined(COD2_X64)
+#if COD2_RECONCILED
 extern unsigned long long Scr_EvalVariable(unsigned int);
 #else
 extern int Scr_EvalVariable(unsigned int varId);
@@ -298,7 +298,7 @@ unsigned int Scr_LoadScript(const char *filename)
 
     ScriptParse(&parseData, 0);
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 0xaf066 creates an object, not an array, for a script's thread table. */
     compiledObj = GetObjectA(GetVariable(scrCompPub->scripts, fileId));
 #else
@@ -400,7 +400,7 @@ void Scr_FreeScripts(int sys)
         Scr_EndLoadAnimTrees();
     }
 
-#if defined(COD2_X64)
+#if COD2_RECONCILED
     /* Mac 1.3 Scr_FreeScripts always releases the game strings (user 1) and
        resets the program state. The sys == 0 test never matched the game's
        Scr_FreeScripts(1), so each level's game strings stayed allocated into

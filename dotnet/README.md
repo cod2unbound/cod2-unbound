@@ -196,6 +196,8 @@ running game and launcher.
 
 The launcher checks GitHub first for releases and the news on Home. It uses
 cod2unbound.com when GitHub can’t be reached or the release list is unusable.
+From either list it takes only releases that carry Setup: one for the browser
+version or for the Mac only is neither offered nor listed in What’s New.
 A missing news file on GitHub means there is no news. An unreadable news file
 keeps the previous copy. If a listed GitHub download is unavailable, the
 launcher tries the website once. Setup and `SHA256SUMS` use the same names at
