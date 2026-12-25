@@ -548,7 +548,7 @@ test('direct access, a folder input and an existing cache follow their own paths
 
 const archives = Array.from({length: 16}, (_, i) => ({path: `main/iw_${String(i).padStart(2, '0')}.iwd`, size: 231e6}));
 const copied = {title: 'Your game files are ready', detail: 'They are in this browser’s storage on this computer. Nothing was uploaded.',
-  card: 'All 16 game archives are here', note: '3.70 GB, copied from your own folder. That folder is unchanged.'};
+  card: 'All 16 game files are here', note: '3.70 GB, copied from your own folder. That folder is unchanged.'};
 const stage = s => filesStage(s());
 
 test('the files step is done in its own words once the files are copied, and stays so after Back', async () => {
@@ -637,7 +637,7 @@ test('a finished step says no more than is known, for each place the files can b
   assert.equal(stage(direct.s), 'done');
   assert.match(readyWords(direct.s().files).note, /allow access/);
   await direct.setup.selectFolder(async () => ({handle: {kind: 'directory'}}));
-  assert.equal(readyWords(direct.s().files).card, 'All 16 game archives are in it');
+  assert.equal(readyWords(direct.s().files).card, 'All 16 game files are in it');
   assert.match(readyWords(direct.s().files).detail, /Nothing is copied or uploaded\.$/);
   const site = page({paired: true, manifest: async () => ({})});
   site.setup.open();

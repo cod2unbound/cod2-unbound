@@ -41,13 +41,13 @@ export function readyWords({ place, size, whole }: ReadyFiles): { title: string;
   if (place === "folder") return {
     title: "Your game folder is ready",
     detail: "The game reads the files from your folder on this computer. Nothing is copied or uploaded.",
-    card: whole ? "All 16 game archives are in it" : "This browser remembers your folder",
+    card: whole ? "All 16 game files are in it" : "This browser remembers your folder",
     note: size ? `${size} in your own folder.` : "You may need to allow access to it when the game starts.",
   }
   return {
     title: "Your game files are ready",
     detail: "They are in this browser’s storage on this computer. Nothing was uploaded.",
-    card: whole ? "All 16 game archives are here" : "Your game files are here",
+    card: whole ? "All 16 game files are here" : "Your game files are here",
     note: `${size}, copied from your own folder. That folder is unchanged.`,
   }
 }
