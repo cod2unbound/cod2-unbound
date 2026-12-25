@@ -10,12 +10,12 @@ type SecretInputProps = Omit<React.ComponentProps<typeof Input>, "type" | "form"
 
 /**
  * A covered field for a password the launcher keeps itself. It is a real password field, so it is covered for screen readers
- * too, but no browser may offer to save what is in it or fill it in. `autocomplete="off"` stops neither, so:
- * - "one-time-code" is what Chromium's browsers leave out of their password manager;
+ * too, but no browser may open its offer to save what is in it, or fill it in. `autocomplete="off"` stops neither, so:
+ * - with "one-time-code" Chromium's browsers never offer by themselves and fill in nothing;
  * - Firefox reads the field when a form is sent and when the page is left. The field therefore belongs to no form, and is empty
  *   by the time the page goes on to the game or the field goes away;
  * - Firefox fills in a password it already has. What it puts there is not taken.
- * A small key in Firefox's address bar stays while somebody types. It opens nothing by itself, and a page can't stop it.
+ * A small key can still show in the address bar. It opens only when it is clicked, and no real password field can prevent it.
  */
 export function SecretInput({ value, shown = false, onChange, onKeyDown, onFocus, ...props }: SecretInputProps) {
   const field = useRef<HTMLInputElement>(null)
