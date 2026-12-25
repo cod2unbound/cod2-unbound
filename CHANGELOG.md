@@ -15,6 +15,8 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   you host.
 - Of two posters that hang over each other, the same one is always on top. It
   could change from one start of a map to the next.
+- The game does less work for each picture: trees, crates and the other things
+  that stand in a map stay on the graphics card. The picture is the same.
 
 ### For Mac and Windows
 

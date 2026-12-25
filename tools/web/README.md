@@ -869,7 +869,11 @@ build/web/draw-check/vertex_remap
 
 Check the static world buffer on a WebGL 2 canvas. The test compares DX7
 and DX9 vertex colors with the streamed path, switches base vertices and
-color sources, and reuses a released map address.
+color sources, and reuses a released map address. It does the same for the
+models that stand in a map, such as trees and crates: the engine writes each
+of them into one cache once, `Host_WriteModelVertices` marks that part, and
+only a marked part goes to the graphics card again. A draw that names other
+values than the cache holds is streamed as before.
 
 ```sh
 mkdir -p build/web/draw-check

@@ -2,6 +2,7 @@
 static D3DLIGHT9 webLights[8];
 static int webLightEnabled[8];
 static const byte *webLitNormals;
+static int webBluesFirst;
 static const float *webWorldMatrix;
 static float webNormalMatrix[3][3];
 static DWORD webNormalizeNormals;

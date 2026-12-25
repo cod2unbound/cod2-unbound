@@ -1,4 +1,6 @@
 /* Included by src/Mac/DirectX_9/CDirect3DDevice.c in the browser build (COD2_HOSTED). */
+            webBluesFirst = stride == 0x18 && colorOffset >= 0 && (void *)dev->streams[0] == (void *)dx.smodelCacheVb;
+            if (webBluesFirst) colorByteOrder = COLOR_BYTES_RGBA;
             extern void *imp_tess;
             const materialCommands_t *batch = (const materialCommands_t *)imp_tess;
             const GfxEntityLighting *probe = backEndState->currentEntityLighting;
