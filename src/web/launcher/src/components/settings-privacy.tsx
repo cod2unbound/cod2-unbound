@@ -64,7 +64,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
             title="Your key"
             detail={
               <>
-                <span className="font-mono">{lastFour ? maskKey(lastFour) : lastFour === "" ? "No key in this browser. The game asks for it before online play." : "Checking…"}</span>
+                <span className="font-mono">{lastFour ? maskKey(lastFour) : lastFour === "" ? "No key in this browser. You’re asked for it when you join a server." : "Checking…"}</span>
                 {lastFour && <span className="block">{keyDecided}</span>}
               </>
             }

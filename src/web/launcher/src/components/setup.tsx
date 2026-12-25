@@ -454,7 +454,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
                 <Row tight icon={<FolderIcon aria-hidden />} strong title="Game files" detail={state.summary.files}>
                   {state.summary.filesDone ? <Status>Complete</Status> : <Status tone="none" icon={false}>At launch</Status>}
                 </Row>
-                <Row tight icon={<KeyRoundIcon aria-hidden />} strong title="CD key" detail={state.summary.key ? "Encrypted in this browser" : "Not entered. The game asks before online play."}>
+                <Row tight icon={<KeyRoundIcon aria-hidden />} strong title="CD key" detail={state.summary.key ? "Encrypted in this browser" : "Not entered. You’re asked for it when you join a server."}>
                   {state.summary.key ? <Status>{keyLooksRight}</Status> : <Status tone="none" icon={false}>Later</Status>}
                 </Row>
                 <Row tight icon={<UserIcon aria-hidden />} strong title={state.summary.name ? <GameName runs={colourRuns(state.summary.name)} /> : "No name yet"} detail={state.summary.config}>

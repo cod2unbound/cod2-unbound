@@ -54,7 +54,7 @@ function CardBody({ launcher }: { launcher: Launcher }) {
         </div>
       </div>
       <Group inGlass>
-        <Row tight title="CD key" detail={lastFour === "" ? "No key in this browser. The game asks for it before online play." : "Kept encrypted in this browser."}>
+        <Row tight title="CD key" detail={lastFour === "" ? "No key in this browser. You’re asked for it when you join a server." : "Kept encrypted in this browser."}>
           {lastFour && <Status>{keyLooksRight}</Status>}
           <Button onClick={() => launcher.page.set({ sheet: "key" })}>{lastFour === "" ? "Add…" : "Replace…"}</Button>
         </Row>
