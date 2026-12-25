@@ -70,6 +70,9 @@ public sealed partial class SettingsPage
             SettingRow("Help", null, Action("Open Help", () => OpenAsync(MainWindow.HelpUrl))),
             SettingRow("Keyboard shortcuts", null, shortcuts)
         } };
+        if (TipPage.Link is { } tip)
+            actions.Children.Add(SettingRow(TipPage.Title, $"{TipPage.Body} {TipPage.Opens}",
+                Action(TipPage.Action, () => OpenAsync(tip.AbsoluteUri))));
         panel.Children.Add(actions);
 
         var built = new TextBlock { Text = "Built on", Style = StyleFor("BodyStrongTextBlockStyle") };

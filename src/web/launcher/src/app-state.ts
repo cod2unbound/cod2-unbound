@@ -116,6 +116,8 @@ export function createLauncher() {
     preferences: () => settings.preferences,
     autoRefresh: () => settings.page.autoRefresh,
     setupOpen: () => setup.state.open,
+    // Another tab may have stored the key since this page looked.
+    hasKey: () => !!playerKey.state.lastFour || playerKey.load().then(() => !!playerKey.state.lastFour),
     launch: (address, options, folder, relay, password, recording) => {
       const how = address === null ? null : jump?.address === address ? jump.how : servers.joinSource(address)
       jump = null

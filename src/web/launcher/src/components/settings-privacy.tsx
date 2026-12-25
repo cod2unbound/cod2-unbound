@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch"
 import { deleteMatchesTitle } from "@/core/matches"
 import { contacts } from "@/lib/contacts.ts"
 import { features } from "@/lib/features.ts"
+import { keyDecided, keyLooksRight } from "@/lib/key-words.ts"
 import { maskKey } from "@/lib/key.ts"
 import { deleteSummaries, matchSummaries } from "@/lib/last-match.ts"
 import type { Question } from "@/lib/setup.ts"
@@ -37,7 +38,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
     catch (error) { setProblem(await savingWords(error, failed)) }
   }
   const forget = async () => {
-    if (!await confirm({ title: "Forget your CD key?", body: "It’s removed from this browser. The game asks for it again before you play online.", action: "Forget Key", danger: true })) return
+    if (!await confirm({ title: "Forget your CD key?", body: "It’s removed from this browser. You’re asked for it again when you join a server.", action: "Forget Key", danger: true })) return
     try { await playerKey.forget() }
     catch { setProblem("Could not remove the key from this browser’s storage.") }
   }
@@ -61,9 +62,14 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
         <Group>
           <Row
             title="Your key"
-            detail={<span className="font-mono">{lastFour ? maskKey(lastFour) : lastFour === "" ? "No key in this browser. The game asks for it before online play." : "Checking…"}</span>}
+            detail={
+              <>
+                <span className="font-mono">{lastFour ? maskKey(lastFour) : lastFour === "" ? "No key in this browser. You’re asked for it when you join a server." : "Checking…"}</span>
+                {lastFour && <span className="block">{keyDecided}</span>}
+              </>
+            }
           >
-            {lastFour && <Status>Verified</Status>}
+            {lastFour && <Status>{keyLooksRight}</Status>}
             <Button onClick={() => launcher.page.set({ sheet: "key" })}>{lastFour ? "Replace…" : "Add…"}</Button>
             {lastFour && <Button variant="danger" onClick={forget}>Forget Key…</Button>}
           </Row>

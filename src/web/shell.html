@@ -638,7 +638,7 @@
       const saved = globalThis.cod2HostedServer, wait = serverWait = {frames:0};
       const look = () => {
         if (wait.over || !saved.idle) return;
-        if (saved.missing || wait.frames === 10) return serverMissing();
+        if (saved.missing || saved.broken || wait.frames === 10) return serverMissing();
         setTimeout(() => {
           Module.serverFrame = () => { Module.serverFrame = null; ++wait.frames; look(); };
           Module._Sys_WebFrame();
@@ -653,6 +653,24 @@
       startupError('The server did not start.', false, true);
       gameCommand('quit');
     }
+    // The server lets nobody in without PunkBuster. Its own sentence, which the game wrote down, goes along as details.
+    let refusalWords = '', refused = false;
+    function hearRefusal(line) {
+      if (!/^PunkBuster must be Enabled/i.test(line)) return;
+      refusalWords = String(line).trim();
+      if (refused) startCard.send({punkbuster: refusalWords});
+    }
+    function refusedForPunkBuster() {
+      refused = true;
+      startCard.send({punkbuster: refusalWords});
+      startupError('This server needs PunkBuster', false, true);
+      gameCommand('quit');
+    }
+    // It ran, and a later map can't be played: the same card, with the reason.
+    function serverStuck() {
+      startupError('The server stopped with an error.', false, true);
+      gameCommand('quit');
+    }
     function startupError(reason, noKey = false, running = false) {
       inputEvents.abort();
       voiceInput?.reset();
@@ -662,8 +680,8 @@
       const saved = globalThis.cod2HostedServer, server = saved?.failed(String(reason?.message || reason));
       const needsKey = noKey === true || String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
       // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
-      // One that only lacks a CD key did not crash.
-      if (running) Module.gameClosed?.();
+      // One that only lacks a CD key did not crash, and neither did one whose server has a damaged map.
+      if (running || saved?.broken) Module.gameClosed?.();
       else if (started && gameLaunch) {
         try { sessionStorage.setItem(gameLaunch.scope + 'stopped', needsKey ? 'key' : '1'); } catch { /* Only the notice on Home is lost. */ }
         if (needsKey) Module.gameClosed?.();
@@ -677,6 +695,8 @@
         : startupMessage(reason);
       const tell = message => {
         setMsg(message, true);
+        // The game was running, and the card is gone.
+        if (server && !server.start) globalThis.cod2StartCard?.open(gameLaunch?.home);
         globalThis.cod2StartCard?.fail(needsKey
           ? 'No CD key. The game needs one to join servers.'
           // The page's own words about memory or storage help more than the server's log.
@@ -903,6 +923,7 @@
       // export-end
       hosted.mount(FS, own);
       hosted.into(GAME_ARGS);
+      hosted.stuck = serverStuck;
       globalThis.cod2HostedServer = hosted;
     }
 
@@ -1156,6 +1177,9 @@
       gameHost = new CoD2GameHost({
         transport, command:gameCommand, kickPlayer:(id, session) => Module._cod2_web_kick?.(id, session),
         matchAddress:(...ip) => Module._cod2_web_match_address?.(...ip),
+        matchFiles:(address, names) => Module._cod2_web_match_files &&
+          Module.ccall('cod2_web_match_files', null, ['string', 'string'], [address, names]),
+        archives:savedServer && (() => savedServer.archives()),
         // export-begin: codx
         edition:Module._cod2_set_local_identity ? 'cod2x' : 'stock',
         // export-end
@@ -1201,7 +1225,11 @@
       localServerRunning = running;
       if (!hostedHostRelay) {
         // A page that is being left ends its server too, and the launcher tells about that.
-        if (!leavingPage) globalThis.cod2HostedServer?.running(running);
+        const saved = globalThis.cod2HostedServer;
+        if (!leavingPage) {
+          if (!running && saved?.ran && !saved.over && saved.broken?.map) serverStuck();
+          else saved?.running(running);
+        }
         gameHost?.serverRunning(running);
         return;
       }
@@ -1314,6 +1342,7 @@
       if (event?.persisted) transport.workerHost?.leave();
       voiceInput.reset();
       stopBackgroundClock();
+      transport.leavePlace(Module._cod2_web_route_place && UTF8ToString(Module._cod2_web_route_place()) || undefined);
       transport.suspended = true;
       if (disconnectPending) { /* Its last packets are on their way. */ }
       else if (!failed && connectionState >= 3 && transport.connected)
@@ -1955,6 +1984,7 @@
       },
       shaderResult: shaderResult,
       gpuProgramResult,
+      serverError:(reason, map) => globalThis.cod2HostedServer?.broke(reason, map),
       startupError,
       loadingStage: function (stage) {
         if (failed) return;
@@ -1970,7 +2000,7 @@
           catch { setMsg('Could not clear the pending config import.', true); }
         }
       },
-      clientState: function (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword) {
+      clientState: function (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword, needsPunkBuster) {
         connectionState = state;
         gameLaunch?.answered?.(state, refusedPassword);
         if (receivingFromServer || state === 3 || state === 8) Module.dismissDownloadError?.();
@@ -2009,6 +2039,8 @@
           }
           return;
         }
+        // A server joined from the launcher sent the player away: the card says why, and leads back to the servers.
+        if (needsPunkBuster && gameLaunch?.address && globalThis.cod2StartCard?.active) return refusedForPunkBuster();
         // The game's own menu would say nothing about a server that doesn't start.
         if (state < 3 && globalThis.cod2HostedServer?.idle && !hostedHostRelay) return awaitServer();
         const revealingGame = overlay.style.display !== 'none';
@@ -2022,7 +2054,7 @@
       onAbort: startupError,
       canvas: canvas,
       arguments: GAME_ARGS,
-      print: function (t) { console.log(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
+      print: function (t) { console.log(t); hearRefusal(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
       printErr: function (t) { console.error(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
       onRuntimeInitialized: function () {
         const updateVisibility = () => {

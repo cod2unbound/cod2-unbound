@@ -12,9 +12,10 @@ for regression coverage and the limits of the completed native replays.
 See the [F0 report](../../docs/macos-port/reports/2026-10-23-F0-server-replay-oracle.md)
 for the entity triage and Mac-confirmed reversed grenade arguments.
 
-`cod2-oracle` is present and stopped. Its bundle occupies 6,774,404 KiB
-(about 6.46 GiB) after F0c. The commands below use the existing VM and agent
-authentication; they need no GUI game run.
+`cod2-oracle` was deleted on 25 December 2026, its streams and captures with
+it. The results stand in the reports. To repeat a run, set the VM up again as
+described under "For a fresh setup". Where the text below speaks of the
+existing VM, it means the one that was deleted.
 
 Keep downloads, VM inputs, reference patches, licensed scripts, streams and
 captures outside Git. This unit uses:

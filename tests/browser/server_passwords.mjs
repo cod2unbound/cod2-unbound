@@ -271,13 +271,17 @@ test('a link to a locked server asks its guest, and says so', async () => {
   assert.equal(p.starts.length, 0);
 });
 
-test('the version question keeps the password that was already given', async () => {
+test('the version is asked for before the password, and keeps one that was already given', async () => {
   const p = launcher();
   p.server.extended = true;
   p.browser.start(address);
+  assert.equal(p.browser.state.password, null);
+  p.browser.answerSwitch(true);
   await settle();
-  await p.browser.answerPassword(secret, true);
-  assert.equal(p.browser.state.switchJoin.keep, true);
+  assert.equal(p.browser.state.password.address, address);
+  p.browser.cancelPassword();
+  p.browser.start(address, undefined, {password: secret, keep: true});
+  assert.equal(p.browser.state.switchJoin.answers.keep, true);
   assert.equal(p.starts.length, 0);
   p.browser.answerSwitch(true);
   await settle();

@@ -21,7 +21,7 @@ test('server download sizes distinguish small mods from maps and use decimal uni
 // A lock request that ends at once when another tab's game has the lock, as a real one does after its moment of patience.
 const refused = () => Promise.reject(new DOMException('Still taken.', 'TimeoutError'));
 
-function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, fetch, locks} = {}) {
+function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, fetch, locks, hasKey} = {}) {
   const calls = [], priorities = [];
   let reply, setupOpen = false;
   const key = 'cod2:/site/:preferences';
@@ -54,8 +54,8 @@ function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, 
     async refresh(relay, invite, first) {
       this.preferList(first);
       calls.push(relay);
-      if (invite) reply = extended => {
-        this.servers.set(invite.address, {address: invite.address, extended});
+      if (invite) reply = (extended, more) => {
+        this.servers.set(invite.address, {address: invite.address, name: 'Oak ^7Club', extended, ...more});
         invite.join(invite.address);
       };
     }
@@ -69,7 +69,7 @@ function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, 
   const settings = new LauncherSettings(env);
   const servers = new ServerBrowser({
     paired: true, extended: true, preferences: () => settings.preferences, autoRefresh: () => settings.page.autoRefresh,
-    setupOpen: () => setupOpen, launch: (...args) => shared.GameLaunch.launch(...args),
+    setupOpen: () => setupOpen, hasKey, launch: (...args) => shared.GameLaunch.launch(...args),
   }, env);
   // The page follows the address bar the same way on load, on hashchange and on a restored page.
   servers.navigate();
@@ -412,7 +412,7 @@ test('list, address and link joins keep CoD2x and ask before leaving Original', 
           p.go('join=' + address + '&name=Lee');
           p.reply(extended);
         } else {
-          browser.list.servers.set(address, {address, extended});
+          browser.list.servers.set(address, {address, name: 'Oak ^7Club', extended});
           if (route === 'address') {
             browser.state.connect = {open: true, target: address, check: 'ready', asked: address,
               server: browser.list.servers.get(address)};
@@ -438,6 +438,81 @@ test('list, address and link joins keep CoD2x and ask before leaving Original', 
       }
     }
   }
+});
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('every way in asks for PunkBuster, a missing CD key, the version and the password, in this order', async () => {
+  const address = '127.0.0.1:28993';
+  const guarded = {extended: true, punkbuster: true, locked: true};
+  for (const route of ['list', 'address', 'link']) {
+    let key = false;
+    const p = page({hash: 'servers', saved: {preferExtended: false}, hasKey: () => key || Promise.resolve(false)});
+    const browser = p.servers, {state} = browser;
+    const asked = () => ['punkbuster', 'keyJoin', 'switchJoin', 'password'].filter(question => browser.state[question]).join();
+    browser.env.ServerPasswords = class { async load() { return ''; } async hand() { return crypto.randomUUID(); } };
+    const begin = () => {
+      if (route === 'link') {
+        p.go('join=' + address);
+        return p.reply(true, guarded);
+      }
+      const server = {address, name: 'Oak ^7Club', ...guarded};
+      browser.list.servers.set(address, server);
+      if (route === 'list') {
+        browser.selected = address;
+        return browser.join();
+      }
+      browser.state.connect = {open: true, target: address, check: 'ready', asked: address, server, password: ''};
+      browser.joinTarget();
+    };
+    begin();
+    assert.equal(asked(), 'punkbuster', route);
+    assert.equal(browser.state.punkbuster.name, 'Oak Club');
+    // Back to Servers joins nothing, and ends a link's wait.
+    browser.answerPunkbuster(false);
+    assert.equal(asked(), '');
+    assert.equal(browser.state.invite, null);
+    assertNoJoin(p);
+    begin();
+    browser.answerPunkbuster(true);
+    await settle();
+    assert.equal(asked(), 'keyJoin', route);
+    browser.answerKey(false);
+    assert.equal(asked(), '');
+    assertNoJoin(p);
+    begin();
+    browser.answerPunkbuster(true);
+    await settle();
+    key = true;
+    browser.answerKey(true);
+    assert.equal(asked(), 'switchJoin', route);
+    browser.answerSwitch(true);
+    await settle();
+    assert.equal(asked(), 'password', route);
+    assertNoJoin(p);
+    await browser.answerPassword('hill', false);
+    await settle();
+    const ticket = JSON.parse(p.data.get('cod2:/site/cod2x/:pending'));
+    assert.equal(ticket.address, address);
+  }
+});
+
+test('a key that another tab stored is found, and leaving the page takes the question for one back', async () => {
+  const address = '127.0.0.1:28993';
+  for (const action of ['stored', 'left']) {
+    const p = page({hash: 'join=' + address, hasKey: () => Promise.resolve(action === 'stored')});
+    p.reply(true);
+    if (action === 'left') p.go('home');
+    await settle();
+    assert.equal(p.servers.state.keyJoin, null);
+    if (action === 'stored') assert(p.data.has('cod2:/site/cod2x/:pending'));
+    else assertNoJoin(p);
+  }
+  // Launch, to the game's own menu, never asks.
+  const p = page({hash: 'home', hasKey: () => Promise.resolve(false)});
+  p.servers.start(null);
+  assert.equal(p.servers.state.keyJoin, null);
+  assert(p.data.has('cod2:/site/cod2x/:pending'));
 });
 
 test('cancelling or leaving a version question cannot start a game or record a join', () => {

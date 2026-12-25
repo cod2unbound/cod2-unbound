@@ -222,9 +222,15 @@ that says so, ten times out of ten.
 whoever sends the ID. A match hosted in a browser refused a player who sent
 somebody else's ID through the relay.
 
-**A ban on somebody else's Original 1.3 server.** This is from reading the code.
-What the real key server answers for two keys from one address was not measured.
-In matches hosted in a browser, a kicked player stayed out for five minutes and
+**A ban on somebody else's Original 1.3 server.** Corrected on 25 December 2026,
+after the release. The notes said that such a ban can meet other browser players
+too, from reading the code of our own server. Measured since then: the key server
+goes by the address and the hash of the key together, and the original 1.3 server
+passes that hash on. With two made-up keys behind one address and a key server
+that answers the same way, the original 1.3 Linux server kicked one player for its
+time, and the other stayed and could come back. Our own Original 1.3 server on Mac
+and Windows left the hash out, up to 0.5.3, so there the notes were right. In
+matches hosted in a browser, a kicked player stayed out for five minutes and
 another browser player still got in.
 
 **A CD key that stays in use.** After a game in the browser, the same key can
@@ -241,7 +247,7 @@ round was not measured.
   server with PunkBuster can't be joined, as on Mac and Windows; the game says
   at once that the server needs it.
 - A Linux game joining a match hosted in a tab.
-- How a ban on somebody else's server affects other browser players, as said
-  above.
+- Whether the real key server keeps two keys of one address side by side, or
+  only the last one.
 - The sound from a loudspeaker, a microphone and a screen reader.
 - Korean, Chinese and Japanese text typed into the game.

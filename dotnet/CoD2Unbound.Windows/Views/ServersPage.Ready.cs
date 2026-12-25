@@ -160,20 +160,34 @@ public sealed partial class ServersPage
             AddDetails(panel, report);
         }
 
-        bool contrast = shell.IsHighContrast;
-        DetailReady.Content = new Border
-        {
-            Background = ThemeBrush("FieldBrush", ActualTheme, contrast),
-            BorderBrush = ThemeBrush(tone ?? "ControlStrokeBrush", ActualTheme, contrast),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(10, 8, 10, 8),
-            Child = panel
-        };
+        var card = ReadyCard(tone);
+        card.Child = panel;
+        DetailReady.Content = card;
         if (restoreFocus == "Undo")
             focus?.Focus(FocusState.Programmatic);
         else if (restoreFocus == "Join")
             JoinButton.Focus(FocusState.Programmatic);
     }
+
+    /// <summary>In place of the ready check: no loadout gets the player into this server.</summary>
+    private void RenderPunkBuster()
+    {
+        var card = ReadyCard(null);
+        card.Child = new StackPanel
+        {
+            Spacing = 4,
+            Children = { ReadyHeading("Needs PunkBuster"), Caption("This server lets nobody in without it, and CoD2 Unbound doesn’t include it.") }
+        };
+        DetailReady.Content = card;
+    }
+
+    private Border ReadyCard(string? tone) => new()
+    {
+        Background = ThemeBrush("FieldBrush", ActualTheme, shell.IsHighContrast),
+        BorderBrush = ThemeBrush(tone ?? "ControlStrokeBrush", ActualTheme, shell.IsHighContrast),
+        BorderThickness = new Thickness(1),
+        Padding = new Thickness(10, 8, 10, 8)
+    };
 
     private void AddNeedsChanges(StackPanel panel, ConfigReadyReport report, ConfigProfile? alternative, string chosen)
     {

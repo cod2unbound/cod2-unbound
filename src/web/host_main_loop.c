@@ -4,6 +4,7 @@
 #include "common_types.h"
 #include "imports.h"
 #include "cod2_host.h"
+#include "pb_public.h"
 #include <SDL2/SDL.h>
 #include <emscripten/emscripten.h>
 #include <emscripten/threading.h>
@@ -222,6 +223,13 @@ static int webHostGeneration;
  * The page still owns the tab lifecycle and the separate authorization socket. */
 static int webRouteGeneration;
 static atomic_int webRouteCommand;
+/* The relay's word for the player's place, for the page (leavePlace in game_transport.js). */
+static char webRoutePlace[33];
+
+EMSCRIPTEN_KEEPALIVE char *cod2_web_route_place(void)
+{
+    return webRoutePlace;
+}
 
 static void Web_CloseRoute(void *request)
 {
@@ -275,6 +283,7 @@ int Web_UseWorkerRoute(void)
             const route = Module['workerRoute'] = new globalThis.CoD2GameTransport();
             route.configureRuntime(UTF8ToString($0), Module);
             route.onPacket = Module._cod2_web_route_packet;
+            route.onPlace = word => stringToUTF8(word, Module._cod2_web_route_place(), 33);
             route.onRouteOpen = files => Module._cod2_web_route_event(id, files ? 2 : 1);
             route.onDisconnect = () => Module._cod2_web_route_event(id, route.endState);
         }, url, webRouteGeneration);
@@ -475,10 +484,12 @@ static void WebGameFrame(void)
      * sentence, which is what the player reads. The server's text goes no further. */
     extern const char *Dvar_GetString(const char *name);
     extern const char *SEH_LocalizeTextMessage(const char *msg, const char *context, int flag);
-    bool refusedPassword = false;
+    bool refusedPassword = false, needsPunkBuster = false;
     if (state == CA_DISCONNECTED && lastState >= CA_CONNECTING && lastState < CA_CONNECTED) {
         const char *refusal = SEH_LocalizeTextMessage("GAME_INVALIDPASSWORD", "error message", 1);
-        refusedPassword = !strcmp(Dvar_GetString("com_errorMessage"), refusal ? refusal : "GAME_INVALIDPASSWORD");
+        const char *error = Dvar_GetString("com_errorMessage");
+        refusedPassword = !strcmp(error, refusal ? refusal : "GAME_INVALIDPASSWORD");
+        needsPunkBuster = !strcmp(error, PB_SERVER_REFUSES);
     }
     bool awaitingKey = state == CA_CONNECTING && !strcmp(clc->serverMessage, "EXE_AWAITINGCDKEYAUTH");
     if (lastState != state || handled || downloading != wasDownloading || receiving != wasReceiving ||
@@ -494,9 +505,9 @@ static void WebGameFrame(void)
         const char *mode = info ? Info_ValueForKey(info, "g_gametype") : NULL;
         MAIN_THREAD_EM_ASM({
             Module['clientState']?.($0, $1 ? UTF8ToString($1) : null, !!$3, !!$4,
-                                    $5 ? UTF8ToString($5) : null, $6 ? UTF8ToString($6) : null, !!$7, !!$8);
+                                    $5 ? UTF8ToString($5) : null, $6 ? UTF8ToString($6) : null, !!$7, !!$8, !!$9);
             if ($2) Module['connectionEventComplete']?.();
-        }, state, peer, handled, (int)downloading, (int)receiving, map, mode, (int)awaitingKey, (int)refusedPassword);
+        }, state, peer, handled, (int)downloading, (int)receiving, map, mode, (int)awaitingKey, (int)refusedPassword, (int)needsPunkBuster);
     }
     wasDownloading = downloading;
     wasReceiving = receiving;

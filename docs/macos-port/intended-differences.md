@@ -102,6 +102,7 @@ inspection. The compiler controls establish which objects change.
 | Web download after a map restart | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_ExecuteClientMessage`, `SV_BeginDownload_f` | A client fetching a file from the server's web redirect (`sv_wwwDownload`, with `sv_wwwDlDisconnected 0`) is still marked as downloading from the web after a map change. The new map's download request is then never answered. After `map_restart` or `fast_restart` the server reads that client's commands only while a server download is open, so the client's `wwwdl done` and `donedl` are dropped and it never gets the new gamestate. Either way the client waits on the connecting screen with no error until the player reconnects. | A new download request ends the earlier web download, and the commands of a client downloading from the web are read after a map restart as a server download's are. The download goes on through a map change or restart, the client gets the new gamestate when it is done, and the player joins. | Live Mac test on 127.0.0.1 (Original 1.3 server and client, a 3 MB mod over a slow local web server): `map`, `map_restart` and `fast_restart` during the download left the client waiting for 150 seconds before the change, and after it the client joined without help about 25 seconds later. Stopping and starting the server process still ends the download with the original's "Server Disconnected" and a working reconnect, before and after. The retail Mac 1.3 server takes the same two paths: its `SV_BeginDownload_f` leaves the flag set, and its `SV_ExecuteClientMessage` reads commands with an outdated id only while a download name is set. |
 | Web download stall end | [`dl_main.c`](../../src/PC/qcommon/dl_main.c), `DL_BeginDownload`, `DL_DownloadLoop`, `DL_HeaderCb`, `DL_WriteCb` | Ends a download from a server's web address after 30 seconds without a header or data only in the Mac build. The Windows build has a 30-second limit for connecting and none after that, so a download that stops part way keeps the player on the download screen until they leave. | Every native build ends it after 30 seconds without a header or data, by the engine's own clock, and the download then fails or is tried again as below. (An ftp address is no longer downloaded: see Web download addresses.) | `tests/hardening/web_download.py`, which compiles `dl_main.c` as the Mac build and as the Windows build compile it: against `ac5ec7ac` the Windows projection of a stalled download was still running after 75 seconds in both editions, the Mac projection ended at 30 seconds; with only this change both ended at 30 seconds. With the Windows build's static libcurl under Wine, the code at `ac5ec7ac` was still waiting after 75 seconds; now it tries again after 31 seconds. |
 | Web download retry, resume and checks | [`dl_main.c`](../../src/PC/qcommon/dl_main.c), `DL_StartRequest`, `DL_FirstBody`, `DL_WebTryFailed`, `DL_WebDone`, `DL_HasRoom`; `Sys_DiskFreeBytes` in [`linux_common.c`](../../src/unix/linux_common.c) and [`win_files.c`](../../src/win32/win_files.c) | One request. Any failure ends the web download and the game server then sends the file over the game connection, which is slow; a cut transfer is not continued. Whatever the web host answers with status 200 is installed as the file, a web page included, and a file of another size is used. Nothing checks the disk first. A failed download leaves its partial temporary file. | A temporary failure (the connection cut, a timeout, 30 seconds without data, or 502, 503 or 504) is tried once more after a second, continuing from the bytes already written with a Range request tied to the first answer's ETag or Last-Modified date (If-Range); a web server that ignores ranges, or whose file changed, sends it whole and the file starts again. 403, 404, a refused connection and an unsupported address are not retried. An answer that does not start as a zip archive is refused at its first bytes; the finished file must not be empty, must start as a zip archive and must have the size the game server announced. When the size is known and the disk has no room, nothing is written. A download that still fails is removed and falls back to the game server as before. The messages between client and server are unchanged, and zPAM files from CoD2x's own site keep their own rules. | `tests/hardening/web_download.py`, 16 cases in each of the Mac and Windows projections, both editions: 32 of 32 pass; against `ac5ec7ac` 28 of 32 fail (no second request, a web page and a file of the wrong size installed, partial files left, no disk check). The ftp case makes libcurl refuse ftp, as the Windows build's does, and fails within milliseconds; with the Windows build's own libcurl under Wine it fails in under 0.1 seconds, before and after this change, which before it left an empty file. Live Mac test (`tests/hardening/web_download_live.py`, our dedicated server and Metal client on 127.0.0.1, both editions): a cut transfer went on from the byte it had reached (206), a web server that ignored the range or whose file changed sent it whole, a 503 was tried again, a stall ended after 30 seconds and went on; a 404, a web page and a transfer cut twice fell back to the game connection; every case ended in the match with the server's file. Against `ac5ec7ac` each of these waited for the game connection instead, and the web page was installed and then asked for again 86 to 93 times in two minutes. Built with the Windows build's static libcurl and run under Wine, 16 of 16 cases pass in each edition. |
+| A server that needs PunkBuster | [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_ConnectionlessPacket`; [`common.c`](../../src/PC/qcommon/common.c), `Com_SetErrorMessage`; [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_RunMenuScript` | The server refuses with "PunkBuster must be Enabled before joining this server" and sends the player to the Multiplayer Options, where the original can turn it on. | This game has no PunkBuster, so nothing can be turned on. The error box is titled "This server needs PunkBuster" and says that the server lets nobody in without it, in the join from the game's own list as well. The server's sentence stays in the log. The game still tells the server truthfully that it has no PunkBuster. | `tests/online/run.py` suite `map_loading`, both editions: the refusal gives our sentence and the log keeps the server's; another refusal is shown as it came. |
 | Web download failure reason | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_WWWDownload`, `CL_ParseWWWDownload` | "Download failure while getting '<address>'", in the console or, when the server disconnected the player for the download, in the error box, with no cause. | The same line ends with the cause when it is known: not found, the web server refused it, the address did not answer, no data for 30 seconds, the connection was cut, not a game file, the file is not the size the server announced, not enough disk space. "Failed to initialize download" names its cause too. No translated text is added. | Live Mac test: the error box reads "Download failure while getting '…': not found" for a missing file. |
 | Server download address | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_WWWRedirectClient`, `SV_WWWDownload_f` | Sends players `sv_wwwBaseURL` + "/" + file without looking at the address: an empty one gives a link with no host, one ending in "/" gives "//". The line for a failed web download names the file after the name was cleared, so it reads ''. | An empty address means no web redirect: the server sends the file over the game connection. An address ending in "/" gets no second one. The failure line names the address the player could not download. | Live Mac test with our dedicated server: with an empty address the client got the file over the game connection and played; with an address ending in "/" it fetched `…/whole/dl1022/dl1022.iwd` and played. |
 | Refused download address | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_ParseWWWDownload` | (No refusal: the original follows any address.) Our client refuses an address that is not http, https or ftp, and a file name that leaves the game folder, but then answered the server with "fail" alone, which the server reads only after "ack", so the server dropped the player ("Server Disconnected"). | The client answers "ack" and then "fail", as when a download cannot start, and the server sends the file over the game connection. | Live Mac test: a server whose `sv_wwwBaseURL` has no "http://" ended in "Server Disconnected" against `ac5ec7ac` (seen there with an empty address, which our server no longer sends); now the player gets the file from the server and plays. |
@@ -165,6 +166,7 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | String file name bound | [`stringed_interface.c`](../../src/PC/stringed/stringed_interface.c), `SE_R_ListFiles` | Builds two string file paths with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | Accuracy graph name bound | [`g_weapon_load_obj.c`](../../src/PC/game/g_weapon_load_obj.c), `G_ParseWeaponAccurayGraphs` | Builds the graph file paths from weapon data with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | Command reply and vote text | [`g_cmds_mp.c`](../../src/PC/game_mp/g_cmds_mp.c), `ClientCommand`, `Cmd_CallVote_f`, and [`g_main_mp.c`](../../src/PC/game_mp/g_main_mp.c), `CheckVote` | Builds responses and queued vote text through a shared scratch string. | Bounds the reply and keeps the closing quote. Queued votes have room for the command and terminating newline. | `format_calls` checks the reply and both vote paths. |
+| Key hash of a joining player | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_GetChallenge` | Asks the key server about a player by address only and leaves the hash of the key out. Two players behind one address can then get one number, and a temporary ban or `banClient` meets both or the wrong one. | Passes the hash on as the player sent it, on every platform and in both editions. The key server answers for that key, so each player has a number of their own. | The Mac 1.3 program passes the third word of `getchallenge` on (`0x17dc80`). Our Mac server and the original 1.3 Linux server, each with a stand-in key server: two players from one address had two numbers, one was kicked and refused, the other played on. |
 | Authorization and match summary text | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_AuthorizeRequest`, and [`sv_main_mp.c`](../../src/PC/server_mp/sv_main_mp.c), `SVC_GameCompleteStatus` | Formats replies through a shared scratch string and copies the game name without a destination bound. | Formats into caller-owned buffers with room for the fields the server already accepts. The match summary uses the same capacity as the ordinary status reply. | `format_calls` checks the game-name copy and both reply formatters. |
 | Original edition item mask | [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_RegisterItems` | Original copies the item mask without a destination bound. | Original fits the item mask to the destination and reads only the supplied mask bytes. CoD2x retains its existing overflow error. | `format_calls` checks the Original bounds. `items` exercises the Original bounds and the CoD2x rejection under ASan. |
 | Model and shellshock paths | [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), model registration, and [`cg_shellshock.c`](../../src/PC/cgame_mp/cg_shellshock.c), `CG_LoadShellShockDvars` | Builds client asset paths with an unbounded formatter or the shared scratch string. | Bounds these paths, preserving the shellshock extension. | `format_calls` checks seven model paths and the shellshock loader. |
@@ -443,6 +445,14 @@ The browser forwards each nonempty engine loading string to the page on the main
 
 The 25 December review at `af540807` found one changed dependency, the page. Its changes concern full screen, the raw mouse and one more startup argument. The loading messages and what shows them are unchanged.
 
+The 25 December review at `4bfefaea` found one changed dependency, the page. Its changes concern a page that is left and a hosted server that ends with an error. The loading messages and what shows them are unchanged.
+
+## Browser card for a server that needs PunkBuster
+
+When a server started from the launcher sends the player away for PunkBuster, the game thread tells the page so next to the wrong password flag it already had (`host_main_loop.c`). The page's starting card then names the reason, keeps the server's own sentence, which the game prints, behind Show Details, and closes the game. A server joined from the game's own menu shows the game's error box, as on the other systems.
+
+The 25 December review at `8d342129` read this against the fifteen reviews that depend on `cl_main_mp.c`, `common.c`, `ui_main_mp.c` or `shell.html`. In the engine only the text of that one refusal and the title of its box changed, for every system. In the page, the connection callback has one more argument and the game's printed lines are also checked for that sentence. Drawing, voice, recordings, startup arguments, keyboard input and the server list are unchanged.
+
 ## Browser host chat recipients and status replies
 
 Browser-hosted chat checks all configured player slots. A wasm32 test followed global and team chat through the game and server command functions, including occupied slot 63, lower-slot reuse and the dead-chat setting. UDP status reads scores by slot after game initialization and sends zero before it. It reports a mod for an impure server, a custom game directory or a referenced non-stock archive. The original Wasm response always sent a score of zero and inverted the game-directory check. A keyless Chrome host on Farmhouse returned test-player scores 10, 11 and 12 through the UDP relay, then returned −7 for the new occupant of slot 1. The same game command source queues a fast restart for restart votes and clears voting flags across all configured slots. In two consecutive votes with slot 1 vacant, both higher-numbered clients could vote once each in stock and CoD2x.
@@ -579,6 +589,8 @@ Whatever row the table gives a card, the browser then sets the eight values of t
 
 Stock initializes recommended settings on first launch and preserves custom settings when upgrading an existing browser profile. With an outdated checksum or changed hardware, accepting the Chrome confirmation selected 640×480 and declining preserved 1024×768. CoD2x records hardware at startup and preserves the profile's existing checksum and graphics preferences.
 
+The 25 December review at `4bfefaea` found one changed dependency, `common.c`. Only its error path has a new browser part. The detection and the question about recommended settings are unchanged.
+
 ## Browser automatic texture detail
 
 The browser shares the native port's Windows 1.3 texture tiers. At a 256 MB texture budget the DX7 renderer selected full detail for all three maps. DX9 selected full detail for color and normal maps and one mip level lower for specular maps. With each edition and renderer, the automatic and corresponding manual settings produced byte-identical 800×600 Farmhouse captures. The Mac reported a 1024 MB texture budget on the same machine. In each edition, switching only the DX9 specular maps to full detail changed 5,473 pixels in the same 800×600 frame. Issue #762 tracks the browser budget.
@@ -594,6 +606,8 @@ The 25 December review at `af540807` covers full screen by the first click or ke
 Some browsers tell a page a made-up size for the screen until full screen is on. The browser's picture then takes the real size without `vid_restart`, which the game refuses while it runs a server: between two frames the page's request (`src/web/fit_display.c`) makes the window, the scene and the renderer's own targets again (`r_init`'s browser part) and writes the size where `CL_InitRenderer`, `UI_Init` and `CG_Init` had copied it. Nothing that was loaded is loaded again. In Brave on macOS the menu and a match looked the same after it as after a `vid_restart` at the same size, with Direct3D 9 and with DirectX 7, and a match hosted in the tab filled the screen while its guest played on. Mac and Windows get the size from the system and keep the original way.
 
 The 25 December review at `488525c3` covers this, the first picture of Original 1.3 and the leftovers of the 0.6.0 pages. The reviews that depend on the page, `common.c`, `r_init.c` or `CDirect3DDevice.c` and their browser files were read against it. The page no longer sends `vid_restart` by itself and asks for the new size instead; the start arguments and their order are as before. `r_init`'s scene and aspect ratio are made by the same lines as before, now from two places. Mouse, keys and the way a frame is handed out are unchanged.
+
+The 25 December review at `4bfefaea` found one changed dependency, the page. Its changes concern a page that is left and a hosted server that ends with an error. The display modes and settings are unchanged.
 
 ## Browser DX9 float-depth program image
 
@@ -674,6 +688,8 @@ At `306a28da` the drawing layer leaves a vertex layout bound after its draw. The
 
 CoD2x reads and saves the active multiplayer profile in main when a mod is active. The browser uses the native tokenizer for server archive names. During a demo, listing the movie directory preserves its name so the filesystem can find the player's movie packs. Loose demo files still resolve under main. The arm64 and wasm32 policy tests cover the active and inactive profile, quoted archive names, version-dependent stock files and server-list clearing. The full browser client read a config contained only in a movie archive during playback. The same console command reported the file missing before playback and after disconnect. This archive check also passed with native CoD2x playback settings enabled in Chrome. Natural demo completion restored the prior developer value, and an ordinary listen match restored its own cheat restrictions. Movie archive visibility in the immediate nextdemo callback is tracked separately in #695.
 
+The 25 December review at `4bfefaea` found one changed dependency, the browser part of `FS_AddGameDirectory`. A page that starts its own server leaves the player's downloads out from the first look at the folder, not only once the server runs. Which profile and which of zPAM's archives are chosen is unchanged.
+
 ## Browser DX7 light-grid lookup and directional lighting
 
 The browser reads the native unsigned grid keys and uses the preceding grid point when a lookup falls between entries. The light fitter uses the typed ambient material flag, reserves space for the sun light and derives the other lights from eight native basis directions. The original Wasm projection failed a grid sample between two points. The later projection with an empty direction table returned no diffuse component for a directional sample. An arm64 and wasm32 fixture checked exact points, samples before, between and after them, the ambient-only material, a one-light budget and all eight directional samples. Both browser editions produced the native direction and intensity values. In the 800×600 stock Farmhouse replay, the rifle and crate crops improved from 4.798 and 5.186 to 0.153 and 0.118 mean absolute RGB error against Mac. In the 1920×1080 Toujane replay, both editions improved the early Webley cylinder from 4.563 to 0.396.
@@ -711,6 +727,8 @@ The 15 December review at `2de4b4b4` covers launch recovery in #940. The page re
 The 15 December check at `9d6281cd` covers #961. The page’s connection callback now clears a web error when file data arrives over the game connection. The keyboard handlers are unchanged. In Chrome, both editions accepted the console Quit command after a server transfer, returned to the launcher, joined again with the installed file and accepted Quit a second time.
 
 The 25 December review at `af540807` covers full screen by the first click or key, and the raw mouse. The page listens for the whole press of the main button on the picture and for keys that reach it; both go to the game as before, and the request for full screen comes after them. An unlocked mouse during that request is not taken for Escape. Escape ends a request that still waits. When the raw mouse setting changes during capture, the page asks the browser again for the same capture; if the browser refuses, the old one stays. The console key, the keyboard and both input sources are unchanged.
+
+The 25 December review at `4bfefaea` found one changed dependency, the page. Its changes concern a page that is left and a hosted server that ends with an error. The console key and the keyboard are unchanged.
 
 ## Browser console viewport height
 
@@ -860,6 +878,8 @@ The 25 December review at `bf9e746e` covers one more startup argument. A CoD2x s
 
 The 25 December review at `18001a45` found one changed dependency, the game page's stylesheet. Its loading panel has a plain background in place of a picture. The links, the startup arguments and the page itself are unchanged.
 
+The 25 December review at `4bfefaea` found two changed dependencies, the page and `common.c`. Their changes concern a page that is left and a hosted server that ends with an error. The links and the startup arguments are unchanged.
+
 ## Browser retail menu controls
 
 Both editions use the native menu logic with the browser's 32-bit layouts. This covers list drawing and selection, scrollbar hit regions, text wrapping, field editing, key bindings and menu scripts. Reading a floating-point list identifier as an integer left the server and map lists with a count of zero. The same 25-row test exercises the Mac and wasm32 handlers. In Chrome, five wheel steps down and one up selected the fifth server, and Server Info queried that server. The saved map index followed wheel and arrow input in Start New Server.
@@ -930,9 +950,11 @@ In both editions a player who joins a match hosted in a browser is told only abo
 
 Players in other browsers reach such a match from the relay's one address. The rule that an address has one unfinished connection (Server client input) leaves that address out, or the second of two players who join in the same moment would be sent back to the menu (`Web_FromMatchAddress`). The relay limits each of them instead, to eight connections. Players on a computer keep the rule.
 
-The original game's question to the key server about such a player names the hash of their key, as the 1.3 protocol allows and CoD2x does (`SV_GetChallenge`). The relay then gives each of them a number of their own to be banned by. For everybody else the question is the Mac's.
+The question to the key server about a player names the hash of their key, as on the desktop (`SV_GetChallenge`). A browser host passes on only what can be a hash. The relay then gives each player in another browser a number of their own to be banned by. The relay holds a player's question to a server until the key it names has been shown, but only for a short time, so a silent key server never keeps anybody out.
 
 In a CoD2x match hosted in a browser a mod's `getHWID()` gives the ID a player joined with (`SV_Cod2xClientHwid`), which the relay checked. On the Mac and Windows it gives the player's current setting, as CoD2x does; a changed page could send another player's in the middle of the match.
+
+The 25 December review at `4bfefaea` covers the hash above and the files of a match. A player who lacks a map or mod of the host is sent to the relay for it first (`src/web/match_files.c`, which wraps `SV_WriteDownloadToClient`). The relay asks the host's page for the file and passes it on without keeping it. If that fails, the server sends the file over the game connection as before. A host's own web address, and zPAM's site for zPAM's files, go first. Nothing in the Mac and Windows code changes for this: the name is only replaced in the browser build.
 
 ## Browser recording player
 
@@ -951,6 +973,8 @@ Leaving quits the game, and the page goes back to where the recording was starte
 Elsewhere the browser closes the game's main menu in every frame of a running map, because a match is entered and left through the page. Over a recording the menu stays, since Escape opens it there. `tests/browser/recording_menu.c` runs frames of all three cases.
 
 `tests/browser/recording_state.c` runs the real message reader, decoder, list and jumps as wasm32 on a made-up recording of two maps. After more than 70 jumps in both directions, the client's state and everything the game module was given were the same as after playing straight through. `tests/browser/recording_player.c` sends keys, the mouse and the first click through the browser's key code, and `tests/browser/fullscreen.mjs` covers the page. The player has not been seen in a running browser yet, so the time a long recording's list takes and the look of the bar there are still to be checked.
+
+The 25 December review at `4bfefaea` found one changed dependency, `common.c`, whose error path tells the page why a hosted server ended. A recording has no server, so nothing changes for it.
 
 ## Browser render scale
 
@@ -1011,6 +1035,8 @@ The browser's game writes a line about each match into `main/stats/matches.jsonl
 
 The 25 December review at `76b4e177` covers the frame clock that `common.c` includes. The limit of waiting frames described under browser frame pacing is new there. `common.c` itself, its call that asks whether a frame is due and the match summaries are unchanged: a frame that waits leaves the function at the same place as one that a cap holds back, and is not counted.
 
+The 25 December review at `4bfefaea` covers one more browser part of `common.c` (`src/web/seams/common/13.inc`). When an error ends the server that runs in the page, the page gets the engine's reason and the map that was being loaded, so that the launcher can name it. A plain disconnect tells nothing. The match summaries are unchanged.
+
 ## Mac multiplayer menu parity
 
 Original multiplayer identifies itself as 1.3 and CoD2x as 1.4.6.8. The
@@ -1019,7 +1045,8 @@ and 0.35 in CoD2x. Both show the file name, progress, transfer rate, estimated
 time left and copied and total sizes.
 
 The Mac game browser keeps the PunkBuster labels and reads the flag each
-server advertises. The native Mac game does not run PunkBuster.
+server advertises: the lowest byte of the number, as the original does (a server
+sends 12962305 for on and 12962304 for off). This game does not run PunkBuster.
 
 ## Native startup dialogs and server links
 
@@ -1057,13 +1084,13 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
-  "wasm_reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+  "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
+  "wasm_reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/gfx_d3d/r_scene.c",
@@ -1076,7 +1103,7 @@ and their reviewed commit.
     {
       "label": "Browser icons at odd display sizes and the menu over a recording",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/gfx_d3d/rb_state.c",
@@ -1092,7 +1119,7 @@ and their reviewed commit.
     {
       "label": "Browser stream playback and Web Audio",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/snd_driver.c",
@@ -1112,7 +1139,7 @@ and their reviewed commit.
     {
       "label": "Browser archive installation",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_feature_config.h",
         "src/web/web_download.c",
@@ -1129,7 +1156,7 @@ and their reviewed commit.
     {
       "label": "Browser legacy effect channel scale",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/EffectsCore/FxTemplate.c",
@@ -1143,7 +1170,7 @@ and their reviewed commit.
     {
       "label": "Browser player profile storage",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/web/dvar_register.h",
         "src/Mac/Main/mac_common.c",
@@ -1159,7 +1186,7 @@ and their reviewed commit.
     {
       "label": "Browser executable and library random seed initialization",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/universal/com_math.c",
         "src/PC/client_mp/cl_main_mp.c",
@@ -1174,7 +1201,7 @@ and their reviewed commit.
     {
       "label": "Browser confirmation of recommended settings changes",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1186,7 +1213,7 @@ and their reviewed commit.
     {
       "label": "Browser GPU and memory detection for recommended settings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1199,7 +1226,7 @@ and their reviewed commit.
     {
       "label": "Browser server brush and entity collision",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/qcommon/cm_trace.c",
@@ -1221,7 +1248,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer use selection",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/game_mp/g_utils_mp.c",
@@ -1235,7 +1262,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x shotgun spread",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/game_mp/g_active_mp.c",
@@ -1249,7 +1276,7 @@ and their reviewed commit.
     {
       "label": "Browser player end-frame state",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/game_mp/player_use_mp.c",
@@ -1263,7 +1290,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1285,7 +1312,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1303,7 +1330,7 @@ and their reviewed commit.
     {
       "label": "Browser menu field declarations",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/ui_mp/ui_shared_mp.c",
@@ -1316,7 +1343,7 @@ and their reviewed commit.
     {
       "label": "Browser voice settings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/snd.c",
         "src/web/dvar_register.h",
@@ -1332,7 +1359,7 @@ and their reviewed commit.
     {
       "label": "Browser speech codec",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/com_random.h",
@@ -1361,7 +1388,7 @@ and their reviewed commit.
     {
       "label": "Browser voice capture and relay",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
@@ -1383,7 +1410,7 @@ and their reviewed commit.
     {
       "label": "Browser scripted HUD drawing",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/universal/win_sort.h",
@@ -1399,7 +1426,7 @@ and their reviewed commit.
     {
       "label": "Browser host scripted HUD fields",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/script/scr_vm.c",
@@ -1412,7 +1439,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1427,7 +1454,7 @@ and their reviewed commit.
     {
       "label": "Browser host chat recipients and status replies",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/qcommon/files.c",
@@ -1447,7 +1474,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1470,7 +1497,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -1485,7 +1512,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x map-change callbacks",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/sv_ccmds_mp/01.inc",
@@ -1505,7 +1532,7 @@ and their reviewed commit.
     {
       "label": "Browser world vertex colors",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -1526,7 +1553,7 @@ and their reviewed commit.
     {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -1540,7 +1567,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x film controls",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -1557,7 +1584,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
@@ -1580,7 +1607,7 @@ and their reviewed commit.
     {
       "label": "Browser DX7 light-grid lookup and directional lighting",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/gfx_d3d/r_bsp.c",
@@ -1595,7 +1622,7 @@ and their reviewed commit.
     {
       "label": "Browser Gaussian and glow pass construction",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
@@ -1610,7 +1637,7 @@ and their reviewed commit.
     {
       "label": "Browser rotation around an axis",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/EffectsCore/FxUtil.c",
         "src/PC/EffectsCore/FxScheduler.c",
@@ -1623,7 +1650,7 @@ and their reviewed commit.
     {
       "label": "Browser visibility-plane caches",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -1636,7 +1663,7 @@ and their reviewed commit.
     {
       "label": "Browser DX9 outdoor height map",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/rb_shade/01.inc",
@@ -1656,7 +1683,7 @@ and their reviewed commit.
     {
       "label": "Browser program images and automatic texture detail",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/gfx_d3d/r_rendertarget.c",
         "src/PC/gfx_d3d/r_texturemem.c",
@@ -1672,7 +1699,7 @@ and their reviewed commit.
     {
       "label": "Browser post-sun and saved-screen image ownership",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
@@ -1687,7 +1714,7 @@ and their reviewed commit.
     {
       "label": "Browser screen text callbacks, renderer export slots and recording label",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/gfx_d3d/r_font.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -1702,7 +1729,7 @@ and their reviewed commit.
     {
       "label": "Browser font drawing uses the typed command submission call",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/qcommon/cod2x.h"
       ],
@@ -1713,7 +1740,7 @@ and their reviewed commit.
     {
       "label": "Browser static 2D textures",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_host.h",
@@ -1741,7 +1768,7 @@ and their reviewed commit.
     {
       "label": "Browser volume image mip and slice upload dispatch",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [],
       "sources": [
         "src/PC/gfx_d3d/r_image_load_common.c"
@@ -1750,7 +1777,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x HUD settings and chat placeholder handling",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/qcommon/cod2x.h"
       ],
@@ -1762,7 +1789,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer event dispatch",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1780,7 +1807,7 @@ and their reviewed commit.
     {
       "label": "Browser moving platforms and looped effect dispatch",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1800,7 +1827,7 @@ and their reviewed commit.
     {
       "label": "Browser server item movement and attachment points",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/universal/com_math.c"
       ],
@@ -1812,7 +1839,7 @@ and their reviewed commit.
     {
       "label": "Browser graphics device and texture memory",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/Mac/Tools/MacDisplay.c",
@@ -1832,7 +1859,7 @@ and their reviewed commit.
     {
       "label": "Browser skinned vertices and sprite projection",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [],
       "sources": [
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -1842,7 +1869,7 @@ and their reviewed commit.
     {
       "label": "Browser player and corpse animation",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/cgame_mp/cg_view_mp.c",
         "src/PC/cgame_mp/cg_ents_mp.c"
@@ -1856,7 +1883,7 @@ and their reviewed commit.
     {
       "label": "Browser mover collision masks",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [],
       "sources": [
         "src/PC/game_mp/g_mover_mp.c"
@@ -1865,7 +1892,7 @@ and their reviewed commit.
     {
       "label": "Browser JPEG capture and texture decoding",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/win32/win_jpeg.h",
         "src/PC/jpeg-6/jpeglib.h",
@@ -1879,7 +1906,7 @@ and their reviewed commit.
     {
       "label": "Browser player prediction",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/PC/cgame_mp/cg_ents_mp.c"
       ],
@@ -1891,7 +1918,7 @@ and their reviewed commit.
     {
       "label": "Browser movement and weapon state",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [],
       "sources": [
         "src/PC/bgame/bg_pmove.c",
@@ -1902,7 +1929,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -1928,7 +1955,7 @@ and their reviewed commit.
     {
       "label": "Browser console viewport height",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [],
       "sources": [
         "src/PC/client_mp/screen_placement_mp.c"
@@ -1937,7 +1964,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer compass markers",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h"
       ],
@@ -1948,7 +1975,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer scoreboard",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h"
       ],
@@ -1959,7 +1986,7 @@ and their reviewed commit.
     {
       "label": "Browser renderer commands and sun settings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -1978,7 +2005,7 @@ and their reviewed commit.
     {
       "label": "Browser sun sprites and flares",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -1997,7 +2024,7 @@ and their reviewed commit.
     {
       "label": "Browser shared registration declarations",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2020,7 +2047,7 @@ and their reviewed commit.
     {
       "label": "Browser language selection",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2037,7 +2064,7 @@ and their reviewed commit.
     {
       "label": "Browser game memory reservation",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2053,7 +2080,7 @@ and their reviewed commit.
     {
       "label": "Browser local automatic recordings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_main_mp.c",
@@ -2067,7 +2094,7 @@ and their reviewed commit.
     {
       "label": "Browser dvar declarations",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2083,7 +2110,7 @@ and their reviewed commit.
     {
       "label": "Browser offhand HUD opacity",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/cgame_mp/cg_newDraw_mp.c",
@@ -2096,7 +2123,7 @@ and their reviewed commit.
     {
       "label": "Browser server list and cached flags",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_feature_config.h",
@@ -2120,7 +2147,7 @@ and their reviewed commit.
     {
       "label": "Browser menu macro expansion",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/botlib/l_script.c",
@@ -2133,7 +2160,7 @@ and their reviewed commit.
     {
       "label": "Browser function declarations",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [],
       "sources": [
         "src/PC/qcommon/msg_mp.c",
@@ -2159,7 +2186,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/web/seams/linux_input/01.inc",
@@ -2203,7 +2230,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
@@ -2221,7 +2248,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",
@@ -2247,7 +2274,7 @@ and their reviewed commit.
     {
       "label": "Browser render scale",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/web/seams/r_rendertarget/03.inc",
         "src/web/seams/rb_backend/01.inc",
@@ -2268,7 +2295,7 @@ and their reviewed commit.
     {
       "label": "Browser fixed drawing programs",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [
         "src/web/webgl2_compat.c"
       ],
@@ -2279,7 +2306,7 @@ and their reviewed commit.
     {
       "label": "Browser script compiler and script memory",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [],
       "sources": [
         "src/PC/script/scr_compiler.c",
@@ -2293,7 +2320,7 @@ and their reviewed commit.
     {
       "label": "Browser corrections the Mac and Windows builds already had",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "7e73f628e11ef047ac817f09847256e80fe1dac8",
       "dependencies": [],
       "sources": [
         "src/PC/EffectsCore/FxArchive.c",

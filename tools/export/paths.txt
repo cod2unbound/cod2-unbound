@@ -87,6 +87,7 @@ tools/tests/test_release_content.py
 tools/windows/release.sh
 tools/windows/vm-build.sh
 tools/tests/test_server_service.py
+tools/tests/test_tip_page.py
 tools/tests/test_windows_signing.py
 # Written for the other copy and kept there
 tools/windows/README.md

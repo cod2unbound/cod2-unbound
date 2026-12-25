@@ -205,6 +205,37 @@ test('Join shows the connection stage on the starting card until play begins', (
   assert.equal(details.length, 6);
 });
 
+test('a server that needs PunkBuster is named on the starting card, with its own words, and the game is closed', () => {
+  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  const refusal = shell.slice(shell.indexOf("    let refusalWords = ''"), shell.indexOf('    function startupError('));
+  const words = 'PunkBuster must be Enabled before joining this server. PunkBuster can be Enabled/Disabled in the Multiplayer Options menu.';
+  const run = ({link = {address: '192.0.2.1:28960'}, active = true, needs = true, late = false} = {}) => {
+    const shown = {}, commands = [], failures = [];
+    const card = {active, send: patch => Object.assign(shown, patch), close() { this.active = false; }};
+    const page = runInNewContext(refusal + ';({hearRefusal, ' + state + '})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
+      cod2StartCard:card, startCard:card, startupError:(...args) => failures.push(args), gameCommand:line => commands.push(line),
+      enableBackgroundHost() {}, transport:{workerRoute:{}}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'grid'}},
+      refreshHiddenCursor() {}});
+    page.hearRefusal('Resolving 192.0.2.1');
+    if (!late) page.hearRefusal(words);
+    page.clientState(0, null, false, false, null, null, false, false, needs);
+    if (late) page.hearRefusal(words);
+    return {shown, commands, failures, open:card.active};
+  };
+  for (const late of [false, true]) {
+    const {shown, commands, failures, open} = run({late});
+    assert.equal(shown.punkbuster, words);
+    assert.deepEqual(commands, ['quit']);
+    assert.deepEqual(failures, [['This server needs PunkBuster', false, true]]);
+    assert.equal(open, true);
+  }
+  // Joined from the game's own menu, or sent away for something else: the game shows its own box.
+  for (const other of [{link:{address:null}}, {active:false}, {needs:false}]) {
+    const {shown, commands, open} = run(other);
+    assert.deepEqual([shown.punkbuster, commands, open], [undefined, [], false]);
+  }
+});
+
 test('a server that goes on asking for the CD key leads to another key after 20 seconds, and to nothing once it goes on', t => {
   t.mock.timers.enable({apis:['setTimeout']});
   const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));
@@ -1154,14 +1185,14 @@ test('a saved server that the game came up without says so on the starting card,
     const saved = {idle, missing:server.map, server:{name:'LAN night'}, log:['one', 'two'], failed() { this.idle = false; return server; }};
     let asked = 0;
     const module = {gameClosed() { ends.push('closed'); }, gameStopped() { ends.push('stopped'); }, _Sys_WebFrame() { ++asked; }};
-    const page = runInNewContext(failure + '\n({startupError, ...{' + frame + state + '}})', {
+    const page = runInNewContext(failure + '\n({startupError, serverStuck, ...{' + frame + state + '}})', {
       inputEvents:{abort() {}}, voiceInput:{reset() {}}, overlay, hostedHostRelay:'', enableBackgroundHost() {}, transport:{}, canvas:{focus() {}},
       failed:false, connectionState:0, joinedServer:null, document:{getElementById:() => ({})}, showBar() {}, setMsg() {}, console:{error() {}},
       Module:module, GameLaunch:{},
       setTimeout(fn, ms) { assert.equal(ms, 500); timers.push(fn); }, window:{addEventListener(type, fn) { assert.equal(type, 'beforeunload'); leaving.push(fn); }},
       retryDisconnectFrame:false, backgroundClock:null, started:true, gameLaunch:{home:'https://play.invalid/', scope:'app:'}, sessionStorage:{setItem:(k, v) => stored.set(k, v)},
       gameCommand:line => lines.push(line), location:{}, refreshHiddenCursor() {},
-      cod2StartCard:{fail(...card) { cards.push(JSON.parse(JSON.stringify(card))); }, close() { cards.push('closed'); }},
+      cod2StartCard:{fail(...card) { cards.push(JSON.parse(JSON.stringify(card))); }, close() { cards.push('closed'); }, open(home) { cards.push('open ' + home); }},
       cod2HostedServer:saved,
     });
     const report = state => page.clientState(state, null, false, false, null, null, false, false);
@@ -1234,6 +1265,16 @@ test('a saved server that the game came up without says so on the starting card,
   damaged.page.startupError('Error during initialization:\nA sentence\n');
   assert.deepEqual(damaged.cards[0].slice(1), [false, {start:true, ...told}]);
   assert.deepEqual([damaged.lines, damaged.ends], [[], ['stopped']]);
+  // The engine itself gave up on the map. That is no crash.
+  const gave = start({server:{start:true, map:'mp_old_mill', damaged:true}});
+  gave.saved.broken = {map:'mp_old_mill'};
+  gave.page.startupError('Error during initialization:\nA sentence\n');
+  assert.deepEqual([gave.ends, gave.stored.size], [['closed'], 0]);
+  // A later map, after the card is long gone: it comes back with the reason, and the game closes behind it.
+  const stuck = start({server:{map:'mp_old_mill', damaged:true}, idle:false});
+  stuck.page.serverStuck();
+  assert.deepEqual(stuck.cards, ['open https://play.invalid/', ['The server stopped with an error.', false, {map:'mp_old_mill', damaged:true, ...told}]]);
+  assert.deepEqual([stuck.lines, stuck.ends, stuck.stored.size, stuck.overlay.style.display], [['quit'], ['closed'], 0, 'grid']);
   // The page knows better than the server's log.
   const memory = start();
   memory.page.startupError('Aborted(Cannot enlarge memory arrays)');

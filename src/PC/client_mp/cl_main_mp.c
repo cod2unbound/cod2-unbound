@@ -2733,7 +2733,18 @@ Bool CL_ConnectionlessPacket(netadr_t from, msg_t *msg, int time)
 
     if (I_stricmp(cmd, (const char *)"error") == 0) {
         if (conn->state && NET_CompareBaseAdr(from, conn->serverAddress)) {
+#if COD2_SYSTEM_SDK && COD2_IS_PATCH_13
+            const char *text = MSG_ReadBigString(msg);
+            /* The server tells the player to enable PunkBuster, which this game does not have.
+               Its own words stay in the log. */
+            if (I_strnicmp(text, PB_REFUSAL, sizeof(PB_REFUSAL) - 1) == 0) {
+                Com_Printf((const char *)"%s\n", text);
+                text = PB_SERVER_REFUSES;
+            }
+            Com_Error(1, (const char *)"%s", text);
+#else
             Com_Error(1, (const char *)"%s", MSG_ReadBigString(msg));
+#endif
             result = 1;
         }
         goto finish;

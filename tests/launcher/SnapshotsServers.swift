@@ -6,7 +6,7 @@ import SwiftUI
 
 extension Snapshots {
     static let serversScreens = ["servers", "servers-filters", "servers-connect", "servers-connect-error", "servers-password", "servers-version",
-                                 "servers-remove-favorite"]
+                                 "servers-remove-favorite", "servers-punkbuster-join", "servers-join-key"]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let serversPageScreens = ["servers-refreshing", "servers-many", "servers-refreshing-empty", "servers-never", "servers-filtered", "servers-no-reply",
                                      "servers-favorites", "servers-favorites-empty", "servers-recent", "servers-inspector-empty",
@@ -17,13 +17,19 @@ extension Snapshots {
                                      "servers-hosting-custom-downloads-off", "servers-hosting-custom-mod-missing", "servers-hosting-custom-running",
                                      "servers-hosting-custom-address", "servers-hosting-custom-zpam", "servers-hosting-custom-zpam-running",
                                      "servers-hosting-files", "servers-hosting-files-empty", "servers-hosting-files-bad", "servers-hosting-files-no-iwd",
-                                     "servers-hosting-files-room", "servers-hosting-files-replace", "servers-custom"]
-    static let serversAccessibilityScreens = ["servers", "servers-filters", "servers-connect", "servers-password", "servers-version", "servers-remove-favorite"]
+                                     "servers-hosting-files-room", "servers-hosting-files-replace", "servers-custom",
+                                     "servers-punkbuster", "servers-connect-punkbuster"]
+    static let serversAccessibilityScreens = ["servers", "servers-filters", "servers-connect", "servers-password", "servers-version", "servers-remove-favorite",
+                                              "servers-punkbuster-join", "servers-join-key"]
     static let serversLabels: [String: [String]] = [
         "servers": ["Which servers", "Search servers, maps or mods", "Filters", "Connect to Address…", "Refresh server list", "Sorted by ping",
                     "Join Northern Lights | Public", "Copy address", "Remove from favorites", "Roster, 18 of 24 players"],
         "servers-filters": ["Filters, 2 on", "Game version", "Game mode", "Ping", "Hide empty servers", "Hide full servers",
-                            "Hide servers that need a password", "Reset"],
+                            "Hide servers that need a password", "Hide servers that need PunkBuster", "Reset"],
+        "servers-punkbuster": ["7 of 22 players, 20 milliseconds, needs PunkBuster", "Needs PunkBuster", "Join Old Guard · Veterans"],
+        "servers-punkbuster-join": ["“Old Guard · Veterans” needs PunkBuster", "Try Anyway", "Back to Servers"],
+        "servers-connect-punkbuster": ["needs PunkBuster"],
+        "servers-join-key": ["Add your CD key to join", "CD key, twenty characters", "Cancel", "Save and Join"],
         "servers-connect": ["Connect to an address", "Server address", "Server password", "Add to Favorites", "Recent addresses", "Join", "Cancel"],
         "servers-connect-error": ["Use a host name or IP address"],
         "servers-password": ["“Night Sessions” needs a password", "Password for Night Sessions", "Remember for this server, on this Mac only", "Join"],
@@ -144,7 +150,7 @@ extension Snapshots {
         let review = LauncherModel(snapshot: true)
         let locked = review.servers.first { $0.password }!
         review.join(locked.address)
-        guard case .password(let address)? = review.sheet, address == locked.address else { print("FAIL: a locked server did not ask for its password"); return false }
+        guard case .password(let address, _)? = review.sheet, address == locked.address else { print("FAIL: a locked server did not ask for its password"); return false }
         review.dismissSheet()
         review.library.recent = [locked.address]
         review.page = .home
@@ -153,7 +159,7 @@ extension Snapshots {
             print("FAIL: Launch tried to join the last server"); return false
         }
         review.rejoinLastServer()
-        guard case .password(let address)? = review.sheet, address == locked.address else {
+        guard case .password(let address, _)? = review.sheet, address == locked.address else {
             print("FAIL: Rejoin Last Server bypassed the last server's password prompt"); return false
         }
         review.dismissSheet()
@@ -190,6 +196,65 @@ extension Snapshots {
         }
         print("PASS: a locked server asks for its password; an Original 1.3 player can switch to CoD2x for one match")
         return try await fittingLoadout()
+    }
+
+    /// What would stop a join is asked before the game starts: PunkBuster first, then a missing CD key, the game version and the password.
+    /// The suite `join-questions`; it needs no window.
+    static func joinQuestions(_: URL) async -> Bool {
+        do { return try joinQuestions() } catch { print("FAIL: \(error)"); return false }
+    }
+    private static func joinQuestions() throws -> Bool {
+        let review = LauncherModel(snapshot: true)
+        review.settings.engine = .cod2x
+        review.servers[4].fields["pb"] = "12962305"
+        let guarded = review.servers[4].address, open = review.servers[1].address
+        review.keyVerified = false
+        review.join(guarded, source: .favorite)
+        guard case .punkbuster(let request)? = review.sheet, request.address == guarded, request.source == .favorite else {
+            print("FAIL: a server that needs PunkBuster was joined without a word"); return false
+        }
+        review.goOn(request, anyway: true)
+        guard case .joinKey(let waiting)? = review.sheet, waiting.address == guarded, waiting.anyway else { print("FAIL: Try Anyway did not go on to the missing CD key"); return false }
+        guard review.saveKeyAndJoin("0000000000000000 86D0", waiting) != nil, !review.keyVerified else { print("FAIL: a wrong CD key was taken"); return false }
+        guard review.saveKeyAndJoin(LauncherModel.previewKey, waiting) == nil, case .password(guarded, true)? = review.sheet else {
+            print("FAIL: Save and Join did not go on to the password"); return false
+        }
+        review.dismissSheet()
+        // The game version comes before the password.
+        review.settings.engine = .original
+        review.join(guarded, anyway: true)
+        guard case .switchVersion(let version)? = review.sheet else { print("FAIL: the password was asked before the game version"); return false }
+        review.joinWithServerVersion(version, dontAskAgain: false)
+        guard case .password(guarded, true)? = review.sheet, review.pendingLink == nil, review.chosenEngine == .cod2x else {
+            print("FAIL: the game version's answer did not go on to the password"); return false
+        }
+        review.dismissSheet()
+        review.join(guarded, password: "scrimnight", anyway: true)
+        guard review.pendingLink?.password == "scrimnight", let ready = review.pendingLink, review.admit(ready), review.sheet == nil else {
+            print("FAIL: the password's answer did not go on to the game"); return false
+        }
+        review.launch()
+        review.settings.engine = .cod2x
+        // A link from outside, and the link of a finished setup, reach the game through the same questions.
+        review.keyVerified = false
+        let link = try LaunchLink.direct(open)
+        review.pendingLink = link
+        guard !review.admit(link), review.pendingLink == nil, case .joinKey(let linked)? = review.sheet, linked.source == .link else {
+            print("FAIL: a join link went on without a CD key"); return false
+        }
+        review.dismissSheet()
+        review.launch()
+        guard review.sheet == nil else { print("FAIL: Launch asked for a CD key"); return false }
+        review.keyVerified = true
+        guard !review.admit(try LaunchLink.direct(guarded)), case .punkbuster? = review.sheet else { print("FAIL: a link to a server that needs PunkBuster went on"); return false }
+        review.dismissSheet()
+        review.servers[4].fields["pb"] = "12962304"
+        review.serverFilters.hidePunkbuster = true
+        guard review.visibleServers.contains(where: { $0.address == guarded }) else { print("FAIL: a server without PunkBuster was hidden"); return false }
+        review.servers[4].fields["pb"] = "12962305"
+        guard !review.visibleServers.contains(where: { $0.address == guarded }) else { print("FAIL: the PunkBuster filter hid nothing"); return false }
+        print("PASS: PunkBuster, a missing CD key, the game version and the password are asked for in this order, by a link too, and Launch asks for none")
+        return true
     }
 
     /// The ready check offers another saved loadout that already suits the server, and using it lasts for this game only.

@@ -46,7 +46,7 @@ public sealed record ServerBrowserPreferences(ServerFilters Filters, ImmutableDi
             }
             catch (Exception error) when (error is InvalidOperationException or FormatException or JsonException) { dates.Clear(); }
         }
-        return new(new(edition, mode, maxPing, Flag("hideEmpty"), Flag("hideFull"), Flag("hidePassworded")), dates.ToImmutable());
+        return new(new(edition, mode, maxPing, Flag("hideEmpty"), Flag("hideFull"), Flag("hidePassworded"), Flag("hidePunkbuster")), dates.ToImmutable());
 
         bool Flag(string key) => Value(filters, key).ValueKind == JsonValueKind.True;
     }
@@ -58,7 +58,8 @@ public sealed record ServerBrowserPreferences(ServerFilters Filters, ImmutableDi
             ServerEditionFilter.Stock => "Original 1.3",
             ServerEditionFilter.Cod2x => "CoD2x 1.4.6.8",
             _ => "All"
-        }, Filters.Mode, Filters.MaxPing, Filters.HideEmpty, Filters.HideFull, Filters.HidePassworded);
+        }, Filters.Mode, Filters.MaxPing, Filters.HideEmpty, Filters.HideFull, Filters.HidePassworded,
+            Filters.HidePunkbuster);
         var dates = LaunchedAt.ToDictionary(pair => pair.Key, pair => LauncherLibrary.Number(pair.Value)!.Value, StringComparer.Ordinal);
         return [.. JsonSerializer.SerializeToUtf8Bytes(new ServerBrowserRecord(filter, dates), ServerBrowserJson.Default.ServerBrowserRecord)];
     }
@@ -80,7 +81,8 @@ public sealed record ServerBrowserPreferences(ServerFilters Filters, ImmutableDi
         parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(key, out var item) ? item : default;
 }
 
-internal sealed record ServerFilterRecord(string Version, string? Mode, int? MaxPing, bool HideEmpty, bool HideFull, bool HidePassworded);
+internal sealed record ServerFilterRecord(string Version, string? Mode, int? MaxPing, bool HideEmpty, bool HideFull, bool HidePassworded,
+    bool HidePunkbuster);
 internal sealed record ServerBrowserRecord(ServerFilterRecord Filters, Dictionary<string, double> LaunchedAt);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

@@ -10,17 +10,18 @@ const latin1 = text => Uint8Array.from(text, c => c.charCodeAt(0));
 const settle = async () => { for (let i=0; i<20; ++i) await Promise.resolve(); };
 
 function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, origin = 'https://game.example/cod2.html',
-                  rotation = true, opening, notice, start} = {}) {
+                  rotation = true, opening, notice, start, archives} = {}) {
   t.mock.timers.enable({apis:['setTimeout']});
-  const lines = [], kicks = [], closed = [], states = [], rooms = [], places = [];
+  const shared = [], lines = [], kicks = [], closed = [], states = [], rooms = [], places = [];
   let asked = 0;
   let fields, answering = true, roster = ['0 0 1 5 0 ^2Host', '1 71 0 10 48 Blue'];
   const transport = {
     hostRoom: async options => {
       rooms.push({...options});
       if (opening) return opening(transport);
-      return {address:'198.51.100.1:28961', listed:options.listed};
+      return {address:'198.51.100.1:28961', listed:options.listed, files:'https://game.example/match/files/abc'};
     },
+    offerFiles: async files => [...files.keys()].filter(name => !name.includes('iw_')),
     close: code => closed.push(code), probeRoom() {},
     askServer: async () => { ++asked; return answering ? status(fields) : null; },
   };
@@ -35,8 +36,8 @@ function host(t, {edition = 'stock', listing = 'stock,cod2x', available = true, 
   const control = new Host({transport, edition, notice, start, link:address => 'https://game.example/index.html#join=' + address,
     command:line => { lines.push(line); Promise.resolve().then(() => { if (roster) control.reported(rotation, latin1(roster.map(row => row + '\n').join(''))); }); },
     kickPlayer:(...player) => kicks.push(player), matchAddress:(...ip) => places.push([control.state.phase, ...ip]),
-    changed:state => states.push(state)});
-  return {control, transport, lines, kicks, places, answer:value => { answering = value; }, closed, asked:() => asked, password:() => { fields = '\\sv_maxclients\\12\\pswrd\\1'; }, states, rooms, requests, Host, players:rows => { roster = rows; },
+    matchFiles:(...words) => shared.push(words), archives, changed:state => states.push(state)});
+  return {control, transport, shared, lines, kicks, places, answer:value => { answering = value; }, closed, asked:() => asked, password:() => { fields = '\\sv_maxclients\\12\\pswrd\\1'; }, states, rooms, requests, Host, players:rows => { roster = rows; },
     tick: async ms => { t.mock.timers.tick(ms); await settle(); }};
 }
 
@@ -59,6 +60,29 @@ test('a server that starts in the tab can be opened, and nothing is opened by it
   await control.serverRunning(true);
   assert.equal(requests.length, 1);
   assert.equal(control.state.phase, 'open');
+});
+
+test('the game sends players to the relay for the files that it passes on, and only while the match is open', async t => {
+  const files = new Map([['main/a.iwd', {size:9}], ['main/iw_01.iwd', {size:9}], ['mod/b.iwd', {size:9}]]);
+  for (const [archives, last] of [[async () => files, ['https://game.example/match/files/abc', 'main/a.iwd\nmod/b.iwd']],
+    [async () => new Map()], [async () => { throw Error('gone'); }], [undefined]]) {
+    const {control, shared} = host(t, {archives});
+    await control.serverRunning(true);
+    assert.deepEqual(shared, []);
+    await control.open(false);
+    await settle();
+    assert.deepEqual(shared, last ? [last] : []);
+    control.stop();
+    assert.deepEqual(shared.slice(1), last ? [['', '']] : []);
+    t.mock.timers.reset();
+  }
+});
+
+test('a saved server gives its archives under the names that players ask for', async () => {
+  const Server = runInNewContext(source + '\nCoD2HostedServer', {});
+  const server = new Server({files:{'main/a.iwd':'1', 'mod/B.IWD':'2', 'main/server.cfg':'3', 'mod/maps/x.iwd':'4'}},
+    {scope:'', storage:{read:async name => ({name})}});
+  assert.deepEqual([...await server.archives()].map(([path, {name}]) => [path, name]), [['main/a.iwd', '1'], ['mod/B.IWD', '2']]);
 });
 
 test('hosting is offered only where the site can do it', async t => {
@@ -712,15 +736,16 @@ test('the launcher learns how a server ended, and its log has no password', asyn
   first.server.running(true);
   assert.deepEqual(JSON.parse(first.notes.get('app:hosting-ended')), {id:'a1'});
   first.server.add('^1Server: ^7mp_toujane with mapletree7');
+  first.server.add("Download failure while getting 'https://game.example/match/files/aB_c-1/main/mp_old.iwd'");
   first.server.running(false);
   assert.equal(first.notes.size, 0);
-  assert.deepEqual(first.logs, [['a1', 'Server: mp_toujane with •••\n']]);
+  assert.deepEqual(first.logs, [['a1', "Server: mp_toujane with •••\nDownload failure while getting 'https://game.example/match/files/•••/main/mp_old.iwd'\n"]]);
   assert.equal(first.server.closed, 1);
   // The player starts another match from the menu.
   first.server.running(true);
   first.server.add('later');
   first.server.failed();
-  assert.deepEqual([first.notes.size, first.server.log.length], [0, 1]);
+  assert.deepEqual([first.notes.size, first.server.log.length], [0, 2]);
 
   const broken = Hosted();
   await broken.server.claim();
@@ -750,11 +775,55 @@ test('the launcher learns how a server ended, and its log has no password', asyn
     assert.deepEqual(JSON.parse(notes.get('app:hosting-ended') ?? 'null'), note && {id:'a1', error:true, start:true, ...note});
     assert.deepEqual([server.idle, server.failed()], [false, null]);
   }
+  // A later map. The engine stays at the end of the last one when it is missing, and ends the server over a damaged one.
+  for (const [names, words] of [[{}, {map:'mp_Old_Mill'}], [{mp_old_mill:'Old Mill'}, {map:'mp_Old_Mill', name:'Old Mill'}]]) {
+    const {server, notes} = Hosted({saved:{names}}), told = [];
+    server.stuck = () => told.push(JSON.parse(JSON.stringify(server.failed())));
+    await server.claim();
+    server.launched = true;
+    server.running(true);
+    // Somebody typed a name.
+    server.add(line);
+    server.add('Setting map: mp_toujane.');
+    server.add(line);
+    assert.deepEqual(told, []);
+    server.add('Setting map: mp_Old_Mill.');
+    server.add(line);
+    assert.deepEqual([told, JSON.parse(notes.get('app:hosting-ended'))], [[words], {id:'a1', error:true, ...words}]);
+  }
+  const wrong = '\x15Map maps/mp/mp_broken.d3dbsp has the wrong version number.', logged = 'ERROR: Map maps/mp/mp_broken.d3dbsp has the wrong version number.\n';
+  for (const [ran, map, words] of [[true, 'mp_broken', {map:'mp_broken', damaged:true}], [false, 'mp_broken', {start:true, map:'mp_broken', damaged:true}], [true, '', null]]) {
+    const {server, notes, logs} = Hosted();
+    await server.claim();
+    server.launched = true;
+    if (ran) server.running(true);
+    server.broke(wrong, map);
+    if (map) assert.deepEqual(JSON.parse(JSON.stringify(server.failed(ran ? 'It stopped.' : wrong))), words);
+    // Any other error: the game shows its own menu with it, and Hosting says the rest.
+    else server.running(false);
+    assert.deepEqual([JSON.parse(notes.get('app:hosting-ended')), logs], [{id:'a1', error:true, ...words}, [['a1', logged]]]);
+  }
+  // A map that was missing at the start and one that ran: a crash much later has nothing to do with the first.
+  const other = Hosted();
+  await other.server.claim();
+  other.server.launched = true;
+  other.server.add(line);
+  other.server.running(true);
+  assert.equal(other.server.failed(), null);
+  assert.deepEqual(JSON.parse(other.notes.get('app:hosting-ended')), {id:'a1', error:true});
+
   const damaged = Hosted();
   await damaged.server.claim();
   damaged.server.launched = true;
   damaged.server.failed('Error during initialization:\nA damaged map, mapletree7');
   assert.deepEqual(damaged.logs, [['a1', 'Error during initialization:\nA damaged map, •••\n']]);
+  // The first map: the engine loads it before it says that a server runs.
+  const beginning = Hosted();
+  await beginning.server.claim();
+  beginning.server.launched = true;
+  assert.deepEqual(JSON.parse(JSON.stringify(beginning.server.failed('Error during initialization:\nMap maps/mp/mp_broken.d3dbsp has the wrong version number.\n'))),
+    {start:true, map:'mp_broken', damaged:true});
+  assert(beginning.server.broken);
   // A map that is missing later, and a server that its player ended.
   const played = Hosted();
   await played.server.claim();

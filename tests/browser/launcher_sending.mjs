@@ -14,6 +14,7 @@ const {crashService, usageService} = await lib('services');
 const {settingChanges, configsScreen, recordStart, recordEnd} = await lib('usage-watch');
 const {crashText, crashName} = await lib('crash-text');
 const {contacts} = await lib('contacts');
+const {tipPage, tips} = await lib('tips');
 const {LauncherSettings} = await lib('settings');
 const root = new URL('../../', import.meta.url);
 const source = name => readFileSync(new URL(name, root), 'utf8');
@@ -361,6 +362,14 @@ test('the contact list says what this build does, and what the relay really keep
   assert.match(all, /The match keeps that number and the hash until it ends\./);
   assert.match(relay, /^GOODBYE_KEEPER = /m);
   assert(contacts({crash: false, usage: false}).some(({when}) => when.includes('While you play, it also holds your game’s goodbye in memory, and sends it to the server if this page closes.')));
+});
+
+test('a tip page is named only when there is one, and only on Ko-fi', () => {
+  assert.equal(tipPage(''), null);
+  assert.equal(tipPage('https://ko-fi.com/example'), 'https://ko-fi.com/example');
+  for (const wrong of ['example', 'http://ko-fi.com/example', 'https://ko-fi.com/', 'https://ko-fi.com.example.org/a', 'https://ko-fi.com/a?b', 'https://ko-fi.com/a\n'])
+    assert.equal(tipPage(wrong), null, wrong);
+  assert.equal(contacts({crash: false, usage: false}).some(({who}) => who === 'Ko-fi'), tips.page !== null);
 });
 
 test('one event of each kind reads as the service expects', () => {

@@ -1,13 +1,14 @@
 import { Checkbox } from "@base-ui/react/checkbox"
 import { ContextMenu } from "@base-ui/react/context-menu"
 import { cn } from "cn"
-import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CheckIcon, CircleEllipsisIcon, CopyIcon, DownloadIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, SquareIcon, StarIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, CheckCircle2Icon, CheckIcon, CircleEllipsisIcon, CopyIcon, DownloadIcon, FilterIcon, LinkIcon, LockIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, ShieldIcon, SquareIcon, StarIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react"
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 
 import { ConfirmDialog } from "@/components/confirm"
 import { Banner, Empty, GameName, Group, Row, Scene, Status } from "@/components/parts"
 import { ReadyDoor } from "@/components/ready-door"
 import { SecretInput } from "@/components/secret-input"
+import { Sheet, SheetButton } from "@/components/sheet"
 import { ServerScopes } from "@/components/server-scopes"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -94,8 +95,8 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
 
   const invite = state.invite
   // A join link checks only its own server: waiting for it, or it did not answer.
-  const linkLocked = !!invite && !!state.password?.fromLink
-  const linkWait = !!invite && (state.refreshing || linkLocked)
+  const linkAsks = !invite ? null : state.punkbuster?.fromLink ? "Needs PunkBuster" : state.keyJoin?.fromLink ? "Needs your CD key" : state.password?.fromLink ? "Needs a password" : null
+  const linkWait = !!invite && (state.refreshing || !!linkAsks)
   const linkFailed = !!invite && !linkWait && !browser.linkAnswered()
   const linkProblem = invite && serverProblem(state.linkProblem, invite.address)
   const link = linkWait || linkFailed
@@ -103,13 +104,13 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
   const unsaved = !link && ((state.page === "favorites" && !browser.favorites.size) || (state.page === "recent" && !browser.recent.length))
   const never = !link && !unsaved && state.showFirst && !state.refreshing && !state.rows.length && state.status !== "No relay configured. You can still launch the game from Home."
   const tab = state.page
-  const filtered = !!(state.mode || state.version || state.ping || state.open || state.active || state.public)
+  const filtered = !!(state.mode || state.version || state.ping || state.open || state.active || state.public || state.noPunkbuster)
   // The board's line is "7 servers · 2 min ago". Other states keep the list's own words.
   const count = state.count === "1" ? "1 server" : `${state.count || 0} servers`
   // The relay didn't bring the list, and an older one is on the page.
   const lost = !link && !unsaved && !state.refreshing && state.updated !== null && browser.list.servers.size > 0 && listLost(state.status)
-  const statusLine = linkLocked
-    ? "Needs a password"
+  const statusLine = linkAsks
+    ? linkAsks
     : linkWait
     ? "Checking 1 server…"
     : linkFailed
@@ -183,6 +184,7 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
             <DropdownMenuCheckboxItem checked={state.active} onCheckedChange={value => browser.setFilter("active", value)}>Hide empty servers</DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem checked={state.open} onCheckedChange={value => browser.setFilter("open", value)}>Hide full servers</DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem checked={state.public} onCheckedChange={value => browser.setFilter("public", value)}>Hide servers that need a password</DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={state.noPunkbuster} onCheckedChange={value => browser.setFilter("noPunkbuster", value)}>Hide servers that need PunkBuster</DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled={!filtered} onClick={() => browser.clearFilters()}>Reset</DropdownMenuItem>
           </DropdownMenuContent>
@@ -356,9 +358,10 @@ export function Servers({ browser, settings, paired, choices, hasLoadouts }: {
           )}
         </main>
 
-        <Details browser={browser} toggleFavorite={toggleFavorite} choices={choices} checks={hasLoadouts && !settings.pending()} never={never} link={link && invite ? { address: invite.address, note: linkLocked ? "Waiting for the password…" : linkWait ? "Waiting for a reply…" : "No reply." } : null} />
+        <Details browser={browser} toggleFavorite={toggleFavorite} choices={choices} checks={hasLoadouts && !settings.pending()} never={never} link={link && invite ? { address: invite.address, note: linkAsks ? state.password ? "Waiting for the password…" : "Waiting for your answer…" : linkWait ? "Waiting for a reply…" : "No reply." } : null} />
       </div>
       <ConnectDialog browser={browser} />
+      <PunkBusterSheet browser={browser} />
       <PasswordDialog browser={browser} />
       <ConfirmDialog
         ask={state.switchJoin ? {
@@ -451,6 +454,7 @@ function ServerRow({
                   <Badge variant={server.extended ? "accent" : "default"}>{version(server)}</Badge>
                 )}
                 {server.mod && <Badge className="max-w-full"><span className="truncate">{server.mod}</span></Badge>}
+                {server.punkbuster && <Badge>PunkBuster</Badge>}
               </>
             )}
           </span>
@@ -577,7 +581,15 @@ function Details({
             ) : details.canJoin && (
               <>
                 {details.full && <Status tone="none" icon={<UsersIcon aria-hidden />} className="px-1.5">This server is full.</Status>}
-                {checks && details.claims && (
+                {details.punkbuster ? (
+                  <div role="note" className="flex items-start gap-2 rounded-panel border bg-well px-3.5 py-3">
+                    <ShieldIcon aria-hidden className="mbs-0.25 size-4 shrink-0 text-muted-foreground" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.75">
+                      <span className="text-control font-semibold text-heading">Needs PunkBuster</span>
+                      <span className="text-xs leading-help text-muted-foreground">This server lets nobody in without it, and CoD2 Unbound doesn’t include it.</span>
+                    </div>
+                  </div>
+                ) : checks && details.claims && (
                   <ReadyDoor
                     target={{ address: details.address, name: plainName(details.hostname), dialect: details.extended ? "cod2x" : "stock", claims: details.claims }}
                     choices={choices}
@@ -603,7 +615,7 @@ function Details({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 px-1.5 pbe-1.5">
-            <Button variant="prominent" size="md" className="flex-1" disabled={!details.canJoin} onClick={() => browser.join()}>
+            <Button variant={details.punkbuster ? "default" : "prominent"} size="md" className="flex-1" disabled={!details.canJoin} onClick={() => browser.join()}>
               {details.canJoin && <PlayIcon aria-hidden fill="currentColor" />}
               {(choice?.address === details.address && choice.label) || details.join}
             </Button>
@@ -775,6 +787,29 @@ function PasswordInput({ value, onChange, placeholder, label, autoFocus }: {
   )
 }
 
+/* Join on a server that needs PunkBuster, however the player came to it. Such a server refuses this game. */
+function PunkBusterSheet({ browser }: { browser: ServerBrowser }) {
+  const request = useStore(browser).punkbuster
+  const back = () => browser.answerPunkbuster(false)
+  return (
+    <Sheet
+      open={!!request}
+      onClose={back}
+      icon={<ShieldIcon aria-hidden />}
+      title={`“${request?.name || request?.address}” needs PunkBuster`}
+      text="This server lets nobody in without PunkBuster, an anti-cheat program. CoD2 Unbound doesn’t include it, so the server would send you away."
+      footer={
+        <>
+          <Button variant="quiet" size="md" className="me-auto" onClick={() => browser.answerPunkbuster(true)}>Try Anyway</Button>
+          <SheetButton variant="prominent" autoFocus onClick={back}>Back to Servers</SheetButton>
+        </>
+      }
+    >
+      <span className="t-help ps-1.5">Try Anyway helps only if the server has switched PunkBuster off since it last answered.</span>
+    </Sheet>
+  )
+}
+
 /* The password of a locked server, asked before the game starts. */
 function PasswordDialog({ browser }: { browser: ServerBrowser }) {
   const request = useStore(browser).password
@@ -859,7 +894,7 @@ function SortHeading({ browser, sortKey, label, className }: { browser: ServerBr
 }
 
 function filterCount(state: ServerState) {
-  return [state.mode, state.version, state.ping, state.open, state.active, state.public].filter(Boolean).length
+  return [state.mode, state.version, state.ping, state.open, state.active, state.public, state.noPunkbuster].filter(Boolean).length
 }
 
 function ago(time: number) {

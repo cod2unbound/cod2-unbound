@@ -3,15 +3,15 @@
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
 import {canonicalAddress, defaultPort, parseServer, passwordProblem} from '../core/server-address.ts';
 import {pageEnv, type WatchedRecording} from './env.ts';
-import {customFiles, editionName, rosterCount, hasRoom, isFull, mapName, mapPlace, modeName, plainName, requirements, version} from './names.ts';
-import {initialServerState, idleStatus, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
+import {customFiles, editionName, rosterCount, hasRoom, isFull, mapName, mapPlace, modeName, plainName, version} from './names.ts';
+import {initialServerState, idleStatus, type JoinAnswers, type JoinRequest, type LaunchPreferences, type ServerReply, type ServerRow, type ServerState} from './server-state.ts';
 import {wordsOf} from './storage-words.ts';
 
 const pageSize = 512;
 
 type Invite = NonNullable<ServerState['invite']>;
 type Address = string | null;
-type Filter = 'search' | 'mode' | 'version' | 'ping' | 'open' | 'active' | 'public';
+type Filter = 'search' | 'mode' | 'version' | 'ping' | 'open' | 'active' | 'public' | 'noPunkbuster';
 type RecentServer = Pick<ServerReply, 'name' | 'map' | 'mode' | 'extended'> & {when?: number};
 
 interface BrowserOptions {
@@ -20,6 +20,8 @@ interface BrowserOptions {
   preferences(): LaunchPreferences;
   autoRefresh(): boolean;
   setupOpen(): boolean;
+  /** Whether a CD key is stored here. A promise while the store is still being asked. */
+  hasKey?(): boolean | Promise<boolean>;
   launch(address: Address, options: LaunchPreferences, folder: string, relay: string | null, password?: string, recording?: WatchedRecording): void;
 }
 
@@ -71,6 +73,7 @@ export class ServerBrowser {
   readonly preferences;
   readonly autoRefresh;
   readonly setupOpen;
+  readonly hasKey;
   readonly launchGame;
   readonly list;
   favorites;
@@ -96,13 +99,14 @@ export class ServerBrowser {
   visibleLimit = pageSize;
   waitingForSetup: Invite | null = null;
 
-  constructor({paired, extended, preferences, autoRefresh, setupOpen, launch}: BrowserOptions, env = pageEnv) {
+  constructor({paired, extended, preferences, autoRefresh, setupOpen, hasKey = () => true, launch}: BrowserOptions, env = pageEnv) {
     this.env = env;
     this.paired = paired;
     this.extended = extended;
     this.preferences = preferences;
     this.autoRefresh = autoRefresh;
     this.setupOpen = setupOpen;
+    this.hasKey = hasKey;
     this.launchGame = launch;
     this.favorites = new Set(env.GameLaunch.readList('favorites'));
     this.recent = env.GameLaunch.readList('recent');
@@ -169,29 +173,46 @@ export class ServerBrowser {
   }
 
   /* Launch opens the game's menu; Join a server that answered. Either way the game page takes the tab.
-     A locked server's password is asked first, as on the desktop, then the version when it needs another one. */
-  start(address: Address, options = this.preferences(), confirmed = false, password = '', keep = false) {
+     What would stop the player at the server is asked first, on every way in and in one order: PunkBuster, a missing
+     CD key, the version when it needs another one, and a locked server's password. */
+  start(address: Address, options = this.preferences(), answers: JoinAnswers = {}) {
     const server = address ? this.list.servers.get(address) : undefined;
     if (address && !server) return this.notify('Refresh the server list before joining.');
-    ++this.joinId;
-    if (address && (server?.pending || server?.relayed)) {
-      if (this.joinable(server)) this.startKept(address, options, this.joinId);
+    const id = ++this.joinId;
+    if (!address || !server) return this.launch(null, options, this.paired ? this.folder(options.preferExtended) : '');
+    if (server.pending || server.relayed) {
+      if (this.joinable(server)) this.startKept(address, options, id);
       else this.notify('Waiting for a fresh reply from this server.');
       return;
     }
-    if (address && server?.locked && !password) {
-      this.askPassword(address, server.name.replace(/\^\d/g, ''), options, this.joinId);
-      return;
-    }
-    // CoD2x also speaks Original. Only an Original player can need a different client for this join.
-    const needsSwitch = this.paired && !options.preferExtended && server?.extended === true;
-    if (address && needsSwitch && !confirmed) {
-      this.state.switchJoin = {address, options, password, keep};
+    const request: JoinRequest = {address, name: plainName(server.name), options, answers, fromLink: !!this.activeInvite};
+    if (server.punkbuster && !answers.anyway) {
+      this.state.punkbuster = request;
       return this.emit();
     }
+    const key = this.hasKey();
+    if (key === true) this.startWithKey(request, server, id);
+    else this.checkKey(key, request, server, id);
+  }
+  private async checkKey(answer: false | Promise<boolean>, request: JoinRequest, server: ServerReply, id: number) {
+    const stored = await answer;
+    if (id !== this.joinId) return;
+    if (stored) return this.startWithKey(request, server, id);
+    this.state.keyJoin = request;
+    this.emit();
+  }
+  private startWithKey(request: JoinRequest, server: ServerReply, id: number) {
+    const {address, options, answers} = request;
+    // CoD2x also speaks Original. Only an Original player can need a different client for this join.
+    const needsSwitch = this.paired && !options.preferExtended && server.extended === true;
+    if (needsSwitch && !answers.switched) {
+      this.state.switchJoin = request;
+      return this.emit();
+    }
+    if (server.locked && !answers.password) return this.askPassword(request, id);
     const folder = this.paired ? this.folder(options.preferExtended || needsSwitch) : '';
-    if (server) this.rememberJoin(server);
-    if (password) this.launchLocked(address, options, folder, password, keep, this.joinId);
+    this.rememberJoin(server);
+    if (answers.password) this.launchLocked(address, options, folder, answers.password, !!answers.keep, id);
     else this.launch(address, options, folder);
   }
   /* A server that answered this page or the relay, or one of an older list. All but the first are asked again first. */
@@ -219,11 +240,10 @@ export class ServerBrowser {
     catch { return this.notify('Allow site storage in this browser to join with a password.'); }
     if (id === this.joinId) this.launch(address, options, folder, handed);
   }
-  private async askPassword(address: string, name: string, options: LaunchPreferences, id: number) {
-    const fromLink = !!this.activeInvite;
-    const saved = await new this.env.ServerPasswords().load(address).catch(() => '');
+  private async askPassword(request: JoinRequest, id: number) {
+    const saved = await new this.env.ServerPasswords().load(request.address).catch(() => '');
     if (id !== this.joinId) return;
-    this.state.password = {address, name, options, saved, fromLink};
+    this.state.password = {...request, saved};
     this.emit();
   }
   /* The password sheet's Join. The game page keeps the password once the server has let the player in: a wrong one is never filled in again. */
@@ -234,10 +254,35 @@ export class ServerBrowser {
     this.emit();
     const id = this.joinId;
     if (!remember && request.saved) await new this.env.ServerPasswords().forget(request.address).catch(() => {});
-    if (id === this.joinId) this.start(request.address, request.options, false, password, remember);
+    if (id === this.joinId) this.goOn(request, {password, keep: remember});
   }
-  cancelPassword() {
-    const request = this.state.password;
+  cancelPassword() { this.leave(this.state.password); }
+  /* Try Anyway, or Back to Servers. */
+  answerPunkbuster(anyway: boolean) {
+    const request = this.state.punkbuster;
+    if (!anyway || !request) return this.leave(request);
+    this.state.punkbuster = null;
+    this.emit();
+    this.goOn(request, {anyway});
+  }
+  /* The key is stored, or the player canceled. */
+  answerKey(stored: boolean) {
+    const request = this.state.keyJoin;
+    if (!stored || !request) return this.leave(request);
+    this.state.keyJoin = null;
+    this.emit();
+    this.goOn(request);
+  }
+  answerSwitch(accepted: boolean) {
+    const request = this.state.switchJoin;
+    if (!accepted || !request) return this.leave(request);
+    this.state.switchJoin = null;
+    this.emit();
+    this.goOn(request, {switched: true});
+  }
+  private goOn({address, options, answers}: JoinRequest, more: JoinAnswers = {}) { this.start(address, options, {...answers, ...more}); }
+  /* The player doesn't join after all. A link that waited for the answer ends with it. */
+  private leave(request: JoinRequest | null) {
     if (!request) return;
     this.dropJoin();
     if (request.fromLink && this.activeInvite) this.cancelLink();
@@ -247,14 +292,7 @@ export class ServerBrowser {
   private dropJoin() {
     ++this.joinId;
     this.typed = null;
-    this.state.switchJoin = this.state.password = null;
-  }
-  answerSwitch(accepted: boolean) {
-    const request = this.state.switchJoin;
-    if (!request) return;
-    this.state.switchJoin = null;
-    this.emit();
-    if (accepted) this.start(request.address, request.options, true, request.password, request.keep);
+    this.state.punkbuster = this.state.keyJoin = this.state.switchJoin = this.state.password = null;
   }
   join() {
     this.typed = null;
@@ -285,6 +323,7 @@ export class ServerBrowser {
     const info = {
       address: selected, unavailable: !server, pending: !!server && !canJoin, unresolved: !!server?.unresolved,
       canJoin, full: !!server && !server.unresolved && isFull(server),
+      punkbuster: !!server && !server.unresolved && server.punkbuster,
       join: !server ? 'Unavailable' : server.unresolved || !canJoin ? 'Checking server…' :
         this.paired && server.extended === null ? 'Join with ' + editionName(prefs.preferExtended) : 'Join',
       favorite: this.favorites.has(selected),
@@ -306,7 +345,7 @@ export class ServerBrowser {
         map: mapName(server.map) + ' · ' + modeName(server.mode),
         facts: [
           ['Version', version(server)], ['Mod', server.mod || (canJoin ? 'None' : '–')],
-          ['Access', requirements(server) || (canJoin ? 'Open' : '–')], ['Ping, relay included', server.ping + ' ms'],
+          ['Access', server.locked ? 'Password' : canJoin ? 'Open' : '–'], ['Ping, relay included', server.ping + ' ms'],
         ],
         files: customFiles(server),
         claims: server.claims,
@@ -386,7 +425,7 @@ export class ServerBrowser {
     }
     const knownModes = new Set(state.modes);
     const versionFilter = this.paired && state.version;
-    const needsDetails = state.mode || versionFilter || state.ping || state.open || state.active || state.public;
+    const needsDetails = state.mode || versionFilter || state.ping || state.open || state.active || state.public || state.noPunkbuster;
     const recent = this.recent, favorites = this.favorites, page = this.page;
     const inList = (address: string) => {
       if (page === 'favorites') return favorites.has(address);
@@ -407,6 +446,7 @@ export class ServerBrowser {
       if (state.open && !hasRoom(s)) return false;
       if (state.active && !s.players) return false;
       if (state.public && s.locked) return false;
+      if (state.noPunkbuster && s.punkbuster) return false;
       return [s.name, s.address, s.mode, modeName(s.mode), s.map, mapName(s.map), mapPlace(s.map), s.mod]
         .some(value => value.toLowerCase().includes(search));
     });
@@ -506,11 +546,11 @@ export class ServerBrowser {
     this.emit();
   }
   resetFilters() {
-    Object.assign(this.state, {public: false, active: false, open: false, mode: '', version: '', ping: '', search: ''});
+    Object.assign(this.state, {public: false, noPunkbuster: false, active: false, open: false, mode: '', version: '', ping: '', search: ''});
   }
   /* Filters › Reset: every filter off; the search stays. */
   clearFilters() {
-    Object.assign(this.state, {public: false, active: false, open: false, mode: '', version: '', ping: ''});
+    Object.assign(this.state, {public: false, noPunkbuster: false, active: false, open: false, mode: '', version: '', ping: ''});
     this.render();
   }
   /* A column heading: sort by it, or reverse the order when it already sorts. */
@@ -814,6 +854,8 @@ export class ServerBrowser {
       const players = `${server.players ?? '–'} of ${server.capacity || '–'} players`;
       const parts = [`${server.name.replace(/\^\d/g, '')} answered`, mapName(server.map), players, `${server.ping} ms`];
       if (server.locked) parts.push('needs a password');
+      if (server.punkbuster) return {tone: 'warn', text: [...parts, 'needs PunkBuster'].join(' · '),
+        help: 'CoD2 Unbound doesn’t include it, and this server lets nobody in without it.'};
       const input = parseServer(target);
       const named = canonicalAddress(asked) !== server.address;
       return {tone: 'ok', text: parts.join(' · '),
@@ -837,7 +879,7 @@ export class ServerBrowser {
       if (id !== this.joinId) return;
     }
     this.typed = server.address;
-    this.start(server.address, this.preferences(), false, password);
+    this.start(server.address, this.preferences(), {password});
   }
 
   pagehide() {

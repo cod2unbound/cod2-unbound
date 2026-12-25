@@ -974,6 +974,13 @@ struct AboutPane: View {
                 Button("Check for Updates…") { model.settingsPane = .updates; model.checkUpdates() }.glassAction().actionControlSize()
                     .disabled(model.checkingUpdates || model.installingUpdate)
             }
+            if let link = TipPage.link {
+                FormGroup {
+                    FormRow(TipPage.title, detail: "\(TipPage.body) \(TipPage.opens)") {
+                        Button(TipPage.action) { NSWorkspace.shared.open(link) }.glassAction().controlSize(.regular)
+                    }
+                }
+            }
             FormSection("Built on") {
                 FormGroup {
                     ForEach(AboutCredits.rows(metal: model.offersRenderers), id: \.name) { row in CreditRow(name: row.name, what: row.what, licence: row.licence) }

@@ -22,11 +22,11 @@ public sealed partial class MainWindow
             await ShowProblemAsync(playerCard.FlushNameAsync);
     }
 
-    internal async Task<bool> EditCdKeyAsync()
+    internal async Task<bool> EditCdKeyAsync(string? joining = null)
     {
         if (session.ClientIsRunning)
             return false;
-        bool saved = await CdKeyEditor.ShowAsync(this, session.Setup.HasStoredKey, session.ReplaceKeyAsync);
+        bool saved = await CdKeyEditor.ShowAsync(this, session.Setup.HasStoredKey, session.ReplaceKeyAsync, joining);
         if (saved)
         {
             await RefreshPlayerAsync();

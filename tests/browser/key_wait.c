@@ -221,12 +221,11 @@ int main(void)
     number(); /* before any other question has drawn a number: CoD2x has numbers of its own */
 
 #define HASH "7e3a57737a63f8e04d060cebec18fe1d"
-    /* CoD2x sends every player's on. The plain game's page does for players in other browsers only, who
-     * share the relay's address, and only what can be a hash. The Mac never does. */
+    /* Every server sends the hash of a player's key on, as the original does. The plain game's page leaves out
+     * what can't be one, because the relay would drop the question. */
     start(1);
-    assert(names_key(relay, HASH) == (COD2_CODX || COD2_HOSTED) && names_key(guest, HASH) == COD2_CODX);
-    if (STOCK)
-        assert(!names_key(relay, HASH "0") && !names_key(relay, "7e3x") && !names_key(relay, "\"") && !names_key(relay, ""));
+    assert(names_key(relay, HASH) && names_key(guest, HASH) && !names_key(guest, ""));
+    assert(names_key(guest, HASH "0") == !(STOCK && COD2_HOSTED) && names_key(guest, "7e3x") == !(STOCK && COD2_HOSTED));
 
     /* CoD2x lets a player in after five seconds everywhere. The plain game waits. */
     int five = 5500;

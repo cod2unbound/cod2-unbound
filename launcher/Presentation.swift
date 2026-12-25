@@ -560,12 +560,38 @@ enum PrivacyContacts {
         ("The CoD2x project", "With CoD2x, its update check each time the game’s menu opens: your CoD2x version, a hash of your CD key, CoD2x’s IDs for this Mac, worked out from its hardware, and a short description of macOS: its version and build, the country from the language setting if available, and whether it runs in a virtual machine or as administrator. This is how CoD2x’s update check works; CoD2x servers use the same IDs when you join. zPAM files a server needs come from its site."),
         ("GitHub", "When you check for or install updates, which also fetches the news on Home; when Configs loads player setups; when you download the Steam download tool, CoD2x’s menus and icons, or zPAM for a server you host. Report a Problem opens a GitHub form in your browser with your app and game versions, macOS version, Mac model, shader status and display already filled in."),
         ("Steam", "Only if you choose to download the game from Steam in setup. The download tool contacts Steam to sign in with the QR code you approve on your phone and to download the game. The launcher never sees your Steam name or password. The tool’s saved sign-in is deleted when the download ends, stops or is cancelled."),
-        ("Servers you host", "Only while one runs. Set to The Internet, it lists itself on the master servers, with its settings and the names, scores and pings of the players on it. A CoD2x server, even one for your network only, asks the CoD2x project about new versions, with its CoD2x version, platform and installed zPAM version if present."),
+        ("Servers you host", "Only while one runs. Set to The Internet, it lists itself on the master servers, with its settings and the names, scores and pings of the players on it. When a player joins an internet server you host, it asks Activision’s key server to check their key, sending the player’s network address, the mod it runs, a one-time number for the check, whether anonymous checks are allowed, and the player’s key hash if it has one. A CoD2x server, even one for your network only, asks the CoD2x project about new versions, with its CoD2x version, platform and installed zPAM version if present."),
         ("Crash reports", "Only with the CoD2 Unbound crash reports switch above on. The launcher remembers reports the service accepted."),
         ("CoD2x crash reports", "Only with the CoD2x crash reports switch above on when you start CoD2x. It sends what failed, the CoD2x version, system details and recent CoD2x log text. A fatal error can include a stack trace. A crash or freeze in CoD2x’s own code also includes its time, server and process details, the game’s command line and folder paths, loaded modules, and the affected thread’s stack, registers and samples of its memory. These crash and freeze reports go out on a later start, including any still waiting from earlier runs."),
         ("Config links", "Only a link you paste into Configs to import from it."),
         ("cod2unbound.com", "As a fallback for updates, the news on Home and the Player Setups catalogue. When you choose Share Setup: the cleaned config, the name you type, the game and app versions, and how many lines were left out and why. The setup is posted publicly on GitHub. Stop Sharing sends the request number and its private token."),
     ]
+}
+
+/// The page where a player can leave a tip. While `address` is empty the launcher shows nothing about tips anywhere.
+/// The three launchers have the same address and words (tools/tests/test_tip_page.py).
+enum TipPage {
+    static let address = ""
+    static let link = page(address)
+    static let title = "Free, and staying free"
+    static let body = "If you like CoD2 Unbound, you can leave a tip. It buys nothing extra."
+    static let opens = "Opens Ko-fi in your browser."
+    static let action = "Leave a Tip"
+    static let contact = (who: "Ko-fi", when: "Only when you click to leave a tip, in Settings › About or What’s New. Your browser opens our tip page there. The launcher itself sends nothing.")
+    /// The address if it is one of Ko-fi's pages, nil for anything else.
+    static func page(_ address: String) -> URL? {
+        let start = "https://ko-fi.com/"
+        guard address.hasPrefix(start) else { return nil }
+        let name = address.dropFirst(start.count)
+        guard !name.isEmpty, name.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 95 }) else { return nil }
+        return URL(string: address)
+    }
+    /// `body` with its words "leave a tip" as the link, for the line under What's New.
+    static func line(_ link: URL) -> AttributedString {
+        var text = AttributedString(body)
+        if let words = text.range(of: "leave a tip") { text[words].link = link }
+        return text
+    }
 }
 
 struct MediaFacts: Equatable {

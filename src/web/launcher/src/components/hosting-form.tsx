@@ -29,7 +29,7 @@ import { activeMod, contentSummary, fileSize, hostedFileTitle, modDetail, modNam
 import type { HostedReach, HostedServer } from "@/core/hosted-server"
 import { gameTypes, matchModes, tidyName } from "@/core/hosted-server"
 import { saveFile } from "@/lib/save-file"
-import { serverStartTitle, serverStartWords } from "@/lib/server-start.ts"
+import { serverEndTitle, serverStartTitle, serverStartWords } from "@/lib/server-start.ts"
 import { hostStart, nameLength, passwordFits, passwordLength, playerCounts, type Hosting } from "@/lib/hosting"
 import { useStore } from "@/lib/use-store"
 
@@ -79,7 +79,7 @@ const failures = {
   busy: ["The server couldn’t start: all places for servers in a browser are taken.", "Try again in a few minutes. Nothing was changed."],
   limit: ["The server couldn’t start: too many are already open from your connection.", "Stop one of them first. Everyone who shares your internet connection counts."],
   offline: ["The server couldn’t start: CoD2 Unbound didn’t answer.", "Check your internet connection, then try again."],
-  error: ["The server stopped with an error.", "Its log says why. The players were disconnected."],
+  error: [serverEndTitle + ".", "Its log says why. The players were disconnected."],
 } as const
 
 /* The settings of the server in front. A new one is kept when it starts; a saved one with every change. */
@@ -127,9 +127,9 @@ export function HostingForm({ hosting, server, onDelete, onFiles }: { hosting: H
       {phase.at === "failed" && (
         <Banner tone="bad" role="alert" icon={<TriangleAlertIcon aria-hidden />} className="items-center">
           <div className="flex items-center gap-3">
-            {phase.why === "start" ? <Told title={serverStartTitle + "."} text={serverStartWords(phase)} />
+            {phase.why === "start" || phase.why === "map" ? <Told title={(phase.why === "start" ? serverStartTitle : serverEndTitle) + "."} text={serverStartWords(phase)} />
               : <Told title={failures[phase.why][0]} text={failures[phase.why][1]} />}
-            {phase.why === "error" || phase.why === "start" ? (
+            {phase.why === "error" || phase.why === "start" || phase.why === "map" ? (
               <Button onClick={async () => {
                 const log = await hosting.log(server)
                 if (log) saveFile(log)

@@ -53,6 +53,13 @@ struct GameServer: Codable, Sendable, Identifiable {
         return !(queryConflicts?.contains("sv_allowdownload") ?? false) && !values.isEmpty && values.allSatisfy { $0 == "1" }
     }
     var password: Bool { fields["pswrd"] == "1" || fields["g_password"] == "1" }
+    /// Whether the server says that it uses PunkBuster, which this game doesn't include.
+    var punkbuster: Bool { Self.punkbusterIsOn(fields["pb"]) || Self.punkbusterIsOn(fields["sv_punkbuster"]) }
+    /// The original server writes a one-byte setting as a whole number and leaves the other bytes as they
+    /// were: 12962304 is off and 12962305 is on. The game's own menu reads the lowest byte too.
+    static func punkbusterIsOn(_ value: String?) -> Bool {
+        value.flatMap { Int32($0) }.map { $0 & 255 == 1 } ?? false
+    }
     var fps: String { fields["sv_maxfps"] ?? fields["com_maxfps"] ?? fields["g_maxfps"] ?? "Server default" }
     mutating func mergeInfo(_ info: GameServer) {
         var conflicts = Set(queryConflicts ?? [])
@@ -128,6 +135,8 @@ struct LaunchLink: Sendable {
     var password: String
     var url: String
     var usageSource = UsageJoinSource.link
+    /// The player chose Try Anyway for a server that needs PunkBuster.
+    var anyway = false
     init(_ url: String) throws {
         guard let parsed = LauncherParseLink(url) else { throw LauncherError(message: "This link is invalid. Only connect and password are accepted.") }
         self.url = url; address = parsed["address"] ?? ""; password = parsed["password"] ?? ""
@@ -464,9 +473,21 @@ extension GameEngine {
     }
 }
 
+/// A join that waits for the player's answer, with everything it needs to go on.
+struct JoinRequest: Identifiable, Sendable {
+    var address: String
+    var password: String?
+    var loadout: String?
+    var source = UsageJoinSource.list
+    var anyway = false
+    var id: String { address }
+}
+
 /// A CoD2x server joined while Original 1.3 is chosen; the launcher asks whether to turn CoD2x on and join.
 struct EngineRequest: Identifiable, Sendable {
     let link: LaunchLink
+    /// The join that still has to ask for the server's password.
+    var join: JoinRequest?
     var id: String { link.address }
 }
 

@@ -30,6 +30,7 @@ struct ServerFilters: Codable, Equatable {
     var hideEmpty = false
     var hideFull = false
     var hidePassworded = false
+    var hidePunkbuster = false
     static let pingLimits = [50, 100, 150, 250]
     init() {}
     // A file written by another version keeps what it can and defaults the rest.
@@ -41,9 +42,10 @@ struct ServerFilters: Codable, Equatable {
         hideEmpty = (try? c.decodeIfPresent(Bool.self, forKey: .hideEmpty)) ?? false
         hideFull = (try? c.decodeIfPresent(Bool.self, forKey: .hideFull)) ?? false
         hidePassworded = (try? c.decodeIfPresent(Bool.self, forKey: .hidePassworded)) ?? false
+        hidePunkbuster = (try? c.decodeIfPresent(Bool.self, forKey: .hidePunkbuster)) ?? false
     }
     /// How many filters are on, for the toolbar's badge and the popover's summary.
-    var count: Int { [version != .all, mode != nil, maxPing != nil, hideEmpty, hideFull, hidePassworded].filter { $0 }.count }
+    var count: Int { [version != .all, mode != nil, maxPing != nil, hideEmpty, hideFull, hidePassworded, hidePunkbuster].filter { $0 }.count }
     func admits(_ server: GameServer) -> Bool {
         let facts = ServerFacts(server)
         if !server.hasReply && (version != .all || mode != nil || maxPing != nil) { return false }
@@ -54,6 +56,7 @@ struct ServerFilters: Codable, Equatable {
         if hideEmpty && server.playerCount == 0 { return false }
         if hideFull && facts.occupancy == .full { return false }
         if hidePassworded && server.password { return false }
+        if hidePunkbuster && server.punkbuster { return false }
         return true
     }
 }
@@ -467,9 +470,10 @@ extension GameServer {
         guard let server = server ?? selected else { return }
         join(server.address, source: source ?? (page == .servers && serverScope == .favorites ? .favorite : .list))
     }
-    /// Every launch on a server comes here: a locked server asks for its password (filled in when it was
-    /// remembered), then the game starts; the version check happens in `admit(_:)` on the way.
-    func join(_ address: String, password: String? = nil, loadout: String? = nil, source: UsageJoinSource? = nil) {
+    /// Every launch on a server comes here. What would stop the player there is asked first (`asksFirst`), then a
+    /// locked server's password (filled in when it was remembered); then the game starts, and the version check
+    /// happens in `admit(_:)` on the way. `anyway`: the player chose Try Anyway on a server that needs PunkBuster.
+    func join(_ address: String, password: String? = nil, loadout: String? = nil, source: UsageJoinSource? = nil, anyway: Bool = false) {
         let context = usageDismissedJoinContext
         usageDismissedJoinContext = nil
         guard let canonical = try? LaunchLink.canonicalAddress(address) else { notice = "This server address isn’t valid."; recordUsage(.errorShown(.serverAddress)); return }
@@ -477,21 +481,58 @@ extension GameServer {
             ? (page == .servers && serverScope == .hosting && context == nil ? .list : Self.usageJoinSource(address: canonical, pendingAddress: context?.address, pendingSource: context?.source))
             : (serverScope == .favorites ? .favorite : .list))
         let server = knownServer(canonical)
+        if asksFirst(JoinRequest(address: canonical, password: password, loadout: loadout, source: how, anyway: anyway)) { return }
         if let server, server.password, password == nil {
             if let loadout { try? useLoadoutForServer(loadout, address: server.address) }
-            present(.password(server: server.address))
+            // The game version is asked first: its answer can be no, and then no password is needed.
+            if activeGamePID == nil, !alwaysUseServerVersion, installedEngines.contains(.cod2x), matchEngine?.address != canonical,
+               normalEngine.check(server: server, lookedUp: true) == .needsCoD2x, let link = try? LaunchLink.direct(server.address) {
+                present(.switchVersion(EngineRequest(link: link, join: JoinRequest(address: canonical, loadout: loadout, source: how, anyway: anyway))))
+                return
+            }
+            present(.password(server: server.address, anyway: anyway))
             usageJoinSheetContext = (canonical, how)
             return
         }
         do {
             var link = try LaunchLink.direct(server?.address ?? canonical, password: password ?? "")
-            link.usageSource = how
+            link.usageSource = how; link.anyway = anyway
             try serverConnection.select(address: link.address)
             if let loadout { try useLoadoutForServer(loadout, address: link.address) }
             if activeGamePID != nil { try openLink(link) }
             else { pendingLink = link; play() }
         } catch { notice = ConfigImportReviewModel.message(for: error); recordUsage(.errorShown(.serverJoin)) }
     }
+    /// Asks what would only come up once the game has started: a server that needs PunkBuster sends the player
+    /// away, and without a CD key the game joins nothing. False when there is nothing to ask.
+    private func asksFirst(_ request: JoinRequest) -> Bool {
+        // Unattended runs have nobody to answer.
+        guard !unattended else { return false }
+        if !request.anyway, knownServer(request.address)?.punkbuster == true { present(.punkbuster(request)); return true }
+        if !snapshot { keyVerified = KeyStore.hasValidKey(at: preferences) }
+        if !keyVerified { present(.joinKey(request)); return true }
+        return false
+    }
+    private var unattended: Bool { ProcessInfo.processInfo.environment["COD2_SETUP_NONINTERACTIVE"] == "1" }
+    /// The sheet's name for the server that is being joined.
+    func joinName(_ address: String) -> String { knownServer(address).map { QuakeColors.plain($0.name) } ?? address }
+    /// Try Anyway, and Save and Join once the key is stored: the same join goes on.
+    func goOn(_ request: JoinRequest, anyway: Bool = false) {
+        dismissSheet()
+        join(request.address, password: request.password, loadout: request.loadout, source: request.source, anyway: anyway || request.anyway)
+    }
+    /// Save and Join: stores the key where Settings stores it. The error to show in the sheet, or nil when the join goes on.
+    func saveKeyAndJoin(_ key: String, _ request: JoinRequest) -> String? {
+        if let error = saveReplacementKey(key) { return error }
+        guard activeGamePID == nil else {
+            dismissSheet()
+            notice = "Your CD key is saved. Close the game, then join again: it reads the key when it starts."
+            return nil
+        }
+        goOn(request)
+        return nil
+    }
+
     /// CoD2x can join either server version. Original 1.3 checks an unseen server once and asks
     /// before switching to CoD2x for the match, unless the player saved that choice.
     func admit(_ link: LaunchLink) -> Bool {
@@ -500,16 +541,17 @@ extension GameServer {
         if let match = matchEngine, match.address != address || matchEngineOverride == nil {
             matchEngine = nil; followEngine()
         }
+        // A server the launcher hasn't heard from is asked once, whichever version the game starts with.
+        if !unattended, !checkedAddresses.contains(address), knownServer(address) == nil { lookUp(address, for: link); return false }
+        if asksFirst(JoinRequest(address: address, password: link.password.isEmpty ? nil : link.password, source: link.usageSource, anyway: link.anyway)) {
+            pendingLink = nil; fastPlay = false
+            return false
+        }
         switch normalEngine.check(server: knownServer(address), lookedUp: checkedAddresses.contains(address)) {
         case .go:
             stampLaunch(address); return true
         case .lookUp:
-            guard lookingUp.insert(address).inserted else { return false }
-            Task {
-                if let server = await ServerQueries.server(address) { remember(server) }
-                lookingUp.remove(address); checkedAddresses.insert(address)
-                if pendingLink?.url == link.url, !gameRunning { play() }
-            }
+            lookUp(address, for: link)
             return false
         case .needsCoD2x:
             guard installedEngines.contains(.cod2x) else {
@@ -525,6 +567,14 @@ extension GameServer {
             return false
         }
     }
+    private func lookUp(_ address: String, for link: LaunchLink) {
+        guard lookingUp.insert(address).inserted else { return }
+        Task {
+            if let server = await ServerQueries.server(address) { remember(server) }
+            lookingUp.remove(address); checkedAddresses.insert(address)
+            if pendingLink?.url == link.url, !gameRunning { play() }
+        }
+    }
     /// The Switching game version sheet's Join: start the server's version for this match.
     func joinWithServerVersion(_ request: EngineRequest, dontAskAgain: Bool) {
         dismissSheet()
@@ -533,6 +583,7 @@ extension GameServer {
         if normalEngine.check(server: knownServer(address), lookedUp: true) == .needsCoD2x, installedEngines.contains(.cod2x) {
             useEngineForMatch(address: address)
         }
+        if let waiting = request.join { goOn(waiting); return }
         do { try serverConnection.select(address: request.link.address) } catch { notice = error.localizedDescription; return }
         pendingLink = request.link
         play()
@@ -712,6 +763,20 @@ extension GameServer {
             let larks = GameServer(address: "198.51.100.62:28960", fields: fields, ping: 24, players: base[0].players)
             servers = [base[0], larks] + base.dropFirst()
             selectedServer = larks.address
+        case "servers-punkbuster", "servers-punkbuster-join", "servers-connect-punkbuster":
+            // A server whose answer says that PunkBuster is on, with the number original servers send.
+            page = .servers
+            var fields = base[1].fields
+            fields["sv_hostname"] = "^2Old Guard ^7· Veterans"; fields["mapname"] = "mp_burgundy"; fields["pb"] = "12962305"
+            fields["clients"] = "7"; fields["sv_maxclients"] = "22"
+            let guards = GameServer(address: "203.0.113.112:28960", fields: fields, ping: 20, players: Array(base[1].players.prefix(7)))
+            servers = [base[0], guards] + base.dropFirst()
+            selectedServer = guards.address
+            if screen == "servers-punkbuster-join" { join(guards.address) }
+            if screen == "servers-connect-punkbuster" { sheet = .connect(address: guards.address) }
+        case "servers-join-key":
+            page = .servers; keyVerified = false; selectedServer = base[1].address
+            join(base[1].address)
         case "servers-filters":
             page = .servers; serverFilters.hideEmpty = true; serverFilters.maxPing = 100; serverFiltersPresented = true
         case "servers-refreshing":
