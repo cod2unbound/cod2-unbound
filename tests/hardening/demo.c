@@ -83,6 +83,7 @@ void CL_ParseServerMessage(msg_t *msg)
     ++parsed;
 }
 
+void Sys_LoadingProgress(void) {}
 #include "demo_source.h"
 
 /* A recording built in memory, as CL_WriteDemoMessage lays it out. */

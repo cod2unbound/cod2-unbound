@@ -41,6 +41,14 @@
 #define COD2_HOSTED 0
 #endif
 
+/* COD2_FREEZE_WATCH: a thread of the CoD2x edition's game on Mac and Windows reports a main thread that
+ * stands still. Work that takes long on purpose tells it that it goes on, with Sys_LoadingProgress. */
+#if COD2_X64 && COD2_CODX && !defined(DEDICATED) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#define COD2_FREEZE_WATCH 1
+#else
+#define COD2_FREEZE_WATCH 0
+#endif
+
 /* COD2_RENDER_SCALE: the 3D scene can have a target smaller than the display
  * (r_renderScale), with the HUD and the menus at the display's size: the Metal
  * path and the browser build. The rules are shared; the targets are each one's. */

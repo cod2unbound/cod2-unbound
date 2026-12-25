@@ -63,6 +63,7 @@ __attribute__((weak)) FILE *FS_FileOpen(const char *filename, const char *mode)
 
 static char gameRoot[1024];
 
+void Sys_LoadingProgress(void) {}
 char *Dvar_GetString(const char *name)
 {
     if (strcmp(name, "fs_homepath")) {

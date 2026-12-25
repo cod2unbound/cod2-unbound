@@ -21,6 +21,9 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 These fixes are in the source code but in no Mac or Windows program yet. They
 come with the next Mac and Windows release.
 
+- In the CoD2x edition, a map that loads slowly from a slow disk is no longer
+  taken for a freeze. The game could offer to close itself in the middle of a
+  first load. A real freeze is still noticed.
 - Of two posters that hang over each other, the same one is always on top. It
   could change from one start of a map to the next.
 - Watching a recording leaves your own settings alone. A server can change a

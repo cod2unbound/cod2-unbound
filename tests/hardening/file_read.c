@@ -180,6 +180,7 @@ void Com_EndParseSession(void) {}
 const char *Com_Parse(const char **data) { keep_text(*data); return ""; }
 int Info_Validate(const char *s) { keep_text(s); return 0; }
 
+void Sys_LoadingProgress(void) {}
 #include "file_read_source.h"
 
 extern Bool Com_LoadVolumeFalloffCurve(const char *name, SndCurve *curve);
