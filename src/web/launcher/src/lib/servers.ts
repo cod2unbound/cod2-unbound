@@ -31,7 +31,9 @@ export interface Directory {
   run: string | null;
   stop(message: string, keepRows?: boolean): void;
   halt(message?: string): void;
-  prioritize(address: Address): void;
+  prioritize(address: Address, automatic?: boolean): void;
+  /** Whether a reply of this server's own is on its way. */
+  asks(address: string): boolean;
   preferList(addresses: Address[]): void;
   refresh(relay: string, invite: {address: string; join(address: string): void; failed(result: string): void} | null,
     first: Address[], saved: string[]): Promise<void>;
@@ -172,7 +174,7 @@ export class ServerBrowser {
     const server = address ? this.list.servers.get(address) : undefined;
     if (address && !server) return this.notify('Refresh the server list before joining.');
     ++this.joinId;
-    if (address && server?.pending) {
+    if (address && (server?.pending || server?.relayed)) {
       if (this.joinable(server)) this.startKept(address, options, this.joinId);
       else this.notify('Waiting for a fresh reply from this server.');
       return;
@@ -192,9 +194,10 @@ export class ServerBrowser {
     if (password) this.launchLocked(address, options, folder, password, keep, this.joinId);
     else this.launch(address, options, folder);
   }
-  /* A server that answered, or one of an older list, which is asked again first. */
+  /* A server that answered this page or the relay, or one of an older list. All but the first are asked again first. */
   joinable(server: ServerReply) {
-    return !server.pending || (!!server.kept && !this.state.refreshing && this.state.asking !== server.address);
+    if (!server.pending) return !server.relayed || this.state.asking !== server.address;
+    return !!server.kept && !this.state.refreshing && this.state.asking !== server.address;
   }
   private async startKept(address: string, options: LaunchPreferences, id: number) {
     const answered = await this.askAgain(address);
@@ -310,7 +313,7 @@ export class ServerBrowser {
         extended: this.paired ? prefs.preferExtended || server.extended === true : this.extended,
         rosterCount: rosterCount(server),
         roster: server.roster || [],
-        rosterNote: server.roster?.length ? '' : !canJoin ? 'Waiting for roster…' :
+        rosterNote: server.roster?.length ? '' : !canJoin || (server.relayed && list.asks(server.address)) ? 'Waiting for roster…' :
           server.pending ? 'Refresh to see who’s playing.' :
           server.roster === null ? 'Roster unavailable.' : 'No players listed.',
       };
@@ -320,7 +323,7 @@ export class ServerBrowser {
   choose(address: Address, automatic = false) {
     if (!automatic || this.selected !== address) this.selectedByPlayer = !automatic;
     if (!automatic || address === this.restoreSelection) this.restoreSelection = null;
-    if (!automatic || this.selected !== address) this.list.prioritize(address);
+    if (!automatic || this.selected !== address) this.list.prioritize(address, automatic);
     this.selected = address;
     this.state.selected = address;
     this.details();

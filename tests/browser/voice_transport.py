@@ -22,6 +22,7 @@ from aiohttp import ClientSession, UnixConnector, WSMsgType, WSServerHandshakeEr
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 import game_relay as relay
 import relay_counts
+import server_directory
 import site_server
 
 LOCAL = '127.0.0.1'
@@ -485,6 +486,114 @@ class ProxyRelay(LoopbackRelay):
             self.assertEqual(await ask(check=address), {'result': 'listed'})
             # Somebody who only looked keeps the connection.
             self.assertFalse(visitor.closed)
+
+    async def test_a_listed_match_is_in_the_sites_own_list_with_its_details(self):
+        """The relay asks its own address then, which it refuses for any address that is on no list."""
+        self.assertTrue(relay.own_address(LOCAL))
+        for warm in (False, True):
+            with self.subTest(warm=warm), udp_socket() as master, \
+                    patch.object(server_directory, '_usable', lambda ip, port: str(ip) == LOCAL):
+                self.args.server, self.args.master = None, [master.getsockname()]
+                self.args.warm_directory = warm
+                await self.start_matches()
+                async with AsyncExitStack() as stack:
+                    host, match = await self.open_match(stack)
+
+                    async def lists():
+                        while True:
+                            _, sender = await self.loop.sock_recvfrom(master, 65535)
+                            record = b'\\' + socket.inet_aton(match[0]) + struct.pack('!H', match[1])
+                            await self.loop.sock_sendto(master, server_directory.RESPONSE + b'\n\0' + record + b'\\EOF\0\0\0', sender)
+
+                    async def plays():
+                        while True:
+                            frame = await host.receive_bytes()
+                            word = frame[6:].split()[-1]
+                            if b'getinfo' in frame:
+                                await host.send_bytes(frame[:6] + relay.OOB + b'infoResponse\n\\challenge\\' + word +
+                                                      br'\protocol\118\hostname\Cedar\mapname\mp_toujane\gametype\dm')
+
+                    async def rows():
+                        async with self.http.get('http://localhost/servers', params={'details': '1', 'launcher': '1'},
+                                                 headers={'Origin': self.origin}) as reply:
+                            return await reply.json()
+
+                    tasks = [asyncio.create_task(lists()), asyncio.create_task(plays())]
+                    try:
+                        async with asyncio.timeout(4):
+                            while not (found := await rows()):  # The sweep starts with an empty list.
+                                await asyncio.sleep(.05)
+                            self.assertEqual([row[:2] for row in found], [list(match)])
+                            if not warm:
+                                # A player's own refresh, as the page does it.
+                                page = await stack.enter_async_context(self.connect('192.0.2.9'))
+                                await page.send_bytes(relay.BrowserMatch.header(match) + relay.OOB + b'getinfo abc')
+                                self.assertIn(b'Cedar', await page.receive_bytes(timeout=2))
+                            while len((await rows())[0]) != 4:
+                                await asyncio.sleep(.05)
+                        self.assertIn('Cedar', (await rows())[0][3])
+                    finally:
+                        for task in tasks:
+                            task.cancel()
+                        await asyncio.gather(*tasks, return_exceptions=True)
+                await self.stop()
+
+    async def test_the_relay_asks_the_servers_for_everybody_who_looks_at_the_list(self):
+        with udp_socket() as master, udp_socket() as game, \
+                patch.object(server_directory, '_usable', lambda ip, port: str(ip) == LOCAL), \
+                patch.object(server_directory, 'LOOK_SECONDS', .6):
+            self.args.server, self.args.master = None, [master.getsockname()]
+            self.loop, asked = asyncio.get_running_loop(), []
+            await self.start_proxy()
+
+            async def lists():
+                while True:
+                    _, sender = await self.loop.sock_recvfrom(master, 65535)
+                    record = b'\\' + socket.inet_aton(LOCAL) + struct.pack('!H', game.getsockname()[1])
+                    await self.loop.sock_sendto(master, server_directory.RESPONSE + b'\n\0' + record + b'\\EOF\0\0\0', sender)
+
+            async def plays():
+                while True:
+                    data, sender = await self.loop.sock_recvfrom(game, 65535)
+                    asked.append(data[4:].split()[0])
+                    if b'getstatus' in data:
+                        await self.loop.sock_sendto(game, relay.OOB + b'statusResponse\n\\challenge\\' + data.split()[-1] +
+                                                    br'\protocol\120\shortversion\1.4.6\sv_hostname\Cedar\mapname\mp_toujane'
+                                                    br'\g_gametype\dm\sv_maxclients\16' + b'\n3 50 "Alder"\n9 60 "Birch"\n', sender)
+
+            async def servers(**query):
+                async with self.http.get('http://localhost/servers', params={'details': '1', **query},
+                                         headers={'Origin': self.origin}) as reply:
+                    return await reply.json(), reply.headers.get('X-CoD2-Directory-Left'), \
+                        reply.headers.get('X-CoD2-Directory-Mark'), await reply.text()
+
+            tasks = [asyncio.create_task(lists()), asyncio.create_task(plays())]
+            try:
+                # The game's own list and a page that only checks an address ask nobody.
+                rows, left, mark, _ = await servers()
+                self.assertEqual((len(rows), left, mark), (1, None, None))
+                await asyncio.sleep(.1)
+                self.assertEqual(asked, [])
+                rows, left, mark, _ = await servers(launcher='1')
+                self.assertEqual(([len(row) for row in rows], left, mark), ([2], '1 0', '0'))
+                await asyncio.sleep(.1)
+                rows, left, mark, text = await servers(launcher='1', since=mark)
+                self.assertEqual((left, mark), ('0 0', '1'))
+                self.assertIn('\\clients\\2', rows[0][3])
+                self.assertEqual((await servers(launcher='1', since=mark))[0], [])
+                again = (await servers(launcher='1'))[3]
+                for name in ('Alder', 'Birch'):
+                    self.assertNotIn(name, text + again)
+                self.assertEqual(asked, [b'getstatus'])
+                # Nobody looks any more.
+                await asyncio.sleep(.9)
+                with patch.object(server_directory, 'INFO_LIFETIME', 0):
+                    await asyncio.sleep(.3)
+                self.assertEqual(asked, [b'getstatus'])
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
 
     async def test_a_match_of_the_version_before_is_still_reached(self):
         await self.start_matches()

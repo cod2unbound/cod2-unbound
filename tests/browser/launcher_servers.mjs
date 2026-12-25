@@ -32,8 +32,9 @@ function fixture(extended = false) {
     }
     now = end;
   }
+  const document = Object.assign(new EventTarget(), {hidden:false});
   const Servers = runInNewContext(source + '\nLauncherServers', {
-    TextDecoder, TextEncoder, crypto, Uint8Array, performance:{now:() => now},
+    TextDecoder, TextEncoder, crypto, Uint8Array, performance:{now:() => now}, document,
     setTimeout(fn,ms) { timers.set(fn,{delay:ms, due:now+ms}); return fn; }, clearTimeout(fn) { timers.delete(fn); },
   });
   const transport = {
@@ -70,7 +71,7 @@ function fixture(extended = false) {
     transport.incoming.push(packet);
     transport.onPacket();
   }
-  return {servers, timers, messages, sent, transport, run, reply, advance};
+  return {servers, timers, messages, sent, transport, run, reply, advance, document};
 }
 
 test('only Refresh sends discovery, once per listed address, at a bounded rate', async () => {
@@ -1533,6 +1534,178 @@ test('a row keeps what the server said, and marks what its two replies disagree 
   assert.deepEqual(both('120', '118'), ['120'], 'a CoD2x server');
   assert.deepEqual(both('118', '120'), ['120', 'protocol']);
 });
+
+// A relay that asks the servers for everybody. `answers` are what its list requests give, one after the other.
+function sharing(page, answers) {
+  const asked = [];
+  Object.assign(page.transport, {ensured:0, async ensureRoute() { ++this.ensured; }, async refreshServers(ready, options) {
+    const {rows = [], left} = answers[Math.min(asked.length, answers.length - 1)];
+    asked.push({...options});
+    this.directoryReply = left === null ? null : Uint8Array.from(rows.flatMap(([ip]) => [192,0,2,ip,113,32]));
+    this.directoryDetails = Uint8Array.from(rows.flatMap(([, text], index) =>
+      text ? [index, 0, 40, 0, ...Buffer.from('\\protocol\\118' + text, 'latin1'), 0] : []));
+    this.directoryLeft = left ? {missing:left[0], unfinished:left[1]} : undefined;
+    this.directoryMark = left ? asked.length * 10 : undefined;
+  }});
+  return asked;
+}
+const settled = () => new Promise(resolve => setImmediate(resolve));
+const oak = '\\shortversion\\1.3\\hostname\\Oak\\mapname\\mp_toujane\\gametype\\sd\\clients\\3\\sv_maxclients\\16';
+const elm = oak.replace('Oak', 'Elm').replace('1.3', '1.4.6');
+
+test('the relay\'s rows fill the list, and the page asks none of those servers', async () => {
+  const page = fixture(true), {servers, sent, messages, advance, timers} = page;
+  const asked = sharing(page, [
+    {rows:[[1, oak], [2], [3], [4]], left:[3, 0]}, {rows:[[2, elm.replace('\\sv_maxclients\\16', '')]], left:[2, 1]},
+    {rows:[], left:[1, 1]}, {rows:[[3, oak]], left:[0, 1]}, {rows:[[2, elm]], left:[0, 0]}]);
+  await servers.refresh('/route');
+  assert.deepEqual([...servers.servers.keys()], [address]);
+  const row = servers.servers.get(address);
+  assert.deepEqual([row.pending, row.relayed, row.extended, row.players, row.capacity, row.ping, row.roster], [false, true, false, 3, 16, 40, null]);
+  assert.equal(servers.unresolved.size, 3);
+  assert(!messages.some(message => message?.startsWith('Updated')));
+  advance(300); await settled();
+  assert.equal(servers.servers.get('192.0.2.2:28960').extended, true);
+  assert(!servers.servers.get('192.0.2.2:28960').capacity);
+  advance(750); await settled();
+  assert.equal(servers.unresolved.size, 2);
+  advance(750); await settled();
+  // Every server was asked. One never answered.
+  assert.match(messages.at(-1), /^Updated at/);
+  assert.deepEqual([[...servers.unresolved.keys()], [...servers.unanswered]], [[], ['192.0.2.4:28960']]);
+  // The public places of one come after that.
+  advance(750); await settled();
+  assert.equal(servers.servers.get('192.0.2.2:28960').capacity, 16);
+  assert.equal(timers.size, 0);
+  assert.deepEqual(asked.map(({since}) => since), [undefined, 10, 20, 30, 40]);
+  assert.deepEqual(sent, []);
+  assert.equal(servers.saved().length, 3);
+  // The next refresh starts with older rows, as always.
+  asked.length = 0;
+  sharing(page, [{rows:[[1]], left:[1, 0]}]);
+  await servers.refresh('/route');
+  assert.deepEqual([servers.servers.get(address).kept, servers.servers.get(address).relayed], [true, false]);
+  servers.stop();
+});
+
+test('somebody who looks after another person has the whole list at once', async () => {
+  const page = fixture(true), {servers, messages, timers} = page;
+  sharing(page, [{rows:[[1, oak], [2, elm], [3]], left:[0, 0]}]);
+  await servers.refresh('/route');
+  await settled();
+  assert.match(messages.at(-1), /^Updated at/);
+  assert.equal(servers.servers.size, 2);
+  assert.equal(timers.size, 0);
+});
+
+test('saved servers and the selected one are asked from the page as well, with their players', async () => {
+  const page = fixture(true), {servers, sent, reply, advance, messages} = page;
+  sharing(page, [{rows:[[1, oak], [2, elm], [3]], left:[1, 0]}, {rows:[[1, oak], [2, elm]], left:[0, 0]}]);
+  await servers.refresh('/route', null, ['192.0.2.2:28960', '192.0.2.9:28960']);
+  assert.deepEqual(sent.map(({command, to}) => [command, to[3]]), [['getinfo', 2], ['getstatus', 2]]);
+  reply(other, sent[1].id, '\\protocol\\118\\shortversion\\1.4.6\\sv_hostname\\Elm\\mapname\\mp_toujane\\g_gametype\\sd\\sv_maxclients\\16' +
+    '\\sv_privateclients\\0\\pswrd\\0\\sv_punkbuster\\0\\mod\\0\n5 40 "Alder"\n', 'statusResponse');
+  assert.equal(servers.servers.get('192.0.2.2:28960').roster.length, 1);
+  servers.prioritize(address, true);
+  servers.prioritize(address, true);
+  await settled();
+  assert(servers.asks(address));
+  assert.deepEqual(sent.slice(2).map(({command, to}) => [command, to[3]]), [['getinfo', 1], ['getstatus', 1]]);
+  advance(300); await settled();
+  assert(!messages.some(message => message?.startsWith('Updated')), 'its own question is still open');
+  advance(3000); await settled();
+  assert.match(messages.at(-1), /^Updated at/);
+  // It didn't answer this page. The relay's row stays.
+  assert.deepEqual([servers.servers.get(address).relayed, servers.servers.get(address).name], [true, 'Oak']);
+  // Later relay rows never replace the page's own reply.
+  assert.equal(servers.servers.get('192.0.2.2:28960').relayed, undefined);
+  assert.equal(servers.asks(address), false);
+});
+
+test('a relay that falls silent leaves the rest of the servers to the page', async () => {
+  const page = fixture(true), {servers, sent, advance} = page;
+  sharing(page, [{rows:[[1, oak], [2], [3]], left:[2, 0]}, {left:null}]);
+  await servers.refresh('/route');
+  assert.deepEqual(sent, []);
+  advance(300); await settled();
+  advance(100);
+  assert.deepEqual(sent.map(({command, to}) => [command, to[3]]), [['getinfo', 2], ['getstatus', 2], ['getinfo', 3], ['getstatus', 3]]);
+  servers.stop();
+});
+
+test('a page in the background asks for no list, and one that left asks no more', async () => {
+  const page = fixture(true), {servers, advance, timers, messages} = page;
+  const asked = sharing(page, [{rows:[[1]], left:[1, 0]}]);
+  page.document.hidden = true;
+  servers.refresh('/route');
+  await settled();
+  assert.equal(asked.length, 0);
+  page.document.hidden = false;
+  page.document.dispatchEvent(new Event('visibilitychange'));
+  await settled();
+  assert.equal(asked.length, 1);
+  page.document.hidden = true;
+  advance(5000); await settled();
+  assert.equal(asked.length, 1);
+  page.document.hidden = false;
+  page.document.dispatchEvent(new Event('visibilitychange'));
+  await settled();
+  assert.equal(asked.length, 2);
+  servers.halt('Refresh stopped.');
+  advance(5000); await settled();
+  assert.equal(asked.length, 2);
+  assert.equal(timers.size, 0);
+  // Left while hidden, between two questions or before the first: coming back wakes nothing.
+  await servers.refresh('/route');
+  assert.equal(asked.length, 3);
+  page.document.hidden = true;
+  advance(5000); await settled();
+  servers.halt();
+  page.document.hidden = false;
+  page.document.dispatchEvent(new Event('visibilitychange'));
+  await settled();
+  assert.equal(asked.length, 3);
+  page.document.hidden = true;
+  servers.refresh('/route');
+  await settled();
+  servers.halt();
+  page.document.hidden = false;
+  page.document.dispatchEvent(new Event('visibilitychange'));
+  await settled();
+  assert.equal(asked.length, 3);
+  assert(!messages.some(message => message?.startsWith('Updated')));
+});
+
+// export-begin: app
+test('Join on a row of the relay asks that server first', async () => {
+  const page = fixture(true), {servers, sent, reply} = page;
+  const view = await browser(servers);
+  const started = [];
+  view.env.GameLaunch.invitation = () => null;
+  view.launchGame = address => started.push(address);
+  view.env.location.hash = '#servers';
+  view.navigate();
+  sharing(page, [{rows:[[1, oak], [2, elm]], left:[0, 0]}]);
+  await servers.refresh('/route');
+  await settled();
+  const chosen = '192.0.2.2:28960';
+  view.choose(chosen);
+  assert.equal(view.state.details.canJoin, true);
+  assert.equal(view.state.details.rosterNote, 'Waiting for roster…');
+  view.join();
+  await settled();
+  assert.deepEqual(started, []);
+  assert.equal(view.state.details.canJoin, false);
+  const mine = sent.filter(({to}) => to[3] === 2);
+  assert.deepEqual(mine.map(({command}) => command), ['getinfo', 'getstatus'], 'one question for the players and for the join');
+  reply(other, mine[1].id, '\\protocol\\118\\shortversion\\1.4.6\\sv_hostname\\Elm\\mapname\\mp_toujane\\g_gametype\\sd\\sv_maxclients\\16' +
+    '\\sv_privateclients\\0\\pswrd\\0\\sv_punkbuster\\0\\mod\\0\n5 40 "Alder"\n', 'statusResponse');
+  await settled();
+  assert.deepEqual(started, [chosen]);
+  assert.equal(view.state.details.roster[0].name, 'Alder');
+  view.stop();
+});
+// export-end
 
 test('a relay that opens late takes nothing from a server\'s time to answer', async () => {
   for (const kind of ['link','typed','list']) {

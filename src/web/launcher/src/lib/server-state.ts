@@ -6,6 +6,8 @@ export interface ServerReply {
   pending: boolean
   /** An older reply, from before this refresh or from the last visit. Only a fresh one lets the player join. */
   kept?: boolean
+  /** The relay asked this server for everybody who looks at the list, without the players' names. */
+  relayed?: boolean
   name: string
   displayName?: string
   map: string

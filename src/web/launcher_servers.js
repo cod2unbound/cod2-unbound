@@ -13,6 +13,8 @@ class LauncherServers {
     this.waiting = new Map();
     this.followups = new Set();
     this.unanswered = new Set();
+    // Servers that are asked on their own for the row the player looks at.
+    this.looking = new Set();
     this.asking = 0;
     transport.onPacket = () => {
       while (transport.incoming.length) this.receive(transport.incoming.shift());
@@ -24,6 +26,10 @@ class LauncherServers {
     this.run = null;
     this.linked = false;
     this.finish = null;
+    this.askFirst = null;
+    this.shared = this.following = false;
+    clearTimeout(this.pollTimer);
+    this.looking.clear();
     this.unresolved.clear();
     this.preferred = null;
     this.first = [];
@@ -55,7 +61,7 @@ class LauncherServers {
   // `kept`: worth showing until the server answers again.
   age() {
     for (const [address, server] of this.servers) {
-      if (!server.pending) this.servers.set(address, {...server, pending:true, kept:true, roster:null});
+      if (!server.pending) this.servers.set(address, {...server, pending:true, kept:true, relayed:false, roster:null});
     }
   }
 
@@ -109,13 +115,38 @@ class LauncherServers {
     }
   }
 
-  prioritize(address) {
+  // The relay asks the servers once for everybody who looks at the list. Its rows are as good as a reply to this page,
+  // but without the players' names, and Join asks the server itself first.
+  prioritize(address, automatic = false) {
+    const row = this.servers.get(address);
+    if (row?.relayed ? this.run || !automatic : this.shared && (row?.pending || this.unresolved.has(address)))
+      return void this.look(address);
     this.preferred = (this.unresolved.has(address) || this.servers.get(address)?.pending) && !this.waiting.has(address) ? address : null;
   }
 
   preferList(addresses) {
     // Only the order changes. The relay still supplies every peer.
     this.first = [...new Set(addresses)].reverse();
+    if (this.following) this.askFirst?.();
+  }
+
+  async look(address) {
+    if (this.looking.has(address) || this.waiting.has(address)) return;
+    const [ip, port] = address.split(':');
+    const peer = Uint8Array.of(...ip.split('.').map(Number), port >> 8, port & 255);
+    this.looking.add(address);
+    try {
+      if (!this.run) this.transport.configure(this.endpoint);
+      await this.transport.ensureRoute();
+      if (this.looking.has(address) && !this.waiting.has(address)) this.askAlone(address, peer, true);
+    } catch { /* The relay's row stays, without the players. */ }
+    this.looking.delete(address);
+    this.changed();
+  }
+
+  // Whether a reply of this server's own is on its way.
+  asks(address) {
+    return this.looking.has(address) || this.waiting.has(address);
   }
 
   *discoveryOrder(queue) {
@@ -160,18 +191,21 @@ class LauncherServers {
     try { await this.transport.ensureRoute(); } catch { return {result:'offline'}; }
     const server = await new Promise(resolve => {
       let query = this.waiting.get(address);
-      if (!query) {
-        const sendNext = () => {
-          this.followups.delete(query);
-          if (performance.now() < query.start + 3000) this.sendFollowUp(query);
-        };
-        query = this.open(address, {peer, single:true, keep, done:() => this.finish?.(), sendNext});
-        this.sendPair(query);
-        this.retry(query);
-      }
+      query ??= this.askAlone(address, peer, keep);
       (query.asked ??= []).push(resolve);
     });
     return {result:server ? 'ready' : 'silent', address, server};
+  }
+
+  askAlone(address, peer, keep) {
+    const sendNext = () => {
+      this.followups.delete(query);
+      if (performance.now() < query.start + 3000) this.sendFollowUp(query);
+    };
+    const query = this.open(address, {peer, single:true, keep, done:() => this.finish?.(), sendNext});
+    this.sendPair(query);
+    this.retry(query);
+    return query;
   }
 
   // A server that answered `ask` joins the list when the player joins it.
@@ -243,6 +277,7 @@ class LauncherServers {
     const run = this.run = crypto.randomUUID();
     try {
       if (!endpoint) throw Error();
+      this.endpoint = endpoint;
       this.transport.configure(endpoint);
       const addresses = new Map();
       let unlisted = [];
@@ -258,8 +293,11 @@ class LauncherServers {
         invite = {...invite, address};
         addresses.set(address, peer);
       } else {
+        await this.visible();
+        if (run !== this.run) return;
         await this.transport.refreshServers(() => {}, {launcher:true});
         if (run !== this.run) return;
+        this.shared = this.following = !!this.transport.directoryLeft;
         const bytes = this.transport.directoryReply;
         if (!bytes) throw Error();
         for (let i=0; i<bytes.length; i+=6) {
@@ -282,7 +320,9 @@ class LauncherServers {
       // Each server has three seconds to answer. Opening the connection takes none of them.
       if (addresses.size) await this.transport.ensureRoute();
       if (run !== this.run) return;
-      const queue = addresses;
+      // What the relay asks is not asked again from here, but for the servers that matter most to this player.
+      const queue = this.shared ? new Map(this.first.filter(address => addresses.has(address)).slice(-20)
+        .map(address => [address, addresses.get(address)])) : addresses;
       const remaining = this.discoveryOrder(queue);
       const discover = () => {
         // Try the selected row, then saved rows and directory order.
@@ -335,18 +375,88 @@ class LauncherServers {
       const done = this.finish = () => {
         // Each pending server has its own deadline. A complete reply can
         // finish the refresh immediately once every address has been sent.
-        if (queue.size || this.waiting.size || this.asking) return;
+        if (queue.size || this.waiting.size || this.asking || this.following) return;
         if (invite && !this.servers.size) {
           this.stop('The linked server did not send a compatible reply. Check the address and game version.');
           return;
         }
         this.changed(this.servers.size ? 'Updated at ' + new Date().toLocaleTimeString() : 'No compatible servers replied.');
       };
+      const asked = new Set(queue.keys());
+      this.askFirst = () => {
+        for (const address of this.first) {
+          if (asked.has(address) || !addresses.has(address) || this.asks(address) || asked.size >= 40) continue;
+          asked.add(address);
+          queue.set(address, addresses.get(address));
+        }
+        sendNext();
+      };
+      if (this.shared) this.follow(run, addresses, queue, sendNext, done);
       if (queue.size) sendNext();
-      else if (!this.asking) this.changed('No servers are listed.');
+      else if (!this.asking && !this.shared) this.changed('No servers are listed.');
       if (this.asking) await this.askSaved(run, unlisted, queue, sendNext, done);
     } catch {
       if (run === this.run) this.lose('Server list unavailable. Check the relay and refresh.');
+    }
+  }
+
+  // Take the relay's rows as they come in, until it has asked every server.
+  async follow(run, addresses, queue, sendNext, done) {
+    let {directoryLeft:left, directoryMark:mark} = this.transport;
+    for (let polls = 0;; ++polls) {
+      if (this.following && !left.missing) {
+        this.following = false;
+        for (const address of addresses.keys()) {
+          const row = this.servers.get(address);
+          if ((row && !row.pending) || queue.has(address) || this.waiting.has(address)) continue;
+          this.unresolved.delete(address);
+          this.servers.delete(address);
+          this.unanswered.add(address);
+        }
+        this.changed();
+        done();
+      }
+      // The public places of some servers come after everything else.
+      if (!left.missing && !left.unfinished || polls > 60) break;
+      await new Promise(resolve => { this.pollTimer = setTimeout(resolve, polls ? 750 : 300); });
+      await this.visible();
+      if (run !== this.run) return;
+      await this.transport.refreshServers(() => {}, {launcher:true, since:mark});
+      if (run !== this.run) return;
+      const {directoryReply:bytes, directoryLeft} = this.transport;
+      if (!bytes || !directoryLeft) break;
+      left = directoryLeft;
+      mark = this.transport.directoryMark;
+      this.preview(bytes, this.transport.directoryDetails);
+      this.changed();
+    }
+    if (!this.following) return;
+    // The relay stopped saying anything. Ask the rest from here.
+    this.following = false;
+    for (const address of this.unresolved.keys()) {
+      if (addresses.has(address) && !this.waiting.has(address)) queue.set(address, addresses.get(address));
+    }
+    sendNext();
+    done();
+  }
+
+  // Nobody looks at a page in the background, so nothing is asked for it.
+  async visible() {
+    const page = globalThis.document;
+    while (page?.hidden) await new Promise(resolve => page.addEventListener('visibilitychange', resolve, {once:true}));
+  }
+
+  share(address, status, ping) {
+    const previous = this.servers.get(address);
+    // This page's own answer has the players as well.
+    if (previous && !previous.pending && !previous.relayed) return;
+    const row = this.row(address, {status, ping}, false, previous);
+    this.unresolved.delete(address);
+    this.unanswered.delete(address);
+    if (row) this.servers.set(address, {...row, relayed:true});
+    else {
+      this.servers.delete(address);
+      this.unanswered.add(address);
     }
   }
 
@@ -363,7 +473,9 @@ class LauncherServers {
       cursor = end + 1;
       if (!ping || offset+6 > addresses.length) continue;
       const address = this.address(addresses.subarray(offset,offset+6));
-      this.previewInfo(address, this.fields(this.decode(raw)), ping);
+      const fields = this.fields(this.decode(raw));
+      if (!this.shared) this.previewInfo(address, fields, ping);
+      else if (fields) this.share(address, fields, ping);
     }
   }
 

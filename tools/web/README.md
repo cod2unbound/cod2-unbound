@@ -73,14 +73,36 @@ headers `X-CoD2-Directory-Ms` and `Access-Control-Expose-Headers` so clients
 can subtract time spent preparing the list. Older relays include that wait
 in the initial estimate. Live replies still use the full measured round trip.
 
-A gateway operator can opt into `--warm-directory` to keep those replies
+A relay with masters asks the listed servers once for everybody who has the
+launcher's server list open. `/servers?details=1&launcher=1` starts this, and
+it ends 60 seconds after the last such request. The page asks for the list only
+while somebody can see it. At most 60 questions go out in a second and 10 to
+one address. Each server gets `getstatus`, because only that reply names the
+edition. Those with reserved slots then get `getinfo` for their public places,
+and those that stayed silent a second try. A status reply also names the
+players. The relay only counts those lines: it keeps no name and no score and
+passes none on. It keeps the public fields for 45 seconds.
+
+The page asks again with `since=` and the last `X-CoD2-Directory-Mark` for the
+rows that are new. `X-CoD2-Directory-Left` has two numbers: servers that can
+still answer their first question, and rows that can still gain something. The
+refresh ends when the first is 0. With 560 servers that takes 11 seconds, and
+well under a second for the next person. The page itself asks only saved
+servers and the selected one, for their players. Join asks the server first. A
+relay that sends no such numbers leaves all questions to the page.
+
+A gateway operator can opt into `--warm-directory` to keep the short replies
 ready before a player opens the server list. The gateway sends game info
 requests while it runs, even with no players connected. Leave it off for
 a player's local relay. It uses only the approved directory entries and
-keeps public info fields for 15 seconds. It never requests player rosters.
-The site's own start command leaves it off: the list is usable a second after
-a refresh without it, and other people's servers would be asked day and night
-with nobody there.
+keeps public info fields for 45 seconds. This sweep requests no player rosters.
+It replaces the one for open lists. The site's own start command leaves it
+off: other people's servers would be asked day and night with nobody there.
+
+A master sends its list as several packets of up to 111 servers. Each but the
+last ends with `\EOT`, which ends only the packet. `\EOF` ends the list. The
+gateway reads until then and a quarter of a second longer, because packets can
+overtake each other. A list without its end adds servers and withdraws none.
 
 The gateway refreshes the master list every 15 seconds independently
 of game info requests. During a lookup it can serve the previous nonempty
@@ -91,17 +113,18 @@ Only the merged list is published. The first lookup still has to finish
 before the list is available.
 
 The gateway starts another game info pass after 12 seconds or when the previous
-pass finishes, whichever is later. It sends at most 30 requests per
-second. A newly started gateway or a large directory can have partial
-coverage. Missing or expired details follow the ordinary in-game ping
-path. Closing the gateway stops both tasks.
+pass finishes, whichever is later. It sends at most 60 requests per
+second and 10 to one address, and spreads servers of one address over the
+list. One lost reply empties no row of a list of 1000 servers. A newly
+started gateway can have partial coverage. Missing or expired details follow
+the ordinary in-game ping path. Closing the gateway stops both tasks.
 
 The launcher asks for info and status together on priority checks and
 invitations. Once a full status reply arrives during a refresh, background
 rows try status first. A complete roster and zero reserved slots can
 supply the player count and public capacity directly. Private slots,
 missing fields or a delayed response trigger a separate info request.
-The launcher requests `/servers?details=1&launcher=1`. For 15 seconds the
+The launcher requests `/servers?details=1&launcher=1`. For 45 seconds the
 relay can reuse public details from a complete status reply with no reserved
 slots. It counts roster lines and discards their contents. Previews never
 enable Join. The in-game list still receives only actual info replies so
@@ -1771,9 +1794,10 @@ directory and pass `--use-test-profile` to exercise persistent OPFS storage
 in that profile across both launches.
 
 In most browsers Esc always leaves full screen. After that the page's Full
-Screen button is there whenever the mouse is free, until the player turns full
-screen on or off in the game's Options. The button sets `r_fullscreen` back to
-1 without a video restart; leaving sets it to 0. Brave tells pages a made-up
+Screen button is there whenever the mouse is free, until `r_fullscreen` is set
+in the game's console and `vid_restart` applies it. The original menus have no
+row for it. The button sets `r_fullscreen` back to 1 without a video restart;
+leaving sets it to 0. Brave tells pages a made-up
 screen size, so with the native resolution the game restarts its video once
 when full screen shows the real one. A tab that hosts a match doesn't do that:
 it keeps the made-up size until the match ends.

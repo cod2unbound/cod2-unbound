@@ -145,10 +145,11 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return Uint8Array.of(...ip.split('.').map(Number), +port >> 8, +port & 255);
   }
 
-  async refreshServers(ready, {launcher = false} = {}) {
+  async refreshServers(ready, {launcher = false, since} = {}) {
     const generation = this.directoryGeneration = (this.directoryGeneration || 0) + 1;
     this.directoryReply = undefined;
     this.directoryDetails = undefined;
+    this.directoryMark = this.directoryLeft = undefined;
     try {
       if (!this.routeURL) throw Error('No game relay configured');
       const url = new URL('/servers', this.routeURL);
@@ -156,6 +157,8 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       url.searchParams.set('details', '1');
       // Status previews lack some of the native game's filter fields.
       if (launcher) url.searchParams.set('launcher', '1');
+      // Only the rows that are new since then.
+      if (since !== undefined) url.searchParams.set('since', since);
       const started = Date.now();
       let relayMs;
       const [response] = await Promise.all([
@@ -195,6 +198,14 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       }
       this.directoryReply = Uint8Array.from(addresses);
       this.directoryDetails = Uint8Array.from(details);
+      // A relay that asks the servers for everybody says how many it still waits for: rows that are missing, and rows
+      // that can still gain something. Other relays say nothing.
+      const left = /^(\d+) (\d+)$/.exec(response.headers?.get('X-CoD2-Directory-Left') ?? '');
+      const mark = Number(response.headers?.get('X-CoD2-Directory-Mark') ?? NaN);
+      if (left && Number.isSafeInteger(mark)) {
+        this.directoryLeft = {missing:+left[1], unfinished:+left[2]};
+        this.directoryMark = mark;
+      }
     } catch (error) {
       if (generation !== this.directoryGeneration) return;
       this.directoryReply = null;
