@@ -844,6 +844,9 @@ test('the launcher shows the advertised PunkBuster requirement independently of 
     ['\\pb\\1', '', true],
     ['', '\\sv_punkbuster\\1', true],
     ['\\pb\\0', '', false],
+    // What the original servers send: only the lowest byte of the number is the setting.
+    ['\\pb\\12962305', '\\sv_punkbuster\\1', true],
+    ['\\pb\\12962304', '\\sv_punkbuster\\0', false],
     ['', '', false],
   ]) {
     const {servers,sent,reply} = fixture(true);
@@ -856,6 +859,20 @@ test('the launcher shows the advertised PunkBuster requirement independently of 
     servers.stop();
   }
 });
+
+// export-begin: app
+// The cases the Mac launcher writes for all the launchers.
+for (const {key, value, packet, on} of JSON.parse(readFileSync(
+  new URL('../launcher/fixtures/core-parity/wire.json', import.meta.url), 'utf8')).punkbuster) {
+  test(`PunkBuster is ${on ? 'on' : 'off'} for ${key} ${JSON.stringify(value)}`, () => {
+    const {servers} = fixture(true);
+    const [, info] = Buffer.from(packet, 'base64').toString('latin1').split('\n');
+    const fields = servers.fields(info);
+    const row = servers.row(address, key === 'pb' ? {info:fields} : {status:fields}, false);
+    assert.equal(row.punkbuster, on);
+  });
+}
+// export-end
 
 test('cold refresh checks a requested saved row first without sending to an unlisted address', async () => {
   const {servers,sent,run,reply,transport,timers} = fixture(true);

@@ -69,6 +69,12 @@ public sealed record GameServer(string Address, ImmutableDictionary<string, stri
         Fields.Any(entry => entry.Key.Equals("sv_allowdownload", StringComparison.OrdinalIgnoreCase)) &&
         Fields.Where(entry => entry.Key.Equals("sv_allowdownload", StringComparison.OrdinalIgnoreCase)).All(entry => entry.Value == "1"));
     public bool PasswordRequired => Field("pswrd") == "1" || Field("g_password") == "1";
+    /// <summary>Whether the server says that it uses PunkBuster, which this game doesn't include.</summary>
+    public bool PunkBuster => PunkBusterIsOn(Field("pb")) || PunkBusterIsOn(Field("sv_punkbuster"));
+    /// <summary>The original server writes a one-byte setting as a whole number and leaves the other bytes as they
+    /// were: 12962304 is off and 12962305 is on. The game's own menu reads the lowest byte too.</summary>
+    internal static bool PunkBusterIsOn(string? value) =>
+        int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number) && (number & 255) == 1;
     public bool IsCod2x => Version.StartsWith("1.4", StringComparison.Ordinal) || Field("protocol") == "120";
 
     private string? Field(string name) => Fields.GetValueOrDefault(name);

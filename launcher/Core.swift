@@ -53,6 +53,13 @@ struct GameServer: Codable, Sendable, Identifiable {
         return !(queryConflicts?.contains("sv_allowdownload") ?? false) && !values.isEmpty && values.allSatisfy { $0 == "1" }
     }
     var password: Bool { fields["pswrd"] == "1" || fields["g_password"] == "1" }
+    /// Whether the server says that it uses PunkBuster, which this game doesn't include.
+    var punkbuster: Bool { Self.punkbusterIsOn(fields["pb"]) || Self.punkbusterIsOn(fields["sv_punkbuster"]) }
+    /// The original server writes a one-byte setting as a whole number and leaves the other bytes as they
+    /// were: 12962304 is off and 12962305 is on. The game's own menu reads the lowest byte too.
+    static func punkbusterIsOn(_ value: String?) -> Bool {
+        value.flatMap { Int32($0) }.map { $0 & 255 == 1 } ?? false
+    }
     var fps: String { fields["sv_maxfps"] ?? fields["com_maxfps"] ?? fields["g_maxfps"] ?? "Server default" }
     mutating func mergeInfo(_ info: GameServer) {
         var conflicts = Set(queryConflicts ?? [])
