@@ -18,7 +18,7 @@ extension Snapshots {
         "settings-privacy", "settings-privacy-contacts", "settings-privacy-sent", "settings-reports", "settings-delete-summaries",
         "settings-privacy-usage", "settings-privacy-usage-on", "settings-privacy-usage-sent",
         "settings-updates", "settings-updates-never", "settings-updates-checking", "settings-updates-offline",
-        "settings-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new",
+        "settings-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new", "settings-sheet-whats-new-long",
         "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation",
         "settings-updates-updated", "settings-update-stop-failed", "settings-update-stop-failed-two",
         "settings-advanced", "settings-reset",

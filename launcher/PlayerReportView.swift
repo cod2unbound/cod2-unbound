@@ -115,8 +115,7 @@ struct ReportProblemSheet: View {
             }
         }
     }
-    /// The form scrolls in a window that is lower than it, with its buttons in view.
-    private static var formHeight: CGFloat { min(600, max(360, (NSScreen.main?.visibleFrame.height ?? 800) - 190)) }
+    private static var formHeight: CGFloat { SheetSpace.height(600) }
 
     /// One of the three texts. How long it may be shows when the end is near.
     private func words(_ words: PlayerReport.Words, height: CGFloat) -> some View {

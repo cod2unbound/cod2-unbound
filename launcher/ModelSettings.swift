@@ -898,12 +898,18 @@ extension KeyStore {
         case "settings-updates-offline": settingsPane = .updates; updateWasChecked = true; updateError = true; updateFailedStage = .check
             library.dispatchesCheckedAt = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.date(bySettingHour: 21, minute: 30, second: 0, of: now) ?? now)
             updateMessage = "The update server didn’t answer. Check your connection and try again. Your current version keeps working."
-        case "settings-update", "about-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new":
+        case "settings-update", "about-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new", "settings-sheet-whats-new-long":
             settingsPane = screen.hasPrefix("about") ? .about : .updates
             previewUpdateOffer()
             if screen == "settings-update-installing" { installingUpdate = true; updateMessage = AppUpdate.Message.downloading("0.3.1") }
             if screen == "settings-update-error" { updateError = true; updateFailedStage = .install; updateMessage = AppUpdate.message(AppUpdate.Failure.mismatch) }
-            if screen == "settings-sheet-whats-new" { settingsSheet = .whatsNew }
+            if screen.hasPrefix("settings-sheet-whats-new") { settingsSheet = .whatsNew }
+            // As many and as long as a release can bring them, while a game runs.
+            if screen.hasSuffix("-long") {
+                updateNotes = (0..<12).map { ReleaseNoteItem(tag: $0 < 5 ? "New" : "Fixed", title: "Maps and mods from a server are kept and shown with their size",
+                    detail: "Settings › Game Data lists what servers gave you, how much room it takes and when you last played there, and lets you remove one or all of it.") }
+                gameRunning = true
+            }
         // After the launcher's own update (SetUpdatesUpdated), and after a hosted server didn't stop in time
         // (SetUpdatesStopFailed; -two with two servers).
         case "settings-updates-updated":

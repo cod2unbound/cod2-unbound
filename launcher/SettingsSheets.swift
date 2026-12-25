@@ -64,14 +64,18 @@ struct WhatsNewSheet: View {
     @Environment(\.palette) private var palette
     var body: some View {
         if let offer = model.updateOffer, !model.updateNotes.isEmpty {
-            // A long list scrolls, so that Install stays on a small screen.
+            // The list scrolls when it doesn’t fit, so that Later and Install stay on a small screen.
             SheetScaffold(icon: .mark, title: "What’s new in \(offer.version)",
                           message: "You have \(model.version). This update is \(SettingsText.bytes(Int64(offer.archiveSize))).",
-                          scrollHeight: model.updateNotes.count > 5 ? 460 : nil,
+                          scrollHeight: SheetSpace.height(460),
                           actions: [.cancel("Later") { model.dismissSheet() },
                                     .primary("Install and Relaunch", enabled: !model.gameRunning && !model.installingUpdate) {
                                         model.dismissSheet(); model.installUpdate()
                                     }]) {
+                if model.gameRunning {
+                    Text("Quit the game to install. The update replaces the app, so it can’t run while you play.")
+                        .font(.system(size: 12)).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 ForEach(Array(NoteGroup.all(model.updateNotes).enumerated()), id: \.offset) { _, group in
                     VStack(alignment: .leading, spacing: 8) {
                         if let name = group.name { GroupLabel(name) }
@@ -79,10 +83,6 @@ struct WhatsNewSheet: View {
                             ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in NoteRow(item: item) }
                         }
                     }
-                }
-                if model.gameRunning {
-                    Text("Quit the game to install. The update replaces the app, so it can’t run while you play.")
-                        .font(.system(size: 12)).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             } note: {
                 Button("Full release notes") { NSWorkspace.shared.open(model.releaseURL ?? AppUpdate.releases) }.quietAction()
