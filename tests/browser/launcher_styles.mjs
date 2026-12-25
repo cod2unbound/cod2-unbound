@@ -35,3 +35,11 @@ test('launcher runtime modules must stay in TypeScript', () => {
   checkSource('scripts/tokens.mjs', 'export {}');
   checkSource('src/lib/setup.ts', 'export {}');
 });
+
+test('every covered field is the one that browsers neither save nor fill in', () => {
+  const screen = 'src/components/servers.tsx';
+  assert.throws(() => checkSource(screen, '<Input type="password" autoComplete="off" />'), /SecretInput/);
+  assert.throws(() => checkSource(screen, '<Input type={shown ? "text" : "password"} />'), /SecretInput/);
+  checkSource('src/components/secret-input.tsx', 'type={shown ? "text" : "password"}');
+  checkSource(screen, '<SecretInput shown={shown} value={password} />');
+});

@@ -4,6 +4,7 @@ import { useState } from "react"
 import type * as React from "react"
 
 import { fieldInput, segmentGroup, segmentItem } from "@/components/controls"
+import { SecretInput } from "@/components/secret-input"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
@@ -122,9 +123,10 @@ export function PopUp<Value extends string>({ value, options, onPick, label, pla
 }
 
 /** A field that hands its text on when it is left or Return is pressed. Escape puts the old text back. */
-export function CommitField({ value, onCommit, check, className, ...props }:
-  Omit<React.ComponentProps<typeof Input>, "value" | "onChange"> & {
-    value: string
+export function CommitField({ value, onCommit, check, className, secret = false, ...props }:
+  Omit<React.ComponentProps<typeof SecretInput>, "onChange" | "shown"> & {
+    /** Covered, and kept out of the browser's own passwords. */
+    secret?: boolean
     /** Answers the text to save, or null when it cannot be. */
     check?: (text: string) => string | null
     onCommit: (text: string) => void
@@ -137,24 +139,21 @@ export function CommitField({ value, onCommit, check, className, ...props }:
     setDraft(null)
     if (text !== null && text !== value) onCommit(text)
   }
-  return (
-    <Input
-      autoComplete="off"
-      spellCheck={false}
-      {...props}
-      className={cn(fieldInput, "text-foreground", bad && "border-negative", className)}
-      value={draft ?? value}
-      aria-invalid={bad || undefined}
-      onChange={event => setDraft(event.target.value)}
-      onBlur={commit}
-      onKeyDown={event => {
-        if (event.key === "Enter") commit()
-        if (event.key !== "Escape" || draft === null) return
-        event.stopPropagation()
-        setDraft(null)
-      }}
-    />
-  )
+  const field: React.ComponentProps<typeof SecretInput> = {
+    ...props,
+    className: cn(fieldInput, "text-foreground", bad && "border-negative", className),
+    value: draft ?? value,
+    "aria-invalid": bad || undefined,
+    onChange: event => setDraft(event.target.value),
+    onBlur: commit,
+    onKeyDown: event => {
+      if (event.key === "Enter") commit()
+      if (event.key !== "Escape" || draft === null) return
+      event.stopPropagation()
+      setDraft(null)
+    },
+  }
+  return secret ? <SecretInput {...field} /> : <Input type="text" autoComplete="off" spellCheck={false} {...field} />
 }
 
 /** The system's slider in the launcher's gold. It tells every step while it moves and hands on the last one. */

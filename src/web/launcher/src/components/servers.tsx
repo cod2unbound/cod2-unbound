@@ -7,6 +7,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { ConfirmDialog } from "@/components/confirm"
 import { Banner, Empty, GameName, Group, Row, Scene, Status } from "@/components/parts"
 import { ReadyDoor } from "@/components/ready-door"
+import { SecretInput } from "@/components/secret-input"
 import { ServerScopes } from "@/components/server-scopes"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -746,7 +747,7 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
   )
 }
 
-/* A server password. The browser's own password manager stays out of it: the launcher keeps it per server. */
+/* A server password. The launcher keeps it per server. */
 function PasswordInput({ value, onChange, placeholder, label, autoFocus }: {
   value: string
   onChange: (value: string) => void
@@ -758,8 +759,7 @@ function PasswordInput({ value, onChange, placeholder, label, autoFocus }: {
   const id = useId()
   return (
     <div className="flex flex-col gap-2">
-      <Input
-        type="password"
+      <SecretInput
         className={cn(capsuleInput, problem && "border-negative")}
         autoFocus={autoFocus}
         value={value}
@@ -769,7 +769,6 @@ function PasswordInput({ value, onChange, placeholder, label, autoFocus }: {
         aria-invalid={!!problem || undefined}
         aria-describedby={id}
         maxLength={passwordLength}
-        autoComplete="off"
       />
       <span id={id} role="status" className="ps-2 text-control text-negative empty:hidden">{problem}</span>
     </div>

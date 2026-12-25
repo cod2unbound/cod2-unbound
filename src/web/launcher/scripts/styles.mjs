@@ -19,6 +19,10 @@ export function checkSource(path, text) {
   for (const [index, line] of text.split('\n').entries()) {
     if (suppression.test(line)) throw Error(`${path}:${index + 1} contains a lint or type suppression.`);
     if (!checkStyles) continue;
+    // Only this one keeps the browser's own password manager out.
+    if (path !== 'src/components/secret-input.tsx' && /\btype=(?:"password"|\{[^}]*"password")/.test(line)) {
+      throw Error(`${path}:${index + 1} has a password field of its own. Use SecretInput.`);
+    }
     for (const [pattern, problem] of checks) {
       const match = pattern.exec(line);
       if (match) throw Error(`${path}:${index + 1} has a ${problem} (${match[0].trim()}). Use a scale utility or theme token.`);

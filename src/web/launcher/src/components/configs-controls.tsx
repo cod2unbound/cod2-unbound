@@ -89,8 +89,7 @@ function Words({ spec, state, disabled, onSet }: ControlProps) {
   return (
     <CommitField
       aria-label={spec.setting.title}
-      type={isSecret(spec) ? "password" : "text"}
-      autoComplete={isSecret(spec) ? "new-password" : "off"}
+      secret={isSecret(spec)}
       className="w-50 max-xl:w-40"
       disabled={disabled}
       value={state.value}

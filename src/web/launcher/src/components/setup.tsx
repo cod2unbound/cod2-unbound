@@ -20,6 +20,7 @@ import {
 import { useEffect, useRef, useState } from "react"
 import type * as React from "react"
 
+import { FolderWord } from "@/components/folder-word"
 import { Banner, GameName, Group, HeroScene, Mark, Row, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -226,7 +227,12 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               <span className="t-help text-center">{ready.note}</span>
               <span role="status" className="t-help text-center empty:hidden">{state.status}</span>
               {state.problem && <span role="alert" className="t-help text-center text-negative">{state.problem}</span>}
-              {!state.hosted && <Button className="mbs-1.5" disabled={state.busy} onClick={pick}>Choose Another Folder…</Button>}
+              {!state.hosted && (
+                <>
+                  <Button className="mbs-1.5" disabled={state.busy} onClick={pick}>Choose Another Folder…</Button>
+                  <FolderWord className="text-center" />
+                </>
+              )}
             </div>
           </div>
         )}
@@ -243,6 +249,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               </span>
               {state.problem && <span role="alert" className="t-help text-center text-negative">{state.problem}</span>}
               <Button size="md" className="mbs-1.5" disabled={state.busy} onClick={pick}>Choose Folder…</Button>
+              <FolderWord className="text-center" />
             </div>
             <Group inGlass>
               {[
@@ -292,6 +299,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
                 <Button disabled={state.busy} onClick={pick}>Choose Folder…</Button>
               </Row>
             </Group>
+            <FolderWord className="ps-2" />
             <Banner tone="bad" icon={<TriangleAlertIcon aria-hidden />} role="alert">
               <FolderAdvice faults={state.missing} />
             </Banner>
@@ -317,6 +325,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
               <Button size="md" onClick={pick}>Try Again</Button>
               <a className={buttonVariants({ size: "md" })} href="https://cod2unbound.com/download" target="_blank" rel="noopener noreferrer">Get the App Instead</a>
             </div>
+            <FolderWord className="ps-2" />
           </div>
         )}
 
