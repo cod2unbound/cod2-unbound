@@ -166,6 +166,20 @@ internal static partial class Program
                 admission.Evaluate(link, target, GameEdition.Original, ImmutableHashSet.Create(GameEdition.Original), false).Action);
         });
 
+        Check("PunkBuster, then a missing CD key, is asked before a join; a server without an answer is not called anything", () =>
+        {
+            var server = new GameServer("203.0.113.112:28960", ImmutableDictionary<string, string>.Empty.Add("pb", "12962305"), 20, []);
+            var open = server with { Fields = server.Fields.SetItem("pb", "12962304") };
+            Equal(JoinQuestion.PunkBuster, ServerAdmission.Asks(server, hasKey: false));
+            Equal(JoinQuestion.PunkBuster, ServerAdmission.Asks(server, hasKey: true));
+            Equal(JoinQuestion.CdKey, ServerAdmission.Asks(server, hasKey: false, tryAnyway: true));
+            Equal(JoinQuestion.None, ServerAdmission.Asks(server, hasKey: true, tryAnyway: true));
+            Equal(JoinQuestion.None, ServerAdmission.Asks(open, hasKey: true));
+            Equal(JoinQuestion.CdKey, ServerAdmission.Asks(open, hasKey: false));
+            Equal(JoinQuestion.None, ServerAdmission.Asks(null, hasKey: true));
+            Equal(JoinQuestion.CdKey, ServerAdmission.Asks(null, hasKey: false));
+        });
+
         foreach (bool remember in new[] { false, true })
         {
             Check($"CoD2x joins Original 1.3 without a switch (saved preference: {remember})", () =>

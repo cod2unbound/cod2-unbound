@@ -90,6 +90,12 @@
                                             <ToggleSwitch x:Name="HidePassworded" Grid.Column="1" Style="{StaticResource InlineSwitch}" Toggled="OnFilterToggle"
                                                           AutomationProperties.Name="Hide passworded servers" />
                                         </Grid>
+                                        <Border Style="{StaticResource CardDivider}" Height="1" />
+                                        <Grid Style="{StaticResource InsetFormRow}" ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="Hide servers that need PunkBuster" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                            <ToggleSwitch x:Name="HidePunkbuster" Grid.Column="1" Style="{StaticResource InlineSwitch}" Toggled="OnFilterToggle"
+                                                          AutomationProperties.Name="Hide servers that need PunkBuster" />
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
                                 <Grid x:Name="FilterFooter" ColumnDefinitions="*,Auto">
@@ -237,14 +243,20 @@
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" x:Name="RowName" TextTrimming="CharacterEllipsis" />
                                             <FontIcon Grid.Column="1" FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentLock}" FontSize="12"
                                                       Visibility="{Binding Lock}" AutomationProperties.Name="Password required" />
+                                            <!-- A narrow list has no room for the badge below. -->
+                                            <FontIcon x:Name="RowShield" Grid.Column="2" FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemShield}" FontSize="12"
+                                                      Foreground="{ThemeResource CaptionBrush}" Visibility="Collapsed"
+                                                      AutomationProperties.Name="Needs PunkBuster" ToolTipService.ToolTip="Needs PunkBuster" />
                                         </Grid>
                                         <Grid ColumnSpacing="4" HorizontalAlignment="Left">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
@@ -257,6 +269,9 @@
                                             <Border Grid.Column="2" x:Name="RowMod" Style="{StaticResource EditionTag}" Visibility="{Binding ModVisibility}" MaxWidth="80">
                                                 <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding Mod}" VerticalAlignment="Center"
                                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                            </Border>
+                                            <Border Grid.Column="3" x:Name="RowPunkbuster" Style="{StaticResource EditionTag}" Visibility="Collapsed">
+                                                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" x:Name="RowPunkbusterText" Text="PunkBuster" VerticalAlignment="Center" />
                                             </Border>
                                         </Grid>
                                     </StackPanel>

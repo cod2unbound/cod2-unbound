@@ -140,6 +140,12 @@ internal static partial class Program
                 Equal(row.GetProperty("version").GetString(), label);
                 var library = LauncherLibrary.Read(root.GetProperty("library").GetProperty("data").GetBytesFromBase64());
                 Equal(row.GetProperty("admits").GetBoolean(), prefs.Filters.Admits(library.Cache[0]));
+                var fields = new Dictionary<string, string>
+                {
+                    ["sv_hostname"] = "Old Guard", ["clients"] = "7", ["sv_maxclients"] = "22", ["pb"] = "12962305"
+                };
+                Equal(row.GetProperty("admitsPunkbuster").GetBoolean(),
+                    prefs.Filters.Admits(new GameServer("203.0.113.112:28960", fields.ToImmutableDictionary(), 20, [])));
                 var expected = row.GetProperty("launched").EnumerateObject().Select(item => (item.Name, item.Value.GetDouble()));
                 Sequence(expected, prefs.LaunchedAt.Select(pair => (pair.Key, (pair.Value - new DateTimeOffset(2001, 1, 1, 0, 0, 0, TimeSpan.Zero)).TotalSeconds)));
                 var written = ServerBrowserPreferences.Read(prefs.Write().AsMemory());

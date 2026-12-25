@@ -75,6 +75,7 @@ internal sealed class ServerRow(GameServer server, bool favorite, string status)
         Server.MaxPlayers > 0 ? $"{Server.PlayerCount} of {Server.MaxPlayers} players" : null,
         Server.Ping >= 0 ? $"{Server.Ping} milliseconds" : null,
         Server.PasswordRequired ? "needs a password" : null,
+        Server.PunkBuster ? "needs PunkBuster" : null,
         Favorite ? "favorite" : null
     }.OfType<string>());
 
