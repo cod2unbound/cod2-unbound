@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from "react"
 import { ConfirmDialog } from "@/components/confirm"
 import { dialogFooter, dialogPanel, dialogText, dialogTitle, fieldInput, segmentGroup, segmentItem, sheetButton, sheetHead, sheetPanel, sheetProminent, sheetSymbol } from "@/components/controls"
 import { Banner, Group, Mark, Row, Section } from "@/components/parts"
+import { SecretInput } from "@/components/secret-input"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { overLine } from "@/core/host-notice"
 import { keysSilentWords, whoCanJoin } from "@/lib/key-silence.ts"
@@ -251,8 +251,7 @@ function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean, 
             : state.locked ? "This match already asks for one. Type a new one to change it."
               : "Leave empty for an open match. Players are asked for it when they join."}
         >
-          <Input
-            type="password"
+          <SecretInput
             className={cn(fieldInput, "w-40", !fits && "border-negative")}
             value={password}
             onChange={event => setPassword(event.target.value)}
@@ -260,7 +259,6 @@ function LetIn({ state, onOpen }: { state: HostState; onOpen: (listed: boolean, 
             placeholder={state.locked ? "Unchanged" : "None"}
             aria-label="Password to join"
             aria-invalid={!fits || undefined}
-            autoComplete="off"
             disabled={opening}
           />
         </Row>

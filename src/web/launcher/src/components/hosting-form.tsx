@@ -9,6 +9,7 @@ import { PlayerDownloads } from "@/components/hosting-files"
 import { Rotation } from "@/components/hosting-maps"
 import { Problem, WideRow, type SettingsProps } from "@/components/hosting-rows"
 import { Banner, Group, Row, Section, Status } from "@/components/parts"
+import { SecretInput } from "@/components/secret-input"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -247,8 +248,7 @@ function ServerSettings({ hosting, server, update }: SettingsProps) {
             ? <Problem>This browser no longer has this server’s password. Type it again, or <Button variant="quiet" size="sm" className="h-auto px-0" onClick={() => update({ joinPassword: "" })}>open the server to everyone</Button>.</Problem>
             : joinFits ? "Leave empty for an open server." : <Problem>{passwordRule}</Problem>}
         >
-          <Input
-            type="password"
+          <SecretInput
             className={cn(fieldInput, "w-45", (lost || !joinFits) && "border-negative")}
             value={server.joinPassword}
             placeholder="None"
@@ -258,7 +258,6 @@ function ServerSettings({ hosting, server, update }: SettingsProps) {
             aria-label="Password to join"
             aria-invalid={lost || !joinFits || undefined}
             aria-describedby={id + "join"}
-            autoComplete="off"
           />
         </WideRow>
         <WideRow
@@ -267,8 +266,8 @@ function ServerSettings({ hosting, server, update }: SettingsProps) {
           detail={adminFits ? "For the files you export. A server in this tab is controlled only from this page." : <Problem>{passwordRule}</Problem>}
         >
           <span className="flex items-center gap-2">
-            <Input
-              type={shown ? "text" : "password"}
+            <SecretInput
+              shown={shown}
               className={cn(fieldInput, "w-30 font-mono", shown && "w-45", !adminFits && "border-negative")}
               value={server.adminPassword}
               maxLength={passwordLength}
@@ -277,8 +276,6 @@ function ServerSettings({ hosting, server, update }: SettingsProps) {
               aria-label="Admin password"
               aria-invalid={!adminFits || undefined}
               aria-describedby={id + "admin"}
-              autoComplete="off"
-              spellCheck={false}
             />
             <Button size="sm" aria-label={shown ? "Hide the admin password" : "Show the admin password"} onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</Button>
           </span>
