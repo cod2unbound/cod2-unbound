@@ -6,6 +6,99 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ## [Unreleased]
 
+### For Mac and Windows
+
+These fixes are in the source code but in no Mac or Windows program yet. They
+come with the next Mac and Windows release.
+
+- Watching a recording leaves your own settings alone. A server can change a
+  setting of your game, and a recording made there changed it again each time
+  you watched it.
+- A ban holds on a server you start in the game and play on yourself. A player
+  banned with `banUser` could come straight back in, and `unbanUser` did
+  nothing.
+- The check beside a server says that some of the settings a server changes can
+  stay that way after you leave. It used to say that they apply only while you
+  play there.
+- The log of a server you host from the launcher no longer shows needless lines
+  such as `Unknown command "empty"`.
+- The launcher offers an update, and lists it in What's New, only when the
+  release has a file for your system.
+
+## [0.6.0] - 2026-12-25
+
+Call of Duty 2 multiplayer in a browser tab, with nothing to install. You need
+your own copy of the game. This release is for the browser only: the Mac and
+Windows programs stay at 0.5.3 and need no update.
+
+### For players
+
+#### New
+
+- Play in a browser at [web.cod2unbound.com](https://web.cod2unbound.com), on a
+  computer with a keyboard and a mouse. Chrome, Brave and Firefox were tested on
+  a Mac, and Brave, Edge and Firefox on Windows.
+- Setup copies the files it needs from the folder of your own Call of Duty 2,
+  version 1.3, into the browser: about 3.7 GB. They are not uploaded. To join
+  servers you need your CD key.
+- Join Original 1.3 and CoD2x servers on the internet, from the list, by address
+  or from a link. When a server uses its own map or mod, the game downloads it
+  as you join.
+- Play zPAM matches. Search and Destroy was played to the end on our own servers
+  with zPAM 3.36 and 4.13.
+- Host a match from the tab. Others join with a link or the address, from a
+  browser or with the Mac or Windows game. You can set a password, use your own
+  maps and mods or zPAM's rules, change to the next map and kick players.
+- Watch recordings. Library shows the rounds and kills of a recording; play it
+  in the game and jump forward or back.
+- Use your config. Import a config file and look at every line before anything
+  changes. Check-up and History are there too.
+- Remove everything again. Settings › Advanced lists what this browser keeps,
+  with its size, and deletes it. Removing your CD key is a separate choice.
+
+#### Fixed
+
+The page was online before this release. These faults were in it and are gone:
+
+- The mouse felt heavy on slow graphics chips, because too many finished frames
+  waited there.
+- A new player's first download from a server could be refused.
+- Browsers asked to save the password of a match.
+- The game waited for the Full Screen button. Now your first click or key in the
+  game fills the screen, unless you chose In This Tab.
+- On Windows, scroll bars showed around the bar over a match you host.
+
+### Known limitations
+
+- In Brave and Firefox, Esc also leaves full screen. Your next click or key in
+  the game brings it back.
+- In Brave, a match you host keeps the picture size it started with in full
+  screen until it ends, because Brave doesn't tell the page the real size of the
+  screen.
+- Brave blocks crash reports, even if you allowed them.
+- A server you host ends when you close its tab.
+- Maps and mods that players get from your tab are slow: about a minute for each
+  megabyte.
+- With Original 1.3, a server you host can offer up to nine map or mod files,
+  fewer with long names.
+- On a slow computer, the first join on a zPAM server from a new browser can end
+  on a black screen that asks you to download zPAM. Reconnect once.
+- You can't join servers on your own network from a browser. Use the app for Mac
+  or Windows for those.
+- CoD2x servers know a browser player by an ID made from the CD key. A server
+  that isn't hosted in a browser can't tell a copied ID from yours, so somebody
+  with a changed game could get it banned.
+- On somebody else's Original 1.3 server, a kick or ban for one browser player
+  can keep other browser players out too, because all of them reach the server
+  from the same address.
+- After a game in the browser, your CD key can stay "in use" for the installed
+  game for up to about a quarter of an hour.
+
+### Technical
+
+- Game traffic goes through the CoD2 Unbound relay, because a web page can't
+  send it by itself.
+
 ## [0.5.3] - 2026-12-24
 
 Uninstall with a choice for your files, a Kick that works for every player, and
