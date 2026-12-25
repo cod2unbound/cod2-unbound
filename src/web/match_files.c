@@ -6,6 +6,13 @@
 #include "PC/qcommon/net_hardening.h"
 #include <string.h>
 
+extern void Com_Printf(const char *format, ...);
+extern int Com_sprintf(char *dest, int size, const char *format, ...);
+extern void FS_FCloseFile(fileHandle_t file);
+extern void MSG_WriteByte(msg_t *msg, int value);
+extern void MSG_WriteShort(msg_t *msg, int value);
+extern void MSG_WriteLong(msg_t *msg, int value);
+extern void MSG_WriteString(msg_t *msg, const char *text);
 extern Bool Dvar_GetBool(const char *name);
 extern const char *Dvar_GetString(const char *name);
 /* The engine's own function under another name (src/web/seams/sv_client_mp/01.inc). */
