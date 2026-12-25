@@ -1631,8 +1631,10 @@ challenge_found:
     if (svsLocal->time - challenge->firstTime <= 5000 || NET_CompareAdr(from, *SV_MasterAddress())) {
 #endif
 #if COD2_IS_PATCH_13
-
-        SV_AuthorizeRequest(from, challenge->challenge, NULL);
+        /* Mac 1.3 (0x17dc80) passes on the hash of the player's key as it came. The
+           key server knows a player by address and hash, so two players behind one
+           address each get their own number, and a ban meets the right one. */
+        SV_AuthorizeRequest(from, challenge->challenge, SV_Cmd_Argc() == 3 ? SV_Cmd_Argv(2) : NULL);
 #else
         SV_AuthorizeRequest(from, challenge->challenge);
 #endif

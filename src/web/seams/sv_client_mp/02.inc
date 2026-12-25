@@ -6,11 +6,11 @@
     int inReach = Web_KeyServerInReach();
     if ((inReach && svsLocal->time - svsLocal->sv_lastTimeMasterServerCommunicated <= 1200000) ||
         svsLocal->time - challenge->firstTime <= (inReach ? 7000 : 5000) || NET_CompareAdr(from, *SV_MasterAddress())) {
-        /* Players in other browsers all have the relay's address, and the key server's number for it would
-           be one for all of them. The hash of the key says whose answer this is; the relay looks for it. */
+        /* As the other builds do. The relay passes on only what can be a hash, and it gives players in other
+           browsers, who all have its address, a number of their own by it. */
         const char *hash = SV_Cmd_Argc() == 3 ? SV_Cmd_Argv(2) : "";
         size_t length = strspn(hash, "0123456789abcdefABCDEF");
-        if (!Web_FromMatchAddress(from) || !length || length > 32 || hash[length])
+        if (!length || length > 32 || hash[length])
             hash = NULL;
         SV_AuthorizeRequest(from, challenge->challenge, hash);
         return;
