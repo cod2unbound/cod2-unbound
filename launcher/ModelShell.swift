@@ -10,6 +10,8 @@ import UserNotifications
 enum LaunchProblem: Equatable, Identifiable {
     /// The saved game data folder isn't there (moved, or its drive isn't connected).
     case dataMissing(String)
+    /// The folder is there and some of its archives are not.
+    case filesMissing(String, [String])
     case dataPathTooLong(String)
     /// This copy of the app is missing the game itself.
     case helperMissing
@@ -19,6 +21,7 @@ enum LaunchProblem: Equatable, Identifiable {
     var message: String {
         switch self {
         case .dataMissing: "The game data folder has moved or its drive isn’t connected."
+        case .filesMissing(_, let names): GameFilesWords.problem(GameFilesLook(missing: names)) ?? ""
         case .dataPathTooLong: GameDataFolder.pathTooLongMessage
         case .helperMissing: "This copy of CoD2 Unbound is missing the game itself. Download CoD2 Unbound again to put it back."
         case .other(let text): text
@@ -27,16 +30,24 @@ enum LaunchProblem: Equatable, Identifiable {
     /// The path to show under the message, when there is one.
     var path: String? {
         switch self {
-        case .dataMissing(let path), .dataPathTooLong(let path): PathDisplay.short(path)
+        case .dataMissing(let path), .filesMissing(let path, _), .dataPathTooLong(let path): PathDisplay.short(path)
         default: nil
         }
     }
     var fixTitle: String {
         switch self {
         case .dataMissing, .dataPathTooLong: "Choose Folder…"
+        case .filesMissing: "Check Again"
         case .helperMissing: "Open Releases Page"
         case .other: "Try Again"
         }
+    }
+    /// Beside Check Again: another copy of the game is the other way out.
+    var offersFolder: Bool { if case .filesMissing = self { true } else { false } }
+    /// Why the game's folder at `path` can't be used, or nil when nothing is missing.
+    static func data(at path: String, complete: Bool) -> LaunchProblem? {
+        let gone = GameFilesCheck.gone(path)
+        return gone.isEmpty ? complete ? nil : .dataMissing(path) : .filesMissing(path, gone)
     }
 }
 
@@ -62,6 +73,29 @@ enum PlayerNameRules {
         NSApp.windows.forEach { $0.orderOut(nil) }
         // Reconnecting at launch: the window doesn't exist yet, so it hides when it appears.
         if launcherWindow == nil { hideLauncherWindowOnAppear = true }
+    }
+    /// A launcher that ended while the game had the screen left macOS with "no window", and macOS gives the next
+    /// start none either. Without a game its window always shows; one that is about to start a game waits for it.
+    var needsWindowAtStart: Bool {
+        guard !gameRunning, onboard || (pendingLink == nil && !fastPlay) else { return false }
+        return launcherWindow.map { !$0.isVisible && !$0.isMiniaturized } ?? true
+    }
+    func showWindowAtStart() {
+        guard !snapshot else { return }
+        Task { [weak self] in
+            // The window's scene can take a moment to say how it is opened.
+            for _ in 0..<50 {
+                guard let self, self.needsWindowAtStart else { return }
+                self.bringBackWindow()
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+    /// The main window in front, also when macOS never made it or something took it off the screen.
+    func bringBackWindow() {
+        if launcherWindow?.isVisible != true { openWindowHandler?(.main) }
+        (launcherWindow ?? NSApp.windows.first)?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
     /// Watch, in Library: once the game has ended, the launcher goes back to where the recording was started.
     func watch(_ recording: URL, at time: Int? = nil) {
@@ -97,7 +131,7 @@ enum PlayerNameRules {
     func quitGame(then completion: (@MainActor () -> Void)? = nil) {
         guard let pid = activeGamePID, let game = NSRunningApplication(processIdentifier: pid) else { completion?(); return }
         quitGameTask?.cancel()
-        quittingGame = true
+        quittingGame = true; gameQuitHere = true
         notice = "Quitting Call of Duty 2…"
         if !game.terminate() { engine?.terminate() }
         quitGameTask = Task { [weak self] in
@@ -112,7 +146,7 @@ enum PlayerNameRules {
             self.quittingGame = false
             if self.notice == "Quitting Call of Duty 2…" { self.notice = "" }
             if !game.isTerminated && self.activeGamePID == pid {
-                self.notice = "The game didn’t quit. Switch to it and quit from its own menu."
+                self.noticeAboutGame("The game didn’t quit. Switch to it and quit from its own menu.")
             }
             completion?()
         }
@@ -137,7 +171,7 @@ enum PlayerNameRules {
         failedDemo = demo; failedDemoTime = time; failedMenuLaunch = atMenu
         let problem: LaunchProblem
         if GameDataFolder.pathProblem(dataPath) != nil { problem = .dataPathTooLong(dataPath) }
-        else if !dataPath.isEmpty, currentGameData() == nil { problem = .dataMissing(dataPath) }
+        else if !dataPath.isEmpty, let missing = LaunchProblem.data(at: dataPath, complete: currentGameData() != nil) { problem = missing }
         else if !FileManager.default.isExecutableFile(atPath: chosenEngine.executable(in: gameBundle).path) { problem = .helperMissing }
         else { problem = .other(error.localizedDescription) }
         launchProblem = problem
@@ -146,14 +180,15 @@ enum PlayerNameRules {
         recordUsage(.errorShown(.gameCouldNotStart))
     }
     /// The Game Couldn't Start sheet's default action.
-    func fixLaunchProblem() {
+    func fixLaunchProblem(choosingFolder: Bool = false) {
         let problem = launchProblem, demo = failedDemo, time = failedDemoTime, atMenu = failedMenuLaunch
         dismissSheet(); launchProblem = nil; failedDemo = nil; failedDemoTime = nil; failedMenuLaunch = false
         switch problem {
+        case .filesMissing where choosingFolder: chooseGameFolderAndLaunch(atMenu: atMenu)
         case .dataMissing, .dataPathTooLong: chooseGameFolderAndLaunch(atMenu: atMenu)
         case .helperMissing: NSWorkspace.shared.open(AppUpdate.releases)
-        // Try Again repeats what failed: the recording, when one was starting, not the game's menu.
-        case .other, nil: play(demo: demo, at: time, atMenu: atMenu)
+        // Try Again and Check Again repeat what failed: the recording, when one was starting, not the game's menu.
+        case .filesMissing, .other, nil: play(demo: demo, at: time, atMenu: atMenu)
         }
     }
     /// Choose Folder… from the sheet: a valid folder is remembered and the game starts; a wrong one says what's missing.
@@ -174,7 +209,7 @@ enum PlayerNameRules {
                 self.notice = "That folder has \(survey.found) of the 16 game archives. Choose the Call of Duty 2 folder that contains “main” with iw_00.iwd through iw_15.iwd."
                 return
             }
-            if let problem = GameDataFolder.pathProblem(valid) {
+            if let problem = self.gameFolderProblem(valid, inUse: true) {
                 self.notice = problem
                 return
             }
@@ -241,7 +276,7 @@ enum PlayerNameRules {
     func openDemo(_ url: URL) {
         showMainWindow()
         guard !onboard else { notice = "Finish setup, then open the recording again."; return }
-        guard !gameRunning else { notice = "Close the game before watching a recording."; return }
+        guard !gameRunning else { noticeAboutGame("Close the game before watching a recording."); return }
         recordings.watched = nil
         let folder = home.appendingPathComponent("main/demos")
         if url.standardizedFileURL.deletingLastPathComponent().path == folder.standardizedFileURL.path {
@@ -268,7 +303,8 @@ enum PlayerNameRules {
     func openConfigFile(_ url: URL) {
         showMainWindow()
         guard canImport else {
-            notice = onboard ? "Finish setup, then open the config again." : gameRunning ? "Close the game, then open the config again." : "Finish the import that is open, then open this config."
+            if gameRunning && !onboard { noticeAboutGame("Close the game, then open the config again.") }
+            else { notice = onboard ? "Finish setup, then open the config again." : "Finish the import that is open, then open this config." }
             return
         }
         navigate(to: .configs)
@@ -315,7 +351,7 @@ enum PlayerNameRules {
     /// The sidebar plate's second line: the next game's loadout.
     var playerPlateDetail: String {
         if let name = nextGameLoadoutName ?? playerLoadoutName { return "\(name) loadout" }
-        return keyVerified ? "CD key verified" : "CD key needed"
+        return keyVerified ? "CD key looks right" : "CD key needed"
     }
     /// Saves as the person types, after a short pause (one History entry per pause, not per key).
     func schedulePlayerNameSave(_ name: String) {

@@ -29,6 +29,7 @@ import UserNotifications
         // Only the delegate is set here; permission is asked when the first notification would be useful.
         if ShellNotifications.available { UNUserNotificationCenter.current().delegate = self }
         LauncherState.model.boot()
+        LauncherState.model.showWindowAtStart()
         if let path = ProcessInfo.processInfo.environment["COD2_DUMP_MENUS"] { MenuDump.schedule(to: path) }
     }
     /// Join links, demos and configs from Finder, a browser or the Dock icon (ModelShell.swift).

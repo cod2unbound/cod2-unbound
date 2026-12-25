@@ -122,6 +122,7 @@ public sealed record HostedContentPresentation(HostedServer Server, HostedConten
     public bool ShowsDownloadAddress => ShowsPlayerDownloads && Server.Rules == HostedRules.Public;
     public string DownloadsLine => HostingCustom.DownloadsLine(Server, Content);
     public HostingDownloadCheck DownloadAddress => HostingDownloads.Check(Server.DownloadAddress);
+    public bool OutOfRoom => HostingCustom.OutOfRoom(Server, Content);
     public string? RunningLine => HostingCustom.RunningLine(Server, Content);
 
     public HostedServer SelectMod(string name)

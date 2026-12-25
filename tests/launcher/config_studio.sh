@@ -13,7 +13,7 @@ taskpolicy -b nice -n 19 /usr/bin/xcrun swiftc -j 1 \
     "$root/launcher/ConfigStudioSession.swift" "$root/launcher/ConfigCatalog.swift" "$root/launcher/ConfigStudioModel.swift" \
     "$root/launcher/InputDevices.swift" "$root/launcher/ConfigBindings.swift" "$root/launcher/ConfigChains.swift" \
     "$root/launcher/ConfigImport.swift" "$root/launcher/ConfigImportSafety.swift" "$root/launcher/ConfigImportCatalogAdapter.swift" \
-    "$root/launcher/ConfigRules.swift" "$root/launcher/ConfigCheckup.swift" "$root/launcher/Theme.swift" "$root/launcher/ConfigStudioStyle.swift" \
+    "$root/launcher/ConfigRules.swift" "$root/launcher/ConfigReadyCheck.swift" "$root/launcher/ReadyCheckWords.swift" "$root/launcher/ConfigCheckup.swift" "$root/launcher/Theme.swift" "$root/launcher/ConfigStudioStyle.swift" \
     "$root/launcher/ConfigStudioBinds.swift" "$root/launcher/ConfigStudioCheckup.swift" \
     "$root/tests/launcher/ConfigStudioModelTests.swift" "$root/tests/launcher/ConfigStudioTabsTests.swift" \
     "$root/tests/launcher/ConfigStudioAcceptanceTests.swift" \

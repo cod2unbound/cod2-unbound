@@ -27,8 +27,8 @@ function Invoke-KitProblemReport {
 
             $observed = Wait-KitCondition {
                 foreach ($window in [KitDesktop]::VisibleProcessWindows($run.Process.Id)) {
-                    $copy = Find-KitControl $window 'ProblemReportCopyDetails' -AllowOffscreen
-                    if ($copy) { return $window }
+                    $box = Find-KitControl $window 'PlayerReportWhat' -AllowOffscreen
+                    if ($box) { return $window }
                 }
             } 10 'the report on any launcher window'
             $front = [KitDesktop]::GetForegroundWindow()
@@ -39,10 +39,8 @@ function Invoke-KitProblemReport {
             }
 
             Save-KitWindow $owner (Join-Path $evidence 'report.png')
-            $details = Find-KitControl $owner 'Details that go in the report' -Name -AllowOffscreen
-            $text = $null
-            if ($details -and $details.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern,[ref]$text) -and
-                $text.DocumentRange.GetText(16384) -notlike "CoD2 Unbound $expectedVersion*") {
+            $detail = Find-KitControl $owner 'PlayerReportApp' -AllowOffscreen
+            if (-not $detail -or $detail.Current.Name -notlike "CoD2 Unbound $expectedVersion*") {
                 throw 'The problem-report version differs from the installed launcher.'
             }
         } catch {

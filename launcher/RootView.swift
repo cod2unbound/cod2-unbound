@@ -247,7 +247,7 @@ struct PlayerPlate: View {
         .modifier(PlayerTagPlate(fill: palette.hover, stroke: palette.panelStroke))
         .disabled(model.onboard)
         .help("Your name, CD key and the loadout for your next game")
-        .accessibilityLabel("\(plain), \(model.keyVerified ? "CD key verified" : "no CD key yet"). Open your player card")
+        .accessibilityLabel("\(plain), \(model.keyVerified ? "CD key looks right" : "no CD key yet"). Open your player card")
         .popover(isPresented: $model.playerCardPresented, arrowEdge: .trailing) { PlayerCardPopover(model: model) }
     }
 }
@@ -314,6 +314,9 @@ struct NoticeBanner: View {
             if model.gameRunning { Button("Return to Game", action: model.returnToGame).glassAction().controlSize(.large) }
             if let report = model.crashReport {
                 Button(report.lastPathComponent.hasPrefix("game-") ? "Show Game Log" : "Show Crash Report") { NSWorkspace.shared.activateFileViewerSelecting([report]) }.glassAction().controlSize(.large)
+            }
+            if let address = model.joinAgainAddress {
+                Button("Join Again") { model.join(address, source: .list) }.glassAction().controlSize(.large)
             }
             if !model.gameRunning {
                 SymbolButton("xmark", label: "Dismiss message", help: "Dismiss") {

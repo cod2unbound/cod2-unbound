@@ -28,6 +28,19 @@ internal static partial class Program
                     throw new InvalidDataException($"byte {row.Int("at")}: {answer}");
             }
         });
+        Check("the files Launch names as gone match the Mac", () =>
+        {
+            foreach (var row in fixture.GetProperty("gone").EnumerateArray())
+            {
+                var folder = new MemoryPlatform("C:/data");
+                foreach (string name in Names(row, "there"))
+                    folder.PutFile(name);
+                var gone = GameArchives.Gone(folder, "C:/data");
+                Sequence(Names(row, "gone"), gone);
+                Equal(row.String("problem"), GameFilesWords.Problem(new(gone, [], [])));
+                Equal(gone.IsEmpty ? LaunchRecoveryKind.Folder : LaunchRecoveryKind.Files, LaunchRecovery.Classify("C:/data", false, true, "error", gone).Kind);
+            }
+        });
         Check("game file check finds a copy that stopped at any place", () =>
         {
             for (int length = 0; length < whole.Length; length += 97)
