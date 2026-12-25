@@ -22,7 +22,7 @@
                 <SelectorBarItem Text="Hosting" AutomationProperties.AutomationId="HostingTab" AccessKey="T" />
             </SelectorBar>
             <StackPanel x:Name="BrowserTools" Grid.Column="1" Orientation="Horizontal" Spacing="12">
-                <AutoSuggestBox x:Name="SearchBox" Width="280"
+                <AutoSuggestBox x:Name="SearchBox" Width="280" VerticalAlignment="Center"
                                 PlaceholderText="Search servers, maps or mods"
                                 AutomationProperties.Name="Search servers, maps or mods"
                                 AutomationProperties.AcceleratorKey="Ctrl+F"
@@ -63,13 +63,13 @@
                                         <Border Style="{StaticResource CardDivider}" Height="1" />
                                         <Grid Style="{StaticResource InsetFormRow}" ColumnDefinitions="*,Auto">
                                         <TextBlock Text="Game mode" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                            <ComboBox x:Name="FilterMode" Grid.Column="1" SelectionChanged="OnFilterSelection"
+                                            <ComboBox x:Name="FilterMode" Grid.Column="1" VerticalAlignment="Center" SelectionChanged="OnFilterSelection"
                                                       AutomationProperties.Name="Game type" />
                                         </Grid>
                                         <Border Style="{StaticResource CardDivider}" Height="1" />
                                         <Grid Style="{StaticResource InsetFormRow}" ColumnDefinitions="*,Auto">
                                             <TextBlock Text="Ping" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                            <ComboBox x:Name="FilterPing" Grid.Column="1" SelectionChanged="OnFilterSelection"
+                                            <ComboBox x:Name="FilterPing" Grid.Column="1" VerticalAlignment="Center" SelectionChanged="OnFilterSelection"
                                                       AutomationProperties.Name="Maximum ping" />
                                         </Grid>
                                         <Border Style="{StaticResource CardDivider}" Height="1" />
