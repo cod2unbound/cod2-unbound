@@ -28,8 +28,8 @@ public sealed partial class MainWindow
         var mainSheet = SheetPresentation.ActiveSheet(mainRoot);
         var settingsSheet = SheetPresentation.ActiveSheet(settings?.DialogRoot);
         StartupTrace.Mark($"launcher close requested busy={busy} settings={settings is not null}");
-        if ((mainSheet is not ProblemReportDialog && KeepCloseModalOpen(this, mainRoot)) ||
-            (settings is not null && settingsSheet is not ProblemReportDialog && KeepCloseModalOpen(settings, settings.DialogRoot)))
+        if ((!CanDismiss(mainSheet) && KeepCloseModalOpen(this, mainRoot)) ||
+            (settings is not null && !CanDismiss(settingsSheet) && KeepCloseModalOpen(settings, settings.DialogRoot)))
             return;
         if (updateRequest is not null && session.Updates.State.Phase == UpdatePhase.Installing)
         {
@@ -40,9 +40,9 @@ public sealed partial class MainWindow
 
         bool queued = busy;
         closeRequested = queued;
-        if ((settingsSheet ?? mainSheet) is ProblemReportDialog report)
+        if ((settingsSheet ?? mainSheet) is { } report && CanDismiss(report))
         {
-            // The report has no unsaved work. Hide resolves it as Cancel so its
+            // The report holds nothing that was typed. Hide resolves it as Cancel so its
             // owning command can unwind before the windows are torn down.
             StartupTrace.Mark($"launcher close dismissing problem report owner={(settingsSheet is null ? "main" : "settings")}");
             report.Hide();
@@ -60,6 +60,8 @@ public sealed partial class MainWindow
         }
         await CompleteCloseAsync();
     }
+
+    private static bool CanDismiss(ContentDialog? sheet) => sheet is ProblemReportDialog or PlayerReportDialog { HasUnsent: false };
 
     private void ExplainCloseRefusal(string message)
     {

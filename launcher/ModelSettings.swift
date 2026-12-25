@@ -809,7 +809,7 @@ extension KeyStore {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(reportDetails.text, forType: .string)
     }
-    /// Report a Problem › Open GitHub: the prefilled bug form in the browser. The app itself sends nothing.
+    /// Open GitHub, when the project's form takes no reports: the prefilled bug form in the browser.
     func openIssue() {
         if let url = reportDetails.issueURL(), !snapshot { NSWorkspace.shared.open(url) }
     }

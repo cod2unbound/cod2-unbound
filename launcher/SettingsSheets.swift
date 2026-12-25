@@ -140,8 +140,8 @@ private struct NoteRow: View {
     }
 }
 
-/// Opens GitHub's bug form in the browser, filled in with these lines. The app itself sends nothing.
-struct ReportProblemSheet: View {
+/// The way over GitHub's own form, for when the project's form takes no reports. The app itself sends nothing.
+struct GitHubReportSheet: View {
     @ObservedObject var model: LauncherModel
     @Environment(\.palette) private var palette
     @State private var copied = false
@@ -149,7 +149,7 @@ struct ReportProblemSheet: View {
     var body: some View {
         let details = model.reportDetails
         SheetScaffold(icon: .symbol("ladybug"), title: "Report a problem",
-                      message: "Opens a new issue on GitHub in your browser, filled in with the details below. You can edit everything before you post it.",
+                      message: "The form that needs no account can’t be used at the moment. This opens a new issue on GitHub in your browser instead, filled in with the details below. You need a GitHub account to post it.",
                       actions: [SheetAction(title: copied ? "Copied" : "Copy Details", symbol: copied ? "checkmark" : nil, role: .leading) {
                                     model.copyVersionInfo(); copied = true
                                 },

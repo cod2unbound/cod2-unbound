@@ -195,6 +195,10 @@ struct MediaEntry: Identifiable {
     /// The review harness's usage-data state (a build with a key, the answer and the number); the
     /// real store is never touched in preview mode.
     @Published var previewUsage: (consent: UsageConsent, install: UUID?)?
+    /// What was typed into Report a Problem stays while the launcher runs, so that a sheet closed by mistake loses nothing.
+    var reportDraft: PlayerReport?
+    lazy var reportSender = Self.reportSender(snapshot: snapshot)
+    var previewReport: ReportPreview?
     /// The review harness's state of the problem report sheet.
     var previewProblemReport: ProblemReportPhase?
     /// Setup keeps its Usage data step once it was due, so answering it doesn't renumber the steps.

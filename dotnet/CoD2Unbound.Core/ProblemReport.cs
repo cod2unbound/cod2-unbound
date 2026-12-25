@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 
 namespace CoD2Unbound.Core;
@@ -56,6 +57,9 @@ public sealed partial class ProblemReportPrivacy(string profile, string localApp
 
 public sealed record ProblemReport(string Details, string IssueUrl)
 {
+    /// <summary>The same details for the project's own form, each one a line the player can leave out.</summary>
+    public ImmutableDictionary<ReportFact, string> Facts { get; private init; } = ImmutableDictionary<ReportFact, string>.Empty;
+
     public static ProblemReport Create(string version, string build, string editions, string os, string renderer,
         string display, string adapters, string attached, ProblemReportPrivacy privacy)
     {
@@ -71,7 +75,14 @@ public sealed record ProblemReport(string Details, string IssueUrl)
         string[] fields = [Field("version", release), Field("game_versions", editions), Field("windows", os),
             Field("graphics_display", $"{graphics} · {display}\nGraphics adapters: {adapters}\nDisplay attached to: {attached}")];
         return new(details, "https://github.com/cod2unbound/cod2-unbound/issues/new?template=windows_bug_report.yml&" +
-            string.Join('&', fields));
+            string.Join('&', fields))
+        {
+            Facts = new (ReportFact Fact, string Text)[]
+            {
+                (ReportFact.App, $"{release} for Windows"), (ReportFact.Games, editions), (ReportFact.System, os),
+                (ReportFact.Graphics, adapters == "Unavailable" ? graphics : $"{graphics} · {adapters}"), (ReportFact.Window, display)
+            }.Select(row => (row.Fact, Text: PlayerReport.Fact(row.Text))).Where(row => row.Text is not null).ToImmutableDictionary(row => row.Fact, row => row.Text!)
+        };
 
         static string Field(string key, string value) => key + "=" + Uri.EscapeDataString(value);
     }
