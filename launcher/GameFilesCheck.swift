@@ -26,6 +26,17 @@ enum GameArchives {
         }
         return best
     }
+    /// What is gone from a folder the game was set up with, from the archives that are there (lower case, with
+    /// `main/`). Nothing when none of the sixteen is there: then the folder has moved or its drive isn't connected.
+    static func gone(_ there: Set<String>) -> [String] {
+        let missing = names.map { "main/" + $0 }.filter { !there.contains($0) }
+        guard missing.count < names.count else { return [] }
+        // The English game's own sentences. Without them an error in the game shows only its internal name. Between
+        // its two neighbours it is a gap; other languages can be numbered differently, so nothing is said of them.
+        func english(_ number: Int) -> String { String(format: "main/localized_english_iw%02d.iwd", number) }
+        let sentences = there.contains(english(8)) && there.contains(english(10)) && !there.contains(english(9))
+        return missing + (sentences ? [english(9)] : [])
+    }
 }
 
 /// One archive of the game as it is on disk: `main/iw_07.iwd`, its size and its file date.
@@ -125,6 +136,11 @@ enum GameFilesCheck {
             return GameFile(name: "main/" + name, bytes: Int64(info.st_size),
                             modified: Int64(info.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(info.st_mtimespec.tv_nsec))
         }
+    }
+    /// The archives gone from `folder`, for Launch; nothing when the folder itself can't be read.
+    static func gone(_ folder: String) -> [String] {
+        guard let files = try? files(folder) else { return [] }
+        return GameArchives.gone(Set(files.map { $0.name.lowercased() }))
     }
     static func isGameArchive(_ name: String) -> Bool {
         let lower = name.lowercased()

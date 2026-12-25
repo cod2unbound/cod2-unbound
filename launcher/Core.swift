@@ -542,15 +542,25 @@ enum GameDataFolder {
 /// nil for one it reconnected to (after Quit Launcher Only or a force-quit), whose status it can't see.
 enum GameExit {
     /// unexpected: Home says the game closed unexpectedly; report: the file Show Game Log opens.
-    static func outcome(code: Int32?, sessionLog: () -> URL?, crashReport: () -> URL?) -> (unexpected: Bool, report: URL?) {
+    /// others: a game the launcher only found running was open beside its own. That one has no exit status, so a
+    /// normal end of the launcher's game says nothing about it: its report does.
+    static func outcome(code: Int32?, others: Bool = false, sessionLog: () -> URL?, crashReport: () -> URL?) -> (unexpected: Bool, report: URL?) {
         // 1 is Exit in CoD2x's machine identity dialog, a normal close.
-        if code == 0 || code == 1 { return (false, nil) }
-        if code != nil { return (true, sessionLog() ?? crashReport()) }
+        let normal = code == 0 || code == 1
+        if normal && !others { return (false, nil) }
+        if code != nil && !normal { return (true, sessionLog() ?? crashReport()) }
         // Unknown status: only a crash or freeze report written during this game says something went wrong.
         // The newest session log exists after every game, so it says nothing either way.
         guard let report = crashReport() else { return (false, nil) }
         return (true, report)
     }
+    /// A game that ended normally within seconds of a join from the launcher: the player gets a way to join again.
+    /// Not after a crash, which has its own notice, and not when the player quit it in the launcher.
+    static func leftEarly(joined: Date?, ended: Date, unexpected: Bool, quitHere: Bool) -> Bool {
+        guard let joined, !unexpected, !quitHere else { return false }
+        return (0...15).contains(ended.timeIntervalSince(joined))
+    }
+    static func leftEarlyNotice(server: String) -> String { "The game closed a few seconds after it joined “\(server)”." }
 }
 
 enum CrashReports {

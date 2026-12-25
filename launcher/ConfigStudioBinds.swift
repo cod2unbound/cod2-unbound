@@ -306,10 +306,24 @@ struct ConfigCommandWords: Equatable { let text: String; let literal: Bool }
     var bindings: ConfigBindings? {
         guard let catalog = studio.catalog, let current = studio.current else { return nil }
         if let cache = bindingsCache, cache.data == current.data { return cache.value }
-        let value = ConfigBindings(document: current.document, catalog: catalog, mode: studio.mode)
+        let value = ConfigBindings(document: current.document, catalog: catalog, mode: studio.mode, gameKeys: studio.gameKeys)
         bindingsCache = (current.data, value)
         return value
     }
+    func gameKeysChanged() { objectWillChange.send(); bindingsCache = nil }
+    /// The game's files can't be read and the loadout leaves keys to the game, so some of its keys can't be shown.
+    /// A file that begins with "unbindall", as the game writes it, leaves none.
+    var gameKeysUnseen: Bool {
+        studio.gameKeysMissing && studio.current.map { !$0.document.commands.contains { $0.kind == .unbindall } } == true
+    }
+    /// Which of an action's keys the game set, in words; nil when the loadout names them all.
+    func gameKeyWords(_ row: ConfigBindingRow) -> String? {
+        let own = row.keys.filter { bindings?.entry(for: $0)?.fromGame == true }
+        if own.isEmpty { return nil }
+        if own.count == row.keys.count { return own.count == 1 ? "The game’s own key" : "The game’s own keys" }
+        return own.map(keyName).joined(separator: " and ") + (own.count == 1 ? " is the game’s own key" : " are the game’s own keys")
+    }
+    func isGameKey(_ key: EngineKey?) -> Bool { key.flatMap { bindings?.entry(for: $0) }?.fromGame == true }
     func rows(in group: ConfigBindingGroup) -> [ConfigBindingRow] {
         guard let bindings else { return [] }
         let text = query.trimmingCharacters(in: .whitespaces)
@@ -373,14 +387,21 @@ struct ConfigCommandWords: Equatable { let text: String; let literal: Bool }
     }
     func describe(_ entry: ConfigBindingEntry?) -> String {
         guard let entry else { return "Not bound" }
+        if [96, 126].contains(entry.key.number) { return "Opens the console" }
         if let action = action(named: entry.actionName) { return action.title }
         if let chain = ownedChain(on: entry.key) { return chain.name ?? "Advanced bind" }
-        let kind = studio.current.map { ConfigChains.inspect(key: entry.key.spelling, document: $0.document).kind }
-        switch kind {
+        switch inspect(entry)?.kind {
         case .multiCommand?: return "Several commands"
         case .settingCycle?: return "Toggle"
         default: return "Custom bind"
         }
+    }
+
+    /// What a key's script does. The game's own key isn't in the loadout, so its line is added for the reading.
+    func inspect(_ entry: ConfigBindingEntry) -> ConfigChainInspection? {
+        guard var document = studio.current?.document else { return nil }
+        if entry.fromGame { try? document.setBind(key: entry.key.spelling, binding: entry.binding) }
+        return ConfigChains.inspect(key: entry.key.spelling, document: document)
     }
 
     // MARK: Capture
@@ -456,8 +477,9 @@ struct ConfigCommandWords: Equatable { let text: String; let literal: Bool }
     /// Plain words for a pending replacement: what the key does now.
     func reviewText(_ edit: ConfigBindingEdit) -> String {
         guard let conflict = edit.conflict, let key = edit.key else { return "" }
+        let own = conflict.fromGame ? ", which the game set by itself" : ""
         // A key holds one binding in CoD2, so using it here takes it from the other action.
-        return "\(keyName(key)) already does “\(describe(conflict))”. Use it for \(edit.action?.title ?? "this") instead? “\(describe(conflict))” loses this key."
+        return "\(keyName(key)) already does “\(describe(conflict))”\(own). Use it for \(edit.action?.title ?? "this") instead? “\(describe(conflict))” loses this key."
     }
 
     private func commit(_ edit: ConfigBindingEdit, replaceConflict: Bool, undo: UndoManager?) {

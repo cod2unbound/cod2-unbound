@@ -158,7 +158,7 @@ public sealed partial class MainWindow
     {
         if (session.ClientIsRunning)
         {
-            ShowShellNotice(MediaRow.PlayBlocked, InfoBarSeverity.Warning);
+            ShowGameNotice(MediaRow.PlayBlocked, InfoBarSeverity.Warning);
             return;
         }
 

@@ -36,7 +36,7 @@ struct ReadyCheckCard: View {
         let presentation = check.presentation(model, loadout: loadout)
         VStack(alignment: .leading, spacing: 10) {
             if !overrides.isEmpty {
-                fixedBanner(overrides, loadout: loadout, address: address)
+                fixedBanner(overrides, left: presentation.changes.filter { overrides[$0.id] == nil }, loadout: loadout, address: address)
             } else {
                 if let chosen { usingBanner(name(chosen), address: address) }
                 if check.evaluated && check.address == address { evaluation(presentation, loadout: loadout, chosen: chosen, address: address) }
@@ -83,12 +83,12 @@ struct ReadyCheckCard: View {
         case .matches, .serverSets:
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    StudioStatusLabel(title: "Your “\(loadout)” loadout is ready for this server", tone: .positive)
+                    StudioStatusLabel(title: p.title, tone: .positive)
                     Spacer(minLength: 4)
                     detailsButton
                 }
                 if p.kind == .serverSets {
-                    Text("This server sets some of your settings when you join. Some of them can stay that way after you leave.")
+                    Text(ReadyCheckPresentation.serverSetsNote)
                         .font(StudioTypography.help).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 if showDetails { detailsList(p) }
@@ -99,7 +99,7 @@ struct ReadyCheckCard: View {
                 Label { Text(p.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.caution) }
                     icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(palette.caution) }
                     .accessibilityAddTraits(.isHeader)
-                ForEach(p.lines.filter { $0.tone == .caution }) { line in
+                ForEach(p.changes) { line in
                     Text(line.text).font(.system(size: 12)).foregroundStyle(palette.text).lineSpacing(1.5)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -158,8 +158,8 @@ struct ReadyCheckCard: View {
             if let message = p.message {
                 Text(message).font(StudioTypography.help).foregroundStyle(palette.secondary)
             }
-            ForEach(p.lines.filter { $0.tone != .caution }) { line in
-                Text(line.text).font(StudioTypography.help).foregroundStyle(palette.secondary)
+            if let sets = p.serverSets {
+                Text(sets).font(StudioTypography.help).foregroundStyle(palette.secondary)
             }
             ForEach(Array(p.exact.enumerated()), id: \.offset) { _, line in
                 Text(line).font(.typewriter(11)).foregroundStyle(palette.address).textSelection(.enabled)
@@ -178,18 +178,16 @@ struct ReadyCheckCard: View {
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(palette.positive.opacity(0.38), lineWidth: 1))
     }
 
-    private func fixedBanner(_ overrides: [String: String], loadout: String, address: String) -> some View {
-        let values = overrides.keys.sorted().map { setting -> String in
-            let spec = studio.spec(named: setting)
-            return "\(spec?.title ?? "A setting") \(spec.map { ConfigValues.display($0, overrides[setting]) } ?? overrides[setting] ?? "")"
-        }
-        return resolved {
+    /// `left` is what the fix can't change, which the player still has to know.
+    private func fixedBanner(_ overrides: [String: String], left: [ReadyCheckPresentation.Line], loadout: String, address: String) -> some View {
+        resolved {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "checkmark.circle").foregroundStyle(palette.positive).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Fixed for this server only").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.heading)
-                    Text("\(values.joined(separator: ", ")) while you play here. Your “\(loadout)” loadout is unchanged.")
+                    Text("\(ReadyCheckPresentation.values(overrides) { studio.spec(named: $0) }) while you play here. Your “\(loadout)” loadout is unchanged.")
                         .font(StudioTypography.help).foregroundStyle(palette.text)
+                    ForEach(left) { Text($0.text).font(StudioTypography.help).foregroundStyle(palette.caution) }
                     Text("Anything you change in the game during this connection is discarded when you leave.")
                         .font(StudioTypography.help).foregroundStyle(palette.secondary)
                 }

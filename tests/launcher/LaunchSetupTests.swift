@@ -39,6 +39,11 @@ final class QuietApplication: NSApplication {
         }
         try await homeIdle()
         guard try await gameEndsDuringLook() else { exit(1) }
+        let bothEndsTold = try await twoGames(), noticesGo = try await noticeGoesWithGame()
+        guard bothEndsTold && noticesGo else { exit(1) }
+        guard try await joinAgain() else { exit(1) }
+        guard try await windowAtStart() else { exit(1) }
+        guard try await missingFile() else { exit(1) }
         guard try await recordingWithSpace() else { exit(1) }
         guard try await serverDownloads() else { exit(1) }
         guard try wayBackToRecording() else { exit(1) }
@@ -229,6 +234,197 @@ final class QuietApplication: NSApplication {
         try game.watch(file, reading: madeUpReading)
         try await game.waitForEnd()
         expect(!model.gameRunning && model.page == .home && model.notice.hasPrefix("The game closed unexpectedly"), "One that ends with 9 there is still told as a crash.")
+        return failures == 0
+    }
+
+    /// A game the launcher only finds running, as the system would tell of it.
+    private final class FoundGame: NSRunningApplication, @unchecked Sendable {
+        let pid: pid_t, executable: URL
+        nonisolated(unsafe) var ended = false
+        init(pid: pid_t, executable: URL) { self.pid = pid; self.executable = executable; super.init() }
+        override var processIdentifier: pid_t { pid }
+        override var executableURL: URL? { executable }
+        override var isTerminated: Bool { ended }
+    }
+
+    /// The launcher's own game and one started by hand, ending in both orders. Only the first has an exit code.
+    @MainActor private static func twoGames() async throws -> Bool {
+        let game = try StandInGame(), model = game.model, files = FileManager.default, file = game.demos.appendingPathComponent("two.dm_1")
+        let report = model.home.appendingPathComponent("cod2_crash_987654.txt")
+        defer { game.remove(); try? files.removeItem(at: report) }
+        try Data("recording".utf8).write(to: file)
+        var failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        func crash() throws { try Data("made-up report".utf8).write(to: report) }
+        for (own, ownFirst, other) in [(0, true, "crash"), (0, false, "crash"), (1, true, "crash"), (0, true, "end"), (0, false, "end"), (9, true, "end"), (9, false, "end")] {
+            try? files.removeItem(at: report)
+            model.notice = ""; model.crashReport = nil
+            let found = FoundGame(pid: 987_654, executable: GameEngine.original.executable(in: model.gameBundle))
+            try game.watch(file, reading: madeUpReading)
+            model.findApplications = { _ in [found] }
+            try await Task.sleep(for: .milliseconds(600))
+            func endOwn() async throws {
+                try Data("\(own)".utf8).write(to: game.end)
+                for _ in 0..<500 where model.engine != nil { try await Task.sleep(for: .milliseconds(10)) }
+            }
+            func endOther() throws { if other == "crash" { try crash() }; found.ended = true }
+            if ownFirst { try await endOwn() } else { try endOther() }
+            try await Task.sleep(for: .milliseconds(600))
+            let waited = model.gameRunning
+            if ownFirst { try endOther() } else { try await endOwn() }
+            try await game.waitForEnd()
+            let order = ownFirst ? "the launcher's game ends with \(own), then the other one" : "the other game ends first, then the launcher's with \(own)"
+            if other == "crash" || own == 9 {
+                expect(waited && !model.gameRunning && model.notice.hasPrefix("The game closed unexpectedly") && (own == 9 || model.crashReport?.lastPathComponent == report.lastPathComponent) && model.page == .home,
+                       "Two games, \(order)\(other == "crash" ? " crashes" : ""): told as a crash (\(model.notice)).")
+            } else {
+                expect(waited && !model.gameRunning && model.notice.isEmpty && model.recordings.page?.file.url == file, "Two games, \(order): a normal end (\(model.notice)).")
+            }
+            model.recordings.close()
+        }
+        // An old report says nothing about a later game that ran alone.
+        model.findApplications = { _ in [] }; model.notice = ""; model.crashReport = nil
+        try game.watch(file, reading: madeUpReading); try crash()
+        try Data("0".utf8).write(to: game.end); try await game.waitForEnd()
+        expect(!model.gameRunning && model.notice.isEmpty, "A game that ran alone and ended normally is a normal end again.")
+        return failures == 0
+    }
+
+    /// What the launcher says about a running game goes when that game has closed.
+    @MainActor private static func noticeGoesWithGame() async throws -> Bool {
+        let game = try StandInGame(), model = game.model, file = game.demos.appendingPathComponent("notice.dm_1")
+        defer { game.remove() }
+        try Data("recording".utf8).write(to: file)
+        var failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        func end() async throws { try Data("0".utf8).write(to: game.end); try await game.waitForEnd() }
+        model.linkAttempts = 2
+        try game.watch(file, reading: madeUpReading)
+        try model.openLink(LaunchLink.direct("127.0.0.1:28960", password: ""))
+        for _ in 0..<4500 where model.notice.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        let said = model.notice
+        try await end()
+        expect(said.hasPrefix("The game hasn't finished starting") && model.notice.isEmpty, "A link the game couldn't take yet: the notice goes with the game (\(said) | \(model.notice)).")
+        try game.watch(file, reading: madeUpReading)
+        model.openDemo(file)
+        let blocked = model.notice
+        try await end()
+        expect(blocked == "Close the game before watching a recording." && model.notice.isEmpty, "So does the one about a recording that has to wait (\(model.notice)).")
+        try game.watch(file, reading: madeUpReading)
+        model.notice = "Could not save your server library."
+        try await end()
+        expect(model.notice == "Could not save your server library.", "A notice about something else stays.")
+        model.notice = ""
+        return failures == 0
+    }
+
+    /// A game that closes right after a join offers the join again; a crash, Quit Game and a longer game don't.
+    @MainActor private static func joinAgain() async throws -> Bool {
+        let game = try StandInGame(), model = game.model, address = "127.0.0.1:28960"
+        defer { game.remove() }
+        model.library.cache = [GameServer(address: address, fields: ["sv_hostname": "^1Northern ^7Lights"], ping: 9, players: [])]
+        var failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        func start(_ how: () -> Void) async throws {
+            how()
+            for _ in 0..<500 where !model.gameRunning { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        func end(_ code: Int) async throws { try Data("\(code)".utf8).write(to: game.end); try await game.waitForEnd() }
+        try await start { model.join(address, source: .list) }
+        let offeredWhilePlaying = model.joinAgainAddress != nil
+        try await end(0)
+        expect(!offeredWhilePlaying && model.notice == "The game closed a few seconds after it joined “Northern Lights”." && model.joinAgainAddress == address, "A game that closed right after a join offers Join Again (\(model.notice)).")
+        try await start { model.join(model.joinAgainAddress ?? "", source: .list) }
+        expect(model.gameRunning && model.notice.isEmpty && model.joinAgainAddress == nil, "Join Again joins, and the notice goes.")
+        try await end(9)
+        expect(model.notice.hasPrefix("The game closed unexpectedly") && model.joinAgainAddress == nil, "A crash after a join keeps its own notice.")
+        try await start { model.join(address, source: .list) }
+        model.gameQuitHere = true
+        try await end(0)
+        expect(model.notice.isEmpty && model.joinAgainAddress == nil, "Quit Game in the launcher offers nothing (\(model.notice)).")
+        try await start { model.launch() }
+        try await end(0)
+        expect(model.notice.isEmpty, "Neither does a game that joined nothing (\(model.notice)).")
+        return failures == 0
+    }
+
+    /// One file gone from the folder, the folder gone, and the file back again.
+    @MainActor private static func missingFile() async throws -> Bool {
+        let game = try StandInGame(), model = game.model, files = FileManager.default
+        defer { game.remove() }
+        let folder = URL(fileURLWithPath: model.dataPath), file = folder.appendingPathComponent("main/iw_04.iwd"), aside = folder.appendingPathExtension("aside")
+        defer { try? files.removeItem(at: aside) }
+        var failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        try files.removeItem(at: file)
+        model.launch()
+        let named = "This file is missing: main/iw_04.iwd. Copy it from your disc or let Steam verify the game, then check again."
+        expect(!model.gameRunning && model.launchProblem == .filesMissing(folder.path, ["main/iw_04.iwd"]) && model.launchProblem?.message == named,
+               "Launch names the file that is gone (\(model.launchProblem?.message ?? "no problem")).")
+        try Data().write(to: file)
+        model.fixLaunchProblem()
+        expect(model.gameRunning && model.launchProblem == nil, "Check Again starts the game once the file is back.")
+        try Data("0".utf8).write(to: game.end); try await game.waitForEnd()
+        try files.moveItem(at: folder, to: aside)
+        model.launch()
+        expect(model.launchProblem == .dataMissing(folder.path), "A folder that is gone is still told as moved (\(model.launchProblem?.message ?? "no problem")).")
+        try files.createDirectory(at: folder.appendingPathComponent("main"), withIntermediateDirectories: true)
+        model.dismissSheet(); model.launchProblem = nil
+        model.launch()
+        expect(model.launchProblem == .dataMissing(folder.path), "So is an empty one left in its place.")
+        try files.removeItem(at: folder); try files.moveItem(at: aside, to: folder)
+        model.dismissSheet(); model.launchProblem = nil
+        return failures == 0
+    }
+
+    /// The start after a launcher that ended during a game: macOS makes no window, so the launcher asks for it.
+    /// The stand-in window is see-through and off the screen.
+    @MainActor private static func windowAtStart() async throws -> Bool {
+        let game = try StandInGame(), model = game.model, file = game.demos.appendingPathComponent("window.dm_1")
+        defer { game.remove() }
+        try Data("recording".utf8).write(to: file)
+        let window = NSWindow(contentRect: .init(x: -20_000, y: -20_000, width: 10, height: 10), styleMask: .borderless, backing: .buffered, defer: true)
+        window.alphaValue = 0; window.isReleasedWhenClosed = false
+        defer { window.orderOut(nil) }
+        var opened = 0, failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        func start(_ prepare: () -> Void) async throws -> Int {
+            window.orderOut(nil); model.launcherWindow = nil; opened = 0
+            model.openWindowHandler = { _ in opened += 1; model.launcherWindow = window; window.orderFront(nil) }
+            prepare()
+            model.showWindowAtStart()
+            try await Task.sleep(for: .milliseconds(350))
+            return opened
+        }
+        var times = try await start {}
+        expect(times == 1 && window.isVisible, "Without a window at the start the launcher opens it once (\(times)).")
+        times = try await start { model.launcherWindow = window; window.orderFront(nil) }
+        expect(times == 0, "A window that is there is left alone (\(times)).")
+        times = try await start { model.launcherWindow = window }
+        expect(times == 1 && window.isVisible, "One that is off the screen comes back (\(times)).")
+        times = try await start { model.fastPlay = true }
+        model.fastPlay = false
+        expect(times == 0, "A start that goes straight to a game shows none first (\(times)).")
+        try game.watch(file, reading: madeUpReading)
+        times = try await start {}
+        expect(model.gameRunning && times == 0 && !window.isVisible, "While a game runs the window stays hidden (\(times)).")
+        try Data("0".utf8).write(to: game.end); try await game.waitForEnd()
+        expect(!model.gameRunning && opened == 1 && window.isVisible, "When that game closes the window comes, also if macOS never made one (\(opened)).")
         return failures == 0
     }
 
@@ -705,9 +901,22 @@ final class QuietApplication: NSApplication {
         let afterRefusal = try Data(contentsOf: saved)
         precondition(afterRefusal == expected, "Settings must keep the previous folder on disk")
 
+        // Inside the launcher's own folder: refused with the reason in Setup and Settings, for a download too.
+        let inside = model.home.appendingPathComponent("Games/CoD2")
+        try files.createDirectory(at: inside.appendingPathComponent("main"), withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: model.home.appendingPathComponent("Games")) }
+        for archive in GameArchives.names { try ArchiveFixture.archive().write(to: inside.appendingPathComponent("main/" + archive)) }
+        model.useGameData(inside)
+        precondition(model.dataChangeError == OwnFolder.message(chosen: inside.path) && model.dataPath == limit.path)
+        model.setupStep = .data
+        precondition(!model.chooseData(inside) && model.dataError == OwnFolder.message && model.dataProblemSummary == OwnFolder.summary && !model.setupCanContinue && model.dataPath == limit.path)
+        precondition(model.chooseData(limit))
+
         model.setupStep = .data
         model.offerSteam()
         let destination = model.steam.folder
+        model.chooseSteamFolder(model.home.appendingPathComponent("Games/New"))
+        precondition(model.steam.folder == destination && model.setupError == OwnFolder.downloadMessage(chosen: model.home.appendingPathComponent("Games/New").path))
         model.chooseSteamFolder(over)
         precondition(model.steam.folder == destination && model.setupError == message)
 
@@ -720,6 +929,10 @@ final class QuietApplication: NSApplication {
                      && installed.engine == nil, "Launch must offer to replace a legacy long path before starting the game")
         installed.useGameData(limit)
         precondition(installed.dataPath == limit.path && installed.dataChangeError == nil)
+        // A game that was put there with an older version goes on working.
+        try Data((inside.path + "\n").utf8).write(to: saved)
+        let older = LauncherModel()
+        precondition(older.dataPath == inside.path && older.gameFolderProblem(inside.path) == nil && older.currentGameData() == inside.path)
         print("PASS: Setup and Settings enforce the 160-byte game folder limit and Launch offers to replace an older long path.")
     }
 

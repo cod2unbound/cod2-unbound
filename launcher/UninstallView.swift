@@ -43,7 +43,12 @@ struct UninstallSheet: View {
                 RadioRow("Move my files to the Trash too", isOn: state.choice.files) { model.uninstall?.choice.files = true } detail: {
                     Text(unclear ? UninstallWords.gameUnclear : "You can put them back until you empty the Trash.")
                 } more: {
-                    if state.choice.files, let sizes = state.sizes { list(UninstallWords.lines(sizes)) }
+                    if state.choice.files, let sizes = state.sizes {
+                        list(UninstallWords.lines(sizes))
+                        if let left = UninstallWords.otherGames(sizes.otherGames) {
+                            Text(left).font(.system(size: 12)).foregroundStyle(palette.text).fixedSize(horizontal: false, vertical: true).padding(.top, 5)
+                        }
+                    }
                 }
                 .disabled(unclear)
             }
@@ -113,7 +118,7 @@ struct UninstallSheet: View {
     }
     private func done(_ state: UninstallSheetState) -> some View {
         SheetScaffold(icon: .symbol("checkmark.circle", positive: true), title: UninstallWords.doneTitle,
-                      message: UninstallWords.done(state.choice, hadKey: state.keyEnding != nil, freed: state.freed), width: Self.width,
+                      message: UninstallWords.done(state.choice, hadKey: state.keyEnding != nil, freed: state.freed, otherGames: state.sizes?.otherGames ?? []), width: Self.width,
                       actions: [.primary("Quit", model.quitUninstalled)]) { EmptyView() }
     }
 }

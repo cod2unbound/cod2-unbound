@@ -135,7 +135,9 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     var dataFoundSummary: String { "All 16 game archives present · Version 1.3" }
     /// The row under a folder that isn't in use.
     var dataProblemSummary: String {
-        dataIsUnfinishedSteam ? "An unfinished Steam download" : dataLook.map(GameFilesWords.row) ?? "\(dataArchivesFound) of 16 game archives found"
+        if dataError == OwnFolder.message { return OwnFolder.summary }
+        if dataError == GameDataFolder.pathTooLongMessage { return "Path too long" }
+        return dataIsUnfinishedSteam ? "An unfinished Steam download" : dataLook.map(GameFilesWords.row) ?? "\(dataArchivesFound) of 16 game archives found"
     }
     /// Setup › Game data › Check Again: the same folder, after the player put a file back.
     func checkDataAgain() {
@@ -157,11 +159,26 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         attemptedDataPath = dataPath
         _ = refuseIncompleteData(dataPath)
     }
-    func showLongGameDataPath(_ path: String) {
+    /// Why a folder can't be chosen for the game. The one in use stays accepted wherever it lies.
+    /// `inUse`: the page goes on showing the folder in use, so the refused one is named.
+    func gameFolderProblem(_ path: String, inUse: Bool = false) -> String? {
+        if let problem = GameDataFolder.pathProblem(path) { return problem }
+        if path == confirmedDataPath, FileManager.default.fileExists(atPath: setupCompletionFile.path) { return nil }
+        return inOwnFolder(path) ? inUse ? OwnFolder.message(chosen: path) : OwnFolder.message : nil
+    }
+    /// The launcher's folder, those of its older versions and the app: what an uninstall moves.
+    func inOwnFolder(_ path: String) -> Bool {
+        let user = URL(fileURLWithPath: NSHomeDirectory())
+        let support = ([UninstallPlaces.supportFolder] + UninstallPlaces.olderFolders).map { user.appendingPathComponent($0) }
+        let app = Bundle.main.bundleURL
+        return OwnFolder.holds(path, [home] + support + (app.pathExtension == "app" ? [app] : []))
+    }
+    func showLongGameDataPath(_ path: String) { showRefusedGameFolder(path, GameDataFolder.pathTooLongMessage) }
+    private func showRefusedGameFolder(_ path: String, _ problem: String) {
         dataLook = nil
         attemptedDataPath = path
         dataArchivesFound = GameArchives.names.count
-        dataError = GameDataFolder.pathTooLongMessage
+        dataError = problem
     }
     func pickData() {
         guard !shaderBusy, let window = launcherWindow ?? NSApp.keyWindow, window.attachedSheet == nil else { return }
@@ -184,8 +201,8 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
             return false
         }
         if let valid = LauncherFindData(url.path) {
-            if GameDataFolder.pathProblem(valid) != nil {
-                showLongGameDataPath(valid)
+            if let problem = gameFolderProblem(valid) {
+                showRefusedGameFolder(valid, problem)
                 recordUsage(.errorShown(.badGameData))
                 return false
             }
@@ -267,7 +284,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
             case .welcome: lookAtFoundData(); setupStep = .data
             case .data where steam.phase == .offer: startSteam()
             case .data:
-                if GameDataFolder.pathProblem(dataPath) != nil { showLongGameDataPath(dataPath); return }
+                if !snapshot, let problem = gameFolderProblem(dataPath) { showRefusedGameFolder(dataPath, problem); return }
                 guard snapshot || currentGameData() != nil else {
                     _ = chooseData(URL(fileURLWithPath: dataPath)); return
                 }
@@ -518,7 +535,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     // MARK: Review harness
     /// Review-harness states for this unit's screens; true when `screen` is one of them.
     func previewShell(_ screen: String) -> Bool {
-        if previewSetup(screen) || previewProblemReport(screen) { return true }
+        if previewSetup(screen) || previewProblemReport(screen) || previewReport(screen) { return true }
         switch screen {
         case "home-notice": page = .home; notice = "Couldn’t open the game. Your files are safe. Choose your Call of Duty 2 folder again in Settings, then try Launch. If the folder is on an external drive, connect the drive first. You can select and copy this message, or dismiss it when you’re ready."
         case "home-game-running": page = .home; gameRunning = true; notice = "Call of Duty 2 is running. Settings you change apply next time."
@@ -531,6 +548,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         case "sheet-usage-question": page = .home; previewUsage = (.notAsked, nil); usageQuestionPending = true; sheet = .usageQuestion
         case "sheet-usage-preview": page = .home; previewUsage = (.notAsked, nil); sheet = .usagePreview
         case "sheet-game-could-not-start": page = .home; launchProblem = .dataMissing("/Volumes/Games/CoD2"); sheet = .gameCouldNotStart(reason: launchProblem!.message)
+        case "sheet-game-could-not-start-file": page = .home; launchProblem = .filesMissing("/Volumes/Games/CoD2", ["main/iw_04.iwd"]); sheet = .gameCouldNotStart(reason: launchProblem!.message)
         case "sheet-game-could-not-start-other": page = .home; launchProblem = .other("The game couldn’t be opened: the operation couldn’t be completed."); sheet = .gameCouldNotStart(reason: launchProblem!.message)
         default: return false
         }
@@ -553,6 +571,9 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         case "setup-data-missing": previewData(GameFilesLook(missing: ["main/iw_04.iwd", "main/iw_11.iwd", "main/iw_13.iwd"]))
         case "setup-data-damaged": previewData(GameFilesLook(damaged: ["main/iw_09.iwd"]))
         case "setup-data-older": previewData(GameFilesLook(missing: ["main/iw_15.iwd"]))
+        case "setup-data-own-folder":
+            setupStep = .data; dataPath = ""
+            showRefusedGameFolder(NSHomeDirectory() + "/" + UninstallPlaces.supportFolder + "/Games/Call of Duty 2", OwnFolder.message)
         case "setup-data-path-too-long":
             setupStep = .data; dataPath = ""
             showLongGameDataPath(NSHomeDirectory() + "/Library/Application Support/CrossOver/Bottles/Juniper/drive_c/Program Files (x86)/Activision/Call of Duty 2")

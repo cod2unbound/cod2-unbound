@@ -207,6 +207,33 @@ internal static partial class Program
             Equal(true, lifecycle.QuitGameAsync(lifecycle.State.Games.Single()).GetAwaiter().GetResult());
             Sequence(new[] { false, false }, host.QuitCalls);
             Equal(TimeSpan.FromMilliseconds(500), clock.GetElapsedTime(0));
+            // Closed here, so nothing offers the join again.
+            Equal<string?>(null, lifecycle.State.LeftEarly);
+        });
+
+        Check("A game that closes right after a join offers the join again", () =>
+        {
+            var clock = new AdvancingClock();
+            var processes = new TestProcessSupervisor();
+            var files = new MemoryPlatform("C:/data");
+            foreach (string archive in GameArchives.Required)
+                files.PutFile(archive);
+            var lifecycle = new GameLifecycle(processes, new TestGameHost(processes, clock), files, clock);
+            string? Play(int seconds, int code, LaunchLink? link)
+            {
+                var request = new ClientLaunchRequest(GameEdition.Cod2x, new GameSettings(), "C:/data", "C:/home") { Link = link };
+                Equal(GameStartState.Started, lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+                clock.Advance(TimeSpan.FromSeconds(seconds));
+                processes.Process!.Complete(code);
+                lifecycle.ReconcileAsync().GetAwaiter().GetResult();
+                Equal(false, lifecycle.State.Running);
+                return lifecycle.State.LeftEarly;
+            }
+            var server = LaunchLink.Direct("example.org:28961");
+            Equal("example.org:28961", Play(4, 0, server));
+            Equal<string?>(null, Play(40, 0, server));
+            Equal<string?>(null, Play(4, 9, server));
+            Equal<string?>(null, Play(4, 0, null));
         });
 
         Check("The answer to a join goes with its game, however that ends", () =>
@@ -252,6 +279,49 @@ internal static partial class Program
             Refused(() => lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
             Equal(null, lifecycle.State.StatusOf("Launching"));
             Equal(true, new JoinStatus("This server needs CoD2x.").Stands(lifecycle.State));
+        });
+
+        Check("Two games end in both orders, and only the launcher's own has an exit code", () =>
+        {
+            foreach (var (own, ownFirst, crashed, unexpected) in new[]
+                { (0, true, true, true), (0, false, true, true), (1, true, true, true), (0, true, false, false), (0, false, false, false),
+                  (9, true, false, true), (9, false, false, true) })
+            {
+                var clock = new AdvancingClock();
+                var processes = new TestProcessSupervisor();
+                var files = new MemoryPlatform("C:/data");
+                foreach (string archive in GameArchives.Required)
+                    files.PutFile(archive);
+                var host = new TestGameHost(processes, clock) { Crashed = crashed };
+                var lifecycle = new GameLifecycle(processes, host, files, clock);
+                GameSessionState Look()
+                {
+                    lifecycle.ReconcileAsync().GetAwaiter().GetResult();
+                    return lifecycle.State;
+                }
+                var request = new ClientLaunchRequest(GameEdition.Cod2x, new GameSettings(), "C:/data", "C:/home");
+                Equal(GameStartState.Started, lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+                host.Observed = [new(987_654, clock.GetUtcNow())];
+                Equal(2, Look().Games.Length);
+                if (ownFirst)
+                    processes.Process!.Complete(own);
+                else
+                    host.Observed = [];
+                Equal(true, Look().Running);
+                if (ownFirst)
+                    host.Observed = [];
+                else
+                    processes.Process!.Complete(own);
+                var state = Look();
+                Equal(false, state.Running);
+                Equal(unexpected, state.LastExit!.Value.Unexpected);
+                Equal(own, state.ExitedClient!.Value.Code);
+
+                // A game that runs alone afterwards is judged by its own exit code again.
+                Equal(GameStartState.Started, lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+                processes.Process!.Complete(0);
+                Equal(false, Look().LastExit!.Value.Unexpected);
+            }
         });
 
         Check("Game close's ten-second grace includes time spent checking the process", () =>
@@ -503,7 +573,8 @@ internal static partial class Program
                 processes.Process!.Complete(0);
             return ValueTask.FromResult(GracefulOnAttempt is null || force || QuitCalls.Count >= GracefulOnAttempt);
         }
-        public (string? Log, string? Crash) FindExitFiles(DateTimeOffset since) => ("/fixture/log", "/fixture/crash");
+        public bool Crashed { get; set; } = true;
+        public (string? Log, string? Crash) FindExitFiles(DateTimeOffset since) => ("/fixture/log", Crashed ? "/fixture/crash" : null);
         private sealed class TestReservation(WindowsLaunchPlan plan, ConfigStudioSession? studio) : IGameLaunchReservation
         {
             public WindowsLaunchPlan Plan => plan;

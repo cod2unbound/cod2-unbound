@@ -33,6 +33,7 @@ public sealed partial class HostingPage
         private Button? showFiles;
         private HostedContent content = HostedContent.None;
         private bool contentLoaded;
+        private InfoBar? roomWarning;
         private bool renderingCustom;
 
         private HostedContentPresentation Presentation => new(Current(), content);
@@ -43,6 +44,17 @@ public sealed partial class HostingPage
 
         private IEnumerable<string> Playable() =>
             HostingCatalog.Maps.Concat(Presentation.CustomMaps.Select(item => item.Map));
+
+        /// Said before the start: with this many files an Original server can't name them all to its players.
+        private InfoBar RoomWarning()
+        {
+            var switchGame = page.Action("Host With CoD2x", () => { edition.SelectedItem = edition.Items[(int)GameEdition.Cod2x]; return Task.CompletedTask; }, "O");
+            AutomationProperties.SetAutomationId(switchGame, "HostingRoomCod2x");
+            roomWarning = new InfoBar { IsOpen = false, IsClosable = false, Severity = InfoBarSeverity.Warning,
+                Title = HostingCustom.RoomTitle, Message = HostingCustom.RoomMessage, ActionButton = switchGame };
+            AutomationProperties.SetAutomationId(roomWarning, "HostingRoomWarning");
+            return roomWarning;
+        }
 
         private StackPanel CustomRows()
         {
@@ -114,6 +126,8 @@ public sealed partial class HostingPage
             modDetail.Style = StyleFor(presentation.MissingMod is null || Competitive ? "SecondaryCaption" : "NegativeText");
             RenderGameTypes(presentation);
             RenderDownloads();
+            if (roomWarning is not null)
+                roomWarning.IsOpen = presentation.OutOfRoom;
             Validate();
         }
 

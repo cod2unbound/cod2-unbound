@@ -113,6 +113,10 @@ internal static partial class Program
             Equal(false, report.Details.Contains(@"D:\Profiles", StringComparison.OrdinalIgnoreCase));
             Equal(true, report.IssueUrl.Contains("template=windows_bug_report.yml&version=0.5.0%20%28412%29"));
             Equal(true, report.IssueUrl.Contains("Intel%20%26%20AMD"));
+            Equal("0.5.0 (412) for Windows", report.Facts[ReportFact.App]);
+            Equal("Windows 10 22H2 (19045) · x64", report.Facts[ReportFact.System]);
+            Equal("2560 × 1440 borderless", report.Facts[ReportFact.Window]);
+            Equal("Direct3D 9 · Intel AMD name omitted", report.Facts[ReportFact.Graphics]);
         });
     }
 }

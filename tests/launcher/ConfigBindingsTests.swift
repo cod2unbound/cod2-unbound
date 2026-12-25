@@ -173,10 +173,49 @@ private final class RunningGameFixture: @unchecked Sendable {
         require(try store.read(id: "empty").data == empty.data, "empty and shadowed key assignments still obey binding locks")
         print("PASS: catalog actions, primary/secondary/extras, opaque plus tails, reviewed conflicts, F2 history/locks/running/stale guards")
     }
+    /// The cases the browser's page and Windows run too.
+    static func gameKeys(_ catalogPath: String, _ casesPath: String) throws {
+        let catalog = try ConfigCatalog(data: Data(contentsOf: URL(fileURLWithPath: catalogPath)))
+        let cases = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: casesPath))) as! [String: Any]
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("game-keys-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let store = try ConfigProfileStore(homeURL: home, dialect: .cod2x, gameIsRunning: { false })
+        for (index, item) in ((cases["keys"] as! [[String: Any]]) + (cases["edits"] as! [[String: Any]])).enumerated() {
+            let name = item["name"] as! String, id = "game\(index)"
+            let files = (item["files"] as! [String: String]).mapValues { Data($0.utf8) }, keys = GameKeys.keys(files, dialect: .cod2x)
+            func listed(_ document: ConfigDocument) -> [String] {
+                ConfigBindings(document: document, catalog: catalog, mode: .cod2x, gameKeys: keys).entries
+                    .map { "\($0.key.spelling.lowercased()) \($0.text) \($0.fromGame)" }
+            }
+            let expected = (item["expected"] as! [[Any]]).map { "\($0[0]) \($0[1]) \($0[2] as! Bool)" }
+            var read = try store.create(id: id, displayName: id, document: ConfigDocument(data: Data((item["config"] as! String).utf8), dialect: .cod2x))
+            if let edit = item["edit"] as? [String: Any] {
+                let binds = ConfigBindings(document: read.document, catalog: catalog, mode: .cod2x, gameKeys: keys)
+                let change = try binds.prepareEdit(read: read, action: edit["action"] as! String, slot: edit["slot"] as! String == "primary" ? .primary : .secondary,
+                                                   key: (edit["key"] as? String).flatMap { EngineKey(spelling: $0) })
+                require(change.conflict?.text == item["conflict"] as? String, "\(name): what the key does now")
+                _ = try ConfigBindings.apply(change, to: store, replaceConflict: true)
+                read = try store.read(id: id)
+            }
+            require(listed(read.document) == expected, "\(name): \(listed(read.document))")
+            if let text = item["text"] as? String { require(read.data == Data(text.utf8), "\(name): the file's text") }
+            print("PASS: \(name)")
+        }
+        // A lock on the action a game's own key runs holds that key too.
+        var metadata = ConfigStudioMetadata(displayName: "Locked"); metadata.locks = ["action:+activate"]
+        let locked = try store.create(id: "locked", displayName: "Locked", document: ConfigDocument(data: Data(), dialect: .cod2x), metadata: metadata)
+        let binds = ConfigBindings(document: locked.document, catalog: catalog, mode: .cod2x, gameKeys: [102: "+activate"])
+        rejects(ConfigBindingError.locked("action:+activate")) {
+            _ = try binds.prepareEdit(read: locked, action: "+forward", slot: .primary, key: EngineKey(spelling: "f"))
+        }
+        print("PASS: a locked action keeps the game's own key for it")
+    }
     @MainActor static func main() throws {
         try InputDevicesTests.run(CommandLine.arguments[1])
         capture()
         try bindings(CommandLine.arguments[2])
+        try gameKeys(CommandLine.arguments[2], CommandLine.arguments[3])
         if CommandLine.arguments.contains("--system-probe") { try InputDevicesTests.systemProbe() }
     }
 }

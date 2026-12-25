@@ -3,7 +3,7 @@ using System.Text;
 namespace CoD2Unbound.Core;
 
 public enum SetupStep { Welcome, Data, Key, Personalize, CrashReports, Ready, Complete, UsageData }
-public enum SetupDataState { Missing, Damaged, Found, UnfinishedSteam, PathTooLong }
+public enum SetupDataState { Missing, Damaged, Found, UnfinishedSteam, PathTooLong, InOwnFolder }
 public enum CrashConsentQuestion { Nothing, Answered, Ask }
 /// <param name="Look">What the quick look found when the problem is about files that are missing or not whole: the
 /// player can put them back and check again.</param>
@@ -18,12 +18,18 @@ public sealed class SetupSession
     public const string KeySecret = "cod2-cd-key";
     public const string SteamUnfinishedMessage =
         "This folder holds a Steam download that didn’t finish. Finish the download, or pick another folder.";
+    private const string OwnFolderWhy = "is inside CoD2 Unbound’s own folder, and uninstalling could take the game along. " +
+        "Move or copy the Call of Duty 2 folder somewhere else, such as a Games folder in your home folder.";
+    public const string OwnFolderMessage = "This folder " + OwnFolderWhy;
+    /// <summary>Beside the folder that stays in use the refused one is named.</summary>
+    public static string OwnFolderChosen(string path) => $"The folder you chose, {path}, {OwnFolderWhy}";
     public const string FoundSummary = "All 16 game archives present · Version 1.3";
 
     private readonly IGameFiles files;
     private readonly ISettingsFolder folder;
     private readonly ISecretStore secrets;
     private readonly Func<string, bool>? unfinishedSteam;
+    private readonly Func<string, bool>? inOwnFolder;
     private readonly Func<string, GameFilesLook?>? look;
     private readonly bool hasReportService;
     private readonly bool hasUsageService;
@@ -51,12 +57,14 @@ public sealed class SetupSession
     public SetupSession(IGameFiles files, ISettingsFolder folder, ISecretStore secrets, string initialData,
         bool hasStoredKey, bool canCancel = false, SetupStep step = SetupStep.Welcome,
         bool hasReportService = false, Func<string, bool>? unfinishedSteam = null, bool hasUsageService = false,
-        bool deferWrites = false, bool initialDataIsRemembered = false, Func<string, GameFilesLook?>? look = null)
+        bool deferWrites = false, bool initialDataIsRemembered = false, Func<string, GameFilesLook?>? look = null,
+        Func<string, bool>? inOwnFolder = null)
     {
         this.files = files;
         this.folder = folder;
         this.secrets = secrets;
         this.unfinishedSteam = unfinishedSteam;
+        this.inOwnFolder = inOwnFolder;
         this.look = look;
         this.hasReportService = hasReportService;
         this.hasUsageService = hasUsageService;
@@ -292,7 +300,14 @@ public sealed class SetupSession
     private ValueTask WriteDataAsync(string path, CancellationToken cancellationToken) =>
         folder.WriteAsync(DataPathFile, [.. Encoding.UTF8.GetBytes(path + "\n")], cancellationToken);
 
-    private SetupDataChoice Inspect(string path) => LookAt(SetupDiscovery.Inspect(files, path, unfinishedSteam));
+    private SetupDataChoice Inspect(string path)
+    {
+        var choice = SetupDiscovery.Inspect(files, path, unfinishedSteam);
+        // The folder in use stays accepted wherever it lies.
+        bool remembered = initialDataIsRemembered && string.Equals(path, originalData, StringComparison.OrdinalIgnoreCase);
+        return choice.State == SetupDataState.Found && !remembered && inOwnFolder?.Invoke(path) == true
+            ? choice with { State = SetupDataState.InOwnFolder, Problem = OwnFolderMessage } : LookAt(choice);
+    }
 
     /// <summary>Setup's quick look at a folder that holds the game, or all but a few of its archives: each missing or
     /// incomplete file by name. A folder that can't be looked at is taken as before.</summary>

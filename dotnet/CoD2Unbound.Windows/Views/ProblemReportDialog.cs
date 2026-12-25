@@ -8,13 +8,14 @@ using static CoD2Unbound.Windows.Views.PagePresentation;
 
 namespace CoD2Unbound.Windows.Views;
 
+/// The way over GitHub's own form, for when the project's form takes no reports. The launcher itself sends nothing.
 internal sealed class ProblemReportDialog : ContentDialog
 {
     internal ProblemReportDialog(ProblemReport report)
     {
         DefaultStyleKey = typeof(ContentDialog);
         Title = "Report a problem";
-        this.WithSymbol("SystemBug", "Opens a new issue on GitHub in your browser, filled in with the details below. You can edit everything before you post it.");
+        this.WithSymbol("SystemBug", "The form that needs no account can’t be used at the moment. This opens a new issue on GitHub in your browser instead, filled in with the details below. You need a GitHub account to post it.");
         PrimaryButtonText = "Open GitHub";
         SecondaryButtonText = "Copy Details";
         CloseButtonText = "Cancel";

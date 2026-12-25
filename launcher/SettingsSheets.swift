@@ -55,7 +55,7 @@ struct ReplaceKeySheet: View {
     private var hint: String {
         if raw.isEmpty { return "Spaces and dashes are fine." + (joining == nil ? "" : " Find it on the manual, the disc sleeve, or in Steam under Manage › CD keys.") }
         if raw.count < 20 { return raw.count == 19 ? "1 character to go." : "\(20 - raw.count) characters to go." }
-        return valid ? "Checksum verified." : "This key doesn’t match. Check each character against the key that came with your game."
+        return valid ? KeyWords.fits + ". " + KeyWords.online : "This key doesn’t match. Check each character against the key that came with your game."
     }
     private var symbol: String { error != nil || (raw.count == 20 && !valid) ? "exclamationmark.circle" : valid ? "checkmark.circle" : "info.circle" }
     private var tone: Color { error != nil || (raw.count == 20 && !valid) ? palette.negative : valid ? palette.positive : palette.secondary }
@@ -75,14 +75,18 @@ struct WhatsNewSheet: View {
     @Environment(\.palette) private var palette
     var body: some View {
         if let offer = model.updateOffer, !model.updateNotes.isEmpty {
-            // A long list scrolls, so that Install stays on a small screen.
+            // The list scrolls when it doesn’t fit, so that Later and Install stay on a small screen.
             SheetScaffold(icon: .mark, title: "What’s new in \(offer.version)",
                           message: "You have \(model.version). This update is \(SettingsText.bytes(Int64(offer.archiveSize))).",
-                          scrollHeight: model.updateNotes.count > 5 ? 460 : nil,
+                          scrollHeight: SheetSpace.height(460),
                           actions: [.cancel("Later") { model.dismissSheet() },
                                     .primary("Install and Relaunch", enabled: !model.gameRunning && !model.installingUpdate) {
                                         model.dismissSheet(); model.installUpdate()
                                     }]) {
+                if model.gameRunning {
+                    Text("Quit the game to install. The update replaces the app, so it can’t run while you play.")
+                        .font(.system(size: 12)).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 ForEach(Array(NoteGroup.all(model.updateNotes).enumerated()), id: \.offset) { _, group in
                     VStack(alignment: .leading, spacing: 8) {
                         if let name = group.name { GroupLabel(name) }
@@ -90,10 +94,6 @@ struct WhatsNewSheet: View {
                             ForEach(Array(group.items.enumerated()), id: \.offset) { _, item in NoteRow(item: item) }
                         }
                     }
-                }
-                if model.gameRunning {
-                    Text("Quit the game to install. The update replaces the app, so it can’t run while you play.")
-                        .font(.system(size: 12)).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             } note: {
                 Button("Full release notes") { NSWorkspace.shared.open(model.releaseURL ?? AppUpdate.releases) }.quietAction()
@@ -151,8 +151,8 @@ private struct NoteRow: View {
     }
 }
 
-/// Opens GitHub's bug form in the browser, filled in with these lines. The app itself sends nothing.
-struct ReportProblemSheet: View {
+/// The way over GitHub's own form, for when the project's form takes no reports. The app itself sends nothing.
+struct GitHubReportSheet: View {
     @ObservedObject var model: LauncherModel
     @Environment(\.palette) private var palette
     @State private var copied = false
@@ -160,7 +160,7 @@ struct ReportProblemSheet: View {
     var body: some View {
         let details = model.reportDetails
         SheetScaffold(icon: .symbol("ladybug"), title: "Report a problem",
-                      message: "Opens a new issue on GitHub in your browser, filled in with the details below. You can edit everything before you post it.",
+                      message: "The form that needs no account can’t be used at the moment. This opens a new issue on GitHub in your browser instead, filled in with the details below. You need a GitHub account to post it.",
                       actions: [SheetAction(title: copied ? "Copied" : "Copy Details", symbol: copied ? "checkmark" : nil, role: .leading) {
                                     model.copyVersionInfo(); copied = true
                                 },

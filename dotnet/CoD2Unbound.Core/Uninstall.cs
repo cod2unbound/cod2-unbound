@@ -11,8 +11,9 @@ public sealed record UninstallFailure(string Path, UninstallReason Reason);
 /// <summary>What the uninstaller's step says. Reading it changes nothing.</summary>
 /// <param name="GameFolder">The Call of Duty 2 folder in use, or empty when none was chosen.</param>
 /// <param name="GameUnclear">It can't be told apart from the player's files, so they can't be moved.</param>
+/// <param name="OtherGames">Copies of the game among the files that aren't the one in use. They stay.</param>
 public sealed record UninstallFacts(string Folder, bool FolderThere, long Bytes, bool CdKeyThere, string GameFolder,
-    IReadOnlyList<string> ServerFiles, bool ServerRunning, bool GameUnclear = false);
+    IReadOnlyList<string> ServerFiles, bool ServerRunning, bool GameUnclear = false, IReadOnlyList<string>? OtherGames = null);
 
 /// <summary>The recycler couldn't keep the item: a drive without a Recycle Bin, or not enough room in it.</summary>
 /// <param name="settingsChanged">It has the room now, but Windows still goes by the settings from when the launcher opened.</param>
@@ -54,7 +55,7 @@ public static class Uninstall
         var game = there ? FindGame(folder, platform) : new("", []);
         return new(folder, there, there ? Size(new DirectoryInfo(folder), game.Kept ?? []) : 0, platform.CdKeyStored(), game.Path,
             there ? [.. ServerMarks.Where(mark => Path.Exists(Path.Join(folder, mark))).Select(mark => mark.Replace('/', Path.DirectorySeparatorChar))] : [],
-            platform.SeparateServerRuns(), game.Kept is null);
+            platform.SeparateServerRuns(), game.Kept is null, game.Others);
     }
 
     /// <summary>Removes what was chosen and names what stayed. A second run finds only what is left.</summary>
@@ -128,8 +129,48 @@ public static class Uninstall
     private static bool Holds(string folder, string path) => Same(folder, path) ||
         path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>True when <paramref name="path"/> leads to one of <paramref name="folders"/> or into it, by a link or in
+    /// another spelling too. A path Windows can't follow is taken as it is written.</summary>
+    public static bool Leads(string path, IEnumerable<string> folders, Func<string, string?> realPath)
+    {
+        string[] places = [path, Real(path) ?? NearestRealPath(path, Real)];
+        return folders.Any(folder => new[] { folder, Real(folder) ?? folder }.Any(own => places.Any(place => Holds(own, place))));
+
+        string? Real(string at)
+        {
+            try { return realPath(at); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+        }
+    }
+
     /// <param name="Kept">What stays when the files are moved; null when the game folder can't be told apart from them.</param>
-    private sealed record Game(string Path, IReadOnlyList<string>? Kept);
+    /// <param name="Others">Of what stays, the copies of the game that no setting names.</param>
+    private sealed record Game(string Path, IReadOnlyList<string>? Kept, IReadOnlyList<string>? Others = null);
+
+    /// <summary>Every folder in this one whose main folder holds one of the game's own archives. Links are not
+    /// followed. Null when a part of it can't be read, and a game may lie there.</summary>
+    private static IReadOnlyList<string>? Copies(string folder)
+    {
+        var found = new List<string>();
+        try { Look(new(folder)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        return found;
+
+        void Look(DirectoryInfo at)
+        {
+            foreach (var entry in at.EnumerateFileSystemInfos().OrderBy(entry => entry.Name, StringComparer.Ordinal))
+                if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    continue;
+                else if (entry is DirectoryInfo inner)
+                {
+                    try { Look(inner); }
+                    catch (DirectoryNotFoundException) { }
+                }
+                else if (at.Name.Equals("main", StringComparison.OrdinalIgnoreCase) && at.Parent is { } game && !found.Contains(game.FullName) &&
+                    GameArchives.Required.Contains("main/" + entry.Name, StringComparer.OrdinalIgnoreCase))
+                    found.Add(game.FullName);
+        }
+    }
 
     /// <summary>The Call of Duty 2 folder the launcher remembers, with its own files or, from older versions, at the
     /// top. Whatever either file names stays, though the launcher uses only the first.</summary>
@@ -142,8 +183,12 @@ public static class Uninstall
         if (games.Any(game => game.Kept is null))
             return new(path, null);
         string[] kept = [.. games.SelectMany(game => game.Kept!)];
+        // Another copy may lie in here that no setting names any more.
+        if (Copies(folder) is not { } copies || copies.Any(copy => Same(folder, copy)))
+            return new(path, null);
+        string[] others = [.. copies.Where(copy => !kept.Any(own => Same(own, copy)))];
         // The files stay with the game, so that the next removal knows about it too.
-        return new(path, kept.Length == 0 ? [] : [.. kept, .. markers]);
+        return new(path, [.. kept, .. kept.Length == 0 ? [] : markers, .. others], others);
     }
 
     /// <summary>What one of the files says. Only a missing file means that none was chosen: with one that can't be read
@@ -166,7 +211,7 @@ public static class Uninstall
             if (platform.RealPath(folder) is not { } home)
                 return new(path, null);
             string? game = platform.RealPath(path);
-            string place = game ?? NearestRealPath(path, platform);
+            string place = game ?? NearestRealPath(path, platform.RealPath);
             if (!Holds(home, place) && !Holds(folder, path))
                 return new(path, []);
             // Inside but not there, or the very same folder: nothing says what is the game's and what is the player's.
@@ -181,10 +226,10 @@ public static class Uninstall
     }
 
     /// <summary>Where a path that isn't there would be: its last part that exists, followed, and the rest as written.</summary>
-    private static string NearestRealPath(string path, IUninstallPlatform platform)
+    private static string NearestRealPath(string path, Func<string, string?> realPath)
     {
         for (string? parent = Path.GetDirectoryName(path); parent is not null; parent = Path.GetDirectoryName(parent))
-            if (platform.RealPath(parent) is { } real)
+            if (realPath(parent) is { } real)
                 return Path.Join(real, Path.GetRelativePath(parent, path));
         return path;
     }
@@ -233,6 +278,9 @@ public static class Uninstall
             : $"All {size}. Saved server passwords are deleted from this PC." + (facts.ServerFiles.Count == 0 ? ""
                 : $" This includes a dedicated server you set up yourself: {string.Join(", ", facts.ServerFiles)}."));
         Line(text, "Game", facts.GameFolder.Length == 0 ? "" : $"Your Call of Duty 2 game folder, {facts.GameFolder}, isn’t touched.");
+        Line(text, "Copy", facts.OtherGames is not { Count: > 0 } others ? "" : others.Count == 1
+            ? $"A Call of Duty 2 folder lies among these files and stays: {others[0]}."
+            : $"Call of Duty 2 folders lie among these files and stay: {string.Join(", ", others)}.");
         return text.ToString();
     }
 

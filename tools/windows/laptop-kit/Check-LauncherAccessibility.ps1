@@ -213,7 +213,7 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
             Wait-KitCondition { Find-KitControl $window 'SearchBox' } 8 'the Servers page' | Out-Null
             Open-KitConnect $window
         }},
-        @{Id='help-report'; Title='Report a problem'; Peer='ProblemReportCopyDetails'; ById=$true; Open={
+        @{Id='help-report'; Title='Report a problem'; Peer='PlayerReportWhat'; ById=$true; Open={
             [KitDesktop]::Tap(112)
             Wait-KitCondition { Find-KitControl $window "Report a Problem$ellipsis" -Name } 8 'the problem report menu item' | Out-Null
             Wait-KitCondition {
@@ -225,7 +225,7 @@ function Invoke-KitSheetMenuKeys([int]$Width = 1440, [int]$Height = 900,
             } 5 'arrow focus on the problem report menu item' | Out-Null
             [KitDesktop]::Tap(13)
         }},
-        @{Id='settings-report'; Title='Report a problem'; Peer='ProblemReportCopyDetails'; ById=$true; Open={
+        @{Id='settings-report'; Title='Report a problem'; Peer='PlayerReportWhat'; ById=$true; Open={
             $owner = Open-KitSettings $window
             Invoke-KitControl (Find-KitControl $owner 'Panes') 'About' -Name
             Invoke-KitControl $owner 'SettingsReportProblem'

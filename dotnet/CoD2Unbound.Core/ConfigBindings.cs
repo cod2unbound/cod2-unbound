@@ -77,6 +77,8 @@ public sealed class ConfigBindingException(ConfigBindingFailure failure, string?
 public sealed record ConfigBindingAction(string Name, string Title, string Summary, ConfigBindingGroup Group);
 public sealed record ConfigBindingEntry(EngineKey Key, ImmutableArray<byte> Bytes, string? Action, bool HasReleaseTail)
 {
+    /// <summary>The game sets this key by itself, and the player's file leaves it so.</summary>
+    public bool FromGame { get; init; }
     public string Text => Encoding.Latin1.GetString(Bytes.AsSpan());
 }
 public sealed record ConfigBindingRow(ConfigBindingAction Action, ImmutableArray<EngineKey> Keys)
@@ -116,13 +118,17 @@ public sealed class ConfigBindingEdit
 public sealed class ConfigBindings
 {
     private readonly ConfigDocument document;
+    private readonly ImmutableDictionary<int, string> gameKeys;
     public ImmutableArray<ConfigBindingAction> Actions { get; }
     public ImmutableArray<ConfigBindingEntry> Entries { get; }
 
+    /// <summary><paramref name="gameKeys"/> is what the game sets before it runs the player's file.</summary>
     public ConfigBindings(ConfigDocument document, ConfigCatalog catalog, ConfigCatalogMode mode,
-        IReadOnlyDictionary<string, string>? labels = null)
+        IReadOnlyDictionary<string, string>? labels = null, ImmutableDictionary<int, string>? gameKeys = null)
     {
         this.document = document;
+        this.gameKeys = gameKeys ?? GameKeys.None;
+        var standing = GameKeys.Standing(document, this.gameKeys);
         Actions = [.. catalog.Commands.Where(command => command.Bindable && command.Variant(mode) is not null &&
                 !command.Name.StartsWith('-'))
             .Select(command => (Command: command, Title: labels?.GetValueOrDefault(command.Name) ?? command.MenuLabel))
@@ -133,10 +139,11 @@ public sealed class ConfigBindings
         var entries = ImmutableArray.CreateBuilder<ConfigBindingEntry>();
         foreach (var key in Enumerable.Range(1, 255).Select(number => new EngineKey(number)).Distinct().Order())
         {
-            if (document.EffectiveBindBytes(key.Spelling) is not { IsEmpty: false } value)
+            string? own = standing.GetValueOrDefault(key.Number);
+            if ((own is null ? document.EffectiveBindBytes(key.Spelling) : [.. ConfigDocument.Encode(own)]) is not { IsEmpty: false } value)
                 continue;
             string text = Encoding.Latin1.GetString(value.AsSpan());
-            entries.Add(new(key, value, names.GetValueOrDefault(text), value[0] == '+' && value.Contains((byte)';')));
+            entries.Add(new(key, value, names.GetValueOrDefault(text), value[0] == '+' && value.Contains((byte)';')) { FromGame = own is not null });
         }
         Entries = entries.ToImmutable();
     }
@@ -174,7 +181,7 @@ public sealed class ConfigBindings
         if (key != old)
         {
             if (old is { } previous)
-                changed = changed.RemoveBind(previous.Spelling);
+                changed = Clear(previous);
             if (key is { } next)
                 changed = changed.SetBind(next.Spelling, row.Action.Name);
         }
@@ -193,7 +200,7 @@ public sealed class ConfigBindings
         var action = previous.Action is { } name ? Row(name) : null;
         if (action is not null)
             return PrepareRow(profile, action, old, key);
-        var updated = key == old ? document : document.RemoveBind(old.Spelling).SetBind(key.Spelling, previous.Bytes.AsSpan());
+        var updated = key == old ? document : Clear(old).SetBind(key.Spelling, previous.Bytes.AsSpan());
         var edit = new ConfigBindingEdit(profile.Profile.Id, null, old, key,
             key == old ? null : Entries.FirstOrDefault(entry => entry.Key == key), profile.Version, updated);
         CheckLocks(edit, profile);
@@ -206,13 +213,20 @@ public sealed class ConfigBindings
         ValidateKey(key);
         var existing = Entries.FirstOrDefault(entry => entry.Key == key);
         var value = binding is { IsDefaultOrEmpty: false } bytes ? (ImmutableArray<byte>?)bytes : null;
-        var changed = value is { } actual ? document.SetBind(key.Spelling, actual.AsSpan()) : document.RemoveBind(key.Spelling);
+        var changed = value is { } actual ? document.SetBind(key.Spelling, actual.AsSpan()) : Clear(key);
         var action = value is { } candidate ? Row(Encoding.Latin1.GetString(candidate.AsSpan()))?.Action : null;
         var conflict = value is { } incoming && existing is not null && !incoming.AsSpan().SequenceEqual(existing.Bytes.AsSpan()) ? existing : null;
         var edit = new ConfigBindingEdit(profile.Profile.Id, action, key, value is null ? null : key,
             conflict, profile.Version, changed);
         CheckLocks(edit, profile);
         return edit;
+    }
+
+    /// <summary>Without the player's own line the game's key would be back, so an empty one takes its place.</summary>
+    private ConfigDocument Clear(EngineKey key)
+    {
+        var without = document.RemoveBind(key.Spelling);
+        return GameKeys.Standing(without, gameKeys).ContainsKey(key.Number) ? without.SetBind(key.Spelling, "") : without;
     }
 
     public static ConfigHistoryEntry? Apply(ConfigBindingEdit edit, ConfigProfileStore store,
@@ -249,11 +263,12 @@ public sealed class ConfigBindings
         var commands = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (edit.Action is { } action)
             commands.Add(action.Name);
-        foreach (var key in keys)
-            foreach (var document in new[] { profile.Document, edit.Document })
-                if (document.EffectiveBindBytes(key.Spelling) is { } bytes &&
-                    new ConfigDocument(bytes.AsSpan(), document.Dialect).Commands.FirstOrDefault() is { Tokens.IsEmpty: false } statement)
-                    commands.Add(statement.Tokens[0].Text);
+        var texts = keys.SelectMany(key => new[] { profile.Document, edit.Document }.Select(document => document.EffectiveBindBytes(key.Spelling)))
+            .Append(edit.Conflict?.Bytes);
+        foreach (var text in texts)
+            if (text is { } bytes &&
+                new ConfigDocument(bytes.AsSpan(), edit.Document.Dialect).Commands.FirstOrDefault() is { Tokens.IsEmpty: false } statement)
+                commands.Add(statement.Tokens[0].Text);
 
         foreach (string locked in profile.Metadata.Locks.Order(StringComparer.Ordinal))
         {

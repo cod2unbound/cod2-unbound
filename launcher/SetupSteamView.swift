@@ -60,6 +60,9 @@ extension SetupView {
                            message: "There isn’t enough room here. The download needs about \(SteamGame.approximateGigabytes(model.steamRoomNeeded)) GB of free space. Choose another place, or free some space.")
                 }
             }
+            if !model.setupError.isEmpty {
+                cornered { Banner(.error, symbol: "exclamationmark.triangle", message: model.setupError) }
+            }
             group {
                 steamFact("arrow.down.circle", "First, a small download tool", "DepotDownloader, free and open source (32 MB), from its own page on GitHub. It is checked before it runs.")
                 divider()

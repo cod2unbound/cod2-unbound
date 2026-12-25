@@ -331,14 +331,16 @@ public sealed partial class ConfigsPage
                 details.Children.Add(Caption(BindingGroup(actions[0].Group)));
             if (binding is not null)
             {
-                details.Children.Add(Body($"Pressing {label} does this in game."));
+                details.Children.Add(Body($"Pressing {label} does this in game." +
+                    (binding.FromGame ? " It is the game’s own key: your loadout doesn’t name it yet." : "")));
                 if (!actions.IsEmpty)
                 {
                     var keys = actions.SelectMany(action => binds.Row(action.Name)?.Keys ?? []).Append(key).Distinct().Select(KeyLabel);
                     details.Children.Add(Body(string.Join(" · ", keys)));
                 }
-                details.Children.Add(new TextBlock { Text = $"bind {key.Spelling} \"{binding.Text}\"",
-                    FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+                if (!binding.FromGame)
+                    details.Children.Add(new TextBlock { Text = $"bind {key.Spelling} \"{binding.Text}\"",
+                        FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
             }
             var owned = ReadVisualChain(profile, key);
             if (owned is not null)
@@ -359,7 +361,7 @@ public sealed partial class ConfigsPage
                     StartListening(change, pressed =>
                     {
                         var current = ForBindingEdit(profile.Profile.Id);
-                        var fresh = ConfigBindingDetails.ForWindows(current.Document, model.Catalog, model.Model.Mode);
+                        var fresh = BindsOf(current.Document);
                         var edit = fresh.PrepareMove(current, key, pressed);
                         return OfferBind(edit, current);
                     });
@@ -376,7 +378,7 @@ public sealed partial class ConfigsPage
                         if (await dialog.ShowSheetAsync() == ContentDialogResult.Primary && actionsBox.SelectedItem is ConfigBindingAction action)
                         {
                             var current = ForBindingEdit(profile.Profile.Id);
-                            var fresh = ConfigBindingDetails.ForWindows(current.Document, model.Catalog, model.Model.Mode);
+                            var fresh = BindsOf(current.Document);
                             await OfferBind(fresh.PrepareKey(current, key, ConfigBindingDetails.Value(action)), current);
                         }
                     });
@@ -385,7 +387,7 @@ public sealed partial class ConfigsPage
             var clear = Action("Clear", async () =>
             {
                 var current = ForBindingEdit(profile.Profile.Id);
-                var fresh = ConfigBindingDetails.ForWindows(current.Document, model.Catalog, model.Model.Mode);
+                var fresh = BindsOf(current.Document);
                 await SaveBind(fresh.PrepareKey(current, key, null), false);
             });
             clear.IsEnabled = !state.ReadOnly && binding is not null;

@@ -24,6 +24,10 @@ public sealed partial class ConfigsPage
 
     private static string KeyLabel(EngineKey key) => WindowsBindInput.Label(key);
 
+    /// <summary>A loadout's keys, with the ones the game sets by itself.</summary>
+    private ConfigBindings BindsOf(ConfigDocument document) =>
+        ConfigBindingDetails.ForWindows(document, model.Catalog, model.Model.Mode, model.OwnGameKeys);
+
     private void ShowBinds(ConfigStudioState state, ConfigProfileRead profile)
     {
         StopListening();
@@ -34,18 +38,33 @@ public sealed partial class ConfigsPage
             bindApproval = null;
         }
         windowsKeyboard = new WindowsKeyboard();
-        var binds = ConfigBindingDetails.ForWindows(profile.Document, model.Catalog, model.Model.Mode);
+        var binds = BindsOf(profile.Document);
         var surface = new StackPanel { Spacing = 16 };
         bindNotice = new InfoBar { IsClosable = true };
         surface.Children.Add(bindNotice);
+        // A file that begins with "unbindall", as the game writes it, leaves no key to the game.
+        if (model.GameKeysMissing && !profile.Document.Commands.Any(command => command.Kind == ConfigCommandKind.Unbindall))
+            surface.Children.Add(new InfoBar
+            {
+                IsOpen = true, IsClosable = false,
+                Message = "The game adds its own keys to this loadout until it has run with it once. They show here once CoD2 Unbound can read your game files."
+            });
         studioBody.Children.Add(surface);
+        ReadOwnKeys();
+
+        async void ReadOwnKeys()
+        {
+            // A key that is being pressed is put in place with the keys read here; drawing again would end the listening.
+            if (await model.LoadGameKeysAsync() && surface.Parent is not null && listening is null)
+                RenderStudioBody();
+        }
 
         if (bindApproval is { Conflict: { } conflict, Key: { } key } edit)
         {
             string label = KeyLabel(key);
             string owner = ConfigBindingDetails.Title(binds, conflict, profile.Document.Dialect);
             string target = edit.Action?.Title ?? "this bind";
-            BindStatus(InfoBarSeverity.Warning, "", $"{label} already does “{owner}”. Use it for {target} instead? “{owner}” loses this key.",
+            BindStatus(InfoBarSeverity.Warning, "", $"{label} already does “{owner}”{(conflict.FromGame ? ", which the game set by itself" : "")}. Use it for {target} instead? “{owner}” loses this key.",
                 Action($"Use {label} for {target}", () => SaveBind(edit, true)),
                 SmallButton("Cancel", () => { bindApproval = null; bindNotice.IsOpen = false; }));
         }
@@ -168,7 +187,7 @@ public sealed partial class ConfigsPage
                     var keys = new StackPanel { Spacing = 4, Children = { Buttons(primary, second) } };
                     foreach (var extra in row.Additional)
                         keys.Children.Add(Slot(row, null, extra));
-                    var binding = SettingRow(row.Action.Title, null, keys, grouped: true);
+                    var binding = SettingRow(row.Action.Title, ConfigBindingDetails.GameKeyWords(binds, row, KeyLabel), keys, grouped: true);
                     AutomationProperties.SetHelpText(binding, row.Action.Summary);
                     AddBindRow(groupRows, binding);
                     if (row.Action.Name == jumpBinding)
@@ -183,23 +202,24 @@ public sealed partial class ConfigsPage
             {
                 var key = new Button { Content = KeyLabel(entry.Key) };
                 key.Style = StyleFor("Keycap");
-                key.IsEnabled = !state.ReadOnly;
-                AutomationProperties.SetName(key, $"Change {KeyLabel(entry.Key)}");
+                key.IsEnabled = !state.ReadOnly && !entry.Key.Reserved;
+                AutomationProperties.SetName(key, $"Change {KeyLabel(entry.Key)}{OwnKey(entry.FromGame)}");
                 key.Click += (_, _) => StartListening(key, pressed =>
                 {
                     var current = ForBindingEdit(profile.Profile.Id);
-                    var fresh = ConfigBindingDetails.ForWindows(current.Document, model.Catalog, model.Model.Mode);
+                    var fresh = BindsOf(current.Document);
                     return OfferBind(fresh.PrepareMove(current, entry.Key, pressed), current);
                 });
                 var menu = new MenuFlyout();
                 menu.Items.Add(MenuItem("Clear Key", async () =>
                 {
                     var current = ForBindingEdit(profile.Profile.Id);
-                    var fresh = ConfigBindingDetails.ForWindows(current.Document, model.Catalog, model.Model.Mode);
+                    var fresh = BindsOf(current.Document);
                     await SaveBind(fresh.PrepareKey(current, entry.Key, null), false);
                 }, !state.ReadOnly));
                 key.ContextFlyout = menu;
-                AddBindRow(other, SettingRow(ConfigBindingDetails.Title(binds, entry, profile.Document.Dialect), null, key, grouped: true));
+                AddBindRow(other, SettingRow(entry.Key.Reserved ? "Opens the console" :
+                    ConfigBindingDetails.Title(binds, entry, profile.Document.Dialect), entry.FromGame ? "The game’s own key" : null, key, grouped: true));
             }
             if (other.Children.Count != 0)
                 rows.Children.Add(new StackPanel { Spacing = 8, Children =
@@ -222,11 +242,12 @@ public sealed partial class ConfigsPage
             string name = slot switch { ConfigBindingSlot.Primary => "Primary", ConfigBindingSlot.Secondary => "Second", _ => "Additional" };
             var button = new Button { Content = key is { } existing ? KeyLabel(existing) : "Add Key", Width = 92, IsEnabled = !state.ReadOnly };
             button.Style = StyleFor(key.HasValue ? "Keycap" : "AddKeycap");
-            AutomationProperties.SetName(button, $"{row.Action.Title}, {name.ToLowerInvariant()} key, {button.Content}");
+            bool own = binds.Entries.Any(entry => entry.FromGame && entry.Key == key);
+            AutomationProperties.SetName(button, $"{row.Action.Title}, {name.ToLowerInvariant()} key, {button.Content}{OwnKey(own)}");
             button.Click += (_, _) => StartListening(button, pressed =>
             {
                 var current = ForBindingEdit(profile.Profile.Id);
-                var fresh = ConfigBindingDetails.ForWindows(current.Document, model.Catalog, model.Model.Mode);
+                var fresh = BindsOf(current.Document);
                 var edit = slot.HasValue ? fresh.Prepare(current, row.Action.Name, slot.Value, pressed) :
                     fresh.PrepareAdditional(current, row.Action.Name, key!.Value, pressed);
                 return OfferBind(edit, current);
@@ -238,7 +259,7 @@ public sealed partial class ConfigsPage
                 clear.Click += async (_, _) => await shell.RunAsync(async () =>
                 {
                     var current = ForBindingEdit(profile.Profile.Id);
-                    var fresh = ConfigBindingDetails.ForWindows(current.Document, model.Catalog, model.Model.Mode);
+                    var fresh = BindsOf(current.Document);
                     await SaveBind(fresh.PrepareKey(current, key.Value, null), false);
                 });
                 menu.Items.Add(clear);
@@ -247,6 +268,8 @@ public sealed partial class ConfigsPage
             return button;
         }
     }
+
+    private static string OwnKey(bool own) => own ? ", the game’s own key" : "";
 
     private static Border BindCard(UIElement content) => new() { Style = StyleFor("StudioSettingsGroup"), Child = content };
 
