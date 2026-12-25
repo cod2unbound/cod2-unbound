@@ -160,7 +160,7 @@ HRESULT CDirect3DVertexBuffer_Lock(const CDirect3DVertexBuffer *_this, UINT Offs
     (void)SizeToLock;
     (void)Flags;
 #if COD2_HOSTED
-    Host_ForgetVertexBuffer(vb->data);
+#include "CDirect3DVertexBuffer/01.inc"
 #endif
     *ppbData = vb->data + OffsetToLock;
 #endif

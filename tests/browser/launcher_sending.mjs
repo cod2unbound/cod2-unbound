@@ -272,7 +272,7 @@ test('a build without addresses, or with wrong ones, has no service', () => {
 
 const at = new Date('2026-12-23T18:30:40.250Z');
 const text = 'Reason: memory access out of bounds\nGame version: CoD2x\nTime: 2026-12-23T18:30:40.250Z\nStack:\nwasm-function[812]:0x1f3a2\n';
-async function crashed({answer = 'yes', report = text} = {}) {
+async function crashed({answer = 'yes', report = text, browser: name = 'Chrome 156', fetch: reach = fetch, words = async () => ({names: ['Vargr'], passwords: ['hunter2']})} = {}) {
   const {values, tab, scope} = browser();
   const {settings, env} = tab();
   settings.save(settings.preferences, undefined, {...settings.page, crashReports: answer});
@@ -281,9 +281,9 @@ async function crashed({answer = 'yes', report = text} = {}) {
   file.data = new TextEncoder().encode(report);
   values.set(`${scope}crash`, JSON.stringify({name: crashName(at), at: at.getTime(), extended: true}));
   const sender = new CrashSender({
-    service: crashService(`${base.replace('//', '//abc@')}/42`), settings, facts: () => ({release: '0.6.0', browser: 'Chrome 156', system: 'macOS'}),
-    privateWords: async () => ({names: ['Vargr'], passwords: ['hunter2']}),
-  }, {...env, Cod2Fs: {opfsHomeDir: async () => home}});
+    service: crashService(`${base.replace('//', '//abc@')}/42`), settings, facts: () => ({release: '0.6.0', browser: name, system: 'macOS'}),
+    privateWords: words,
+  }, {...env, fetch: reach, Cod2Fs: {opfsHomeDir: async () => home}});
   return {sender, settings, values, scope};
 }
 
@@ -334,6 +334,27 @@ test('no crash report without a yes, with a key in it, or after a yes was withdr
   await pause(60);
   assert.equal(requests[1], 'closed');
   assert.equal(sender.state.status, '');
+});
+
+test('a report that didn’t go out says what stopped it, as far as the page can know', async () => {
+  const outcome = async ({site = true, error = new TypeError('Failed to fetch'), ...rest} = {}) => {
+    const asked = [];
+    const {sender} = await crashed({...rest, fetch: async (url, {method}) => {
+      asked.push(`${method} ${new URL(url, 'https://site.test/').pathname}`);
+      if (method === 'POST' || !site) throw error;
+      return new Response(null, {status: 200});
+    }});
+    await sender.send();
+    return [sender.state.stopper, sender.state.status, asked.slice(1)];
+  };
+  assert.deepEqual(await outcome({browser: 'Brave 156'}), ['brave', 'Brave blocked the crash report, so it wasn’t sent.', ['HEAD /launcher-revision.txt']]);
+  assert.deepEqual(await outcome(), ['browser', 'The crash report wasn’t sent. Most likely something in this browser blocked it.', ['HEAD /launcher-revision.txt']]);
+  assert.deepEqual(await outcome({site: false, browser: 'Brave 156'}), ['offline', 'The crash report wasn’t sent: this page is offline.', ['HEAD /launcher-revision.txt']]);
+  // A service that is only slow was not blocked by anybody.
+  assert.deepEqual(await outcome({browser: 'Brave 156', error: new DOMException('', 'TimeoutError')}), [null, 'Report not sent: the report service didn’t answer.', []]);
+  assert.deepEqual(await outcome({words: async () => { throw Error('not loaded'); }}),
+    [null, 'Report not sent: it couldn’t be checked for private details, so it stayed in this browser.', []]);
+  assert.deepEqual(requests, []);
 });
 
 test('the report of a crash holds places in the program and no address of a page', () => {

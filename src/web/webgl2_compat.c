@@ -2269,8 +2269,174 @@ static int draw_cloud(GLenum mode, int count, GLenum type, const void *indices)
     return 1;
 }
 
+/* The engine keeps the vertices of the models that stand in a map in one cache, moved to their places, and writes a
+ * model there once. They stay on the card as fill_usual_vertices would hand them over, so the picture is the same to
+ * the last bit; only the parts that were written since are filled again. The indices of a draw count from the start
+ * of the cache, so one buffer and a layout for each set of values that the draw names is all it takes. */
+enum { MODEL_VERTICES = 65536, MODEL_BLOCK = 32, MODEL_BLOCKS = MODEL_VERTICES / MODEL_BLOCK };
+enum { MODEL_HAS_ATLAS = 1, MODEL_HAS_NORMALS = 2, MODEL_HAS_FRAME = 4 };
+typedef struct {
+    float xyz[3], color[4], uv[2], atlas[2];
+    float normal[3], tangent[3], binormal[3];
+} ModelVertex;
+
+static struct {
+    const unsigned char *data;
+    unsigned stride, first, last; /* The blocks that may be stale. */
+    int bgra, full;
+    GLuint vbo, vao[8];
+    unsigned char stale[MODEL_BLOCKS];
+} model_buffer;
+
+static void forget_models(void)
+{
+    for (int i = 0; i < 8; ++i)
+        if (model_buffer.vao[i]) delete_layout(model_buffer.vao[i]);
+    if (model_buffer.vbo) glDeleteBuffers(1, &model_buffer.vbo);
+    memset(&model_buffer, 0, sizeof(model_buffer));
+}
+
+void Host_WriteModelVertices(const void *data, unsigned stride, unsigned offset, unsigned bytes)
+{
+    if (!data || !bytes) return;
+    if (model_buffer.data != data || model_buffer.stride != stride) {
+        forget_models();
+        model_buffer.data = data;
+        model_buffer.stride = stride;
+        model_buffer.first = MODEL_BLOCKS;
+        model_buffer.bgra = -1;
+    }
+    unsigned first = offset / stride / MODEL_BLOCK, last = (offset + bytes - 1) / stride;
+    /* WebGL reads the highest index as the end of a strip. */
+    if (last >= MODEL_VERTICES - 1) model_buffer.full = 1;
+    last /= MODEL_BLOCK;
+    if (last >= MODEL_BLOCKS) last = MODEL_BLOCKS - 1;
+    if (first > last) return;
+    memset(model_buffer.stale + first, 1, last - first + 1);
+    if (first < model_buffer.first) model_buffer.first = first;
+    if (last > model_buffer.last) model_buffer.last = last;
+}
+
+static void fill_model_vertices(ModelVertex *out, unsigned first, unsigned count)
+{
+    const int frame = model_buffer.stride == 0x40, red = model_buffer.bgra ? 2 : 0;
+    const unsigned char *from = model_buffer.data + first * model_buffer.stride;
+    for (unsigned i = 0; i < count; ++i, from += model_buffer.stride, ++out) {
+        const unsigned char *color = from + (frame ? 0x18 : 0x0c);
+        memset(out, 0, sizeof(*out));
+        memcpy(out->xyz, from, sizeof(out->xyz));
+        out->color[0] = color[red] / 255.0f;
+        out->color[1] = color[1] / 255.0f;
+        out->color[2] = color[2 - red] / 255.0f;
+        out->color[3] = color[3] / 255.0f;
+        memcpy(out->uv, color + 4, sizeof(out->uv));
+        if (!frame) continue;
+        unsigned short center[2];
+        memcpy(center, from + 0x24, sizeof(center));
+        out->atlas[0] = center[0];
+        out->atlas[1] = center[1];
+        memcpy(out->normal, from + 0x0c, sizeof(out->normal));
+        memcpy(out->binormal, from + 0x28, sizeof(out->binormal));
+        memcpy(out->tangent, from + 0x34, sizeof(out->tangent));
+    }
+}
+
+/* The array buffer is bound. Neighbours go over in one piece. */
+static void send_stale_models(void)
+{
+    enum { most = 32 };
+    static ModelVertex batch[most * MODEL_BLOCK];
+    for (unsigned block = model_buffer.first; block <= model_buffer.last && block < MODEL_BLOCKS; ) {
+        unsigned count = 0;
+        while (count < most && block + count < MODEL_BLOCKS && model_buffer.stale[block + count])
+            model_buffer.stale[block + count++] = 0;
+        if (!count) {
+            ++block;
+            continue;
+        }
+        fill_model_vertices(batch, block * MODEL_BLOCK, count * MODEL_BLOCK);
+        glBufferSubData(GL_ARRAY_BUFFER, block * MODEL_BLOCK * sizeof(ModelVertex),
+                        count * MODEL_BLOCK * sizeof(ModelVertex), batch);
+        block += count;
+    }
+    model_buffer.first = MODEL_BLOCKS;
+    model_buffer.last = 0;
+}
+
+static int model_attribute(const WebGL2ClientArray *array, int size, GLenum type, unsigned offset)
+{
+    return array->enabled && array->size == size && array->type == type &&
+           array->stride == (int)model_buffer.stride && array->pointer == model_buffer.data + offset;
+}
+
+static int draw_kept_models(const uint16_t *indices, int count, int use_tex0, int use_tex1, int tangent_frame)
+{
+    const unsigned char *data = model_buffer.data;
+    if (!data || gl2.vertex_array.pointer != data) return 0;
+    const int frame = model_buffer.stride == 0x40;
+    const unsigned color = frame ? 0x18 : 0x0c;
+    if (!model_attribute(&gl2.vertex_array, 3, GL_FLOAT, 0) ||
+        !model_attribute(&gl2.color_array, 4, GL_UNSIGNED_BYTE, color) || !gl2.color_array.normalized ||
+        !model_attribute(&gl2.texcoord_array[0], 2, GL_FLOAT, color + 4)) return 0;
+    if (model_buffer.bgra < 0) model_buffer.bgra = gl2.color_array.bgra;
+    if (model_buffer.bgra != gl2.color_array.bgra) return 0;
+
+    int parts = 0;
+    if (model_probe.active && model_probe.lighting.vertex_base) {
+        if (!frame || (const unsigned char *)model_probe.lighting.vertex_base != data + 0x24 ||
+            vertex_frame.stride != 0x40) return 0;
+        parts |= MODEL_HAS_ATLAS;
+    } else if (gl2.texcoord_array[1].enabled && gl2.texcoord_array[1].pointer) {
+        return 0;
+    }
+    if (model_probe.active || tangent_frame) {
+        if (!frame || vertex_frame.normals != data + 0x0c || vertex_frame.stride != 0x40) return 0;
+        parts |= MODEL_HAS_NORMALS;
+    }
+    if (tangent_frame) {
+        if (vertex_frame.binormals != data + 0x28 || vertex_frame.tangents != data + 0x34) return 0;
+        parts |= MODEL_HAS_FRAME;
+    }
+    if (model_buffer.full)
+        for (int i = 0; i < count; ++i)
+            if (indices[i] == UINT16_MAX) return 0;
+
+    bind_compat_program(use_tex0, use_tex1, tangent_frame);
+    if (!model_buffer.vbo) {
+        glGenBuffers(1, &model_buffer.vbo);
+        glBindBuffer(GL_ARRAY_BUFFER, model_buffer.vbo);
+        glBufferData(GL_ARRAY_BUFFER, MODEL_VERTICES * sizeof(ModelVertex), NULL, GL_STATIC_DRAW);
+    } else {
+        glBindBuffer(GL_ARRAY_BUFFER, model_buffer.vbo);
+    }
+    if (model_buffer.first <= model_buffer.last) send_stale_models();
+    if (model_buffer.vao[parts]) {
+        bind_layout(model_buffer.vao[parts]);
+    } else {
+        static const struct { int size; unsigned offset; int part; } attributes[] = {
+            {3, offsetof(ModelVertex, xyz), 0}, {4, offsetof(ModelVertex, color), 0},
+            {2, offsetof(ModelVertex, uv), 0}, {2, offsetof(ModelVertex, atlas), MODEL_HAS_ATLAS},
+            {3, offsetof(ModelVertex, normal), MODEL_HAS_NORMALS},
+            {3, offsetof(ModelVertex, tangent), MODEL_HAS_FRAME}, {3, offsetof(ModelVertex, binormal), MODEL_HAS_FRAME},
+        };
+        glGenVertexArrays(1, &model_buffer.vao[parts]);
+        bind_layout(model_buffer.vao[parts]);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
+        for (int i = 0; i < 7; ++i) {
+            if (attributes[i].part && !(attributes[i].part & parts)) continue;
+            glEnableVertexAttribArray(i);
+            glVertexAttribPointer(i, attributes[i].size, GL_FLOAT, GL_FALSE, sizeof(ModelVertex),
+                                  (void *)(uintptr_t)attributes[i].offset);
+        }
+    }
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, count * sizeof(uint16_t), indices, GL_STREAM_DRAW);
+    glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, 0);
+    return 1;
+}
+
 void Host_ForgetVertexBuffer(const void *data)
 {
+    if (data && data == model_buffer.data) forget_models();
     if (data && data == cloud_buffer.vertices) forget_cloud();
     if (!data || data != world_buffer.data) return;
     for (unsigned i = 0; i < WORLD_LAYOUT_SETS; ++i) {
@@ -2763,6 +2929,7 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     int tangent_frame = tangent_frame_enabled();
     if (type == GL_UNSIGNED_SHORT && mode == GL_TRIANGLES) {
         const uint16_t *source = indices;
+        if (draw_kept_models(source, count, use_tex0, use_tex1, tangent_frame)) return;
         /* The world lies on the card, so its indices need no reading here: the count says whether the
          * draw stays inside it, and WebGL itself checks each index. */
         if (named && named <= UINT16_MAX && bind_world_vertices(named - 1, use_tex0, use_tex1, tangent_frame)) {

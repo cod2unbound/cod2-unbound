@@ -943,7 +943,11 @@ build/web/draw-check/vertex_remap
 
 Check the static world buffer on a WebGL 2 canvas. The test compares DX7
 and DX9 vertex colors with the streamed path, switches base vertices and
-color sources, and reuses a released map address.
+color sources, and reuses a released map address. It does the same for the
+models that stand in a map, such as trees and crates: the engine writes each
+of them into one cache once, `Host_WriteModelVertices` marks that part, and
+only a marked part goes to the graphics card again. A draw that names other
+values than the cache holds is streamed as before.
 
 ```sh
 mkdir -p build/web/draw-check
@@ -1336,10 +1340,14 @@ The stock and CoD2x launchers share those archives on the same origin and
 load the files listed in their respective manifests.
 
 Send the site's content policy too. `python3 tools/web/site_policy.py SITE
---caddy` prints it for a finished site: one line for every file and one for
-each page with the hashes of its own inline scripts. Print it again for every
-build. The local site and `check_browser.py` serve their pages under the same
-policy. A new page needs no inline script and no inline event code. Run
+--host play.example --caddy` prints it for a finished site: one line for every
+file and one for each page with the hashes of its own inline scripts. Print it
+again for every build. The game page reaches the site, its relays on that host
+name and what the page's `cod2x-` tags name, so run the relay with file
+downloads on: a map that only another web address has can't be fetched
+directly. The launcher also reaches any `https:` address, because a player can
+type the address of a config. The local site and `check_browser.py` serve
+their pages under the same policy, with relays on 127.0.0.1. A new page needs no inline script and no inline event code. Run
 `python3 -B tests/browser/test_site_policy.py` after changing a page.
 
 The hosted WasmFS loader reads byte streams into 256 KiB verification blocks.

@@ -72,8 +72,9 @@ function gameFrames() {
     return runInNewContext('((' + args + ') => ' + body.slice(body.indexOf('{'), body.indexOf('\n});') + 2) + ')',
       {GLctx: gl, performance: {now: () => now}});
   }
-  return {gl, live, done, advance: ms => { now += ms; },
-    ready: load('Web_GameFrameReady', 'active'), submit: load('Web_TrackGameFrame', '')};
+  // The frames that the chip still has, plus 16 for each that it has finished since the last look.
+  const look = load('Web_LookAtGameFrames', 'active');
+  return {gl, live, done, advance: ms => { now += ms; }, look, ready: active => look(active) % 16 < 2, submit: load('Web_TrackGameFrame', '')};
 }
 
 test('two outstanding frames yield without blocking until the oldest finishes', () => {
@@ -85,7 +86,8 @@ test('two outstanding frames yield without blocking until the oldest finishes', 
   assert(!q.ready(1));
   assert(!q.ready(1));
   q.done.add(1);
-  assert(q.ready(1));
+  assert.equal(q.look(1), 16 + 1);
+  assert.equal(q.look(1), 1);
   assert.deepEqual([...q.live], [2]);
   q.submit();
   assert(!q.ready(1));

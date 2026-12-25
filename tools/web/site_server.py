@@ -471,7 +471,7 @@ def prepare(args):
     for name, text in {
         'REVISION': revision + '\n', 'values.json': json.dumps(values, indent=2) + '\n',
         'RUNS.txt': runs(values, revision), 'server/relay.service': unit(values, revision),
-        'server/site.caddy': caddy_site(values, revision, site_policy.caddy(site_policy.site(args.out / 'site'))),
+        'server/site.caddy': caddy_site(values, revision, site_policy.caddy(site_policy.site(args.out / 'site', values['host']))),
         **({'server/log.caddy': caddy_log()} if values['quiet_proxy_errors'] else {}),
     }.items():
         (args.out / name).write_text(text, 'utf-8')
