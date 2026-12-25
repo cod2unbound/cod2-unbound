@@ -736,9 +736,10 @@ test('the launcher learns how a server ended, and its log has no password', asyn
   first.server.running(true);
   assert.deepEqual(JSON.parse(first.notes.get('app:hosting-ended')), {id:'a1'});
   first.server.add('^1Server: ^7mp_toujane with mapletree7');
+  first.server.add("Download failure while getting 'https://game.example/match/files/aB_c-1/main/mp_old.iwd'");
   first.server.running(false);
   assert.equal(first.notes.size, 0);
-  assert.deepEqual(first.logs, [['a1', 'Server: mp_toujane with •••\n']]);
+  assert.deepEqual(first.logs, [['a1', "Server: mp_toujane with •••\nDownload failure while getting 'https://game.example/match/files/•••/main/mp_old.iwd'\n"]]);
   assert.equal(first.server.closed, 1);
   // The player starts another match from the menu.
   first.server.running(true);

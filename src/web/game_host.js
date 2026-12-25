@@ -390,6 +390,8 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     if (this.over) return;
     let text = String(line).replace(/\^[0-9]/g, '');
     for (const secret of this.server.secrets) text = text.replaceAll(secret, '•••');
+    // The address of this match's files is for its players only, and the engine names it when a download fails.
+    text = text.replace(/(\/match\/files\/)[\w-]+/g, '$1•••');
     const missing = /Can't find map maps\/mp\/([^\s"]+)\.\w+/.exec(text)?.[1];
     if (!this.ran) this.missing ||= missing;
     this.log.push(text);
