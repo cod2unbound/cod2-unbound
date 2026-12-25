@@ -395,6 +395,15 @@ test('Next Map changes the map once for a double click', async t => {
   assert.equal(control.state.rotating, false);
 });
 
+// export-begin: app
+test('the pages over the game never scroll, because a scroll bar that takes room keeps itself there', () => {
+  const main = readFileSync(new URL('../../src/web/launcher/src/main.tsx', import.meta.url), 'utf8');
+  const pages = main.split(/query\.has\("(?:host|start)"\)/).slice(1);
+  assert.equal(pages.length, 2);
+  for (const page of pages) assert.match(page.split('root.render')[0], /documentElement\.classList\.add\([^)]*"overflow-hidden"/);
+});
+// export-end
+
 function panel(phase = 'closed') {
   const frames = [], updates = [], calls = [], classes = new Set(), style = new Map();
   let load, actions, free = true, menu = true, closed = 0;
