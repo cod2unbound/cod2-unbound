@@ -76,3 +76,15 @@ static void Web_SetWorldMaterial(const Material *material, int lightmapIndex, in
     webgl2_set_world_material(maps, scale, s_world.sunLight.position, s_world.sunLight.color,
                               r_specularColorScale ? r_specularColorScale->current.value : 1.0f, fog, fogColor);
 }
+
+/* The surface that stands for the canvas, after the canvas got another size. */
+void Web_SizeBackBuffer(int width, int height)
+{
+    extern DxGlobals dx;
+    extern void Web_SetSurfaceSize(void *surface, int width, int height);
+    DeviceImpl *dev = (DeviceImpl *)(void *)dx.device;
+    Web_SetSurfaceSize(dev->backBuffer, width, height);
+    dev->renderTarget = dev->backBuffer;
+    dev->viewportW = width;
+    dev->viewportH = height;
+}

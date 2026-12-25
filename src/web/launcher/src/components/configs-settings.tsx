@@ -169,7 +169,7 @@ function Guided({ view, data, list, current, running, rules, onChange }: Props &
 function guidedWords({ setting: { name, title, summary } }: ConfigSettingSpec, dpi: number | null): { title: string; detail: string } {
   if (name === "m_pitch") return { title: "Invert up and down", detail: "Moving the mouse forward looks down." }
   if (name === "in_rawmouse")
-    return { title, detail: "Uses your mouse directly, without the pointer acceleration of your system. Works in Chrome and Edge; other browsers always add it." }
+    return { title, detail: "Uses your mouse directly, without the pointer acceleration of your system. Works in Chrome, Brave and Edge; other browsers always add it." }
   if (name === "sensitivity")
     return { title, detail: dpi === null ? `${summary} Enter your mouse’s DPI in Binds to see the distance.` : `Worked out from the ${dpi} DPI you entered in Binds.` }
   return { title, detail: summary }

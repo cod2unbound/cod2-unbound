@@ -1802,9 +1802,9 @@ browser refused. Leaving doesn't change `r_fullscreen`, so to stay in the page a
 player chooses In This Tab in the launcher, or sets it to 0 in the game's
 console and applies it with `vid_restart`. The original menus have no row for
 it. Brave tells pages a made-up
-screen size, so with the native resolution the game restarts its video once
-when full screen shows the real one. A tab that hosts a match doesn't do that:
-it keeps the made-up size until the match ends.
+screen size, so with the native resolution the picture takes the real one when
+full screen shows it. The video doesn't restart for that, so it also works in a
+match and in a tab that hosts one (`src/web/fit_display.c`).
 
 ```sh
 node tools/web/check_player_settings.mjs --port 9222 --site http://127.0.0.1:18743/cod2.html \

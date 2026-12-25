@@ -410,6 +410,8 @@ int Host_MenuFrameReady(void)
 
 static void WebGameFrame(void)
 {
+    extern void Web_FitDisplay(void);
+    Web_FitDisplay();
     if (atomic_load(&webDisplayRate) != appliedDisplayRate) Web_ApplyDisplayRate();
     drewMenu = false;
     trackGameFrame = false;
