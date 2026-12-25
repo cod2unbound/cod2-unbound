@@ -1,4 +1,61 @@
 {
+  "left" : [
+    {
+      "early" : false,
+      "quitHere" : false,
+      "seconds" : null,
+      "unexpected" : false
+    },
+    {
+      "early" : false,
+      "quitHere" : false,
+      "seconds" : -1,
+      "unexpected" : false
+    },
+    {
+      "early" : true,
+      "quitHere" : false,
+      "seconds" : 0,
+      "unexpected" : false
+    },
+    {
+      "early" : true,
+      "quitHere" : false,
+      "seconds" : 3,
+      "unexpected" : false
+    },
+    {
+      "early" : true,
+      "quitHere" : false,
+      "seconds" : 15,
+      "unexpected" : false
+    },
+    {
+      "early" : false,
+      "quitHere" : false,
+      "seconds" : 15.5,
+      "unexpected" : false
+    },
+    {
+      "early" : false,
+      "quitHere" : false,
+      "seconds" : 600,
+      "unexpected" : false
+    },
+    {
+      "early" : false,
+      "quitHere" : false,
+      "seconds" : 3,
+      "unexpected" : true
+    },
+    {
+      "early" : false,
+      "quitHere" : true,
+      "seconds" : 3,
+      "unexpected" : false
+    }
+  ],
+  "leftNotice" : "The game closed a few seconds after it joined “Northern Lights”.",
   "outcomes" : [
     {
       "code" : 0,
@@ -228,5 +285,5 @@
       "name" : "mixed"
     }
   ],
-  "swiftRevision" : "37f8ef29e02d71436b48529eef77bb0e8d758c0b"
+  "swiftRevision" : "5fe76d948e4adcc8038abe3fd0e4a7836814fece"
 }
