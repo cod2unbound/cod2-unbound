@@ -113,6 +113,14 @@ test('the files step checks both manifests only on request, and hosted files ski
   assert.equal(s().step, 2);
 });
 
+test('beside a CD key stands what was checked of it, never that it is verified', () => {
+  const places = ['setup.tsx', 'key-sheet.tsx', 'player-card.tsx', 'settings-privacy.tsx'].map(name => load('launcher/src/components/' + name));
+  for (const source of places) {
+    assert.doesNotMatch(source, /verified/i);
+    assert.match(source, /keyLooksRight|<KeyLooksRight/);
+  }
+});
+
 test('a typed key must pass the checksum, is stored by the key store, and is shown only by its last four', async () => {
   const {setup, s, stored} = page({fs: {getCacheMeta: async () => ({files: [{size: 999}]})}});
   setup.open();

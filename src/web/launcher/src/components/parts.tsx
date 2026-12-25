@@ -3,6 +3,8 @@ import { CheckIcon, CircleCheckIcon, TriangleAlertIcon } from "lucide-react"
 import { useId } from "react"
 import type * as React from "react"
 
+import { keyDecided, keyLooksRight } from "@/lib/key-words.ts"
+
 /* The launcher's own building blocks, drawn as the design system's boards draw them. Each is a thin wrapper over
    Tailwind utilities so every page uses the same row, group, banner and status. */
 
@@ -82,7 +84,17 @@ export function Section({
   )
 }
 
-/** A short state at the end of a row: Complete, Verified, Missing. */
+/** A short state at the end of a row: Complete, Kept, Missing. */
+/** Under a typed CD key that is well formed. */
+export function KeyLooksRight() {
+  return (
+    <span role="status" className="flex flex-col gap-1 ps-2">
+      <Status>{keyLooksRight}.</Status>
+      <span className="t-help">{keyDecided}</span>
+    </span>
+  )
+}
+
 export function Status({
   tone = "ok",
   children,
