@@ -3,6 +3,15 @@
 
 #include "cod2_feature_config.h"
 
+/* What the player reads where PunkBuster comes up: these builds have none. A server that needs it
+ * sends its own sentence, which starts with PB_REFUSAL and tells the player to enable PunkBuster. */
+#define PB_REFUSAL "PunkBuster must be Enabled"
+#define PB_SERVER_NEEDS "This server needs PunkBuster"
+#define PB_SERVER_REFUSES \
+    "It lets nobody in without PunkBuster, and this game does not include it. " \
+    "There is nothing you can turn on. Choose another server."
+#define PB_UNAVAILABLE "This game does not include PunkBuster. Choose a server that does not need it."
+
 #if COD2_FEATURE_PUNKBUSTER
 
 void PbClientInitialize(void *param);

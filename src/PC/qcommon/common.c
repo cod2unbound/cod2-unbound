@@ -14,6 +14,7 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
+#include "pb_public.h"
 #if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
 #include "platform/macos_audio.h"
 #endif
@@ -447,6 +448,10 @@ static void Com_SetErrorMessage(const char *errMsg)
         if (!title)
             title = "MENU_ERROR";
     }
+#if COD2_SYSTEM_SDK
+    if (strcmp(errMsg, PB_SERVER_REFUSES) == 0)
+        title = PB_SERVER_NEEDS;
+#endif
     Dvar_SetString(ui_errorTitle, title);
 
     translation = SEH_LocalizeTextMessage(errMsg, "error message", 1);

@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "pb_public.h"
 #include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -43,13 +44,15 @@ qboolean NET_CompareAdr(netadr_t a, netadr_t b) { return NET_CompareBaseAdr(a,b)
 const char *NET_AdrToString(netadr_t a) { (void)a; return "fixture"; }
 void Netchan_Setup(netsrc_t sock, netchan_t *chan, netadr_t a, int port) { (void)sock; (void)chan; (void)a; (void)port; }
 Bool NET_OutOfBandPrint(netsrc_t sock, netadr_t a, const char *s) { (void)sock; (void)a; (void)s; return 1; }
-void Com_Printf(const char *s, ...) { (void)s; }
+static char printed[512], stopped[512];
+static void keep(char *out, const char *s, va_list args) { vsnprintf(out, 512, s, args); }
+void Com_Printf(const char *s, ...) { va_list args; va_start(args, s); keep(printed, s, args); va_end(args); }
 void Com_DPrintf(const char *s, ...) { (void)s; }
-void Com_Error(int code, const char *s, ...) { (void)code; (void)s; assert(0); }
+void Com_Error(int code, const char *s, ...) { va_list args; assert(code == 1); va_start(args, s); keep(stopped, s, args); va_end(args); }
 void Com_PrintMessage(int channel, const char *s) { (void)channel; (void)s; }
 int Com_sprintf(char *out, int n, const char *s, ...) { (void)s; *out = 0; return n; }
 char *va(const char *s, ...) { (void)s; return "fixture"; }
-void PB_HandleClientOobPacket(netadr_t *a, msg_t *m) { (void)a; (void)m; }
+int PB_HandleClientOobPacket(const void *a, void *m) { (void)a; (void)m; return 0; }
 void CL_VoicePacket(msg_t *m) { (void)m; }
 void CL_ServerInfoPacket(netadr_t a, msg_t *m, int t) { (void)a; (void)m; (void)t; }
 void CL_ServerStatusResponse(netadr_t a, msg_t *m) { (void)a; (void)m; }
@@ -80,5 +83,21 @@ int main(void)
     msg_t msg = {.data=packet, .cursize=sizeof(packet)};
     assert(CL_ConnectionlessPacket(server, &msg, 0));
     assert(connection.state == CA_ACTIVE && setups == before && screens == before);
+    assert(!stopped[0]);
+    /* A server's refusal ends the join with its own words, except the one about PunkBuster. */
+    server.ip[3] = 1;
+    connection.state = CA_CHALLENGING;
+    const char *refusals[][2] = {
+        {"xxxxerror\nServer is full.", "Server is full."},
+        {"xxxxerror\nPunkBuster must be Enabled before joining this server. PunkBuster can be Enabled/Disabled in the "
+         "Multiplayer Options menu.", PB_SERVER_REFUSES},
+    };
+    for (int i = 0; i < 2; ++i) {
+        msg_t refusal = {.data=(byte *)refusals[i][0], .cursize=(int)strlen(refusals[i][0])};
+        printed[0] = 0;
+        assert(CL_ConnectionlessPacket(server, &refusal, 0) && !strcmp(stopped, refusals[i][1]));
+    }
+    assert(!strncmp(printed, "PunkBuster must be Enabled before joining", 41));
+    puts("online: a server's refusal is shown, the one for PunkBuster in our words");
     puts("online: map loading resumes connected packet flow, rejects another address");
 }
