@@ -1041,3 +1041,106 @@ test('a player learns why the server is gone, on the page and from the game thre
   const engine = readFileSync(new URL('../../src/web/host_main_loop.c', import.meta.url), 'utf8');
   assert.match(engine, /route\.onDisconnect = \(\) => Module\._cod2_web_route_event\(id, route\.endState\);/);
 });
+
+test('a player whose line broke comes back to the same place, and the game only waits', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  let now = 0;
+  const word = 'ab'.repeat(16), sockets = [], sent = [];
+  const settle = async () => { for (let turn = 0; turn < 12; turn++) await null; };
+  const pass = async ms => { for (let part = 0; part < ms; part += 100) { now += 100; t.mock.timers.tick(100); await settle(); } };
+  class WebSocket {
+    static OPEN = 1;
+    static CLOSING = 2;
+    static CLOSED = 3;
+    readyState = 0;
+    bufferedAmount = 0;
+    constructor() { sockets.push(this); }
+    open() { this.protocol = 'cod2.route.v1'; this.readyState = 1; this.onopen(); }
+    send(packet) { sent.push([sockets.indexOf(this), typeof packet === 'string' ? packet : 'packet']); }
+    say(words) { this.onmessage({data:typeof words === 'string' ? words : JSON.stringify(words)}); }
+    packet() { this.onmessage({data:Uint8Array.of(...server, 1, 2, 3).buffer}); }
+    close() { this.closed = true; if (this.readyState < 2) { this.readyState = 2; queueMicrotask(() => this.drop(1005)); } }
+    drop(code) { this.readyState = 3; this.onclose?.({code}); }
+  }
+  const start = async () => {
+    sockets.length = sent.length = 0;
+    const transport = runInNewContext(source + '\nnew CoD2GameTransport()', {
+      WebSocket, URL, URLSearchParams, location:new URL('https://game.example/'), setTimeout, clearTimeout, Uint8Array, ArrayBuffer, performance:{now:() => now}});
+    transport.configure('/route');
+    const drops = [];
+    transport.onDisconnect = () => drops.push(transport.ending);
+    const send = () => transport.sendAddressed(Uint8Array.of(9), server);
+    send();
+    sockets[0].open();
+    await settle();
+    return {transport, drops, send};
+  };
+
+  // Nobody has let this player in, so there is nothing to come back to.
+  const early = await start();
+  sockets[0].drop(1006);
+  assert.deepEqual([early.drops, sockets.length], [['offline'], 1]);
+
+  // The browser says that the line is gone. The second try gets through.
+  const {transport, drops, send} = await start();
+  sockets[0].say({place:word});
+  sockets[0].drop(1006);
+  assert.equal(send(), false);
+  sockets[1].drop(1006);
+  await pass(1000);
+  sockets[2].open();
+  await settle();
+  assert.deepEqual(sent.at(-1), [2, 'return ' + word]);
+  assert.equal(send(), false, 'nothing goes out before the relay has answered');
+  sockets[2].say({place:word});
+  await settle();
+  assert.deepEqual([send(), sent.at(-1), drops, sockets.length], [true, [2, 'packet'], [], 3]);
+
+  // It is silent, and the relay answers: a server that loads its next map.
+  for (let time = 0; time < 9000; time += 100) {
+    await pass(100);
+    send();
+    if (sent.at(-2)?.[1] === 'here') sockets[2].say({here:true});
+  }
+  assert.equal(sockets.length, 3);
+  // The game itself loads a map, and nothing is read meanwhile.
+  await pass(10000);
+  send();
+  assert.equal(sockets.length, 3);
+  // Nobody answers. The old connection must not say farewell before the new one has the place.
+  for (let time = 0; time < 6000 && sockets.length < 4; time += 100) { await pass(100); send(); }
+  assert.deepEqual([sockets.length, sockets[2].closed], [4, undefined]);
+  sockets[2].packet();
+  assert.equal(transport.incoming.length, 0);
+  sockets[3].open();
+  await settle();
+  sockets[3].say({place:word});
+  await settle();
+  assert.deepEqual([sockets[2].closed, send(), drops], [true, true, []]);
+
+  // The match ended meanwhile, or the place is gone.
+  for (const [code, why] of [[4001, 'match'], [4003, 'offline']]) {
+    const late = await start();
+    sockets[0].say({place:word});
+    sockets[0].drop(1006);
+    sockets[1].open();
+    await settle();
+    sockets[1].drop(code);
+    await settle();
+    assert.deepEqual([late.drops, late.transport.place, late.transport.returning, sockets.length], [[why], null, null, 2]);
+  }
+  // The line stays away: the game hears it once, after the relay has given the place up.
+  const lost = await start();
+  sockets[0].say({place:word});
+  sockets[0].drop(1006);
+  for (let time = 0; time < 40; time++) { await pass(1000); if (sockets.at(-1).readyState < 2) sockets.at(-1).drop(1006); }
+  assert.deepEqual([lost.drops, lost.transport.returning], [['offline'], null]);
+  // The player leaves while the line is down.
+  const left = await start();
+  sockets[0].say({place:word});
+  sockets[0].drop(1006);
+  left.transport.close();
+  const tries = sockets.length;
+  await pass(5000);
+  assert.deepEqual([left.drops, sockets.length], [[], tries]);
+});

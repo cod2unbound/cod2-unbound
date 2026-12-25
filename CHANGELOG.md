@@ -28,6 +28,22 @@ come with the next Mac and Windows release.
 - The launcher offers an update, and lists it in What's New, only when the
   release has a file for your system.
 
+### In the browser
+
+- A short break in your internet connection no longer throws you out of a match.
+  The game waits, connects again by itself and plays on in the same place, for
+  up to about half a minute.
+- Joining an Original 1.3 server is up to two seconds faster.
+- Nobody can join an Original 1.3 server as another browser player with a
+  changed page. A kick or ban always meets the player it was meant for.
+- A server you host starts with its own files and the game's only. A map or mod
+  that you downloaded elsewhere could still take the place of a file with the
+  same name in its first moments.
+- When a later map of your server is missing or damaged, the game and Hosting
+  say which one. The match used to end, or to stand still, without a word.
+- Home no longer says that the game stopped when only a map of your server was
+  damaged.
+
 ## [0.6.0] - 2026-12-25
 
 Call of Duty 2 multiplayer in a browser tab, with nothing to install. You need

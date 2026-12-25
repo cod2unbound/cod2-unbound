@@ -391,6 +391,14 @@ HOST_GONE = 4002
 GOODBYE = 2
 # The editions whose server side is complete in a browser. No match of another
 # one opens, whatever a page asks for.
+# A line that broke for a moment. A player whom a server let in keeps the way there, with its UDP port, for this many
+# seconds, so the server sees only a gap. The page asks LISTENING when it hears nothing, and shows the word it was
+# given to come back. A page that comes too late reads PLACE_LOST as a lost connection.
+RETURN_TIME = 30
+WAITING_PLACES = 64
+WAITING_PER_PERSON = 2
+LISTENING = 'here'
+PLACE_LOST = 4003
 MATCH_EDITIONS = ('stock', 'cod2x')
 BROWSER_ID = b'\\cl_hwid2\\' + game_messages.MARK
 # Two matches cover one that is ending while the next opens, or two tabs.
@@ -577,6 +585,8 @@ class Person:
     def __init__(self):
         self.seen = 0
         self.routes = 0
+        # Places on servers that wait for a page to come back.
+        self.waits = 0
         self.asked = {}
         # Eight players behind one address at the game's highest packet rate.
         self.packets = Allowance(1000, 1000)
@@ -707,7 +717,7 @@ class Person:
     def settled(self, now):
         """Whether forgetting this person gives them nothing back. A key they could show as a new one is still known."""
         fetched = self.fetched.updated
-        return not (self.routes or self.fetching or self.keys or self.files or now - self.seen < NEW_SERVERS_WINDOW or
+        return not (self.routes or self.waits or self.fetching or self.keys or self.files or now - self.seen < NEW_SERVERS_WINDOW or
                     fetched is not None and now - fetched < FILE_BURST / FILE_RATE)
 
     def sends(self, data, now):
@@ -894,6 +904,132 @@ class OpenServers:
             finally:
                 sending.cancel()
         self.answered[address] = loop.time()
+
+
+class Route:
+    """One player's way to the servers: the UDP port they see, and what the relay knows of the join.
+
+    It goes with the page's connection. If that breaks without a farewell while
+    the player is on a server, it waits for the page to come back.
+    """
+
+    def __init__(self, person):
+        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            self.udp.bind(('0.0.0.0', 0))
+            self.udp.setblocking(False)
+        except OSError:
+            self.udp.close()
+            raise
+        self.person = person
+        self.ws = None
+        self.tasks = []
+        self.contacted = set()
+        self.joining = self.match = self.download = self.nameless = None
+        # The last question to be let in: where it went, and with which key's hash. And one that waits for its key.
+        self.asked = self.held = None
+        # The server this player was let in by, and the game's own goodbye to it.
+        self.server = self.goodbye = None
+        # The server this player asks to be let in by, until it is known how that ended.
+        self.trying = None
+        # Replies from ordinary player refreshes on this route.
+        self.pending_info = {}
+        self.pending_status = {}
+        # What only this player's page knows, once a server let the player in.
+        self.word = None
+        self.timer = None
+        # Why it is over, for a page that comes back to it.
+        self.code = PLACE_LOST
+
+    async def close(self, code):
+        """The match is over. A page whose line is broken just now hears it when it is back."""
+        self.code = code
+        if self.ws is not None:
+            await self.ws.close(code=code)
+
+    def end(self):
+        """The player is gone. The game itself sends its goodbye three times too."""
+        # The port of a match that is over can already be another's.
+        if self.goodbye and not (self.match and self.match.address == self.server and self.match.ended):
+            for _ in range(3):
+                with suppress(OSError):
+                    self.udp.sendto(self.goodbye, self.server)
+        self.goodbye = None
+        self.person.joining.discard(self.download)
+        if self.match:
+            self.match.guests.discard(self)
+        self.udp.close()
+
+
+class Places:
+    """The routes of players who are on a server, by the word that brings a page back to its own."""
+
+    def __init__(self, counts):
+        self.counts = counts
+        self.known = {}
+        self.stopping = False
+
+    def give(self, route):
+        """Returns the word for a player who was let in."""
+        if route.word is None:
+            route.word = secrets.token_hex(16)
+            self.known[route.word] = route
+        return route.word
+
+    def waiting(self):
+        return [route for route in self.known.values() if route.timer]
+
+    def keep(self, route):
+        """Whether a route whose line broke waits for its page."""
+        waiting = self.waiting()
+        if (self.stopping or not route.server or route.word is None or len(waiting) >= WAITING_PLACES or
+                sum(other.person is route.person for other in waiting) >= WAITING_PER_PERSON or
+                (route.match and route.match.ended)):
+            return False
+        route.ws = None
+        route.timer = asyncio.get_running_loop().call_later(RETURN_TIME, self.expire, route)
+        route.person.waits += 1
+        self.counts.add('places', 'kept')
+        return True
+
+    def leave(self, route):
+        if route.timer:
+            route.timer.cancel()
+            route.timer = None
+            route.person.waits -= 1
+
+    def expire(self, route):
+        self.leave(route)
+        self.counts.add('places', 'gone')
+        self.end(route)
+
+    def end(self, route):
+        self.leave(route)
+        self.known.pop(route.word, None)
+        route.end()
+
+    def find(self, word, person):
+        """The route that a page comes back to, with the connection it had there if that one still looks open."""
+        route = self.known.get(word)
+        if route is None or (route.match and route.match.ended):
+            return None, PLACE_LOST if route is None else route.code
+        self.leave(route)
+        # Another network can mean another address.
+        route.person.joining.discard(route.download)
+        route.person = person
+        if route.download:
+            person.joining.add(route.download)
+        # What the server sent meanwhile is old, and it repeats what matters.
+        with suppress(OSError):
+            while True:
+                route.udp.recv(65535)
+        self.counts.add('places', 'back')
+        return route, None
+
+    def stop(self):
+        self.stopping = True
+        for route in self.waiting():
+            self.end(route)
 
 
 class MatchPeer:
@@ -1354,7 +1490,7 @@ class BrowserMatches:
 
     async def finish(self, match, port, code):
         try:
-            await asyncio.gather(match.farewell(), *(guest.close(code=code) for guest in list(match.guests)),
+            await asyncio.gather(match.farewell(), *(guest.close(code) for guest in list(match.guests)),
                                  return_exceptions=True)
         finally:
             match.transport.close()
@@ -1409,6 +1545,8 @@ async def run(args, *, stop=None):
         raise ValueError('Use one of --server-downloads, --public-downloads and --download-base')
     fetching = 0
     joined = set()
+    places = Places(counts)
+    retired = set()
     seeds = list(args.list_server)
     if args.server:
         seeds.append((args.server, args.port))
@@ -1470,7 +1608,10 @@ async def run(args, *, stop=None):
             request[SITE_FULL] = True
             return await handler(request)
         # Somebody whose game is connected keeps the key check it needs every few minutes.
-        if closed and request.path == '/authorize' and people[peer_address(request)].routes:
+        # So does the page that comes back after its line broke.
+        known = closed and people[peer_address(request)]
+        if closed and (request.path == '/authorize' and known.routes or
+                       request.path == '/route' and (known.routes or known.waits)):
             closed = False
         if closed or connections.get(peer, 0) >= CONNECTIONS_PER_PERSON:
             counts.add('matches' if request.path == '/match' else 'joins',
@@ -1617,177 +1758,190 @@ async def run(args, *, stop=None):
     async def exchange(ws, person, allowed):
         """Carry one player's packets to and from the servers they may reach."""
         loop = asyncio.get_running_loop()
-        with closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as udp:
-            udp.bind(('0.0.0.0', 0))
-            udp.setblocking(False)
-            contacted = set()
-            joining = match = download = nameless = None
-            # The last question to be let in: where it went, and with which key's hash. And one that waits for its key.
-            asked = held = None
-            # The server this player was let in by, and the game's own goodbye to it.
-            server = goodbye = None
-            # The server this player asks to be let in by, until it is known how that ended.
-            trying = None
-
-            def ended(outcome):
-                nonlocal trying
-                if trying:
-                    counts.add('joins', outcome)
-                trying = None
-
-            def tries(addr):
-                nonlocal trying
-                if trying != addr:
-                    ended('unanswered')
-                    trying = addr
-
-            # Reuse replies from ordinary player refreshes on this route.
-            pending_info = {}
-            pending_status = {}
-
-            async def receive():
-                nonlocal match, server
-                while True:
-                    data, sender = await loop.sock_recvfrom(udp, 65535)
-                    # A full scoreboard and up to 40 voice frames can each
-                    # exceed the ordinary datagram size. Consume a matching
-                    # request even if this particular roster is small.
-                    status = (data.startswith(OOB + b'statusResponse') and
-                              requested_status(data, pending_status, sender, loop.time()))
-                    if download and sender == download.server and len(data) <= 1400:
-                        download.packets.append(data)
-                    if sender in contacted and (0 < len(data) <= 2048 or status or voice_packet(data, from_server=True)):
-                        if asked and sender == asked[0] and data.startswith(KEY_ANSWERS):
-                            person.answered(asked[1], data.startswith(KEY_REFUSED), loop.time())
-                        if sender == trying and data.startswith(OOB + b'connectResponse'):
-                            ended('worked')
-                        elif sender == trying and data.startswith(OOB + b'error'):
-                            ended(refusal(data))
-                        if sender == joining and data.startswith(OOB + b'connectResponse'):
-                            server = sender
-                            if public_files:
-                                joined.add(ws)
-                            if matches and matches.owns(sender):
-                                match = matches.open[sender]
-                                match.guests.add(ws)
-                        if status:
-                            challenge, start = status
-                            directory.record_status(sender, data, challenge, start, loop.time())
-                        if sender in pending_info and data.startswith(OOB + b'infoResponse'):
-                            challenge, start = pending_info.pop(sender)
-                            directory.record(sender, data, challenge, start, loop.time())
-                        await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
-
-            async def ask(addr, data, key_hash):
-                """Send a question to be let in. A match hosted here bans by the key's number, which the relay gives."""
-                nonlocal nameless, asked, held
-                held = None
-                if matches and matches.owns(addr):
-                    number = person.number(key_hash, loop.time())
-                    if number is None:
-                        return
-                    matches.open[addr].learn(key_hash, number)
-                # A new attempt, so the key has its time again.
-                nameless = None
-                asked = addr, key_hash
-                tries(addr)
-                contacted.add(addr)
-                with suppress(OSError):  # The game asks again.
-                    await loop.sock_sendto(udp, data, addr)
-
-            async def transmit():
-                nonlocal joining, download, nameless, server, goodbye, held
-                budget = GamePacketBudget()
-                async for msg in ws:
-                    if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 6 + GAME_PAYLOAD:
-                        return
-                    addr = socket.inet_ntoa(msg.data[:4]), struct.unpack_from('!H', msg.data, 4)[0]
-                    data = msg.data[6:]
-                    leaves_goodbye = addr == GOODBYE_KEEPER
-                    if leaves_goodbye:
-                        addr = server
-                    if (not addr or not budget.accepts(data, loop.time()) or not person.sends(data, loop.time()) or
-                            not allowed(addr)):
-                        continue
-                    if leaves_goodbye:
-                        # A single byte takes it back: the game has said goodbye itself.
-                        goodbye = data if len(data) > 1 and not data.startswith(OOB) else None
-                        continue
-                    if data.startswith(OOB + b'getinfo '):
-                        challenge = data[12:].rstrip(b'\x00\r\n')
-                        if re.fullmatch(br'[A-Za-z0-9_-]{1,32}', challenge):
-                            pending_info[addr] = (challenge, loop.time())
-                    elif data.startswith(OOB + b'getstatus'):
-                        remember_status(data, pending_status, addr, loop.time())
-                    # A server of the original game bans by the number that the key server has for the hash in this
-                    # question. All players here have one address there, so a page could ask with the hash of another
-                    # one, or without any, and be let in and banned as that player. It has to be a key they showed.
-                    key_hash = None if local else game_messages.asks_to_join(data)
-                    keyless = key_hash is not None and (
-                        not person.may_ask(key_hash, loop.time(), held is not None and held[:2] == (addr, key_hash)) or
-                        bool(matches and matches.owns(addr)) and person.number(key_hash, loop.time()) is None)
-                    if keyless:
-                        # The game repeats this until it hears something, and only the last one counts.
-                        held = addr, key_hash, functools.partial(ask, addr, data, key_hash)
-                        person.waiting[key_hash] = held[2]
-                    if keyless or named_player(data) and not person.holds(data, loop.time()):
-                        if not nameless or nameless[0] != addr:
-                            nameless = addr, loop.time()
-                            tries(addr)
-                        elif loop.time() - nameless[1] >= KEY_WAIT:
-                            ended('no_key_seen')
-                            await ws.send_bytes(msg.data[:6] + OOB + NO_KEY)
-                        continue
-                    if key_hash is not None:
-                        await ask(addr, data, key_hash)
-                        continue
-                    if data.startswith(OOB + b'getchallenge'):
-                        nameless = None
-                        tries(addr)
-                    if data.startswith(OOB + b'connect '):
-                        nameless = goodbye = None
-                        if addr != server:
-                            server = None
-                        if addr != joining:
-                            tries(addr)
-                        joined.discard(ws)
-                        if match and match.address != addr:
-                            match.guests.discard(ws)
-                        joining = addr
-                        if server_files:
-                            challenge = game_messages.one_value(game_messages.connect_info(data), b'challenge') or b''
-                            number = int(challenge) if re.fullmatch(br'-?[0-9]{1,11}', challenge) else None
-                            # The player repeats the request until the server answers.
-                            if number is not None and (not download or
-                                                       (download.server, download.challenge) != (addr, number)):
-                                person.joining.discard(download)
-                                download = Joining(addr, number)
-                                person.joining.add(download)
-                    contacted.add(addr)
-                    await loop.sock_sendto(udp, data, addr)
-
-            tasks = [asyncio.create_task(receive()), asyncio.create_task(transmit())]
-            try:
-                done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-                for task in done:
-                    task.result()
-            finally:
-                # Closed, crashed, or the line is gone. The game itself sends this three times too.
-                # The port of a match that is over can already be another's.
-                if goodbye and not (match and match.address == server and match.ended):
-                    for _ in range(3):
-                        with suppress(OSError):
-                            udp.sendto(goodbye, server)
-                ended('unanswered')
-                if held and person.waiting.get(held[1]) is held[2]:
-                    del person.waiting[held[1]]
-                joined.discard(ws)
-                person.joining.discard(download)
-                if match:
-                    match.guests.discard(ws)
-                for task in tasks:
+        first = await ws.receive()
+        back = first.type == WSMsgType.TEXT and re.fullmatch('return ([0-9a-f]{32})', first.data)
+        if back:
+            r, code = places.find(back[1], person)
+            if r is None:
+                await ws.close(code=code)
+                return
+            before, r.ws, first = r.ws, ws, None
+            if before is not None:
+                # It may not know yet that it is dead. Nobody but this connection reads the port from here on.
+                for task in r.tasks:
                     task.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
+                joined.discard(before)
+                ending = asyncio.create_task(before.close(code=PLACE_LOST))
+                retired.add(ending)
+                ending.add_done_callback(retired.discard)
+            if public_files:
+                joined.add(ws)
+            await ws.send_json({'place': r.word})
+        else:
+            r = Route(person)
+            r.ws = ws
+        def ended(outcome):
+            if r.trying:
+                counts.add('joins', outcome)
+            r.trying = None
+
+        def tries(addr):
+            if r.trying != addr:
+                ended('unanswered')
+                r.trying = addr
+
+        async def receive():
+            while True:
+                data, sender = await loop.sock_recvfrom(r.udp, 65535)
+                # A full scoreboard and up to 40 voice frames can each
+                # exceed the ordinary datagram size. Consume a matching
+                # request even if this particular roster is small.
+                status = (data.startswith(OOB + b'statusResponse') and
+                          requested_status(data, r.pending_status, sender, loop.time()))
+                if r.download and sender == r.download.server and len(data) <= 1400:
+                    r.download.packets.append(data)
+                if sender in r.contacted and (0 < len(data) <= 2048 or status or voice_packet(data, from_server=True)):
+                    if r.asked and sender == r.asked[0] and data.startswith(KEY_ANSWERS):
+                        person.answered(r.asked[1], data.startswith(KEY_REFUSED), loop.time())
+                    if sender == r.trying and data.startswith(OOB + b'connectResponse'):
+                        ended('worked')
+                    elif sender == r.trying and data.startswith(OOB + b'error'):
+                        ended(refusal(data))
+                    if sender == r.joining and data.startswith(OOB + b'connectResponse'):
+                        r.server = sender
+                        if public_files:
+                            joined.add(ws)
+                        if matches and matches.owns(sender):
+                            r.match = matches.open[sender]
+                            r.match.guests.add(r)
+                    if status:
+                        challenge, start = status
+                        directory.record_status(sender, data, challenge, start, loop.time())
+                    if sender in r.pending_info and data.startswith(OOB + b'infoResponse'):
+                        challenge, start = r.pending_info.pop(sender)
+                        directory.record(sender, data, challenge, start, loop.time())
+                    await ws.send_bytes(socket.inet_aton(sender[0]) + struct.pack('!H', sender[1]) + data)
+                    if sender == r.server and r.word is None:
+                        await ws.send_json({'place': places.give(r)})
+
+        async def ask(addr, data, key_hash):
+            """Send a question to be let in. A match hosted here bans by the key's number, which the relay gives."""
+            r.held = None
+            if matches and matches.owns(addr):
+                number = person.number(key_hash, loop.time())
+                if number is None:
+                    return
+                matches.open[addr].learn(key_hash, number)
+            # A new attempt, so the key has its time again.
+            r.nameless = None
+            r.asked = addr, key_hash
+            tries(addr)
+            r.contacted.add(addr)
+            with suppress(OSError):  # The game asks again.
+                await loop.sock_sendto(r.udp, data, addr)
+
+        async def transmit():
+            """Returns whether the line broke. A page that goes says so."""
+            nonlocal first
+            budget = GamePacketBudget()
+            while True:
+                msg, first = first or await ws.receive(), None
+                if msg.type in (WSMsgType.CLOSED, WSMsgType.CLOSING, WSMsgType.ERROR):
+                    return True
+                if msg.type == WSMsgType.TEXT and msg.data == LISTENING:
+                    if budget.accepts(b'\0', loop.time()):
+                        await ws.send_json({'here': True})
+                    continue
+                if msg.type != WSMsgType.BINARY or not 6 < len(msg.data) <= 6 + GAME_PAYLOAD:
+                    return False
+                addr = socket.inet_ntoa(msg.data[:4]), struct.unpack_from('!H', msg.data, 4)[0]
+                data = msg.data[6:]
+                leaves_goodbye = addr == GOODBYE_KEEPER
+                if leaves_goodbye:
+                    addr = r.server
+                if (not addr or not budget.accepts(data, loop.time()) or not person.sends(data, loop.time()) or
+                        not allowed(addr)):
+                    continue
+                if leaves_goodbye:
+                    # A single byte takes it back: the game has said goodbye itself.
+                    r.goodbye = data if len(data) > 1 and not data.startswith(OOB) else None
+                    continue
+                if data.startswith(OOB + b'getinfo '):
+                    challenge = data[12:].rstrip(b'\x00\r\n')
+                    if re.fullmatch(br'[A-Za-z0-9_-]{1,32}', challenge):
+                        r.pending_info[addr] = (challenge, loop.time())
+                elif data.startswith(OOB + b'getstatus'):
+                    remember_status(data, r.pending_status, addr, loop.time())
+                # A server of the original game bans by the number that the key server has for the hash in this
+                # question. All players here have one address there, so a page could ask with the hash of another
+                # one, or without any, and be let in and banned as that player. It has to be a key they showed.
+                key_hash = None if local else game_messages.asks_to_join(data)
+                keyless = key_hash is not None and (
+                    not person.may_ask(key_hash, loop.time(), r.held is not None and r.held[:2] == (addr, key_hash)) or
+                    bool(matches and matches.owns(addr)) and person.number(key_hash, loop.time()) is None)
+                if keyless:
+                    # The game repeats this until it hears something, and only the last one counts.
+                    r.held = addr, key_hash, functools.partial(ask, addr, data, key_hash)
+                    person.waiting[key_hash] = r.held[2]
+                if keyless or named_player(data) and not person.holds(data, loop.time()):
+                    if not r.nameless or r.nameless[0] != addr:
+                        r.nameless = addr, loop.time()
+                        tries(addr)
+                    elif loop.time() - r.nameless[1] >= KEY_WAIT:
+                        ended('no_key_seen')
+                        await ws.send_bytes(msg.data[:6] + OOB + NO_KEY)
+                    continue
+                if key_hash is not None:
+                    await ask(addr, data, key_hash)
+                    continue
+                if data.startswith(OOB + b'getchallenge'):
+                    r.nameless = None
+                    tries(addr)
+                if data.startswith(OOB + b'connect '):
+                    r.nameless = r.goodbye = None
+                    if addr != r.server:
+                        r.server = None
+                    if addr != r.joining:
+                        tries(addr)
+                    joined.discard(ws)
+                    if r.match and r.match.address != addr:
+                        r.match.guests.discard(r)
+                    r.joining = addr
+                    if server_files:
+                        challenge = game_messages.one_value(game_messages.connect_info(data), b'challenge') or b''
+                        number = int(challenge) if re.fullmatch(br'-?[0-9]{1,11}', challenge) else None
+                        # The player repeats the request until the server answers.
+                        if number is not None and (not r.download or
+                                                   (r.download.server, r.download.challenge) != (addr, number)):
+                            person.joining.discard(r.download)
+                            r.download = Joining(addr, number)
+                            person.joining.add(r.download)
+                r.contacted.add(addr)
+                await loop.sock_sendto(r.udp, data, addr)
+
+        r.tasks = tasks = [asyncio.create_task(receive()), asyncio.create_task(transmit())]
+        broken = False
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            if tasks[1] not in done:
+                # Nothing can be sent any more. What the page said last can still be waiting to be read.
+                await asyncio.wait(tasks[1:], timeout=1)
+            for task in tasks:
+                if task.done() and not task.cancelled() and not isinstance(task.exception(), ConnectionError):
+                    task.result()
+            broken = not tasks[1].done() or tasks[1].cancelled() or bool(tasks[1].exception()) or tasks[1].result()
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            # The page came back on another connection, and everything is there now.
+            if r.ws is ws:
+                ended('unanswered')
+                if r.held and person.waiting.get(r.held[1]) is r.held[2]:
+                    del person.waiting[r.held[1]]
+                joined.discard(ws)
+                if not (broken and places.keep(r)):
+                    places.end(r)
 
     async def server_file(request, headers):
         """Pass on a map or mod that the server a player joins named, and nothing else."""
@@ -2023,6 +2177,7 @@ async def run(args, *, stop=None):
     async def say_goodbye(app):
         # The hosts first: their guests learn from the ending of the match that the host is gone.
         hosts = set()
+        places.stop()
         if matches:
             matches.stopping = True
             hosts = {match.host for match in matches.open.values()}

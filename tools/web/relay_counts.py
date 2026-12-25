@@ -22,6 +22,8 @@ NAMES = {
     'keys': ('new', 'known', 'too_many', 'unreadable'),
     # Somebody the key server refused at first, and how the second try went with no other key beside theirs.
     'key_turns': ('let_in', 'refused', 'unanswered'),
+    # A player on a server whose line broke: the place waited, the page came back to it, or nobody did.
+    'places': ('kept', 'back', 'gone'),
     'match_keys': ('accepted', 'denied', 'other'),
     'downloads': ('whole', 'left', 'broken_off', 'refused', 'not_found', 'host_failed'),
     'releases': ('whole', 'left', 'broken_off', 'refused', 'not_found', 'host_failed'),

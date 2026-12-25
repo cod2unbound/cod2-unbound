@@ -148,11 +148,28 @@ time (`src/web/goodbye.c`) and leaves it with the relay under an address that
 nobody has: a new one every second, and at once after another command or a new
 map. The relay keeps the last one for each route. When the route ends, also
 because the relay itself stops, it sends that packet three times, unchanged, to
-the server that let this player in and to no other. It never writes or changes
-one. The game takes it back when it says goodbye itself; joining another server
+the server that let this player in and to no other. When the line only broke,
+the packet waits as described below. The relay never writes or changes one. The game takes it back when it says goodbye itself; joining another server
 or the end of a match on this relay ends it too. While the next map loads the
-game writes none, so a tab closed then still leaves its player behind. A line
-that breaks without a word is noticed after up to half a minute.
+game writes none, so a tab closed then still leaves its player behind.
+
+A line that breaks for a moment does not end the match. A player whom a server
+let in gets a secret word on the route, `{"place": word}`. When the connection
+ends without a close frame, the relay keeps the UDP port that the server knows
+for 30 seconds (`RETURN_TIME`). The page opens a new connection, sends
+`return word` first and plays on from the same port, so any server sees only a
+gap. It is the same for every server and for matches hosted here. A page that
+closes sends a close frame, and its player leaves at once. A crashed tab and a
+line that stays away end after the 30 seconds.
+
+A browser can take half a minute to notice a dead line. So a page that has
+heard nothing for 2.5 seconds sends `here`, and the relay answers
+`{"here": true}`. Without an answer in the same time it comes back on a new
+connection. The old one is closed only afterwards. A word that is unknown or too
+late closes the route with 4003, and one for a match that has ended with the
+code that says why. At most 64 ports wait at a time, and two for one home. What
+the server sends meanwhile is thrown away. Nothing about a player is kept beyond
+that. `/counts` says how many places waited, came back and ran out.
 
 `tests/browser/goodbye.c` compares the packets of a match with and without it,
 byte for byte, and lets the engine's own server code read each goodbye. The

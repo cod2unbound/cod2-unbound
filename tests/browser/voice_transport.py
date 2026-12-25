@@ -252,7 +252,14 @@ class ProxyRelay(LoopbackRelay):
             self.assertEqual(frame[6:], relay.OOB + question)
             await host.send_bytes(frame[:6] + relay.OOB + answer)
             self.assertEqual(await guest.receive_bytes(timeout=2), server + relay.OOB + answer)
+        guest.place = await self.place(guest)
         return guest
+
+    async def place(self, player):
+        """The word that brings this player's page back after its line broke."""
+        word = json.loads(await player.receive_str(timeout=2))['place']
+        self.assertRegex(word, '^[0-9a-f]{32}$')
+        return word
 
     async def receive(self, sock):
         return await asyncio.wait_for(self.loop.sock_recvfrom(sock, 65535), 2)
@@ -808,6 +815,32 @@ class ProxyRelay(LoopbackRelay):
                 closed = await guest.receive(timeout=2)
                 self.assertEqual((closed.type, closed.data), (relay.WSMsgType.CLOSE, expected))
 
+    async def test_a_guest_whose_line_broke_plays_on_or_learns_how_the_match_ended(self):
+        await self.start_matches()
+        async with AsyncExitStack() as stack:
+            host, match = await self.open_match(stack)
+            guest = await self.join_match(stack, host, match)
+            header = relay.BrowserMatch.header(match)
+            await guest.send_bytes(header + b'\1\0\0\0move')
+            address = (await host.receive_bytes(timeout=2))[:6]
+            guest._response.connection.transport.abort()
+            await asyncio.sleep(.1)
+            # From another network, as a phone does.
+            again = await stack.enter_async_context(self.connect('192.0.2.77'))
+            await again.send_str('return ' + guest.place)
+            self.assertEqual(await self.place(again), guest.place)
+            await again.send_bytes(header + b'\2\0\0\0move')
+            self.assertEqual(await host.receive_bytes(timeout=2), address + b'\2\0\0\0move')
+            await host.send_bytes(address + b'\3\0\0\0news')
+            self.assertEqual(await again.receive_bytes(timeout=2), header + b'\3\0\0\0news')
+            again._response.connection.transport.abort()
+            await asyncio.sleep(.1)
+            await host.close(code=4001)
+            await asyncio.sleep(.1)
+            late = await stack.enter_async_context(self.connect('192.0.2.77'))
+            await late.send_str('return ' + guest.place)
+            self.assertEqual((await late.receive(timeout=2)).data, 4001)
+
     async def test_the_host_hears_the_goodbye_of_a_page_that_is_gone(self):
         await self.start_matches()
         async with AsyncExitStack() as stack:
@@ -818,7 +851,7 @@ class ProxyRelay(LoopbackRelay):
             await guest.send_bytes(KEEPER + goodbye)
             await guest.send_bytes(relay.BrowserMatch.header(match) + b'\1\0\0\0move')
             address = (await host.receive_bytes(timeout=2))[:6]
-            guest._response.connection.transport.abort()
+            await guest.close()
             for _ in range(3):
                 self.assertEqual(await host.receive_bytes(timeout=2), address + goodbye)
             # The other one plays on. When the match is over nobody says goodbye to it.
@@ -1352,7 +1385,9 @@ class RelayCounts(PlayerIds):
             packet, sender = await self.receive(self.game)
         if answer:
             await self.loop.sock_sendto(self.game, relay.OOB + answer, sender)
-            await ws.receive_bytes(timeout=2)
+            # Whoever is let in also gets the word for the place, once.
+            while (await ws.receive(timeout=2)).type != WSMsgType.BINARY:
+                pass
 
     async def test_the_web_server_cannot_pass_them_on(self):
         await self.start()
@@ -1550,6 +1585,7 @@ class OpenServerRelay(LoopbackRelay):
             _, sender = await self.heard(game)
         await self.loop.sock_sendto(games[0], relay.OOB + b'connectResponse', sender)
         self.assertTrue((await player.receive_bytes(timeout=2)).endswith(b'connectResponse'))
+        player.place = json.loads(await player.receive_str(timeout=2))['place']
         return player, sender
 
     async def silent(self, *games):
@@ -1571,13 +1607,90 @@ class OpenServerRelay(LoopbackRelay):
                 if how == 'closed':
                     await player.close()
                 elif how == 'broken':
-                    player._response.connection.transport.abort()
+                    # Its page can come back for a while. Then it is gone.
+                    with patch.object(relay, 'RETURN_TIME', .3):
+                        player._response.connection.transport.abort()
+                        await self.silent(game)
                 else:
                     self.stopping.set()
                 # Byte for byte, from the address the server knows, as often as the game says it.
                 for _ in range(3):
                     self.assertEqual(await self.heard(game), (last, sender))
                 await self.silent(game, other)
+
+    async def test_a_page_whose_line_broke_comes_back_to_its_place(self):
+        game, port = self.server()
+        await self.start(list_server=[(LOCAL, port)])
+        header, goodbye = relay.BrowserMatch.header(game.getsockname()), b'\1\0\x10\0goodbye'
+        async with AsyncExitStack() as stack:
+            player, sender = await self.join(stack, game)
+            await player.send_bytes(KEEPER + goodbye)
+            for how in ('broken', 'not known yet'):
+                if how == 'broken':
+                    player._response.connection.transport.abort()
+                    await asyncio.sleep(.1)
+                # What the server says meanwhile is old when the page is back.
+                await self.loop.sock_sendto(game, b'\1\0\0\0old', sender)
+                await asyncio.sleep(.05)
+                if how != 'broken':
+                    self.assertTrue((await player.receive_bytes(timeout=2)).endswith(b'old'))
+                again = await stack.enter_async_context(self.route())
+                await again.send_str('return ' + player.place)
+                self.assertEqual(json.loads(await again.receive_str(timeout=2)), {'place': player.place})
+                # The server sees the same address and has heard nothing of it. Another line is dead now.
+                await again.send_bytes(header + b'\2\0\0\0move')
+                self.assertEqual(await self.heard(game), (b'\2\0\0\0move', sender))
+                await self.loop.sock_sendto(game, b'\3\0\0\0new', sender)
+                self.assertEqual(await again.receive_bytes(timeout=2), header + b'\3\0\0\0new')
+                if how != 'broken':
+                    self.assertEqual((await player.receive(timeout=2)).data, relay.PLACE_LOST)
+                again.place, player = player.place, again
+                await self.silent(game)
+            # A page asks whether anybody is there.
+            await player.send_str('here')
+            self.assertEqual(json.loads(await player.receive_str(timeout=2)), {'here': True})
+            # The goodbye is still there for the end.
+            await player.close()
+            for _ in range(3):
+                self.assertEqual(await self.heard(game), (goodbye, sender))
+            await self.silent(game)
+            # The word is worth nothing any more, and no other ever was.
+            for word in (player.place, '0' * 32):
+                late = await stack.enter_async_context(self.route())
+                await late.send_str('return ' + word)
+                self.assertEqual((await late.receive(timeout=2)).data, relay.PLACE_LOST)
+            for word in ('return', 'return x', 'return ' + 'g' * 32):
+                late = await stack.enter_async_context(self.route())
+                await late.send_str(word)
+                self.assertEqual((await late.receive(timeout=2)).type, relay.WSMsgType.CLOSE)
+
+    async def test_few_ports_wait_for_their_pages(self):
+        game, port = self.server()
+        await self.start(list_server=[(LOCAL, port)])
+        goodbye = b'\1\0\x10\0goodbye'
+        async with AsyncExitStack() as stack:
+            with patch.object(relay, 'WAITING_PER_PERSON', 1):
+                (first, one), (second, two) = await self.join(stack, game), await self.join(stack, game)
+                for player in (first, second):
+                    await player.send_bytes(KEEPER + goodbye)
+                    await asyncio.sleep(.02)
+                    player._response.connection.transport.abort()
+                    await asyncio.sleep(.1)
+                for _ in range(3):
+                    self.assertEqual(await self.heard(game), (goodbye, two))
+                await self.silent(game)
+            # Nobody whom no server let in keeps a port.
+            stranger = await stack.enter_async_context(self.route())
+            await stranger.send_bytes(relay.BrowserMatch.header(game.getsockname()) + relay.OOB + b'connect "x"')
+            _, sender = await self.heard(game)
+            stranger._response.connection.transport.abort()
+            await asyncio.sleep(.1)
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as free:
+                free.bind(('0.0.0.0', sender[1]))
+            # A relay that stops says goodbye for those who wait.
+            self.stopping.set()
+            for _ in range(3):
+                self.assertEqual(await self.heard(game), (goodbye, one))
 
     async def test_no_goodbye_without_a_reason(self):
         (game, port), (other, second) = self.server(), self.server()
