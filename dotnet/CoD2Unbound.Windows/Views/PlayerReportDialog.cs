@@ -16,7 +16,7 @@ internal sealed class PlayerReportDialog : ContentDialog
 
     private readonly PlayerReportSender sender;
     private readonly CancellationTokenSource closed = new();
-    private readonly Dictionary<ReportWords, (TextBox Box, TextBlock Note, TextBlock Problem)> texts = [];
+    private readonly Dictionary<ReportWords, (TextBox Box, TextBlock Note, StackPanel Problem)> texts = [];
     private readonly StackPanel form = new() { Spacing = 14, Padding = new Thickness(0, 0, 14, 0) };
     private readonly ScrollViewer formView;
     private readonly ProgressBar progress = new() { IsIndeterminate = true };
@@ -138,9 +138,10 @@ internal sealed class PlayerReportDialog : ContentDialog
         AutomationProperties.SetName(box, PlayerReport.Title(words));
         AutomationProperties.SetAutomationId(box, $"PlayerReport{words}");
         var note = Caption(PlayerReport.Note(words, Typed[words]));
-        var problem = Caption("");
+        var problem = IconLabel(SystemIcon("SystemWarning", 14), "");
         problem.Visibility = Visibility.Collapsed;
-        AutomationProperties.SetLiveSetting(problem, AutomationLiveSetting.Polite);
+        problem.Loaded += (_, _) => Paint();
+        problem.ActualThemeChanged += (_, _) => Paint();
         box.TextChanged += (_, _) =>
         {
             Typed = Typed.With(words, box.Text);
@@ -151,6 +152,16 @@ internal sealed class PlayerReportDialog : ContentDialog
         Put(heading, 1, note);
         texts[words] = (box, note, problem);
         form.Children.Add(new StackPanel { Spacing = 6, Children = { heading, box, problem } });
+
+        void Paint()
+        {
+            var brush = ThemeBrush("negative", ActualTheme, new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast);
+            foreach (var part in problem.Children)
+                if (part is TextBlock said)
+                    (said.Foreground, said.FontWeight) = (brush, Microsoft.UI.Text.FontWeights.SemiBold);
+                else if (part is FontIcon sign)
+                    sign.Foreground = brush;
+        }
     }
 
     private static TextBlock Heading(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, Style = StyleFor("BodyStrongTextBlockStyle") };
@@ -224,12 +235,14 @@ internal sealed class PlayerReportDialog : ContentDialog
         var (report, problems) = Typed.Cleaned();
         foreach (var (words, (_, _, problem)) in texts)
         {
-            problem.Text = problems.GetValueOrDefault(words, "");
-            problem.Visibility = IsVisible(problem.Text.Length > 0);
+            string text = problems.GetValueOrDefault(words, "");
+            problem.Children.OfType<TextBlock>().First().Text = text;
+            problem.Visibility = IsVisible(text.Length > 0);
         }
         if (problems.IsEmpty)
             return report;
         texts[problems.Keys.Min()].Box.Focus(FocusState.Programmatic);
+        Announce(problems[problems.Keys.Min()]);
         return null;
     }
 
