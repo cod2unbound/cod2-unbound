@@ -364,6 +364,11 @@ enum SheetIcon {
 /// of consequence, the content, then the action bar with an optional note on the left, Cancel, and the
 /// default action last. Escape presses Cancel (or the only action); Return presses the default action.
 /// Content inside uses the inset form context (wells, rows 16 in).
+enum SheetSpace {
+    /// How high the part of a sheet that scrolls may be on this screen, with the sheet's buttons under it in view.
+    @MainActor static func height(_ wanted: CGFloat) -> CGFloat { min(wanted, max(320, (NSScreen.main?.visibleFrame.height ?? 800) - 190)) }
+}
+
 struct SheetScaffold<Content: View, Note: View>: View {
     var icon: SheetIcon
     var title: String
@@ -371,12 +376,14 @@ struct SheetScaffold<Content: View, Note: View>: View {
     /// A file's place inside `message`, set as paths are in running text.
     var messagePath: String?
     var width: CGFloat = 520
+    /// The highest the text over the buttons may be; more than that scrolls, and less takes no more room than it needs.
     var scrollHeight: CGFloat?
     var actions: [SheetAction]
     @ViewBuilder var content: Content
     @ViewBuilder var note: Note
     @Environment(\.palette) private var palette
     @FocusState private var focusedAction: Int?
+    @State private var contentHeight: CGFloat?
     init(icon: SheetIcon, title: String, message: String? = nil, messagePath: String? = nil, width: CGFloat = 520, scrollHeight: CGFloat? = nil,
          actions: [SheetAction], @ViewBuilder content: () -> Content, @ViewBuilder note: () -> Note) {
         self.icon = icon; self.title = title; self.message = message; self.messagePath = messagePath; self.width = width; self.scrollHeight = scrollHeight
@@ -388,8 +395,9 @@ struct SheetScaffold<Content: View, Note: View>: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) { sheetContents }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
-                .frame(height: scrollHeight)
+                .frame(height: min(scrollHeight, contentHeight ?? scrollHeight))
             } else {
                 sheetContents
             }

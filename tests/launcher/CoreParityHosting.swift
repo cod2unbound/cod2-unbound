@@ -112,6 +112,18 @@ enum HostingParity {
                                             ("northwind", "mp_toujane", false), ("", "mp_toujane", true)].map { mod, map, allows in
             ["mod": mod, "map": map, "allowsDownload": allows, "line": HostingCustom.serverLine(mod: mod, map: map, allowsDownload: allows) as Any? ?? NSNull()]
         }
+        // Measured with the original server: 14 letters 7 of 8, 28 letters 4 of 5, a mod of 9 letters 6 of 7.
+        func files(_ count: Int, _ letters: Int) -> [String] { (0..<count).map { String(UnicodeScalar(UInt8(97 + $0))) + String(repeating: "x", count: letters - 1) + ".iwd" } }
+        let room: [[String: Any]] = try [("original", "public", 7, 14, 0), ("original", "public", 8, 14, 0), ("cod2x", "public", 8, 14, 0), ("original", "public", 4, 28, 0), ("original", "public", 5, 28, 0),
+                                         ("original", "public", 0, 14, 6), ("original", "public", 0, 14, 7), ("original", "public", 4, 14, 3), ("original", "zpam", 5, 14, 9), ("original", "zpam", 6, 14, 0),
+                                         ("original", "zpam", 0, 14, 0)].map { engine, rules, maps, letters, modFiles in
+            var server = HostedServer.new(id: "room", name: "Room", engine: GameEngine(rawValue: engine)!)
+            server.adminPassword = "sample"; server.rules = HostedServer.Rules(rawValue: rules)!; server.mod = modFiles == 0 ? "" : "harbormod"
+            var content = HostedContent(files: files(maps, letters).map { .init(kind: .map, name: $0, copied: [$0], maps: [], archives: [$0], bytes: 1, archiveBytes: 1) })
+            if modFiles > 0 { content.files.append(.init(kind: .mod, name: "harbormod", copied: [], maps: [], archives: files(modFiles, letters), bytes: 1, archiveBytes: 1)) }
+            return ["server": try JSONSerialization.jsonObject(with: JSONEncoder().encode(server)), "content": try JSONSerialization.jsonObject(with: JSONEncoder().encode(content.files)),
+                    "outOfRoom": HostingCustom.outOfRoom(server, content)]
+        }
         // The game's download record, read by both launchers the same way.
         let downloadHome = scratch.appendingPathComponent("download-home")
         let downloadFiles: [(String, Int)] = [("main/coastal_pack.iwd", 96), ("main/old_mill.iwd", 21), ("main/old_mill.1a2b3c4d.iwd", 22),
@@ -132,7 +144,8 @@ enum HostingParity {
         return ["configs": configs, "status": statuses, "kicks": try KickParity.build(), "joinAgain": KickParity.joinAgain(), "listing": listing.base64EncodedString(), "releases": releases, "configName": HostingConfig.configName,
                 "custom": ["archives": archives, "content": contentJSON, "cases": customCases,
                            "summary": HostingCustom.summary(content), "footer": HostingCustom.footer(content), "sizes": sizes,
-                           "names": names, "folders": folders, "serverLines": serverLines, "downloads": downloads]]
+                           "names": names, "folders": folders, "serverLines": serverLines, "downloads": downloads,
+                           "room": room, "roomWords": [HostingCustom.roomTitle, HostingCustom.roomMessage]]]
 
     }
 }

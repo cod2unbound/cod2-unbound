@@ -16,6 +16,8 @@ struct ConfigBindingEntry: Equatable, Sendable {
     let binding: Data
     let actionName: String?
     let hasReleaseTail: Bool
+    /// The game sets this key by itself, and the player's file leaves it so.
+    var fromGame = false
     var text: String { ConfigDocument.text(binding) }
 }
 struct ConfigBindingRow: Sendable {
@@ -52,14 +54,47 @@ struct ConfigBindingEdit: Sendable {
         return key.map { "Changed \($0.spelling) binding" } ?? "Cleared \(oldKey?.spelling ?? "key") binding"
     }
 }
+/// The keys the game sets by itself. At a start it runs default_localize_mp.cfg, or default_mp.cfg when that is missing,
+/// then language.cfg, and the player's own file after them. So a file without `unbindall` leaves the game's keys as they
+/// are, and only the ones it names itself are its own.
+enum GameKeys {
+    /// What each key runs before the player's own file, by the texts of the files that were found.
+    static func keys(_ files: [String: Data], dialect: ConfigDialect) -> [Int: String] {
+        // The game counts an empty file as missing.
+        let files = files.filter { !$0.value.isEmpty }
+        let texts = [files["default_localize_mp.cfg"] ?? files["default_mp.cfg"], files["language.cfg"]].compactMap { $0 }
+        let document = ConfigDocument(data: Data(texts.joined(separator: [10])), dialect: dialect)
+        var keys: [Int: String] = [:]
+        for command in document.commands where command.kind == .bind && command.tokens.count >= 3 {
+            guard let key = ConfigDocument.keyNumber(command.tokens[1].text),
+                  let binding = document.effectiveBind(key: ConfigDocument.keySpelling(key)), !binding.isEmpty else { continue }
+            keys[key] = binding
+        }
+        return keys
+    }
+    /// The game's keys that stay as they are with this file.
+    static func standing(_ document: ConfigDocument, _ keys: [Int: String]) -> [Int: String] {
+        var keys = keys
+        for command in document.commands {
+            if command.kind == .unbindall { return [:] }
+            if command.kind == .unbind, command.tokens.count == 2, let key = ConfigDocument.keyNumber(command.tokens[1].text, folding: false) { keys[key] = nil }
+            if command.kind == .bind, command.tokens.count >= 3, let key = ConfigDocument.keyNumber(command.tokens[1].text) { keys[key] = nil }
+        }
+        return keys
+    }
+}
+
 struct ConfigBindings: Sendable {
     let document: ConfigDocument
     let catalog: ConfigCatalog
     let mode: ConfigCatalogMode
     let actions: [ConfigBindingAction]
     let entries: [ConfigBindingEntry]
-    init(document: ConfigDocument, catalog: ConfigCatalog, mode: ConfigCatalogMode) {
-        self.document = document; self.catalog = catalog; self.mode = mode
+    private let gameKeys: [Int: String]
+    /// `gameKeys` is what the game sets before it runs the player's file.
+    init(document: ConfigDocument, catalog: ConfigCatalog, mode: ConfigCatalogMode, gameKeys: [Int: String] = [:]) {
+        self.document = document; self.catalog = catalog; self.mode = mode; self.gameKeys = gameKeys
+        let standing = GameKeys.standing(document, gameKeys)
         actions = catalog.commands.compactMap { command in
             guard command.bindable, command.variant(for: mode) != nil, !command.name.hasPrefix("-"),
                   let label = command.menuLabel, !label.isEmpty else { return nil }
@@ -67,11 +102,12 @@ struct ConfigBindings: Sendable {
         }.sorted { $0.name < $1.name }
         let names = Dictionary(actions.map { ($0.name.lowercased(), $0.name) }, uniquingKeysWith: { first, _ in first })
         entries = Set((1...255).compactMap { EngineKey(number: $0) }).sorted().compactMap { key in
-            guard let value = document.effectiveBindBytes(key: key.spelling), !value.isEmpty else { return nil }
+            let own = standing[key.number].flatMap { try? ConfigDocument.encode($0) }
+            guard let value = own ?? document.effectiveBindBytes(key: key.spelling), !value.isEmpty else { return nil }
             // Exact single actions only. In particular, a leading space stops
             // CL_KeyEvent's plus-release logic, so it is not a plain + action.
             return .init(key: key, binding: value, actionName: names[ConfigDocument.text(value).lowercased()],
-                         hasReleaseTail: value.first == 43 && value.contains(59))
+                         hasReleaseTail: value.first == 43 && value.contains(59), fromGame: own != nil)
         }
     }
     func row(for action: String) -> ConfigBindingRow? {
@@ -88,7 +124,7 @@ struct ConfigBindings: Sendable {
         let conflict = key == oldKey ? nil : key.flatMap(entry)
         var edited = document
         if key != oldKey {
-            if let oldKey { try edited.removeBind(key: oldKey.spelling) }
+            if let oldKey { try clear(oldKey, in: &edited) }
             if let key { try edited.setBind(key: key.spelling, binding: row.action.name) }
         }
         let edit = ConfigBindingEdit(profileID: read.profile.id, action: row.action, oldKey: oldKey, key: key,
@@ -104,7 +140,7 @@ struct ConfigBindings: Sendable {
         let value = binding.flatMap { $0.isEmpty ? nil : $0 }, existing = entry(for: key)
         var edited = document
         if let value { try edited.setBind(key: key.spelling, binding: value) }
-        else { try edited.removeBind(key: key.spelling) }
+        else { try clear(key, in: &edited) }
         let action = value.flatMap { data in actions.first { $0.name.lowercased() == ConfigDocument.text(data).lowercased() } }
         // Clearing an empty or shadowed assignment still edits this key. Keep
         // its identity in the proposal so bind locks cannot be bypassed.
@@ -113,6 +149,11 @@ struct ConfigBindings: Sendable {
                                      before: read.version, document: edited)
         try Self.checkLocks(edit, read: read)
         return edit
+    }
+    /// Without the player's own line the game's key would be back, so an empty one takes its place.
+    private func clear(_ key: EngineKey, in document: inout ConfigDocument) throws {
+        try document.removeBind(key: key.spelling)
+        if GameKeys.standing(document, gameKeys)[key.number] != nil { try document.setBind(key: key.spelling, binding: "") }
     }
     @discardableResult static func apply(_ edit: ConfigBindingEdit, to store: ConfigProfileStore,
                                         replaceConflict: Bool = false, runningGame: Bool = false) throws -> ConfigHistoryEntry? {
@@ -128,13 +169,9 @@ struct ConfigBindings: Sendable {
     private static func checkLocks(_ edit: ConfigBindingEdit, read: ConfigProfileRead) throws {
         let keys = Set([edit.oldKey,edit.key].compactMap { $0 })
         var commands = Set(edit.action.map { [$0.name.lowercased()] } ?? [])
-        for key in keys {
-            for document in [read.document,edit.document] {
-                if let data = document.effectiveBindBytes(key: key.spelling),
-                   let name = ConfigDocument(data: data, dialect: document.dialect).commands.first?.tokens.first?.text {
-                    commands.insert(name.lowercased())
-                }
-            }
+        let texts = keys.flatMap { key in [read.document, edit.document].map { $0.effectiveBindBytes(key: key.spelling) } } + [edit.conflict?.binding]
+        for data in texts.compactMap({ $0 }) {
+            if let name = ConfigDocument(data: data, dialect: edit.document.dialect).commands.first?.tokens.first?.text { commands.insert(name.lowercased()) }
         }
         for lock in read.metadata.locks.sorted() {
             let name = lock.lowercased()

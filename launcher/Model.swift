@@ -95,6 +95,16 @@ struct MediaEntry: Identifiable {
     var uninstallActions = UninstallActions()
     /// The toast at the bottom of the main window (things that happened elsewhere).
     @Published var notice = ""
+    /// The last notice about the game that runs. It goes when that game has closed.
+    private var gameNotice = ""
+    func noticeAboutGame(_ text: String) { gameNotice = text; notice = text }
+    /// The last server the game was sent to from here, and when.
+    private var joinedServer: (address: String, at: Date)?
+    /// The game was closed with Quit Game in the launcher.
+    var gameQuitHere = false
+    /// The notice that offers Join Again, and the server it is about.
+    private var earlyLeave: (notice: String, address: String)?
+    var joinAgainAddress: String? { earlyLeave?.notice == notice && !gameRunning ? earlyLeave?.address : nil }
     @Published var crashReport: URL?
     /// The sheet over the main window and over the Settings window. Present with `present(_:)`.
     @Published var sheet: AppSheet?
@@ -154,7 +164,12 @@ struct MediaEntry: Identifiable {
     var connectionTask: Task<Void, Never>?
     var handOffTask: Task<Void, Never>?
     var gameStartedAt = Date()
+    /// How often a link asks whether the game has finished starting, 200 ms apart. The launcher tests ask less often.
+    var linkAttempts = 150
     var lastExitCode: Int32?
+    /// The game this launcher started, also after it has ended, and whether another one ran beside it.
+    private var ownGamePID: pid_t?
+    private var otherGamesSeen = false
     var reportTask: Task<Void, Never>?
     @Published var pendingLink: LaunchLink?
     @Published var fastPlay = false
@@ -180,6 +195,10 @@ struct MediaEntry: Identifiable {
     /// The review harness's usage-data state (a build with a key, the answer and the number); the
     /// real store is never touched in preview mode.
     @Published var previewUsage: (consent: UsageConsent, install: UUID?)?
+    /// What was typed into Report a Problem stays while the launcher runs, so that a sheet closed by mistake loses nothing.
+    var reportDraft: PlayerReport?
+    lazy var reportSender = Self.reportSender(snapshot: snapshot)
+    var previewReport: ReportPreview?
     /// The review harness's state of the problem report sheet.
     var previewProblemReport: ProblemReportPhase?
     /// Setup keeps its Usage data step once it was due, so answering it doesn't renumber the steps.
@@ -546,7 +565,8 @@ struct MediaEntry: Identifiable {
         // offers Choose Folder… (LaunchProblem.dataMissing).
         if found == nil, !dataPath.isEmpty {
             dataMissing = true
-            notice = LaunchProblem.dataMissing(dataPath).message + " It was " + PathDisplay.short(dataPath) + "."
+            let problem = LaunchProblem.data(at: dataPath, complete: false) ?? .dataMissing(dataPath)
+            notice = problem.message + (problem.offersFolder ? " The folder is " : " It was ") + PathDisplay.short(dataPath) + "."
         }
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
@@ -796,7 +816,7 @@ struct MediaEntry: Identifiable {
         sessionLog?.protect(password: link.password)
         connectionTask?.cancel()
         connectionTask = Task {
-            for _ in 0..<150 {
+            for _ in 0..<linkAttempts {
                 guard !Task.isCancelled, activeGamePID == pid else { return }
                 if NSRunningApplication(processIdentifier: pid)?.isFinishedLaunching == true {
                     do {
@@ -807,19 +827,20 @@ struct MediaEntry: Identifiable {
                         // A later link took this one's place while the game was still starting.
                         guard !Task.isCancelled else { return }
                         recordUsage(.serverJoined(link.usageSource, engine: gameEngine(for: pid)))
+                        joinedServer = (link.address, Date())
                         library.joined(link.address); saveLibrary()
                     } catch {
                         // A game closed at its first question took no link, and needs no message about it.
                         try? await Task.sleep(for: .seconds(1))
                         guard !Task.isCancelled, activeGamePID == pid else { return }
-                        notice = "Could not deliver the server link to the game. Try again after the menu appears."
+                        noticeAboutGame("Could not deliver the server link to the game. Try again after the menu appears.")
                         recordUsage(.errorShown(.serverLink))
                     }
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(200))
             }
-            notice = "The game hasn't finished starting. Open the server link again after the menu appears."
+            noticeAboutGame("The game hasn't finished starting. Open the server link again after the menu appears.")
             recordUsage(.errorShown(.serverLink))
         }
     }
@@ -867,6 +888,7 @@ struct MediaEntry: Identifiable {
         var pids = Set(attachedGames.keys)
         // Asked once, above: a game that ends in between is the next look's, with its exit code.
         if let engine { pids.insert(engine.processIdentifier) }
+        if attachedGames.keys.contains(where: { $0 != ownGamePID }) { otherGamesSeen = true }
         let wasRunning = gameRunning, isRunning = !pids.isEmpty
         if isRunning != wasRunning {
             if isRunning { gameStartedAt = Date() }
@@ -877,7 +899,11 @@ struct MediaEntry: Identifiable {
             let message = error.localizedDescription
             if notice != message { notice = message }
         }
-        if wasRunning && !isRunning { gameEnded(code: lastExitCode); lastExitCode = nil }
+        if wasRunning && !isRunning {
+            let code = lastExitCode, others = otherGamesSeen
+            lastExitCode = nil; ownGamePID = nil; otherGamesSeen = false
+            gameEnded(code: code, others: others)
+        }
     }
     /// demo: a recording to watch, from its beginning or from `time`, in milliseconds.
     func play(demo: URL? = nil, at time: Int? = nil, atMenu: Bool = false) {
@@ -909,7 +935,7 @@ struct MediaEntry: Identifiable {
             try rememberData()
             // A folder that went missing (its drive was disconnected) gets the sheet with Choose Folder…, not a game
             // that starts without its files.
-            guard currentGameData() != nil else { throw LauncherError(message: LaunchProblem.dataMissing(dataPath).message) }
+            if let problem = LaunchProblem.data(at: dataPath, complete: currentGameData() != nil) { throw LauncherError(message: problem.message) }
             let gameEngine = chosenEngine
             let renderer = gameEngine.renderer(settings.renderer, in: gameBundle)
             let executable = gameEngine.executable(in: gameBundle, renderer: renderer)
@@ -977,6 +1003,8 @@ struct MediaEntry: Identifiable {
             }
             try PrivateFile.write(Data(try settings.launchConfig(migrated: configLaunch != nil).utf8), to: home.appendingPathComponent("main/launcher.cfg"))
             try process.run(); log.closeParentWriter(); engine = process; gameRunning = true; gameStartedAt = Date(); crashReport = nil; notice = ""
+            ownGamePID = process.processIdentifier; lastExitCode = nil; otherGamesSeen = false
+            joinedServer = plan.link.map { ($0.address, Date()) }; gameQuitHere = false
             recordUsageGameStart(engine: gameEngine, renderer: renderer)
             configStudio?.gameLaunched(pid: process.processIdentifier)
             // The engine records the films as played as soon as it starts, even if the player quits during them.
@@ -1039,23 +1067,32 @@ struct MediaEntry: Identifiable {
             }
         }
     }
-    private func gameEnded(code: Int32?) {
+    private func gameEnded(code: Int32?, others: Bool) {
         connectionTask?.cancel(); handOffTask?.cancel()
         engine = nil
+        if !gameNotice.isEmpty, notice == gameNotice { notice = "" }
+        gameNotice = ""
         DemoPlayback.clear(home: home)
         restoreRegularPolicy()
-        NSApp.windows.first?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        bringBackWindow()
         let closed = code == 0 || code == 1
         let started = gameStartedAt
-        let outcome = GameExit.outcome(code: code, sessionLog: { GameSessionLog.latest(home: home) },
+        let outcome = GameExit.outcome(code: code, others: others, sessionLog: { GameSessionLog.latest(home: home) },
                                        crashReport: { CrashReports.latest(in: home, since: started) })
-        let reports = closed ? [] : CrashReports.all(in: home, since: started)
+        let reports = closed && !others ? [] : CrashReports.all(in: home, since: started)
         if outcome.unexpected {
             recordUsage(.errorShown(.gameEndedUnexpectedly))
             crashReport = outcome.report
             notice = "The game closed unexpectedly. Your settings and loadouts are safe."
         }
-        if !closed { sendCrashReports(reports) }
+        if !reports.isEmpty { sendCrashReports(reports) }
+        if let joined = joinedServer, pendingLink == nil,
+           GameExit.leftEarly(joined: joined.at, ended: Date(), unexpected: outcome.unexpected, quitHere: gameQuitHere) {
+            let address = (try? LaunchLink.canonicalAddress(joined.address)) ?? joined.address
+            let text = GameExit.leftEarlyNotice(server: knownServer(address).map { QuakeColors.plain($0.name) } ?? address)
+            earlyLeave = (text, address); notice = text
+        }
+        joinedServer = nil; gameQuitHere = false
         print("CoD2 Unbound: returned to launcher (game exit \(code.map(String.init) ?? "unavailable")).")
         fflush(stdout)
         readPlayerName()

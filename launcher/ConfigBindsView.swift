@@ -21,6 +21,7 @@ struct ConfigBindsView: View {
             }
         }
         .background(WindowReader { binds.window = $0 })
+        .task(id: studio.dialect) { await studio.loadGameKeys() }
         .onAppear { devices.startObserving(); devices.refresh() }
         .onDisappear { binds.cancelCapture(); devices.stopObserving() }
     }
@@ -95,6 +96,7 @@ private struct BindsListLayout: View {
 
     @ViewBuilder private var actionGroups: some View {
         VStack(alignment: .leading, spacing: 16) {
+            UnseenGameKeys(binds: binds)
             ForEach(ConfigBindingGroup.allCases, id: \.self) { group in
                 let rows = binds.rows(in: group)
                 if !rows.isEmpty {
@@ -146,6 +148,16 @@ private struct HairlineAbove: ViewModifier {
     }
 }
 
+/// The game's files can't be read, and this loadout leaves some keys to the game.
+private struct UnseenGameKeys: View {
+    @ObservedObject var binds: ConfigBindsModel
+    var body: some View {
+        if binds.gameKeysUnseen {
+            Banner(message: "The game adds its own keys to this loadout until it has run with it once. They show here once CoD2 Unbound can read your game files.")
+        }
+    }
+}
+
 private struct BindRowView: View {
     @ObservedObject var studio: ConfigStudioModel
     @ObservedObject var binds: ConfigBindsModel
@@ -163,6 +175,7 @@ private struct BindRowView: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.action.title).font(.system(size: 14)).foregroundStyle(palette.text)
+                    if let own = binds.gameKeyWords(row) { Text(own).font(StudioTypography.help).foregroundStyle(palette.tertiary) }
                     if !row.additional.isEmpty {
                         Text("Also " + row.additional.map(binds.keyName).joined(separator: ", ")).font(StudioTypography.help).foregroundStyle(palette.tertiary)
                     }
@@ -208,11 +221,12 @@ private struct KeyChip: View {
         let listening = binds.target == .slot(action: row.action.name, slot: slot)
         let label = listening ? "Press a key…" : key.map(binds.keyName) ?? "Add"
         let slotName = slot == .primary ? "Primary" : "Second"
+        let own = binds.isGameKey(key)
         Button {
             if listening { binds.cancelCapture() } else { binds.beginCapture(.slot(action: row.action.name, slot: slot)) }
         } label: {
-            Text(label).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
-                .foregroundStyle(listening ? palette.accent : key == nil ? palette.tertiary : palette.text)
+            Text(label).font(.system(size: 13, weight: own ? .medium : .semibold)).lineLimit(1).minimumScaleFactor(0.85)
+                .foregroundStyle(listening ? palette.accent : key == nil ? palette.tertiary : own ? palette.secondary : palette.text)
                 .frame(width: Self.width, height: 28)
                 .background(listening ? palette.selection : palette.field, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -226,7 +240,7 @@ private struct KeyChip: View {
             if key != nil { Button("Clear \(slotName) Key") { binds.assign(nil, to: row.action.name, slot: slot, undo: undo) } }
             Button("Change…") { binds.beginCapture(.slot(action: row.action.name, slot: slot)) }
         }
-        .accessibilityLabel("\(slotName) key for \(row.action.title): \(key.map(binds.keyName) ?? "none")")
+        .accessibilityLabel("\(slotName) key for \(row.action.title): \(key.map(binds.keyName) ?? "none")\(own ? ", the game’s own key" : "")")
         .accessibilityHint(listening ? "Press a key or click a mouse button. Escape cancels." : "Press to change")
     }
 }
@@ -235,9 +249,11 @@ private struct KeyChip: View {
 private struct BindKeyLabel: View {
     var text: String
     var width: CGFloat? = KeyChip.width
+    /// The game set it, and the loadout leaves it so.
+    var own = false
     @Environment(\.palette) private var palette
     var body: some View {
-        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.text).lineLimit(1)
+        Text(text).font(.system(size: 13, weight: own ? .medium : .semibold)).foregroundStyle(own ? palette.secondary : palette.text).lineLimit(1)
             .padding(.horizontal, 8).frame(minWidth: width, minHeight: 28)
             .background(palette.field, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(palette.wellStroke, lineWidth: 1))
@@ -252,22 +268,24 @@ private struct OtherBindRow: View {
     @Environment(\.palette) private var palette
     var body: some View {
         HStack(spacing: 12) {
-            BindKeyLabel(text: binds.keyName(entry.key))
+            BindKeyLabel(text: binds.keyName(entry.key), own: entry.fromGame)
             VStack(alignment: .leading, spacing: 2) {
                 Text(binds.describe(entry)).font(.system(size: 14)).foregroundStyle(palette.text)
+                if entry.fromGame { Text("The game’s own key").font(StudioTypography.help).foregroundStyle(palette.tertiary) }
                 Text(entry.text).font(.typewriter(12)).foregroundStyle(palette.tertiary).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
             }
             Spacer(minLength: 8)
             if let chain = binds.ownedChain(on: entry.key) {
                 Button("Edit…") { binds.selectChain(chain.id) }.glassAction().controlSize(.large)
             } else {
-                Button("Clear") { binds.setKey(entry.key, action: nil, undo: undo) }.glassAction().controlSize(.large).disabled(studio.isReadOnly)
+                Button("Clear") { binds.setKey(entry.key, action: nil, undo: undo) }.glassAction().controlSize(.large)
+                    .disabled(studio.isReadOnly || [96, 126].contains(entry.key.number))
             }
         }
         .padding(.vertical, 8).padding(.horizontal, 20)
         .frame(minHeight: FormMetrics.detailRowHeight)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(binds.keyName(entry.key)), \(binds.describe(entry))")
+        .accessibilityLabel("\(binds.keyName(entry.key)), \(binds.describe(entry))\(entry.fromGame ? ", the game’s own key" : "")")
     }
 }
 
@@ -686,6 +704,7 @@ private struct BindsVisualLayout: View {
                     if binds.verification != nil || binds.learning != nil {
                         DeviceSetupPanel(binds: binds)
                     }
+                    UnseenGameKeys(binds: binds)
                     KeyboardPanel(studio: studio, binds: binds, devices: devices, available: proxy.size.width - 4, legendBeside: proxy.size.width >= 880)
                     if wide {
                         HStack(alignment: .top, spacing: 16) {
@@ -1355,15 +1374,14 @@ private struct KeyInspector: View {
                 }
                 Text(description(entry: entry, mapping: mapping, name: name)).font(.system(size: 13)).foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if let entry, binds.action(named: entry.actionName) == nil, let document = studio.current?.document {
-                    let inspection = ConfigChains.inspect(key: entry.key.spelling, document: document)
+                if let entry, binds.action(named: entry.actionName) == nil, let inspection = binds.inspect(entry) {
                     let press = inspection.press.commands.compactMap(binds.words), release = inspection.release.commands.compactMap(binds.words)
                     if !press.isEmpty {
                         Text("Press: " + press.map(\.text).joined(separator: ", then ") + (release.isEmpty ? "" : ". Letting go: " + release.map(\.text).joined(separator: ", then ")))
                             .font(.system(size: 13)).foregroundStyle(palette.text).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if let entry, let key {
+                if let entry, let key, !entry.fromGame {
                     HStack(spacing: 12) {
                         GroupLabel("In the config file", header: false).frame(width: 132, alignment: .leading)
                         Text("bind \(key.spelling) \"\(entry.text)\"").font(.typewriter(12)).foregroundStyle(palette.address).textSelection(.enabled).lineLimit(2)
@@ -1415,10 +1433,12 @@ private struct KeyInspector: View {
     private func description(entry: ConfigBindingEntry?, mapping: InputKeyMapping?, name: String) -> String {
         if let explanation = mapping?.explanation { return explanation }
         guard let entry else { return "Not bound. Choose an action for it, or leave it free." }
+        let own = entry.fromGame ? " It is the game’s own key: your loadout doesn’t name it yet." : ""
         if let action = binds.action(named: entry.actionName) {
             let summary = binds.studio.catalog?.command(named: action.name)?.summary ?? action.summary
-            return "Pressing \(name): \(summary.prefix(1).lowercased() + summary.dropFirst())"
+            return "Pressing \(name): \(summary.prefix(1).lowercased() + summary.dropFirst())\(own)"
         }
+        if entry.fromGame { return "Pressing \(name) does this in game.\(own)" }
         if binds.ownedChain(on: entry.key) != nil { return "An advanced bind made here. Edit its steps in List." }
         return "A bind written outside Config Studio. It stays exactly as it is unless you change or clear it."
     }

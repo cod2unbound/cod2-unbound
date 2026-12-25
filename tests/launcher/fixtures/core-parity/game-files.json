@@ -1676,6 +1676,342 @@
       "look" : true
     }
   ],
+  "gone" : [
+    {
+      "gone" : [
+
+      ],
+      "problem" : null,
+      "there" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_03.iwd",
+        "main/iw_04.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd",
+        "main/iw_15.iwd"
+      ]
+    },
+    {
+      "gone" : [
+
+      ],
+      "problem" : null,
+      "there" : [
+
+      ]
+    },
+    {
+      "gone" : [
+
+      ],
+      "problem" : null,
+      "there" : [
+        "main/localized_english_iw00.iwd",
+        "main/localized_english_iw01.iwd",
+        "main/localized_english_iw02.iwd",
+        "main/localized_english_iw03.iwd",
+        "main/localized_english_iw04.iwd",
+        "main/localized_english_iw05.iwd",
+        "main/localized_english_iw06.iwd",
+        "main/localized_english_iw07.iwd",
+        "main/localized_english_iw08.iwd",
+        "main/localized_english_iw09.iwd",
+        "main/localized_english_iw10.iwd",
+        "main/localized_english_iw11.iwd"
+      ]
+    },
+    {
+      "gone" : [
+        "main/iw_15.iwd"
+      ],
+      "problem" : "This is an older version of the game: main/iw_15.iwd comes with the 1.3 update. Install the official 1.3 update, or let Steam verify the game, then check again.",
+      "there" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_03.iwd",
+        "main/iw_04.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd"
+      ]
+    },
+    {
+      "gone" : [
+        "main/iw_04.iwd"
+      ],
+      "problem" : "This file is missing: main/iw_04.iwd. Copy it from your disc or let Steam verify the game, then check again.",
+      "there" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_03.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd",
+        "main/iw_15.iwd",
+        "main/localized_english_iw00.iwd",
+        "main/localized_english_iw01.iwd",
+        "main/localized_english_iw02.iwd",
+        "main/localized_english_iw03.iwd",
+        "main/localized_english_iw04.iwd",
+        "main/localized_english_iw05.iwd",
+        "main/localized_english_iw06.iwd",
+        "main/localized_english_iw07.iwd",
+        "main/localized_english_iw08.iwd",
+        "main/localized_english_iw09.iwd",
+        "main/localized_english_iw10.iwd",
+        "main/localized_english_iw11.iwd"
+      ]
+    },
+    {
+      "gone" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_04.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd",
+        "main/iw_15.iwd"
+      ],
+      "problem" : "This folder is missing main/iw_00.iwd and 14 more game archives. Choose the Call of Duty 2 folder itself, the one that contains “main” with iw_00.iwd through iw_15.iwd.",
+      "there" : [
+        "main/iw_03.iwd"
+      ]
+    },
+    {
+      "gone" : [
+
+      ],
+      "problem" : null,
+      "there" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_03.iwd",
+        "main/iw_04.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd",
+        "main/iw_15.iwd",
+        "main/localized_english_iw00.iwd",
+        "main/localized_english_iw01.iwd",
+        "main/localized_english_iw02.iwd",
+        "main/localized_english_iw03.iwd",
+        "main/localized_english_iw04.iwd",
+        "main/localized_english_iw05.iwd",
+        "main/localized_english_iw06.iwd",
+        "main/localized_english_iw07.iwd",
+        "main/localized_english_iw08.iwd",
+        "main/localized_english_iw09.iwd",
+        "main/localized_english_iw10.iwd",
+        "main/localized_english_iw11.iwd"
+      ]
+    },
+    {
+      "gone" : [
+        "main/localized_english_iw09.iwd"
+      ],
+      "problem" : "This file is missing: main/localized_english_iw09.iwd. Copy it from your disc or let Steam verify the game, then check again.",
+      "there" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_03.iwd",
+        "main/iw_04.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd",
+        "main/iw_15.iwd",
+        "main/localized_english_iw00.iwd",
+        "main/localized_english_iw01.iwd",
+        "main/localized_english_iw02.iwd",
+        "main/localized_english_iw03.iwd",
+        "main/localized_english_iw04.iwd",
+        "main/localized_english_iw05.iwd",
+        "main/localized_english_iw06.iwd",
+        "main/localized_english_iw07.iwd",
+        "main/localized_english_iw08.iwd",
+        "main/localized_english_iw10.iwd",
+        "main/localized_english_iw11.iwd"
+      ]
+    },
+    {
+      "gone" : [
+
+      ],
+      "problem" : null,
+      "there" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_03.iwd",
+        "main/iw_04.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd",
+        "main/iw_15.iwd",
+        "main/localized_english_iw00.iwd",
+        "main/localized_english_iw01.iwd",
+        "main/localized_english_iw02.iwd",
+        "main/localized_english_iw03.iwd",
+        "main/localized_english_iw04.iwd",
+        "main/localized_english_iw06.iwd",
+        "main/localized_english_iw07.iwd",
+        "main/localized_english_iw08.iwd",
+        "main/localized_english_iw09.iwd",
+        "main/localized_english_iw10.iwd",
+        "main/localized_english_iw11.iwd"
+      ]
+    },
+    {
+      "gone" : [
+
+      ],
+      "problem" : null,
+      "there" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_03.iwd",
+        "main/iw_04.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd",
+        "main/iw_15.iwd",
+        "main/localized_english_iw00.iwd",
+        "main/localized_english_iw01.iwd",
+        "main/localized_english_iw02.iwd",
+        "main/localized_english_iw03.iwd",
+        "main/localized_english_iw04.iwd",
+        "main/localized_english_iw05.iwd",
+        "main/localized_english_iw06.iwd",
+        "main/localized_english_iw07.iwd",
+        "main/localized_english_iw08.iwd"
+      ]
+    },
+    {
+      "gone" : [
+
+      ],
+      "problem" : null,
+      "there" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_03.iwd",
+        "main/iw_04.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd",
+        "main/iw_15.iwd",
+        "main/localized_german_iw08.iwd",
+        "main/localized_german_iw10.iwd"
+      ]
+    },
+    {
+      "gone" : [
+        "main/iw_15.iwd",
+        "main/localized_english_iw09.iwd"
+      ],
+      "problem" : "These files are missing: main/iw_15.iwd and main/localized_english_iw09.iwd. Copy them from your disc or let Steam verify the game, then check again. main/iw_15.iwd comes with the official 1.3 update, not the disc.",
+      "there" : [
+        "main/iw_00.iwd",
+        "main/iw_01.iwd",
+        "main/iw_02.iwd",
+        "main/iw_03.iwd",
+        "main/iw_04.iwd",
+        "main/iw_05.iwd",
+        "main/iw_06.iwd",
+        "main/iw_07.iwd",
+        "main/iw_08.iwd",
+        "main/iw_09.iwd",
+        "main/iw_10.iwd",
+        "main/iw_11.iwd",
+        "main/iw_12.iwd",
+        "main/iw_13.iwd",
+        "main/iw_14.iwd",
+        "main/localized_english_iw00.iwd",
+        "main/localized_english_iw01.iwd",
+        "main/localized_english_iw02.iwd",
+        "main/localized_english_iw03.iwd",
+        "main/localized_english_iw04.iwd",
+        "main/localized_english_iw05.iwd",
+        "main/localized_english_iw06.iwd",
+        "main/localized_english_iw07.iwd",
+        "main/localized_english_iw08.iwd",
+        "main/localized_english_iw10.iwd",
+        "main/localized_english_iw11.iwd"
+      ]
+    }
+  ],
   "never" : [
     {
       "bytes" : 0,
@@ -1750,7 +2086,7 @@
       "why" : "changed"
     }
   ],
-  "swiftRevision" : "7e73f628e11ef047ac817f09847256e80fe1dac8",
+  "swiftRevision" : "43ca7eff69590b32cea4d714259f5b36808dcc16",
   "waits" : [
     {
       "bytes" : 1,

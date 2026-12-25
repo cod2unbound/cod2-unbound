@@ -18,14 +18,15 @@ extension Snapshots {
         "settings-privacy", "settings-privacy-contacts", "settings-privacy-sent", "settings-reports", "settings-delete-summaries",
         "settings-privacy-usage", "settings-privacy-usage-on", "settings-privacy-usage-sent",
         "settings-updates", "settings-updates-never", "settings-updates-checking", "settings-updates-offline",
-        "settings-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new",
+        "settings-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new", "settings-sheet-whats-new-long",
         "settings-update-hosting-one", "settings-update-hosting-two", "settings-update-hosting-confirmation",
         "settings-updates-updated", "settings-update-stop-failed", "settings-update-stop-failed-two",
         "settings-advanced", "settings-reset",
-        "settings-uninstall", "settings-uninstall-all", "settings-uninstall-older", "settings-uninstall-reading", "settings-uninstall-unclear",
+        "settings-uninstall", "settings-uninstall-all", "settings-uninstall-older", "settings-uninstall-copy", "settings-uninstall-copy-done", "settings-uninstall-reading", "settings-uninstall-unclear",
         "settings-uninstall-game", "settings-uninstall-server", "settings-uninstall-server-confirm", "settings-uninstall-working",
         "settings-uninstall-failed", "settings-uninstall-app-stayed", "settings-uninstall-done", "settings-uninstall-done-all",
         "about", "about-footer", "about-update", "settings-sheet-report", "settings-sheet-acknowledgement",
+        "sheet-report-problem", "sheet-report-found", "sheet-report-public", "sheet-report-limit", "sheet-report-sent", "sheet-report-closed",
     ]
     /// Also rendered in the `--group pages` runs and read by `--accessibility`.
     static let settingsPageScreens = ["settings-invalid", "settings-save-error", "settings-legacy", "settings-legacy-custom", "settings-legacy-display-adjusted"]
@@ -65,7 +66,8 @@ extension Snapshots {
         "settings-update-stop-failed-two": ["Problem: Your 2 servers didn’t stop in time, so nothing was installed."],
         "settings-advanced": ["Extra launch options, one per line", "Show in Finder", "Copy Last Game Log", "Reset Warnings", "Reset Settings…", "Uninstall…"],
         "about-footer": ["Call of Duty is a registered trademark"],
-        "settings-sheet-report": ["Report a problem", "Logs and settings", "Save Problem Report…", "Copy Details", "Open GitHub"],
+        "settings-sheet-report": ["Report a problem", "What happened?", "What did you do just before?", "Where", "See What’s Public", "Cancel", "Send Report"],
+        "sheet-report-closed": ["Report a problem", "Logs and settings", "Save Problem Report…", "Copy Details", "Open GitHub"],
         "about": ["CoD2 Unbound", "Copy Version Info", "Save Problem Report…", "Release Notes", "Website", "Report a Problem…", "Acknowledgements", "Check for Updates…"],
     ]
 }

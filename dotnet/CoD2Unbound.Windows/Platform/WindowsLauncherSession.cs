@@ -321,7 +321,7 @@ internal sealed partial class WindowsLauncherSession
         var loadout = await ReadLoadoutAsync();
         string? name = await ReadRawPlayerNameAsync();
         return (name ?? SetupPlayer.Unknown, loadout?.DisplayName,
-            Setup.HasStoredKey ? "CD key verified" : "No CD key stored");
+            Setup.HasStoredKey ? "CD key looks right" : "No CD key stored");
     }
 
     internal bool ClientIsRunning => Game.State.Running || !inventory.FindRunning(EngineRole.Client, default).IsEmpty;
@@ -406,8 +406,8 @@ internal sealed partial class WindowsLauncherSession
         if (state.Running || Game.State.Running || state.LastExit is not { } exit || launchedGame is not { } launched)
             return;
         launchedGame = null;
-        ObserveGraphics(state, exit, launched);
-        _ = Reports.Usage.RecordGameEndAsync(launched.UsageStart, exit.Unexpected,
+        ObserveGraphics(state, launched);
+        _ = Reports.Usage.RecordGameEndAsync(launched.UsageStart, state.OwnGameFailed,
             (int)(DateTimeOffset.UtcNow - launched.Started).TotalMinutes);
         if (exit.Unexpected)
         {
@@ -417,7 +417,7 @@ internal sealed partial class WindowsLauncherSession
         }
     }
 
-    private void ObserveGraphics(GameSessionState state, GameExit exit, LaunchedGame launched)
+    private void ObserveGraphics(GameSessionState state, LaunchedGame launched)
     {
         if (state.ExitedClient is not { } client || client.Process != launched.Process)
             return;
@@ -436,7 +436,7 @@ internal sealed partial class WindowsLauncherSession
         // The general launcher treats exit 1 as handled. Inside the graphics
         // startup window a matching record can still identify a fatal stage.
         ApplyGraphicsRecord(record, launched.Process, launched.Edition, launched.Mode, launched.PreviousMode, elapsed,
-            !state.Quitting && (exit.Unexpected || client.Code == 1), launched.GraphicsRetry, client.Code);
+            !state.Quitting && (state.OwnGameFailed || client.Code == 1), launched.GraphicsRetry, client.Code);
     }
 
     /// <summary>Classifies one game's graphics start record and chooses what Home says about it.</summary>
@@ -681,7 +681,14 @@ internal sealed partial class WindowsLauncherSession
             hasReportService: Reports.CrashAvailable && (review || (!Settings.Working.CrashReportsAsked && !SetupComplete)),
             hasUsageService: review ? Reports.Usage.Available : Reports.Usage.ShouldAsk && !SetupComplete,
             unfinishedSteam: WindowsGameDiscovery.SteamDownloadUnfinished, deferWrites: wizard, initialDataIsRemembered: reuseRemembered,
-            look: wizard ? LookAtFiles : null);
+            look: wizard ? LookAtFiles : null, inOwnFolder: InOwnFolder);
+    }
+
+    /// <summary>In what an uninstall or an update moves: the launcher's folder for the player's files and the installed program.</summary>
+    private bool InOwnFolder(string path)
+    {
+        string program = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), install = Path.GetFullPath(Path.Join(program, ".."));
+        return Uninstall.Leads(path, [HomePath, File.Exists(Path.Join(install, "unins000.exe")) ? install : program], WindowsFiles.RealPath);
     }
 
     /// <summary>Setup's quick look; null when the folder can't be read.</summary>

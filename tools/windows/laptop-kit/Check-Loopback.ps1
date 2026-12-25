@@ -241,9 +241,9 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
                     Select-KitServerRow $app 'Kit-Loopback'
                     $checkAgain = Wait-KitCondition {
                         if (Find-KitControl $app 'Join Anyway Kit-Loopback' -Name) { return 'ready' }
-                        if (Find-KitControl $app 'Check again' -Name -AllowOffscreen) { return 'refresh' }
+                        if (Find-KitControl $app 'Check Again' -Name -AllowOffscreen) { return 'refresh' }
                     } 15 'the competitive readiness panel'
-                    if ($checkAgain -eq 'refresh') { Invoke-KitControl $app 'Check again' -Name -AllowOffscreen }
+                    if ($checkAgain -eq 'refresh') { Invoke-KitControl $app 'Check Again' -Name -AllowOffscreen }
                     Focus-KitWindow $app
                     try {
                         Wait-KitCondition { Find-KitControl $app 'Join Anyway Kit-Loopback' -Name } 20 'Join Anyway for the kit server' | Out-Null
@@ -251,7 +251,7 @@ function Invoke-KitLoopback([string]$Edition, [string]$Route) {
                 } elseif ($Route -eq 'handoff') {
                     Select-KitServerRow $app 'Kit-Loopback'
                     Wait-KitCondition {
-                        (Find-KitControl $app 'Check again' -Name -AllowOffscreen) -or
+                        (Find-KitControl $app 'Check Again' -Name -AllowOffscreen) -or
                         (Find-KitControl $app 'DetailReady' -AllowOffscreen)
                     } 15 'the server ready check' | Out-Null
                     Focus-KitWindow $app

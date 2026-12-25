@@ -159,6 +159,7 @@ public sealed partial class HostingPage
                     ActionButton = retryPort
                 });
             Content.Children.Add(validation);
+            Content.Children.Add(RoomWarning());
 
             var settings = GroupRows(
                 FormRow("Name", Caption("What players see in the server list."), name),

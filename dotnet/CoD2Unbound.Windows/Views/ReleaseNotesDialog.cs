@@ -22,7 +22,7 @@ internal sealed class ReleaseNotesDialog : ContentDialog
         PrimaryButtonText = offer is null ? "Done" : "Install and Relaunch";
         IsPrimaryButtonEnabled = offer is null || canInstall;
         CloseButtonText = offer is null ? "" : "Later";
-        DefaultButton = offer is null ? ContentDialogButton.Primary : ContentDialogButton.Close;
+        DefaultButton = ContentDialogButton.Primary;
 
         string introduction = offer is not null
             ? $"You have {current}. This update is {Math.Round(offer.Archive.Size / 1048576d).ToString(CultureInfo.CurrentCulture)} MB."
@@ -53,20 +53,25 @@ internal sealed class ReleaseNotesDialog : ContentDialog
         }
         if (rows.Children.Count == 0)
             rows.Children.Add(Caption("Release notes aren’t available here yet."));
-        var panel = new StackPanel
+        // The list gives way to what stands under it, so that a low window still shows why an update can't be installed.
+        var panel = new Grid { RowSpacing = 12 };
+        Add(Body(introduction), GridLength.Auto);
+        Add(new ScrollViewer
         {
-            Spacing = 12,
-            Children =
-            {
-                Body(introduction),
-                new ScrollViewer { MaxHeight = 320, Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-            }
-        };
+            MaxHeight = Math.Clamp(XamlRoot.Size.Height - 380, 96, 320), Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        }, new GridLength(1, GridUnitType.Star));
         if (offer is not null && hold is { } blocker)
-            panel.Children.Add(Caption(blocker == UpdateBlock.GameRunning
+            Add(Caption(blocker == UpdateBlock.GameRunning
                 ? "Close Call of Duty 2 to install. The update replaces the launcher, so it can’t run while you play."
-                : "Stop your hosted servers to install the update."));
-        panel.Children.Add(new HyperlinkButton { Content = offer is null ? "Release notes" : "Full release notes", NavigateUri = link });
+                : "Stop your hosted servers to install the update."), GridLength.Auto);
+        Add(new HyperlinkButton { Content = offer is null ? "Release notes" : "Full release notes", NavigateUri = link }, GridLength.Auto);
         Content = panel;
+
+        void Add(FrameworkElement part, GridLength height)
+        {
+            Grid.SetRow(part, panel.RowDefinitions.Count);
+            panel.RowDefinitions.Add(new() { Height = height });
+            panel.Children.Add(part);
+        }
     }
 }
