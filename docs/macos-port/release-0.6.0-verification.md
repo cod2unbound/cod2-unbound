@@ -1,6 +1,6 @@
 # CoD2 Unbound 0.6.0 verification
 
-Recorded on 23 and 24 December 2026. See the [release
+Recorded from 23 to 25 December 2026. See the [release
 notes](../../CHANGELOG.md#060---date). This is a release for the browser only:
 it has no Mac or Windows program, and 0.5.3 stays the current version there.
 
@@ -10,9 +10,8 @@ says otherwise, the games joined our own servers on the same Mac, through a
 relay on the same Mac, with made-up names and keys and a stand-in for the key
 server. So nothing here says how the game plays over a long line, or what a
 loudspeaker, a real keyboard and mouse or a real screen would show. The checks
-ran while faults were being fixed, on several builds; the release build itself
-and the public address are not in this record yet, except for the crash report
-in Brave.
+ran while faults were being fixed, on several builds. What was tried at the
+public address, with the build that is live there, has a part of its own.
 
 ## What you need
 
@@ -38,6 +37,34 @@ join download them from the host's tab, on purpose.
 The game needs one to join servers." After the key was typed in, the next join
 played.
 
+## At the public address
+
+These runs used [web.cod2unbound.com](https://web.cod2unbound.com) itself, with
+its relay and the real server lists, on 24 December with an earlier build and on
+25 December with bfaf5a4d, the build that is live. Brave and Chrome ran without
+a window on the same Mac, each with a new profile.
+
+**Setup.** On 24 December the game was set up from its folder.
+
+**The server list.** With the live build it had 561 servers, and about 460 of
+them answered. The first rows were there after 0.8 seconds and all of them after
+12.7. Somebody who opened the list right after another person had it in 1.1
+seconds. The build of 24 December had read only the first part of each list, 298
+of about 560 servers.
+
+**Joining.** Two empty servers that are not ours were joined, one with Original
+1.3 and one with CoD2x, on both days. With the live build that took 7.3 and 12.2
+seconds.
+
+**Hosting.** On 24 December a match was hosted in Brave in each edition. A guest
+in Chrome came in by the link after 9 to 10 seconds, both were in the match
+together for 25 seconds, and the guest was told when it ended. The Original 1.3
+match was hosted again with the live build.
+
+**The public list.** On 24 December a public match answered a game program from
+outside, and Activision's list had it after 4 seconds. With the live build a
+public match was in the page's own list after 7 seconds.
+
 ## New
 
 **Join Original 1.3 and CoD2x servers on the internet.** In Brave, three servers
@@ -46,7 +73,7 @@ the CoD2x game on an Original 1.3 and on a CoD2x server. The player was in after
 6.6 to 8.8 seconds, spawned and fired, and stayed between one and three and a
 half minutes without being removed. This run used a real CD key. All three were
 empty, without a mod and without a password. Whether the key server had answered
-yes could not be seen. The list had 280 servers.
+yes could not be seen.
 
 **From the list, by address or from a link.** All three ways were used to join
 our own servers and play. In the launcher alone, a link opened in a new profile
@@ -150,14 +177,14 @@ somebody else's ID through the relay.
 
 ## Not tested
 
-- The public address and the release build itself, except for the crash report in
-  Brave and Chrome.
+- At the public address: Firefox, a Mac or Windows game joining a match hosted in
+  a tab, and downloads of a server's own maps or mods.
 - The ordinary Chrome; the checks used Google's build of it for testing.
 - Edge and Safari, and any browser on a Windows or Linux computer.
 - On servers on the internet: other people, mods or files of the server's own,
-  passwords, PunkBuster and a whole match.
+  passwords and a whole match. A server with PunkBuster can't be joined, as on
+  Mac and Windows; the game says at once that the server needs it.
 - A Windows or Linux game joining a match hosted in a tab.
-- A hosted match on the public server list.
 - How a server's ban on one browser player affects others. To a server that
   isn't hosted in a browser, all of them come from the relay's address.
 - The game with a window on a real screen, a loudspeaker, a microphone and a
