@@ -145,6 +145,55 @@ typedef struct {
 } WebGL2CompatState;
 
 static WebGL2CompatState gl2;
+
+/* Emscripten asks for the index buffer after every change of the vertex layout, so change it only
+ * when another one is wanted. A layout stays bound after its draw. That disturbs nobody: every draw
+ * here binds its own, and the full-screen passes read no arrays. */
+static GLuint bound_layout;
+
+static void bind_layout(GLuint layout)
+{
+    if (layout == bound_layout) return;
+    glBindVertexArray(layout);
+    bound_layout = layout;
+}
+
+/* Deleting the bound one binds none. */
+static void delete_layout(GLuint layout)
+{
+    if (!layout) return;
+    glDeleteVertexArrays(1, &layout);
+    if (layout == bound_layout) bound_layout = 0;
+}
+
+/* The engine binds none before each draw, for its own arrays, which are not used here. */
+void webgl2_glBindVertexArray(unsigned layout)
+{
+    if (layout) bind_layout(layout);
+}
+
+/* The engine goes to texture unit 1 and back several times a draw, mostly to note what it wants
+ * there. Tell WebGL of the engine's unit only when something is bound or changed on it. */
+static GLenum wanted_unit = GL_TEXTURE0, current_unit = GL_TEXTURE0;
+
+static void want_unit(GLenum unit)
+{
+    wanted_unit = unit;
+}
+
+static void settle_unit(void)
+{
+    if (current_unit == wanted_unit) return;
+    glActiveTexture(wanted_unit);
+    current_unit = wanted_unit;
+}
+
+static void use_unit(GLenum unit)
+{
+    want_unit(unit);
+    settle_unit();
+}
+
 /* Only the water samples these two. A page may use 32 units, 16 of them in one program. */
 enum { WAVES_UNIT = 16, REFLECTION_UNIT = 17 };
 
@@ -298,9 +347,9 @@ void webgl2_set_shadow_pass(unsigned texture, const float *matrix)
 static void bind_lookup(GLuint texture)
 {
     if (bound_lookup == texture) return;
-    glActiveTexture(GL_TEXTURE14);
+    use_unit(GL_TEXTURE14);
     glBindTexture(GL_TEXTURE_2D, texture);
-    glActiveTexture(GL_TEXTURE0);
+    use_unit(GL_TEXTURE0);
     bound_lookup = texture;
 }
 
@@ -619,14 +668,17 @@ static WebTextureCache texture_cache;
 
 void webgl2_glBindTexture(unsigned target, unsigned texture)
 {
+    settle_unit();
     glBindTexture(target, texture);
     texture_cache.bound = target == GL_TEXTURE_2D ? texture : 0;
 }
 
 void webgl2_glTexParameteri(unsigned target, unsigned pname, int param)
 {
-    if (target != GL_TEXTURE_2D || Web_TextureParameterChanged(&texture_cache, pname, param))
+    if (target != GL_TEXTURE_2D || Web_TextureParameterChanged(&texture_cache, pname, param)) {
+        settle_unit();
         glTexParameteri(target, pname, param);
+    }
 }
 
 void webgl2_forget_material_texture(unsigned texture)
@@ -661,8 +713,10 @@ void webgl2_glGetIntegerv(GLenum name, GLint *value)
 {
     if (name == 0x864B)
         *value = arb_error;
-    else
+    else {
+        settle_unit();
         glGetIntegerv(name, value);
+    }
 }
 
 static GLuint compile_shader(GLenum type, const char *src, const char *defines)
@@ -1271,7 +1325,7 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
         glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
         for (int layout = 0; layout < 3; ++layout) {
             GLsizei stride = layout == 2 ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex);
-            glBindVertexArray(gl2.vao[layout]);
+            bind_layout(gl2.vao[layout]);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
             glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, xyzw));
             glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(WebGL2Vertex, color));
@@ -1289,12 +1343,12 @@ static CompatProgram *finish_program(enum SurfaceProgramKind kind, PendingProgra
         }
         glGenVertexArrays(2, gl2.position_vao);
         for (int i = 0; i < 2; ++i) {
-            glBindVertexArray(gl2.position_vao[i]);
+            bind_layout(gl2.position_vao[i]);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
             glVertexAttribPointer(0, 3 + i, GL_FLOAT, GL_FALSE, 0, NULL);
             glEnableVertexAttribArray(0);
         }
-        glBindVertexArray(0);
+        bind_layout(0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
@@ -1746,10 +1800,10 @@ void webgl2_scene_depth_to_canvas(void)
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
     glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    active = wanted_unit;
     glGetIntegerv(GL_DEPTH_FUNC, &depth_func);
     glGetIntegerv(GL_VIEWPORT, viewport);
-    glActiveTexture(GL_TEXTURE0);
+    use_unit(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
     glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
 
@@ -1769,7 +1823,7 @@ void webgl2_scene_depth_to_canvas(void)
 
     glBindTexture(GL_TEXTURE_2D, texture);
     glBindSampler(0, sampler);
-    glActiveTexture(active);
+    use_unit(active);
     glUseProgram(program);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
@@ -1969,13 +2023,13 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         return;
     }
     if (water_program()) {
-        glActiveTexture(GL_TEXTURE0 + WAVES_UNIT);
+        use_unit(GL_TEXTURE0 + WAVES_UNIT);
         glBindTexture(GL_TEXTURE_2D, water.waves);
         if (water.reflection) {
-            glActiveTexture(GL_TEXTURE0 + REFLECTION_UNIT);
+            use_unit(GL_TEXTURE0 + REFLECTION_UNIT);
             glBindTexture(GL_TEXTURE_CUBE_MAP, water.reflection);
         }
-        glActiveTexture(GL_TEXTURE0);
+        use_unit(GL_TEXTURE0);
         if (pixel_program == PROGRAM_WATER) {
             glUniform1i(program->reflects, water.reflection != 0);
             glUniform3fv(program->water_color, 1, water.color);
@@ -1997,11 +2051,11 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         bind_lookup(point_attenuation);
         for (int i = 0; i <= 2; i += 2) {
             if (gl2.bound_material_textures[i] == maps[i]) continue;
-            glActiveTexture(GL_TEXTURE2 + i);
+            use_unit(GL_TEXTURE2 + i);
             glBindTexture(GL_TEXTURE_2D, maps[i]);
             gl2.bound_material_textures[i] = maps[i];
         }
-        glActiveTexture(GL_TEXTURE0);
+        use_unit(GL_TEXTURE0);
         Web_SetInt3(&program->maps, maps[0] != 0, point_blend, detail_pass && maps[2]);
         Web_SetVec2(&program->detail_scale, world_material.scale);
         Web_SetVec4(&program->point_position, material_constants[3]);
@@ -2013,22 +2067,22 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     } else if (pixel_program == PROGRAM_DEBUG_NORMALS) {
         GLuint normal = world_material.maps[0];
         if (gl2.bound_material_textures[0] != normal) {
-            glActiveTexture(GL_TEXTURE2);
+            use_unit(GL_TEXTURE2);
             glBindTexture(GL_TEXTURE_2D, normal);
             gl2.bound_material_textures[0] = normal;
-            glActiveTexture(GL_TEXTURE0);
+            use_unit(GL_TEXTURE0);
         }
         Web_SetInt3(&program->maps, normal != 0, 0, 0);
         glUniform4fv(program->debug_weights, 1, material_constants[26]);
         Web_SetInt(&program->tangent_frame, tangent_frame);
         Web_SetMatrix(&program->probe_matrix, vertex_frame.matrix);
     } else if (pixel_program == PROGRAM_FEATHER) {
-        glActiveTexture(GL_TEXTURE13);
+        use_unit(GL_TEXTURE13);
         glBindTexture(GL_TEXTURE_2D, particle_feather.depth);
         bind_lookup(particle_feather.outdoor);
-        glActiveTexture(GL_TEXTURE15);
+        use_unit(GL_TEXTURE15);
         glBindTexture(GL_TEXTURE_2D, particle_feather.diffuse);
-        glActiveTexture(GL_TEXTURE0);
+        use_unit(GL_TEXTURE0);
         glUniform4f(program->feather, particle_feather.scale, particle_feather.outdoor_scale,
             particle_feather.outdoor != 0, 0);
         if (particle_feather.matrix)
@@ -2081,9 +2135,9 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         Web_SetInt(&program->volume_probe, volume_probe);
         Web_SetInt(&program->cached_probe, volume_probe && model_probe.lighting.vertex_base);
         if (volume_probe) {
-            glActiveTexture(GL_TEXTURE12);
+            use_unit(GL_TEXTURE12);
             glBindTexture(GL_TEXTURE_3D, model_probe.lighting.volume);
-            glActiveTexture(GL_TEXTURE0);
+            use_unit(GL_TEXTURE0);
             Web_SetVec3(&program->volume_base, model_probe.lighting.base);
             Web_SetVec3(&program->volume_scale, model_probe.lighting.scale);
         }
@@ -2091,10 +2145,10 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         Web_SetInt(&program->cube_probe, cube_probe);
         if (cube_probe) {
             for (int i = 0; i < 2; ++i) {
-                glActiveTexture(GL_TEXTURE10 + i);
+                use_unit(GL_TEXTURE10 + i);
                 glBindTexture(GL_TEXTURE_CUBE_MAP, model_probe.lighting.weight_cubes[i]);
             }
-            glActiveTexture(GL_TEXTURE0);
+            use_unit(GL_TEXTURE0);
         }
         if (model_probe.active || tangent_frame)
             Web_SetMatrix(&program->probe_matrix, vertex_frame.matrix);
@@ -2113,11 +2167,11 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
             for (int i = 0; i < 8; ++i) {
                 if (gl2.bound_material_textures[i] == maps[i])
                     continue;
-                glActiveTexture(GL_TEXTURE2 + i);
+                use_unit(GL_TEXTURE2 + i);
                 glBindTexture(GL_TEXTURE_2D, maps[i]);
                 gl2.bound_material_textures[i] = maps[i];
             }
-            glActiveTexture(GL_TEXTURE0);
+            use_unit(GL_TEXTURE0);
             Web_SetVec2(&program->detail_scale, world_material.scale);
         }
     }
@@ -2134,7 +2188,7 @@ static void bind_compat_arrays(const void *verts, int vert_count, int use_tex0, 
 {
     bind_compat_program(use_tex0, use_tex1, tangent_frame);
 
-    glBindVertexArray(gl2.vao[tangent_frame ? 2 : model_probe.active]);
+    bind_layout(gl2.vao[tangent_frame ? 2 : model_probe.active]);
     glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vert_count * (tangent_frame ? sizeof(WebGL2TangentVertex) : sizeof(WebGL2Vertex))), verts, GL_STREAM_DRAW);
 }
@@ -2176,7 +2230,7 @@ static struct {
 
 static void forget_cloud(void)
 {
-    if (cloud_buffer.vao) glDeleteVertexArrays(1, &cloud_buffer.vao);
+    delete_layout(cloud_buffer.vao);
     if (cloud_buffer.buffers[0]) glDeleteBuffers(2, cloud_buffer.buffers);
     memset(&cloud_buffer, 0, sizeof(cloud_buffer));
 }
@@ -2196,7 +2250,7 @@ static int draw_cloud(GLenum mode, int count, GLenum type, const void *indices)
         forget_cloud();
         glGenVertexArrays(1, &cloud_buffer.vao);
         glGenBuffers(2, cloud_buffer.buffers);
-        glBindVertexArray(cloud_buffer.vao);
+        bind_layout(cloud_buffer.vao);
         glBindBuffer(GL_ARRAY_BUFFER, cloud_buffer.buffers[0]);
         glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(last + 1) * position->stride, position->pointer, GL_STATIC_DRAW);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, cloud_buffer.buffers[1]);
@@ -2210,9 +2264,8 @@ static int draw_cloud(GLenum mode, int count, GLenum type, const void *indices)
         cloud_buffer.count = count;
     }
     bind_compat_program(1, 0, 0);
-    glBindVertexArray(cloud_buffer.vao);
+    bind_layout(cloud_buffer.vao);
     glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, 0);
-    glBindVertexArray(0);
     return 1;
 }
 
@@ -2223,7 +2276,7 @@ void Host_ForgetVertexBuffer(const void *data)
     for (unsigned i = 0; i < WORLD_LAYOUT_SETS; ++i) {
         for (unsigned j = 0; j < WORLD_LAYOUT_WAYS; ++j) {
             GLuint vao = world_buffer.sets[i].layouts[j].vao;
-            if (vao) glDeleteVertexArrays(1, &vao);
+            delete_layout(vao);
         }
     }
     if (world_buffer.vbo) glDeleteBuffers(1, &world_buffer.vbo);
@@ -2318,7 +2371,7 @@ static int bind_world_vertices(unsigned max_index, int use_tex0, int use_tex1, i
     for (unsigned i = 0; i < WORLD_LAYOUT_WAYS; ++i) {
         WorldLayout *layout = &set->layouts[i];
         if (layout->vao && layout->base == base) {
-            glBindVertexArray(layout->vao);
+            bind_layout(layout->vao);
             return 1;
         }
     }
@@ -2327,11 +2380,11 @@ static int bind_world_vertices(unsigned max_index, int use_tex0, int use_tex1, i
     if (!layout->vao) {
         glGenVertexArrays(1, &layout->vao);
         if (!layout->vao) return 0;
-        glBindVertexArray(layout->vao);
+        bind_layout(layout->vao);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl2.ibo);
         for (int i = 0; i < (full ? 7 : 4); ++i) glEnableVertexAttribArray(i);
     } else {
-        glBindVertexArray(layout->vao);
+        bind_layout(layout->vao);
     }
     set->next = (set->next + 1) % WORLD_LAYOUT_WAYS;
     layout->base = base;
@@ -2461,9 +2514,81 @@ static void fill_vertex_from_arrays(WebGL2Vertex *dst, unsigned int index)
     }
 }
 
+/* Nearly every draw has positions and texture coordinates as floats and colors as four bytes. Look
+ * the arrays up once and copy; the general way above asks for the type of every number. The bytes
+ * that go out are the same. Returns 0 for any other layout. */
+static int fill_usual_vertices(void *buffer, unsigned first, size_t count, int tangent_frame,
+                               const uint16_t *source)
+{
+    static float shares[256];
+    const WebGL2ClientArray position = gl2.vertex_array;
+    WebGL2ClientArray color = gl2.color_array, coords[2] = {gl2.texcoord_array[0], gl2.texcoord_array[1]};
+    if (!position.enabled || !position.pointer || position.type != GL_FLOAT ||
+        (position.size != 3 && position.size != 4)) return 0;
+    if (!color.enabled) color.pointer = NULL;
+    if (color.pointer && (color.type != GL_UNSIGNED_BYTE || !color.normalized || color.size != 4)) return 0;
+    for (int i = 0; i < 2; ++i) {
+        if (!coords[i].enabled) coords[i].pointer = NULL;
+        if (coords[i].pointer && (coords[i].type != GL_FLOAT || coords[i].size < 2)) return 0;
+    }
+    if (!shares[255])
+        for (int i = 0; i < 256; ++i) shares[i] = i / 255.0f;
+
+    const unsigned char *normals = vertex_frame.normals, *tangents = vertex_frame.tangents;
+    const unsigned char *binormals = vertex_frame.binormals;
+    const unsigned char *atlas = model_probe.active ? (const unsigned char *)model_probe.lighting.vertex_base : NULL;
+    const size_t frame_stride = vertex_frame.stride;
+    const int red = color.bgra ? 2 : 0;
+    float plain[4];
+    memcpy(plain, gl2.color, sizeof(plain));
+    unsigned char *out = buffer;
+    for (size_t i = 0; i < count; ++i) {
+        const size_t index = source ? source[i] : first + i;
+        const unsigned char *from = position.pointer + index * position.stride;
+        WebGL2Vertex *vertex = (WebGL2Vertex *)out;
+        memcpy(vertex->xyzw, from, 3 * sizeof(float));
+        vertex->xyzw[3] = 1.0f;
+        if (position.size == 4) memcpy(&vertex->xyzw[3], from + 3 * sizeof(float), sizeof(float));
+        if (normals) memcpy(vertex->normal, normals + index * frame_stride, sizeof(vertex->normal));
+        if (color.pointer) {
+            from = color.pointer + index * color.stride;
+            vertex->color[0] = shares[from[red]];
+            vertex->color[1] = shares[from[1]];
+            vertex->color[2] = shares[from[2 - red]];
+            vertex->color[3] = shares[from[3]];
+        } else {
+            memcpy(vertex->color, plain, sizeof(plain));
+        }
+        if (coords[0].pointer)
+            memcpy(vertex->tex0, coords[0].pointer + index * coords[0].stride, sizeof(vertex->tex0));
+        else
+            vertex->tex0[0] = vertex->tex0[1] = 0.0f;
+        if (atlas) {
+            unsigned short center[2];
+            memcpy(center, atlas + index * frame_stride, sizeof(center));
+            vertex->tex1[0] = center[0];
+            vertex->tex1[1] = center[1];
+        } else if (coords[1].pointer) {
+            memcpy(vertex->tex1, coords[1].pointer + index * coords[1].stride, sizeof(vertex->tex1));
+        } else {
+            vertex->tex1[0] = vertex->tex1[1] = 0.0f;
+        }
+        if (tangent_frame) {
+            WebGL2TangentVertex *framed = (WebGL2TangentVertex *)out;
+            memcpy(framed->tangent, tangents + index * frame_stride, sizeof(framed->tangent));
+            memcpy(framed->binormal, binormals + index * frame_stride, sizeof(framed->binormal));
+            out += sizeof(*framed);
+        } else {
+            out += sizeof(*vertex);
+        }
+    }
+    return 1;
+}
+
 static void fill_draw_vertices(void *buffer, unsigned first, size_t count, int tangent_frame,
                                const uint16_t *source)
 {
+    if (fill_usual_vertices(buffer, first, count, tangent_frame, source)) return;
     if (tangent_frame) {
         WebGL2TangentVertex *vertices = buffer;
         for (size_t i = 0; i < count; ++i) {
@@ -2598,6 +2723,14 @@ static GLenum webgl_draw_mode(GLenum mode)
     return mode;
 }
 
+/* How many vertices the next draw may name, from the draw call itself. */
+static unsigned named_vertices;
+
+void webgl2_set_vertex_count(unsigned count)
+{
+    named_vertices = count;
+}
+
 WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned int type, const void *indices)
 {
     static void *verts;
@@ -2615,8 +2748,11 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     int use_tex0;
     int use_tex1;
 
+    unsigned named = named_vertices;
+    named_vertices = 0;
     gl2_init_state();
     if (!gl2.vertex_array.enabled || !gl2.vertex_array.pointer || !indices || count <= 0) {
+        bind_layout(0);
         glDrawElements(webgl_draw_mode(mode), count, type, indices);
         return;
     }
@@ -2627,6 +2763,13 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     int tangent_frame = tangent_frame_enabled();
     if (type == GL_UNSIGNED_SHORT && mode == GL_TRIANGLES) {
         const uint16_t *source = indices;
+        /* The world lies on the card, so its indices need no reading here: the count says whether the
+         * draw stays inside it, and WebGL itself checks each index. */
+        if (named && named <= UINT16_MAX && bind_world_vertices(named - 1, use_tex0, use_tex1, tangent_frame)) {
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, count * sizeof(uint16_t), indices, GL_STREAM_DRAW);
+            glDrawElements(mode, count, type, 0);
+            return;
+        }
         min_index = UINT16_MAX;
         for (i = 0; i < count; ++i) {
             if (source[i] < min_index) min_index = source[i];
@@ -2635,7 +2778,6 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
         if (bind_world_vertices(max_index, use_tex0, use_tex1, tangent_frame)) {
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, count * sizeof(uint16_t), indices, GL_STREAM_DRAW);
             glDrawElements(mode, count, type, 0);
-            glBindVertexArray(0);
             return;
         }
         /* A world batch can reference a few clusters far apart in the
@@ -2702,7 +2844,7 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
             dst += stride;
         }
         bind_compat_program(use_tex0, use_tex1, tangent_frame);
-        glBindVertexArray(gl2.position_vao[components - 3]);
+        bind_layout(gl2.position_vao[components - 3]);
         glBindBuffer(GL_ARRAY_BUFFER, gl2.vbo);
         glBufferData(GL_ARRAY_BUFFER, bytes, verts, GL_STREAM_DRAW);
     } else {
@@ -2717,7 +2859,6 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
         glDrawElements(webgl_draw_mode(mode), count, type, 0);
     }
 
-    glBindVertexArray(0);
     free(legacy_indices);
 }
 
@@ -2731,6 +2872,7 @@ WEBGL2_WEAK void webgl2_glDrawArrays(unsigned int mode, int first, int count)
 
     gl2_init_state();
     if (!gl2.vertex_array.enabled || !gl2.vertex_array.pointer || count <= 0) {
+        bind_layout(0);
         glDrawArrays(webgl_draw_mode(mode), first, count);
         return;
     }
@@ -2754,7 +2896,6 @@ WEBGL2_WEAK void webgl2_glDrawArrays(unsigned int mode, int first, int count)
         glDrawArrays(webgl_draw_mode(mode), 0, count);
     }
 
-    glBindVertexArray(0);
     free(verts);
 }
 
@@ -2812,7 +2953,7 @@ WEBGL2_WEAK void glActiveTextureARB(unsigned int texture)
     /* Legacy texture setup may bind on a compatibility shader unit. */
     if (texture >= GL_TEXTURE2 && texture <= GL_TEXTURE9)
         gl2.bound_material_textures[texture - GL_TEXTURE2] = (GLuint)-1;
-    glActiveTexture(texture);
+    want_unit(texture);
 }
 
 WEBGL2_WEAK void glClientActiveTextureARB(unsigned int texture)
@@ -2932,7 +3073,6 @@ WEBGL2_WEAK void glEnd(void)
     } else {
         glDrawArrays(webgl_draw_mode(gl2.begin_mode), 0, gl2.immediate_count);
     }
-    glBindVertexArray(0);
 }
 
 WEBGL2_WEAK void glVertex2f(float x, float y)
@@ -3090,6 +3230,7 @@ void webgl2_upload_surface(unsigned int target, int level, int internalFormat,
                            int width, int height, int depth, unsigned int format,
                            unsigned int type, const void *pixels, int allocate)
 {
+    settle_unit();
     unsigned char *converted = NULL;
     int bgra = format == GL_BGRA && (type == GL_UNSIGNED_BYTE || type == 0x8367);
     int legacyVolume = target == GL_TEXTURE_3D && type == GL_UNSIGNED_BYTE &&
@@ -3157,6 +3298,7 @@ static int Web_NeedsS3TCDecode(GLenum target, GLenum format)
 
 WEBGL2_WEAK int glCompressedTexImage2DARB(GLenum target, int level, GLenum format, int width, int height, int border, int size, const void *data)
 {
+    settle_unit();
     if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, 1, size, data);
         if (pixels || !data)
@@ -3170,6 +3312,7 @@ WEBGL2_WEAK int glCompressedTexImage2DARB(GLenum target, int level, GLenum forma
 
 void Web_CompressedTexSubImage2D(GLenum target, int level, int x, int y, int width, int height, GLenum format, int size, const void *data)
 {
+    settle_unit();
     if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, 1, size, data);
         if (pixels)
@@ -3182,6 +3325,7 @@ void Web_CompressedTexSubImage2D(GLenum target, int level, int x, int y, int wid
 
 WEBGL2_WEAK int glCompressedTexImage3DARB(GLenum target, int level, GLenum format, int width, int height, int depth, int border, int size, const void *data)
 {
+    settle_unit();
     if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, depth, size, data);
         if (pixels || !data)
@@ -3195,6 +3339,7 @@ WEBGL2_WEAK int glCompressedTexImage3DARB(GLenum target, int level, GLenum forma
 
 void Web_CompressedTexSubImage3D(GLenum target, int level, int x, int y, int z, int width, int height, int depth, GLenum format, int size, const void *data)
 {
+    settle_unit();
     if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, depth, size, data);
         if (pixels)
@@ -3207,14 +3352,15 @@ void Web_CompressedTexSubImage3D(GLenum target, int level, int x, int y, int z, 
 
 WEBGL2_WEAK int glVertexAttribPointerARB(unsigned int index, int size, unsigned int type, unsigned char normalized, int stride, const void *pointer)
 {
+    bind_layout(0);
     glVertexAttribPointer(index, size, type, normalized, stride, pointer);
     return 0;
 }
-WEBGL2_WEAK int glEnableVertexAttribArrayARB(unsigned int index) { glEnableVertexAttribArray(index); return 0; }
-WEBGL2_WEAK int glDisableVertexAttribArrayARB(unsigned int index) { glDisableVertexAttribArray(index); return 0; }
-WEBGL2_WEAK int glBindVertexArrayAPPLE(unsigned int array) { glBindVertexArray(array); return 0; }
+WEBGL2_WEAK int glEnableVertexAttribArrayARB(unsigned int index) { bind_layout(0); glEnableVertexAttribArray(index); return 0; }
+WEBGL2_WEAK int glDisableVertexAttribArrayARB(unsigned int index) { bind_layout(0); glDisableVertexAttribArray(index); return 0; }
+WEBGL2_WEAK int glBindVertexArrayAPPLE(unsigned int array) { bind_layout(array); return 0; }
 WEBGL2_WEAK int glGenVertexArraysAPPLE(int n, unsigned int *arrays) { glGenVertexArrays(n, arrays); return 0; }
-WEBGL2_WEAK int glDeleteVertexArraysAPPLE(int n, const unsigned int *arrays) { glDeleteVertexArrays(n, arrays); return 0; }
+WEBGL2_WEAK int glDeleteVertexArraysAPPLE(int n, const unsigned int *arrays) { for (int i = 0; i < n; ++i) delete_layout(arrays[i]); return 0; }
 
 WEBGL2_WEAK void glBindProgramARB(unsigned int target, unsigned int program) {
     if (program && (program >= arb_capacity || !arb_slots[program].used)) return;

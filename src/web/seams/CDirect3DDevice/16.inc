@@ -32,3 +32,4 @@
             glFrontFace(dev->cullMode == 2 ? 0x0901 : 0x0900);
             glEnable(0x0B44);
         }
+        webgl2_set_vertex_count(MinVertexIndex + NumVertices);

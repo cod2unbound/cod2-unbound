@@ -383,6 +383,8 @@ The main-based release check matches both revisions of each caller and checks th
 
 Two files of this review change more than a declaration. `Sys_SnapVector` in `win_shared.c` rounds to the nearest whole number, as the Mac build does. The browser cut the fraction off before, so a hosted match moved players slightly differently. `macos_compat.c` makes the WebGL context in the thread that runs the game, prepares the drawing programs with it and keeps it when the video system restarts.
 
+The review at `306a28da` covers two new declarations in `webgl2_compat.h`: one for binding a vertex layout, which the engine's own name now leads to, and one for the number of vertices a draw may name. Screenshots include this header and use neither.
+
 ## Browser server list and favourites
 
 The page fetches the directory and signals the game thread to populate the Internet list. The game still queries the selected servers for their details. In 1.3 the browser packs voice and the advertised PunkBuster flag into bits 0 and 1 of byte 32. This keeps the cache record at 144 bytes and preserves old voice-only entries. The browser sorts maps by display name and uses separate columns for the server flag and ping. The 1.0 layout keeps ping in column 9.
@@ -528,6 +530,8 @@ The DX9 browser renderer applies the projected shadow mask to lightmaps and movi
 
 Moving shadows still differ slightly from Mac OpenGL (#289). In the 600 × 315 player region starting at (800, 540), the shadow centers differed by 0.49 to 0.75 pixels across seven views from 14,950 to 16,450 ms. The two masks overlapped by 96.07% to 97.32% of their union, counting pixels darkened by more than 16 levels in mean RGB. Total darkening in that region differed by at most 0.53%. At 16,700 ms both shadows fell below the threshold and a faint difference remained. Both were gone at 16,950 and 17,200 ms. Original 1.3 and CoD2x gave the same measurements in Chrome on macOS at 1920 × 1080 with two samples.
 
+The review at `306a28da` covers two shorter ways through the same drawing. The usual vertex layouts, with positions and texture coordinates as floats and colors as four bytes, are copied in one loop that writes the same bytes as the general conversion. Any other layout still takes the general one. A batch of the world, which lies on the card, no longer has all its indices read first. The draw call says how many vertices it may name. That number applies to one draw only, and a draw that does not fit inside the world takes the old way. WebGL checks each index itself. The world vertex test draws with and without the number.
+
 ## Browser DX9 model detail
 
 On Breakout at 39,750 ms, the directional model detail pass left the entire third-person image unchanged in Original 1.3 (#468). In the 7 × 6 region starting at (1138, 398), the mean absolute channel difference from the Windows DX9 capture under Wine with DXVK was 0.83 of 255. The maximum was 3 with or without model detail. In the full 1920 × 1080 image the mean was 0.097. An earlier draw trace showed no model detail lookup there. The last smoke layer covered all 42 pixels. The same test changed 95,118 pixels across the overview, road and first-person images, bringing each closer to Windows.
@@ -547,6 +551,8 @@ In Chrome for Testing 156 on an Apple silicon Mac, the two editions each loaded 
 The file loader shares the desktop header length check, BGR channel order and generated image calculations for the light grid, sun, water and specular maps. The earlier native and WebAssembly comparison matched 24 generated faces byte for byte. The browser also accounts for the depth of each volume mip and checks all slices before upload. The volume fixture checks two slices and a smaller level in nine formats.
 
 For wavelet images the browser now shares the native staging size at every mip level, six zero bytes of lookahead and cube detection after texture setup. The loader test compares small one-channel and two-channel mip levels and six distinct cube faces. The native and wasm32 decoders also agreed on the upload checksums for 244 levels in 25 stock images. The point-light programs leave compressed texture upload, mip bounds and vertex color conversion unchanged.
+
+At `306a28da` the drawing layer changes the texture unit only when something happens on it. Each upload in the texture files follows a bind, and the bind goes to the right unit first. The upload functions of the layer do the same. Formats, sizes and mip levels are unchanged.
 
 ## Browser pixel centers and R32F texture mapping
 
@@ -655,6 +661,8 @@ The browser uses the Mac map dimensions of 512×512 and encodes the height from 
 
 The browser CoD2x renderer applies the shared film settings before the HUD. The program and its scene copy use WebGL 2. Carentan replay comparisons cover both renderer modes with film off, grayscale, channel tint and sky-only grading. A same-size RGB8 to RGBA8 switch in the multisample pass originally retained the old RGB8 copy, producing a stale frame. The regression test changes the scene format twice and reads back both the graded color and the original destination alpha. Chrome, Edge, Firefox and Safari passed all three 4× MSAA cases. Each browser also preserved the graded color and alpha after switching from a float depth texture back to the multisampled scene.
 
+At `306a28da` the drawing layer leaves a vertex layout bound after its draw. The film's full-screen pass reads no vertex arrays, and it restores the texture unit and texture it found. With contrast, saturation and sky saturation changed, a build of `306a28da` and one of its base gave the same picture in every pixel at one moment of a recorded match in Chrome.
+
 ## Browser CoD2x profile and archive selection
 
 CoD2x reads and saves the active multiplayer profile in main when a mod is active. The browser uses the native tokenizer for server archive names. During a demo, listing the movie directory preserves its name so the filesystem can find the player's movie packs. Loose demo files still resolve under main. The arm64 and wasm32 policy tests cover the active and inactive profile, quoted archive names, version-dependent stock files and server-list clearing. The full browser client read a config contained only in a movie archive during playback. The same console command reported the file missing before playback and after disconnect. This archive check also passed with native CoD2x playback settings enabled in Chrome. Natural demo completion restored the prior developer value, and an ordinary listen match restored its own cheat restrictions. Movie archive visibility in the immediate nextdemo callback is tracked separately in #695.
@@ -755,9 +763,13 @@ Textures reach WebGL through one upload function of the host layer. A texture ca
 
 `r_aaAlpha` smooths the edges of leaves, fences and wire when anti-aliasing is on. WebGL 2 cannot repeat the alpha test for each sample, so "supersample" is drawn as "dither". A material that subtracts, or takes the smaller or larger value, is drawn that way instead of black. The map loader joins at most two by two lightmaps, as on the Mac, to stay within the memory of the Original edition.
 
+The review at `306a28da` covers the two declarations `webgl2_compat.h` gained, for binding a vertex layout and for the number of vertices a draw may name. The device gives that number right before each indexed draw: the first vertex plus the count of the same call. Creating the device and its textures did not change.
+
 ## Browser fixed drawing programs
 
 The game has eight small drawing programs of its own for the sky, plain surfaces and lightmaps. The browser recognises each by its whole text in `D3DXShader.c` and draws it with a WebGL program of the same kind. Any other text is not taken for one of them. A shader's constant table is empty in the browser, because its WebGL programs carry their own constants.
+
+The review at `306a28da` covers the later change of vertex layouts and texture units in the drawing layer. Choosing a program and its constants did not change. Preparing the programs still ends with no layout bound.
 
 ## Browser skinned vertices and sprite projection
 
@@ -782,6 +794,8 @@ In Chrome 156 on macOS and native Mac OpenGL, toggling sun drawing with the Farm
 The missing materials `american` and `menuback_cw` drew the same default pattern in every 80×80 test rectangle. Both clients rejected the absent `beep` sample before playback. In separate wasm32 tests, local requests by name and by alias list passed the active snapshot's player number and origin to the sound system.
 
 Walls, models and players cover the sun. WebGL only says whether anything of a drawing was visible, and only after the game has returned. The browser therefore asks about the sun in sixteen pieces, counts the visible ones and uses the answer in a later frame, without waiting. The Mac asks without waiting too. The sun test covers late answers.
+
+The review at `306a28da` covers the later change of vertex layouts and texture units in the drawing layer. The questions about the sun's visibility and their late answers did not change.
 
 ## Browser mover collision masks
 
@@ -943,6 +957,10 @@ Elsewhere the browser closes the game's main menu in every frame of a running ma
 A display can also be larger than WebGL's largest texture. The browser's picture is then the largest that fits, in the display's proportions, with a line in the console. The page stretches it as it does a smaller resolution.
 
 `tests/browser/browser_render_scale.c` draws on a real WebGL 2 context at 85, 75, 67 and 50 percent, for three canvas sizes, with and without anti-aliasing: the scene reaches every corner, lines one pixel wide stay one pixel wide, the copies have the right size and content, and only the sky takes the film's sky saturation. It passed in Chrome 159 on macOS. `render_scale_size.c` checks sizes from 640 x 480 to 8191 x 4607, views that meet, and the mouse's place on the menus at each step. `render_scale_commands.c` follows whole frames of both looks. The Mac's objects are unchanged in both editions. The setting has not been seen in a running game in a browser yet.
+
+The review at `306a28da` covers how the browser's drawing layer changes the vertex layout and the texture unit. Both now wait until a draw, a bind, an upload or a changed texture setting needs them. The layer remembers what WebGL has, and every place that depends on it settles the unit first, including the engine's own question for the active unit and its texture. The film pass calls WebGL directly. It reads the real unit and puts it back, so the two stay in step. A restart of the video system keeps the WebGL context, and a lost context ends the game, so the remembered values never outlive the context they describe. Deleting the bound layout also clears what is remembered.
+
+A build of `306a28da` and one of its base played the same recorded CoD2x match in Chrome on macOS, with WebGL asked for an error before and after every draw. Neither reported one, through jumps in the recording, the film settings, three restarts of the video system and both looks. Where both pictures showed the same moment they were equal in every pixel. The others differ only in moving players, their icons and muzzle flashes. Firefox, Safari and the original edition were not part of this run.
 
 ## Browser menu field declarations
 
