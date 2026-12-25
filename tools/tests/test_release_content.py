@@ -125,6 +125,61 @@ class ReleaseContentTests(unittest.TestCase):
             self.check("preview.dll", candidate, None, "--rules", str(custom), "--fixture")
             self.check("other.dll", candidate, "cd-key", "--rules", str(custom), "--fixture")
 
+    def gate(self, path):
+        return subprocess.run([sys.executable, "-B", GATE, path], capture_output=True, text=True)
+
+    def test_the_browser_sources_hold_only_our_own_pictures(self):
+        result = self.gate(ROOT / "src/web")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_built_page_holds_only_our_own_pictures(self):
+        riff = b"RIFF\x10\x00\x00\x00"
+        for name, contents, rule in (
+            ("stock/view.webp", riff + b"WEBPVP8 ", "page-media"),
+            ("stock/VIEW.JPG", b"any", "page-media"),
+            ("view.svg", b"<svg/>", "page-media"),
+            ("cod2x/theme.mp3", b"any", "page-media"),
+            ("cod2x/body.glb", b"any", "page-media"),
+            ("deep/er/loadscreen.iwi", b"any", "page-media"),
+            # Under another name.
+            ("stock/data.bin", b"\x89PNG\r\n\x1a\n", "page-media"),
+            ("stock/data.txt", riff + b"WAVEfmt ", "page-media"),
+            # Our name on another picture.
+            ("mark.svg", b"<svg/>", "page-media"),
+            ("mark.svg", (ROOT / "docs/brand/mark.svg").read_bytes(), None),
+            ("wordmark.svg", (ROOT / "docs/brand/wordmark.svg").read_bytes(), None),
+            ("wordmark-ink.svg", (ROOT / "docs/brand/wordmark-ink.svg").read_bytes(), None),
+            ("stock/voice_input.js", b"const a = 1;", None),
+        ):
+            with self.subTest(name=name, rule=rule), tempfile.TemporaryDirectory() as temp:
+                site = Path(temp) / "package/site"
+                for path, data in {"index.html": b"page", "home.js": b"1", "stock/cod2.html": b"page",
+                                   "cod2x/cod2.html": b"page", name: contents}.items():
+                    (site / path).parent.mkdir(parents=True, exist_ok=True)
+                    (site / path).write_bytes(data)
+                package = Path(temp) / "package.zip"
+                with zipfile.ZipFile(package, "w") as bundle:
+                    for path in site.rglob("*"):
+                        if path.is_file():
+                            bundle.write(path, path.relative_to(site.parent))
+                for form in (site, site.parent, package):
+                    result = self.gate(form)
+                    self.assertEqual(result.returncode, int(rule is not None), result.stderr)
+                    if rule:
+                        self.assertIn(f"{rule}: ", result.stderr)
+                        self.assertIn(name, result.stderr)
+
+    def test_a_dot_before_the_names_in_an_archive_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package = Path(temp) / "package.zip"
+            with zipfile.ZipFile(package, "w") as bundle:
+                bundle.writestr("./site/home.js", b"1")
+                bundle.writestr("./site/view.webp", b"any")
+            self.assertIn("page-media: './site/view.webp'", self.gate(package).stderr)
+
+    def test_the_picture_rule_is_for_pages_alone(self):
+        self.check("Contents/Resources/background.png", b"\x89PNG\r\n\x1a\n", None)
+
     def test_the_capture_sample_key_is_blocked_in_the_launcher(self):
         sample = b"000000000000000086D3"
         self.check("CoD2Launcher", b"key\x00" + sample + b"\x00", "cd-key")
