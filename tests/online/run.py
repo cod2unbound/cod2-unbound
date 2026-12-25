@@ -40,7 +40,7 @@ suites = [
     ('cgame_init', 'src/PC/client_mp/cl_cgame_mp.c', ['CL_InitCGame']),
     ('download_names', 'src/PC/qcommon/files.c', ['FS_CompareIwds']),
     ('www_download_begin', 'src/PC/client_mp/cl_main_mp.c', ['CL_BeginDownload']),
-    ('www_download', 'src/PC/client_mp/cl_parse_mp.c', ['CL_ParseWWWDownload', 'CL_WWWDownload']),
+    ('www_download', 'src/PC/client_mp/cl_parse_mp.c', ['CL_CannotKeepFile', 'CL_ParseWWWDownload', 'CL_WWWDownload']),
     ('mantle', 'src/PC/bgame/bg_mantle.c', []),
     ('md4', 'src/PC/qcommon/md4.c', []),
     ('cdkey_hash', 'src/PC/client_mp/cl_main_mp.c', ['CL_BuildMd5StrFromCDKey']),

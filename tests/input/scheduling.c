@@ -158,6 +158,7 @@ void FS_RecordDownload(const char *path) { (void)path; }
 void FS_IwdArrived(void) { }
 const char *DL_FailureReason(void) { return ""; }
 int DL_FailureIsLocal(void) { return 0; }
+long long Sys_DiskFreeBytes(const char *path) { (void)path; return -1; }
 #if COD2_CODX
 const char *Cod2x_ZpamDirectRemote(void) { return ""; }
 int Cod2x_ZpamDirectActive(void) { return 0; }

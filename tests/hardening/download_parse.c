@@ -3,7 +3,7 @@
  * - a block that is negative or larger than the server's 2,048-byte block size;
  * - more bytes than the size it announced;
  * - an end before the announced size, or a file that is not a game archive;
- * and a client whose disk refuses a write. Each ends the download with a reason
+ * and a client whose disk has no room or refuses a write. Each ends the download with a reason
  * before anything is installed, the block is not acknowledged and the partial
  * file goes. An ordinary transfer installs the file and records it. */
 #include "common_types.h"
@@ -148,6 +148,19 @@ const char *FS_SV_DownloadProblem(const char *name, int expected)
         return "not a game file";
     return NULL;
 }
+char *Dvar_GetString(const char *name) { (void)name; return "/game/home"; }
+int Com_sprintf(char *dest, int size, const char *fmt, ...)
+{
+    int length;
+    va_list ap;
+    va_start(ap, fmt);
+    length = vsnprintf(dest, (size_t)size, fmt, ap);
+    va_end(ap);
+    return length;
+}
+static long long freeBytes;
+long long Sys_DiskFreeBytes(const char *path) { CHECK(!strcmp(path, "/game/home/")); return freeBytes; }
+int CL_ClearStaticDownload(void) { return 0; }
 void CL_WritePacket(void) {}
 void CL_NextDownload(void) {}
 void CL_ParseWWWDownload(msg_t *msg) { (void)msg; CHECK(0); }
@@ -161,6 +174,7 @@ static void start(int announced)
     snprintf(connection.downloadTempName, sizeof(connection.downloadTempName), "main/zz_custom.iwd.tmp");
     fileSize = fileOpen = writeFails = placeFails = renamed = removed = recorded = errors = nextdls = stopdls = 0;
     lastError[0] = '\0';
+    freeBytes = -1; /* not known */
     (void)announced;
 }
 
@@ -223,6 +237,24 @@ int main(void)
     writeFails = 1;
     block(1, 0, 2048, 'x');
     expect_refused("write refused", 1);
+    CHECK(strstr(lastError, "Could not save main/zz_custom.iwd."));
+
+    /* No room for the size the server names first: not a byte is kept. */
+    start(5000);
+    freeBytes = 4999;
+    block(0, 5000, 2048, 'P');
+    expect_refused("no room", 0);
+    CHECK(!fileSize && strstr(lastError, "Not enough room for main/zz_custom.iwd."));
+
+    /* The disk fills up on the way. */
+    start(5000);
+    freeBytes = 5000;
+    block(0, 5000, 2048, 'P');
+    writeFails = 1;
+    freeBytes = 100;
+    block(1, 0, 2048, 'x');
+    expect_refused("no room on the way", 1);
+    CHECK(strstr(lastError, "Not enough room for main/zz_custom.iwd."));
 
     /* The end before the announced size. */
     start(5000);

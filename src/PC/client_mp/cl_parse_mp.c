@@ -35,6 +35,9 @@ extern void Dvar_SetStringByName(const char *dvarName, const char *value);
 void CL_WWWDownload(void);
 void CL_ParseWWWDownload(msg_t *msg);
 extern int CL_ClearStaticDownload(void);
+#if defined(COD2_X64)
+extern long long Sys_DiskFreeBytes(const char *path);
+#endif
 #endif
 
 extern int cl_connectedToPureServer;
@@ -397,6 +400,31 @@ static int CL_DownloadBlockNumber(int wire, int expected)
 /* The server sends a transfer in blocks of at most this many bytes. */
 #define CL_DOWNLOAD_BLOCK_BYTES 2048
 
+#if defined(COD2_X64) && COD2_IS_PATCH_13
+/* Whether the disk with the game folder has no room for this many more bytes.
+   The folder of a mod may not be there yet, so the question is about its parent. */
+static int CL_DiskLacks(long long bytes)
+{
+    long long available = Sys_DiskFreeBytes(va("%s/", Dvar_GetString("fs_homepath")));
+
+    return available >= 0 && available < bytes;
+}
+
+/* This computer cannot keep the file, whoever sends it: another transfer would
+   end in the same place. The join ends here, and the player reads what to do. */
+static void CL_CannotKeepFile(const char *file, int full)
+{
+    char name[sizeof(cls.originalDownloadName)];
+
+    I_strncpyz(name, file, sizeof(name));
+    cls.downloadList[0] = 0;
+    CL_ClearStaticDownload();
+    Com_Error(1, full ? "\x15" "Not enough room for %s. Free some space on this computer, then join again."
+                      : "\x15" "Could not save %s. Check that the game can write to its folder, then join again.",
+              name);
+}
+#endif
+
 /* A transfer over the game connection that cannot be right ends here, before
    anything is installed: the partial file goes, the server is told to stop, and
    the player is told why. */
@@ -420,6 +448,13 @@ static void CL_RefuseDownload(clientConnection_t *clc, LargeLocal *data, const c
     cls.downloadTempName[0] = 0;
 #endif
     ZN10LargeLocalD1Ev(data);
+#if defined(COD2_X64) && COD2_IS_PATCH_13
+    int noRoom = !strcmp(reason, "not enough disk space");
+    if (noRoom || !strcmp(reason, "the file could not be written")) {
+        CL_CannotKeepFile(name, noRoom);
+        return;
+    }
+#endif
     Com_Error(1, "Download failure while getting '%s': %s\n", name, reason);
 }
 
@@ -555,6 +590,14 @@ void CL_ParseDownload(msg_t *msg)
             return;
         }
 
+#if defined(COD2_X64) && COD2_IS_PATCH_13
+        /* Known before the first byte is kept: the server sends the size first. */
+        if (clc->downloadSize > 0 && CL_DiskLacks(clc->downloadSize)) {
+            CL_RefuseDownload(clc, &data_large_local, "not enough disk space");
+            return;
+        }
+#endif
+
         /* Made new, never an older file or a link of that name. */
         clc->download = FS_SV_FOpenDownloadWrite(clc->downloadTempName);
 #if !COD2_HOSTED || !COD2_IS_PATCH_13
@@ -585,7 +628,12 @@ void CL_ParseDownload(msg_t *msg)
     }
 #else
     if (size != 0 && FS_Write(data, size, clc->download) != size) {
+#if defined(COD2_X64) && COD2_IS_PATCH_13
+        long long rest = clc->downloadSize > clc->downloadCount ? clc->downloadSize - clc->downloadCount : size;
+        CL_RefuseDownload(clc, &data_large_local, CL_DiskLacks(rest) ? "not enough disk space" : "the file could not be written");
+#else
         CL_RefuseDownload(clc, &data_large_local, "the file could not be written");
+#endif
         return;
     }
 #endif
@@ -828,6 +876,13 @@ void CL_ParseWWWDownload(msg_t *msg)
 #if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
     Host_EndDownloadWithoutRoom();
 #endif
+#if defined(COD2_X64)
+    if (DL_FailureIsLocal()) {
+        Com_Printf("Failed to initialize download for '%s': %s\n", cls.downloadName, DL_FailureReason());
+        CL_CannotKeepFile(cls.originalDownloadName, DL_FailureIsLocal() == DL_NO_ROOM);
+        return;
+    }
+#endif
     CL_AddReliableCommand("wwwdl fail");
 #if defined(COD2_X64)
     /* Say why when the reason is known (no room on the disk). */
@@ -975,6 +1030,14 @@ void CL_WWWDownload(void)
 #if COD2_HOSTED && COD2_FEATURE_WWW_DOWNLOAD
         Host_EndDownloadWithoutRoom();
 #endif
+#if defined(COD2_X64)
+        if (!notSaved && !versionReason && DL_FailureIsLocal()) {
+            Com_Printf("Download failure while getting '%s': %s\n", cls.downloadName, DL_FailureReason());
+            remove(cls.downloadTempName);
+            CL_CannotKeepFile(cls.originalDownloadName, DL_FailureIsLocal() == DL_NO_ROOM);
+            return;
+        }
+#endif
 #if COD2_RECONCILED && defined(COD2_CODX) && COD2_CODX && !defined(DEDICATED)
         if (!notSaved && Cod2x_ZpamDirectActive()) {
             /* CoD2x: the download from CoD2x's site failed, so the game server is asked. */
@@ -998,7 +1061,7 @@ void CL_WWWDownload(void)
                               : va("Download failure while getting '%s'\n", cls.downloadName);
         if (cls.wwwDlDisconnected || notSaved) {
             Com_Printf("%s", err);
-            if (!notSaved && (versionReason || !DL_FailureIsLocal()) && CL_RetryWWWFromServer())
+            if (!notSaved && CL_RetryWWWFromServer())
                 return;
             cls.wwwDlDisconnected = 0;
             CL_ClearStaticDownload();
