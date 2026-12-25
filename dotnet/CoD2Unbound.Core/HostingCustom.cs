@@ -325,6 +325,25 @@ public static partial class HostingCustom
             ? $"{sentence}, from this server{WaitEach(bytes)}. zPAM’s own files still come from cod2x.me." : sentence + ".";
     }
 
+    public const string RoomTitle = "Too many custom files for Original 1.3";
+    public const string RoomMessage = "Players may not be able to join. An Original 1.3 server has little room for the names of its files. Remove some in Custom files or give them shorter names, or host with CoD2x, which has room for more.";
+
+    /// <summary>An Original 1.3 server tells its players the names and checksums of its files in one text of 1024
+    /// characters. What doesn't fit is left out whole, and then the game refuses to join. Measured with the original
+    /// server: the game's own part takes 610, and a file its name twice, two checksums and its folder. Which files a map
+    /// reads isn't known before, so every one counts.</summary>
+    public static bool OutOfRoom(HostedServer server, HostedContent content)
+    {
+        if (server.Engine != GameEdition.Original || content.IsEmpty)
+            return false;
+        int Room(HostedFile file, string folder) => file.Archives.Sum(name => 25 + folder.Length + 2 * (name.Length - ".iwd".Length));
+        int used = 610 + content.MapArchives.Sum(file => Room(file, "main"));
+        if (HostingConfig.ActiveMod(server, content) is { } mod)
+            used += 9 + mod.Name.Length + Room(mod, mod.Name);
+        // zPAM 3.36 and its map pack.
+        return used + (server.Rules == HostedRules.Zpam ? 110 : 0) > 1024;
+    }
+
     public static string? RunningLine(HostedServer server, HostedContent content)
     {
         if (content.IsEmpty)

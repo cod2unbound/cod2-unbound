@@ -12,10 +12,20 @@ internal static partial class Program
             {
                 int? code = row.GetProperty("code").ValueKind == JsonValueKind.Null ? null : row.GetProperty("code").GetInt32();
                 var outcome = GameExit.Classify(code, row.GetProperty("hasLog").GetBoolean() ? "/session" : null,
-                    row.GetProperty("hasCrash").GetBoolean() ? "/crash" : null);
+                    row.GetProperty("hasCrash").GetBoolean() ? "/crash" : null, row.GetProperty("others").GetBoolean());
                 Equal(row.GetProperty("unexpected").GetBoolean(), outcome.Unexpected);
                 Equal(row.GetProperty("report").GetString(), outcome.Report);
             });
+
+        foreach (var row in fixture.RootElement.GetProperty("left").EnumerateArray())
+            Check("a game that closes right after a join " + row.GetProperty("seconds"), () =>
+            {
+                var ended = DateTimeOffset.UnixEpoch.AddDays(20000);
+                DateTimeOffset? joined = row.GetProperty("seconds").ValueKind == JsonValueKind.Null ? null : ended.AddSeconds(-row.GetProperty("seconds").GetDouble());
+                Equal(row.GetProperty("early").GetBoolean(), GameExit.LeftEarly(joined, ended,
+                    row.GetProperty("unexpected").GetBoolean(), row.GetProperty("quitHere").GetBoolean()));
+            });
+        Check("the words for it", () => Equal(fixture.RootElement.GetProperty("leftNotice").GetString(), GameExit.LeftEarlyNotice("Northern Lights")));
 
         foreach (var row in fixture.RootElement.GetProperty("records").EnumerateArray())
             Check("Swift match summaries " + row.GetProperty("name").GetString(), () =>

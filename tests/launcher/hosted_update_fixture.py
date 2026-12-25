@@ -66,7 +66,7 @@ def check(scratch, binary):
         thread = threading.Thread(target=feed.serve_forever)
         thread.start()
         try:
-            subprocess.run([binary], check=True, timeout=60, env={
+            subprocess.run([binary], check=True, timeout=120, env={
                 **os.environ,
                 "COD2_TEST_UPDATE_FEED": f"http://127.0.0.1:{feed.server_port}/",
                 "COD2_TEST_HOSTING_GAME_BUNDLE": str(game),

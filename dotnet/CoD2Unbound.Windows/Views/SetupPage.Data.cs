@@ -33,13 +33,14 @@ public sealed partial class SetupPage
         bool found = data.State == SetupDataState.Found;
         Grid panel;
         dropZone = null;
-        if (data.State is SetupDataState.Damaged or SetupDataState.UnfinishedSteam or SetupDataState.PathTooLong && data.Path.Length > 0)
+        if (data.State is SetupDataState.Damaged or SetupDataState.UnfinishedSteam or SetupDataState.PathTooLong or SetupDataState.InOwnFolder && data.Path.Length > 0)
         {
             bool unfinished = data.State == SetupDataState.UnfinishedSteam;
             string detail = data.State switch
             {
                 SetupDataState.UnfinishedSteam => "An unfinished Steam download",
                 SetupDataState.PathTooLong => "Path too long",
+                SetupDataState.InOwnFolder => "Inside CoD2 Unbound’s own folder",
                 _ => data.Look is { } look ? GameFilesWords.Row(look) : $"{data.Survey.Found} of 16 game archives found"
             };
             var choose = FolderButton("Choose Folder…");
@@ -304,7 +305,7 @@ public sealed partial class SetupPage
         dropProblem = null;
         steamUnavailable = false;
         steamRoomNeeded = null;
-        if (Setup.ChooseData(path, picked: true).State is SetupDataState.Damaged or SetupDataState.PathTooLong)
+        if (Setup.ChooseData(path, picked: true).State is SetupDataState.Damaged or SetupDataState.PathTooLong or SetupDataState.InOwnFolder)
             session.ShowError(UsageProblem.GameData);
         focusPending = true;
         await RefreshAsync();

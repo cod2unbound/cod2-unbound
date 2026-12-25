@@ -103,23 +103,37 @@ typedef struct {
     int count;
 } Played;
 
-static Played play(double refresh, int cap, double work, double chip, int limited)
+static Played play_uneven(double refresh, int cap, double work, double chip, int limited, int late, double uneven)
 {
     WebFrameClock clock = {0};
+    WebFrameHold hold = {0};
+    unsigned dice = 1;
     Played played = {0};
     double done[4096];
     double now = 1000.0, chipFree = 0.0, total = 0.0;
+    int finished = 0;
     const double tick = 1000.0 / refresh;
     while (now < 11000.0) {
         int interval, waiting = 0;
         for (int i = played.count - 1; i >= 0 && done[i] > now; --i) ++waiting;
-        const int ready = !limited || waiting < 2;
+        if (late) Web_HoldDone(&hold, played.count - waiting - finished, now);
+        finished = played.count - waiting;
+        const int ready = !limited || (waiting < 2 && (!late || Web_HoldOver(&hold, waiting, now)));
         const int due = Web_StepFrame(&clock, cap, now, 0, ready, 1, &interval);
         double end = now;
         if (due) {
             if (waiting > played.most) played.most = waiting;
-            end = now + work;
-            chipFree = (chipFree > end ? chipFree : end) + chip;
+            hold.started = now;
+            end = now + work * (1.0 + uneven * ((dice = dice * 1103515245u + 12345u) >> 16 & 255) / 255.0);
+            int left = 0;
+            for (int i = played.count - 1; i >= 0 && done[i] > end; --i) ++left;
+            if (late) {
+                Web_HoldDone(&hold, played.count - left - finished, end);
+                finished = played.count - left;
+                Web_HoldHanded(&hold, left, end);
+            }
+            chipFree = (chipFree > end ? chipFree : end) +
+                       chip * (1.0 + uneven * ((dice = dice * 1103515245u + 12345u) >> 16 & 255) / 255.0);
             done[played.count] = chipFree;
             played.starts[played.count++] = now;
             total += chipFree - now;
@@ -132,6 +146,43 @@ static Played play(double refresh, int cap, double work, double chip, int limite
     played.frames = played.count / 10.0;
     played.startToDone = total / played.count;
     return played;
+}
+
+static Played play(double refresh, int cap, double work, double chip, int limited)
+{
+    return play_uneven(refresh, cap, work, chip, limited, 0, 0.0);
+}
+
+/* A chip that is the slow part: each frame starts as late as the last ones allow. The hand shows sooner by at least the
+ * time given, and no more than one frame in a hundred is lost. */
+static void check_hold(void)
+{
+    const struct { double work, chip, uneven, sooner; } slow[] = {
+        {5.0, 22.0, 0.0, 4.5}, {5.0, 22.0, 0.3, 5.0}, {12.0, 26.0, 0.0, 3.0}, {12.0, 26.0, 0.3, 1.5}, {5.0, 45.0, 0.3, 20.0},
+        /* Little to gain: the game's own work takes as long as the chip. */
+        {16.0, 18.0, 0.3, 0.0},
+    };
+    const double refreshes[] = {60.0, 120.0, 144.0};
+    const int caps[] = {0, 60, 30, 125};
+    for (unsigned s = 0; s < 6; ++s)
+        for (unsigned r = 0; r < 3; ++r)
+            for (unsigned c = 0; c < 4; ++c) {
+                const Played kept = play_uneven(refreshes[r], caps[c], slow[s].work, slow[s].chip, 1, 0, slow[s].uneven);
+                const Played held = play_uneven(refreshes[r], caps[c], slow[s].work, slow[s].chip, 1, 1, slow[s].uneven);
+                /* A cap that the chip can keep up with sets the pace by itself. */
+                const double sooner = caps[c] == 30 && slow[s].chip < 30.0 ? 0.0 : slow[s].sooner;
+                assert(held.frames >= kept.frames * 0.99);
+                assert(held.startToDone <= kept.startToDone - sooner + 0.01);
+            }
+    /* A chip that keeps up is left alone: not one start moves. */
+    for (unsigned r = 0; r < 3; ++r)
+        for (unsigned c = 0; c < 4; ++c) {
+            const double tick = 1000.0 / refreshes[r];
+            const Played kept = play_uneven(refreshes[r], caps[c], tick * 0.3, tick * 0.5, 1, 0, 0.2);
+            const Played held = play_uneven(refreshes[r], caps[c], tick * 0.3, tick * 0.5, 1, 1, 0.2);
+            assert(held.count == kept.count);
+            for (int i = 0; i < held.count; ++i) assert(held.starts[i] == kept.starts[i]);
+        }
 }
 
 static void check_queue(void)
@@ -212,6 +263,7 @@ int main(void)
     check_where();
     check_waiting_clock();
     check_queue();
+    check_hold();
     check_timer(85);
     check_timer(125);
     check_timer(144);

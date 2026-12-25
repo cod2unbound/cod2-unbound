@@ -186,6 +186,27 @@ with log.open('w') as stream:
         assert all(path.stat().st_mode & 0o777 == 0o600 for path in session_logs)
         print('PASS: all three game starts kept private filtered logs; credential echoes never reached them; launcher force-quit did not kill either engine')
         print('PASS: launcher→nested child, Dock handoff, two live cod2x Apple events, no duplicate engine, launcher force-quit/reconnect, game crash→live launcher/Dock restoration/report')
+        # Force Quit during a game, then a start: the launcher comes back with its window once no game runs.
+        def gone(pid): return subprocess.run(['ps', '-p', str(pid)], capture_output=True).returncode != 0
+        for number, ends_first in enumerate((True, False, True), 4):
+            launcher.terminate(); launcher.wait(timeout=5)
+            exitfile.unlink(missing_ok=True)
+            launcher = subprocess.Popen([str(app/'Contents/MacOS/CoD2Launcher'), '--play'], stdout=stream, stderr=stream, env=env, cwd=out)
+            wait(lambda: output_text().count('fixture ready') == number)
+            played = int(re.findall(r'fixture ready (\d+)', output_text())[-1])
+            reconnects = output_text().count('reconnected to existing game')
+            wait(lambda: visible(launcher.pid) == 0)
+            launcher.kill(); launcher.wait(timeout=5)
+            if ends_first:
+                exitfile.touch()
+                deadline = time.monotonic() + 10
+                while not gone(played): assert time.monotonic() < deadline, 'the game ends'; time.sleep(.05)
+            launcher = subprocess.Popen([str(app/'Contents/MacOS/CoD2Launcher')], stdout=stream, stderr=stream, env=env, cwd=out)
+            if not ends_first:
+                wait(lambda: output_text().count('reconnected to existing game') > reconnects and visible(launcher.pid) == 0)
+                exitfile.touch()
+            wait(lambda: visible(launcher.pid) > 0)
+        print('PASS: after Force Quit during a game the next start shows the launcher window, with the game gone or once it ends, three times')
         print('PASS: real launch migration and machine argv, personal config ownership, persisted before-session archive and exactly one snapshot after reattachment/exit')
     finally:
         receiver.shutdown()

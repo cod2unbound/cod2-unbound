@@ -6,8 +6,8 @@ import SwiftUI
 
 extension Snapshots {
     /// One screen per Setup board state (Setup, SetupData…, SetupAgain), plus the honest in-between states.
-    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-bottle", "setup-data-error", "setup-data-missing", "setup-data-damaged", "setup-data-older", "setup-data-path-too-long", "setup-data-unfinished",
-                               "setup-steam-unfinished", "setup-steam", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
+    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-own-folder", "setup-data-bottle", "setup-data-error", "setup-data-missing", "setup-data-damaged", "setup-data-older", "setup-data-path-too-long", "setup-data-unfinished",
+                               "setup-steam-unfinished", "setup-steam", "setup-steam-own-folder", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
                                "setup-steam-checking", "setup-steam-stopped", "setup-steam-stopped-details", "setup-steam-sign-in-failed", "setup-steam-done", "setup-key", "setup-key-ok", "setup-key-bad",
                                "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused", "setup-crash", "setup-usage",
                                "setup-ready", "setup-ready-reports", "setup-ready-approximate", "setup-ready-link", "setup-again", "setup-again-data"]
@@ -15,7 +15,7 @@ extension Snapshots {
     /// without favourites, the status toasts, the quit alert and The game couldn't start.
     static var shellScreens: [String] {
         setupScreens + ["home-notice", "home-game-running", "home-loadout-player-card", "home-loadout-player-card-no-key", "home-jump", "home-no-favorites",
-                        "home-quit-running", "sheet-game-could-not-start", "sheet-game-could-not-start-other", "sheet-crash-reports-question",
+                        "home-quit-running", "sheet-game-could-not-start", "sheet-game-could-not-start-file", "sheet-game-could-not-start-other", "sheet-crash-reports-question",
                         "sheet-usage-question", "sheet-usage-preview",
                         "sheet-problem-report", "sheet-problem-report-saving", "sheet-problem-report-saved", "sheet-problem-report-failed",
                         "sheet-problem-report-failed-write", "sheet-problem-report-failed-check"]
@@ -501,10 +501,12 @@ extension Snapshots {
         "setup-data-missing": ["Choose Folder…", "13 of 16 game archives found", "Check Again"],
         "setup-data-damaged": ["Choose Folder…", "All 16 game archives present, one of them incomplete", "Check Again"],
         "setup-data-older": ["Choose Folder…", "15 of 16 game archives found", "Check Again"],
-        "setup-data-path-too-long": ["Choose Folder…", "16 of 16 game archives found", "This folder’s path is too long for the game."],
+        "setup-data-own-folder": ["Choose Folder…", "Inside CoD2 Unbound’s own folder", "This folder is inside CoD2 Unbound’s own folder"],
+        "setup-steam-own-folder": ["The folder you chose, ", "Change…"],
+        "setup-data-path-too-long": ["Choose Folder…", "Path too long", "This folder’s path is too long for the game."],
         "setup-key": ["CD key, twenty characters", "Paste", "Skip for Now"],
         "setup-key-bad": ["CD key, twenty characters", "Skip for Now"],
-        "setup-key-stored": ["Replace…", "Verified"],
+        "setup-key-stored": ["Replace…", "Key looks right"],
         "setup-shaders": ["Building shaders"],
         "setup-shaders-failed": ["Try Again", "Choose Mac Copy…"],
         "setup-yours": ["Your config", "The game’s defaults", "My own config", "In-game name", "Skip for Now"],
@@ -518,6 +520,7 @@ extension Snapshots {
         "home-jump": ["Jump to"],
         "home-quit-running": ["Quit Launcher Only", "Quit Both", "Cancel"],
         "sheet-game-could-not-start": ["Choose Folder…", "Show Log", "Save Problem Report…", "Cancel"],
+        "sheet-game-could-not-start-file": ["Check Again", "Choose Folder…", "Save Problem Report…", "Cancel"],
         "sheet-game-could-not-start-other": ["Try Again", "Show Log", "Save Problem Report…", "Cancel"],
         "sheet-problem-report": ["Save a problem report", "What goes in", "Left out or blanked", "Cancel", "Save…"],
         "sheet-problem-report-saving": ["Saving the problem report…", "Blanking passwords and names in the logs · 3 of 5", "Cancel"],

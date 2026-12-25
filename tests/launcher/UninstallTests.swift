@@ -198,7 +198,37 @@ struct Home {
         try FileManager.default.createSymbolicLink(at: link.user.appendingPathComponent("Shortcut"), withDestinationURL: link.user.appendingPathComponent(support + "/games"))
         places = link.places; places.gameFolder = link.user.appendingPathComponent("Shortcut/CoD2").path
         check(link.run(files: true, places: places) == .done && link.has(support + "/games/CoD2/main/iw_00.iwd") && !link.has(support + "/main"), "a game folder named by a link stays")
+        try gameForgotten(run)
         try gameUnclear(run)
+    }
+
+    /// A copy of the game among the files that no setting names any more.
+    static func gameForgotten(_ run: URL) throws {
+        let old = "Library/Application Support/CoD2 Silicon"
+        for (name, places) in [("in use elsewhere", [support + "/Games/CoD2"]), ("in an older folder", [old + "/CoD2"]), ("two", [support + "/a/One", support + "/a/b/Two"])] {
+            let home = try Home(run, "forgotten " + name)
+            // Downloaded files of a server and a mod's folder are no game, whatever they are called.
+            try home.write("map", support + "/main/mp_map.iwd"); try home.write("mod", support + "/mod/iw_00.iwd")
+            for place in places { try home.write("game", place + "/Main/IW_07.iwd"); try home.write("game", place + "/miles/a.asi") }
+            try home.write("mine", old + "/main/a.cfg")
+            let folders = places.map { UninstallPath.real(home.user.appendingPathComponent($0).path)! }
+            let sizes = UninstallSizes.read(home.places, downloads: 0, hostedServers: 0, actions: home.bin.actions)
+            check(sizes.otherGames == folders && !sizes.gameUnclear, "\(name): named before the choice")
+            for _ in 0..<2 {
+                check(home.run(files: true) == .done, "\(name): finishes")
+                check(places.allSatisfy { home.has($0 + "/Main/IW_07.iwd") && home.has($0 + "/miles/a.asi") }, "\(name): the game stays whole")
+                check(!home.has(support + "/main") && !home.has(support + "/mod") && !home.has(old + "/main"), "\(name): everything around it goes")
+            }
+        }
+        let home = try Home(run, "own folder")
+        try home.write("game", support + "/Games/CoD2/main/iw_00.iwd")
+        try FileManager.default.createSymbolicLink(at: home.user.appendingPathComponent("Shortcut"), withDestinationURL: home.places.support)
+        for path in [support, support + "/Games/CoD2", support.uppercased() + "/games", "Shortcut/Games/CoD2", "Shortcut/not/there"] {
+            check(OwnFolder.holds(home.user.appendingPathComponent(path).path, [home.places.support]), "\(path) is in our own folder")
+        }
+        for path in ["Games/CoD2", support + " Server/CoD2", "Library/Application Support", "Games/not there"] {
+            check(!OwnFolder.holds(home.user.appendingPathComponent(path).path, [home.places.support]), "\(path) is not in our own folder")
+        }
     }
 
     /// The game folder may be in ours and nothing says where: no file moves, and the folder is named.
@@ -219,6 +249,10 @@ struct Home {
             try FileManager.default.createSymbolicLink(at: home.user.appendingPathComponent("Shortcut"), withDestinationURL: home.user.appendingPathComponent(support))
         }
         try stops("the folder itself", gameFolder: "~/" + support)
+        try stops("the game's archives among the player's own") { home, _ in try home.write("game", support + "/main/iw_03.iwd") }
+        try stops("a closed folder inside") { home, _ in
+            try FileManager.default.createDirectory(at: home.places.support.appendingPathComponent("closed"), withIntermediateDirectories: true, attributes: [.posixPermissions: 0])
+        }
         try stops("no whole path", gameFolder: "Games/CoD2")
         try stops("closed folder", gameFolder: "~/Closed/CoD2") { home, _ in
             try FileManager.default.createDirectory(at: home.user.appendingPathComponent("Closed"), withIntermediateDirectories: true, attributes: [.posixPermissions: 0])

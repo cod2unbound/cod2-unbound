@@ -203,6 +203,40 @@ internal static partial class Program
             Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
             Equal(true, File.Exists(Path.Combine(folder, "games/CoD2/main/iw_00.iwd")));
         });
+        Case("keeps and names a copy of the game that no setting names", (_, folder, platform) =>
+        {
+            Put(folder, "Games/One/Main/IW_07.iwd", "game");
+            Put(folder, "Games/One/miles/a.asi", "game");
+            Put(folder, "Games/two/main/iw_00.iwd", "game");
+            Put(folder, "main/mp_map.iwd", "from a server");
+            Put(folder, "mod/iw_00.iwd", "a mod's own");
+            string[] copies = [Path.Combine(folder, "Games", "One"), Path.Combine(folder, "Games", "two")];
+            var facts = Uninstall.Read(folder, platform);
+            Equal(false, facts.GameUnclear);
+            Sequence(copies, facts.OtherGames!);
+            Equal(true, Uninstall.Facts(facts).Contains($"Copy=Call of Duty 2 folders lie among these files and stay: {copies[0]}, {copies[1]}.\r\n", StringComparison.Ordinal));
+            for (int run = 0; run < 2; run++)
+            {
+                Equal(0, Uninstall.Remove(folder, true, false, platform).Count);
+                Sequence(["One", "main", "iw_00.iwd"], [Path.GetFileName(copies[0]), .. Directory.EnumerateFileSystemEntries(copies[1], "*", SearchOption.AllDirectories).Select(Path.GetFileName)!]);
+                Equal(true, File.Exists(Path.Combine(copies[0], "miles/a.asi")));
+                Equal((false, false), (Directory.Exists(Path.Combine(folder, "main")), Directory.Exists(Path.Combine(folder, "mod"))));
+            }
+        });
+        Case("moves nothing when the game's archives lie among the player's own", (_, folder, platform) =>
+        {
+            Put(folder, "main/iw_03.iwd", "game");
+            Equal(true, Uninstall.Read(folder, platform).GameUnclear);
+            Sequence([new UninstallFailure(folder, UninstallReason.GameFolder)], Uninstall.Remove(folder, true, false, platform));
+        });
+        Case("knows a folder inside its own by a link, in another spelling and before it is there", (root, folder, platform) =>
+        {
+            Directory.CreateSymbolicLink(Path.Combine(root, "Shortcut"), folder);
+            foreach (string path in new[] { folder, Path.Combine(folder, "main"), Path.Combine(folder.ToUpperInvariant(), "x"), Path.Combine(root, "Shortcut", "main"), Path.Combine(root, "Shortcut", "not", "there") })
+                Equal((path, true), (path, Uninstall.Leads(path, [folder], platform.RealPath)));
+            foreach (string path in new[] { Path.Combine(root, "Games", "CoD2"), folder + " Server", Path.Combine(root, "local"), Path.Combine(root, "nothing") })
+                Equal((path, false), (path, Uninstall.Leads(path, [folder], platform.RealPath)));
+        });
         foreach (string way in new[] { "another spelling", "a link", "a short name" })
             Case($"keeps a game folder inside that is remembered by {way}", (root, folder, platform) =>
             {
@@ -321,7 +355,7 @@ internal static partial class Program
             Sequence(["[facts]", @"Folder=C:\Users\a\AppData\Local\CoD2 Unbound", "CdKey=1", "Wait=0",
                 @"Keep=Loadouts, settings, demos, screenshots, logs and hosted servers stay in C:\Users\a\AppData\Local\CoD2 Unbound (214 MB), ready if you install CoD2 Unbound again.",
                 "Move=All 214 MB. Saved server passwords are deleted from this PC.",
-                @"Game=Your Call of Duty 2 game folder, D:\Games\Call of Duty 2, isn’t touched.", ""], text.Split("\r\n"));
+                @"Game=Your Call of Duty 2 game folder, D:\Games\Call of Duty 2, isn’t touched.", "Copy=", ""], text.Split("\r\n"));
             Sequence(["[result]", "Count=1", "Path1=C:\\a[x]=b", "Reason1=" + Uninstall.Reason(UninstallReason.Stayed), ""],
                 Uninstall.Result([new("C:\\a[x]\r\n=b", UninstallReason.Stayed)]).Split("\r\n"));
         });

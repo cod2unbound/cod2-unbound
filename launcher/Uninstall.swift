@@ -20,6 +20,7 @@ struct UninstallPlaces: Sendable {
     var gameFolder = ""
 
     static let supportFolder = "Library/Application Support/CoD2 Unbound"
+    static let olderFolders = ["CoD2 Silicon", "CoD2x Native"].map { "Library/Application Support/" + $0 }
     static let keyFile = ".cod2/preferences"
     static let olderID = "io.github.stixzoor.cod2silicon"
 
@@ -36,7 +37,7 @@ struct UninstallPlaces: Sendable {
     var files: [Item] { [.init(path: Self.supportFolder, kind: .folder)] }
     /// The app was CoD2 Silicon, and before that CoD2x Native.
     var older: [Item] {
-        ["CoD2 Silicon", "CoD2x Native"].map { .init(path: "Library/Application Support/" + $0, kind: .folder) }
+        Self.olderFolders.map { .init(path: $0, kind: .folder) }
             + Self.systemItems(Self.olderID) + [Self.preferences(Self.olderID)]
     }
     var keyItems: [Item] { [.init(path: Self.keyFile, kind: .file, isKey: true)] }
@@ -117,6 +118,29 @@ enum UninstallPath {
     }
 }
 
+/// The folders an uninstall moves. The game isn't accepted in one of them.
+enum OwnFolder {
+    private static let why = "is inside CoD2 Unbound’s own folder, and uninstalling could take the game along."
+    private static let elsewhere = "Move or copy the Call of Duty 2 folder somewhere else, such as a Games folder in your home folder."
+    static let summary = "Inside CoD2 Unbound’s own folder"
+    /// Under a row that shows the refused folder.
+    static let message = "This folder \(why) \(elsewhere)"
+    /// Beside the folder that stays in use.
+    static func message(chosen path: String) -> String { "The folder you chose, \(PathDisplay.short(path)), \(why) \(elsewhere)" }
+    static func downloadMessage(chosen path: String) -> String {
+        "The folder you chose, \(PathDisplay.short(path)), \(why) Choose another one, such as a Games folder in your home folder."
+    }
+
+    /// True when `path` leads to one of `folders` or into it, by a link or in another spelling too. Nothing has to be there yet.
+    static func holds(_ path: String, _ folders: [URL]) -> Bool {
+        let places = [path, UninstallPath.real(path) ?? UninstallGame.nearest(path)].compactMap { $0 }.map(UninstallGame.plain)
+        return folders.contains { folder in
+            [folder.path, UninstallPath.real(folder.path)].compactMap { $0 }.map(UninstallGame.plain)
+                .contains { own in places.contains { UninstallPath.holds(own, $0) } }
+        }
+    }
+}
+
 /// The Call of Duty 2 game folder, when it lies in a folder that is about to move.
 enum UninstallGame {
     /// Where the launcher remembers it.
@@ -145,9 +169,30 @@ enum UninstallGame {
                 if [place, path].contains(where: { UninstallPath.holds(plain(folder.path), plain($0)) }) { return nil }
             }
         }
-        return kept.isEmpty ? [] : kept + [folder.appendingPathComponent(marker).path]
+        if !kept.isEmpty { kept.append(folder.appendingPathComponent(marker).path) }
+        // Another copy of the game may lie in here that no setting names any more.
+        guard let others = copies(in: folder), !others.contains(folder.path) else { return nil }
+        return kept + others.filter { !kept.contains($0) }
     }
-    private static func plain(_ path: String) -> String { path.precomposedStringWithCanonicalMapping.lowercased() }
+    /// Every folder in `folder` whose main folder holds one of the game's own archives. Links are not followed.
+    /// Nil when a part of it can't be read, and a game may lie there.
+    static func copies(in folder: URL) -> [String]? {
+        var readable = true
+        guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey], errorHandler: { _, error in
+            if (error as? CocoaError)?.code != .fileReadNoSuchFile { readable = false }
+            return true
+        }) else { return nil }
+        var found: Set<String> = []
+        for case let url as URL in walker where archives.contains(url.lastPathComponent.lowercased()) {
+            let main = url.deletingLastPathComponent()
+            guard main.lastPathComponent.lowercased() == "main", (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
+            let game = main.deletingLastPathComponent().path
+            found.insert(UninstallPath.real(game) ?? game)
+        }
+        return readable ? found.sorted() : nil
+    }
+    private static let archives = Set((0..<16).map { String(format: "iw_%02d.iwd", $0) })
+    static func plain(_ path: String) -> String { path.precomposedStringWithCanonicalMapping.lowercased() }
     /// Only a missing file means that no folder was ever chosen.
     private static func remembered(_ folder: URL) -> Remembered {
         let fd = open(folder.appendingPathComponent(marker).path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
@@ -161,7 +206,7 @@ enum UninstallGame {
         return .at(path)
     }
     /// Where a path that isn't there would be: its last part that exists, followed, and the rest as written.
-    private static func nearest(_ path: String) -> String? {
+    static func nearest(_ path: String) -> String? {
         var parts = path.split(separator: "/").map(String.init), rest: [String] = []
         while let last = parts.popLast() {
             guard last != "..", last != "." else { return nil }
@@ -219,6 +264,8 @@ struct UninstallSizes: Equatable, Sendable {
     var passwords = 0
     /// The files can't be moved, because the game folder can't be told apart from them.
     var gameUnclear = false
+    /// Copies of the game among the files that aren't the one in use. They stay.
+    var otherGames: [String] = []
     var files: Int64 { loadouts + recordings + hosting + rest }
 
     static func read(_ places: UninstallPlaces, downloads: Int64, hostedServers: Int, actions: UninstallActions = .init()) -> UninstallSizes {
@@ -235,6 +282,11 @@ struct UninstallSizes: Equatable, Sendable {
         sizes.older = size(places.older)
         sizes.hostedServers = hostedServers
         sizes.gameUnclear = !Uninstaller.unclear(places).isEmpty
+        let inUse = UninstallPath.real(places.gameFolder)
+        sizes.otherGames = (places.files + places.older).filter { $0.kind == .folder }.flatMap { item -> [String] in
+            guard case .ready(let url) = UninstallPath.find(item, in: places.user) else { return [] }
+            return (UninstallGame.copies(in: url) ?? []).filter { $0 != inUse && $0 != url.path }
+        }
         if case .ready(let home) = UninstallPath.find(places.files[0], in: places.user) {
             let game = kept(home)
             let total = measure(home, except: game)
@@ -481,7 +533,19 @@ enum UninstallWords {
         }
         return failure.isKey ? text + " This file holds your CD key." : text
     }
-    static func done(_ choice: UninstallChoice, hadKey: Bool, freed: Int64) -> String {
+    /// The game folders that lie among the files, before and after the files go.
+    static func otherGames(_ folders: [String], moved: Bool = false) -> String? {
+        guard !folders.isEmpty else { return nil }
+        let names = folders.map { PathDisplay.short($0) }.joined(separator: ", ")
+        if moved { return folders.count == 1 ? "A Call of Duty 2 folder is still in \(names)." : "Call of Duty 2 folders are still in \(names)." }
+        return folders.count == 1 ? "A Call of Duty 2 folder lies among these files and stays: \(names)." : "Call of Duty 2 folders lie among these files and stay: \(names)."
+    }
+    static func done(_ choice: UninstallChoice, hadKey: Bool, freed: Int64, otherGames folders: [String] = []) -> String {
+        let text = done(choice, hadKey: hadKey, freed: freed)
+        guard choice.files, let left = otherGames(folders, moved: true) else { return text }
+        return text + " " + left
+    }
+    private static func done(_ choice: UninstallChoice, hadKey: Bool, freed: Int64) -> String {
         let free = "Empty the Trash to free \(SettingsText.bytes(freed))."
         let again = "Install CoD2 Unbound again to pick up where you left off."
         switch (choice.files, hadKey ? choice.cdKey : nil) {

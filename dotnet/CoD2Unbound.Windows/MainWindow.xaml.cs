@@ -650,6 +650,7 @@ public sealed partial class MainWindow : Window
                     if (!await CloseSettingsWindowAsync())
                         return;
                     await session.Reports.Usage.FlushAsync();
+                    await ReleaseClosedPagesAsync();
                     flushedForClose = true;
                     Close();
                 }
@@ -728,6 +729,8 @@ public sealed partial class MainWindow : Window
             or ConfigDirectoryException or ConfigImportSessionException or ConfigBindingException or ConfigEditException)
         {
             ShowShellNotice(error.Message, InfoBarSeverity.Error);
+            if (error.Message == MediaRow.PlayBlocked && session.ClientIsRunning)
+                gameNotice = error.Message;
         }
     }
 

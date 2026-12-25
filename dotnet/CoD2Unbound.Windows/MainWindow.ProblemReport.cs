@@ -9,6 +9,9 @@ namespace CoD2Unbound.Windows;
 
 public sealed partial class MainWindow
 {
+    // What was typed stays while the launcher runs, so that a dialog closed by mistake loses nothing.
+    private PlayerReport? reportDraft;
+
     private void ShowHelpMenu()
     {
         var help = new MenuFlyout();
@@ -43,12 +46,22 @@ public sealed partial class MainWindow
             settings.Show(null);
         }
         StartupTrace.Mark($"problem report owner={(fromSettings ? "settings" : "main")}");
-        var dialog = new ProblemReportDialog(report) { XamlRoot = ownerRoot, RequestedTheme = DialogTheme };
-        var result = await ShowShellSheetAsync(dialog);
-        if (dialog.SaveReport)
+        using var sender = PlayerReportDialog.CreateSender();
+        var form = new PlayerReportDialog(reportDraft ?? new() { Facts = report.Facts }, report.Facts, sender) { XamlRoot = ownerRoot, RequestedTheme = DialogTheme };
+        await ShowShellSheetAsync(form);
+        await form.SettledAsync();
+        reportDraft = form.Sent || form.Typed.IsEmpty ? null : form.Typed;
+        bool save = form.SaveReport;
+        if (form.UseGitHub)
+        {
+            var dialog = new ProblemReportDialog(report) { XamlRoot = ownerRoot, RequestedTheme = DialogTheme };
+            var result = await ShowShellSheetAsync(dialog);
+            save = dialog.SaveReport;
+            if (result == ContentDialogResult.Primary)
+                await OpenAsync(report.IssueUrl);
+        }
+        if (save)
             await SaveProblemReportAsync(ownerRoot);
-        else if (result == ContentDialogResult.Primary)
-            await OpenAsync(report.IssueUrl);
     }
 
     /// Save Problem Report…, over Settings when it was asked for there.

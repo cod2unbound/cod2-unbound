@@ -58,7 +58,7 @@ export const usagePreview: readonly PreviewRow[] = [
   { title: "Updates", detail: "When this page was updated, with the version you had and the new one." },
   { title: "Settings", detail: "Which settings you change, by name. For a setting with a set list of choices, such as a switch, the game version, appearance, how the game opens or the graphics, also the choice you pick. Never what you type into a field." },
   { title: "Problems", detail: "Errors this page shows you, by kind, such as “the game couldn’t start”." },
-  { title: "Browser, your country", detail: "This page’s version, your browser and its version, your system (macOS, Windows or Linux), your display’s size, your browser’s language, and the country and continent your connection comes from (worked out from your network address, which is then discarded)." },
+  { title: "Browser, your country", detail: "This page’s version, your browser and its version, your system (Windows, macOS, ChromeOS or Linux), your display’s size, your browser’s language, and the country and continent your connection comes from (worked out from your network address, which is then discarded)." },
   { title: "With every event", detail: "The time, to the minute; a random number for the event; and the visitor number. When you say yes, also where: in setup, in the question or in Settings. Each event also says it comes from the browser version and asks PostHog not to build a person profile from it." },
   { title: "Never", detail: "Your name, your CD key, server names and addresses, chat, what is in your configs, file paths, or anything you type." },
 ]

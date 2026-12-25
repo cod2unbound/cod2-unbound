@@ -319,34 +319,6 @@ struct ConfigChange: Identifiable, Equatable {
     var minor = false
 }
 
-/// The keys the game sets by itself. At a start it runs default_localize_mp.cfg, or default_mp.cfg when that is missing,
-/// then language.cfg, and the player's own file after them. So a file without `unbindall` leaves the game's keys as they
-/// are, and only the ones it names itself are its own.
-enum GameKeys {
-    /// What each key runs before the player's own file, by the texts of the files that were found.
-    static func keys(_ files: [String: Data], dialect: ConfigDialect) -> [Int: String] {
-        let texts = [files["default_localize_mp.cfg"] ?? files["default_mp.cfg"], files["language.cfg"]].compactMap { $0 }
-        let document = ConfigDocument(data: Data(texts.joined(separator: [10])), dialect: dialect)
-        var keys: [Int: String] = [:]
-        for command in document.commands where command.kind == .bind && command.tokens.count >= 3 {
-            guard let key = ConfigDocument.keyNumber(command.tokens[1].text),
-                  let binding = document.effectiveBind(key: ConfigDocument.keySpelling(key)), !binding.isEmpty else { continue }
-            keys[key] = binding
-        }
-        return keys
-    }
-    /// The game's keys that stay as they are with this file.
-    static func standing(_ document: ConfigDocument, _ keys: [Int: String]) -> [Int: String] {
-        var keys = keys
-        for command in document.commands {
-            if command.kind == .unbindall { return [:] }
-            if command.kind == .unbind, command.tokens.count == 2, let key = ConfigDocument.keyNumber(command.tokens[1].text, folding: false) { keys[key] = nil }
-            if command.kind == .bind, command.tokens.count >= 3, let key = ConfigDocument.keyNumber(command.tokens[1].text) { keys[key] = nil }
-        }
-        return keys
-    }
-}
-
 enum ConfigDiff {
     /// Differences between two saved states, in plain names and units. A setting without a line has the game's default,
     /// and a key without one keeps what the game gives it (`gameKeys`). The game writes all of them out when it saves,
@@ -609,7 +581,9 @@ struct ConfigStudioFailure: Identifiable {
     /// The player's game folder and what reads the game's own keys there; tests supply their own.
     var gameFolder: @MainActor () -> String = { "" }
     var gameKeyFiles: @Sendable (String) -> [String: Data] = { _ in [:] }
-    private var gameKeys: [Int: String] = [:]
+    private(set) var gameKeys: [Int: String] = [:]
+    /// The game's own keys were looked for and its files aren't there, or can't be read now.
+    private(set) var gameKeysMissing = false
     private var gameKeysSource: (folder: String, dialect: ConfigDialect)?
     /// Input devices for Binds; the review harness and tests supply their own.
     var deviceProvider: @MainActor () -> any InputDeviceProvider = { SystemInputDeviceProvider() }
@@ -849,7 +823,7 @@ struct ConfigStudioFailure: Identifiable {
     // MARK: History
 
     var visibleHistory: [ConfigHistoryEntry] { history.filter { historyFilter.includes($0.source) } }
-    /// Reads the game's own keys when History first needs them, and again for another folder or game version.
+    /// Reads the game's own keys when Binds or History first needs them, and again for another folder or game version.
     func loadGameKeys() async {
         let source = (folder: gameFolder(), dialect: dialect), read = gameKeyFiles
         if let loaded = gameKeysSource, loaded == source { return }
@@ -859,9 +833,10 @@ struct ConfigStudioFailure: Identifiable {
         let keys = GameKeys.keys(files, dialect: source.dialect)
         // Files that can't be read now, on a drive that isn't there, are looked for again the next time.
         if keys.isEmpty { gameKeysSource = nil }
-        guard keys != gameKeys else { return }
+        guard keys != gameKeys || keys.isEmpty != gameKeysMissing else { return }
         objectWillChange.send()
-        gameKeys = keys; diffCache = [:]; sinceCache = nil
+        gameKeys = keys; gameKeysMissing = keys.isEmpty; diffCache = [:]; sinceCache = nil
+        binds.gameKeysChanged()
     }
     func changes(in entry: ConfigHistoryEntry) -> [ConfigChange] {
         if let cached = diffCache[entry.id] { return cached }

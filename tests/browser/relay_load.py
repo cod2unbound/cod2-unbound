@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 
-from aiohttp import ClientError, ClientSession, UnixConnector
+from aiohttp import ClientError, ClientSession, UnixConnector, WSMsgType
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/web'))
 import game_relay as relay
@@ -104,7 +104,14 @@ async def player(http, number, target, begin, until, up, challenge=False):
                                headers={'X-Real-IP': person(number)}) as ws:
         header = relay.BrowserMatch.header(target)
         if challenge:
-            await ws.send_bytes(header + relay.OOB + b'getchallenge')
+            # As a game does: its key first, then the question to be let in with the hash of that key.
+            key = b'LOAD%012d' % number
+            digest = relay.game_messages.key_hash(key)
+            async with http.ws_connect('http://localhost/authorize', origin=ORIGIN, protocols=['cod2.auth.v1'],
+                                       headers={'X-Real-IP': person(number)}) as shown:
+                await shown.send_bytes(relay.OOB + b'getKeyAuthorize 0 ' + key + b' PB ' + digest)
+                await asyncio.sleep(.2)
+            await ws.send_bytes(header + relay.OOB + b'getchallenge 0 "' + digest + b'"')
             await ws.receive_bytes(timeout=10)
             await ws.send_bytes(header + relay.OOB + b'connect "\\name\\a\\challenge\\-77\\qport\\1"')
             await ws.receive_bytes(timeout=10)
@@ -113,7 +120,8 @@ async def player(http, number, target, begin, until, up, challenge=False):
 
         async def listen():
             async for message in ws:
-                if time.monotonic() >= begin:
+                # The relay itself speaks in text: the word for the player's place.
+                if message.type == WSMsgType.BINARY and time.monotonic() >= begin:
                     down.take(message.data[6:])
 
         async def move():

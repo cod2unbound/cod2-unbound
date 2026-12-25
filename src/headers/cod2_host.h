@@ -17,6 +17,8 @@ void *Host_AlignedZeroAlloc(size_t size);
 /* The static world copy remains valid until its next lock or destruction. */
 void Host_SetWorldVertices(const void *data, int count, int bytes);
 void Host_ForgetVertexBuffer(const void *data);
+/* The cache of placed models: this part of it is about to be written. */
+void Host_WriteModelVertices(const void *data, unsigned stride, unsigned offset, unsigned bytes);
 /* Private usage for full 2D mip chains loaded synchronously from one file.
  * No CPU locks, render targets, cube faces or volume slices. */
 #define HOST_STATIC_DXT 0x40000000u

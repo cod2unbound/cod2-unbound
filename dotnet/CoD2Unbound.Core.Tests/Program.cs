@@ -75,6 +75,7 @@ internal static partial class Program
         WindowsUpdateCases();
         ProblemReportCases();
         ProblemReportFileCases();
+        PlayerReportCases();
         UsageCases();
         ShellCases();
         NewsCases();

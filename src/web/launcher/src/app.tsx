@@ -13,6 +13,7 @@ import { KeySheet } from "@/components/key-sheet"
 import { LibraryDoor } from "@/components/library-door"
 import { PhoneNotice } from "@/components/phone"
 import { Servers } from "@/components/servers"
+import { AllowReportsSheet } from "@/components/report-blocked"
 import { SettingsDialog } from "@/components/settings"
 import { AcknowledgementsSheet } from "@/components/acknowledgements"
 import { LogSheet, ProblemReportSheet } from "@/components/problem-report"
@@ -59,6 +60,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
   const servers = useStore(launcher.servers)
   const hosting = useStore(launcher.hosting)
   const setup = useStore(launcher.setup)
+  const { stopper } = useStore(launcher.crashes)
   const pageSettings = useStore(launcher.settings, () => launcher.settings.page)
   const [starting, setStarting] = useState<StartState | null>(null)
   const [stopped, setStopped] = useState(() => {
@@ -176,6 +178,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
       )}
       {page.sheet === "saveReport" && <ProblemReportSheet launcher={launcher} overDialog={page.settingsOpen} onClose={closeSheet} />}
       {page.sheet === "log" && <LogSheet overDialog={page.settingsOpen} onClose={closeSheet} onReport={() => launcher.page.set({ sheet: "saveReport" })} />}
+      {page.sheet === "allowReports" && <AllowReportsSheet crashes={launcher.crashes} onClose={closeSheet} />}
       {page.sheet === "acknowledgements" && <AcknowledgementsSheet overDialog={page.settingsOpen} onClose={closeSheet} />}
       {(page.sheet === "crash" || page.sheet === "usage") && (
         <QuestionSheet key={page.sheet} launcher={launcher} question={page.sheet} onClose={() => launcher.asked()} />
@@ -192,7 +195,7 @@ export function App({ launcher, start }: { launcher: Launcher; start?: { state: 
         />
       )}
       {notice && !cardState && (
-        <output role="alert" className={cn("glass fixed inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control", stopped && page.page === "home" ? "inset-be-24" : "inset-be-6")}>
+        <output role="alert" className={cn("glass fixed inset-s-1/2 z-30 max-w-180 -translate-x-1/2 rounded-capsule px-4.5 py-2.5 text-control", !stopped || page.page !== "home" ? "inset-be-6" : stopper === null ? "inset-be-24" : "inset-be-36")}>
           {notice}
         </output>
       )}

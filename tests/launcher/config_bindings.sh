@@ -17,4 +17,5 @@ taskpolicy -b nice -n 19 /usr/bin/xcrun swiftc \
     "$root/tests/launcher/InputDevicesTests.swift" "$root/tests/launcher/ConfigBindingsTests.swift" \
     "$scratch/NativeSetup.o" "$scratch/NativeShaders.o" "$scratch/URL.o" \
     -framework AppKit -lz -o "$scratch/ConfigBindingsTests"
-TMPDIR="$scratch" taskpolicy -b nice -n 19 "$scratch/ConfigBindingsTests" "$scratch/engine-keymap.tsv" "$root/launcher/Resources/ConfigCatalog.json" "$@"
+TMPDIR="$scratch" taskpolicy -b nice -n 19 "$scratch/ConfigBindingsTests" "$scratch/engine-keymap.tsv" "$root/launcher/Resources/ConfigCatalog.json" \
+    "$root/tests/launcher/fixtures/game-keys.json" "$@"

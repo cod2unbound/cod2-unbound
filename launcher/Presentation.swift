@@ -101,6 +101,12 @@ enum MouseMath {
     }
 }
 
+/// What was checked about a CD key: its characters fit together. Only a server says whether it may play.
+enum KeyWords {
+    static let fits = "Key looks right"
+    static let online = "Whether it may play online is decided when you join a server."
+}
+
 enum StencilDate {
     private static let months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
     static func day(_ date: Date, calendar: Calendar = .current) -> String {
@@ -558,12 +564,13 @@ enum PrivacyContacts {
         ("Game servers", "The launcher asks servers in the list for their status when it refreshes, and checks an address you enter. A server you join gets your player name, a hash of your CD key, game settings and a server password if used. CoD2x also sends its IDs for this Mac. The server gets what you do in the match, including any text or voice chat you send."),
         ("Addresses a server names", "A server can name a web address for the game to download maps and mods from, and with CoD2x, one to upload the match recording to."),
         ("The CoD2x project", "With CoD2x, its update check each time the game’s menu opens: your CoD2x version, a hash of your CD key, CoD2x’s IDs for this Mac, worked out from its hardware, and a short description of macOS: its version and build, the country from the language setting if available, and whether it runs in a virtual machine or as administrator. This is how CoD2x’s update check works; CoD2x servers use the same IDs when you join. zPAM files a server needs come from its site."),
-        ("GitHub", "When you check for or install updates, which also fetches the news on Home; when Configs loads player setups; when you download the Steam download tool, CoD2x’s menus and icons, or zPAM for a server you host. Report a Problem opens a GitHub form in your browser with your app and game versions, macOS version, Mac model, shader status and display already filled in."),
+        ("GitHub", "When you check for or install updates, which also fetches the news on Home; when Configs loads player setups; when you download the Steam download tool, CoD2x’s menus and icons, or zPAM for a server you host. In Report a Problem, Look on GitHub asks for open issues with a few of your words, and Open GitHub opens a form in your browser with what you wrote and the details you left ticked."),
         ("Steam", "Only if you choose to download the game from Steam in setup. The download tool contacts Steam to sign in with the QR code you approve on your phone and to download the game. The launcher never sees your Steam name or password. The tool’s saved sign-in is deleted when the download ends, stops or is cancelled."),
         ("Servers you host", "Only while one runs. Set to The Internet, it lists itself on the master servers, with its settings and the names, scores and pings of the players on it. When a player joins an internet server you host, it asks Activision’s key server to check their key, sending the player’s network address, the mod it runs, a one-time number for the check, whether anonymous checks are allowed, and the player’s key hash if it has one. A CoD2x server, even one for your network only, asks the CoD2x project about new versions, with its CoD2x version, platform and installed zPAM version if present."),
         ("Crash reports", "Only with the CoD2 Unbound crash reports switch above on. The launcher remembers reports the service accepted."),
         ("CoD2x crash reports", "Only with the CoD2x crash reports switch above on when you start CoD2x. It sends what failed, the CoD2x version, system details and recent CoD2x log text. A fatal error can include a stack trace. A crash or freeze in CoD2x’s own code also includes its time, server and process details, the game’s command line and folder paths, loaded modules, and the affected thread’s stack, registers and samples of its memory. These crash and freeze reports go out on a later start, including any still waiting from earlier runs."),
         ("Config links", "Only a link you paste into Configs to import from it."),
+        ("cod2unbound.com, for reports", "When you open Report a Problem, to learn whether it takes reports, and when you send one: what you wrote and the details you left ticked, with keys, passwords and addresses blanked. It posts them as a public issue on GitHub. It counts reports under a scrambled code for your connection, by the hour and by the day, and doesn’t keep your network address. It also keeps a checksum of the text, so that the same report isn’t posted twice. Both go a day after the last report."),
         ("cod2unbound.com", "As a fallback for updates, the news on Home and the Player Setups catalogue. When you choose Share Setup: the cleaned config, the name you type, the game and app versions, and how many lines were left out and why. The setup is posted publicly on GitHub. Stop Sharing sends the request number and its private token."),
     ]
 }

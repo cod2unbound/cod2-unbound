@@ -102,7 +102,7 @@ def pages(directory):
     async def serve(request):
         path = files[request.path]
         response = web.FileResponse(path, headers={
-            HEADER: policy_for(path, local=True),
+            HEADER: policy_for(path),
             'Cross-Origin-Opener-Policy': 'same-origin',
             'Cross-Origin-Embedder-Policy': 'require-corp',
             'Cache-Control': 'no-cache',

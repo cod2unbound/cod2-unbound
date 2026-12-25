@@ -796,6 +796,11 @@ begin
       Top := Text.Top + Text.Height + ScaleY(18);
     end;
 
+    if GetIniString('facts', 'Copy', '', Answer) <> '' then begin
+      Text := AddUninstallText(Form, GetIniString('facts', 'Copy', '', Answer), Left, Top);
+      Top := Text.Top + Text.Height + ScaleY(18);
+    end;
+
     Form.ClientHeight := Top + ScaleY(52);
     Footer := TPanel.Create(Form);
     Footer.Parent := Form;

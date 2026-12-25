@@ -46,6 +46,9 @@ internal static class Program
         var current = AppInstance.GetCurrent();
         var pending = new ConcurrentQueue<string[]>();
         Action? schedule = null;
+        // Held to the end: the finalizer must not get what belongs to the window system after that has shut down.
+        App? app = null;
+        MainWindow? lastWindow = null;
 
         // Subscribe before making the key discoverable, including during XAML startup.
         current.Activated += Redirected;
@@ -69,8 +72,9 @@ internal static class Program
                 StartupTrace.Mark("Application.Start callback");
                 var dispatcher = DispatcherQueue.GetForCurrentThread();
                 SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(dispatcher));
-                _ = new App(window =>
+                app = new App(window =>
                 {
+                    lastWindow = window;
                     window.UpdateNotifications = notifications;
                     window.Closed += (_, _) =>
                     {
@@ -101,7 +105,12 @@ internal static class Program
             });
             return 0;
         }
-        finally { current.Activated -= Redirected; }
+        finally
+        {
+            current.Activated -= Redirected;
+            GC.KeepAlive(app);
+            GC.KeepAlive(lastWindow);
+        }
 
         void OpenAgain(MainWindow closed)
         {

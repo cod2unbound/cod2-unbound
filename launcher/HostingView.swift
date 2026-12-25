@@ -232,6 +232,11 @@ private struct HostingForm: View {
                 }
             }
             problem(current)
+            if HostingCustom.outOfRoom(current, hosting.content(current.id)) {
+                Banner(symbol: "exclamationmark.triangle", title: HostingCustom.roomTitle, message: HostingCustom.roomMessage) {
+                    Button("Host With CoD2x") { server.wrappedValue.engine = .cod2x }.glassAction().controlSize(.large).fixedSize()
+                }
+            }
             ScrollView {
                 let layout = columns == 2 ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
                 layout {
@@ -1028,6 +1033,12 @@ extension LauncherModel {
         case "servers-hosting-custom-zpam", "servers-hosting-custom-zpam-running":
             custom.rules = .zpam
             if screen.hasSuffix("running") { phases["northwind"] = .running(since: Date().addingTimeInterval(-42 * 60)) }
+        case "servers-hosting-custom-room":
+            custom.engine = .original
+            let more = ["harbor_yard", "quarry_road", "winter_farm", "canal_bridge", "north_station", "vineyard"].map { name in
+                HostedFile(kind: .map, name: name + ".iwd", copied: [name + ".iwd"], maps: ["mp_" + name], archives: [name + ".iwd"], bytes: 18_000_000, archiveBytes: 18_000_000)
+            }
+            contents["northwind"] = HostedContent(files: [pack, mill, mod] + more)
         case "servers-hosting-custom-downloads-off": custom.allowDownload = false
         case "servers-hosting-custom-mod-missing": contents["northwind"] = HostedContent(files: [pack, mill])
         case "servers-hosting-custom-running":

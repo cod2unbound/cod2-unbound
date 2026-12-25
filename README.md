@@ -293,10 +293,11 @@ about your CD key.
 
 ## Reporting a problem
 
-**Settings → About → Report a Problem** opens a new issue on GitHub in your
-browser, filled in with the app version, the game versions installed, your
-macOS version and Mac model, and the shader and display modes. You can edit
-all of it before you post.
+**Settings → About → Report a Problem** is a form that becomes a public issue
+on GitHub, without an account. **See What's Public** shows all of it before you
+send it, and you choose which details go with it: the app and game versions,
+the system, the graphics and the window. If the form can't take your report,
+it offers GitHub's own form with what you wrote, for people with an account.
 
 - **Save Problem Report…** (in **Settings → About**, the **Help** menu and
   wherever a problem is already on screen) saves one ZIP where you choose:
@@ -370,9 +371,11 @@ all of it before you post.
   of their CD key. A CoD2x server can check for updates even on **My Network**,
   sending its CoD2x version, platform and installed zPAM version if present.
   Getting zPAM downloads it from GitHub.
-- **Report a Problem** opens GitHub in your browser with app and game
-  versions, macOS version, Mac model, shader status and display details
-  filled in. You choose whether to post the issue.
+- **Report a Problem** asks cod2unbound.com whether it takes reports when you
+  open it. When you send a report, cod2unbound.com gets what you wrote and the
+  details you left ticked, with CD keys, passwords and addresses blanked, and
+  posts it as a public issue on GitHub. **Look on GitHub** asks GitHub for open
+  issues with a few of your words.
 - **CoD2 Unbound crash reports** go to this project's Sentry service in the
   EU if you turn them on. Setup asks with neither answer chosen for you.
   A report includes the reason, game and app

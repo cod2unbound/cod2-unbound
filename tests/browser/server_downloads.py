@@ -324,7 +324,10 @@ class NamedByServer(ServerDownloads):
         self.assertEqual(ws.protocol, 'cod2.route.files.v1')
         head = socket.inet_aton(LOCAL) + struct.pack('!H', self.game.address[1])
         await ws.send_bytes(head + relay.OOB + ('connect "\\protocol\\118\\challenge\\%s\\qport\\7"' % challenge).encode())
-        for _ in range(1 + 2 * len(self.game.said) + len(self.game.packets)):
+        # With the server's first packet the page learns the word for its place there.
+        await ws.receive_bytes(timeout=2)
+        self.assertRegex(await ws.receive_str(timeout=2), r'^\{"place": "[0-9a-f]{32}"\}$')
+        for _ in range(2 * len(self.game.said) + len(self.game.packets)):
             await ws.receive_bytes(timeout=2)
         return ws
 

@@ -23,7 +23,7 @@ class LoopbackSite(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
         path = Path(self.translate_path(self.path))
-        self.send_header(HEADER, policy_for(path / "index.html" if path.is_dir() else path, local=True))
+        self.send_header(HEADER, policy_for(path / "index.html" if path.is_dir() else path))
         super().end_headers()
 
     def log_message(self, *args):

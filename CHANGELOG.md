@@ -15,6 +15,32 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   you host.
 - Of two posters that hang over each other, the same one is always on top. It
   could change from one start of a map to the next.
+- The game does less work for each picture: trees, crates and the other things
+  that stand in a map stay on the graphics card. The picture is the same.
+- With a slow graphics card, the view follows the mouse a little sooner in
+  Chrome and Brave.
+- A short break in your internet connection no longer throws you out of a match.
+  The game waits, connects again by itself and plays on in the same place, for
+  up to about half a minute.
+- Maps and mods of a match you host in the browser reach your players many times
+  faster: 20 MB in about a minute, where it took ten or more. The match comes first:
+  the download slows down when your connection is full. The files pass through
+  the site while a player gets them, and it keeps none.
+- When you leave the game's page with the Back button or another address, you
+  are off the server at once. Your player used to stand there for a minute and
+  more.
+- Joining an Original 1.3 server is up to two seconds faster.
+- Nobody can join an Original 1.3 server as another browser player with a
+  changed page. A kick or ban always meets the player it was meant for.
+- A server you host starts with its own files and the game's only. A map or mod
+  that you downloaded elsewhere could still take the place of a file with the
+  same name in its first moments.
+- When a later map of your server is missing or damaged, the game and Hosting
+  say which one. The match used to end, or to stand still, without a word.
+- The log of a server you host is saved every two seconds, and once more when
+  its page closes. Its last ten seconds could be missing.
+- Home no longer says that the game stopped when only a map of your server was
+  damaged.
 
 ### For Mac and Windows
 
@@ -45,31 +71,6 @@ come with the next Mac and Windows release.
   such as `Unknown command "empty"`.
 - The launcher offers an update, and lists it in What's New, only when the
   release has a file for your system.
-
-### In the browser
-
-- A short break in your internet connection no longer throws you out of a match.
-  The game waits, connects again by itself and plays on in the same place, for
-  up to about half a minute.
-- Maps and mods of a match you host in the browser reach your players many times
-  faster: 20 MB in about a minute, where it took ten or more. The match comes first:
-  the download slows down when your connection is full. The files pass through
-  the site while a player gets them, and it keeps none.
-- When you leave the game's page with the Back button or another address, you
-  are off the server at once. Your player used to stand there for a minute and
-  more.
-- Joining an Original 1.3 server is up to two seconds faster.
-- Nobody can join an Original 1.3 server as another browser player with a
-  changed page. A kick or ban always meets the player it was meant for.
-- A server you host starts with its own files and the game's only. A map or mod
-  that you downloaded elsewhere could still take the place of a file with the
-  same name in its first moments.
-- When a later map of your server is missing or damaged, the game and Hosting
-  say which one. The match used to end, or to stand still, without a word.
-- The log of a server you host is saved every two seconds, and once more when
-  its page closes. Its last ten seconds could be missing.
-- Home no longer says that the game stopped when only a map of your server was
-  damaged.
 
 ## [0.6.0] - 2026-12-25
 

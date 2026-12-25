@@ -647,8 +647,8 @@ import Darwin
                 "a cited competitive limit needs a change: \(check.report.map { "\($0.status) \($0.fixes) \($0.limitations)" } ?? "no report")")
         require(issue.title == "Your “Main” loadout needs one change here", "plain title: \(issue.title)")
         require(issue.fixes == ["Frame rate cap 250 fps instead of 333 fps"], "the fix in words: \(issue.fixes)")
-        require(issue.lines.contains { $0.tone == .information && $0.text.hasPrefix("The server sets your") }, "server-set values are neutral")
-        require(!issue.lines.contains { $0.text.contains("com_maxfps") }, "no console names outside Details")
+        require(issue.serverSets?.hasPrefix("The server sets your") == true, "server-set values are neutral")
+        require(!issue.changes.contains { $0.text.contains("com_maxfps") }, "no console names outside Details")
 
         let snapshot = { () throws -> [Data?] in [home.bytes("Main"), try? Data(contentsOf: home.url.appendingPathComponent("main/players/Main/studio.json")),
                                                   try? Data(contentsOf: home.url.appendingPathComponent("main/players/active.txt"))] }
@@ -670,7 +670,7 @@ import Darwin
         model.servers.append(stale)
         check.evaluate(model, address: stale.address)
         let unknown = check.presentation(model, loadout: "Main")
-        require(unknown.kind == .unknown && unknown.tone == .unknown && !unknown.canFix && unknown.title == "We don’t know this server’s rules",
+        require(unknown.kind == .unknown && !unknown.canFix && unknown.title == "We don’t know this server’s rules",
                 "unobserved rules are unknown, never a pass")
 
         let public14 = GameServer(address: "192.0.2.200:28960", fields: ["sv_hostname": "Sample pub", "protocol": "120", "shortversion": "1.4.6.8",

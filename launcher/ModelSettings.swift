@@ -380,7 +380,7 @@ extension KeyStore {
             recordUsage(.errorShown(.badGameData))
             return
         }
-        if let problem = GameDataFolder.pathProblem(valid) {
+        if let problem = gameFolderProblem(valid, inUse: true) {
             dataChangeError = problem
             recordUsage(.errorShown(.badGameData))
             return
@@ -493,7 +493,7 @@ extension KeyStore {
     func refreshMatchCount() { if !snapshot { studio.checkup.refreshMatches(home: home) } }
     /// Settings › Privacy and Library › Matches: Delete Summaries…, behind its alert.
     func requestDeleteSummaries() {
-        guard !gameRunning else { notice = "Quit the game before deleting match summaries."; return }
+        guard !gameRunning else { noticeAboutGame("Quit the game before deleting match summaries."); return }
         refreshMatchCount()
         confirm(deleteSummariesRequest(count: matchSummaryCount))
     }
@@ -809,7 +809,7 @@ extension KeyStore {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(reportDetails.text, forType: .string)
     }
-    /// Report a Problem › Open GitHub: the prefilled bug form in the browser. The app itself sends nothing.
+    /// Open GitHub, when the project's form takes no reports: the prefilled bug form in the browser.
     func openIssue() {
         if let url = reportDetails.issueURL(), !snapshot { NSWorkspace.shared.open(url) }
     }
@@ -834,7 +834,7 @@ extension KeyStore {
     func showAcknowledgements() { present(.acknowledgements) }
     /// After Set Up Again's alert (the menu may call it directly): setup runs in the main window, so Settings closes first.
     func setUpAgain() {
-        guard !gameRunning else { notice = "Quit the game before running setup again."; return }
+        guard !gameRunning else { noticeAboutGame("Quit the game before running setup again."); return }
         settingsWindow?.orderOut(nil)
         showMainWindow()
         restartSetup()
@@ -898,12 +898,18 @@ extension KeyStore {
         case "settings-updates-offline": settingsPane = .updates; updateWasChecked = true; updateError = true; updateFailedStage = .check
             library.dispatchesCheckedAt = Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.date(bySettingHour: 21, minute: 30, second: 0, of: now) ?? now)
             updateMessage = "The update server didn’t answer. Check your connection and try again. Your current version keeps working."
-        case "settings-update", "about-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new":
+        case "settings-update", "about-update", "settings-update-installing", "settings-update-error", "settings-sheet-whats-new", "settings-sheet-whats-new-long":
             settingsPane = screen.hasPrefix("about") ? .about : .updates
             previewUpdateOffer()
             if screen == "settings-update-installing" { installingUpdate = true; updateMessage = AppUpdate.Message.downloading("0.3.1") }
             if screen == "settings-update-error" { updateError = true; updateFailedStage = .install; updateMessage = AppUpdate.message(AppUpdate.Failure.mismatch) }
-            if screen == "settings-sheet-whats-new" { settingsSheet = .whatsNew }
+            if screen.hasPrefix("settings-sheet-whats-new") { settingsSheet = .whatsNew }
+            // As many and as long as a release can bring them, while a game runs.
+            if screen.hasSuffix("-long") {
+                updateNotes = (0..<12).map { ReleaseNoteItem(tag: $0 < 5 ? "New" : "Fixed", title: "Maps and mods from a server are kept and shown with their size",
+                    detail: "Settings › Game Data lists what servers gave you, how much room it takes and when you last played there, and lets you remove one or all of it.") }
+                gameRunning = true
+            }
         // After the launcher's own update (SetUpdatesUpdated), and after a hosted server didn't stop in time
         // (SetUpdatesStopFailed; -two with two servers).
         case "settings-updates-updated":

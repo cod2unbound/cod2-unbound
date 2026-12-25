@@ -54,13 +54,13 @@ public sealed partial class MainWindow
         }
         if (running is not null && runningEdition is { } activeEdition && activeEdition != decision.Edition)
         {
-            ShowServerJoinWarning($"This server needs {ConnectDialog.EditionName(decision.Edition)}. Close the game before switching versions.");
+            ShowGameNotice($"This server needs {ConnectDialog.EditionName(decision.Edition)}. Close the game before switching versions.", InfoBarSeverity.Warning);
             return null;
         }
 
         if (running is not null && runningEdition is { } runningMode && session.HasTemporaryServerLoadout(runningMode))
         {
-            ShowServerJoinWarning("Close the game to remove the temporary server settings before joining another server.");
+            ShowGameNotice("Close the game to remove the temporary server settings before joining another server.", InfoBarSeverity.Warning);
             return null;
         }
 
@@ -170,9 +170,9 @@ public sealed partial class MainWindow
         var delivery = await session.DeliverJoinAsync(game, link, edition, source, known);
         if (delivery == GameLinkDelivery.Delivered)
             return new("Sent the server link to Call of Duty 2.", game);
-        ShowServerJoinWarning(delivery == GameLinkDelivery.Pending
+        ShowGameNotice(delivery == GameLinkDelivery.Pending
             ? "The game hasn't finished starting. Open the server link again after the menu appears."
-            : "Could not deliver the server link to the game. Try again after the menu appears.");
+            : "Could not deliver the server link to the game. Try again after the menu appears.", InfoBarSeverity.Warning);
         return null;
     }
 

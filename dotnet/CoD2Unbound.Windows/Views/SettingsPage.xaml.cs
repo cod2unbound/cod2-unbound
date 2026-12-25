@@ -201,6 +201,7 @@ public sealed partial class SettingsPage : Page
             SetupDataState.Found => "Found",
             SetupDataState.Damaged or SetupDataState.UnfinishedSteam => "Incomplete",
             SetupDataState.PathTooLong => "Path too long",
+            SetupDataState.InOwnFolder => "Can’t be used",
             _ => "Not found"
         };
         dataActions.Children.Insert(0, SettingStatus(dataStatus, found));
@@ -212,8 +213,8 @@ public sealed partial class SettingsPage : Page
         bool hasKey = session.Setup.HasStoredKey;
         var changeKey = Action(hasKey ? "Replace…" : "Add Key…", ReplaceKeyAsync);
         changeKey.IsEnabled = !session.ClientIsRunning;
-        Row("CD key", hasKey ? "Stored only on this PC" : "No key stored. The game needs one to join servers.",
-            Buttons(SettingStatus(hasKey ? "Verified" : "Missing", hasKey), changeKey), SystemIcon("SystemPermissions", 14));
+        Row("CD key", hasKey ? "Stored only on this PC. " + CdKey.OnlineLater : "No key stored. The game needs one to join servers.",
+            Buttons(SettingStatus(hasKey ? CdKey.LooksRight : "Missing", hasKey), changeKey), SystemIcon("SystemPermissions", 14));
         Fields.Children.Add(filesBanner);
         Group("Your files");
         Row("Loadouts, demos and screenshots", session.HomePath,
@@ -342,9 +343,10 @@ public sealed partial class SettingsPage : Page
             ("Game servers", "The launcher asks listed servers, favorites and recent servers for their status when the list refreshes. The one you join gets your player name and game settings, and any server password you supplied. When you play with CoD2x, the server also gets a hash of your CD key, the CoD2x protocol version and CoD2x’s IDs for this PC."),
             ("Addresses a server names", "A server can name a web address for the game to download maps and mods from, and with CoD2x, one to upload the match recording to."),
             ("The CoD2x project", "CoD2x checks for updates when the game’s menu opens. It sends your CoD2x version, a hash of your CD key if available, CoD2x’s own install number and IDs for this PC, and a short description of the system: its version, edition and build, its compatibility-mode settings, the country in its region settings, and whether it runs in a virtual machine or as administrator. It also sends how many times the hardware has changed and, after a change, the previous hardware ID and the old and new hardware details, serial numbers included. This is how CoD2x’s own update check works. CoD2x can also download missing zPAM files a server needs from the project’s site."),
-            ("GitHub", "Used for updates, the news on Home, player setups in Configs and zPAM downloads for servers you host. Report a Problem opens a GitHub form in your browser with your app and game versions, Windows version, graphics and display mode, graphics adapters and the adapter attached to the display already filled in."),
+            ("GitHub", "Used for updates, the news on Home, player setups in Configs and zPAM downloads for servers you host. In Report a Problem, Look on GitHub asks for open issues with a few of your words, and Open GitHub opens a form in your browser with what you wrote and the details you left ticked."),
             ("Steam", "Only if you choose to download the game from Steam in setup. The Steam app handles sign-in and downloads the game. The launcher never sees your Steam name or password."),
             ("Config links", "Only a link you paste into Configs to import from it."),
+            ("cod2unbound.com, for reports", "When you open Report a Problem, to learn whether it takes reports, and when you send one: what you wrote and the details you left ticked, with keys, passwords and addresses blanked. It posts them as a public issue on GitHub. It counts reports under a scrambled code for your connection, by the hour and by the day, and doesn’t keep your network address. It also keeps a checksum of the text, so that the same report isn’t posted twice. Both go a day after the last report."),
             ("cod2unbound.com", "As a fallback for updates, the news on Home and the Player Setups catalogue. When you choose Share Setup: the cleaned config, the name you type, the game and app versions, and how many lines were left out and why. The setup is posted publicly on GitHub. Stop Sharing sends the request number and its private token."),
             ("The certificate’s issuer", "When an update’s signature is verified, Windows asks whether it is still valid. Nothing about you."),
             ("Servers you host", "Only while one runs. Set to The Internet, it lists itself on the master servers, with its settings and the names, scores and pings of the players on it. When a player joins an internet server you host, it asks Activision’s key server to check their key, sending the player’s network address, the mod it runs, a one-time number for the check, whether anonymous checks are allowed, and the player’s key hash if it has one. A CoD2x server set to The Internet can ask the CoD2x project about new versions, with its CoD2x version and platform. Its periodic check also lists any zPAM versions installed.")
