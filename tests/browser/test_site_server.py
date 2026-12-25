@@ -526,7 +526,7 @@ class SiteServer(unittest.TestCase):
             self.assertLessEqual({line.strip() for line in said}, {'print(line, flush=True)', 'print(lan.links, flush=True)'})
         caddy = (folder / 'server/site.caddy').read_text()
         relay = re.search('@relay path (.*)', caddy)[1].split()
-        self.assertEqual(relay, ['/ping', '/servers', '/route', '/authorize', '/match', '/archive', '/release/*'])
+        self.assertEqual(relay, ['/ping', '/servers', '/route', '/authorize', '/match', '/match/*', '/archive', '/release/*'])
         self.assertIn('--release-files', options)
         self.assertIn('@notpages not path', caddy)
         self.assertEqual(caddy.count('{'), caddy.count('}'))
