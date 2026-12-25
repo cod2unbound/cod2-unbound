@@ -1595,8 +1595,14 @@ class OpenServerRelay(LoopbackRelay):
                 game.recv(2048)
 
     async def test_the_goodbye_of_a_game_is_sent_when_its_page_is_gone(self):
+        await self.says_goodbye()
+
+    async def test_the_goodbye_is_sent_by_a_relay_that_passes_files_on(self):
+        await self.says_goodbye(server_downloads=True)
+
+    async def says_goodbye(self, **options):
         (game, port), (other, second) = self.server(), self.server()
-        await self.start(list_server=[(LOCAL, port), (LOCAL, second)])
+        await self.start(list_server=[(LOCAL, port), (LOCAL, second)], **options)
         old, last = b'\1\0\x10\0' + b'old', b'\2\0\x10\0' + bytes(range(256))
         for how in ('closed', 'broken', 'stopped'):
             async with AsyncExitStack() as stack:
@@ -1619,8 +1625,15 @@ class OpenServerRelay(LoopbackRelay):
                 await self.silent(game, other)
 
     async def test_a_page_whose_line_broke_comes_back_to_its_place(self):
+        await self.comes_back()
+
+    async def test_a_page_comes_back_to_a_relay_that_passes_files_on(self):
+        # The library ends the work for a connection that is gone by itself then.
+        await self.comes_back(server_downloads=True)
+
+    async def comes_back(self, **options):
         game, port = self.server()
-        await self.start(list_server=[(LOCAL, port)])
+        await self.start(list_server=[(LOCAL, port)], **options)
         header, goodbye = relay.BrowserMatch.header(game.getsockname()), b'\1\0\x10\0goodbye'
         async with AsyncExitStack() as stack:
             player, sender = await self.join(stack, game)

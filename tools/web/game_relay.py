@@ -1920,10 +1920,14 @@ async def run(args, *, stop=None):
                 await loop.sock_sendto(r.udp, data, addr)
 
         r.tasks = tasks = [asyncio.create_task(receive()), asyncio.create_task(transmit())]
-        broken = False
+        broken, cut = False, None
         try:
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            if tasks[1] not in done:
+            try:
+                await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            except asyncio.CancelledError as error:
+                # With downloads on, the library ends this as soon as the connection is gone.
+                cut = error
+            if not tasks[1].done():
                 # Nothing can be sent any more. What the page said last can still be waiting to be read.
                 await asyncio.wait(tasks[1:], timeout=1)
             for task in tasks:
@@ -1942,6 +1946,8 @@ async def run(args, *, stop=None):
                 joined.discard(ws)
                 if not (broken and places.keep(r)):
                     places.end(r)
+        if cut:
+            raise cut
 
     async def server_file(request, headers):
         """Pass on a map or mod that the server a player joins named, and nothing else."""
