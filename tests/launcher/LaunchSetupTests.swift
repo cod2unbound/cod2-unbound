@@ -41,6 +41,7 @@ final class QuietApplication: NSApplication {
         guard try await gameEndsDuringLook() else { exit(1) }
         let bothEndsTold = try await twoGames(), noticesGo = try await noticeGoesWithGame()
         guard bothEndsTold && noticesGo else { exit(1) }
+        guard try await joinAgain() else { exit(1) }
         guard try await windowAtStart() else { exit(1) }
         guard try await missingFile() else { exit(1) }
         guard try await recordingWithSpace() else { exit(1) }
@@ -320,6 +321,39 @@ final class QuietApplication: NSApplication {
         try await end()
         expect(model.notice == "Could not save your server library.", "A notice about something else stays.")
         model.notice = ""
+        return failures == 0
+    }
+
+    /// A game that closes right after a join offers the join again; a crash, Quit Game and a longer game don't.
+    @MainActor private static func joinAgain() async throws -> Bool {
+        let game = try StandInGame(), model = game.model, address = "127.0.0.1:28960"
+        defer { game.remove() }
+        model.library.cache = [GameServer(address: address, fields: ["sv_hostname": "^1Northern ^7Lights"], ping: 9, players: [])]
+        var failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        func start(_ how: () -> Void) async throws {
+            how()
+            for _ in 0..<500 where !model.gameRunning { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        func end(_ code: Int) async throws { try Data("\(code)".utf8).write(to: game.end); try await game.waitForEnd() }
+        try await start { model.join(address, source: .list) }
+        let offeredWhilePlaying = model.joinAgainAddress != nil
+        try await end(0)
+        expect(!offeredWhilePlaying && model.notice == "The game closed a few seconds after it joined “Northern Lights”." && model.joinAgainAddress == address, "A game that closed right after a join offers Join Again (\(model.notice)).")
+        try await start { model.join(model.joinAgainAddress ?? "", source: .list) }
+        expect(model.gameRunning && model.notice.isEmpty && model.joinAgainAddress == nil, "Join Again joins, and the notice goes.")
+        try await end(9)
+        expect(model.notice.hasPrefix("The game closed unexpectedly") && model.joinAgainAddress == nil, "A crash after a join keeps its own notice.")
+        try await start { model.join(address, source: .list) }
+        model.gameQuitHere = true
+        try await end(0)
+        expect(model.notice.isEmpty && model.joinAgainAddress == nil, "Quit Game in the launcher offers nothing (\(model.notice)).")
+        try await start { model.launch() }
+        try await end(0)
+        expect(model.notice.isEmpty, "Neither does a game that joined nothing (\(model.notice)).")
         return failures == 0
     }
 

@@ -98,6 +98,13 @@ struct MediaEntry: Identifiable {
     /// The last notice about the game that runs. It goes when that game has closed.
     private var gameNotice = ""
     func noticeAboutGame(_ text: String) { gameNotice = text; notice = text }
+    /// The last server the game was sent to from here, and when.
+    private var joinedServer: (address: String, at: Date)?
+    /// The game was closed with Quit Game in the launcher.
+    var gameQuitHere = false
+    /// The notice that offers Join Again, and the server it is about.
+    private var earlyLeave: (notice: String, address: String)?
+    var joinAgainAddress: String? { earlyLeave?.notice == notice && !gameRunning ? earlyLeave?.address : nil }
     @Published var crashReport: URL?
     /// The sheet over the main window and over the Settings window. Present with `present(_:)`.
     @Published var sheet: AppSheet?
@@ -816,6 +823,7 @@ struct MediaEntry: Identifiable {
                         // A later link took this one's place while the game was still starting.
                         guard !Task.isCancelled else { return }
                         recordUsage(.serverJoined(link.usageSource, engine: gameEngine(for: pid)))
+                        joinedServer = (link.address, Date())
                         library.joined(link.address); saveLibrary()
                     } catch {
                         // A game closed at its first question took no link, and needs no message about it.
@@ -992,6 +1000,7 @@ struct MediaEntry: Identifiable {
             try PrivateFile.write(Data(try settings.launchConfig(migrated: configLaunch != nil).utf8), to: home.appendingPathComponent("main/launcher.cfg"))
             try process.run(); log.closeParentWriter(); engine = process; gameRunning = true; gameStartedAt = Date(); crashReport = nil; notice = ""
             ownGamePID = process.processIdentifier; lastExitCode = nil; otherGamesSeen = false
+            joinedServer = plan.link.map { ($0.address, Date()) }; gameQuitHere = false
             recordUsageGameStart(engine: gameEngine, renderer: renderer)
             configStudio?.gameLaunched(pid: process.processIdentifier)
             // The engine records the films as played as soon as it starts, even if the player quits during them.
@@ -1073,6 +1082,13 @@ struct MediaEntry: Identifiable {
             notice = "The game closed unexpectedly. Your settings and loadouts are safe."
         }
         if !reports.isEmpty { sendCrashReports(reports) }
+        if let joined = joinedServer, pendingLink == nil,
+           GameExit.leftEarly(joined: joined.at, ended: Date(), unexpected: outcome.unexpected, quitHere: gameQuitHere) {
+            let address = (try? LaunchLink.canonicalAddress(joined.address)) ?? joined.address
+            let text = GameExit.leftEarlyNotice(server: knownServer(address).map { QuakeColors.plain($0.name) } ?? address)
+            earlyLeave = (text, address); notice = text
+        }
+        joinedServer = nil; gameQuitHere = false
         print("CoD2 Unbound: returned to launcher (game exit \(code.map(String.init) ?? "unavailable")).")
         fflush(stdout)
         readPlayerName()

@@ -7,12 +7,18 @@ public enum GameLinkDelivery { Pending, Delivered, Failed }
 
 /// <summary>Identify a verified client by process ID and creation time, so PID reuse cannot route a command.</summary>
 public readonly record struct GameProcessIdentity(int Id, DateTimeOffset CreatedAt);
-public sealed record RunningGameActivity(GameProcessIdentity Game, string? ServerAddress, string? DemoName);
+public sealed record RunningGameActivity(GameProcessIdentity Game, string? ServerAddress, string? DemoName)
+{
+    /// <summary>When the launcher sent the game to its server.</summary>
+    public DateTimeOffset? JoinedAt { get; init; }
+}
 
 public sealed record GameSessionState(DateTimeOffset? StartedAt, ImmutableArray<GameProcessIdentity> Games, GameExit? LastExit,
     bool Quitting = false, RunningGameActivity? Activity = null)
 {
     public (GameProcessIdentity Process, DateTimeOffset ObservedAt, int Code)? ExitedClient { get; init; }
+    /// <summary>The server a game was sent to only seconds before it ended normally by itself.</summary>
+    public string? LeftEarly { get; init; }
     public bool Running => !Games.IsEmpty;
     /// <summary>How the launcher's own game ended. Another one that ran beside it can have crashed instead.</summary>
     public bool OwnGameFailed => ExitedClient is { } client ? client.Code is not (0 or 1) : LastExit is { Unexpected: true };
@@ -76,6 +82,8 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
     private (GameProcessIdentity Process, DateTimeOffset ObservedAt, int Code)? exitedClient;
     // A game the launcher only found running was open during this session.
     private bool otherGames;
+    // The game was closed in the launcher.
+    private bool quitHere;
     // The first look clears what a launcher that was closed or crashed left behind.
     private bool copyMayRemain = playback is not null;
     private int quitting;
@@ -129,9 +137,10 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
                 ownedIdentity = identity;
                 exitedClient = null;
                 otherGames = false;
+                quitHere = false;
                 string? address = request.Link is { } target ? LaunchLink.CanonicalAddress(target.Address) : null;
                 Publish(new(clock.GetUtcNow(), [identity], null,
-                    Activity: new(identity, address, demo)));
+                    Activity: new(identity, address, demo) { JoinedAt = address is null ? null : clock.GetUtcNow() }));
                 return GameStartState.Started;
             }
             catch
@@ -191,10 +200,12 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
         {
             int? status = exitedClient?.Code;
             var reports = status is 0 or 1 && !otherGames ? (Log: (string?)null, Crash: (string?)null) : host.FindExitFiles(since);
-            Publish(new GameSessionState(null, [], GameExit.Classify(status, reports.Log, reports.Crash, otherGames))
-                { ExitedClient = exitedClient });
+            var exit = GameExit.Classify(status, reports.Log, reports.Crash, otherGames);
+            bool early = GameExit.LeftEarly(previous.Activity?.JoinedAt, clock.GetUtcNow(), exit.Unexpected, quitHere);
+            Publish(new GameSessionState(null, [], exit) { ExitedClient = exitedClient, LeftEarly = early ? previous.Activity?.ServerAddress : null });
             exitedClient = null;
             otherGames = false;
+            quitHere = false;
         }
     }
 
@@ -214,7 +225,7 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
                 try
                 {
                     if (State.Games.Contains(target))
-                        Publish(State with { Activity = new(target, LaunchLink.CanonicalAddress(link.Address), null) });
+                        Publish(State with { Activity = new(target, LaunchLink.CanonicalAddress(link.Address), null) { JoinedAt = clock.GetUtcNow() } });
                 }
                 finally { gate.Release(); }
             }
@@ -231,6 +242,7 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
             return false;
         try
         {
+            quitHere = State.Running;
             long started = clock.GetTimestamp();
             var grace = TimeSpan.FromSeconds(10);
             var deadline = TimeSpan.FromSeconds(20);

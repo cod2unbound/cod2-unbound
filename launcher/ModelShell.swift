@@ -131,7 +131,7 @@ enum PlayerNameRules {
     func quitGame(then completion: (@MainActor () -> Void)? = nil) {
         guard let pid = activeGamePID, let game = NSRunningApplication(processIdentifier: pid) else { completion?(); return }
         quitGameTask?.cancel()
-        quittingGame = true
+        quittingGame = true; gameQuitHere = true
         notice = "Quitting Call of Duty 2…"
         if !game.terminate() { engine?.terminate() }
         quitGameTask = Task { [weak self] in

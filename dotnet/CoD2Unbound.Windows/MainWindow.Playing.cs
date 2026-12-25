@@ -11,6 +11,9 @@ public sealed partial class MainWindow
     private const string GameRunningNotice = "Call of Duty 2 is already running.";
     /// The last notice about the game that runs. It goes when that game has closed.
     private string? gameNotice;
+    /// Join again, while the notice that offers it stands.
+    private Button? joinAgain;
+    private const string ReturnLabel = "Return to game";
     private const string ReturnGameNotice = "The game window couldn’t be brought forward. Switch to it from the taskbar.";
 
     internal void ReturnToGame()
@@ -101,6 +104,8 @@ public sealed partial class MainWindow
                 Problem.IsOpen = false;
         }
         RefreshShellGameActions();
+        if (state.LeftEarly is { } server)
+            OfferJoinAgain(server);
         settingsWindow?.Page.RefreshDisplayRunning(state.Running);
         if (ended)
             settingsWindow?.Page.RefreshServerDownloads();
@@ -120,6 +125,16 @@ public sealed partial class MainWindow
             configs.UpdateGameState(ended);
     }
 
+    /// The game ended by itself seconds after a join: one sentence, and the way back.
+    private void OfferJoinAgain(string address)
+    {
+        var known = session.Library.Cache.FirstOrDefault(server => ServerBrowser.TryAddress(server.Address) == address);
+        var again = new Button { Content = "Join again" };
+        again.Click += async (_, _) => await RunAsync(() => JoinFromShellAsync(address));
+        ShowShellNotice(GameExit.LeftEarlyNotice(known is null ? address : QuakeColors.Plain(known.Name)), InfoBarSeverity.Informational);
+        Problem.ActionButton = joinAgain = again;
+    }
+
     /// A notice about the game that runs. One that arrives when that game has just closed isn't shown at all.
     private void ShowGameNotice(string message, InfoBarSeverity severity)
     {
@@ -134,6 +149,7 @@ public sealed partial class MainWindow
         Problem.Severity = severity;
         Problem.IsClosable = severity != InfoBarSeverity.Error;
         Problem.Message = message;
+        joinAgain = null;
         RefreshShellGameActions();
         Problem.IsOpen = true;
     }
@@ -141,12 +157,15 @@ public sealed partial class MainWindow
     private void RefreshShellGameActions()
     {
         bool playing = session.Game.State.Running;
-        Problem.ActionButton = playing ? Problem.ActionButton ?? NewReturnButton() : null;
+        if (playing)
+            joinAgain = null;
+        Problem.ActionButton = playing ? Problem.ActionButton is { Content: ReturnLabel } shown ? shown : NewReturnButton()
+            : joinAgain;
     }
 
     private Button NewReturnButton()
     {
-        var button = new Button { Content = "Return to game" };
+        var button = new Button { Content = ReturnLabel };
         button.Click += (_, _) => ReturnToGame();
         return button;
     }

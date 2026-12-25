@@ -12,6 +12,13 @@ public readonly record struct GameExit(bool Unexpected, string? Report)
         null or 0 or 1 => new(crashReport is not null, crashReport),
         _ => new(true, sessionLog ?? crashReport)
     };
+
+    /// <summary>A game that ended normally within seconds of a join from the launcher: the player gets a way to join
+    /// again. Not after a crash, which has its own notice, and not when the player quit it in the launcher.</summary>
+    public static bool LeftEarly(DateTimeOffset? joined, DateTimeOffset ended, bool unexpected, bool quitHere) =>
+        joined is { } at && !unexpected && !quitHere && ended - at is var passed && passed >= TimeSpan.Zero && passed <= TimeSpan.FromSeconds(15);
+
+    public static string LeftEarlyNotice(string server) => $"The game closed a few seconds after it joined “{server}”.";
 }
 
 public sealed record CrashFile(string Name, string Path, DateTimeOffset Modified);

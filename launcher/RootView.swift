@@ -315,6 +315,9 @@ struct NoticeBanner: View {
             if let report = model.crashReport {
                 Button(report.lastPathComponent.hasPrefix("game-") ? "Show Game Log" : "Show Crash Report") { NSWorkspace.shared.activateFileViewerSelecting([report]) }.glassAction().controlSize(.large)
             }
+            if let address = model.joinAgainAddress {
+                Button("Join Again") { model.join(address, source: .list) }.glassAction().controlSize(.large)
+            }
             if !model.gameRunning {
                 SymbolButton("xmark", label: "Dismiss message", help: "Dismiss") {
                     withAnimation(.easeInOut(duration: 0.15)) { model.notice = "" }

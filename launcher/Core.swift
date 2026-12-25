@@ -533,6 +533,13 @@ enum GameExit {
         guard let report = crashReport() else { return (false, nil) }
         return (true, report)
     }
+    /// A game that ended normally within seconds of a join from the launcher: the player gets a way to join again.
+    /// Not after a crash, which has its own notice, and not when the player quit it in the launcher.
+    static func leftEarly(joined: Date?, ended: Date, unexpected: Bool, quitHere: Bool) -> Bool {
+        guard let joined, !unexpected, !quitHere else { return false }
+        return (0...15).contains(ended.timeIntervalSince(joined))
+    }
+    static func leftEarlyNotice(server: String) -> String { "The game closed a few seconds after it joined “\(server)”." }
 }
 
 enum CrashReports {

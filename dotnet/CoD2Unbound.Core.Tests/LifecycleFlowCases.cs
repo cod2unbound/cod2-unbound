@@ -207,6 +207,33 @@ internal static partial class Program
             Equal(true, lifecycle.QuitGameAsync(lifecycle.State.Games.Single()).GetAwaiter().GetResult());
             Sequence(new[] { false, false }, host.QuitCalls);
             Equal(TimeSpan.FromMilliseconds(500), clock.GetElapsedTime(0));
+            // Closed here, so nothing offers the join again.
+            Equal<string?>(null, lifecycle.State.LeftEarly);
+        });
+
+        Check("A game that closes right after a join offers the join again", () =>
+        {
+            var clock = new AdvancingClock();
+            var processes = new TestProcessSupervisor();
+            var files = new MemoryPlatform("C:/data");
+            foreach (string archive in GameArchives.Required)
+                files.PutFile(archive);
+            var lifecycle = new GameLifecycle(processes, new TestGameHost(processes, clock), files, clock);
+            string? Play(int seconds, int code, LaunchLink? link)
+            {
+                var request = new ClientLaunchRequest(GameEdition.Cod2x, new GameSettings(), "C:/data", "C:/home") { Link = link };
+                Equal(GameStartState.Started, lifecycle.StartAsync(request, true).GetAwaiter().GetResult());
+                clock.Advance(TimeSpan.FromSeconds(seconds));
+                processes.Process!.Complete(code);
+                lifecycle.ReconcileAsync().GetAwaiter().GetResult();
+                Equal(false, lifecycle.State.Running);
+                return lifecycle.State.LeftEarly;
+            }
+            var server = LaunchLink.Direct("example.org:28961");
+            Equal("example.org:28961", Play(4, 0, server));
+            Equal<string?>(null, Play(40, 0, server));
+            Equal<string?>(null, Play(4, 9, server));
+            Equal<string?>(null, Play(4, 0, null));
         });
 
         Check("The answer to a join goes with its game, however that ends", () =>
