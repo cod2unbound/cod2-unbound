@@ -8,20 +8,13 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
+#include "pb_public.h"
 #include "PC/client_mp/cl_box.h"
 #include "PC/client_mp/cl_web_question.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-
-#if COD2_SYSTEM_SDK
-#if defined(__APPLE__)
-#define PB_UNAVAILABLE "PunkBuster is unavailable in the native Mac engine. Choose a server that does not require it."
-#else
-#define PB_UNAVAILABLE "PunkBuster is unavailable in this engine. Choose a server that does not require it."
-#endif
-#endif
 
 extern cg_t cgArray[1];
 /* see cg_local.h: `cg` is a const pointer to the real object, so `cg->field` folds
@@ -4518,7 +4511,8 @@ void UI_RunMenuScript(const char **args)
                                        sharedUiInfo.serverStatus.displayServers[selectedServer]) == 1 &&
                 !Dvar_GetBool("cl_punkbuster")) {
 #if COD2_SYSTEM_SDK /* both game versions: there is no PunkBuster for this engine */
-                Dvar_SetStringByName("com_errorMessage", PB_UNAVAILABLE);
+                Dvar_SetStringByName("com_errorTitle", PB_SERVER_NEEDS);
+                Dvar_SetStringByName("com_errorMessage", PB_SERVER_REFUSES);
                 Menus_OpenByName(&uiInfo->uiDC, "error_popmenu");
 #else
                 Menus_OpenByName(&uiInfo->uiDC, "joinpb_popmenu");
@@ -4706,6 +4700,7 @@ void UI_RunMenuScript(const char **args)
 #if COD2_SYSTEM_SDK /* both game versions: there is no PunkBuster for this engine */
             Dvar_SetBoolByName("cl_punkbuster", 0);
             if (status) {
+                Dvar_SetStringByName("com_errorTitle", "PunkBuster");
                 Dvar_SetStringByName("com_errorMessage", PB_UNAVAILABLE);
                 Menus_OpenByName(&uiInfo->uiDC, "error_popmenu");
             }

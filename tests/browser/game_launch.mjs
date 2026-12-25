@@ -205,6 +205,37 @@ test('Join shows the connection stage on the starting card until play begins', (
   assert.equal(details.length, 6);
 });
 
+test('a server that needs PunkBuster is named on the starting card, with its own words, and the game is closed', () => {
+  const state = shell.slice(shell.indexOf('clientState: function'), shell.indexOf('onAbort: startupError'));
+  const refusal = shell.slice(shell.indexOf("    let refusalWords = ''"), shell.indexOf('    function startupError('));
+  const words = 'PunkBuster must be Enabled before joining this server. PunkBuster can be Enabled/Disabled in the Multiplayer Options menu.';
+  const run = ({link = {address: '192.0.2.1:28960'}, active = true, needs = true, late = false} = {}) => {
+    const shown = {}, commands = [], failures = [];
+    const card = {active, send: patch => Object.assign(shown, patch), close() { this.active = false; }};
+    const page = runInNewContext(refusal + ';({hearRefusal, ' + state + '})', {Module:{}, gameLaunch:link, joinedServer:null, failed:false,
+      cod2StartCard:card, startCard:card, startupError:(...args) => failures.push(args), gameCommand:line => commands.push(line),
+      enableBackgroundHost() {}, transport:{workerRoute:{}}, voiceInput:{reset() {}}, canvas:{focus() {}}, overlay:{style:{display:'grid'}},
+      refreshHiddenCursor() {}});
+    page.hearRefusal('Resolving 192.0.2.1');
+    if (!late) page.hearRefusal(words);
+    page.clientState(0, null, false, false, null, null, false, false, needs);
+    if (late) page.hearRefusal(words);
+    return {shown, commands, failures, open:card.active};
+  };
+  for (const late of [false, true]) {
+    const {shown, commands, failures, open} = run({late});
+    assert.equal(shown.punkbuster, words);
+    assert.deepEqual(commands, ['quit']);
+    assert.deepEqual(failures, [['This server needs PunkBuster', false, true]]);
+    assert.equal(open, true);
+  }
+  // Joined from the game's own menu, or sent away for something else: the game shows its own box.
+  for (const other of [{link:{address:null}}, {active:false}, {needs:false}]) {
+    const {shown, commands, open} = run(other);
+    assert.deepEqual([shown.punkbuster, commands, open], [undefined, [], false]);
+  }
+});
+
 test('a server that goes on asking for the CD key leads to another key after 20 seconds, and to nothing once it goes on', t => {
   t.mock.timers.enable({apis:['setTimeout']});
   const source = shell.slice(shell.indexOf('const startCard = globalThis.cod2StartCard'), shell.indexOf('    function setMsg('));

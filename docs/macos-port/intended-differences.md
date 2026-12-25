@@ -101,6 +101,7 @@ inspection. The compiler controls establish which objects change.
 | Web download after a map restart | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_ExecuteClientMessage`, `SV_BeginDownload_f` | A client fetching a file from the server's web redirect (`sv_wwwDownload`, with `sv_wwwDlDisconnected 0`) is still marked as downloading from the web after a map change. The new map's download request is then never answered. After `map_restart` or `fast_restart` the server reads that client's commands only while a server download is open, so the client's `wwwdl done` and `donedl` are dropped and it never gets the new gamestate. Either way the client waits on the connecting screen with no error until the player reconnects. | A new download request ends the earlier web download, and the commands of a client downloading from the web are read after a map restart as a server download's are. The download goes on through a map change or restart, the client gets the new gamestate when it is done, and the player joins. | Live Mac test on 127.0.0.1 (Original 1.3 server and client, a 3 MB mod over a slow local web server): `map`, `map_restart` and `fast_restart` during the download left the client waiting for 150 seconds before the change, and after it the client joined without help about 25 seconds later. Stopping and starting the server process still ends the download with the original's "Server Disconnected" and a working reconnect, before and after. The retail Mac 1.3 server takes the same two paths: its `SV_BeginDownload_f` leaves the flag set, and its `SV_ExecuteClientMessage` reads commands with an outdated id only while a download name is set. |
 | Web download stall end | [`dl_main.c`](../../src/PC/qcommon/dl_main.c), `DL_BeginDownload`, `DL_DownloadLoop`, `DL_HeaderCb`, `DL_WriteCb` | Ends a download from a server's web address after 30 seconds without a header or data only in the Mac build. The Windows build has a 30-second limit for connecting and none after that, so a download that stops part way keeps the player on the download screen until they leave. | Every native build ends it after 30 seconds without a header or data, by the engine's own clock, and the download then fails or is tried again as below. (An ftp address is no longer downloaded: see Web download addresses.) | `tests/hardening/web_download.py`, which compiles `dl_main.c` as the Mac build and as the Windows build compile it: against `ac5ec7ac` the Windows projection of a stalled download was still running after 75 seconds in both editions, the Mac projection ended at 30 seconds; with only this change both ended at 30 seconds. With the Windows build's static libcurl under Wine, the code at `ac5ec7ac` was still waiting after 75 seconds; now it tries again after 31 seconds. |
 | Web download retry, resume and checks | [`dl_main.c`](../../src/PC/qcommon/dl_main.c), `DL_StartRequest`, `DL_FirstBody`, `DL_WebTryFailed`, `DL_WebDone`, `DL_HasRoom`; `Sys_DiskFreeBytes` in [`linux_common.c`](../../src/unix/linux_common.c) and [`win_files.c`](../../src/win32/win_files.c) | One request. Any failure ends the web download and the game server then sends the file over the game connection, which is slow; a cut transfer is not continued. Whatever the web host answers with status 200 is installed as the file, a web page included, and a file of another size is used. Nothing checks the disk first. A failed download leaves its partial temporary file. | A temporary failure (the connection cut, a timeout, 30 seconds without data, or 502, 503 or 504) is tried once more after a second, continuing from the bytes already written with a Range request tied to the first answer's ETag or Last-Modified date (If-Range); a web server that ignores ranges, or whose file changed, sends it whole and the file starts again. 403, 404, a refused connection and an unsupported address are not retried. An answer that does not start as a zip archive is refused at its first bytes; the finished file must not be empty, must start as a zip archive and must have the size the game server announced. When the size is known and the disk has no room, nothing is written. A download that still fails is removed and falls back to the game server as before. The messages between client and server are unchanged, and zPAM files from CoD2x's own site keep their own rules. | `tests/hardening/web_download.py`, 16 cases in each of the Mac and Windows projections, both editions: 32 of 32 pass; against `ac5ec7ac` 28 of 32 fail (no second request, a web page and a file of the wrong size installed, partial files left, no disk check). The ftp case makes libcurl refuse ftp, as the Windows build's does, and fails within milliseconds; with the Windows build's own libcurl under Wine it fails in under 0.1 seconds, before and after this change, which before it left an empty file. Live Mac test (`tests/hardening/web_download_live.py`, our dedicated server and Metal client on 127.0.0.1, both editions): a cut transfer went on from the byte it had reached (206), a web server that ignored the range or whose file changed sent it whole, a 503 was tried again, a stall ended after 30 seconds and went on; a 404, a web page and a transfer cut twice fell back to the game connection; every case ended in the match with the server's file. Against `ac5ec7ac` each of these waited for the game connection instead, and the web page was installed and then asked for again 86 to 93 times in two minutes. Built with the Windows build's static libcurl and run under Wine, 16 of 16 cases pass in each edition. |
+| A server that needs PunkBuster | [`cl_main_mp.c`](../../src/PC/client_mp/cl_main_mp.c), `CL_ConnectionlessPacket`; [`common.c`](../../src/PC/qcommon/common.c), `Com_SetErrorMessage`; [`ui_main_mp.c`](../../src/PC/ui_mp/ui_main_mp.c), `UI_RunMenuScript` | The server refuses with "PunkBuster must be Enabled before joining this server" and sends the player to the Multiplayer Options, where the original can turn it on. | This game has no PunkBuster, so nothing can be turned on. The error box is titled "This server needs PunkBuster" and says that the server lets nobody in without it, in the join from the game's own list as well. The server's sentence stays in the log. The game still tells the server truthfully that it has no PunkBuster. | `tests/online/run.py` suite `map_loading`, both editions: the refusal gives our sentence and the log keeps the server's; another refusal is shown as it came. |
 | Web download failure reason | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_WWWDownload`, `CL_ParseWWWDownload` | "Download failure while getting '<address>'", in the console or, when the server disconnected the player for the download, in the error box, with no cause. | The same line ends with the cause when it is known: not found, the web server refused it, the address did not answer, no data for 30 seconds, the connection was cut, not a game file, the file is not the size the server announced, not enough disk space. "Failed to initialize download" names its cause too. No translated text is added. | Live Mac test: the error box reads "Download failure while getting '…': not found" for a missing file. |
 | Server download address | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_WWWRedirectClient`, `SV_WWWDownload_f` | Sends players `sv_wwwBaseURL` + "/" + file without looking at the address: an empty one gives a link with no host, one ending in "/" gives "//". The line for a failed web download names the file after the name was cleared, so it reads ''. | An empty address means no web redirect: the server sends the file over the game connection. An address ending in "/" gets no second one. The failure line names the address the player could not download. | Live Mac test with our dedicated server: with an empty address the client got the file over the game connection and played; with an address ending in "/" it fetched `…/whole/dl1022/dl1022.iwd` and played. |
 | Refused download address | [`cl_parse_mp.c`](../../src/PC/client_mp/cl_parse_mp.c), `CL_ParseWWWDownload` | (No refusal: the original follows any address.) Our client refuses an address that is not http, https or ftp, and a file name that leaves the game folder, but then answered the server with "fail" alone, which the server reads only after "ack", so the server dropped the player ("Server Disconnected"). | The client answers "ack" and then "fail", as when a download cannot start, and the server sends the file over the game connection. | Live Mac test: a server whose `sv_wwwBaseURL` has no "http://" ended in "Server Disconnected" against `ac5ec7ac` (seen there with an empty address, which our server no longer sends); now the player gets the file from the server and plays. |
@@ -441,6 +442,12 @@ Browser hosts use the native script field conversions, method lookup, type chang
 The browser forwards each nonempty engine loading string to the page on the main thread. The engine still copies the string into the retail loading screen, prints it and refreshes the screen. The host check in Chrome verifies all 13 notifications and their page messages when a player starts a Beltot server from the retail menu. A keyless Chrome replay in each edition displayed all 13 Farmhouse stages in native Mac order, including inline models before server models. In both runs the shader display reported 150 material stages loaded, zero failed and ten of ten GPU programs linked, including scene depth, soft particles and the debug normal display.
 
 The 25 December review at `af540807` found one changed dependency, the page. Its changes concern full screen, the raw mouse and one more startup argument. The loading messages and what shows them are unchanged.
+
+## Browser card for a server that needs PunkBuster
+
+When a server started from the launcher sends the player away for PunkBuster, the game thread tells the page so next to the wrong password flag it already had (`host_main_loop.c`). The page's starting card then names the reason, keeps the server's own sentence, which the game prints, behind Show Details, and closes the game. A server joined from the game's own menu shows the game's error box, as on the other systems.
+
+The 25 December review at `8d342129` read this against the fifteen reviews that depend on `cl_main_mp.c`, `common.c`, `ui_main_mp.c` or `shell.html`. In the engine only the text of that one refusal and the title of its box changed, for every system. In the page, the connection callback has one more argument and the game's printed lines are also checked for that sentence. Drawing, voice, recordings, startup arguments, keyboard input and the server list are unchanged.
 
 ## Browser host chat recipients and status replies
 
@@ -1012,7 +1019,8 @@ and 0.35 in CoD2x. Both show the file name, progress, transfer rate, estimated
 time left and copied and total sizes.
 
 The Mac game browser keeps the PunkBuster labels and reads the flag each
-server advertises. The native Mac game does not run PunkBuster.
+server advertises: the lowest byte of the number, as the original does (a server
+sends 12962305 for on and 12962304 for off). This game does not run PunkBuster.
 
 ## Native startup dialogs and server links
 
@@ -1050,8 +1058,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
-  "wasm_reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+  "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
+  "wasm_reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -1152,7 +1160,7 @@ and their reviewed commit.
     {
       "label": "Browser executable and library random seed initialization",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/PC/universal/com_math.c",
         "src/PC/client_mp/cl_main_mp.c",
@@ -1167,7 +1175,7 @@ and their reviewed commit.
     {
       "label": "Browser confirmation of recommended settings changes",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1179,7 +1187,7 @@ and their reviewed commit.
     {
       "label": "Browser GPU and memory detection for recommended settings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1256,7 +1264,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "18001a45db2df9a26341a2b99877ec59c723d608",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1278,7 +1286,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1354,7 +1362,7 @@ and their reviewed commit.
     {
       "label": "Browser voice capture and relay",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
@@ -1405,7 +1413,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1440,7 +1448,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1463,7 +1471,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -1550,7 +1558,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
@@ -1895,7 +1903,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2046,7 +2054,7 @@ and their reviewed commit.
     {
       "label": "Browser local automatic recordings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_main_mp.c",
@@ -2089,7 +2097,7 @@ and their reviewed commit.
     {
       "label": "Browser server list and cached flags",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_feature_config.h",
@@ -2196,7 +2204,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
@@ -2214,7 +2222,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "8d342129a55599a3519022e5ae308d82d3637ba8",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",

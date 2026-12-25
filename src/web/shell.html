@@ -653,6 +653,19 @@
       startupError('The server did not start.', false, true);
       gameCommand('quit');
     }
+    // The server lets nobody in without PunkBuster. Its own sentence, which the game wrote down, goes along as details.
+    let refusalWords = '', refused = false;
+    function hearRefusal(line) {
+      if (!/^PunkBuster must be Enabled/i.test(line)) return;
+      refusalWords = String(line).trim();
+      if (refused) startCard.send({punkbuster: refusalWords});
+    }
+    function refusedForPunkBuster() {
+      refused = true;
+      startCard.send({punkbuster: refusalWords});
+      startupError('This server needs PunkBuster', false, true);
+      gameCommand('quit');
+    }
     function startupError(reason, noKey = false, running = false) {
       inputEvents.abort();
       voiceInput?.reset();
@@ -1971,7 +1984,7 @@
           catch { setMsg('Could not clear the pending config import.', true); }
         }
       },
-      clientState: function (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword) {
+      clientState: function (state, address, downloading, receivingFromServer, map, mode, awaitingKey, refusedPassword, needsPunkBuster) {
         connectionState = state;
         gameLaunch?.answered?.(state, refusedPassword);
         if (receivingFromServer || state === 3 || state === 8) Module.dismissDownloadError?.();
@@ -2011,6 +2024,8 @@
           }
           return;
         }
+        // A server joined from the launcher sent the player away: the card says why, and leads back to the servers.
+        if (needsPunkBuster && gameLaunch?.address && globalThis.cod2StartCard?.active) return refusedForPunkBuster();
         // The game's own menu would say nothing about a server that doesn't start.
         if (state < 3 && globalThis.cod2HostedServer?.idle && !hostedHostRelay) return awaitServer();
         const revealingGame = overlay.style.display !== 'none';
@@ -2024,7 +2039,7 @@
       onAbort: startupError,
       canvas: canvas,
       arguments: GAME_ARGS,
-      print: function (t) { console.log(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
+      print: function (t) { console.log(t); hearRefusal(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
       printErr: function (t) { console.error(t); Module.gameWrote?.(t); globalThis.cod2HostedServer?.add(t); },
       onRuntimeInitialized: function () {
         const updateVisibility = () => {

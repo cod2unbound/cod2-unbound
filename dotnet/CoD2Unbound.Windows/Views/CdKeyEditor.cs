@@ -144,20 +144,22 @@ internal sealed class CdKeyEditor : StackPanel
         };
     }
 
-    internal static async Task<bool> ShowAsync(MainWindow shell, bool replacing, Func<string, Task<bool>> save)
+    /// <summary><paramref name="joining"/> names the server or address a join waits to go on to.</summary>
+    internal static async Task<bool> ShowAsync(MainWindow shell, bool replacing, Func<string, Task<bool>> save, string? joining = null)
     {
         var editor = new CdKeyEditor(shell);
         var dialog = new ContentDialog
         {
             XamlRoot = shell.DialogRoot, RequestedTheme = shell.DialogTheme,
-            Title = replacing ? "Replace your CD key" : "Add your CD key",
+            Title = joining is not null ? "Add your CD key to join" : replacing ? "Replace your CD key" : "Add your CD key",
             Content = new StackPanel
             {
                 Spacing = 12,
-                Children = { Caption(replacing ? "The key you have now keeps working until you press Replace." :
+                Children = { Caption(joining is not null
+                    ? $"Joining a server needs the 20-character key that came with your game. After this, the game goes on to {joining}." : replacing ? "The key you have now keeps working until you press Replace." :
                     "The 20-character key that came with your game. Joining a server needs it."), editor }
             },
-            PrimaryButtonText = replacing ? "Replace Key" : "Save Key",
+            PrimaryButtonText = joining is not null ? "Save and Join" : replacing ? "Replace Key" : "Save Key",
             IsPrimaryButtonEnabled = false,
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary

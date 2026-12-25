@@ -47,6 +47,8 @@ interface ServerDetails {
   unresolved: boolean
   canJoin: boolean
   full: boolean
+  /** The server lets nobody in without PunkBuster. */
+  punkbuster?: boolean
   files?: string
   join: string
   favorite: boolean
@@ -71,6 +73,26 @@ export interface LaunchPreferences {
   matchSummaries: boolean
 }
 
+/** What the player has already said on the way into a server. */
+export interface JoinAnswers {
+  /** Try Anyway, for a server that needs PunkBuster. */
+  readonly anyway?: boolean
+  /** The other version of the game, for this match. */
+  readonly switched?: boolean
+  readonly password?: string
+  /** The game page keeps the password once the server has let the player in. */
+  readonly keep?: boolean
+}
+
+/** A join that waits for an answer. */
+export interface JoinRequest {
+  readonly address: string
+  readonly name: string
+  readonly options: LaunchPreferences
+  readonly answers: JoinAnswers
+  readonly fromLink: boolean
+}
+
 export interface ServerState {
   page: "servers" | "favorites" | "recent" | null
   search: string
@@ -81,6 +103,8 @@ export interface ServerState {
   open: boolean
   active: boolean
   public: boolean
+  /** Hides servers that need PunkBuster. */
+  noPunkbuster: boolean
   filtersShown: boolean
   refreshing: boolean
   /** How far a refresh of the list has come. */
@@ -106,16 +130,12 @@ export interface ServerState {
   sort: { key: "ping" | "players" | "name"; reverse: boolean }
   invite: { address: string; name: string } | null
   waiting: string | null
-  switchJoin: { address: string; options: LaunchPreferences; password: string; keep: boolean } | null
-  /** The locked server whose password is being asked for. */
-  password: {
-    address: string
-    name: string
-    options: LaunchPreferences
-    /** The one kept in this browser, or empty. */
-    saved: string
-    fromLink: boolean
-  } | null
+  /** The server that needs PunkBuster, and the one whose join lacks a CD key. */
+  punkbuster: JoinRequest | null
+  keyJoin: JoinRequest | null
+  switchJoin: JoinRequest | null
+  /** The locked server whose password is being asked for. `saved` is the one kept in this browser, or empty. */
+  password: (JoinRequest & { readonly saved: string }) | null
   connect: {
     open: boolean
     target: string
@@ -142,6 +162,7 @@ export function initialServerState(): ServerState {
     open: false,
     active: false,
     public: false,
+    noPunkbuster: false,
     filtersShown: false,
     refreshing: false,
     progress: null,
@@ -164,6 +185,8 @@ export function initialServerState(): ServerState {
     sort: { key: "ping", reverse: false },
     invite: null,
     waiting: null,
+    punkbuster: null,
+    keyJoin: null,
     switchJoin: null,
     password: null,
     connect: { open: false, target: "", check: "", asked: "", server: null, password: "", favorite: false },

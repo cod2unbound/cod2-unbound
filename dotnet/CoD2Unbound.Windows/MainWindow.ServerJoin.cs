@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     }
 
     internal async Task<JoinStatus?> JoinServerAsync(ServerAddress target, UsageJoin source, GameEdition? requested = null,
-        GameServer? known = null, bool lookupUnknown = false, ServerReadySession? readyCheck = null,
+        GameServer? known = null, ServerReadySession? readyCheck = null,
         string? loadoutId = null, bool alreadyLookedUp = false)
     {
         ClearProblem();
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
             known ??= session.Library.Cache.FirstOrDefault(server => ServerBrowser.TryAddress(server.Address) == target.Address);
             if (known is not null && known.Fields.IsEmpty)
                 known = null;
-            if (known is null && (lookupUnknown || requested is not null || session.Settings.Working.Engine == GameEdition.Original))
+            if (known is null)
             {
                 known = await session.ServerQuery.ServerAsync(target.Address);
                 serverAdmission.LookUpFinished(target.Address, cancelled: false);
@@ -35,6 +35,8 @@ public sealed partial class MainWindow
         }
 
         await session.Game.ReconcileAsync();
+        if (!await AskBeforeJoinAsync(known, target.Address))
+            return null;
         var normal = session.Settings.Working.Engine;
         var installed = Enum.GetValues<GameEdition>().Where(session.HasClient).ToHashSet();
         GameProcessIdentity? running = session.Game.State.ActiveGame;
@@ -62,6 +64,10 @@ public sealed partial class MainWindow
             return null;
         }
 
+        if (decision.Action == ServerAdmissionAction.ConfirmVersion &&
+            !await ConfirmServerVersionAsync(known, target.Address, normal, decision.Edition, readyCheck, loadoutId))
+            return null;
+
         (bool Remember, bool HadSaved)? preference = null;
         if (known?.PasswordRequired != false && (target.Password is null || source == UsageJoin.Link))
         {
@@ -78,10 +84,6 @@ public sealed partial class MainWindow
                 preference = (answer.Remember, saved is not null);
             }
         }
-
-        if (decision.Action == ServerAdmissionAction.ConfirmVersion &&
-            !await ConfirmServerVersionAsync(known, target.Address, normal, decision.Edition, readyCheck, loadoutId))
-            return null;
 
         if (preference is { } choice && (choice.Remember || choice.HadSaved))
         {
@@ -119,6 +121,47 @@ public sealed partial class MainWindow
             null => null,
             _ => session.Game.State.StatusOf(GameRunningNotice)
         };
+    }
+
+    /// <summary>Asks what would only come up once the game has started: a server that needs PunkBuster sends the player
+    /// away, and without a CD key the game joins nothing. False when the player doesn't go on.</summary>
+    private async Task<bool> AskBeforeJoinAsync(GameServer? server, string address)
+    {
+        string? name = server is null ? null : QuakeColors.Plain(server.Name);
+        bool tryAnyway = false;
+        if (ServerAdmission.Asks(server, session.Setup.HasStoredKey) == JoinQuestion.PunkBuster)
+        {
+            if (!await ConfirmPunkBusterAsync(name ?? address))
+                return false;
+            tryAnyway = true;
+        }
+        if (ServerAdmission.Asks(server, session.Setup.HasStoredKey, tryAnyway) != JoinQuestion.CdKey)
+            return true;
+        if (session.ClientIsRunning)
+        {
+            ShowServerJoinWarning("Joining a server needs your CD key. Close the game, then join again to add it.");
+            return false;
+        }
+        return await EditCdKeyAsync(name is null ? address : $"“{name}”");
+    }
+
+    private async Task<bool> ConfirmPunkBusterAsync(string name)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = DialogRoot, RequestedTheme = DialogTheme, Title = $"“{name}” needs PunkBuster",
+            Content = Caption("Try Anyway helps only if the server has switched PunkBuster off since it last answered."),
+            PrimaryButtonText = "Back to Servers", SecondaryButtonText = "Try Anyway", DefaultButton = ContentDialogButton.Primary
+        }.WithSymbol("SystemShield", "This server lets nobody in without PunkBuster, an anti-cheat program. CoD2 Unbound doesn’t include it, so the server would send you away.");
+        switch (await ShowShellSheetAsync(dialog))
+        {
+            case ContentDialogResult.Secondary:
+                return true;
+            case ContentDialogResult.Primary when ContentFrame.Content is not ServersPage:
+                await NavigateAsync(LauncherPlace.Servers, refreshServers: false);
+                break;
+        }
+        return false;
     }
 
     private async Task<JoinStatus?> DeliverServerJoinAsync(GameProcessIdentity game, LaunchLink link, GameEdition edition,

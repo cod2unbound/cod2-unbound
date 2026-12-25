@@ -59,14 +59,24 @@ struct ConnectSheet: View {
                 HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Asking \(target)…") }
                     .font(.system(size: 12)).foregroundStyle(palette.secondary)
                     .accessibilityElement(children: .combine)
+            case .answered(let server) where server.punkbuster:
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("\(answer(server)) · needs PunkBuster", systemImage: "exclamationmark.triangle").foregroundStyle(palette.caution)
+                    Text("CoD2 Unbound doesn’t include it, and this server lets nobody in without it.").foregroundStyle(palette.secondary).padding(.leading, 22)
+                }
+                .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
             case .answered(let server):
-                StatusLabel(.ready, "\(QuakeColors.plain(server.name)) answered · \(MapCatalog.displayName(server.map)) · \(server.playerCount) of \(server.maxPlayers) players · \(server.ping) ms\(server.password ? " · needs a password" : "")")
+                StatusLabel(.ready, answer(server))
             case .silent(let target):
                 Label("Nothing answered at \(target). Check the address and port. You can still join and the game will try to connect.", systemImage: "exclamationmark.triangle")
                     .font(.system(size: 12)).foregroundStyle(palette.caution).fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private func answer(_ server: GameServer) -> String {
+        "\(QuakeColors.plain(server.name)) answered · \(MapCatalog.displayName(server.map)) · \(server.playerCount) of \(server.maxPlayers) players · \(server.ping) ms\(server.password ? " · needs a password" : "")"
     }
 
     @ViewBuilder private var recent: some View {
@@ -128,17 +138,40 @@ struct ConnectSheet: View {
     }
 }
 
+/// Join on a server that needs PunkBuster, however the player came to it. Such a server refuses this game.
+struct PunkBusterSheet: View {
+    @ObservedObject var model: LauncherModel
+    var request: JoinRequest
+    @Environment(\.palette) private var palette
+    var body: some View {
+        SheetScaffold(icon: .symbol("shield"), title: "“\(model.joinName(request.address))” needs PunkBuster",
+                      message: "This server lets nobody in without PunkBuster, an anti-cheat program. CoD2 Unbound doesn’t include it, so the server would send you away.",
+                      width: 500, actions: [back]) {
+            Text("Try Anyway helps only if the server has switched PunkBuster off since it last answered.")
+                .font(.system(size: 12)).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true).padding(.leading, 6)
+        } note: {
+            Button("Try Anyway") { model.goOn(request, anyway: true) }.quietAction().disabled(!model.canJoinServer)
+        }
+    }
+    private var back: SheetAction {
+        var action = SheetAction.primary("Back to Servers") { model.dismissSheet(); model.navigate(to: .servers) }
+        action.initialFocus = true
+        return action
+    }
+}
+
 /// Join a locked server: the password (filled in when it was remembered), and whether to keep it
 /// in this Mac's keychain.
 struct PasswordSheet: View {
     @ObservedObject var model: LauncherModel
     var address: String
+    var anyway: Bool
     @State private var password: String
     @State private var remember: Bool
     private let saved: Bool
     @Environment(\.palette) private var palette
-    init(model: LauncherModel, address: String) {
-        self.model = model; self.address = address
+    init(model: LauncherModel, address: String, anyway: Bool = false) {
+        self.model = model; self.address = address; self.anyway = anyway
         let existing = model.savedPassword(for: address)
         saved = existing != nil
         _password = State(initialValue: existing ?? "")
@@ -171,7 +204,7 @@ struct PasswordSheet: View {
         } else if saved {
             model.rememberPassword(nil, for: address)
         }
-        model.join(address, password: password)
+        model.join(address, password: password, anyway: anyway)
     }
 }
 

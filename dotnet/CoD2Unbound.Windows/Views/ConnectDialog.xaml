@@ -13,10 +13,18 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <FontIcon x:Name="Answered" FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentCheck}"
                           Style="{StaticResource PositiveIcon}" FontSize="15" Visibility="Collapsed" />
+                <FontIcon x:Name="Cautioned" FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentWarning}"
+                          Foreground="{ThemeResource AddressBrush}" FontSize="15" Visibility="Collapsed"
+                          AutomationProperties.AccessibilityView="Raw" />
                 <ProgressRing x:Name="Asking" Width="16" Height="16" Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
                 <TextBlock x:Name="Answer" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                <TextBlock x:Name="AnswerNote" Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" Style="{StaticResource SecondaryCaption}" Visibility="Collapsed" />
             </Grid>
             <PasswordBox x:Name="PasswordInput"
                          PlaceholderText="Password, only if the server needs one" PasswordRevealMode="Hidden" MaxLength="127"

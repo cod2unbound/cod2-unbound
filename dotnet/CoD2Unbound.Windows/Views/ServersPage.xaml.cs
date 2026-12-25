@@ -303,6 +303,8 @@ public sealed partial class ServersPage : Page
             Grid.SetColumn(edition, LargeText ? 0 : 1);
             Grid.SetColumnSpan(edition, LargeText ? 2 : 1);
             Grid.SetRow(mod, LargeText ? 1 : 0);
+            if (row.FindName("RowPunkbuster") is Border punkbuster)
+                Grid.SetRow(punkbuster, LargeText ? 1 : 0);
             if (LargeText && tags.RowDefinitions.Count == 0)
             {
                 tags.RowDefinitions.Add(new() { Height = GridLength.Auto });
@@ -343,6 +345,9 @@ public sealed partial class ServersPage : Page
         var caption = (TextBlock)row.FindName("RowMapMode")!;
         SetRowTextBrush(tagText, server.IsCod2x ? "HeroAccentBrush" : "BodyBrush", contrast);
         SetRowTextBrush(caption, "CaptionBrush", contrast);
+        ((Border)row.FindName("RowPunkbuster")!).Visibility = IsVisible(server.PunkBuster && !compactRows);
+        ((FontIcon)row.FindName("RowShield")!).Visibility = IsVisible(server.PunkBuster && compactRows);
+        SetRowTextBrush((TextBlock)row.FindName("RowPunkbusterText")!, "BodyBrush", contrast);
         var players = (TextBlock)row.FindName("RowPlayers")!;
         players.Inlines.Clear();
         var used = new Run { Text = server.MaxPlayers > 0 ? server.PlayerCount.ToString() : "—",
@@ -516,10 +521,14 @@ public sealed partial class ServersPage : Page
             }
         }
         SetFavorite(FavoriteButton, server);
-        if (server.HasReply)
+        if (server.HasReply && !server.PunkBuster)
             UpdateReadyCheck(server);
         else
             ClearReadyCheck();
+        if (server.PunkBuster)
+            RenderPunkBuster();
+        // Not the gold action where joining leads nowhere.
+        JoinButton.Style = StyleFor(server.PunkBuster ? "DefaultButtonStyle" : "AccentButtonStyle");
         UpdateJoinButton();
     }
 

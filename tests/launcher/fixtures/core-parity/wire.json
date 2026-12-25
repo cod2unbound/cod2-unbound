@@ -730,6 +730,248 @@
       "version" : "1.3"
     }
   ],
+  "punkbuster" : [
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyCg==",
+      "value" : null
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXIK",
+      "value" : null
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXAo=",
+      "value" : ""
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwK",
+      "value" : ""
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDAK",
+      "value" : "0"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwwCg==",
+      "value" : "0"
+    },
+    {
+      "key" : "pb",
+      "on" : true,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDEK",
+      "value" : "1"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : true,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwxCg==",
+      "value" : "1"
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDEyOTYyMzA0Cg==",
+      "value" : "12962304"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwxMjk2MjMwNAo=",
+      "value" : "12962304"
+    },
+    {
+      "key" : "pb",
+      "on" : true,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDEyOTYyMzA1Cg==",
+      "value" : "12962305"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : true,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwxMjk2MjMwNQo=",
+      "value" : "12962305"
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDI1Ngo=",
+      "value" : "256"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwyNTYK",
+      "value" : "256"
+    },
+    {
+      "key" : "pb",
+      "on" : true,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDI1Nwo=",
+      "value" : "257"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : true,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwyNTcK",
+      "value" : "257"
+    },
+    {
+      "key" : "pb",
+      "on" : true,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXC0yNTUK",
+      "value" : "-255"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : true,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwtMjU1Cg==",
+      "value" : "-255"
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXC0yNTYK",
+      "value" : "-256"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwtMjU2Cg==",
+      "value" : "-256"
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDIK",
+      "value" : "2"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwyCg==",
+      "value" : "2"
+    },
+    {
+      "key" : "pb",
+      "on" : true,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXCsxCg==",
+      "value" : "+1"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : true,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwrMQo=",
+      "value" : "+1"
+    },
+    {
+      "key" : "pb",
+      "on" : true,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDAxCg==",
+      "value" : "01"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : true,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwwMQo=",
+      "value" : "01"
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXCAxCg==",
+      "value" : " 1"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwgMQo=",
+      "value" : " 1"
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDEgCg==",
+      "value" : "1 "
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwxIAo=",
+      "value" : "1 "
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDF4Cg==",
+      "value" : "1x"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwxeAo=",
+      "value" : "1x"
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXHllcwo=",
+      "value" : "yes"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3Rlclx5ZXMK",
+      "value" : "yes"
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDEuMAo=",
+      "value" : "1.0"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwxLjAK",
+      "value" : "1.0"
+    },
+    {
+      "key" : "pb",
+      "on" : true,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDIxNDc0ODMzOTMK",
+      "value" : "2147483393"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : true,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3RlclwyMTQ3NDgzMzkzCg==",
+      "value" : "2147483393"
+    },
+    {
+      "key" : "pb",
+      "on" : false,
+      "packet" : "/////2luZm9SZXNwb25zZQpccHJvdG9jb2xcMTE4XGhvc3RuYW1lXEFsZGVyXHBiXDQyOTQ5NjcyOTcK",
+      "value" : "4294967297"
+    },
+    {
+      "key" : "sv_punkbuster",
+      "on" : false,
+      "packet" : "/////3N0YXR1c1Jlc3BvbnNlClxwcm90b2NvbFwxMThcaG9zdG5hbWVcQWxkZXJcc3ZfcHVua2J1c3Rlclw0Mjk0OTY3Mjk3Cg==",
+      "value" : "4294967297"
+    }
+  ],
   "statuses" : [
     {
       "address" : "loopback.invalid:28960",
@@ -1227,5 +1469,5 @@
       "version" : "1.3"
     }
   ],
-  "swiftRevision" : "c5872cb6fd6637b6e663c86f2fd3c1581da8ee0c"
+  "swiftRevision" : "006dc868d85edf1b28eb39cdad155d5faedb8506"
 }

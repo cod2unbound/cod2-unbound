@@ -8,7 +8,7 @@ import SwiftUI
 //
 //   LauncherSnapshots OUTPUT [--data GAME_DIR] [--fallback] [--scale2] [--only SCREEN] [--group configs]
 //                            [--increase-contrast] [--reduce-transparency] [--reduce-motion] [--actions] [--minimum]
-//                            [--accessibility] [--overlays]
+//                            [--accessibility] [--overlays] [--offscreen]
 //
 // --data uses the player's own loading screens (private review only; never commit them).
 // --fallback forces the macOS 13–25 material styling. --scale2 adds 2× renders of the same
@@ -22,6 +22,7 @@ import SwiftUI
 // --accessibility reads each Config Studio window's accessibility tree, as VoiceOver would, writes
 // it in reading order to OUTPUT/accessibility, and fails on a control without a name.
 // --overlays opens sheets, popovers and alerts with real clicks and captures them over the window.
+// --offscreen draws the screens (with --screens, only those) without a window on the desktop.
 // --navigation captures Expert's group rail in the active and an inactive window, with the window's
 // sidebar hidden and shown by its own toolbar button, and resized between 1440×900 and 1100×760.
 // Config Studio screens use synthetic loadouts in a private temporary home, removed afterwards.
@@ -374,7 +375,7 @@ final class Watchdog: @unchecked Sendable {
     /// A window-driving check run by `--suite NAME`; snapshots.py runs every suite `--list-suites`
     /// prints, each with a private HOME below its output folder.
     struct Suite: Sendable { let name: String; let run: @MainActor @Sendable (URL) async -> Bool }
-    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions), Suite(name: "recording-page", run: RecordingChecks.run)] }
+    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions), Suite(name: "join-questions", run: ServersChecks.joinQuestions), Suite(name: "recording-page", run: RecordingChecks.run)] }
 
     /// The screens `--group pages` renders: the page screens and every Home, Servers, Library, Settings and About screen.
     static func inPagesGroup(_ screen: String) -> Bool {
@@ -426,12 +427,17 @@ final class Watchdog: @unchecked Sendable {
                                           reduceMotion: arguments.contains("--reduce-motion"))
         let app = NSApplication.shared
         // Match the shipping app: accessory activation can leave a real window inactive.
-        app.setActivationPolicy(.regular)
+        let windowless = arguments.contains("--offscreen") || arguments.contains("join-questions")
+        app.setActivationPolicy(windowless ? .prohibited : .regular)
         LauncherFonts.register()
         guard NSFont(name: LauncherFonts.stencilHeavy, size: 12) != nil, NSFont(name: LauncherFonts.typewriter, size: 12) != nil else {
             fputs("Bundled fonts did not register.\n", stderr); Snapshots.finish(1)
         }
         do { try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true) } catch { fputs("\(error)\n", stderr); Snapshots.finish(1) }
+        if arguments.contains("--offscreen") {
+            Task { @MainActor in Snapshots.finish(await offscreen(chosen ?? Set(screens), output: output) ? 0 : 1) }
+            app.run()
+        }
         if arguments.contains("--contrast") {
             guard let data else { fputs("--contrast needs --data GAME_DIR\n", stderr); Snapshots.finish(2) }
             Snapshots.finish(contrastReport(data: data, output: output) ? 0 : 1)

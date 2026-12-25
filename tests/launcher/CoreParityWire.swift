@@ -54,6 +54,15 @@ enum WireParity {
                                        String(repeating: "a", count: 1023) + "^1X"].map { name in
             ["input": name, "plain": QuakeColors.plain(name), "runs": QuakeColors.runs(name).map { ["text": $0.text, "code": $0.code] }]
         }
+        // How a server says that it uses PunkBuster. Only the lowest byte of the short reply's number counts.
+        let punkbuster: [[String: Any]] = [nil, "", "0", "1", "12962304", "12962305", "256", "257", "-255", "-256", "2", "+1", "01",
+                                           " 1", "1 ", "1x", "yes", "1.0", "2147483393", "4294967297"].flatMap { value -> [[String: Any]] in
+            ["pb", "sv_punkbuster"].map { key in
+                let packet = packet((key == "pb" ? "infoResponse" : "statusResponse") + "\n\\protocol\\118\\hostname\\Alder" + (value.map { "\\\(key)\\\($0)" } ?? "") + "\n")
+                let server = try! WireParser.status(packet, address: address, ping: ping)
+                return ["key": key, "value": value as Any? ?? NSNull(), "packet": packet.base64EncodedString(), "on": server.punkbuster]
+            }
+        }
         let links: [[String: Any]] = [
             "cod2x://connect/LOCALhost:28960/", "COD2X://connect+host.test+password+%22fake%20value%2B%22",
             "cod2x://password%20%22%22%20%2Bconnect%20.a..-:00001", "cod2x://connect%20host%20quit%20x",
@@ -68,7 +77,7 @@ enum WireParity {
             }
             return ["input": value]
         }
-        return ["statuses": statusResults, "merged": snapshot(joined), "protocols": protocols, "masters": masterResults, "colors": colors, "links": links]
+        return ["statuses": statusResults, "merged": snapshot(joined), "protocols": protocols, "masters": masterResults, "colors": colors, "links": links, "punkbuster": punkbuster]
     }
 
     private static func snapshot(_ value: GameServer) -> [String: Any] {
