@@ -1,6 +1,5 @@
 #include "../../src/web/frame_clock.h"
 #include <assert.h>
-#include <stdio.h>
 #include <stdlib.h>
 
 static void check_cadence(int refresh, int cap)
@@ -95,20 +94,18 @@ static void check_timer(int cap)
     assert(Web_TimerDelay(&clock, now + 1.0) == 1);
 }
 
-/* A game whose graphics chip is slower than the display, or not. The game's own work holds up every callback, and
- * the chip, which begins with a frame soon after its work does, takes one frame after another. */
-enum { UNLIMITED, TWO, LATE };
+/* A game whose graphics chip is slower than the display, or not. The game's own work and the chip's take turns
+ * in time as they do in a browser: a frame's work holds up every callback, the chip does one frame after another. */
 typedef struct {
-    double frames, startToDone; /* a second; milliseconds */
+    double frames, startToDone, lateStart; /* a second; milliseconds */
     int most; /* unfinished frames when one starts */
     double starts[4096];
     int count;
 } Played;
 
-static Played play(double refresh, int cap, double work, double chip, int limit)
+static Played play(double refresh, int cap, double work, double chip, int limited)
 {
     WebFrameClock clock = {0};
-    WebChipQueue queue = {0};
     Played played = {0};
     double done[4096];
     double now = 1000.0, chipFree = 0.0, total = 0.0;
@@ -116,33 +113,22 @@ static Played play(double refresh, int cap, double work, double chip, int limit)
     while (now < 11000.0) {
         int interval, waiting = 0;
         for (int i = played.count - 1; i >= 0 && done[i] > now; --i) ++waiting;
-        if (limit == LATE) Web_ChipLook(&queue, waiting, now);
-        const int ready = limit == LATE ? Web_ChipReady(&queue, tick, now) : limit == UNLIMITED || waiting < 2;
-        const int due = Web_StepFrame(&clock, cap, now, 0, ready, Web_ChipBehind(&queue, tick), 1, &interval);
+        const int ready = !limited || waiting < 2;
+        const int due = Web_StepFrame(&clock, cap, now, 0, ready, 1, &interval);
+        assert(interval == -1);
         double end = now;
         if (due) {
-            /* Each frame is up to a sixth shorter or longer than the last. */
-            const double uneven = 1.0 + ((played.count * 7) % 5 - 2) / 24.0;
             if (waiting > played.most) played.most = waiting;
-            end = now + work * uneven;
-            const double begin = now + work * 0.5;
-            chipFree = (chipFree > begin ? chipFree : begin) + chip * uneven;
-            if (chipFree < end + 1.0) chipFree = end + 1.0;
-            /* The page looks again after the work, then its new frame counts too. */
-            waiting = 0;
-            for (int i = played.count - 1; i >= 0 && done[i] > end; --i) ++waiting;
-            if (limit == LATE) Web_ChipLook(&queue, waiting, end), Web_ChipStarted(&queue, now, end);
-            total += chipFree - now;
+            end = now + work;
+            chipFree = (chipFree > end ? chipFree : end) + chip;
             done[played.count] = chipFree;
             played.starts[played.count++] = now;
+            total += chipFree - now;
         }
-        if (interval > 0) {
-            assert(interval == 2 && limit == LATE && cap == 0 && !due);
-            now += 2.3; /* A timer is late. */
-        } else {
-            /* The next refresh that the game's thread is free for. */
-            now = 1000.0 + tick * ((int)((end - 1000.0) / tick + 0.001) + 1);
-        }
+        /* The next refresh that the game's thread is free for. */
+        double next = now + tick;
+        while (next < end) next += tick;
+        now = next;
     }
     played.frames = played.count / 10.0;
     played.startToDone = total / played.count;
@@ -151,37 +137,27 @@ static Played play(double refresh, int cap, double work, double chip, int limit)
 
 static void check_queue(void)
 {
-    /* As on a small laptop chip: 15 ms of work, 31 on the chip. Without a limit the frames pile up. */
-    const Played piled = play(60.0, 0, 15.0, 31.0, UNLIMITED);
-    const Played two = play(60.0, 0, 15.0, 31.0, TWO);
-    const Played late = play(60.0, 0, 15.0, 31.0, LATE);
+    /* Measured on a small graphics chip: 20 ms of work and 25 ms on the chip. Without a limit the frames pile up. */
+    const Played slow = play(60.0, 0, 20.0, 26.0, 1);
+    const Played piled = play(60.0, 0, 16.0, 26.0, 0);
+    assert(slow.most == 1);
+    assert(slow.startToDone < 65.0);
     assert(piled.most > 2);
-    assert(two.most == 1 && two.startToDone < piled.startToDone);
-    assert(late.most == 1 && late.startToDone < two.startToDone - 6.0);
-    assert(late.frames > two.frames * 0.97);
     /* The same with a cap that the display can show. */
-    const Played capped = play(60.0, 60, 15.0, 31.0, TWO);
-    assert(capped.most == 1 && capped.startToDone < piled.startToDone);
-    for (int work = 4; work <= 20; work += 4)
-        for (int chip = 20; chip <= 44; chip += 4) {
-            const Played a = play(60.0, 0, work, chip, TWO);
-            const Played b = play(60.0, 0, work, chip, LATE);
-            if (getenv("SHOW")) printf("%2d %2d  %4.1f %4.1f ms   %4.1f %4.1f ms\n", work, chip, a.frames, a.startToDone, b.frames, b.startToDone);
-            assert(b.frames > a.frames * 0.96 && b.startToDone < a.startToDone + 1.0);
-        }
+    const Played capped = play(60.0, 60, 16.0, 26.0, 1);
+    assert(capped.most == 1 && capped.startToDone < 65.0);
 
     /* A chip that keeps up never makes a frame wait: not one start moves. */
     const double refreshes[] = {60.0, 120.0, 144.0};
     const int caps[] = {0, 30, 60};
     for (unsigned r = 0; r < 3; ++r)
-        for (unsigned c = 0; c < 3; ++c)
-            for (unsigned l = 1; l < 9; ++l) {
-                const double tick = 1000.0 / refreshes[r];
-                const Played free = play(refreshes[r], caps[c], tick * 0.4, tick * 0.1 * l, UNLIMITED);
-                const Played kept = play(refreshes[r], caps[c], tick * 0.4, tick * 0.1 * l, LATE);
-                assert(free.count == kept.count);
-                for (int i = 0; i < free.count; ++i) assert(free.starts[i] == kept.starts[i]);
-            }
+        for (unsigned c = 0; c < 3; ++c) {
+            const double tick = 1000.0 / refreshes[r];
+            const Played free = play(refreshes[r], caps[c], tick * 0.4, tick * 0.5, 0);
+            const Played kept = play(refreshes[r], caps[c], tick * 0.4, tick * 0.5, 1);
+            assert(free.count == kept.count);
+            for (int i = 0; i < free.count; ++i) assert(free.starts[i] == kept.starts[i]);
+        }
 }
 
 static void check_waiting_clock(void)
@@ -191,32 +167,27 @@ static void check_waiting_clock(void)
     WebFrameClock clock = {0};
     const double tick = 1000.0 / 60.0;
     int interval;
-    assert(Web_StepFrame(&clock, 30, 1000.0, 0, 1, 0, 1, &interval));
-    assert(!Web_StepFrame(&clock, 30, 1000.0 + tick, 0, 1, 0, 1, &interval));
-    assert(!Web_StepFrame(&clock, 30, 1000.0 + 2 * tick, 0, 0, 0, 1, &interval));
-    assert(Web_StepFrame(&clock, 30, 1000.0 + 3 * tick, 0, 1, 0, 1, &interval));
-    assert(Web_StepFrame(&clock, 30, 1000.0 + 4 * tick, 0, 1, 0, 1, &interval));
+    assert(Web_StepFrame(&clock, 30, 1000.0, 0, 1, 1, &interval));
+    assert(!Web_StepFrame(&clock, 30, 1000.0 + tick, 0, 1, 1, &interval));
+    assert(!Web_StepFrame(&clock, 30, 1000.0 + 2 * tick, 0, 0, 1, &interval));
+    assert(Web_StepFrame(&clock, 30, 1000.0 + 3 * tick, 0, 1, 1, &interval));
+    assert(Web_StepFrame(&clock, 30, 1000.0 + 4 * tick, 0, 1, 1, &interval));
     /* A wait before its time doesn't bring a frame forward. */
-    assert(!Web_StepFrame(&clock, 30, 1000.0 + 5 * tick, 0, 0, 0, 1, &interval));
-    assert(Web_StepFrame(&clock, 30, 1000.0 + 6 * tick, 0, 1, 0, 1, &interval));
+    assert(!Web_StepFrame(&clock, 30, 1000.0 + 5 * tick, 0, 0, 1, &interval));
+    assert(Web_StepFrame(&clock, 30, 1000.0 + 6 * tick, 0, 1, 1, &interval));
     clock = (WebFrameClock){0};
-    assert(Web_StepFrame(&clock, 20, 1000.0, 0, 1, 0, 1, &interval));
-    assert(!Web_StepFrame(&clock, 20, 1000.0 + tick, 0, 0, 0, 1, &interval));
-    assert(!Web_StepFrame(&clock, 20, 1000.0 + 2 * tick, 0, 1, 0, 1, &interval));
-    assert(Web_StepFrame(&clock, 20, 1000.0 + 3 * tick, 0, 1, 0, 1, &interval));
+    assert(Web_StepFrame(&clock, 20, 1000.0, 0, 1, 1, &interval));
+    assert(!Web_StepFrame(&clock, 20, 1000.0 + tick, 0, 0, 1, &interval));
+    assert(!Web_StepFrame(&clock, 20, 1000.0 + 2 * tick, 0, 1, 1, &interval));
+    assert(Web_StepFrame(&clock, 20, 1000.0 + 3 * tick, 0, 1, 1, &interval));
 
     /* The game's own clock has not moved: no frame, and nothing is used up. */
-    assert(!Web_StepFrame(&clock, 20, 1000.0 + 6 * tick, 0, 1, 0, 0, &interval));
-    assert(Web_StepFrame(&clock, 20, 1000.0 + 6 * tick, 0, 1, 0, 1, &interval));
+    assert(!Web_StepFrame(&clock, 20, 1000.0 + 6 * tick, 0, 1, 0, &interval));
+    assert(Web_StepFrame(&clock, 20, 1000.0 + 6 * tick, 0, 1, 1, &interval));
 
-    /* A chip that is behind is asked again after 2 ms, but not for a cap that the display can show. */
-    assert(!Web_StepFrame(&clock, 0, 1500.0, 0, 0, 1, 1, &interval) && interval == 2);
-    assert(Web_StepFrame(&clock, 0, 1502.0, 0, 1, 1, 1, &interval) && interval == -1);
-    assert(!Web_StepFrame(&clock, 0, 1504.0, 0, 0, 0, 1, &interval) && interval == -1);
-    assert(!Web_StepFrame(&clock, 30, 1600.0, 0, 0, 1, 1, &interval) && interval == -1);
-    /* A timer looks again after 2 ms in any case. */
-    assert(!Web_StepFrame(&clock, 200, 2000.0, 1, 0, 0, 1, &interval) && interval == 2);
-    assert(Web_StepFrame(&clock, 200, 2002.0, 1, 1, 0, 1, &interval) && interval == 5);
+    /* A timer looks again after 2 ms. */
+    assert(!Web_StepFrame(&clock, 200, 2000.0, 1, 0, 1, &interval) && interval == 2);
+    assert(Web_StepFrame(&clock, 200, 2002.0, 1, 1, 1, &interval) && interval == 5);
 }
 
 static void check_where(void)

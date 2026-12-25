@@ -111,75 +111,15 @@ static inline int Web_LimitsQueue(int hidden, int connection, int recording)
     return !hidden && connection == 8 /* CA_ACTIVE */ && !recording;
 }
 
-/* The frames at the chip, oldest first, and what a frame costs in milliseconds:
- * the game's thread its work, the chip the time from when it could begin. */
-typedef struct {
-    double start[2];
-    int count;
-    double looked, lastDone, work, chip;
-} WebChipQueue;
-
-static inline double Web_ChipBegan(const WebChipQueue *queue)
-{
-    return queue->start[0] > queue->lastDone ? queue->start[0] : queue->lastDone;
-}
-
-static inline int Web_ChipBehind(const WebChipQueue *queue, double refresh)
-{
-    return refresh > 0.0 && queue->chip > refresh * 1.15;
-}
-
-/* The chip only says whether a frame is done, and the thread can ask only
- * between its own frames: a frame was done after the last look and before this
- * one. Believe the cost so far as long as it fits in between. */
-static inline void Web_ChipLook(WebChipQueue *queue, int unfinished, double now)
-{
-    if (queue->count > unfinished) {
-        const double began = Web_ChipBegan(queue);
-        const double least = queue->looked - began, most = now - began;
-        if (queue->chip < least) queue->chip += (least - queue->chip) * 0.25;
-        else if (queue->chip > most) queue->chip += (most - queue->chip) * 0.25;
-        queue->lastDone = queue->chip < least ? queue->looked : queue->chip > most ? now : began + queue->chip;
-        queue->start[0] = queue->start[1];
-        /* Of two frames at once the second tells nothing. */
-        if (queue->count > unfinished + 1) queue->lastDone = now;
-        queue->count = unfinished;
-    }
-    queue->looked = now;
-}
-
-/* A chip slower than the display always has a frame waiting, and that frame is
- * as old as its wait. Start it so that its work ends when the chip gets free:
- * the chip loses no time and the player's input is newer. A chip that keeps up
- * with the display only has the limit of two. The millisecond is for a page that
- * looks every 2 ms: rather a little early than a chip without work. */
-static inline int Web_ChipReady(const WebChipQueue *queue, double refresh, double now)
-{
-    if (queue->count >= 2) return 0;
-    if (!queue->count || !Web_ChipBehind(queue, refresh)) return 1;
-    return Web_ChipBegan(queue) + queue->chip - now <= queue->work + 1.0;
-}
-
-static inline void Web_ChipStarted(WebChipQueue *queue, double start, double end)
-{
-    if (queue->count == 2) return;
-    queue->start[queue->count++] = start;
-    queue->work += (end - start - queue->work) * 0.2;
-}
-
 /* One callback: whether a frame starts, and when to call again (-1: with the
- * display). A frame that waits for the chip keeps its place on a cap's clock.
- * For a chip that is behind, look again before the next refresh. A cap that the
- * display can show stays on the refreshes. */
-static inline int Web_StepFrame(WebFrameClock *clock, int cap, double now, int timer, int ready, int behind, int moved,
-                                int *interval)
+ * display). A frame that waits for the chip keeps its place on a cap's clock. */
+static inline int Web_StepFrame(WebFrameClock *clock, int cap, double now, int timer, int ready, int moved, int *interval)
 {
     int due = ready && moved && Web_FrameDue(clock, cap, now);
     /* FrameDue goes by the time since the last callback, also one that only waited. */
     if (!ready) clock->previousCallback = now;
     /* Don't spin on a full queue. */
-    if (ready) *interval = timer ? Web_TimerDelay(clock, now) : -1;
-    else *interval = timer || (behind && cap <= 0) ? 2 : -1;
+    *interval = !timer ? -1 : ready ? Web_TimerDelay(clock, now) : 2;
     return due;
 }
 
