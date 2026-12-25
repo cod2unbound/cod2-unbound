@@ -851,6 +851,8 @@ The game worker asks the page to open links. Confirming the CoD2x update opens t
 
 The 25 December review at `bf9e746e` covers one more startup argument. A CoD2x start can add `+set m_rinput`, described under the client controls. The engine reads 32 commands and drops the rest. The fullest start of a new player stays within that, which `tests/browser/game_launch.mjs` checks. The links and `linux_common.c` are unchanged.
 
+The 25 December review at `18001a45` found one changed dependency, the game page's stylesheet. Its loading panel has a plain background in place of a picture. The links, the startup arguments and the page itself are unchanged.
+
 ## Browser retail menu controls
 
 Both editions use the native menu logic with the browser's 32-bit layouts. This covers list drawing and selection, scrollbar hit regions, text wrapping, field editing, key bindings and menu scripts. Reading a floating-point list identifier as an integer left the server and map lists with a count of zero. The same 25-row test exercises the Mac and wasm32 handlers. In Chrome, five wheel steps down and one up selected the fifth server, and Server Info queried that server. The saved map index followed wheel and arrow input in Start New Server.
@@ -1254,7 +1256,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "af540807fc367a9e3e5eb91b1dda8bac6e81187f",
+      "reviewed": "18001a45db2df9a26341a2b99877ec59c723d608",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
