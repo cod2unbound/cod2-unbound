@@ -445,15 +445,9 @@ struct ConfigAppliedSuggestion: Identifiable {
             return ("CoD2 Unbound source \(parts.count == 3 ? String(parts[2]) : source.sourceURL)", nil)
         }
         let url = URL(string: source.sourceURL)
-        return (url?.host.map { "\($0) · \(Self.sourceDate(source.sourceDate))" } ?? source.sourceURL, url)
+        return (url?.host.map { "\($0) · \(ReadyCheckPresentation.sourceDate(source.sourceDate))" } ?? source.sourceURL, url)
     }
     /// A source's ISO date (“2026-10-04”) in the app's date style (“04 OCT 2026”); anything else as written.
-    static func sourceDate(_ text: String) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "yyyy-MM-dd"; formatter.timeZone = .current
-        guard let date = formatter.date(from: String(text.prefix(10))) else { return text }
-        return "checked " + StencilDate.day(date) + " " + String(Calendar.current.component(.year, from: date))
-    }
     func evidenceText(_ suggestion: ConfigCheckupSuggestion) -> String {
         suggestion.evidence.first { $0.kind == .inference }?.detail ?? "Based on your settings"
     }

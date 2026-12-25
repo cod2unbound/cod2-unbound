@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using CoD2Unbound.Core;
 using CoD2Unbound.Windows.ViewModels;
 using Microsoft.UI.Xaml;
@@ -83,10 +82,8 @@ public sealed partial class ServersPage
         string label = refreshing is not null ? "Refreshing…" :
             readyRefreshing ? "Checking…" :
             model.GameRunning ? "Join" :
-            readyCheck is { ProfileId: not null, Overrides.IsEmpty: true } && readyChosenName is { } chosen
-                ? $"Join with {chosen}"
-                : readyCheck is { State.Report: { Status: ConfigReadyStatus.NeedsChanges, Fits: false }, Overrides.IsEmpty: true }
-                    ? "Join Anyway" : "Join";
+            readyCheck is { State.Report: { Status: ConfigReadyStatus.NeedsChanges, Fits: false }, Overrides.IsEmpty: true } ? "Join Anyway" :
+            readyCheck is { ProfileId: not null, Overrides.IsEmpty: true } && readyChosenName is { } chosen ? $"Join with {chosen}" : "Join";
         JoinButtonLabel.Text = label;
         string? name = (ServerList.SelectedItem as ServerRow)?.Name;
         AutomationProperties.SetName(JoinButton, name is null ? label : $"{label} {name}");
@@ -116,15 +113,16 @@ public sealed partial class ServersPage
             }
         }
 
+        var words = WordsFor(report, chosen);
         if (readyCheck is { Overrides.IsEmpty: false } fixedCheck && report is not null)
         {
             tone = "PositiveBrush";
             panel.Children.Add(ReadyHeading("Fixed for this server only", tone));
-            foreach (string line in FixValues(fixedCheck.Overrides))
-                panel.Children.Add(MonoCaption(line));
-            panel.Children.Add(Caption($"Your “{chosen}” loadout is unchanged. {DiscardChanges}"));
-            foreach (var item in report.Changes.Where(item => !fixedCheck.Overrides.ContainsKey(item.Setting)))
-                panel.Children.Add(Caption(RuleProblem(report, item)));
+            panel.Children.Add(Caption($"{ServerReadyWords.Values(fixedCheck.Overrides, session.ServerCatalog, ReadyMode)} while you play here. Your “{chosen}” loadout is unchanged."));
+            // What the fix can't change, which the player still has to know.
+            foreach (var (_, text) in words.Changes.Where(change => !fixedCheck.Overrides.ContainsKey(change.Setting)))
+                panel.Children.Add(Caption(text));
+            panel.Children.Add(Caption(DiscardChanges));
             focus = ReadyAction("Undo", UndoReadyChoiceAsync, "Undo the fix for this server");
             panel.Children.Add(focus);
         }
@@ -134,30 +132,17 @@ public sealed partial class ServersPage
             panel.Children.Add(ReadyHeading($"Using your “{chosen}” loadout for this game. {active} stays as it is.", tone));
             focus = ReadyAction("Undo", UndoReadyChoiceAsync, "Go back to your active loadout for this game");
             panel.Children.Add(focus);
-            if (report.Status == ConfigReadyStatus.Unknown)
-                AddUnknown(panel);
-            else if (!report.Fits)
-                AddNeedsChanges(panel, report, alternative, chosen);
-            if (report.Status != ConfigReadyStatus.Unknown)
-                AddDetails(panel, report);
+            AddFinding(panel, words, alternative);
         }
-        else if (report is null)
-        {
-            panel.Children.Add(ReadyHeading("We can’t check this server"));
-            panel.Children.Add(Caption("Configs aren’t available, so we can’t compare your loadout with this server’s rules."));
-        }
-        else if (report.Status == ConfigReadyStatus.Unknown)
-            focus = AddUnknown(panel);
         else
         {
-            tone = report.Fits ? "PositiveBrush" : "AddressBrush";
-            if (!report.Fits)
-                AddNeedsChanges(panel, report, alternative, chosen);
-            else
-                panel.Children.Add(ReadyHeading($"Your “{chosen}” loadout is ready for this server", tone));
-            if (report.Details.Any(item => item.ServerOwned))
-                panel.Children.Add(Caption("This server sets some of your settings when you join. Some of them can stay that way after you leave."));
-            AddDetails(panel, report);
+            tone = words.Kind switch
+            {
+                ServerReadyKind.Matches or ServerReadyKind.ServerSets => "PositiveBrush",
+                ServerReadyKind.NeedsChange => "AddressBrush",
+                _ => null
+            };
+            focus = AddFinding(panel, words, alternative);
         }
 
         bool contrast = shell.IsHighContrast;
@@ -175,15 +160,40 @@ public sealed partial class ServersPage
             JoinButton.Focus(FocusState.Programmatic);
     }
 
-    private void AddNeedsChanges(StackPanel panel, ConfigReadyReport report, ConfigProfile? alternative, string chosen)
-    {
-        var problems = report.Changes;
-        string changes = problems.Length == 1 ? "one change" : $"{problems.Length} changes";
-        panel.Children.Add(ReadyHeading($"Your “{chosen}” loadout needs {changes} here", "AddressBrush"));
-        foreach (var problem in problems)
-            panel.Children.Add(Caption(RuleProblem(report, problem)));
+    private ServerReadyWords WordsFor(ConfigReadyReport? report, string loadout) =>
+        ServerReadyWords.For(report, loadout, session.ServerCatalog, session.ServerRules, ReadyMode);
 
-        if (!report.Fixes.IsEmpty)
+    /// What the check found, and what can be done about it. The button is the one that asks the server again.
+    private Button? AddFinding(StackPanel panel, ServerReadyWords words, ConfigProfile? alternative)
+    {
+        switch (words.Kind)
+        {
+            case ServerReadyKind.Unavailable:
+                panel.Children.Add(ReadyHeading(words.Title));
+                panel.Children.Add(Caption(words.Message!));
+                return null;
+            case ServerReadyKind.Unknown:
+                return AddUnknown(panel, words);
+            case ServerReadyKind.NeedsChange:
+                AddNeedsChanges(panel, words, alternative);
+                break;
+            default:
+                panel.Children.Add(ReadyHeading(words.Title, "PositiveBrush"));
+                if (words.Kind == ServerReadyKind.ServerSets)
+                    panel.Children.Add(Caption(ServerReadyWords.ServerSetsNote));
+                break;
+        }
+        AddDetails(panel, words);
+        return null;
+    }
+
+    private void AddNeedsChanges(StackPanel panel, ServerReadyWords words, ConfigProfile? alternative)
+    {
+        panel.Children.Add(ReadyHeading(words.Title, "AddressBrush"));
+        foreach (var (_, text) in words.Changes)
+            panel.Children.Add(Caption(text));
+
+        if (!words.Fixes.IsEmpty)
             panel.Children.Add(ReadyAction("Fix for This Server Only", ConfirmReadyFixAsync, tooltip:
                 "Use the server’s values while you play here only. Your loadout doesn’t change."));
         if (alternative is { } profile)
@@ -191,41 +201,37 @@ public sealed partial class ServersPage
                 $"Your “{profile.DisplayName}” loadout already suits this server. Use it for this game only."));
     }
 
-    private Button AddUnknown(StackPanel panel)
+    private Button AddUnknown(StackPanel panel, ServerReadyWords words)
     {
-        panel.Children.Add(ReadyHeading("We don’t know this server’s rules"));
-        panel.Children.Add(Caption("You can still join. Ask the server again if you want to check its rules."));
-        var button = ReadyAction(readyRefreshing ? "Checking…" : "Check again", CheckReadyAgainAsync, requiresStopped: false);
+        panel.Children.Add(ReadyHeading(words.Title));
+        panel.Children.Add(Caption(words.Message!));
+        var button = ReadyAction(readyRefreshing ? "Checking…" : "Check Again", CheckReadyAgainAsync, tooltip: "Ask this server for its current rules", requiresStopped: false);
         button.IsEnabled = !readyRefreshing;
         panel.Children.Add(button);
         return button;
     }
 
-    private void AddDetails(StackPanel panel, ConfigReadyReport report)
+    private void AddDetails(StackPanel panel, ServerReadyWords words)
     {
-        var link = new HyperlinkButton { Content = readyExpanded ? "Hide details" : "Details", Padding = new Thickness(0, 4, 0, 4) };
+        var link = new HyperlinkButton { Content = readyExpanded ? "Hide Details" : "Details", Padding = new Thickness(0, 4, 0, 4) };
         var details = new StackPanel { Spacing = 4, Visibility = IsVisible(readyExpanded) };
         link.Click += (_, _) =>
         {
             readyExpanded = !readyExpanded;
-            link.Content = readyExpanded ? "Hide details" : "Details";
+            link.Content = readyExpanded ? "Hide Details" : "Details";
             details.Visibility = IsVisible(readyExpanded);
         };
-        string name = QuakeColors.Plain(readyServer!.Name);
-        details.Children.Add(Caption(report.Status == ConfigReadyStatus.MatchesKnownRules
-            ? $"Your saved settings match the rules listed for {name}. Only those settings are checked."
-            : $"These are the rules we can check for {name}. The server can apply other rules during play."));
-        foreach (string id in report.RulesetIds)
-            details.Children.Add(MonoCaption($"Rules: {session.ServerRules.RuleSet(id)?.Title ?? id} ({id})"));
-        foreach (var setting in report.Details)
+        if (words.Message is { } message)
+            details.Children.Add(Caption(message));
+        if (words.ServerSets is { } sets)
+            details.Children.Add(Caption(sets));
+        foreach (string line in words.Exact)
         {
-            if (setting.ServerOwned)
-                details.Children.Add(Caption(RuleProblem(report, setting)));
-            if (setting.Value is { } value)
-                details.Children.Add(MonoCaption(setting.Setting + " = " + value));
+            var text = MonoCaption(line);
+            text.TextWrapping = TextWrapping.Wrap;
+            text.IsTextSelectionEnabled = true;
+            details.Children.Add(text);
         }
-        foreach (var (key, value) in report.Facts.OrderBy(pair => pair.Key, StringComparer.Ordinal))
-            details.Children.Add(MonoCaption(key + " = " + value));
         panel.Children.Add(link);
         panel.Children.Add(details);
     }
@@ -257,25 +263,6 @@ public sealed partial class ServersPage
         return button;
     }
 
-    private string RuleProblem(ConfigReadyReport report, ConfigRuleEvaluation problem)
-    {
-        if (problem.Setting == "wait")
-            return "Binds that pause between commands won’t work here because this server turns pauses off.";
-        if (problem.Setting == "com_maxfps")
-        {
-            var bounds = report.RulesetIds.SelectMany(id => session.ServerRules.ResolvedRules(id))
-                .FirstOrDefault(rule => rule.Setting == problem.Setting)?.Constraint;
-            if (bounds is { Minimum: { } min, Maximum: { } max } && problem.Value is { } value)
-                return $"This loadout uses a limit of {value}. This server allows {min:0}–{max:0}.";
-            return "This loadout’s display limit differs from the server setting.";
-        }
-        string title = session.ServerCatalog.Setting(problem.Setting)?.Title ?? problem.Setting;
-        return $"{title}. {problem.Reason}";
-    }
-
-    private static IEnumerable<string> FixValues(ImmutableDictionary<string, string> values) =>
-        values.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + " = " + pair.Value);
-
     private Task CheckReadyAgainAsync() => shell.RunAsync(async () =>
     {
         if (readyCheck is not { } check || readyServer is not { } server)
@@ -304,12 +291,11 @@ public sealed partial class ServersPage
 
     private Task ConfirmReadyFixAsync() => shell.RunAsync(async () =>
     {
-        if (session.ClientIsRunning || readyCheck is not { State.Report: { } report } check)
+        if (session.ClientIsRunning || readyServer is null || readyCheck is not { State.Report: { } report } check)
             return;
-        var details = new StackPanel { Spacing = 8, Children = { Body("The game will use these values while you play here.") } };
-        foreach (string line in FixValues(report.Fixes))
-            details.Children.Add(MonoCaption(line));
-        details.Children.Add(Body($"Your “{check.ChosenProfile?.DisplayName}” loadout is unchanged. {DiscardChanges}"));
+        string loadout = check.ChosenProfile?.DisplayName ?? "";
+        var details = Body($"While you play on {QuakeColors.Plain(readyServer.Name)}, the game uses {string.Join(", ", WordsFor(report, loadout).Fixes)}. " +
+            $"Your “{loadout}” loadout doesn’t change. {DiscardChanges}");
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot, RequestedTheme = shell.DialogTheme, Title = "Fix for this server only?",

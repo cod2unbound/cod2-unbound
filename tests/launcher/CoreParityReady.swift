@@ -34,6 +34,8 @@ enum ReadyParity {
             ("wait bind", base, [], text + "bind MOUSE5 \"+attack; wait; -attack\"\n", [], .cod2x, 2, true),
             ("dynamic bind", base, [], text + "bind MOUSE5 \"vstr script\"\n", [], .cod2x, 2, true),
             ("the game's own Pause key", base, [], text + "bind PAUSE \"toggle cl_paused\"\n", [], .cod2x, 2, true),
+            ("only what the server sets", base, [], text.replacingOccurrences(of: "333", with: "250").replacingOccurrences(of: "snaps \"40\"", with: "snaps \"20\""), [], .cod2x, 2, true),
+            ("a fix and a bind that stays", base, [], text + "bind MOUSE5 \"+attack; wait; -attack\"\nseta m_filter \"1\"\n", ["M_FILTER"], .cod2x, 2, true),
             ("missing value", base, [], "seta com_maxfps 250\n", [], .cod2x, 2, true),
         ]
         for (name, fields) in [("no protocol", [:]), ("no competitive flag", ["protocol":"120", "fs_game":""]),
@@ -54,7 +56,12 @@ enum ReadyParity {
             let server = GameServer(address: "localhost", fields: fields, ping: 12, players: [],
                 observedAt: age.map { Date(timeIntervalSinceNow: -Double($0)) }, queryConflicts: conflicts)
             let report = checker.evaluate(server: server, profile: profile, mode: mode, requireFresh: requireFresh)
-            return ["name": name, "fields": fields, "conflicts": conflicts, "input": bytes.base64EncodedString(), "locks": locks,
+            let words = ReadyCheckPresentation(report: report, loadout: "Fixture", rules: rules,
+                                               spec: { catalog.setting(named: $0).flatMap { ConfigSettingSpec(setting: $0, mode: mode) } }, title: { catalog.setting(named: $0)?.title })
+            return ["words": ["kind": words.kind.rawValue, "title": words.title, "message": words.message as Any? ?? NSNull(), "changes": words.changes.map(\.text),
+                              "serverSets": words.serverSets as Any? ?? NSNull(), "fixes": words.fixes, "exact": words.exact,
+                              "values": ReadyCheckPresentation.values(report.fixes) { catalog.setting(named: $0).flatMap { ConfigSettingSpec(setting: $0, mode: mode) } }],
+                    "name": name, "fields": fields, "conflicts": conflicts, "input": bytes.base64EncodedString(), "locks": locks,
                     "mode": mode.rawValue, "age": age as Any? ?? NSNull(), "requireFresh": requireFresh, "summary": report.summary,
                     "status": report.status.rawValue, "ids": report.rulesetIDs, "fixes": report.fixes, "facts": report.facts,
                     "details": report.details.map { ["setting": $0.setting, "status": $0.status.rawValue, "reason": $0.reason] },

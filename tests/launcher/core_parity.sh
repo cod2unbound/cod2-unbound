@@ -117,7 +117,7 @@ python3 -B "$root/tests/launcher/custom_content_fixture.py" --synthetic "$scratc
     "$root/tests/launcher/CoreParityUpdateHosting.swift" "$scratch/UpdateHostingParityReference.swift" \
     "$root/launcher/ConfigRules.swift" "$root/tests/launcher/CoreParityStudio.swift" \
     "$root/launcher/ConfigChecker.swift" "$root/tests/launcher/CoreParityChecker.swift" \
-    "$root/launcher/ConfigReadyCheck.swift" "$root/launcher/ConfigCheckup.swift" "$root/launcher/ConfigChains.swift" \
+    "$root/launcher/ConfigReadyCheck.swift" "$root/launcher/ReadyCheckWords.swift" "$root/launcher/ConfigCheckup.swift" "$root/launcher/ConfigChains.swift" \
     "$root/tests/launcher/CoreParityReady.swift" "$root/tests/launcher/CoreParityLibrary.swift" "$root/tests/launcher/CoreParityRecordings.swift" \
     "$root/tests/launcher/CoreParityChains.swift" "$root/tests/launcher/CoreParityCheckup.swift" \
     "$root/tests/launcher/CoreParityExtras.swift" "$scratch/ExtrasParityReference.swift" \

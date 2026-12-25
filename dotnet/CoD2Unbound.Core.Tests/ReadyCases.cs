@@ -232,6 +232,16 @@ internal static partial class Program
                 }
                 Sequence(row.GetProperty("limitations").EnumerateArray().Select(item => item.GetString()),
                     result.Limitations.Select(item => (string?)item));
+                var words = ServerReadyWords.For(result, "Fixture", ConfigCatalog.LoadBundled(), ConfigRules.LoadBundled(), mode);
+                var said = row.GetProperty("words");
+                Equal(said.String("kind"), Camel(words.Kind.ToString()));
+                Equal(said.String("title"), words.Title);
+                Equal(said.String("message"), words.Message);
+                Equal(said.String("serverSets"), words.ServerSets);
+                Sequence(said.Strings("changes"), words.Changes.Select(change => change.Text));
+                Sequence(said.Strings("fixes"), words.Fixes);
+                Equal(said.String("values"), ServerReadyWords.Values(result.Fixes, ConfigCatalog.LoadBundled(), mode));
+                Sequence(said.Strings("exact"), words.Exact);
                 if (result.Fixes.IsEmpty)
                     return;
                 var connection = new ConfigServerConnection();
