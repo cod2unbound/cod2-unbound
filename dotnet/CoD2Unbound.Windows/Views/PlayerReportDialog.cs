@@ -292,6 +292,10 @@ internal sealed class PlayerReportDialog : ContentDialog
             ShowForm();
         // The bar stands where the answer will.
         form.Children.Insert(form.Children.IndexOf(notice), progress);
+        // With every control off, the keyboard would go to the window behind the sheet.
+        formView.IsTabStop = true;
+        formView.UpdateLayout();
+        formView.Focus(FocusState.Programmatic);
         SetEnabled(false);
         PrimaryButtonText = "Sending…";
         IsPrimaryButtonEnabled = false;
@@ -378,6 +382,7 @@ internal sealed class PlayerReportDialog : ContentDialog
             Hide();
         };
         var link = new HyperlinkButton { Content = "Open on GitHub", NavigateUri = address, Padding = new Thickness(0, 4, 0, 4) };
+        link.Loaded += (_, _) => link.Focus(FocusState.Programmatic);
         this.FitSheetBody(new StackPanel
         {
             Spacing = 12,
@@ -388,7 +393,6 @@ internal sealed class PlayerReportDialog : ContentDialog
                     "Somebody may ask in the issue for a saved problem report: one file with the logs, names and passwords blanked.", save, grouped: true) }
             }
         });
-        link.Focus(FocusState.Programmatic);
         Announce("Your report is on GitHub.");
     }
 
