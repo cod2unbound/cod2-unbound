@@ -26,7 +26,7 @@ import { recordEnd, recordStart, watchUsage } from "@/lib/usage-watch.ts"
 
 type Listener = () => void
 /** The one sheet that is open over the page, if any. Settings is a dialog of its own and can lie under one. */
-export type SheetName = "jump" | "shortcuts" | "news" | "report" | "key" | "saveReport" | "log" | "acknowledgements" | Question
+export type SheetName = "jump" | "shortcuts" | "news" | "report" | "key" | "saveReport" | "log" | "allowReports" | "acknowledgements" | Question
 
 /* Page-level state that is not owned by one controller: which page, the notice line, the update check. */
 class PageState {
