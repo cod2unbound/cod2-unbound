@@ -166,6 +166,7 @@ rebuilt for these entries: the local Linux image has no 32-bit C library.
 | String file name bound | [`stringed_interface.c`](../../src/PC/stringed/stringed_interface.c), `SE_R_ListFiles` | Builds two string file paths with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | Accuracy graph name bound | [`g_weapon_load_obj.c`](../../src/PC/game/g_weapon_load_obj.c), `G_ParseWeaponAccurayGraphs` | Builds the graph file paths from weapon data with `sprintf`. | Uses `Com_sprintf`. | Source inspection. |
 | Command reply and vote text | [`g_cmds_mp.c`](../../src/PC/game_mp/g_cmds_mp.c), `ClientCommand`, `Cmd_CallVote_f`, and [`g_main_mp.c`](../../src/PC/game_mp/g_main_mp.c), `CheckVote` | Builds responses and queued vote text through a shared scratch string. | Bounds the reply and keeps the closing quote. Queued votes have room for the command and terminating newline. | `format_calls` checks the reply and both vote paths. |
+| Key hash of a joining player | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_GetChallenge` | Asks the key server about a player by address only and leaves the hash of the key out. Two players behind one address can then get one number, and a temporary ban or `banClient` meets both or the wrong one. | Passes the hash on as the player sent it, on every platform and in both editions. The key server answers for that key, so each player has a number of their own. | The Mac 1.3 program passes the third word of `getchallenge` on (`0x17dc80`). Our Mac server and the original 1.3 Linux server, each with a stand-in key server: two players from one address had two numbers, one was kicked and refused, the other played on. |
 | Authorization and match summary text | [`sv_client_mp.c`](../../src/PC/server_mp/sv_client_mp.c), `SV_AuthorizeRequest`, and [`sv_main_mp.c`](../../src/PC/server_mp/sv_main_mp.c), `SVC_GameCompleteStatus` | Formats replies through a shared scratch string and copies the game name without a destination bound. | Formats into caller-owned buffers with room for the fields the server already accepts. The match summary uses the same capacity as the ordinary status reply. | `format_calls` checks the game-name copy and both reply formatters. |
 | Original edition item mask | [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), `CG_RegisterItems` | Original copies the item mask without a destination bound. | Original fits the item mask to the destination and reads only the supplied mask bytes. CoD2x retains its existing overflow error. | `format_calls` checks the Original bounds. `items` exercises the Original bounds and the CoD2x rejection under ASan. |
 | Model and shellshock paths | [`cg_weapons.c`](../../src/PC/cgame_mp/cg_weapons.c), model registration, and [`cg_shellshock.c`](../../src/PC/cgame_mp/cg_shellshock.c), `CG_LoadShellShockDvars` | Builds client asset paths with an unbounded formatter or the shared scratch string. | Bounds these paths, preserving the shellshock extension. | `format_calls` checks seven model paths and the shellshock loader. |
@@ -444,6 +445,8 @@ The browser forwards each nonempty engine loading string to the page on the main
 
 The 25 December review at `af540807` found one changed dependency, the page. Its changes concern full screen, the raw mouse and one more startup argument. The loading messages and what shows them are unchanged.
 
+The 25 December review at `4bfefaea` found one changed dependency, the page. Its changes concern a page that is left and a hosted server that ends with an error. The loading messages and what shows them are unchanged.
+
 ## Browser card for a server that needs PunkBuster
 
 When a server started from the launcher sends the player away for PunkBuster, the game thread tells the page so next to the wrong password flag it already had (`host_main_loop.c`). The page's starting card then names the reason, keeps the server's own sentence, which the game prints, behind Show Details, and closes the game. A server joined from the game's own menu shows the game's error box, as on the other systems.
@@ -586,6 +589,8 @@ Whatever row the table gives a card, the browser then sets the eight values of t
 
 Stock initializes recommended settings on first launch and preserves custom settings when upgrading an existing browser profile. With an outdated checksum or changed hardware, accepting the Chrome confirmation selected 640×480 and declining preserved 1024×768. CoD2x records hardware at startup and preserves the profile's existing checksum and graphics preferences.
 
+The 25 December review at `4bfefaea` found one changed dependency, `common.c`. Only its error path has a new browser part. The detection and the question about recommended settings are unchanged.
+
 ## Browser automatic texture detail
 
 The browser shares the native port's Windows 1.3 texture tiers. At a 256 MB texture budget the DX7 renderer selected full detail for all three maps. DX9 selected full detail for color and normal maps and one mip level lower for specular maps. With each edition and renderer, the automatic and corresponding manual settings produced byte-identical 800×600 Farmhouse captures. The Mac reported a 1024 MB texture budget on the same machine. In each edition, switching only the DX9 specular maps to full detail changed 5,473 pixels in the same 800×600 frame. Issue #762 tracks the browser budget.
@@ -601,6 +606,8 @@ The 25 December review at `af540807` covers full screen by the first click or ke
 Some browsers tell a page a made-up size for the screen until full screen is on. The browser's picture then takes the real size without `vid_restart`, which the game refuses while it runs a server: between two frames the page's request (`src/web/fit_display.c`) makes the window, the scene and the renderer's own targets again (`r_init`'s browser part) and writes the size where `CL_InitRenderer`, `UI_Init` and `CG_Init` had copied it. Nothing that was loaded is loaded again. In Brave on macOS the menu and a match looked the same after it as after a `vid_restart` at the same size, with Direct3D 9 and with DirectX 7, and a match hosted in the tab filled the screen while its guest played on. Mac and Windows get the size from the system and keep the original way.
 
 The 25 December review at `488525c3` covers this, the first picture of Original 1.3 and the leftovers of the 0.6.0 pages. The reviews that depend on the page, `common.c`, `r_init.c` or `CDirect3DDevice.c` and their browser files were read against it. The page no longer sends `vid_restart` by itself and asks for the new size instead; the start arguments and their order are as before. `r_init`'s scene and aspect ratio are made by the same lines as before, now from two places. Mouse, keys and the way a frame is handed out are unchanged.
+
+The 25 December review at `4bfefaea` found one changed dependency, the page. Its changes concern a page that is left and a hosted server that ends with an error. The display modes and settings are unchanged.
 
 ## Browser DX9 float-depth program image
 
@@ -681,6 +688,8 @@ At `306a28da` the drawing layer leaves a vertex layout bound after its draw. The
 
 CoD2x reads and saves the active multiplayer profile in main when a mod is active. The browser uses the native tokenizer for server archive names. During a demo, listing the movie directory preserves its name so the filesystem can find the player's movie packs. Loose demo files still resolve under main. The arm64 and wasm32 policy tests cover the active and inactive profile, quoted archive names, version-dependent stock files and server-list clearing. The full browser client read a config contained only in a movie archive during playback. The same console command reported the file missing before playback and after disconnect. This archive check also passed with native CoD2x playback settings enabled in Chrome. Natural demo completion restored the prior developer value, and an ordinary listen match restored its own cheat restrictions. Movie archive visibility in the immediate nextdemo callback is tracked separately in #695.
 
+The 25 December review at `4bfefaea` found one changed dependency, the browser part of `FS_AddGameDirectory`. A page that starts its own server leaves the player's downloads out from the first look at the folder, not only once the server runs. Which profile and which of zPAM's archives are chosen is unchanged.
+
 ## Browser DX7 light-grid lookup and directional lighting
 
 The browser reads the native unsigned grid keys and uses the preceding grid point when a lookup falls between entries. The light fitter uses the typed ambient material flag, reserves space for the sun light and derives the other lights from eight native basis directions. The original Wasm projection failed a grid sample between two points. The later projection with an empty direction table returned no diffuse component for a directional sample. An arm64 and wasm32 fixture checked exact points, samples before, between and after them, the ambient-only material, a one-light budget and all eight directional samples. Both browser editions produced the native direction and intensity values. In the 800×600 stock Farmhouse replay, the rifle and crate crops improved from 4.798 and 5.186 to 0.153 and 0.118 mean absolute RGB error against Mac. In the 1920×1080 Toujane replay, both editions improved the early Webley cylinder from 4.563 to 0.396.
@@ -718,6 +727,8 @@ The 15 December review at `2de4b4b4` covers launch recovery in #940. The page re
 The 15 December check at `9d6281cd` covers #961. The page’s connection callback now clears a web error when file data arrives over the game connection. The keyboard handlers are unchanged. In Chrome, both editions accepted the console Quit command after a server transfer, returned to the launcher, joined again with the installed file and accepted Quit a second time.
 
 The 25 December review at `af540807` covers full screen by the first click or key, and the raw mouse. The page listens for the whole press of the main button on the picture and for keys that reach it; both go to the game as before, and the request for full screen comes after them. An unlocked mouse during that request is not taken for Escape. Escape ends a request that still waits. When the raw mouse setting changes during capture, the page asks the browser again for the same capture; if the browser refuses, the old one stays. The console key, the keyboard and both input sources are unchanged.
+
+The 25 December review at `4bfefaea` found one changed dependency, the page. Its changes concern a page that is left and a hosted server that ends with an error. The console key and the keyboard are unchanged.
 
 ## Browser console viewport height
 
@@ -867,6 +878,8 @@ The 25 December review at `bf9e746e` covers one more startup argument. A CoD2x s
 
 The 25 December review at `18001a45` found one changed dependency, the game page's stylesheet. Its loading panel has a plain background in place of a picture. The links, the startup arguments and the page itself are unchanged.
 
+The 25 December review at `4bfefaea` found two changed dependencies, the page and `common.c`. Their changes concern a page that is left and a hosted server that ends with an error. The links and the startup arguments are unchanged.
+
 ## Browser retail menu controls
 
 Both editions use the native menu logic with the browser's 32-bit layouts. This covers list drawing and selection, scrollbar hit regions, text wrapping, field editing, key bindings and menu scripts. Reading a floating-point list identifier as an integer left the server and map lists with a count of zero. The same 25-row test exercises the Mac and wasm32 handlers. In Chrome, five wheel steps down and one up selected the fifth server, and Server Info queried that server. The saved map index followed wheel and arrow input in Start New Server.
@@ -937,9 +950,11 @@ In both editions a player who joins a match hosted in a browser is told only abo
 
 Players in other browsers reach such a match from the relay's one address. The rule that an address has one unfinished connection (Server client input) leaves that address out, or the second of two players who join in the same moment would be sent back to the menu (`Web_FromMatchAddress`). The relay limits each of them instead, to eight connections. Players on a computer keep the rule.
 
-The original game's question to the key server about such a player names the hash of their key, as the 1.3 protocol allows and CoD2x does (`SV_GetChallenge`). The relay then gives each of them a number of their own to be banned by. For everybody else the question is the Mac's.
+The question to the key server about a player names the hash of their key, as on the desktop (`SV_GetChallenge`). A browser host passes on only what can be a hash. The relay then gives each player in another browser a number of their own to be banned by. The relay holds a player's question to a server until the key it names has been shown, but only for a short time, so a silent key server never keeps anybody out.
 
 In a CoD2x match hosted in a browser a mod's `getHWID()` gives the ID a player joined with (`SV_Cod2xClientHwid`), which the relay checked. On the Mac and Windows it gives the player's current setting, as CoD2x does; a changed page could send another player's in the middle of the match.
+
+The 25 December review at `4bfefaea` covers the hash above and the files of a match. A player who lacks a map or mod of the host is sent to the relay for it first (`src/web/match_files.c`, which wraps `SV_WriteDownloadToClient`). The relay asks the host's page for the file and passes it on without keeping it. If that fails, the server sends the file over the game connection as before. A host's own web address, and zPAM's site for zPAM's files, go first. Nothing in the Mac and Windows code changes for this: the name is only replaced in the browser build.
 
 ## Browser recording player
 
@@ -958,6 +973,8 @@ Leaving quits the game, and the page goes back to where the recording was starte
 Elsewhere the browser closes the game's main menu in every frame of a running map, because a match is entered and left through the page. Over a recording the menu stays, since Escape opens it there. `tests/browser/recording_menu.c` runs frames of all three cases.
 
 `tests/browser/recording_state.c` runs the real message reader, decoder, list and jumps as wasm32 on a made-up recording of two maps. After more than 70 jumps in both directions, the client's state and everything the game module was given were the same as after playing straight through. `tests/browser/recording_player.c` sends keys, the mouse and the first click through the browser's key code, and `tests/browser/fullscreen.mjs` covers the page. The player has not been seen in a running browser yet, so the time a long recording's list takes and the look of the bar there are still to be checked.
+
+The 25 December review at `4bfefaea` found one changed dependency, `common.c`, whose error path tells the page why a hosted server ended. A recording has no server, so nothing changes for it.
 
 ## Browser render scale
 
@@ -1018,6 +1035,8 @@ The browser's game writes a line about each match into `main/stats/matches.jsonl
 
 The 25 December review at `76b4e177` covers the frame clock that `common.c` includes. The limit of waiting frames described under browser frame pacing is new there. `common.c` itself, its call that asks whether a frame is due and the match summaries are unchanged: a frame that waits leaves the function at the same place as one that a cap holds back, and is not counted.
 
+The 25 December review at `4bfefaea` covers one more browser part of `common.c` (`src/web/seams/common/13.inc`). When an error ends the server that runs in the page, the page gets the engine's reason and the map that was being loaded, so that the launcher can name it. A plain disconnect tells nothing. The match summaries are unchanged.
+
 ## Mac multiplayer menu parity
 
 Original multiplayer identifies itself as 1.3 and CoD2x as 1.4.6.8. The
@@ -1065,8 +1084,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
-  "wasm_reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+  "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
+  "wasm_reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -1182,7 +1201,7 @@ and their reviewed commit.
     {
       "label": "Browser confirmation of recommended settings changes",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1194,7 +1213,7 @@ and their reviewed commit.
     {
       "label": "Browser GPU and memory detection for recommended settings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1271,7 +1290,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1420,7 +1439,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1455,7 +1474,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1565,7 +1584,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
@@ -1910,7 +1929,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -2167,7 +2186,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/web/seams/linux_input/01.inc",
@@ -2211,7 +2230,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
@@ -2229,7 +2248,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "488525c3a9103a0d12260bf5df70e9c2f5be8d73",
+      "reviewed": "4bfefaead1fd4f37193030338bd627419feb0d8a",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",

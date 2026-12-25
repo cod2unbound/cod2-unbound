@@ -17,11 +17,13 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
 
   // `start` opens the first server by itself: the player asked for that in the launcher. `names` are those that its
   // own maps and mod give, by their keys.
-  constructor({transport, command, kickPlayer, matchAddress, link, changed, edition = 'stock', notice = '', start = null, names = {}}) {
+  constructor({transport, command, kickPlayer, matchAddress, matchFiles, archives, link, changed, edition = 'stock', notice = '', start = null, names = {}}) {
     this.transport = transport;
     this.command = command;
     this.kickPlayer = kickPlayer;
     this.matchAddress = matchAddress;
+    this.matchFiles = matchFiles;
+    this.archives = archives;
     this.link = link;
     this.changed = changed;
     this.edition = edition;
@@ -31,6 +33,7 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
   }
 
   set(patch) {
+    if (this.shares && patch.phase && patch.phase !== 'open') this.shares = this.matchFiles('', '');
     this.state = {...this.state, ...patch};
     this.changed(this.state);
   }
@@ -104,11 +107,26 @@ globalThis.CoD2GameHost ??= class CoD2GameHost {
         notice:this.state.listed && !match.listed ? 'unlisted' : ''});
       this.polls = 0;
       this.refresh(run);
+      this.shareFiles(run, match.files);
     } catch {
       if (run !== this.run) return;
       this.set({...this.empty(), phase:'closed', locked:this.state.locked, problem:this.transport.roomProblem || 'offline',
         startFailed:start, wanted:!!listed});
     }
+  }
+
+  // Players who lack the server's own maps and mods get them through the relay, many times faster than from the game.
+  // Whatever goes wrong here, the game sends them itself.
+  async shareFiles(run, address) {
+    if (!address || !this.archives) return;
+    try {
+      const files = await this.archives();
+      if (run !== this.run || !files.size) return;
+      const offered = await this.transport.offerFiles(files);
+      if (run !== this.run) return;
+      this.matchFiles(address, offered.join('\n'));
+      this.shares = true;
+    } catch { /* As above. */ }
   }
 
   stop() {
@@ -231,7 +249,8 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
   static folder = '/server';
   static config = 'unbound_server.cfg';
   static lines = 2000;
-  static pause = 10000;
+  // A tab that crashes, or a browser that gives its page no time at the end, loses no more than this of the log.
+  static pause = 2000;
 
   // What the launcher put into the encrypted store, or null.
   static read(text, options) {
@@ -290,6 +309,13 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
       return code < 256 ? code : 63;
     }));
   }
+  // The server's archives by the names that its players ask for.
+  async archives() {
+    const files = new Map();
+    for (const [path, stored] of Object.entries(this.server.files))
+      if (/^[^/]+\/[^/]+\.iwd$/i.test(path)) files.set(path, await this.storage.read(stored));
+    return files;
+  }
   // `args` name the game's folder. It moves to the last place (fs_cdpath), and the server's takes its own.
   into(args) {
     const {folder, config} = CoD2HostedServer, base = args.indexOf('fs_basepath') + 1;
@@ -315,9 +341,18 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     if (this.over || on === !!this.ran) return;
     if (on) {
       this.ran = true;
+      this.missing = null;
       // Taken back when the server is stopped. A reload can't do that.
       this.note({});
-    } else this.end();
+    } else if (this.broken) this.failed();
+    else this.end();
+  }
+  // The engine ends the server because of an error. `map` is the one it was loading then.
+  broke(reason, map) {
+    if (this.over || !this.claimed) return;
+    this.broken = {map};
+    // Its last lines can be on their way still.
+    this.add('ERROR: ' + String(reason).replace(/[\x00-\x08\x0b-\x1f]/g, ''));
   }
   // The game was started for this server and shows something else.
   get idle() { return !!this.claimed && !this.ran && !this.over; }
@@ -326,16 +361,21 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     if (!this.over) this.save();
     this.release?.();
   }
-  // What the launcher's words need when the game never ran it. Before the game itself started, the page knows why.
-  // The engine's last words can be on their way still, so its reason goes into the log here.
+  // What the launcher's words need when the game never ran it, or could not go on with a later map. Before the game
+  // itself started, the page knows why. The engine's reason goes into the log here, as above.
   failed(reason) {
     if (this.over || !this.claimed) return null;
-    const {missing} = this, start = !this.ran && this.launched ?
-      {start:true, ...missing && {map:missing, name:this.server.names[missing.toLowerCase()]}} : null;
-    if (start && reason) this.add(reason);
+    const {broken} = this, start = !this.ran && this.launched;
+    // The engine names a damaged first map before it runs the server.
+    const first = start && !broken && /^Map maps\/mp\/([^\s"]+)\.d3dbsp /m.exec(reason)?.[1];
+    if (first) this.broken = {map:first};
+    const {missing} = this, map = missing || this.broken?.map;
+    const words = start || this.ran && map ? {...start && {start:true},
+      ...map && {map, name:this.server.names[map.toLowerCase()], ...!missing && {damaged:true}}} : null;
+    if (start && reason && !broken) this.add(reason);
     this.end();
-    if (this.ran || start) this.note({error:true, ...start});
-    return start;
+    if (this.ran || start) this.note({error:true, ...words});
+    return words;
   }
   end() {
     this.over = true;
@@ -350,10 +390,19 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     if (this.over) return;
     let text = String(line).replace(/\^[0-9]/g, '');
     for (const secret of this.server.secrets) text = text.replaceAll(secret, '•••');
-    if (!this.ran) this.missing ||= /Can't find map maps\/mp\/([^\s"]+)\.\w+/.exec(text)?.[1];
+    // The address of this match's files is for its players only, and the engine names it when a download fails.
+    text = text.replace(/(\/match\/files\/)[\w-]+/g, '$1•••');
+    const missing = /Can't find map maps\/mp\/([^\s"]+)\.\w+/.exec(text)?.[1];
+    if (!this.ran) this.missing ||= missing;
     this.log.push(text);
     if (this.log.length > CoD2HostedServer.lines) this.log.shift();
     this.timer ??= setTimeout(() => this.save(), CoD2HostedServer.pause);
+    // The rotation named it. The engine would stand still at the end of the last map, and nobody could play on. A
+    // name that somebody typed wrong changes nothing.
+    this.next = /^Setting map: ([^\s"]+)\.$/.exec(text)?.[1].toLowerCase() ?? this.next;
+    if (!this.ran || !missing || missing.toLowerCase() !== this.next) return;
+    this.missing = missing;
+    this.stuck?.();
   }
   save() {
     clearTimeout(this.timer);

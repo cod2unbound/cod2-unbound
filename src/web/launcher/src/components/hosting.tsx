@@ -126,7 +126,7 @@ function told(server: HostedServer, phase: HostPhase, live: HostState | undefine
     case "running": return {
       text: ["Running", live?.status && `${live.players.length} of ${live.status.limit}`, live?.status?.map && hostedMapName(content, live.status.map)].filter(Boolean).join(" · "), icon: CircleCheckIcon, tone: "text-positive" }
     case "elsewhere": return { text: "Running in another tab", icon: CircleCheckIcon, tone: "text-positive" }
-    case "failed": return { text: phase.why === "error" ? "Stopped with an error" : "Couldn’t start", icon: TriangleAlertIcon, tone: "text-negative" }
+    case "failed": return { text: phase.why === "error" || phase.why === "map" ? "Stopped with an error" : "Couldn’t start", icon: TriangleAlertIcon, tone: "text-negative" }
     default: return { text: `Stopped · ${editionName(server.engine === "cod2x")}`, icon: CircleMinusIcon, tone: "text-tertiary" }
   }
 }

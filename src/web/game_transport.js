@@ -41,6 +41,29 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return id;
   }
 
+  // How long the relay keeps a player's port on a server after the line broke, a little longer than this.
+  static returnTime = 28000;
+  // A server sends many times a second. After this silence the relay is asked whether it is still there.
+  static quiet = 2500;
+
+  // The word that brings this page back to its place on a server. The page keeps it for a game that runs on its own
+  // thread.
+  get place() { return this.word ?? null; }
+  set place(word) {
+    this.word = word;
+    this.onPlace?.(word || '');
+  }
+
+  // The page is left. A browser can keep it as it is, with its connection open and its game stopped, and the player
+  // would stand on the server.
+  leavePlace(word = this.place) {
+    if (!word || !this.routeURL) return;
+    const url = new URL(this.routeURL);
+    url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+    fetch(url, {method:'POST', body:'leave ' + word, keepalive:true, credentials:'omit', redirect:'error',
+      referrerPolicy:'no-referrer'}).catch(() => {});
+  }
+
   // Why the relay closed a route during a browser player's match. Any other
   // close is this side's own lost connection.
   static endings = {4000:'stopped', 4001:'match', 4002:'host'};
@@ -259,12 +282,13 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     packet.set(address);
     packet.set(bytes, 6);
     if (this.routeReady && this.socket?.readyState === WebSocket.OPEN) {
+      if (this.lineIsDead()) return false;
       if (this.socket.bufferedAmount > 8192) return false;
       this.socket.send(packet);
       return true;
     }
     // Only the original socket can carry the last packets of a match.
-    if (this.suspended || (this.socket && this.socket.readyState === WebSocket.CLOSING)) return false;
+    if (this.suspended || this.returning || (this.socket && this.socket.readyState === WebSocket.CLOSING)) return false;
     this.ensureRoute().catch(() => {});
     if (this.pendingRoute.length >= 32) {
       // The relay allows 32 queries in a burst. Only a join can displace
@@ -283,15 +307,136 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return true;
   }
 
+  get routeProtocols() {
+    const protocols = ['cod2.route.files.v1', 'cod2.route.v1'];
+    // export-begin: codx
+    if (this.acceptIdentity && this.pageHost === '127.0.0.1' && this.routeURL.hostname === '127.0.0.1')
+      protocols.unshift('cod2x.local.route.files.v1', 'cod2x.local.route.v1');
+    // export-end
+    return protocols;
+  }
+
+  // The relay's own words come as text. What a server or a player sends never does.
+  heard(text) {
+    let words;
+    try { words = JSON.parse(text); } catch { return; }
+    if (/^[0-9a-f]{32}$/.test(words?.place)) {
+      this.place = words.place;
+      this.onReturn?.();
+    }
+    if (this.room && Array.isArray(words?.offered)) this.onOffered?.(words.offered);
+    if (this.room && typeof words?.send === 'string') this.sendFile(words.send, this.files?.get(words.file));
+  }
+
+  // The maps and mods of this page's own match, by name. The relay answers with those it passes on to players.
+  offerFiles(files) {
+    this.files = files;
+    const answered = new Promise(resolve => { this.onOffered = resolve; });
+    this.socket.send(JSON.stringify({files:Object.fromEntries([...files].map(([name, {size}]) => [name, size]))}));
+    return answered;
+  }
+
+  // One of them for a player, over a connection of its own. The relay asks for each piece when this home's line has
+  // room for it, so that the match goes on undisturbed.
+  sendFile(ticket, file) {
+    if (!file) return;
+    const url = new URL('/match/send?' + new URLSearchParams({ticket}), location.origin), {ahead} = CoD2GameTransport;
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(url, ['cod2.send.v1']), room = this.socket;
+    let at = 0, start = 0, held = new Uint8Array(), turn = Promise.resolve();
+    const send = async size => {
+      if (at + size > start + held.length) {
+        start = at;
+        held = new Uint8Array(await file.slice(at, at + Math.max(size, ahead)).arrayBuffer());
+      }
+      if (room !== this.socket) return socket.close();
+      if (socket.readyState === WebSocket.OPEN) socket.send(held.subarray(at - start, at - start + size));
+      at += size;
+    };
+    // A file that can't be read any more ends the connection, and the player takes it from the game itself.
+    socket.onmessage = ({data}) => { turn = turn.then(() => send(+data)).catch(() => socket.close()); };
+  }
+
+  static ahead = 1 << 20;
+
+  // A line can be gone for half a minute before the browser notices, and a server that loads a map is silent too. So
+  // the relay is asked. The game sends all the time, and each packet looks here first.
+  lineIsDead() {
+    if (!this.place || this.returning) return false;
+    const now = performance.now(), slept = now - this.checkedAt > 2000;
+    this.checkedAt = now;
+    // While the game loads a map nothing that arrives is read.
+    if (slept) this.heardAt = now;
+    if (now - this.heardAt < CoD2GameTransport.quiet) this.askedAt = 0;
+    else if (!this.askedAt) {
+      this.askedAt = now;
+      this.socket.send('here');
+    } else if (now - this.askedAt >= CoD2GameTransport.quiet) {
+      this.askedAt = 0;
+      this.comeBack();
+      return true;
+    }
+    return false;
+  }
+
+  // The line broke while the player is on a server. The relay keeps the port the server knows, and the game waits as
+  // it does for a server that is slow. The old connection is closed only when the new one is there: its farewell
+  // would end the player's place.
+  async comeBack() {
+    const {place} = this, run = this.returning = {old:this.socket}, until = performance.now() + CoD2GameTransport.returnTime;
+    const over = () => run !== this.returning || this.suspended;
+    this.routeReady = false;
+    this.incoming.length = 0;
+    while (!over() && performance.now() < until) {
+      const began = performance.now();
+      try {
+        const socket = await this.open(this.routeURL, this.routeProtocols, this.acceptIdentity, 3000);
+        if (over() || socket !== this.socket) return socket.close();
+        this.place = null;
+        socket.send('return ' + place);
+        const answer = await this.returned(socket);
+        if (over()) return;
+        if (answer) {
+          this.returning = null;
+          this.routeReady = true;
+          run.old.close();
+          return;
+        }
+        if (answer === false) break;
+        this.place = place;
+      } catch { /* The line can still be down. */ }
+      if (!over()) await new Promise(resolve => setTimeout(resolve, Math.max(0, began + 1000 - performance.now())));
+    }
+    if (run !== this.returning) return;
+    this.returning = this.place = null;
+    run.old.close();
+    this.onDisconnect?.();
+  }
+
+  // Whether the relay has the place: false when it is gone, null when the line broke again.
+  returned(socket) {
+    return new Promise(resolve => {
+      const timer = setTimeout(() => done(null), 3000);
+      const {onclose} = socket;
+      const done = answer => {
+        clearTimeout(timer);
+        this.onReturn = null;
+        resolve(answer);
+      };
+      this.onReturn = () => done(true);
+      socket.onclose = event => {
+        onclose(event);
+        socket.onclose = onclose;
+        done(event?.code === 1006 ? null : false);
+      };
+    });
+  }
+
   ensureRoute() {
-    if (this.suspended || this.workerRoute) return Promise.reject(Error('Game connection is closing.'));
+    if (this.suspended || this.workerRoute || this.returning) return Promise.reject(Error('Game connection is closing.'));
     if (this.routeReady && this.socket?.readyState === WebSocket.OPEN) return Promise.resolve();
     if (!this.openingRoute) {
-      const protocols = ['cod2.route.files.v1', 'cod2.route.v1'];
-      // export-begin: codx
-      if (this.acceptIdentity && this.pageHost === '127.0.0.1' && this.routeURL.hostname === '127.0.0.1')
-        protocols.unshift('cod2x.local.route.files.v1', 'cod2x.local.route.v1');
-      // export-end
+      const protocols = this.routeProtocols;
       this.pendingRoute = [];
       const opening = this.open(this.routeURL, protocols, this.acceptIdentity).then(socket => {
         if (this.openingRoute !== opening || socket !== this.socket) return;
@@ -366,11 +511,13 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
         socket.onmessage = ({data}) => {
           if (socket !== this.socket || typeof data !== 'string') return refuse();
           try {
-            const {address, listed} = JSON.parse(data);
+            const {address, listed, files} = JSON.parse(data);
             if (!/^\d{1,3}(?:\.\d{1,3}){3}:[1-9]\d{0,4}$/.test(address) || +address.split(':')[1] > 65535 ||
                 address.split(':')[0].split('.').some(n => String(+n) !== n || +n > 255)) return refuse();
             socket.onmessage = onMessage;
-            resolve({address, listed:listed === true});
+            // Where this match's players find its maps and mods, from a relay that passes them on.
+            resolve({address, listed:listed === true,
+              files:typeof files === 'string' && files.startsWith(location.origin + '/match/files/') ? files : ''});
           } catch { refuse(); }
         };
       });
@@ -450,12 +597,15 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
     return true;
   }
 
-  async open(url, protocols, acceptLocalIdentity) {
+  async open(url, protocols, acceptLocalIdentity, patience = 8000) {
     const socket = new WebSocket(url, protocols);
     this.socket = socket;
     socket.binaryType = 'arraybuffer';
     socket.onmessage = event => {
-      if (socket !== this.socket || !(event.data instanceof ArrayBuffer)) return;
+      if (socket !== this.socket) return;
+      this.heardAt = performance.now();
+      if (typeof event.data === 'string') return this.heard(event.data);
+      if (!(event.data instanceof ArrayBuffer)) return;
       let packet = new Uint8Array(event.data);
       if (this.hosting || socket.protocol.includes('.route.')) {
         if (packet.length < 7 || packet.length > 65513) return;
@@ -470,7 +620,7 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       this.onPacket?.();
     };
     await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => socket.close(), 8000);
+      const timeout = setTimeout(() => socket.close(), patience);
       socket.onopen = () => {
         // export-begin: codx
         if (socket.protocol.startsWith('cod2x.local.')) {
@@ -493,7 +643,13 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
       };
       socket.onclose = event => {
         clearTimeout(timeout);
-        if (socket === this.socket) {
+        if (socket === this.socket && this.returning)
+          this.ending = CoD2GameTransport.endings[event?.code] || 'offline';
+        // 1006 is the browser's word for a line that broke without a farewell.
+        else if (socket === this.socket && this.place && this.routeReady && !this.suspended && event?.code === 1006)
+          this.comeBack();
+        else if (socket === this.socket) {
+          this.place = null;
           this.ending = CoD2GameTransport.endings[event?.code] || 'offline';
           this.routeReady = false;
           this.incoming.length = 0;
@@ -629,6 +785,8 @@ globalThis.CoD2GameTransport ??= class CoD2GameTransport {
 
   close(code) {
     this.room = false;
+    this.returning?.old.close();
+    this.place = this.returning = null;
     if (this.workerRoute) {
       this.workerRoute.control(this.workerRoute.id, -1);
       this.workerRoute = null;

@@ -48,7 +48,9 @@ handle @multiplayer {
 ```
 
 With `--server-downloads`, add `/archive` to the paths. Its replies are files
-of any size, so leave response buffering and caching off for it.
+of any size, so leave response buffering and caching off for it. With
+`--browser-matches` too, add `/match/*`, which carries the files of hosted
+matches.
 
 With `--release-files`, add `/release/*` too, on the site's own address. The
 relay then needs to reach `api.github.com`, `github.com` and GitHub's file hosts

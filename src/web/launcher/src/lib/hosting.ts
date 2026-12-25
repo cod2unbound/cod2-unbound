@@ -41,8 +41,8 @@ export type HostPhase =
   | {at: 'stopped' | 'starting' | 'running'}
   /** The site refused or didn't answer, or the server ended with an error. */
   | {at: 'failed'; why: 'busy' | 'limit' | 'offline' | 'error'}
-  /** The game started without it. */
-  | {at: 'failed'; why: 'start'} & ServerStart
+  /** The game started without it, or could not go on with a later map. */
+  | {at: 'failed'; why: 'start' | 'map'} & ServerStart
   /** The page was reloaded while it ran. */
   | {at: 'reloaded'}
   /** It runs in another tab of this browser. */
@@ -331,10 +331,11 @@ export class Hosting {
       const note = this.env.sessionStorage.getItem(key);
       if (!note) return;
       this.env.sessionStorage.removeItem(key);
-      const {id, error, start, map, name}: Record<string, unknown> = JSON.parse(note);
+      const {id, error, start, map, name, damaged}: Record<string, unknown> = JSON.parse(note);
       const text = (value: unknown) => typeof value === 'string' && value ? value : undefined;
+      const lost = {map: text(map), name: text(name), damaged: damaged === true};
       if (typeof id !== 'string' || !this.saved.some(server => server.id === id)) return;
-      this.setPhase(id, start ? {at: 'failed', why: 'start', map: text(map), name: text(name)} : error ? {at: 'failed', why: 'error'} : {at: 'reloaded'});
+      this.setPhase(id, start ? {at: 'failed', why: 'start', ...lost} : error && lost.map ? {at: 'failed', why: 'map', ...lost} : error ? {at: 'failed', why: 'error'} : {at: 'reloaded'});
       this.select(id);
     } catch { /* Only the note is lost. */ }
   }

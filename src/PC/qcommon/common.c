@@ -1872,8 +1872,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
     SEH_UpdateLanguageInfo();
     strcpy(szUnlocedMsg, com_errorMessage);
 #if COD2_HOSTED
-    if (!com_fullyInitialized)
-        MAIN_THREAD_EM_ASM({ Module['startupError']?.(UTF8ToString($0)); }, szUnlocedMsg);
+#include "common/13.inc"
 #endif
 
     if (errorcode == 3) {

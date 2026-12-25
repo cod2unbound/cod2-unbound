@@ -123,18 +123,23 @@ What is different in a browser:
 - Brave blocks crash reports, even if you allowed them.
 - A server you host ends when you close its tab. Others join it with a link or
   the address, from a browser or with the Mac or Windows game.
-- Maps and mods that players get from your tab are slow: about a minute for each
-  megabyte. With the original 1.3, a server can offer up to nine map or mod
-  files, fewer with long names.
+- Maps and mods that players get from your tab come as fast as your own
+  connection sends them, and never at the match's expense: 20 MB take about a
+  minute at 5 Mbit a second. They pass through the site's relay, which keeps
+  none. A game that can't use this way, such as the original from 2005, gets
+  them from the match itself, about a minute for each megabyte. With the
+  original 1.3, a server can offer up to nine map or mod files, fewer with long
+  names.
 - On a slow computer, the first join on a zPAM server from a new browser can end
   on a black screen that asks you to download zPAM. Reconnect once.
 - Servers on your own network can't be joined. Use the app for those.
 - CoD2x servers know you by an ID made from your CD key. A server that isn't
   hosted in a browser can't tell a copied ID from yours, so somebody with a
   changed game could get it banned.
-- On somebody else's Original 1.3 server, a kick or ban for one browser player
-  can keep other browser players out too, because all of them reach the server
-  from the same address.
+- On an Original 1.3 server hosted with the Mac or Windows version of CoD2
+  Unbound, up to 0.5.3, a kick or ban for one browser player can keep other
+  browser players out too. Other Original 1.3 servers go by each player's own
+  CD key.
 - After a game in the browser, your CD key can stay "in use" for the installed
   game for up to about a quarter of an hour.
 
@@ -360,9 +365,11 @@ all of it before you post.
   take it back.
 - **A server you host** lists itself on the master servers when set to
   **The Internet**. It sends status with server settings and the names,
-  scores and pings of its players. A CoD2x server can check for updates even
-  on **My Network**, sending its CoD2x version, platform and installed zPAM
-  version if present. Getting zPAM downloads it from GitHub.
+  scores and pings of its players. When a player joins such a server, it asks
+  Activision’s key server about them, with their network address and the hash
+  of their CD key. A CoD2x server can check for updates even on **My Network**,
+  sending its CoD2x version, platform and installed zPAM version if present.
+  Getting zPAM downloads it from GitHub.
 - **Report a Problem** opens GitHub in your browser with app and game
   versions, macOS version, Mac model, shader status and display details
   filled in. You choose whether to post the issue.
