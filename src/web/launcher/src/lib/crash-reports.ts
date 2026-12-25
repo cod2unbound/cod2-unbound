@@ -17,16 +17,27 @@ export interface CrashFacts {
   readonly system: string
 }
 
-type Refusal = "unreadable" | "tooLarge" | "key" | "offline" | "refused"
+/** Who kept a report from leaving: Brave, something else in this browser, or no connection at all. */
+export type Stopper = "brave" | "browser" | "offline"
+type Refusal = "unreadable" | "unchecked" | "tooLarge" | "key" | "silent" | "refused"
 const refusals: Readonly<Record<Refusal, string>> = {
   unreadable: "it couldn’t be read.",
+  unchecked: "it couldn’t be checked for private details, so it stayed in this browser.",
   tooLarge: "it was too large.",
   key: "it might contain your CD key, so it stayed in this browser.",
-  offline: "couldn’t reach the report service. Check your connection.",
+  silent: "the report service didn’t answer.",
   refused: "the report service didn’t accept it.",
 }
+const stoppers: Readonly<Record<Stopper, string>> = {
+  brave: "Brave blocked the crash report, so it wasn’t sent.",
+  browser: "The crash report wasn’t sent. Most likely something in this browser blocked it.",
+  offline: "The crash report wasn’t sent: this page is offline.",
+}
+const isStopper = (outcome: string): outcome is Stopper => Object.hasOwn(stoppers, outcome)
 const largest = 1 << 20
 const patience = 15_000
+/** How long this site may take to answer when it is asked whether the connection works. */
+const sitePatience = 8_000
 
 interface CrashEnvironment {
   readonly GameLaunch: Pick<typeof GameLaunch, "scope">
@@ -79,8 +90,8 @@ export class CrashSender {
   readonly #privateWords: () => Promise<PrivateWords>
   readonly #listeners = new Set<() => void>()
   #sending: AbortController | null = null
-  /** What Home says about the report of the last game, or nothing. */
-  state = { status: "" }
+  /** What Home says about the report of the last game, or nothing, and what stopped it when something did. */
+  state: { readonly status: string; readonly stopper: Stopper | null } = { status: "", stopper: null }
 
   constructor(
     { service, settings, facts, privateWords }: {
@@ -114,10 +125,12 @@ export class CrashSender {
     if (note === null || this.service === null || !this.#on) return
     const sending = this.#sending = new AbortController()
     this.#say("Sending report…")
-    const refusal = await this.#post(note, this.service, sending.signal)
+    const outcome = await this.#post(note, this.service, sending.signal)
     if (sending.signal.aborted) return
     this.#sending = null
-    this.#say(refusal === null ? "Report sent." : `Report not sent: ${refusals[refusal]}`)
+    if (outcome === null) this.#say("Report sent.")
+    else if (isStopper(outcome)) this.#say(stoppers[outcome], outcome)
+    else this.#say(`Report not sent: ${refusals[outcome]}`)
   }
 
   /** The note is taken away before anything is sent, so no other tab and no later visit sends the same report. */
@@ -134,15 +147,20 @@ export class CrashSender {
     }
   }
 
-  async #post({ name, at, extended }: CrashNote, service: CrashService, signal: AbortSignal): Promise<Refusal | null> {
+  async #post({ name, at, extended }: CrashNote, service: CrashService, signal: AbortSignal): Promise<Refusal | Stopper | null> {
     let text: string | null
     try {
       const file = (await crashReports(this.#env)).find(report => report.name === name)
       if (!file) return "unreadable"
       if (file.size > largest) return "tooLarge"
-      text = sendable(await file.text(), await this.#privateWords())
+      text = await file.text()
     } catch {
       return "unreadable"
+    }
+    try {
+      text = sendable(text, await this.#privateWords())
+    } catch {
+      return "unchecked"
     }
     if (text === null) return "key"
     // The answer as it is stored now, which another tab may have changed a moment ago.
@@ -156,9 +174,19 @@ export class CrashSender {
         cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
       })
       return response.ok ? null : "refused"
-    } catch {
-      return "offline"
+    } catch (error) {
+      if (signal.aborted) return null
+      return error instanceof DOMException && error.name === "TimeoutError" ? "silent" : this.#stopper(signal)
     }
+  }
+
+  /** A page isn't told why a request failed. When this site still answers, the connection is fine. */
+  async #stopper(signal: AbortSignal): Promise<Stopper> {
+    const answers = await this.#env.fetch("launcher-revision.txt", {
+      method: "HEAD", signal: AbortSignal.any([signal, AbortSignal.timeout(sitePatience)]), cache: "no-store", credentials: "omit", redirect: "error",
+    }).then(({ ok }) => ok, () => false)
+    if (!answers) return "offline"
+    return this.#facts().browser.startsWith("Brave ") ? "brave" : "browser"
   }
 
   #stop(): void {
@@ -167,9 +195,9 @@ export class CrashSender {
     this.#say("")
   }
 
-  #say(status: string): void {
+  #say(status: string, stopper: Stopper | null = null): void {
     if (this.state.status === status) return
-    this.state = { status }
+    this.state = { status, stopper }
     for (const listener of this.#listeners) listener()
   }
 }

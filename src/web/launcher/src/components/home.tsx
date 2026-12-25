@@ -11,6 +11,7 @@ import { Choice } from "@/components/choice"
 import { useConfirm } from "@/components/confirm"
 import { newsAction } from "@/components/help"
 import { HeroScene, Scene, Status } from "@/components/parts"
+import { BlockedNotice } from "@/components/report-blocked"
 import { PlayerCard } from "@/components/player-card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -60,7 +61,7 @@ export function Home({
   useStore(launcher.servers)
   const { match, emptied, noFiles } = useStore(launcher.page)
   const unready = emptied || noFiles
-  const { status } = useStore(launcher.crashes)
+  const { status, stopper } = useStore(launcher.crashes)
   const showMatch = features.matchSummaries || match !== null
   const first = launcher.servers.recent.length === 0
   const sub = running
@@ -100,7 +101,17 @@ export function Home({
           <NewsCard launcher={launcher} />
         </div>
       </main>
-      {stopped && !emptied && (
+      {stopped && !emptied && stopped !== "key" && stopper !== null && (
+        <BlockedNotice
+          status={status}
+          blocked={stopper !== "offline"}
+          running={running}
+          onAllow={() => launcher.page.set({ sheet: "allowReports" })}
+          onLaunch={onLaunch}
+          onDismiss={onDismissStopped}
+        />
+      )}
+      {stopped && !emptied && (stopped === "key" || stopper === null) && (
         <div role="status" className="glass fixed inset-be-6 inset-s-1/2 z-30 flex max-w-180 -translate-x-1/2 items-center gap-3 rounded-capsule py-2.5 pe-3 ps-4.5 text-control">
           <TriangleAlertIcon aria-hidden className="size-4 text-brand" />
           {stopped === "key" ? (

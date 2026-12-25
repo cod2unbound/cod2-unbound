@@ -63,7 +63,7 @@ export function JumpPalette({ launcher, onClose, onGo }: { launcher: Launcher; o
           <Autocomplete.Empty className="px-3 text-control text-muted-foreground empty:hidden">
             {typed.trim() && <span className="block py-5 text-center">Nothing matches “{typed.trim()}”. Try a server, map, loadout or setting name.</span>}
           </Autocomplete.Empty>
-          <Autocomplete.List className="jump-list flex flex-col gap-0.5 overflow-y-auto">
+          <Autocomplete.List aria-label="Results" className="jump-list flex flex-col gap-0.5 overflow-y-auto">
             {(section: (typeof sections)[number]) => (
               <Autocomplete.Group key={section.value} items={section.items} className="flex flex-col gap-0.5">
                 <Autocomplete.GroupLabel className="px-3 pbs-2 pbe-1 text-caption font-semibold text-tertiary">{section.value}</Autocomplete.GroupLabel>
