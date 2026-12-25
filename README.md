@@ -101,8 +101,9 @@ Gatekeeper does not block it.
 
 Open [web.cod2unbound.com](https://web.cod2unbound.com). You need:
 
-- **Chrome, Brave or Firefox** on a computer with a keyboard and a mouse. These
-  three were tested, on a Mac.
+- **Chrome, Brave, Edge or Firefox** on a computer with a keyboard and a mouse.
+  Chrome, Brave and Firefox were tested on a Mac, and Brave, Edge and Firefox on
+  Windows.
 - **Your own Call of Duty 2, version 1.3.** Setup copies the files it needs from
   your folder into the browser, about 3.7 GB. They are not uploaded.
 - **Your CD key**, to join servers.
@@ -114,13 +115,14 @@ deletes what the browser keeps; removing your CD key is a separate choice there.
 
 What is different in a browser:
 
-- Esc also leaves full screen in Brave and Firefox. The Full Screen button
-  brings it back.
+- Esc also leaves full screen in Brave and Firefox. Your next click or key in the
+  game brings it back. To stay in the page, choose In This Tab in Settings ›
+  Display.
 - In Brave, a match you host keeps the picture size it started with in full
   screen until it ends.
 - Brave blocks crash reports, even if you allowed them.
 - A server you host ends when you close its tab. Others join it with a link or
-  the address, from a browser or with the Mac game.
+  the address, from a browser or with the Mac or Windows game.
 - Maps and mods that players get from your tab are slow: about a minute for each
   megabyte. With the original 1.3, a server can offer up to nine map or mod
   files, fewer with long names.
@@ -133,6 +135,8 @@ What is different in a browser:
 - On somebody else's Original 1.3 server, a kick or ban for one browser player
   can keep other browser players out too, because all of them reach the server
   from the same address.
+- After a game in the browser, your CD key can stay "in use" for the installed
+  game for up to about a quarter of an hour, and the other way round.
 
 [What was tested for 0.6.0, and what was not](docs/macos-port/release-0.6.0-verification.md)
 

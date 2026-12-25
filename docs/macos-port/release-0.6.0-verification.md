@@ -4,22 +4,22 @@ Recorded from 23 to 25 December 2026. See the [release
 notes](../../CHANGELOG.md#060---date). This is a release for the browser only:
 it has no Mac or Windows program, and 0.5.3 stays the current version there.
 
-The browsers ran without a window on one Apple silicon Mac: Chrome for Testing,
-Brave 159 and Firefox 161, each with a profile made for the test. Unless a point
-says otherwise, the games joined our own servers on the same Mac, through a
-relay on the same Mac, with made-up names and keys and a stand-in for the key
-server. So nothing here says how the game plays over a long line, or what a
-loudspeaker, a real keyboard and mouse or a real screen would show. The checks
-ran while faults were being fixed, on several builds. What was tried at the
-public address has a part of its own.
+Most checks ran in browsers without a window on one Apple silicon Mac: Chrome
+for Testing, Brave 159 and Firefox 161, each with a profile made for the test.
+Unless a point says otherwise, the games joined our own servers on the same Mac,
+through a relay on the same Mac, with made-up names and keys and a stand-in for
+the key server. So these checks don't say how the game plays over a long line,
+or what a loudspeaker, a real keyboard and mouse or a real screen would show.
+They ran while faults were being fixed, on several builds. What was tried at the
+public address and on a Windows laptop has parts of its own.
 
 ## What you need
 
-**Chrome, Brave and Firefox.** Chrome played every game below that names no
+**Chrome, Brave, Edge and Firefox.** Chrome played every game below that names no
 other browser. In Brave a match was played in each edition, and a map was
 downloaded from a match hosted in Chrome. In Firefox both editions were joined
 and played, with sound, mouse and keys, and a CoD2x match was hosted, though
-nobody joined that one.
+nobody joined that one. Edge was used on the Windows laptop only.
 
 **Setup copies about 3.7 GB.** In Brave, 28 files with 3,685,129,248 bytes were
 copied from a game folder and Home said that everything was ready. Firefox kept
@@ -40,27 +40,29 @@ played.
 ## At the public address
 
 These runs used [web.cod2unbound.com](https://web.cod2unbound.com) itself, with
-its relay and the real server lists. bf9e746e is the build that is live, since
-the afternoon of 25 December. What was not repeated with it names its day: 24
-December stands for 917e0c0a, and the morning of 25 December for bfaf5a4d. Brave
-and Chrome ran without a window on the same Mac, each with a new profile. These
-runs used a real CD key.
+its relay and the real server lists. BUILD is the build that is live.
+<!-- BUILD = the short commit of the live build. Fill it in before publishing. -->
+The runs in this part used the builds before it. Points that name bf9e746e ran
+on the afternoon of 25 December. The others name their day: 24 December stands
+for 917e0c0a, and the morning of 25 December for bfaf5a4d. Brave and Chrome ran
+without a window on the same Mac, each with a new profile. These runs used a real
+CD key.
 
-**Setup.** With the live build the game was set up from its folder, and the step
+**Setup.** With bf9e746e the game was set up from its folder, and the step
 said that the files were ready when they had been copied.
 
-**The server list.** With the live build it had 563 servers, and 458 of them
+**The server list.** With bf9e746e it had 563 servers, and 458 of them
 answered. The first rows were there after 0.8 seconds and all of them after
 12.6. On the morning of 25 December, somebody who opened the list right after
 another person had it in 1.1 seconds. The build of 24 December had read only the
 first part of each list, 298 of about 560 servers.
 
-**Joining.** With the live build two empty servers that are not ours were
+**Joining.** With bf9e746e two empty servers that are not ours were
 joined, one with Original 1.3 after 7.3 seconds and one with CoD2x after 12.1.
 The CoD2x game asked the browser for raw mouse movement; how a real mouse feels
 was not checked.
 
-**Hosting.** With the live build a match was hosted in Brave in each edition,
+**Hosting.** With bf9e746e a match was hosted in Brave in each edition,
 and the CoD2x one ran after 2.6 seconds. A guest in Chrome who had not set up
 the game opened its link, went through setup and pressed Join Server at the end:
 19.0 seconds from opening the link to being in the match. The same guest was in
@@ -71,6 +73,34 @@ when the match ended.
 **The public list.** On 24 December a public match answered a game program from
 outside, and Activision's list had it after 4 seconds. On the morning of 25
 December a public match was in the page's own list after 7 seconds.
+
+## On a Windows laptop
+
+On 25 December, on a Windows 10 laptop with two processor cores and Intel HD
+Graphics 5500. The way back to full screen in Brave and the shorter delay of the
+mouse came with test builds newer than bf9e746e.
+
+**Setup.** Brave, Edge and Firefox were set up from the folder of a retail copy,
+3.72 GB. The copy took about a minute in Brave and in Edge, and two in Firefox.
+
+**Joining.** Public servers of both editions were joined, with maps and mods of
+their own, up to 178 MB for one file. Firefox joined a public Original 1.3
+server.
+
+**A Windows game in a hosted match.** The installed Windows game 0.5.2 joined a
+match hosted in Brave, in both editions, over the public address. Both ran on
+the same laptop, and no shots were fired. A match hosted in Firefox had its
+public address after 12 seconds. The Windows game was in that match's player
+list, still connecting, when the run was ended.
+
+**CoD2x's menus and icons.** Firefox downloaded and installed them in 11 seconds.
+
+**Full screen.** With a real Esc key, Edge keeps full screen. In Brave, Esc
+leaves it, and the next click or movement key brings it back.
+
+**The mouse.** It felt heavy, because too many finished frames waited at the
+graphics chip. With fewer waiting, the delay on this laptop went from 77 to 55
+milliseconds.
 
 ## New
 
@@ -130,17 +160,12 @@ Original 1.3 and looked at in two or three places each.
 
 ## Known limitations
 
-**Esc leaves full screen in Brave and Firefox.** The Full Screen button brings it
-back. In both browsers, in the game's menu and in a match, Esc left full screen,
-the button appeared, and pressing it gave full screen again without restarting
-the picture. After the menu was closed with the mouse, the match went on. In
-Brave that included a hosted CoD2x match with a guest. The button stayed away
-after full screen was turned off in the game's console. In Brave the mouse lock
-was a stand-in; in Firefox it was the real one. Neither browser had a window on
-a real screen. With a recording, this was tried in Firefox only, and the
-recording was paused when Esc was pressed: the button stood clear of the
-recording's controls, and the recording went on after full screen was back. Esc
-was not pressed while a recording was running.
+**Esc leaves full screen in Brave and Firefox.** The next click or key in the
+game brings it back. This was seen in Brave on the Windows laptop. In Firefox it
+was not seen yet. The page's Full Screen button now appears only when the browser
+has refused. On 24 December that button was still the way back: in both
+browsers, without a window, in the game's menu and in a match, Esc left full
+screen and the button gave it again without restarting the picture.
 
 **The picture of a match hosted in Brave.** Brave tells a page a made-up screen
 size. In the menu and in a match on somebody else's server, the game took the
@@ -187,18 +212,22 @@ What the real key server answers for two keys from one address was not measured.
 In matches hosted in a browser, a kicked player stayed out for five minutes and
 another browser player still got in.
 
+**A CD key that stays in use.** After a game in the browser, the key server can
+take the same key as "in use" for the installed game, and the other way round,
+because it sees two different addresses. Measured once: 14 minutes.
+
 ## Not tested
 
-- At the public address: Firefox, a Mac or Windows game joining a match hosted in
-  a tab, and downloads of a server's own maps or mods.
+- At the public address: a Mac game joining a match hosted in a tab, and shots
+  between a Windows game and a browser player.
+- Firefox: the way back to full screen by a click or a key.
 - The ordinary Chrome; the checks used Google's build of it for testing.
-- Edge and Safari, and any browser on a Windows or Linux computer.
-- On servers on the internet: other people, mods or files of the server's own,
-  passwords and a whole match. A server with PunkBuster can't be joined, as on
-  Mac and Windows; the game says at once that the server needs it.
-- A Windows or Linux game joining a match hosted in a tab.
+- Safari, Edge on a Mac, and any browser on a Linux computer.
+- On servers on the internet: other people, passwords and a whole match. A
+  server with PunkBuster can't be joined, as on Mac and Windows; the game says
+  at once that the server needs it.
+- A Linux game joining a match hosted in a tab.
 - How a ban on somebody else's server affects other browser players, as said
   above.
-- The game with a window on a real screen, a loudspeaker, a microphone and a
-  screen reader.
+- The sound from a loudspeaker, a microphone and a screen reader.
 - Korean, Chinese and Japanese text typed into the game.

@@ -36,19 +36,19 @@ Windows programs stay at 0.5.3 and need no update.
 #### New
 
 - Play in a browser at [web.cod2unbound.com](https://web.cod2unbound.com), on a
-  computer with a keyboard and a mouse. Chrome, Brave and Firefox were tested,
-  on a Mac.
+  computer with a keyboard and a mouse. Chrome, Brave and Firefox were tested on
+  a Mac, and Brave, Edge and Firefox on Windows.
 - Setup copies the files it needs from the folder of your own Call of Duty 2,
   version 1.3, into the browser: about 3.7 GB. They are not uploaded. To join
   servers you need your CD key.
 - Join Original 1.3 and CoD2x servers on the internet, from the list, by address
   or from a link. When a server uses its own map or mod, the game downloads it
-  as you join; so far that was tried on our own servers.
+  as you join.
 - Play zPAM matches. Search and Destroy was played to the end on our own servers
   with zPAM 3.36 and 4.13.
 - Host a match from the tab. Others join with a link or the address, from a
-  browser or with the Mac game. You can set a password, use your own maps and
-  mods or zPAM's rules, change to the next map and kick players.
+  browser or with the Mac or Windows game. You can set a password, use your own
+  maps and mods or zPAM's rules, change to the next map and kick players.
 - Watch recordings. Library shows the rounds and kills of a recording; play it
   in the game and jump forward or back.
 - Use your config. Import a config file and look at every line before anything
@@ -56,10 +56,21 @@ Windows programs stay at 0.5.3 and need no update.
 - Remove everything again. Settings › Advanced lists what this browser keeps,
   with its size, and deletes it. Removing your CD key is a separate choice.
 
+#### Fixed
+
+The page was online before this release. These faults were in it and are gone:
+
+- The mouse felt heavy on slow graphics chips, because too many finished frames
+  waited there.
+- A new player's first download from a server could be refused.
+- Browsers asked to save the password of a match.
+- The game waited for the Full Screen button. Now your first click or key in the
+  game fills the screen, unless you chose In This Tab.
+
 ### Known limitations
 
-- In Brave and Firefox, Esc also leaves full screen. The Full Screen button
-  brings it back.
+- In Brave and Firefox, Esc also leaves full screen. Your next click or key in
+  the game brings it back.
 - In Brave, a match you host keeps the picture size it started with in full
   screen until it ends, because Brave doesn't tell the page the real size of the
   screen.
@@ -79,6 +90,9 @@ Windows programs stay at 0.5.3 and need no update.
 - On somebody else's Original 1.3 server, a kick or ban for one browser player
   can keep other browser players out too, because all of them reach the server
   from the same address.
+- After a game in the browser, your CD key can stay "in use" for the installed
+  game for up to about a quarter of an hour, and the other way round, because the
+  key server sees two different addresses.
 
 ### Technical
 
