@@ -110,7 +110,12 @@ af540807, in two rounds.
 
 **The last runs, with af540807.** In Brave both editions started a map,
 Leningrad and Brecourt, and a match was hosted at the public address in both
-editions. Usage data reached its service only after a yes.
+editions.
+
+**Usage data.** In Brave, at the public address with af540807, nothing left for
+the usage service before the yes. Five events left after it, and all five were
+stored after about two minutes. They held only the country, the browser, the
+system and the page that was opened.
 
 ## New
 
@@ -187,8 +192,8 @@ first, the hosted match had the true size from the start.
 
 **Brave blocks crash reports.** At the public address on 24 December, with crash
 reports allowed, Brave stopped the report before it left the browser, and the
-page said "Report not sent". From Chrome the same report arrived. Usage data was
-not checked in Brave in that run.
+page said "Report not sent". From Chrome the same report arrived. Usage data does
+arrive from Brave, as said above.
 
 **A server ends with its tab.** The guests read "The host is gone" 0.2 to 0.3
 seconds after the page was left.
