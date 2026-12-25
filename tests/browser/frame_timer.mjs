@@ -97,7 +97,9 @@ test('missing or stalled GPU fences cannot stop play', () => {
   const q = gameFrames();
   q.submit();
   q.submit();
-  q.advance(101);
+  q.advance(150); // A slow chip: 75 ms for each frame.
+  assert(!q.ready(1));
+  q.advance(51);
   assert(q.ready(1));
   assert.equal(q.live.size, 0);
   q.gl.fenceSync = () => null;

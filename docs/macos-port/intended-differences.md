@@ -550,7 +550,7 @@ The browser uses the Mac GL half-texel offset for screen sampling and projection
 
 ## Browser frame pacing
 
-The browser pumps input and network events on every animation callback. A capped frame uses the display timestamp to choose the refresh nearest its deadline. The hidden-tab host clock and browsers without worker animation frames use the monotonic timer. With `com_maxfps` at 0, the browser's default, the game follows the display and draws one frame per refresh; only a cap above the display's rate, with `r_swapInterval` 0, runs on a timer. In eight stock and CoD2x Chrome runs at 30 FPS on a 60 Hz display, each of 432 measured frame intervals spanned two refreshes. The uncapped stock run rendered every refresh, and the 24 FPS run alternated two and three refreshes. Both editions answered UDP status queries while hidden and resumed the retail console on returning to the foreground.
+The browser pumps input and network events on every animation callback. A capped frame uses the display timestamp to choose the refresh nearest its deadline. The hidden-tab host clock and browsers without worker animation frames use the monotonic timer. With `com_maxfps` at 0, the browser's default, the game follows the display and draws one frame per refresh; only a cap above the display's rate, with `r_swapInterval` 0, runs on a timer. In a match on the screen a new frame waits while the graphics chip still has two unfinished ones, whoever sets the pace, so that a slow chip doesn't show the player's input several frames late. Input and packets are read meanwhile, and a waiting frame keeps its place on the cap's clock. The menu, loading, recordings and hidden tabs don't have this limit. In eight stock and CoD2x Chrome runs at 30 FPS on a 60 Hz display, each of 432 measured frame intervals spanned two refreshes. The uncapped stock run rendered every refresh, and the 24 FPS run alternated two and three refreshes. Both editions answered UDP status queries while hidden and resumed the retail console on returning to the foreground.
 
 The game reads a clock that only goes forward (`MacWin32.c`). A change of the computer's time during a match no longer moves the game's time.
 
@@ -978,6 +978,8 @@ The browser's game writes a line about each match into `main/stats/matches.jsonl
 
 `tests/matches/run.py --browser` drives this writer with the desktop's cases, natively. The changed files compile for wasm32 in both editions. The game has not written a line in a running browser yet.
 
+The 25 December review at `76b4e177` covers the frame clock that `common.c` includes. The limit of waiting frames described under browser frame pacing is new there. `common.c` itself, its call that asks whether a frame is due and the match summaries are unchanged: a frame that waits leaves the function at the same place as one that a cap holds back, and is not counted.
+
 ## Mac multiplayer menu parity
 
 Original multiplayer identifies itself as 1.3 and CoD2x as 1.4.6.8. The
@@ -1025,7 +1027,7 @@ and their reviewed commit.
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
   "reviewed": "bf9e746e4122d96048aaca3e0e1c887f6182ac39",
-  "wasm_reviewed": "bf9e746e4122d96048aaca3e0e1c887f6182ac39",
+  "wasm_reviewed": "76b4e1770a0695a1c27cdebc3ea4f3ec8822f01a",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -2170,7 +2172,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "bf9e746e4122d96048aaca3e0e1c887f6182ac39",
+      "reviewed": "76b4e1770a0695a1c27cdebc3ea4f3ec8822f01a",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",

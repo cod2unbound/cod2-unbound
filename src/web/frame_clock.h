@@ -102,4 +102,27 @@ static inline int Web_TimerDelay(const WebFrameClock *clock, double now)
     return delay < 1.0 ? 1 : (int)(delay + 0.5);
 }
 
+/* A browser takes frames faster than a slow graphics chip finishes them, whether
+ * a timer or the display sets the pace, and every waiting frame shows the
+ * player's hand later. Only a match on the screen has the limit: the menu has
+ * its own, and a hidden host has to go on. */
+static inline int Web_LimitsQueue(int hidden, int connection, int recording)
+{
+    return !hidden && connection == 8 /* CA_ACTIVE */ && !recording;
+}
+
+/* One callback: whether a frame starts, and when to call again (-1: with the
+ * display). A frame that waits for the chip keeps its place on a cap's clock. */
+static inline int Web_StepFrame(WebFrameClock *clock, int cap, double now, int timer, int ready, int moved, int *interval)
+{
+    /* A refresh carries the time it began, which can be before the last look. */
+    if (now < clock->previousCallback && now > clock->previousCallback - 20.0) now = clock->previousCallback;
+    int due = ready && moved && Web_FrameDue(clock, cap, now);
+    /* FrameDue goes by the time since the last callback, also one that only waited. */
+    if (!ready) clock->previousCallback = now;
+    /* The chip gets free between two refreshes. One that waited for the next refresh would lose frames. */
+    *interval = !ready ? 2 : timer ? Web_TimerDelay(clock, now) : -1;
+    return due;
+}
+
 #endif
