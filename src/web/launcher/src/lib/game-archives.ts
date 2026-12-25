@@ -6,6 +6,12 @@ import { IwdDirectory } from "../core/iwd-directory.ts"
 export const newestArchive = "main/iw_15.iwd"
 const archives: readonly string[] = Array.from({ length: 16 }, (_, number) => `main/iw_${String(number).padStart(2, "0")}.iwd`)
 
+/** Whether a list of the game's files names every one of its archives. */
+export function hasArchives(files: readonly { readonly path?: string }[]): boolean {
+  const names = new Set(files.map(({ path }) => path?.toLowerCase()))
+  return archives.every(name => names.has(name))
+}
+
 export interface FolderFaults {
   /** The archives that aren't there. All sixteen when the folder has nothing of the game. */
   readonly missing: readonly string[]

@@ -223,7 +223,8 @@ export function createLauncher() {
   setup.subscribe(() => {
     if (setup.state.open || setup.state.result === undefined) return
     servers.setupClosed(setup.state.result === "finish")
-    if (setup.state.result === "finish") page.set({ emptied: false, recordsChanged: page.state.recordsChanged + 1 })
+    // Setup can be left before its last step and still have brought the game files back.
+    if (setup.state.result === "finish" || (page.state.emptied && setup.state.ready)) page.set({ emptied: false, recordsChanged: page.state.recordsChanged + 1 })
     playerKey.load()
     look()
   })

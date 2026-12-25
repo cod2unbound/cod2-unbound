@@ -3,6 +3,7 @@ import {
   BugIcon,
   CalendarClockIcon,
   CheckIcon,
+  CircleCheckIcon,
   FileTextIcon,
   FolderIcon,
   KeyRoundIcon,
@@ -36,10 +37,12 @@ import { Badge } from "@/components/ui/badge"
 import { canDropFolder, droppedFolder } from "@/lib/dropped-folder.ts"
 import { loadPart } from "@/lib/load-part.ts"
 import { measureRoom, roomNeeded, stepNames, type OwnConfig, type ProfileOffer, type Setup } from "@/lib/setup.ts"
+import { filesStage, readyWords } from "@/lib/setup-files.ts"
 import { useStore } from "@/lib/use-store"
 
 const heads: Record<string, [string, string]> = {
-  data: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
+  checking: ["Your game files", "Looking for files that this browser already has."],
+  add: ["Add your game files", "Choose the Call of Duty 2 folder from your own copy. CoD2 Unbound copies what the game needs into this browser."],
   copying: ["Copying your game files", "From your folder into this browser’s storage on this computer. Nothing is uploaded."],
   dataFull: ["Not enough room for the game", "The files are copied into this browser’s storage on this computer."],
   key: ["Enter your CD key", "The 20-character key that came with your game. It unlocks multiplayer on official and CoD2x servers."],
@@ -64,8 +67,12 @@ export function SetupBackdrop({ light }: { light: boolean }) {
   )
 }
 
-function Head({ eyebrow, view, refused = null }: { eyebrow: string; view: string; refused?: FolderFaults | null }) {
-  const [title, sub] = refused ? [refusedTitle(refused), "Nothing was copied. Choose again."] : heads[view]
+function Head({ eyebrow, view, refused = null, ready = null, keeps = false }: {
+  eyebrow: string; view: string; refused?: FolderFaults | null; ready?: { title: string; detail: string } | null
+  /** Files from an earlier choice are still there. */
+  keeps?: boolean
+}) {
+  const [title, sub] = refused ? [refusedTitle(refused), keeps ? "Nothing was copied. The game files you already have stay as they are." : "Nothing was copied. Choose again."] : ready ? [ready.title, ready.detail] : heads[view]
   return (
     <>
       <span className="eyebrow">{eyebrow}</span>
@@ -93,17 +100,28 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
   const folderInput = useRef<HTMLInputElement>(null)
   const configInput = useRef<HTMLInputElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
-  const view: string = state.missing ? "dataError" : state.short ? "dataFull" : state.view
   const { steps } = state
   const group = steps[state.step] ?? "welcome"
+  const view: string = group === "data" ? filesStage(state) : state.view
+  const ready = view === "done" && state.files ? readyWords(state.files) : null
+  // Each screen of the files step has a heading of its own, and the button pressed before is gone. The heading takes the
+  // focus, so a screen reader hears once that the copy began, or that the files are ready.
   useEffect(() => {
     const heading = document.getElementById("setup-title")
     heading?.focus({ preventScroll: true })
     if (group === "key") keyInput.current?.focus()
-  }, [state.step, group])
+  }, [state.step, group, view])
   const pick = () => {
     if (Cod2Fs.hasFsAccess()) setup.selectFolder(async () => ({ handle: await Cod2Fs.pickDirectory() }))
     else folderInput.current?.click()
+  }
+  const drop = {
+    onDragOver: (event: React.DragEvent) => event.preventDefault(),
+    onDrop: (event: React.DragEvent) => {
+      event.preventDefault()
+      // Asked for at once, while the browser still knows what was dropped.
+      setup.selectFolder(() => droppedFolder(event.dataTransfer.items[0]))
+    },
   }
   const chooseConfig = () => configInput.current?.click()
   const key = normalizeKey(state.key)
@@ -135,7 +153,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           "relative flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto px-4 *:shrink-0",
           group === "welcome" ? "justify-center-safe"
             : view === "dataFull" ? "pbe-1 before:grow before:max-h-29"
-            : group === "key" || view === "data" ? "setup-form-start pbe-3"
+            : group === "key" || view === "add" || view === "checking" ? "setup-form-start pbe-3"
             : "pbs-32 pbe-3"
         )}
       >
@@ -158,7 +176,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
             )}
             <div className={cn(panel, "p-1.5")}>
               <Group inGlass>
-                <Row tight icon={<FolderIcon aria-hidden />} strong title="Your Call of Duty 2 files" detail="From a folder on this computer. About 3.7 GB, kept in this browser." />
+                <Row tight icon={<FolderIcon aria-hidden />} strong title="Your Call of Duty 2 files" detail={state.filesHere ? "Already in this browser. They aren’t copied again." : "From a folder on this computer. About 3.7 GB, kept in this browser."} />
                 <Row tight icon={<KeyRoundIcon aria-hidden />} strong title="Your CD key" detail="For multiplayer servers. Kept encrypted in this browser." />
                 <Row tight icon={<KeyboardIcon aria-hidden />} strong title="A keyboard and a mouse" detail="The game plays as it does on a PC. Phones and tablets can’t run it." />
               </Group>
@@ -169,7 +187,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
             </span>
           </>
         ) : (
-          <Head eyebrow={stepNames[group]} view={view} refused={state.missing} />
+          <Head key={view} eyebrow={stepNames[group]} view={view} refused={state.missing} ready={ready} keeps={!!state.ready} />
         )}
 
         {group === "data" && (
@@ -191,35 +209,45 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           />
         )}
 
-        {view === "data" && (
+        {view === "checking" && (
           <div className={panel}>
-            <div
-              className="flex flex-col items-center gap-2.5 rounded-crate border border-dashed border-input bg-muted px-5 py-7"
-              onDragOver={event => event.preventDefault()}
-              onDrop={event => {
-                event.preventDefault()
-                // Asked for at once, while the browser still knows what was dropped.
-                setup.selectFolder(() => droppedFolder(event.dataTransfer.items[0]))
-              }}
-            >
+            <div className="flex flex-col items-center gap-2.5 rounded-crate border border-input bg-muted px-5 py-7">
+              <FolderIcon aria-hidden className="size-8.5 text-brand" strokeWidth={1.2} />
+              <span className="t-help">{state.status}</span>
+            </div>
+          </div>
+        )}
+
+        {ready && (
+          <div className={panel}>
+            <div className="flex flex-col items-center gap-2.5 rounded-crate border border-input bg-muted px-5 py-7" {...drop}>
+              <CircleCheckIcon aria-hidden className="size-8.5 text-positive" strokeWidth={1.2} />
+              <span className="text-intro font-semibold">{ready.card}</span>
+              <span className="t-help text-center">{ready.note}</span>
+              <span role="status" className="t-help text-center empty:hidden">{state.status}</span>
+              {state.problem && <span role="alert" className="t-help text-center text-negative">{state.problem}</span>}
+              {!state.hosted && <Button className="mbs-1.5" disabled={state.busy} onClick={pick}>Choose Another Folder…</Button>}
+            </div>
+          </div>
+        )}
+
+        {view === "add" && (
+          <div className={panel}>
+            <div className="flex flex-col items-center gap-2.5 rounded-crate border border-dashed border-input bg-muted px-5 py-7" {...drop}>
               <FolderIcon aria-hidden className="size-8.5 text-brand" strokeWidth={1.2} />
               <span className="text-intro font-semibold">
-                {state.hosted ? "Multiplayer archives available" : state.ready ? "Game files ready" : canDropFolder() ? "Drag your Call of Duty 2 folder here" : "Choose your Call of Duty 2 folder"}
+                {canDropFolder() ? "Drag your Call of Duty 2 folder here" : "Choose your Call of Duty 2 folder"}
               </span>
               <span role="status" className="t-help text-center">
-                {state.ready || state.status || "It’s the folder that contains “main”. A Windows or a Mac copy both work."}
+                {state.status || "It’s the folder that contains “main”. A Windows or a Mac copy both work."}
               </span>
               {state.problem && <span role="alert" className="t-help text-center text-negative">{state.problem}</span>}
-              {!state.hosted && (
-                <Button size="md" className="mbs-1.5" disabled={state.busy} onClick={pick}>
-                  {state.ready ? "Choose Another Folder…" : "Choose Folder…"}
-                </Button>
-              )}
+              <Button size="md" className="mbs-1.5" disabled={state.busy} onClick={pick}>Choose Folder…</Button>
             </div>
             <Group inGlass>
               {[
                 ["Where they go", "Into this browser’s storage on this computer. Nothing is uploaded."],
-                ["Room needed", roomNeeded(state.ready ? null : state.room)],
+                ["Room needed", roomNeeded(state.room)],
                 ["Once per browser", "Another browser, another profile or a private window starts setup again."],
               ].map(([k, v]) => (
                 <div key={k} className="flex min-h-11 items-center gap-3.5 px-4 py-2.25">
@@ -450,7 +478,7 @@ export function SetupPage({ launcher, light, link = null }: { launcher: Launcher
           </>
         )}
 
-        {(state.problem && group !== "yours" && view !== "data") && <span role="alert" className="t-help text-negative">{state.problem}</span>}
+        {(state.problem && group !== "yours" && group !== "data") && <span role="alert" className="t-help text-negative">{state.problem}</span>}
       </div>
 
       <div className="glass relative z-10 mbs-1.5 mbe-5.5 flex h-14 w-215 max-w-dialog shrink-0 self-center items-center gap-2 rounded-capsule px-2">
