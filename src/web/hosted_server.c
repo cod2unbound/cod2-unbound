@@ -17,19 +17,35 @@ extern const char *FS_ReferencedIwdChecksums(void);
 extern const char *FS_ReferencedIwdNames(void);
 extern void I_strncpyz(char *dest, const char *src, int destsize);
 
-/* While it runs, the archives the player downloaded elsewhere stay out: they
- * would change its match, and everybody who joins would have to fetch them. */
+static int serverRan;
+
+static int Web_OpenedForSavedServer(void)
+{
+    return fs_basepath && !strcmp(fs_basepath->current.string, "/server");
+}
+
 int Web_HostsSavedServer(void)
 {
-    return com_sv_running && com_sv_running->current.enabled && fs_basepath &&
-           !strcmp(fs_basepath->current.string, "/server");
+    int runs = com_sv_running && com_sv_running->current.enabled && Web_OpenedForSavedServer();
+    serverRan |= runs;
+    return runs;
+}
+
+/* The archives the player downloaded elsewhere stay out of its match: they
+ * would change it, and everybody who joins would have to fetch them. That
+ * counts from the start, because its settings, its game type and its first map
+ * are looked for before it runs. Once it has run and ended, or the player
+ * joins another server instead, they are back. */
+int Web_KeepsDownloadsOut(int state)
+{
+    return Web_HostsSavedServer() || (!serverRan && state < CA_CONNECTING && Web_OpenedForSavedServer());
 }
 
 #if defined(COD2_CODX) && COD2_CODX
 #include <stdlib.h>
 #include <strings.h>
 
-static int serverRan, serverLoaded;
+static int serverLoaded;
 
 /* Whether the archives in this folder are read for the saved server. The first map is looked for before the server
  * runs, so its folder counts from the start. Once it has run and ended, or the player leaves it or joins another
@@ -38,9 +54,8 @@ int Web_LoadsForServer(const char *path, int state)
 {
     if (strcmp(path, "/server"))
         return 0;
-    if (Web_HostsSavedServer())
-        serverRan = 1;
-    serverLoaded = serverRan ? Web_HostsSavedServer() && state != CA_DISCONNECTED : state < CA_CONNECTING;
+    int runs = Web_HostsSavedServer();
+    serverLoaded = serverRan ? runs && state != CA_DISCONNECTED : state < CA_CONNECTING;
     return serverLoaded;
 }
 

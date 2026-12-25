@@ -11,6 +11,9 @@
 typedef int fileHandle_t;
 typedef struct { union { const char *string; int enabled; } current; } dvar_t;
 typedef struct { struct { union { FILE *o; } file; } handleFiles; int handleSync; void *zipFile; char name[256]; } fileHandleData_t;
+enum { CA_DISCONNECTED, CA_CINEMATIC, CA_CONNECTING = 3, CA_CHALLENGING, CA_CONNECTED, CA_ACTIVE = 8 };
+typedef struct { int state; } clientConnection_t;
+clientConnection_t *clc;
 #include "web/hosted_server.c"
 
 fileHandleData_t fsh[74];
@@ -68,15 +71,29 @@ int main(void)
     fs_basepath = &base;
     base.current.string = "/server";
 
-    /* Before the server starts, and after it has ended: the player's own archives are back for the next server. */
+    /* Its settings, its game type and its first map are looked for before it runs, some of them before the client has
+       a connection at all. A download that brings a file of the same name must not be there yet. */
+    clientConnection_t connection = {CA_DISCONNECTED};
+    assert(!loads("/home") && loads("/server") && loads("/install"));
+    clc = &connection;
+    assert(!loads("/home"));
+    connection.state = CA_CINEMATIC;
+    assert(!loads("/home") && Web_OpenServerDownload("main/map.iwd", &handle) == 33 && handle == 3);
+    /* It never ran, and the player joins another server, which can need them. */
+    connection.state = CA_CONNECTING;
+    assert(loads("/home"));
+    /* While it runs, and after it has ended: the player's own archives are back for the next server. */
     for (int round = 0; round < 2; ++round) {
+        connection.state = CA_ACTIVE;
+        running.current.enabled = 1;
+        assert(!loads("/home") && loads("/server") && loads("/install"));
+        connection.state = CA_DISCONNECTED;
         running.current.enabled = 0;
         assert(loads("/home") && loads("/server") && loads("/install"));
         assert(Web_OpenServerDownload("main/map.iwd", &handle) == 33 && handle == 3);
-        running.current.enabled = 1;
-        assert(!loads("/home") && loads("/server") && loads("/install"));
     }
     /* A server from the game's own menu is the player's, with everything in their folder. */
+    running.current.enabled = 1;
     base.current.string = "/install";
     assert(loads("/home") && Web_OpenServerDownload("main/map.iwd", &handle) == 33);
     base.current.string = "/server";
