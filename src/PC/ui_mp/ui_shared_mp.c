@@ -53,6 +53,9 @@ extern int I_stricmp(const char *s0, const char *s1);
 extern int I_strncmp(const char *s0, const char *s1, int n);
 extern void I_strncat(char *dest, int destsize, const char *src);
 extern void Com_Error(int code, const char *fmt, ...);
+#if COD2_RECONCILED
+extern void UI_TooManyMenus(void);
+#endif
 extern void Com_Printf(const char *fmt, ...);
 extern const char *Com_ParseOnLine(const char **p);
 extern const char *SEH_StringEd_GetString(const char *key);
@@ -936,7 +939,11 @@ void UI_AddMenuList(displayContextDef_t *dc, MenuList *menuList)
 
     for (i = 0; i < menuList->menuCount; i++) {
         if (dc->menuCount > 0x7f)
+#if COD2_RECONCILED
+            UI_TooManyMenus();
+#else
             Com_Error(1, "UI_AddMenu: Maximum number of menus %d exceeded.", 0x80);
+#endif
         dc->Menus[dc->menuCount] = menuList->menus[i];
         dc->menuCount += 1;
     }

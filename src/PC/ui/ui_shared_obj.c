@@ -181,7 +181,9 @@ MenuList *UI_LoadMenu(const char *menuFile, int imageTrack);
 static loadAssets_t s_ui_loadAssets;
 static MenuList     s_ui_menuList;
 static itemDef_t   *s_ui_itemStorage[256];   /* itemCount capped at 0xff */
-static menuDef_t   *s_ui_menuStorage[128];   /* menuCount capped at 0x7f */
+#define UI_MAX_MENUS 128
+static menuDef_t   *s_ui_menuStorage[UI_MAX_MENUS];   /* menuCount capped at 0x7f */
+void UI_TooManyMenus(void);
 static inline loadAssets_t *UI_LoadAssets(void)      { return &s_ui_loadAssets; }
 static inline MenuList     *UI_MenuList(void)         { return &s_ui_menuList; }
 static inline itemDef_t   **UI_MenuItemStorage(void) { return s_ui_itemStorage; }
@@ -974,7 +976,7 @@ static Bool __attribute_regparm__(2) Menu_New(int handle, int imageTrack)
         /* The error leaves this function, and only 64 files can be open at a time. */
         PC_FreeSourceHandle(handle);
 #if COD2_RECONCILED
-        Com_Error(ERR_DROP, "\025Menu_New: \024EXE_ERR_OUT_OF_MEMORY");
+        UI_TooManyMenus();
 #else
         Com_Error(ERR_DROP, "too many menus");
 #endif
@@ -2010,6 +2012,20 @@ static Bool __attribute_regparm__(2) UI_ParseMenuInternal(const char *menuFile, 
     PC_FreeSourceHandle(handle);
     return 1;
 }
+
+#if COD2_RECONCILED
+/* The original says "Out of memory" in one of the two places that count the menus
+   and names a function in the other. The player needs to know that it is the mod. */
+void UI_TooManyMenus(void)
+{
+    extern char *Dvar_GetString(const char *dvarName);
+    const char *game = Dvar_GetString("fs_game");
+
+    if (game[0])
+        Com_Error(ERR_DROP, "\025The mod %s has more menus than the game can load (%d). Play without this mod, or ask its author for a version with fewer menus.", game, UI_MAX_MENUS);
+    Com_Error(ERR_DROP, "\025The main folder has more menus than the game can load (%d). Remove the files you added to it.", UI_MAX_MENUS);
+}
+#endif
 
 MenuList *UI_LoadMenus(const char *menuFile, int imageTrack)
 {
