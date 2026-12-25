@@ -128,10 +128,9 @@ EM_JS(void, Web_DeferFrameTimer, (), {
     MainLoop.scheduler = timer.enqueue;
 });
 
-/* A worker drawing above the display's rate can submit several frames before
- * the GPU completes the first one. Keep one frame rendering and one queued.
- * Poll only after Com_EventLoop, so a busy GPU cannot prevent input and packet
- * processing. */
+/* A worker can submit several frames before the GPU completes the first one.
+ * Keep one frame rendering and one queued. Poll only after Com_EventLoop, so a
+ * busy GPU cannot prevent input and packet processing. */
 static bool trackGameFrame;
 
 EM_JS(int, Web_GameFrameReady, (int active), {
@@ -141,8 +140,9 @@ EM_JS(int, Web_GameFrameReady, (int active), {
     const now = performance.now();
     while (queue.length) {
         const first = queue[0];
-        // Never wait on the CPU. Retire stale fences even on a stalled driver.
-        if (active && now - first.time < 100 &&
+        // Never wait on the CPU. Retire stale fences even on a stalled driver, but not those of a
+        // chip that needs 50 ms and more for a frame: there the second one is done after 100.
+        if (active && now - first.time < 200 &&
             gl.clientWaitSync(first.sync, 0, 0) === gl.TIMEOUT_EXPIRED) break;
         gl.deleteSync(first.sync);
         queue.shift();
@@ -165,7 +165,7 @@ int Sys_WebFrameDue(int frameCap, int rawMsec)
 {
     static WebFrameClock clock;
     extern const dvar_t *r_swapInterval;
-    int interval = -1;
+    int interval;
     /* Without a cap the display sets the pace. Keep capped frames on its clock
      * too when it can meet the requested rate. Timers introduce visible jitter at e.g. 30 FPS on a 60 Hz screen. */
     int timer = Web_ExceedsRefresh(&webRefresh, frameCap) && r_swapInterval &&
@@ -176,12 +176,11 @@ int Sys_WebFrameDue(int frameCap, int rawMsec)
     });
     if (rawMsec < 0) clock.cap = 0;
     extern const clientConnection_t *clc;
-    int live = timer && clc && clc->state == CA_ACTIVE && !clc->demoplaying;
-    int ready = Web_GameFrameReady(live);
-    int due = ready && rawMsec > 0 && Web_FrameDue(&clock, frameCap, now);
-    trackGameFrame = live && due;
-    /* Don't spin on a full queue or consume the next capped deadline. */
-    if (timer) interval = ready ? Web_TimerDelay(&clock, now) : 2;
+    _Static_assert(CA_ACTIVE == 8, "Web_LimitsQueue names it by number");
+    int limited = clc && Web_LimitsQueue(Host_PageHidden(), clc->state, clc->demoplaying);
+    int ready = Web_GameFrameReady(limited);
+    int due = Web_StepFrame(&clock, frameCap, now, timer, ready, rawMsec > 0, &interval);
+    trackGameFrame = limited && due;
     if (interval != webTimerInterval) {
         int result = interval < 0 ? emscripten_set_main_loop_timing(EM_TIMING_RAF, 1)
                                   : emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, interval);
