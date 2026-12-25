@@ -315,9 +315,18 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     if (this.over || on === !!this.ran) return;
     if (on) {
       this.ran = true;
+      this.missing = null;
       // Taken back when the server is stopped. A reload can't do that.
       this.note({});
-    } else this.end();
+    } else if (this.broken) this.failed();
+    else this.end();
+  }
+  // The engine ends the server because of an error. `map` is the one it was loading then.
+  broke(reason, map) {
+    if (this.over || !this.claimed) return;
+    this.broken = {map};
+    // Its last lines can be on their way still.
+    this.add('ERROR: ' + String(reason).replace(/[\x00-\x08\x0b-\x1f]/g, ''));
   }
   // The game was started for this server and shows something else.
   get idle() { return !!this.claimed && !this.ran && !this.over; }
@@ -326,16 +335,17 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     if (!this.over) this.save();
     this.release?.();
   }
-  // What the launcher's words need when the game never ran it. Before the game itself started, the page knows why.
-  // The engine's last words can be on their way still, so its reason goes into the log here.
+  // What the launcher's words need when the game never ran it, or could not go on with a later map. Before the game
+  // itself started, the page knows why. The engine's reason goes into the log here, as above.
   failed(reason) {
     if (this.over || !this.claimed) return null;
-    const {missing} = this, start = !this.ran && this.launched ?
-      {start:true, ...missing && {map:missing, name:this.server.names[missing.toLowerCase()]}} : null;
-    if (start && reason) this.add(reason);
+    const {missing, broken} = this, map = missing || broken?.map, start = !this.ran && this.launched;
+    const words = start || this.ran && map ? {...start && {start:true},
+      ...map && {map, name:this.server.names[map.toLowerCase()], ...!missing && {damaged:true}}} : null;
+    if (start && reason && !broken) this.add(reason);
     this.end();
-    if (this.ran || start) this.note({error:true, ...start});
-    return start;
+    if (this.ran || start) this.note({error:true, ...words});
+    return words;
   }
   end() {
     this.over = true;
@@ -350,10 +360,17 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
     if (this.over) return;
     let text = String(line).replace(/\^[0-9]/g, '');
     for (const secret of this.server.secrets) text = text.replaceAll(secret, '•••');
-    if (!this.ran) this.missing ||= /Can't find map maps\/mp\/([^\s"]+)\.\w+/.exec(text)?.[1];
+    const missing = /Can't find map maps\/mp\/([^\s"]+)\.\w+/.exec(text)?.[1];
+    if (!this.ran) this.missing ||= missing;
     this.log.push(text);
     if (this.log.length > CoD2HostedServer.lines) this.log.shift();
     this.timer ??= setTimeout(() => this.save(), CoD2HostedServer.pause);
+    // The rotation named it. The engine would stand still at the end of the last map, and nobody could play on. A
+    // name that somebody typed wrong changes nothing.
+    this.next = /^Setting map: ([^\s"]+)\.$/.exec(text)?.[1].toLowerCase() ?? this.next;
+    if (!this.ran || !missing || missing.toLowerCase() !== this.next) return;
+    this.missing = missing;
+    this.stuck?.();
   }
   save() {
     clearTimeout(this.timer);

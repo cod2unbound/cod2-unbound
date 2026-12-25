@@ -1,8 +1,8 @@
 import type { ServerStart } from "./server-start.ts"
 
 /** `offerSetup` says that setup can put it right, or only another CD key. `keysSilent` says why the server lets nobody in.
- * `server` is a saved server that didn't start: what it is called, and what it said. */
-export type StartState = { progress: number; detail?: string; failed?: string; offerSetup?: boolean | "key"; keysSilent?: boolean; server?: ServerStart & { called: string; log: string } }
+ * `server` is a saved server that didn't start or stopped at a later map: what it is called, and what it said. */
+export type StartState = { progress: number; detail?: string; failed?: string; offerSetup?: boolean | "key"; keysSilent?: boolean; server?: ServerStart & { start?: boolean; called: string; log: string } }
 
 export type StartButton = { act: "back" | "help" | "log"; label: string; gold: boolean }
 
@@ -21,7 +21,7 @@ export const escapeCancels = ({ failed }: StartState, event: PressedKey): boolea
 export function startButtons({ failed, offerSetup, server }: StartState): StartButton[] {
   if (failed && server) {
     const back = { act: "back", label: "Back to Hosting", gold: true } as const
-    return server.map ? [back] : [{ act: "log", label: "Download Log", gold: false }, back]
+    return server.map && !server.damaged ? [back] : [{ act: "log", label: "Download Log", gold: false }, back]
   }
   if (failed) {
     const help = offerSetup && (offerSetup === "key" ? "Enter CD Key…" : "Set Up Again…")

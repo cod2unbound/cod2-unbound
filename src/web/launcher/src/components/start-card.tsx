@@ -6,7 +6,7 @@ import { Progress } from "@/components/ui/progress"
 import { exportName } from "@/core/hosting-config"
 import { keysSilentWords } from "@/lib/key-silence.ts"
 import { saveFile } from "@/lib/save-file"
-import { serverStartTitle, serverStartWords } from "@/lib/server-start.ts"
+import { serverEndTitle, serverStartTitle, serverStartWords } from "@/lib/server-start.ts"
 import { escapeCancels, startButtons, type StartState } from "@/lib/start-card.ts"
 
 /* The one card a player sees between Launch and the game: Home dimmed behind it, one bar for the whole start, and
@@ -43,7 +43,7 @@ export function StartCard({ state, onCancel, onSetup }: { state: StartState; onC
         <div className="flex items-center gap-3.5">
           <Mark size={44} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.75">
-            <span id="start-title" className="t-panel">{!failed ? "Starting Call of Duty 2" : server ? serverStartTitle : "Call of Duty 2 couldn’t start"}</span>
+            <span id="start-title" className="t-panel">{!failed ? "Starting Call of Duty 2" : server ? (server.start ? serverStartTitle : serverEndTitle) : "Call of Duty 2 couldn’t start"}</span>
             <span id="start-detail" className="t-sub" role={failed ? "alert" : state.keysSilent ? "status" : undefined}>
               {failed ? (server ? serverStartWords(server) : state.failed) : state.keysSilent ? keysSilentWords : state.detail ?? "Opening your game files from this browser."}
             </span>

@@ -750,6 +750,43 @@ test('the launcher learns how a server ended, and its log has no password', asyn
     assert.deepEqual(JSON.parse(notes.get('app:hosting-ended') ?? 'null'), note && {id:'a1', error:true, start:true, ...note});
     assert.deepEqual([server.idle, server.failed()], [false, null]);
   }
+  // A later map. The engine stays at the end of the last one when it is missing, and ends the server over a damaged one.
+  for (const [names, words] of [[{}, {map:'mp_Old_Mill'}], [{mp_old_mill:'Old Mill'}, {map:'mp_Old_Mill', name:'Old Mill'}]]) {
+    const {server, notes} = Hosted({saved:{names}}), told = [];
+    server.stuck = () => told.push(JSON.parse(JSON.stringify(server.failed())));
+    await server.claim();
+    server.launched = true;
+    server.running(true);
+    // Somebody typed a name.
+    server.add(line);
+    server.add('Setting map: mp_toujane.');
+    server.add(line);
+    assert.deepEqual(told, []);
+    server.add('Setting map: mp_Old_Mill.');
+    server.add(line);
+    assert.deepEqual([told, JSON.parse(notes.get('app:hosting-ended'))], [[words], {id:'a1', error:true, ...words}]);
+  }
+  const wrong = '\x15Map maps/mp/mp_broken.d3dbsp has the wrong version number.', logged = 'ERROR: Map maps/mp/mp_broken.d3dbsp has the wrong version number.\n';
+  for (const [ran, map, words] of [[true, 'mp_broken', {map:'mp_broken', damaged:true}], [false, 'mp_broken', {start:true, map:'mp_broken', damaged:true}], [true, '', null]]) {
+    const {server, notes, logs} = Hosted();
+    await server.claim();
+    server.launched = true;
+    if (ran) server.running(true);
+    server.broke(wrong, map);
+    if (map) assert.deepEqual(JSON.parse(JSON.stringify(server.failed(ran ? 'It stopped.' : wrong))), words);
+    // Any other error: the game shows its own menu with it, and Hosting says the rest.
+    else server.running(false);
+    assert.deepEqual([JSON.parse(notes.get('app:hosting-ended')), logs], [{id:'a1', error:true, ...words}, [['a1', logged]]]);
+  }
+  // A map that was missing at the start and one that ran: a crash much later has nothing to do with the first.
+  const other = Hosted();
+  await other.server.claim();
+  other.server.launched = true;
+  other.server.add(line);
+  other.server.running(true);
+  assert.equal(other.server.failed(), null);
+  assert.deepEqual(JSON.parse(other.notes.get('app:hosting-ended')), {id:'a1', error:true});
+
   const damaged = Hosted();
   await damaged.server.claim();
   damaged.server.launched = true;

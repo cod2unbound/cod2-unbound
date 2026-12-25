@@ -314,9 +314,10 @@ test('how the last server ended is told once', async () => {
   const {id: other} = await saved(where, {name: 'Two'});
   for (const [note, phase, front] of [
     [{id: other}, {at: 'reloaded'}, other], [{id: other, error: true}, {at: 'failed', why: 'error'}, other], [{id: 'gone'}, {at: 'stopped'}, id],
-    [{id: other, error: true, start: true}, {at: 'failed', why: 'start', map: undefined, name: undefined}, other],
-    [{id: other, error: true, start: true, map: 'mp_old_mill', name: 'Old Mill'}, {at: 'failed', why: 'start', map: 'mp_old_mill', name: 'Old Mill'}, other],
-    [{id: other, error: true, start: true, map: 7}, {at: 'failed', why: 'start', map: undefined, name: undefined}, other], [7, {at: 'stopped'}, id],
+    [{id: other, error: true, start: true}, {at: 'failed', why: 'start', map: undefined, name: undefined, damaged: false}, other],
+    [{id: other, error: true, start: true, map: 'mp_old_mill', name: 'Old Mill'}, {at: 'failed', why: 'start', map: 'mp_old_mill', name: 'Old Mill', damaged: false}, other],
+    [{id: other, error: true, map: 'mp_old_mill', damaged: true}, {at: 'failed', why: 'map', map: 'mp_old_mill', name: undefined, damaged: true}, other],
+    [{id: other, error: true, start: true, map: 7}, {at: 'failed', why: 'start', map: undefined, name: undefined, damaged: false}, other], [7, {at: 'stopped'}, id],
   ]) {
     where.session.set(key + '-ended', JSON.stringify(note));
     const {hosting} = where.tab();
@@ -337,6 +338,7 @@ test('a server that did not start says which map the game missed', async () => {
   const map = name => `The game couldn’t find the map “${name}”. Check the server’s map list and its custom files, then start it again.`;
   assert.equal(serverStartWords({map: 'mp_old_mill', name: 'Old Mill'}), map('Old Mill'));
   assert.equal(serverStartWords({map: 'mp_toujane'}), map('Toujane'));
+  assert.equal(serverStartWords({map: 'mp_toujane', damaged: true}), 'The game couldn’t load the map “Toujane”. The server’s log says why.');
   assert.equal(serverStartWords({}), 'The server stopped while starting. Its log says why.');
 });
 

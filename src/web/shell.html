@@ -638,7 +638,7 @@
       const saved = globalThis.cod2HostedServer, wait = serverWait = {frames:0};
       const look = () => {
         if (wait.over || !saved.idle) return;
-        if (saved.missing || wait.frames === 10) return serverMissing();
+        if (saved.missing || saved.broken || wait.frames === 10) return serverMissing();
         setTimeout(() => {
           Module.serverFrame = () => { Module.serverFrame = null; ++wait.frames; look(); };
           Module._Sys_WebFrame();
@@ -653,6 +653,11 @@
       startupError('The server did not start.', false, true);
       gameCommand('quit');
     }
+    // It ran, and a later map can't be played: the same card, with the reason.
+    function serverStuck() {
+      startupError('The server stopped with an error.', false, true);
+      gameCommand('quit');
+    }
     function startupError(reason, noKey = false, running = false) {
       inputEvents.abort();
       voiceInput?.reset();
@@ -662,8 +667,8 @@
       const saved = globalThis.cod2HostedServer, server = saved?.failed(String(reason?.message || reason));
       const needsKey = noKey === true || String(reason?.message || reason).includes('EXE_ERR_INVALID_CD_KEY');
       // A game that stopped after it had started: Home says so once, the next time this tab shows it (in Home's own scope).
-      // One that only lacks a CD key did not crash.
-      if (running) Module.gameClosed?.();
+      // One that only lacks a CD key did not crash, and neither did one whose server has a damaged map.
+      if (running || saved?.broken) Module.gameClosed?.();
       else if (started && gameLaunch) {
         try { sessionStorage.setItem(gameLaunch.scope + 'stopped', needsKey ? 'key' : '1'); } catch { /* Only the notice on Home is lost. */ }
         if (needsKey) Module.gameClosed?.();
@@ -677,6 +682,8 @@
         : startupMessage(reason);
       const tell = message => {
         setMsg(message, true);
+        // The game was running, and the card is gone.
+        if (server && !server.start) globalThis.cod2StartCard?.open(gameLaunch?.home);
         globalThis.cod2StartCard?.fail(needsKey
           ? 'No CD key. The game needs one to join servers.'
           // The page's own words about memory or storage help more than the server's log.
@@ -903,6 +910,7 @@
       // export-end
       hosted.mount(FS, own);
       hosted.into(GAME_ARGS);
+      hosted.stuck = serverStuck;
       globalThis.cod2HostedServer = hosted;
     }
 
@@ -1201,7 +1209,11 @@
       localServerRunning = running;
       if (!hostedHostRelay) {
         // A page that is being left ends its server too, and the launcher tells about that.
-        if (!leavingPage) globalThis.cod2HostedServer?.running(running);
+        const saved = globalThis.cod2HostedServer;
+        if (!leavingPage) {
+          if (!running && saved?.ran && !saved.over && saved.broken?.map) serverStuck();
+          else saved?.running(running);
+        }
         gameHost?.serverRunning(running);
         return;
       }
@@ -1956,6 +1968,7 @@
       },
       shaderResult: shaderResult,
       gpuProgramResult,
+      serverError:(reason, map) => globalThis.cod2HostedServer?.broke(reason, map),
       startupError,
       loadingStage: function (stage) {
         if (failed) return;
