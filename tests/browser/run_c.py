@@ -160,7 +160,7 @@ BUILT_BY = {
     'script_errors.py': 'script_errors',
     'script_log.py': 'script_log',
     'server_commands.py': 'server_commands',
-    'server_downloads.py': 'message_codes',
+    'server_downloads.py': 'file_request message_codes',
     'server_list.py': 'connect_screen download_screen host_commands language listbox_scroll menu_pointer '
                       'menu_refresh menu_text server_list',
     # export-begin: app

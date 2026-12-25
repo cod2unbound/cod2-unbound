@@ -48,7 +48,7 @@ static dvar_t off, *com_developer = &off, *cl_wwwDownload = &off;
 
 static FILE *archive;
 static int last_percent, pending, archive_error, archives_changed, reserve_pending;
-static int downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
+static int fileRequest, downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
 static char download_path[1024];
 static const char *stage;
 static dlStatus_t download_status = DL_STATUS_IDLE;

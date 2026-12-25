@@ -38,6 +38,7 @@ void Com_Memcpy(void *to, const void *from, int size) { memcpy(to, from, size); 
 void Com_Memset(void *to, int value, int size) { memset(to, value, size); }
 int Com_HashKey(char *text, int size) { (void)text; (void)size; return 0; }
 char I_CleanChar(char c) { return c; }
+int Host_LastCommandToSend(const clientConnection_t *conn) { return conn->reliableSequence; }
 Bool PM_IsBinocularsADS(const playerState_t *state) { (void)state; return 0; }
 
 /* As the engine's (win_net.c), for the addresses used here. */

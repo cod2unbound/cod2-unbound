@@ -62,6 +62,9 @@ int Com_HashKey(char *text, int size)
     return hash ^ (hash >> 10) ^ (hash >> 20);
 }
 int I_CleanChar(char c) { return c; }
+#ifndef FILE_REQUEST /* file_request.c has the engine's own. */
+int Host_LastCommandToSend(const clientConnection_t *conn) { return conn->reliableSequence; }
+#endif
 Bool PM_IsBinocularsADS(const playerState_t *state) { (void)state; return 0; }
 void SV_Cod2xShowPacket(void) {}
 qboolean Sys_IsLANAddress(netadr_t address) { (void)address; return 0; }
@@ -117,6 +120,7 @@ Bool Sys_SendPacket(int length, const void *data, netadr_t to)
 static client_t server;
 static int serverId;
 static char lastText[1024];
+static void (*heard)(const char *command); /* For file_request.c. */
 static int reads(client_t *client, const byte *data, int size)
 {
     static byte buffer[65536], plain[1 << 18];
@@ -142,6 +146,7 @@ static int reads(client_t *client, const byte *data, int size)
         check(number == client->lastClientCommand + 1);
         client->lastClientCommand = number;
         snprintf(lastText, sizeof(lastText), "%s", text);
+        if (heard) heard(text);
     }
     return 1;
 }

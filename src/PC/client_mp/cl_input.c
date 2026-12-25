@@ -917,7 +917,11 @@ void CL_WritePacket(void)
     MSG_WriteLong(&buf, clc_ptr->serverCommandSequence);
 
     i = clc_ptr->reliableAcknowledge + 1;
+#if COD2_HOSTED && COD2_IS_PATCH_13
+    while (i <= Host_LastCommandToSend(clc_ptr)) {
+#else
     while (i <= clc_ptr->reliableSequence) {
+#endif
         MSG_WriteBits(&buf, 2, 3);
         MSG_WriteLong(&buf, i);
         {

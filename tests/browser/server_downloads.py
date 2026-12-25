@@ -252,6 +252,7 @@ class GameServer(asyncio.DatagramProtocol):
 
     def __init__(self):
         self.said = []
+        self.packets = []
         self.sequence = 5
 
     def connection_made(self, transport):
@@ -266,6 +267,8 @@ class GameServer(asyncio.DatagramProtocol):
                 self.transport.sendto(self.message(challenge, file, url, size), sender)
                 # The game keeps talking while the player's request is on its way.
                 self.transport.sendto(self.message(challenge, file, None, 0), sender)
+            for packet in self.packets:
+                self.transport.sendto(packet, sender)
 
     def message(self, challenge, file, url, size):
         self.sequence += 1
@@ -321,7 +324,7 @@ class NamedByServer(ServerDownloads):
         self.assertEqual(ws.protocol, 'cod2.route.files.v1')
         head = socket.inet_aton(LOCAL) + struct.pack('!H', self.game.address[1])
         await ws.send_bytes(head + relay.OOB + ('connect "\\protocol\\118\\challenge\\%s\\qport\\7"' % challenge).encode())
-        for _ in range(1 + 2 * len(self.game.said)):
+        for _ in range(1 + 2 * len(self.game.said) + len(self.game.packets)):
             await ws.receive_bytes(timeout=2)
         return ws
 
@@ -346,6 +349,53 @@ class NamedByServer(ServerDownloads):
         self.assertEqual(request.headers['User-Agent'], 'CoD2 wwwdl')
         for private in ('Cookie', 'Origin', 'Referer', 'X-Forwarded-For'):
             self.assertNotIn(private, request.headers)
+
+    @unittest.skipUnless(shutil.which('cc'), 'Requires a C compiler')
+    async def test_the_game_says_nothing_else_before_the_answer(self):
+        """The server disguises its answer with the last command it has, which is not the request when
+        the player's settings change while joining. The game's own code writes both sides here."""
+        root = Path(__file__).resolve().parents[2]
+        main = (root / 'src/PC/client_mp/cl_main_mp.c').read_text()
+
+        def part(first, end):
+            start = main.index(first)
+            return main[start:main.index(end, start) + len(end)] + '\n'
+
+        await self.start()
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, 'file_request_source.h').write_text(
+                part('static inline __attribute__((always_inline)) void CL_AddReliableCommand_core(', '\n}\n') +
+                part('void CL_AddReliableCommand(const char *cmd)\n{', '\n}\n') +
+                part('int CL_ClearStaticDownload(void)\n{', '\n}\n') +
+                part('void CL_BeginDownload(const char *localName, const char *remoteName)\n{', '\n}\n') +
+                'static void sendSettings(void)\n{\nclientConnection_t *clc_p = clc;\nconst char *info;\n' +
+                part('L137:\n', '\nLmain0:').removesuffix('Lmain0:\n') +
+                part('Luserinfo:\n', '\nLtail:').removesuffix('Ltail:\n') + 'Lc6:\nreturn;\n}\n')
+            for name, edition in (('first', []), ('cod2x', ['-DCOD2_CODX=1'])):
+                file = f'mymod/{name} map.iwd'
+                url = str(self.files.make_url('/files/')) + f'mymod/{name}%20map.iwd'
+                program = str(Path(tmp, 'file_request'))
+                subprocess.run(['cc', '-std=gnu11', '-w', '-O1', '-DCOD2_X64=1', '-DWEB_BUILD=1', '-D__EMSCRIPTEN__=1',
+                                '-DCOD2_FEATURE_NET_HARDENING=1', '-DCOD2_FEATURE_WWW_DOWNLOAD=1', *edition,
+                                '-fno-strict-aliasing', '-fwrapv', '-ffunction-sections', '-fdata-sections',
+                                '-Isrc', '-Isrc/headers', '-Isrc/web/seams', '-I' + tmp,
+                                'tests/browser/file_request.c', 'src/web/goodbye.c', 'src/PC/client_mp/cl_input.c',
+                                'src/PC/client_mp/cl_net_chan_mp.c', 'src/PC/server_mp/sv_net_chan_mp.c',
+                                'src/PC/qcommon/net_chan_mp.c', 'src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c',
+                                '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections',
+                                '-o', program], cwd=root, check=True)
+                asked = subprocess.run([program, '-81234567', file, url, str(len(self.contents))],
+                                       capture_output=True, text=True)
+                self.assertEqual(asked.returncode, 0, asked.stdout[-400:])
+                answers = [bytes.fromhex(line) for line in asked.stdout.split()]
+                self.assertEqual(len(answers), 3)
+                for answer in answers:
+                    joining = relay.Joining(self.game.address, -81234567)
+                    joining.packets.append(answer)
+                    self.assertEqual(joining.names(url, relay.server_file_url(url)), len(self.contents))
+                self.game.packets = answers[:1]
+                await self.join()
+                self.assertEqual(await self.fetch(url), (200, self.contents))
 
     async def test_a_page_cannot_name_the_file_itself(self):
         # Neither with another challenge than the server's, nor for a server it does not join.

@@ -438,6 +438,8 @@ void CL_ParseDownload(msg_t *msg)
     block = MSG_ReadShort(msg);
 #if COD2_HOSTED && COD2_IS_PATCH_13
     clc = (clientConnection_t *)*clc_ptr;
+    extern void Host_FileAnswered(const clientConnection_t *conn);
+    Host_FileAnswered(clc);
     if (clc->download && !msg->overflowed)
         block = DL_DownloadBlock(block, clc->downloadBlock);
 #else

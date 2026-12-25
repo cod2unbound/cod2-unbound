@@ -12,7 +12,7 @@
 #define COD2_RECONCILED 1
 typedef unsigned char byte;
 enum { CA_DISCONNECTED = 0, CA_CONNECTED = 5, CA_ACTIVE = 8 };
-static int downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
+static int fileRequest, downloadDoneSequence, waitingForNextDownload, waitingForDownloadState;
 static unsigned downloadStateStart, downloadCheckedCommand;
 static int downloadRoundRestarted;
 static int downloadChecksumFeed;
@@ -73,6 +73,8 @@ static byte payload[2048];
 #define CL_ClearStaticDownload() (cls.wwwDlDisconnected = cls.wwwDlInProgress = 0)
 #define Cbuf_ExecuteText(mode, text) (assert((mode) == 2), strcpy(command, text))
 #define CL_NextDownload() (++completed)
+static int answers;
+void Host_FileAnswered(const clientConnection_t *c) { assert(c == &conn); ++answers; }
 static int CL_SaveDownloadBlock(clientConnection_t *c, const byte *data, int n)
 {
     assert(n >= 0 && n <= 2048 && data == payload);
@@ -95,7 +97,9 @@ static void deliver(int block, int count, int total)
     MSG_WriteShort(&msg, count);
     msg.cursize += count;
     command[0] = 0;
+    answers = 0;
     CL_ParseDownload(&msg);
+    assert(answers == 1); /* What the player said meanwhile may leave now. */
     assert(!msg.overflowed && msg.readcount == msg.cursize);
 }
 
