@@ -172,6 +172,28 @@ void webgl2_glBindVertexArray(unsigned layout)
     if (layout) bind_layout(layout);
 }
 
+/* The engine goes to texture unit 1 and back several times a draw, mostly to note what it wants
+ * there. Tell WebGL of the engine's unit only when something is bound or changed on it. */
+static GLenum wanted_unit = GL_TEXTURE0, current_unit = GL_TEXTURE0;
+
+static void want_unit(GLenum unit)
+{
+    wanted_unit = unit;
+}
+
+static void settle_unit(void)
+{
+    if (current_unit == wanted_unit) return;
+    glActiveTexture(wanted_unit);
+    current_unit = wanted_unit;
+}
+
+static void use_unit(GLenum unit)
+{
+    want_unit(unit);
+    settle_unit();
+}
+
 /* Only the water samples these two. A page may use 32 units, 16 of them in one program. */
 enum { WAVES_UNIT = 16, REFLECTION_UNIT = 17 };
 
@@ -325,9 +347,9 @@ void webgl2_set_shadow_pass(unsigned texture, const float *matrix)
 static void bind_lookup(GLuint texture)
 {
     if (bound_lookup == texture) return;
-    glActiveTexture(GL_TEXTURE14);
+    use_unit(GL_TEXTURE14);
     glBindTexture(GL_TEXTURE_2D, texture);
-    glActiveTexture(GL_TEXTURE0);
+    use_unit(GL_TEXTURE0);
     bound_lookup = texture;
 }
 
@@ -646,14 +668,17 @@ static WebTextureCache texture_cache;
 
 void webgl2_glBindTexture(unsigned target, unsigned texture)
 {
+    settle_unit();
     glBindTexture(target, texture);
     texture_cache.bound = target == GL_TEXTURE_2D ? texture : 0;
 }
 
 void webgl2_glTexParameteri(unsigned target, unsigned pname, int param)
 {
-    if (target != GL_TEXTURE_2D || Web_TextureParameterChanged(&texture_cache, pname, param))
+    if (target != GL_TEXTURE_2D || Web_TextureParameterChanged(&texture_cache, pname, param)) {
+        settle_unit();
         glTexParameteri(target, pname, param);
+    }
 }
 
 void webgl2_forget_material_texture(unsigned texture)
@@ -688,8 +713,10 @@ void webgl2_glGetIntegerv(GLenum name, GLint *value)
 {
     if (name == 0x864B)
         *value = arb_error;
-    else
+    else {
+        settle_unit();
         glGetIntegerv(name, value);
+    }
 }
 
 static GLuint compile_shader(GLenum type, const char *src, const char *defines)
@@ -1773,10 +1800,10 @@ void webgl2_scene_depth_to_canvas(void)
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
     glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    active = wanted_unit;
     glGetIntegerv(GL_DEPTH_FUNC, &depth_func);
     glGetIntegerv(GL_VIEWPORT, viewport);
-    glActiveTexture(GL_TEXTURE0);
+    use_unit(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
     glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
 
@@ -1796,7 +1823,7 @@ void webgl2_scene_depth_to_canvas(void)
 
     glBindTexture(GL_TEXTURE_2D, texture);
     glBindSampler(0, sampler);
-    glActiveTexture(active);
+    use_unit(active);
     glUseProgram(program);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
@@ -1996,13 +2023,13 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         return;
     }
     if (water_program()) {
-        glActiveTexture(GL_TEXTURE0 + WAVES_UNIT);
+        use_unit(GL_TEXTURE0 + WAVES_UNIT);
         glBindTexture(GL_TEXTURE_2D, water.waves);
         if (water.reflection) {
-            glActiveTexture(GL_TEXTURE0 + REFLECTION_UNIT);
+            use_unit(GL_TEXTURE0 + REFLECTION_UNIT);
             glBindTexture(GL_TEXTURE_CUBE_MAP, water.reflection);
         }
-        glActiveTexture(GL_TEXTURE0);
+        use_unit(GL_TEXTURE0);
         if (pixel_program == PROGRAM_WATER) {
             glUniform1i(program->reflects, water.reflection != 0);
             glUniform3fv(program->water_color, 1, water.color);
@@ -2024,11 +2051,11 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         bind_lookup(point_attenuation);
         for (int i = 0; i <= 2; i += 2) {
             if (gl2.bound_material_textures[i] == maps[i]) continue;
-            glActiveTexture(GL_TEXTURE2 + i);
+            use_unit(GL_TEXTURE2 + i);
             glBindTexture(GL_TEXTURE_2D, maps[i]);
             gl2.bound_material_textures[i] = maps[i];
         }
-        glActiveTexture(GL_TEXTURE0);
+        use_unit(GL_TEXTURE0);
         Web_SetInt3(&program->maps, maps[0] != 0, point_blend, detail_pass && maps[2]);
         Web_SetVec2(&program->detail_scale, world_material.scale);
         Web_SetVec4(&program->point_position, material_constants[3]);
@@ -2040,22 +2067,22 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
     } else if (pixel_program == PROGRAM_DEBUG_NORMALS) {
         GLuint normal = world_material.maps[0];
         if (gl2.bound_material_textures[0] != normal) {
-            glActiveTexture(GL_TEXTURE2);
+            use_unit(GL_TEXTURE2);
             glBindTexture(GL_TEXTURE_2D, normal);
             gl2.bound_material_textures[0] = normal;
-            glActiveTexture(GL_TEXTURE0);
+            use_unit(GL_TEXTURE0);
         }
         Web_SetInt3(&program->maps, normal != 0, 0, 0);
         glUniform4fv(program->debug_weights, 1, material_constants[26]);
         Web_SetInt(&program->tangent_frame, tangent_frame);
         Web_SetMatrix(&program->probe_matrix, vertex_frame.matrix);
     } else if (pixel_program == PROGRAM_FEATHER) {
-        glActiveTexture(GL_TEXTURE13);
+        use_unit(GL_TEXTURE13);
         glBindTexture(GL_TEXTURE_2D, particle_feather.depth);
         bind_lookup(particle_feather.outdoor);
-        glActiveTexture(GL_TEXTURE15);
+        use_unit(GL_TEXTURE15);
         glBindTexture(GL_TEXTURE_2D, particle_feather.diffuse);
-        glActiveTexture(GL_TEXTURE0);
+        use_unit(GL_TEXTURE0);
         glUniform4f(program->feather, particle_feather.scale, particle_feather.outdoor_scale,
             particle_feather.outdoor != 0, 0);
         if (particle_feather.matrix)
@@ -2108,9 +2135,9 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         Web_SetInt(&program->volume_probe, volume_probe);
         Web_SetInt(&program->cached_probe, volume_probe && model_probe.lighting.vertex_base);
         if (volume_probe) {
-            glActiveTexture(GL_TEXTURE12);
+            use_unit(GL_TEXTURE12);
             glBindTexture(GL_TEXTURE_3D, model_probe.lighting.volume);
-            glActiveTexture(GL_TEXTURE0);
+            use_unit(GL_TEXTURE0);
             Web_SetVec3(&program->volume_base, model_probe.lighting.base);
             Web_SetVec3(&program->volume_scale, model_probe.lighting.scale);
         }
@@ -2118,10 +2145,10 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
         Web_SetInt(&program->cube_probe, cube_probe);
         if (cube_probe) {
             for (int i = 0; i < 2; ++i) {
-                glActiveTexture(GL_TEXTURE10 + i);
+                use_unit(GL_TEXTURE10 + i);
                 glBindTexture(GL_TEXTURE_CUBE_MAP, model_probe.lighting.weight_cubes[i]);
             }
-            glActiveTexture(GL_TEXTURE0);
+            use_unit(GL_TEXTURE0);
         }
         if (model_probe.active || tangent_frame)
             Web_SetMatrix(&program->probe_matrix, vertex_frame.matrix);
@@ -2140,11 +2167,11 @@ static void bind_compat_program(int use_tex0, int use_tex1, int tangent_frame)
             for (int i = 0; i < 8; ++i) {
                 if (gl2.bound_material_textures[i] == maps[i])
                     continue;
-                glActiveTexture(GL_TEXTURE2 + i);
+                use_unit(GL_TEXTURE2 + i);
                 glBindTexture(GL_TEXTURE_2D, maps[i]);
                 gl2.bound_material_textures[i] = maps[i];
             }
-            glActiveTexture(GL_TEXTURE0);
+            use_unit(GL_TEXTURE0);
             Web_SetVec2(&program->detail_scale, world_material.scale);
         }
     }
@@ -2837,7 +2864,7 @@ WEBGL2_WEAK void glActiveTextureARB(unsigned int texture)
     /* Legacy texture setup may bind on a compatibility shader unit. */
     if (texture >= GL_TEXTURE2 && texture <= GL_TEXTURE9)
         gl2.bound_material_textures[texture - GL_TEXTURE2] = (GLuint)-1;
-    glActiveTexture(texture);
+    want_unit(texture);
 }
 
 WEBGL2_WEAK void glClientActiveTextureARB(unsigned int texture)
@@ -3114,6 +3141,7 @@ void webgl2_upload_surface(unsigned int target, int level, int internalFormat,
                            int width, int height, int depth, unsigned int format,
                            unsigned int type, const void *pixels, int allocate)
 {
+    settle_unit();
     unsigned char *converted = NULL;
     int bgra = format == GL_BGRA && (type == GL_UNSIGNED_BYTE || type == 0x8367);
     int legacyVolume = target == GL_TEXTURE_3D && type == GL_UNSIGNED_BYTE &&
@@ -3181,6 +3209,7 @@ static int Web_NeedsS3TCDecode(GLenum target, GLenum format)
 
 WEBGL2_WEAK int glCompressedTexImage2DARB(GLenum target, int level, GLenum format, int width, int height, int border, int size, const void *data)
 {
+    settle_unit();
     if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, 1, size, data);
         if (pixels || !data)
@@ -3194,6 +3223,7 @@ WEBGL2_WEAK int glCompressedTexImage2DARB(GLenum target, int level, GLenum forma
 
 void Web_CompressedTexSubImage2D(GLenum target, int level, int x, int y, int width, int height, GLenum format, int size, const void *data)
 {
+    settle_unit();
     if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, 1, size, data);
         if (pixels)
@@ -3206,6 +3236,7 @@ void Web_CompressedTexSubImage2D(GLenum target, int level, int x, int y, int wid
 
 WEBGL2_WEAK int glCompressedTexImage3DARB(GLenum target, int level, GLenum format, int width, int height, int depth, int border, int size, const void *data)
 {
+    settle_unit();
     if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, depth, size, data);
         if (pixels || !data)
@@ -3219,6 +3250,7 @@ WEBGL2_WEAK int glCompressedTexImage3DARB(GLenum target, int level, GLenum forma
 
 void Web_CompressedTexSubImage3D(GLenum target, int level, int x, int y, int z, int width, int height, int depth, GLenum format, int size, const void *data)
 {
+    settle_unit();
     if (Web_NeedsS3TCDecode(target, format)) {
         void *pixels = Web_DecodeS3TC(format, width, height, depth, size, data);
         if (pixels)
