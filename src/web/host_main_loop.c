@@ -132,11 +132,13 @@ EM_JS(void, Web_DeferFrameTimer, (), {
  * Keep one frame rendering and one queued. Poll only after Com_EventLoop, so a
  * busy GPU cannot prevent input and packet processing. */
 static bool trackGameFrame;
+static WebChipQueue webChip;
+static double webFrameStart;
 
-EM_JS(int, Web_GameFrameReady, (int active), {
+EM_JS(int, Web_GameFramesLeft, (int active), {
     const gl = GLctx;
     const queue = gl?.cod2GameFrames;
-    if (!queue?.length) return 1;
+    if (!queue?.length) return 0;
     const now = performance.now();
     while (queue.length) {
         const first = queue[0];
@@ -147,7 +149,7 @@ EM_JS(int, Web_GameFrameReady, (int active), {
         gl.deleteSync(first.sync);
         queue.shift();
     }
-    return queue.length < 2;
+    return queue.length;
 });
 
 EM_JS(int, Web_TrackGameFrame, (), {
@@ -160,6 +162,13 @@ EM_JS(int, Web_TrackGameFrame, (), {
     gl.flush();
     return 1;
 });
+
+static void Web_FrameSubmitted(void)
+{
+    const double now = emscripten_get_now();
+    Web_ChipLook(&webChip, Web_GameFramesLeft(1), now);
+    if (Web_TrackGameFrame()) Web_ChipStarted(&webChip, webFrameStart, now);
+}
 
 int Sys_WebFrameDue(int frameCap, int rawMsec)
 {
@@ -178,8 +187,16 @@ int Sys_WebFrameDue(int frameCap, int rawMsec)
     extern const clientConnection_t *clc;
     _Static_assert(CA_ACTIVE == 8, "Web_LimitsQueue names it by number");
     int limited = clc && Web_LimitsQueue(Host_PageHidden(), clc->state, clc->demoplaying);
-    int ready = Web_GameFrameReady(limited);
-    int due = Web_StepFrame(&clock, frameCap, now, timer, ready, rawMsec > 0, &interval);
+    int left = Web_GameFramesLeft(limited);
+    webFrameStart = emscripten_get_now();
+    if (limited) Web_ChipLook(&webChip, left, webFrameStart);
+    else webChip = (WebChipQueue){0};
+    /* The page's own count: a game thread at work misses refreshes. */
+    int rate = atomic_load(&webDisplayRate);
+    double refresh = rate > 0 ? 1000.0 / rate : webRefresh.interval;
+    int ready = Web_ChipReady(&webChip, refresh, webFrameStart);
+    int behind = Web_ChipBehind(&webChip, refresh);
+    int due = Web_StepFrame(&clock, frameCap, now, timer, ready, behind, rawMsec > 0, &interval);
     trackGameFrame = limited && due;
     if (interval != webTimerInterval) {
         int result = interval < 0 ? emscripten_set_main_loop_timing(EM_TIMING_RAF, 1)
@@ -414,7 +431,7 @@ static void WebGameFrame(void)
     trackGameFrame = false;
     Com_Frame();
     Web_KeepGoodbye();
-    if (trackGameFrame) Web_TrackGameFrame();
+    if (trackGameFrame) Web_FrameSubmitted();
     if (drewMenu) {
         EM_ASM({
             const gl = GLctx;

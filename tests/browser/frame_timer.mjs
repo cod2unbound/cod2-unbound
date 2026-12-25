@@ -73,23 +73,23 @@ function gameFrames() {
       {GLctx: gl, performance: {now: () => now}});
   }
   return {gl, live, done, advance: ms => { now += ms; },
-    ready: load('Web_GameFrameReady', 'active'), submit: load('Web_TrackGameFrame', '')};
+    left: load('Web_GameFramesLeft', 'active'), submit: load('Web_TrackGameFrame', '')};
 }
 
-test('two outstanding frames yield without blocking until the oldest finishes', () => {
+test('frames count until the chip has finished them, without blocking', () => {
   const q = gameFrames();
-  assert(q.ready(1));
+  assert.equal(q.left(1), 0);
   q.submit();
-  assert(q.ready(1));
+  assert.equal(q.left(1), 1);
   q.submit();
-  assert(!q.ready(1));
-  assert(!q.ready(1));
+  assert.equal(q.left(1), 2);
+  assert.equal(q.left(1), 2);
   q.done.add(1);
-  assert(q.ready(1));
+  assert.equal(q.left(1), 1);
   assert.deepEqual([...q.live], [2]);
   q.submit();
-  assert(!q.ready(1));
-  assert(q.ready(0));
+  assert.equal(q.left(1), 2);
+  assert.equal(q.left(0), 0);
   assert.equal(q.live.size, 0);
 });
 
@@ -98,13 +98,13 @@ test('missing or stalled GPU fences cannot stop play', () => {
   q.submit();
   q.submit();
   q.advance(150); // A slow chip: 75 ms for each frame.
-  assert(!q.ready(1));
+  assert.equal(q.left(1), 2);
   q.advance(51);
-  assert(q.ready(1));
+  assert.equal(q.left(1), 0);
   assert.equal(q.live.size, 0);
   q.gl.fenceSync = () => null;
   assert(!q.submit());
   q.gl.fenceSync = undefined;
   assert(!q.submit());
-  assert(q.ready(1));
+  assert.equal(q.left(1), 0);
 });
