@@ -1355,6 +1355,7 @@
       function refused() {
         if (attempt !== captureAttempt) return;
         attempt.onError = null;
+        attempt.asking = false;
         if (raw) return requestCapture(attempt, false);
         if (attempt.retried) {
           // A quick selection may have ended before the worker requested
@@ -1372,6 +1373,7 @@
           requestCapture(attempt, rawMouse);
         }, 1100);
       }
+      attempt.asking = true;
       try {
         const result = raw ? canvas.requestPointerLock({unadjustedMovement:true}) : canvas.requestPointerLock();
         if (result) result.catch(refused);
@@ -1624,7 +1626,7 @@
         releaseSideButtons();
         voiceInput.reset();
       }
-      if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && acceptsGameInput()) {
+      if (hadPointerLock && !locked && gameWantsMouse && !escapePressed && !fullscreenAsking && acceptsGameInput()) {
         // Chrome can run a zero-delay timer between unlocking the mouse and
         // reporting blur. Give the tab switch one frame at 60 Hz to cancel
         // this fallback. A real Escape key still reaches SDL immediately.
@@ -1642,6 +1644,7 @@
       }
       if (hadPointerLock && !locked) refreshHiddenCursor();
       hadPointerLock = locked;
+      if (fullscreenTries) goFullscreen();
     });
     function refreshHiddenCursor() {
       // WebKit can keep the system arrow when the loading panel disappears
@@ -1689,20 +1692,89 @@
       if (toldScreen && document.fullscreenElement) screenTimer = setTimeout(trueScreen, 500);
     }
     window.addEventListener('resize', lookAtScreen, {signal:inputEvents.signal});
-    // The game asks for full screen until the player accepts. Once the player has left it, with Esc in most browsers,
-    // the button is there whenever the mouse is free, until r_fullscreen is set in the game and its video restarts.
-    let fullscreenWanted = false, fullscreenLeft = false;
+    // A page gets full screen only from the player's own click or key. With r_fullscreen 1 the first one in the game
+    // asks for it, and after Esc has left it the next one does. The button is there only once the browser has refused.
+    // r_fullscreen stays 1 then: a 0 that a later video restart brings is the player's.
+    let fullscreenWanted = false, fullscreenRefused = false, fullscreenAsking = false;
+    let fullscreenTries = 0, fullscreenTimer, gamePress = null;
     function offerFullscreen() {
       fullscreenButton.hidden = failed || inputEvents.signal.aborted || !document.fullscreenEnabled || !!document.fullscreenElement ||
-        !(fullscreenWanted || fullscreenLeft && !document.pointerLockElement);
+        !fullscreenWanted || !fullscreenRefused || !!document.pointerLockElement;
     }
     document.addEventListener('pointerlockchange', offerFullscreen, {signal:inputEvents.signal});
-    // The renderer calls this whenever it starts. Without full screen that is no answer to a player who left it.
+    // Full screen uses up the gesture, so what the same click or key does to the mouse goes first. A menu row can take
+    // the game a moment to answer.
+    function goFullscreen(waited = false) {
+      clearTimeout(fullscreenTimer);
+      const attempt = captureAttempt, active = navigator.userActivation?.isActive !== false;
+      const busy = attempt && (attempt.asking || attempt.timer != null && !attempt.escape && !(attempt.menu && waited));
+      if (busy && active && --fullscreenTries > 0) {
+        fullscreenTimer = setTimeout(() => goFullscreen(true), 250);
+        return;
+      }
+      fullscreenTries = 0;
+      if (active && acceptsGameInput() && !document.hidden) enterFullscreen();
+    }
+    function askForMouse() {
+      if (document.pointerLockElement || captureAttempt) return;
+      waitForMovement();
+      if (captureAttempt) requestCapture(captureAttempt, rawMouse);
+    }
+    async function enterFullscreen() {
+      if (!fullscreenWanted || fullscreenAsking || !document.fullscreenEnabled || document.fullscreenElement) return;
+      // The gesture is used up then. The browser can still give the mouse; if not, a movement key asks again.
+      if (captureAttempt?.menu) captureAttempt.activation = null;
+      fullscreenAsking = true;
+      try { await document.documentElement.requestFullscreen(); } catch { /* Refused. */ }
+      fullscreenAsking = false;
+      const granted = !!document.fullscreenElement;
+      if (failed || !fullscreenWanted) {
+        if (granted) await document.exitFullscreen();
+        return;
+      }
+      fullscreenButton.textContent = fullscreenRefused && !granted ? 'Try Full Screen Again' : 'Full Screen';
+      fullscreenRefused = !granted;
+      offerFullscreen();
+      if (!granted) return;
+      canvas.focus();
+      askForMouse(); // A browser can free it on the way.
+      await navigator.keyboard?.lock?.(['Escape']).catch(() => {});
+    }
+    fullscreenButton.onclick = enterFullscreen;
+    // The page's own buttons, panels and bars are not the game, and neither is a press that only ends on the picture.
+    function pressedGame() {
+      if (!fullscreenWanted || document.fullscreenElement || !document.fullscreenEnabled) return;
+      // A browser that refuses isn't asked again with every step and shot.
+      if (fullscreenRefused && document.pointerLockElement) return;
+      askForMouse();
+      fullscreenTries = 16;
+      goFullscreen();
+    }
+    const intoGame = event => event.isTrusted && !startCard.active;
+    window.addEventListener('pointerdown', event => {
+      gamePress = intoGame(event) && event.target === canvas && event.button === 0 ? event.pointerId : null;
+    }, {signal:inputEvents.signal});
+    // On release: the game has the press by then, and the page doesn't change its size under it.
+    window.addEventListener('pointerup', event => {
+      const whole = gamePress !== null && gamePress === event.pointerId && event.target === canvas;
+      gamePress = null;
+      if (whole && intoGame(event)) pressedGame();
+    }, {signal:inputEvents.signal});
+    // Esc leaves full screen, and the F keys and shortcuts are the browser's.
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        clearTimeout(fullscreenTimer);
+        fullscreenTries = 0;
+      }
+      if (intoGame(event) && event.target === canvas && !event.repeat && !event.isComposing &&
+          !event.altKey && !event.ctrlKey && !event.metaKey && !/^(?:Escape|F\d+)$/.test(event.key)) pressedGame();
+    }, {signal:inputEvents.signal});
+    // The renderer calls this whenever it starts.
     function configureFullscreen(wanted) {
       toldScreen = navigator.brave && Module.toldWidth ? {width:Module.toldWidth, height:Module.toldHeight} : null;
       Module.toldWidth = 0;
       fullscreenWanted = wanted;
-      if (wanted || document.fullscreenElement) fullscreenLeft = false;
+      if (!wanted) fullscreenRefused = false;
       offerFullscreen();
       if (!wanted && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     }
@@ -1712,33 +1784,11 @@
       watchRecording.hidden = freesMouse.hidden = true;
       configureFullscreen(false);
     });
-    fullscreenButton.onclick = async () => {
-      try {
-        await document.documentElement.requestFullscreen();
-        if (failed) {
-          if (document.fullscreenElement) await document.exitFullscreen();
-          return;
-        }
-        fullscreenWanted = true;
-        fullscreenLeft = false;
-        fullscreenButton.textContent = 'Full Screen';
-        offerFullscreen();
-        Module._cod2_web_enter_fullscreen?.();
-        canvas.focus();
-        await navigator.keyboard?.lock?.(['Escape']).catch(() => {});
-      } catch {
-        fullscreenButton.textContent = 'Try Full Screen Again';
-      }
-    };
     document.addEventListener('fullscreenchange', () => {
       lookAtScreen();
       if (document.fullscreenElement) return;
       navigator.keyboard?.unlock?.();
-      fullscreenLeft ||= fullscreenWanted;
-      fullscreenWanted = false;
       offerFullscreen();
-      // Quit exits fullscreen asynchronously after the worker stops.
-      if (!failed) Module._cod2_web_exit_fullscreen?.();
       if (!acceptsGameInput() || document.hidden || document.pointerLockElement) return;
       refreshHiddenCursor();
       // Safari briefly blurs the window during exit. Wait for a focused,

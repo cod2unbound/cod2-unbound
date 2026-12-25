@@ -225,8 +225,9 @@ try {
         console.log('Second tab acquired the shared profile after the first closed and saved its own volume setting.');
       }
       assert((await evaluate('canvas.style.filter')).includes('displayGamma'));
-      assert(await evaluate("!document.querySelector('#enterFullscreen').hidden"));
-      await evaluate("document.querySelector('#enterFullscreen').click()", true);
+      assert(await evaluate("document.querySelector('#enterFullscreen').hidden"));
+      for (const type of ['keyDown', 'keyUp'])
+        await call('Input.dispatchKeyEvent', {type, key:'j', code:'KeyJ', windowsVirtualKeyCode:74});
       await until('browser fullscreen', () => evaluate('!!document.fullscreenElement'));
       await evaluate('document.exitFullscreen()');
       await until('video restart', async () => (await dimensions()).join('x') === '1280x720');

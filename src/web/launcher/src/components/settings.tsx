@@ -224,7 +224,7 @@ function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
               title="Open the game"
               detail={inTab
                 ? "The game fills this page and keeps the browser’s own bar in view. Some keys stay with the browser."
-                : "Gives the game the whole screen. In browsers that allow it, it also gives the game the keys a browser otherwise keeps for itself."}
+                : "Your first click or key in the game fills the screen, and does so again after Esc has left it. In browsers that allow it, the game also gets the keys a browser otherwise keeps for itself. To stay in the page, choose In This Tab."}
             >
               <Choice
                 aria-label="Open the game"

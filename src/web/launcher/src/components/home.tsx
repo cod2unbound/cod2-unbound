@@ -196,7 +196,7 @@ function Chips({ launcher }: { launcher: Launcher }) {
         type="button"
         className={chip}
         onClick={() => launcher.openSettings("display")}
-        aria-label={`The game opens ${inTab ? "in this tab" : "full screen"}. Open Display settings`}
+        aria-label={`The game ${inTab ? "opens in this tab" : "fills the screen from your first click or key in it"}. Open Display settings`}
       >
         <MonitorIcon aria-hidden className="size-4 text-chip-icon" />
         {inTab ? "In This Tab" : "Full Screen"}
