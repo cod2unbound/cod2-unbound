@@ -633,6 +633,18 @@
     catch (error) { if (absent(error)) return false; throw error; }
   }
 
+  // export-begin: codx
+  // The last value a config gives a setting, and where in the text it stands, or null. A bind's own commands don't count.
+  function settingIn(config, name) {
+    let found = null;
+    for (const {0:command, index} of config.matchAll(/(?:"[^"\r\n]*"?|[^";\r\n])+/g)) {
+      const match = /^\s*seta?\s+"?(\w+)"?\s+"?([^"\s]*)/i.exec(command);
+      if (match?.[1].toLowerCase() === name) found = {value:match[2], at:index + match[0].length - match[2].length};
+    }
+    return found;
+  }
+  // export-end
+
   function connectionIn(text) {
     try {
       const {id, before, applied, copy} = JSON.parse(text);
@@ -797,6 +809,17 @@
     },
 
     // export-begin: codx
+    // What a start of CoD2x sets m_rinput to, or null when the loadout says it. CoD2x registers it as 0, and then takes
+    // the mouse with the system's acceleration. The rule is the desktop launcher's: raw, unless the loadout turned the
+    // game's own switch off. `imported` is a config that the game reads after the loadout.
+    async rawMouse(home, imported = '') {
+      const players = home && await playersIn(home);
+      const active = players && profileNamed(await textIn(players, 'active.txt'));
+      const loadout = active && await hasConfig(players, active)
+        ? await textIn(await players.getDirectoryHandle(active), 'config_mp.cfg') : '';
+      const said = name => settingIn(imported, name) ?? settingIn(loadout, name);
+      return said('m_rinput') ? null : said('in_rawmouse')?.value === '0' ? '0' : '1';
+    },
     cod2xFiles: {
       // Where the game finds them in the player's folder, or null.
       async placed(home) { return await homeFile(home, COD2X_PLACED) && COD2X_PLACED; },

@@ -30,11 +30,30 @@ export interface Change {
 
 const sameName = (left: string, right: string): boolean => left.toLowerCase() === right.toLowerCase()
 
+// The switch for the raw mouse is in_rawmouse. Two more settings have a say: m_rawinput, the Windows spelling, which the
+// game takes over its own when a file has it, and m_rinput, without which CoD2x never uses the raw mouse.
+const rawSwitch = "in_rawmouse"
+const windowsRaw = "m_rawinput"
+const cod2xRaw = "m_rinput"
+
+const saysOff = (document: ConfigDocument, name: string): boolean => !isOn(document.effectiveSetting(name) ?? "1")
+
+function rawMouseIn(document: ConfigDocument): string | null {
+  if (document.dialect === "cod2x" && saysOff(document, cod2xRaw)) return "0"
+  return document.effectiveSetting(windowsRaw) ?? document.effectiveSetting(rawSwitch)
+}
+
+function withRawMouse(document: ConfigDocument, value: string): ConfigDocument {
+  const own = document.setSetting(rawSwitch, value)
+  const both = own.effectiveSetting(windowsRaw) === null ? own : own.setSetting(windowsRaw, value)
+  return isOn(value) && saysOff(both, cod2xRaw) ? both.setSetting(cod2xRaw, "1") : both
+}
+
 export function settingState(spec: ConfigSettingSpec, { document, metadata }: Pick<ConfigProfileRead, "document" | "metadata">): SettingState {
   const raw = document.effectiveSetting(spec.setting.name)
   return {
     raw,
-    value: raw ?? spec.defaultText ?? "",
+    value: (spec.setting.name === rawSwitch ? rawMouseIn(document) : raw) ?? spec.defaultText ?? "",
     changed: isChanged(spec, document),
     locked: isLocked(metadata, spec.setting.name),
     note: [...metadata.notes].find(([name]) => sameName(name, spec.setting.name))?.[1] ?? null,
@@ -89,7 +108,10 @@ export function turnText(document: ConfigDocument, dpi: number | null, sensitivi
 
 export const setSetting = ({ setting: { name, title } }: ConfigSettingSpec, value: string, summary = `Changed ${title}`): Change => ({
   summary,
-  editor: ({ document }) => document.effectiveSetting(name) === value ? null : { document: document.setSetting(name, value) },
+  editor: ({ document }) => {
+    if (name !== rawSwitch) return document.effectiveSetting(name) === value ? null : { document: document.setSetting(name, value) }
+    return document.effectiveSetting(name) !== null && rawMouseIn(document) === value ? null : { document: withRawMouse(document, value) }
+  },
 })
 
 export const resetSetting = (spec: ConfigSettingSpec): Change | null =>
