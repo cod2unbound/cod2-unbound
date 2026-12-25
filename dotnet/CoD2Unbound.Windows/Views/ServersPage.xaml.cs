@@ -291,6 +291,10 @@ public sealed partial class ServersPage : Page
         identity.ColumnDefinitions[0].Width = RowMapWidth;
         row.ColumnDefinitions[1].Width = RowPlayersWidth;
         row.ColumnDefinitions[2].Width = RowPingWidth;
+        // Here, so that a row already drawn changes with the window's width too.
+        bool punkBuster = row.DataContext is ServerRow { Server.PunkBuster: true };
+        ((Border)row.FindName("RowPunkbuster")!).Visibility = IsVisible(punkBuster && !compactRows);
+        ((FontIcon)row.FindName("RowShield")!).Visibility = IsVisible(punkBuster && compactRows);
         if (row.FindName("RowMapMode") is TextBlock map && map.Parent is Grid tags &&
             row.FindName("RowEdition") is Border { Child: TextBlock editionText } edition &&
             row.FindName("RowMod") is Border mod)
@@ -345,8 +349,6 @@ public sealed partial class ServersPage : Page
         var caption = (TextBlock)row.FindName("RowMapMode")!;
         SetRowTextBrush(tagText, server.IsCod2x ? "HeroAccentBrush" : "BodyBrush", contrast);
         SetRowTextBrush(caption, "CaptionBrush", contrast);
-        ((Border)row.FindName("RowPunkbuster")!).Visibility = IsVisible(server.PunkBuster && !compactRows);
-        ((FontIcon)row.FindName("RowShield")!).Visibility = IsVisible(server.PunkBuster && compactRows);
         SetRowTextBrush((TextBlock)row.FindName("RowPunkbusterText")!, "BodyBrush", contrast);
         var players = (TextBlock)row.FindName("RowPlayers")!;
         players.Inlines.Clear();
