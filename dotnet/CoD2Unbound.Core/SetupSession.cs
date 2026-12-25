@@ -18,8 +18,11 @@ public sealed class SetupSession
     public const string KeySecret = "cod2-cd-key";
     public const string SteamUnfinishedMessage =
         "This folder holds a Steam download that didn’t finish. Finish the download, or pick another folder.";
-    public const string OwnFolderMessage = "This folder is inside CoD2 Unbound’s own folder, and uninstalling could take the game along. " +
+    private const string OwnFolderWhy = "is inside CoD2 Unbound’s own folder, and uninstalling could take the game along. " +
         "Move or copy the Call of Duty 2 folder somewhere else, such as a Games folder in your home folder.";
+    public const string OwnFolderMessage = "This folder " + OwnFolderWhy;
+    /// <summary>Beside the folder that stays in use the refused one is named.</summary>
+    public static string OwnFolderChosen(string path) => $"The folder you chose, {path}, {OwnFolderWhy}";
     public const string FoundSummary = "All 16 game archives present · Version 1.3";
 
     private readonly IGameFiles files;

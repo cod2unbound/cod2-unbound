@@ -135,7 +135,9 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
     var dataFoundSummary: String { "All 16 game archives present · Version 1.3" }
     /// The row under a folder that isn't in use.
     var dataProblemSummary: String {
-        dataIsUnfinishedSteam ? "An unfinished Steam download" : dataLook.map(GameFilesWords.row) ?? "\(dataArchivesFound) of 16 game archives found"
+        if dataError == OwnFolder.message { return OwnFolder.summary }
+        if dataError == GameDataFolder.pathTooLongMessage { return "Path too long" }
+        return dataIsUnfinishedSteam ? "An unfinished Steam download" : dataLook.map(GameFilesWords.row) ?? "\(dataArchivesFound) of 16 game archives found"
     }
     /// Setup › Game data › Check Again: the same folder, after the player put a file back.
     func checkDataAgain() {
@@ -158,10 +160,11 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         _ = refuseIncompleteData(dataPath)
     }
     /// Why a folder can't be chosen for the game. The one in use stays accepted wherever it lies.
-    func gameFolderProblem(_ path: String) -> String? {
+    /// `inUse`: the page goes on showing the folder in use, so the refused one is named.
+    func gameFolderProblem(_ path: String, inUse: Bool = false) -> String? {
         if let problem = GameDataFolder.pathProblem(path) { return problem }
         if path == confirmedDataPath, FileManager.default.fileExists(atPath: setupCompletionFile.path) { return nil }
-        return inOwnFolder(path) ? OwnFolder.message : nil
+        return inOwnFolder(path) ? inUse ? OwnFolder.message(chosen: path) : OwnFolder.message : nil
     }
     /// The launcher's folder, those of its older versions and the app: what an uninstall moves.
     func inOwnFolder(_ path: String) -> Bool {
@@ -568,6 +571,9 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         case "setup-data-missing": previewData(GameFilesLook(missing: ["main/iw_04.iwd", "main/iw_11.iwd", "main/iw_13.iwd"]))
         case "setup-data-damaged": previewData(GameFilesLook(damaged: ["main/iw_09.iwd"]))
         case "setup-data-older": previewData(GameFilesLook(missing: ["main/iw_15.iwd"]))
+        case "setup-data-own-folder":
+            setupStep = .data; dataPath = ""
+            showRefusedGameFolder(NSHomeDirectory() + "/" + UninstallPlaces.supportFolder + "/Games/Call of Duty 2", OwnFolder.message)
         case "setup-data-path-too-long":
             setupStep = .data; dataPath = ""
             showLongGameDataPath(NSHomeDirectory() + "/Library/Application Support/CrossOver/Bottles/Juniper/drive_c/Program Files (x86)/Activision/Call of Duty 2")

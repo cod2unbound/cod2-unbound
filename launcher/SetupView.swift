@@ -104,7 +104,8 @@ struct SetupView: View {
             case .ready: head("You’re ready to play", "Everything the game needs is in place.")
                 readyPanel
             }
-            if !model.setupError.isEmpty {
+            // The Steam offer shows it under the folder it is about.
+            if !model.setupError.isEmpty, !(model.setupStep == .data && model.steam.phase == .offer) {
                 Banner(.error, symbol: "exclamationmark.triangle", message: model.setupError).frame(width: Self.panelWidth)
             }
         }

@@ -209,7 +209,7 @@ enum PlayerNameRules {
                 self.notice = "That folder has \(survey.found) of the 16 game archives. Choose the Call of Duty 2 folder that contains “main” with iw_00.iwd through iw_15.iwd."
                 return
             }
-            if let problem = self.gameFolderProblem(valid) {
+            if let problem = self.gameFolderProblem(valid, inUse: true) {
                 self.notice = problem
                 return
             }

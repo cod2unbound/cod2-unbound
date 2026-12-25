@@ -205,7 +205,7 @@ struct SteamWork {
         }
     }
     private func steamFolderProblem(_ path: String) -> String? {
-        GameDataFolder.pathProblem(path) ?? (inOwnFolder(path) ? OwnFolder.downloadMessage : nil)
+        GameDataFolder.pathProblem(path) ?? (inOwnFolder(path) ? OwnFolder.downloadMessage(chosen: path) : nil)
     }
     /// A folder that already holds other things gets a “Call of Duty 2” folder inside it.
     func chooseSteamFolder(_ url: URL) {
@@ -550,6 +550,9 @@ struct SteamWork {
         switch screen {
         case "setup-steam-unfinished": steamUnfinished = SteamUnfinished(folder: steam.folder, language: "english")
         case "setup-steam": steam.phase = .offer
+        case "setup-steam-own-folder":
+            steam.phase = .offer
+            setupError = OwnFolder.downloadMessage(chosen: NSHomeDirectory() + "/" + UninstallPlaces.supportFolder + "/Games")
         case "setup-steam-short": steam.phase = .offer; steam.freeBytes = 2_100_000_000
         case "setup-steam-starting": steam.phase = .starting
         case "setup-steam-qr": steam.phase = .qr; steam.qr = QRMatrix.preview

@@ -380,7 +380,7 @@ extension KeyStore {
             recordUsage(.errorShown(.badGameData))
             return
         }
-        if let problem = gameFolderProblem(valid) {
+        if let problem = gameFolderProblem(valid, inUse: true) {
             dataChangeError = problem
             recordUsage(.errorShown(.badGameData))
             return

@@ -6,8 +6,8 @@ import SwiftUI
 
 extension Snapshots {
     /// One screen per Setup board state (Setup, SetupData…, SetupAgain), plus the honest in-between states.
-    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-bottle", "setup-data-error", "setup-data-missing", "setup-data-damaged", "setup-data-older", "setup-data-path-too-long", "setup-data-unfinished",
-                               "setup-steam-unfinished", "setup-steam", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
+    static let setupScreens = ["setup-welcome", "setup-data", "setup-data-found", "setup-data-own-folder", "setup-data-bottle", "setup-data-error", "setup-data-missing", "setup-data-damaged", "setup-data-older", "setup-data-path-too-long", "setup-data-unfinished",
+                               "setup-steam-unfinished", "setup-steam", "setup-steam-own-folder", "setup-steam-short", "setup-steam-starting", "setup-steam-qr", "setup-steam-not-owned", "setup-steam-downloading",
                                "setup-steam-checking", "setup-steam-stopped", "setup-steam-stopped-details", "setup-steam-sign-in-failed", "setup-steam-done", "setup-key", "setup-key-ok", "setup-key-bad",
                                "setup-key-stored", "setup-shaders", "setup-shaders-starting", "setup-shaders-done", "setup-shaders-failed", "setup-yours", "setup-yours-found", "setup-yours-loaded", "setup-yours-refused", "setup-crash", "setup-usage",
                                "setup-ready", "setup-ready-reports", "setup-ready-approximate", "setup-ready-link", "setup-again", "setup-again-data"]
@@ -501,7 +501,9 @@ extension Snapshots {
         "setup-data-missing": ["Choose Folder…", "13 of 16 game archives found", "Check Again"],
         "setup-data-damaged": ["Choose Folder…", "All 16 game archives present, one of them incomplete", "Check Again"],
         "setup-data-older": ["Choose Folder…", "15 of 16 game archives found", "Check Again"],
-        "setup-data-path-too-long": ["Choose Folder…", "16 of 16 game archives found", "This folder’s path is too long for the game."],
+        "setup-data-own-folder": ["Choose Folder…", "Inside CoD2 Unbound’s own folder", "This folder is inside CoD2 Unbound’s own folder"],
+        "setup-steam-own-folder": ["The folder you chose, ", "Change…"],
+        "setup-data-path-too-long": ["Choose Folder…", "Path too long", "This folder’s path is too long for the game."],
         "setup-key": ["CD key, twenty characters", "Paste", "Skip for Now"],
         "setup-key-bad": ["CD key, twenty characters", "Skip for Now"],
         "setup-key-stored": ["Replace…", "Key looks right"],

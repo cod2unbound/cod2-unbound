@@ -130,7 +130,7 @@ public sealed partial class MainWindow
                     var chosen = await session.RepairGameDataAsync(folder);
                     if (chosen.State == SetupDataState.Found)
                         return true;
-                    folderError = chosen.Problem ?? "Choose the Call of Duty 2 folder that contains “main”.";
+                    folderError = chosen.State == SetupDataState.InOwnFolder ? SetupSession.OwnFolderChosen(chosen.Path) : chosen.Problem ?? "Choose the Call of Duty 2 folder that contains “main”.";
                     break;
                 case ContentDialogResult.Primary when problem.Kind == LaunchRecoveryKind.MissingGame:
                     await OpenAsync("https://cod2unbound.com/download");

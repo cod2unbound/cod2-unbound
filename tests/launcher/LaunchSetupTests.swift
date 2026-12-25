@@ -907,16 +907,16 @@ final class QuietApplication: NSApplication {
         defer { try? files.removeItem(at: model.home.appendingPathComponent("Games")) }
         for archive in GameArchives.names { try ArchiveFixture.archive().write(to: inside.appendingPathComponent("main/" + archive)) }
         model.useGameData(inside)
-        precondition(model.dataChangeError == OwnFolder.message && model.dataPath == limit.path)
+        precondition(model.dataChangeError == OwnFolder.message(chosen: inside.path) && model.dataPath == limit.path)
         model.setupStep = .data
-        precondition(!model.chooseData(inside) && model.dataError == OwnFolder.message && !model.setupCanContinue && model.dataPath == limit.path)
+        precondition(!model.chooseData(inside) && model.dataError == OwnFolder.message && model.dataProblemSummary == OwnFolder.summary && !model.setupCanContinue && model.dataPath == limit.path)
         precondition(model.chooseData(limit))
 
         model.setupStep = .data
         model.offerSteam()
         let destination = model.steam.folder
         model.chooseSteamFolder(model.home.appendingPathComponent("Games/New"))
-        precondition(model.steam.folder == destination && model.setupError == OwnFolder.downloadMessage)
+        precondition(model.steam.folder == destination && model.setupError == OwnFolder.downloadMessage(chosen: model.home.appendingPathComponent("Games/New").path))
         model.chooseSteamFolder(over)
         precondition(model.steam.folder == destination && model.setupError == message)
 

@@ -120,8 +120,16 @@ enum UninstallPath {
 
 /// The folders an uninstall moves. The game isn't accepted in one of them.
 enum OwnFolder {
-    static let message = "This folder is inside CoD2 Unbound’s own folder, and uninstalling could take the game along. Move or copy the Call of Duty 2 folder somewhere else, such as a Games folder in your home folder."
-    static let downloadMessage = "This folder is inside CoD2 Unbound’s own folder, and uninstalling could take the game along. Choose another one, such as a Games folder in your home folder."
+    private static let why = "is inside CoD2 Unbound’s own folder, and uninstalling could take the game along."
+    private static let elsewhere = "Move or copy the Call of Duty 2 folder somewhere else, such as a Games folder in your home folder."
+    static let summary = "Inside CoD2 Unbound’s own folder"
+    /// Under a row that shows the refused folder.
+    static let message = "This folder \(why) \(elsewhere)"
+    /// Beside the folder that stays in use.
+    static func message(chosen path: String) -> String { "The folder you chose, \(PathDisplay.short(path)), \(why) \(elsewhere)" }
+    static func downloadMessage(chosen path: String) -> String {
+        "The folder you chose, \(PathDisplay.short(path)), \(why) Choose another one, such as a Games folder in your home folder."
+    }
 
     /// True when `path` leads to one of `folders` or into it, by a link or in another spelling too. Nothing has to be there yet.
     static func holds(_ path: String, _ folders: [URL]) -> Bool {
