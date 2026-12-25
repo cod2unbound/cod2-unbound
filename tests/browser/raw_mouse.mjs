@@ -109,4 +109,44 @@ test('a loadout that cannot be read stops no game', async () => {
   const {values, warned} = await start(root);
   assert.deepEqual([values, warned.length], [[], 1]);
 });
+
+test('what the game itself saved before the page turned the raw mouse on is put right, once', async () => {
+  const played = 'unbindall\nseta name "J\xfcrgen"\nseta in_rawmouse "1"\nseta m_rinput "0"\nseta m_rinput_hz "0"\n';
+  const kept = {
+    Off:'seta in_rawmouse "0"\nseta m_rinput "0"\n', Two:'seta in_rawmouse "1"\nseta m_rinput "2"\n',
+    Windows:'seta m_rinput "0"\n', Fresh:'seta sensitivity "4"\n',
+  };
+  const {root, configs} = await home({Main:played, Other:played, ...kept}, {seen:false});
+  assert.deepEqual((await start(root)).values, [], 'the loadout says 1 now');
+  const right = played.replace('m_rinput "0"', 'm_rinput "1"');
+  assert.deepEqual([textOf(configs.Main), textOf(configs.Other)], [right, right]);
+  for (const [name, config] of Object.entries(kept)) assert.deepEqual([textOf(configs[name]), configs[name].writes], [config, 0], name);
+  // From here on a 0 is the player's.
+  configs.Main.data = latin(played);
+  assert.deepEqual((await start(root)).values, []);
+  assert.equal(textOf(configs.Main), played);
+});
+
+test('a player who starts fresh is never put right later', async () => {
+  const {root, configs} = await home({}, {seen:false});
+  assert.deepEqual((await start(root)).values, ['1']);
+  const players = await (await root.getDirectoryHandle('main', {create:true})).getDirectoryHandle('players', {create:true});
+  configs.Main = await (await players.getDirectoryHandle('Main', {create:true})).getFileHandle('config_mp.cfg', {create:true});
+  configs.Main.data = latin('seta in_rawmouse "1"\nseta m_rinput "0"\n');
+  await start(root);
+  assert.equal(configs.Main.writes, 0);
+});
+
+test('the original game puts nothing right, and a full disk leaves it for the next start', async () => {
+  const played = 'seta in_rawmouse "1"\nseta m_rinput "0"\n';
+  const {root, configs} = await home({Main:played}, {seen:false});
+  await start(root, {cod2x:false});
+  assert.equal(textOf(configs.Main), played);
+  configs.Main.full = true;
+  const {warned} = await start(root);
+  assert.deepEqual([textOf(configs.Main), warned.length], [played, 1]);
+  configs.Main.full = false;
+  await start(root);
+  assert.equal(textOf(configs.Main), played.replace('"0"', '"1"'));
+});
 // export-end

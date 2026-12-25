@@ -414,6 +414,8 @@
     }
     // CoD2x has a switch of its own for the raw mouse, and it is off until something turns it on.
     async function startWithRawMouse() {
+      try { if (opfsHome) await Cod2Fs.putRawMouseRight(opfsHome); }
+      catch (error) { console.warn('Raw mouse in older profiles: ' + error.message); }
       try {
         const mode = await Cod2Fs.rawMouse(opfsHome, Module.importedConfig?.script);
         return mode === null ? [] : ['+set', 'm_rinput', mode];

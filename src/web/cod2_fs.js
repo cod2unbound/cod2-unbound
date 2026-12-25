@@ -643,6 +643,28 @@
     }
     return found;
   }
+
+  // The page once started CoD2x without m_rinput, and the game saved its own 0 in every profile it played. The
+  // Windows game has no in_rawmouse, so a profile with that on and m_rinput 0 was saved here. Those get 1, once for a
+  // player's folder: any later 0 is the player's. Called only while holding cod2-player-home, before the engine reads a profile.
+  const RAW_MOUSE_SEEN = '.raw-mouse';
+  async function putRawMouseRight(home) {
+    if (await textIn(home, RAW_MOUSE_SEEN) !== null) return;
+    const players = await playersIn(home);
+    if (players) for await (const [name, profile] of players.entries()) {
+      if (profile.kind !== 'directory' || !await hasConfig(players, name)) continue;
+      const handle = await profile.getFileHandle('config_mp.cfg');
+      const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+      // One letter for each byte, whatever the name in the file is written in.
+      const config = new TextDecoder('latin1').decode(bytes), mode = settingIn(config, 'm_rinput');
+      if (mode?.value !== '0' || settingIn(config, 'in_rawmouse')?.value !== '1') continue;
+      bytes[mode.at] = '1'.charCodeAt(0);
+      const file = await handle.createWritable();
+      try { await file.write(bytes); await file.close(); }
+      catch (error) { await file.abort().catch(() => {}); throw error; }
+    }
+    await home.getFileHandle(RAW_MOUSE_SEEN, {create:true});
+  }
   // export-end
 
   function connectionIn(text) {
@@ -809,6 +831,7 @@
     },
 
     // export-begin: codx
+    putRawMouseRight,
     // What a start of CoD2x sets m_rinput to, or null when the loadout says it. CoD2x registers it as 0, and then takes
     // the mouse with the system's acceleration. The rule is the desktop launcher's: raw, unless the loadout turned the
     // game's own switch off. `imported` is a config that the game reads after the loadout.
