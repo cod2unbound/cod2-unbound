@@ -79,7 +79,10 @@ internal sealed partial class ConfigsViewModel : IConfigImportStore
     private (string Folder, ConfigDialect Dialect)? gameKeysSource;
     internal ImmutableDictionary<int, string> OwnGameKeys { get; private set; } = GameKeys.None;
 
-    /// <summary>Reads the game's own keys when History first needs them, and again for another folder or game version.
+    /// <summary>The game's own keys were looked for and its files aren't there, or can't be read now.</summary>
+    internal bool GameKeysMissing { get; private set; }
+
+    /// <summary>Reads the game's own keys when Binds or History first needs them, and again for another folder or game version.
     /// True when they are others than before.</summary>
     internal async Task<bool> LoadGameKeysAsync()
     {
@@ -95,6 +98,8 @@ internal sealed partial class ConfigsViewModel : IConfigImportStore
             gameKeysSource = null;
         bool same = keys.Count == OwnGameKeys.Count && keys.All(pair => OwnGameKeys.GetValueOrDefault(pair.Key) == pair.Value);
         OwnGameKeys = keys;
+        same &= GameKeysMissing == keys.IsEmpty;
+        GameKeysMissing = keys.IsEmpty;
         return !same;
     }
 

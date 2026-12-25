@@ -276,6 +276,24 @@ import Foundation
         require(try Data(contentsOf: activeFile) == active)
         print("PASS: new loadouts from a copy or defaults never change the active loadout")
 
+        // A new loadout's Binds shows what the game sets by itself, marked, and says when that can't be read.
+        let fresh = model.binds, forward = { fresh.rows(in: .movement).first { $0.action.name == "+forward" } }
+        require(fresh.gameKeysUnseen && forward()?.keys.isEmpty == true)
+        model.gameFolder = { "game" }
+        await model.loadGameKeys()
+        require(!fresh.gameKeysUnseen && forward()?.keys == [EngineKey(spelling: "w")!])
+        require(forward().flatMap(fresh.gameKeyWords) == "The game’s own key" && fresh.rows(in: .combat).allSatisfy { fresh.gameKeyWords($0) == nil })
+        fresh.assign(EngineKey(spelling: "w"), to: "+back", slot: .primary)
+        require(fresh.review.map(fresh.reviewText) == "W already does “Move forward”, which the game set by itself. Use it for Move backward instead? “Move forward” loses this key.")
+        fresh.cancelReview()
+        fresh.assign(EngineKey(spelling: "u"), to: "+forward", slot: .secondary)
+        require(forward().flatMap(fresh.gameKeyWords) == "W is the game’s own key")
+        fresh.setKey(EngineKey(spelling: "w")!, action: nil)
+        require(forward()?.keys == [EngineKey(spelling: "u")!] && model.current?.document.effectiveBind(key: "w") == "")
+        model.gameFolder = { "" }
+        await model.loadGameKeys()
+        print("PASS: Binds shows the game's own keys in a new loadout, marked, and clears them for good")
+
         // Settings › Game version: with Original 1.3 the loadouts are read, checked and edited as the original game does.
         model.checkup.load()
         require(model.checkup.rulesetIDs == ["public-cod2x"])

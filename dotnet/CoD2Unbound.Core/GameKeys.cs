@@ -48,8 +48,9 @@ public static class GameKeys
     /// <summary>What each key runs before the player's own file, by the texts of the files that were found.</summary>
     public static ImmutableDictionary<int, string> Keys(ImmutableDictionary<string, byte[]> files, ConfigDialect dialect)
     {
-        byte[]?[] texts = [files.GetValueOrDefault("default_localize_mp.cfg") ?? files.GetValueOrDefault("default_mp.cfg"),
-            files.GetValueOrDefault("language.cfg")];
+        // The game counts an empty file as missing.
+        byte[]? Text(string name) => files.GetValueOrDefault(name) is { Length: > 0 } text ? text : null;
+        byte[]?[] texts = [Text("default_localize_mp.cfg") ?? Text("default_mp.cfg"), Text("language.cfg")];
         var document = new ConfigDocument(texts.OfType<byte[]>().SelectMany(text => text.Append((byte)'\n')).ToArray(), dialect);
         return Named(document).Distinct().Select(key => (Key: key, Binding: document.EffectiveBind(ConfigDocument.KeySpelling(key))))
             .Where(item => !string.IsNullOrEmpty(item.Binding)).ToImmutableDictionary(item => item.Key, item => item.Binding!);
