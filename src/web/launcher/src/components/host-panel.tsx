@@ -116,18 +116,21 @@ function Bar({ state, actions }: { state: HostState; actions: HostActions }) {
           : "Only you can play in this match. Others can’t join this version of the game in a browser."
   return (
     <>
-      <div ref={bar} className={cn("mx-auto w-max p-4", wide && "invisible")}>
-        <div role="group" aria-label="Who can join this match" className="glass flex h-11 items-center gap-3 rounded-capsule bg-glass-solid pe-1 ps-3 shadow-none!">
-          {state.notice === "lost" || over ? <TriangleAlertIcon aria-hidden className="size-4 text-brand" /> : <Mark size={24} />}
-          <span role="status" className="text-control">{line}</span>
-          {over ? <Button size="md" onClick={actions.dismiss}>OK</Button> : open ? (
-            <div className="flex gap-1">
-              <CopyButton size="md" text={state.link} label="Copy Link" />
-              <Button size="md" aria-haspopup="dialog" onClick={() => setSheet(true)}>Manage…</Button>
-            </div>
-          ) : (
-            <Button size="md" aria-haspopup="dialog" disabled={!state.available} onClick={() => setSheet(true)}>Let Others Join…</Button>
-          )}
+      {/* In a window narrower than the bar, its buttons stay in view and the words are cut. */}
+      <div className="flex justify-end">
+        <div ref={bar} className={cn("mx-auto w-max shrink-0 p-4", wide && "invisible")}>
+          <div role="group" aria-label="Who can join this match" className="glass flex h-11 items-center gap-3 rounded-capsule bg-glass-solid pe-1 ps-3 shadow-none!">
+            {state.notice === "lost" || over ? <TriangleAlertIcon aria-hidden className="size-4 text-brand" /> : <Mark size={24} />}
+            <span role="status" className="text-control">{line}</span>
+            {over ? <Button size="md" onClick={actions.dismiss}>OK</Button> : open ? (
+              <div className="flex gap-1">
+                <CopyButton size="md" text={state.link} label="Copy Link" />
+                <Button size="md" aria-haspopup="dialog" onClick={() => setSheet(true)}>Manage…</Button>
+              </div>
+            ) : (
+              <Button size="md" aria-haspopup="dialog" disabled={!state.available} onClick={() => setSheet(true)}>Let Others Join…</Button>
+            )}
+          </div>
         </div>
       </div>
       <Dialog

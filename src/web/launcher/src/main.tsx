@@ -34,7 +34,8 @@ function mount() {
       for (const listener of listeners) listener()
     }
     window.cod2Host = { connect: actions => set({ actions }), update: state => set({ state }) }
-    document.documentElement.classList.add("bg-transparent", "scheme-dark!")
+    // The frame is as large as the bar. A scroll bar that takes room would leave too little of it, and so stay for good.
+    document.documentElement.classList.add("bg-transparent", "scheme-dark!", "overflow-hidden")
     document.body.classList.add("bg-transparent")
 
     function Host() {
@@ -49,6 +50,8 @@ function mount() {
     }
     root.render(<StrictMode><Host /></StrictMode>)
   } else if (query.has("start")) {
+    // Home behind the card can be taller than the window, and nothing in it can be used.
+    document.documentElement.classList.add("overflow-hidden")
     let state: StartState = { progress: 0 }
     const listeners = new Set<() => void>()
     window.cod2Start = {
