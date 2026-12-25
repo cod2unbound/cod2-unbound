@@ -170,11 +170,36 @@ public sealed partial class MainWindow
                     if (int.TryParse(Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_CLOSE_DELAY"), out int delay))
                         await Task.Delay(delay);
 #endif
+                    await ReleaseClosedPagesAsync();
                     flushedForClose = true;
                     StartupTrace.Mark("launcher close committed");
                     Close();
                     return;
             }
+        }
+    }
+
+    /// <summary>Pages, sheets and rows that were closed earlier hold objects of the window system until .NET's finalizer
+    /// lets them go. Once the last window has closed that system is gone, and letting go then crashes. So the finalizer
+    /// does its work now, while this thread still serves it, and nothing is collected on the way out.</summary>
+    private static async Task ReleaseClosedPagesAsync()
+    {
+        const long roomToClose = 32 << 20;
+        try
+        {
+            await Task.Run(() =>
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                bool quiet = GC.TryStartNoGCRegion(roomToClose);
+                // Starting it can collect once more.
+                GC.WaitForPendingFinalizers();
+                StartupTrace.Mark($"closed pages released quiet={quiet}");
+            }).WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        catch (Exception error) when (error is TimeoutException or InvalidOperationException)
+        {
+            StartupTrace.Mark($"closed pages not released error={error.GetType().Name}");
         }
     }
 
