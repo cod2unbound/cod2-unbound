@@ -115,11 +115,13 @@ static inline int Web_LimitsQueue(int hidden, int connection, int recording)
  * display). A frame that waits for the chip keeps its place on a cap's clock. */
 static inline int Web_StepFrame(WebFrameClock *clock, int cap, double now, int timer, int ready, int moved, int *interval)
 {
+    /* A refresh carries the time it began, which can be before the last look. */
+    if (now < clock->previousCallback && now > clock->previousCallback - 20.0) now = clock->previousCallback;
     int due = ready && moved && Web_FrameDue(clock, cap, now);
     /* FrameDue goes by the time since the last callback, also one that only waited. */
     if (!ready) clock->previousCallback = now;
-    /* Don't spin on a full queue. */
-    *interval = !timer ? -1 : ready ? Web_TimerDelay(clock, now) : 2;
+    /* The chip gets free between two refreshes. One that waited for the next refresh would lose frames. */
+    *interval = !ready ? 2 : timer ? Web_TimerDelay(clock, now) : -1;
     return due;
 }
 

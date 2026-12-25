@@ -97,7 +97,7 @@ static void check_timer(int cap)
 /* A game whose graphics chip is slower than the display, or not. The game's own work and the chip's take turns
  * in time as they do in a browser: a frame's work holds up every callback, the chip does one frame after another. */
 typedef struct {
-    double frames, startToDone, lateStart; /* a second; milliseconds */
+    double frames, startToDone; /* a second; milliseconds */
     int most; /* unfinished frames when one starts */
     double starts[4096];
     int count;
@@ -115,7 +115,6 @@ static Played play(double refresh, int cap, double work, double chip, int limite
         for (int i = played.count - 1; i >= 0 && done[i] > now; --i) ++waiting;
         const int ready = !limited || waiting < 2;
         const int due = Web_StepFrame(&clock, cap, now, 0, ready, 1, &interval);
-        assert(interval == -1);
         double end = now;
         if (due) {
             if (waiting > played.most) played.most = waiting;
@@ -125,10 +124,10 @@ static Played play(double refresh, int cap, double work, double chip, int limite
             played.starts[played.count++] = now;
             total += chipFree - now;
         }
-        /* The next refresh that the game's thread is free for. */
-        double next = now + tick;
-        while (next < end) next += tick;
-        now = next;
+        /* Two milliseconds later, by a timer that is a little late, or the next refresh the game's thread is free for. */
+        assert(interval == (ready ? -1 : 2));
+        if (interval > 0) now += interval + 0.3;
+        else now = 1000.0 + tick * ((int)((end - 1000.0) / tick + 0.001) + 1);
     }
     played.frames = played.count / 10.0;
     played.startToDone = total / played.count;
@@ -137,15 +136,16 @@ static Played play(double refresh, int cap, double work, double chip, int limite
 
 static void check_queue(void)
 {
-    /* Measured on a small graphics chip: 20 ms of work and 25 ms on the chip. Without a limit the frames pile up. */
-    const Played slow = play(60.0, 0, 20.0, 26.0, 1);
-    const Played piled = play(60.0, 0, 16.0, 26.0, 0);
-    assert(slow.most == 1);
-    assert(slow.startToDone < 65.0);
-    assert(piled.most > 2);
-    /* The same with a cap that the display can show. */
-    const Played capped = play(60.0, 60, 16.0, 26.0, 1);
-    assert(capped.most == 1 && capped.startToDone < 65.0);
+    /* As on a small graphics chip: 16 ms of work and 26 ms on the chip. Without a limit the frames pile up. The limit
+     * doesn't cost a frame, because the page doesn't leave the wait to the next refresh. */
+    const int slow[] = {0, 60, 50};
+    for (unsigned i = 0; i < 3; ++i) {
+        const Played piled = play(60.0, slow[i], 16.0, 26.0, 0);
+        const Played kept = play(60.0, slow[i], 16.0, 26.0, 1);
+        assert(piled.most > 2);
+        assert(kept.most == 1 && kept.startToDone < 65.0);
+        assert(kept.frames > 1000.0 / 26.0 * 0.98);
+    }
 
     /* A chip that keeps up never makes a frame wait: not one start moves. */
     const double refreshes[] = {60.0, 120.0, 144.0};
@@ -185,7 +185,15 @@ static void check_waiting_clock(void)
     assert(!Web_StepFrame(&clock, 20, 1000.0 + 6 * tick, 0, 1, 0, &interval));
     assert(Web_StepFrame(&clock, 20, 1000.0 + 6 * tick, 0, 1, 1, &interval));
 
-    /* A timer looks again after 2 ms. */
+    /* A refresh carries the time it began, which can be before the last look. That is no new clock. */
+    clock = (WebFrameClock){0};
+    assert(Web_StepFrame(&clock, 30, 1000.0, 0, 1, 1, &interval));
+    assert(!Web_StepFrame(&clock, 30, 1000.0 + tick + 0.4, 0, 0, 1, &interval));
+    assert(!Web_StepFrame(&clock, 30, 1000.0 + tick, 0, 1, 1, &interval));
+    assert(Web_StepFrame(&clock, 30, 1000.0 + 2 * tick, 0, 1, 1, &interval));
+    /* The page looks again after 2 ms, whoever sets the pace. */
+    assert(!Web_StepFrame(&clock, 0, 1500.0, 0, 0, 1, &interval) && interval == 2);
+    assert(Web_StepFrame(&clock, 0, 1502.0, 0, 1, 1, &interval) && interval == -1);
     assert(!Web_StepFrame(&clock, 200, 2000.0, 1, 0, 1, &interval) && interval == 2);
     assert(Web_StepFrame(&clock, 200, 2002.0, 1, 1, 1, &interval) && interval == 5);
 }
