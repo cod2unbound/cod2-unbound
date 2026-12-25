@@ -1,4 +1,6 @@
 /* Included by src/Mac/DirectX_9/CDirect3DDevice.c in the browser build (COD2_HOSTED). */
+        /* DX7 keeps the colors of the placed models blue first. The page's layer reads them so where they are. */
+        if (webBluesFirst) glColorPointer(0x80E1, 0x1401, stride, vertBase + colorOffset);
         extern const dvar_t *r_rendererInUse;
         if (!r_rendererInUse || r_rendererInUse->current.integer != 2)
             glTexEnvi(GL_TEXTURE_ENV, GL_RGB_SCALE, 1);

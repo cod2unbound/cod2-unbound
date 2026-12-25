@@ -1,5 +1,6 @@
 /* Compare CPU-streamed and resident world vertices in a WebGL 2 context.
- * Alternate bases across the upload chunk boundary, then reuse the address. */
+ * Alternate bases across the upload chunk boundary, then reuse the address.
+ * The cache of placed models keeps its vertices too, and takes a rewritten part again. */
 #include <GLES3/gl3.h>
 #include <emscripten.h>
 #include <emscripten/html5.h>
@@ -44,6 +45,69 @@ static void check(int stride, int base, int tint, int separate)
     glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
     assert(glGetError() == GL_NO_ERROR);
     assert(!memcmp(pixel, colors[tint], 4));
+}
+
+static _Alignas(float) unsigned char models[65536 * 64];
+
+/* A model's place in the cache is part of its indices. */
+static void place(int stride, int first, int tint, int tell)
+{
+    const float xyz[][3] = { {-1,-1,0}, {3,-1,0}, {-1,3,0} };
+    if (tell) Host_WriteModelVertices(models, stride, first * stride, 3 * stride);
+    for (int i = 0; i < 3; ++i) {
+        unsigned char *p = models + (first + i) * stride;
+        memcpy(p, xyz[i], sizeof(xyz[i]));
+        memcpy(p + (stride == 24 ? 12 : 24), colors[tint], 4);
+    }
+}
+
+static GLint draw_model(int stride, int first, int tint)
+{
+    const GLushort indices[] = {first, first + 1, first + 2};
+    const unsigned char *rgba = models + (stride == 24 ? 12 : 24);
+    unsigned char pixel[4];
+    GLint bound;
+    glVertexPointer(3, GL_FLOAT, stride, models);
+    glColorPointer(4, GL_UNSIGNED_BYTE, stride, rgba);
+    glTexCoordPointer(2, GL_FLOAT, stride, rgba + 4);
+    glClear(GL_COLOR_BUFFER_BIT);
+    webgl2_set_vertex_count(first + 3);
+    webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
+    glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    assert(glGetError() == GL_NO_ERROR);
+    assert(!memcmp(pixel, colors[tint], 4));
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &bound);
+    return bound;
+}
+
+static void check_models(void)
+{
+    enum { near = 510, far = 65024, end = 65533 };
+    glClientActiveTextureARB(GL_TEXTURE1);
+    glDisableClientState(0x8078);
+    glClientActiveTextureARB(GL_TEXTURE0);
+    for (int stride = 24; stride <= 64; stride += 40) {
+        memset(models, 0, sizeof(models));
+        place(stride, near, 0, 0);
+        GLint stream = draw_model(stride, near, 0);
+        place(stride, near, 0, 1);
+        place(stride, far, 1, 1);
+        GLint kept = draw_model(stride, near, 0);
+        assert(kept && kept != stream);
+        assert(draw_model(stride, far, 1) == kept);
+        EM_ASM({ Module['layoutCalls'] = 0; });
+        place(stride, near, 1, 1);
+        assert(draw_model(stride, near, 1) == kept);
+        assert(draw_model(stride, far, 1) == kept);
+        assert(EM_ASM_INT({ return Module['layoutCalls']; }) == 0);
+        /* The highest index ends a strip, so that one draw is streamed as before. */
+        place(stride, end, 0, 1);
+        assert(draw_model(stride, end, 0) == stream);
+        assert(draw_model(stride, far, 1) == kept);
+        Host_ForgetVertexBuffer(models);
+        assert(!glIsBuffer(kept));
+        assert(draw_model(stride, far, 1) == stream);
+    }
 }
 
 int main(void)
@@ -99,6 +163,7 @@ int main(void)
         check(stride, second, 0, 0);
         Host_ForgetVertexBuffer(map);
     }
+    check_models();
     puts("PASS world vertex reuse");
     return 0;
 }
