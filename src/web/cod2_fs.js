@@ -646,8 +646,23 @@
 
   // The page once started CoD2x without m_rinput, and the game saved its own 0 in every profile it played. The
   // Windows game has no in_rawmouse, so a profile with that on and m_rinput 0 was saved here. Those get 1, once for a
-  // player's folder: any later 0 is the player's. Called only while holding cod2-player-home, before the engine reads a profile.
+  // player's folder: any later 0 is the player's. A 0 typed in the console before that looks the same and goes too. Called only while holding cod2-player-home, before the engine reads a profile.
   const RAW_MOUSE_SEEN = '.raw-mouse';
+  // Whether History says that an import or the player brought the 0. A loadout made by an import starts with an entry
+  // whose two sides are the same, and so does a copy, which has the 0 of the one it was made from.
+  async function rawMouseChosenOff(profile) {
+    let history;
+    try { history = await profile.getDirectoryHandle('history'); }
+    catch (error) { if (absent(error)) return false; throw error; }
+    const isOff = config => settingIn(atob(config), 'm_rinput')?.value === '0';
+    for await (const [name] of history.entries()) {
+      try {
+        const {source, beforeData, data} = JSON.parse(await textIn(history, name));
+        if (source !== 'gameSession' && isOff(data) && (!isOff(beforeData) || source === 'import' && beforeData === data)) return true;
+      } catch { /* An entry that can't be read says nothing. */ }
+    }
+    return false;
+  }
   async function putRawMouseRight(home) {
     if (await textIn(home, RAW_MOUSE_SEEN) !== null) return;
     const players = await playersIn(home);
@@ -657,7 +672,8 @@
       const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
       // One letter for each byte, whatever the name in the file is written in.
       const config = new TextDecoder('latin1').decode(bytes), mode = settingIn(config, 'm_rinput');
-      if (mode?.value !== '0' || settingIn(config, 'in_rawmouse')?.value !== '1') continue;
+      if (mode?.value !== '0' || settingIn(config, 'in_rawmouse')?.value !== '1' ||
+          await rawMouseChosenOff(profile)) continue;
       bytes[mode.at] = '1'.charCodeAt(0);
       const file = await handle.createWritable();
       try { await file.write(bytes); await file.close(); }

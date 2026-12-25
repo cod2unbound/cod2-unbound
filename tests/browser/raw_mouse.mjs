@@ -54,7 +54,7 @@ const block = shell.slice(shell.indexOf('async function startWithRawMouse()'), s
   shell.slice(shell.indexOf('async function startGame()'), shell.indexOf('// ---- Buttons'));
 async function start(opfsHome, {cod2x = true, imported = '', args = []} = {}) {
   const calls = [], warned = [];
-  const Cod2Fs = runInNewContext(load('cod2_fs.js') + '\nCod2Fs', {navigator:{}, crypto, TextEncoder, TextDecoder, Uint8Array, Blob});
+  const Cod2Fs = runInNewContext(load('cod2_fs.js') + '\nCod2Fs', {navigator:{}, crypto, atob, TextEncoder, TextDecoder, Uint8Array, Blob});
   await runInNewContext(block + '\nstartGame()', {
     started:false, transport:{}, Cod2Fs, opfsHome, gameLaunch:{args, commit() {}},
     GameConfig:{pending:() => imported ? {script:imported} : null, firstRun:{}}, document:{getElementById:() => ({})},
@@ -125,6 +125,24 @@ test('what the game itself saved before the page turned the raw mouse on is put 
   configs.Main.data = latin(played);
   assert.deepEqual((await start(root)).values, []);
   assert.equal(textOf(configs.Main), played);
+});
+
+test('a 0 that an import or the player wrote in Configs stays, as History tells', async () => {
+  const off = 'seta in_rawmouse "1"\nseta m_rinput "0"\n', on = 'seta in_rawmouse "1"\nseta m_rinput "1"\n', bare = 'seta sensitivity "4"\n';
+  for (const [stays, ...entries] of [
+    [true, ['import', off, off]], [true, ['import', bare, off]], [true, ['you', on, off]], [true, ['gameSession', off, off], ['you', bare, off]],
+    [false, ['gameSession', bare, off]], [false, ['you', off, off]], [false, ['import', bare, on], ['gameSession', on, off]],
+    [false, ['import', off, off.replace('"1"', '"0"')]], [false, ['you', bare, bare]], [false, null], [true, null, ['import', bare, off]],
+  ]) {
+    const {root, configs} = await home({Main:off}, {seen:false});
+    const profile = await (await (await root.getDirectoryHandle('main')).getDirectoryHandle('players')).getDirectoryHandle('Main');
+    const history = await profile.getDirectoryHandle('history', {create:true});
+    for (const [index, entry] of entries.entries()) (await history.getFileHandle(index + '.json', {create:true})).data =
+      latin(entry ? JSON.stringify({source:entry[0], beforeData:btoa(entry[1]), data:btoa(entry[2])}) : '{"source":');
+    const {warned} = await start(root);
+    assert.equal(textOf(configs.Main), stays ? off : on, JSON.stringify(entries));
+    assert.deepEqual(warned, []);
+  }
 });
 
 test('a player who starts fresh is never put right later', async () => {
