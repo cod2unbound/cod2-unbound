@@ -39,6 +39,7 @@ static void check(int stride, int base, int tint, int separate)
     glEnableClientState(0x8078);
     glTexCoordPointer(2, GL_FLOAT, stride, rgba + 4);
     glClear(GL_COLOR_BUFFER_BIT);
+    webgl2_set_vertex_count(base % 2 ? 3 : 0); /* with the count of the draw call, and without */
     webgl2_glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_SHORT, indices);
     glReadPixels(8, 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
     assert(glGetError() == GL_NO_ERROR);

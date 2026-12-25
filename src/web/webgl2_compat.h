@@ -86,6 +86,7 @@ void glViewport(int x, int y, int width, int height);
 void webgl2_glGetIntegerv(unsigned int name, int *value);
 void webgl2_glBindTexture(unsigned target, unsigned texture);
 void webgl2_glBindVertexArray(unsigned layout);
+void webgl2_set_vertex_count(unsigned count);
 void webgl2_glTexParameteri(unsigned target, unsigned pname, int param);
 #ifndef WEBGL2_COMPAT_IMPLEMENTATION
 #define glBindTexture webgl2_glBindTexture

@@ -2723,6 +2723,14 @@ static GLenum webgl_draw_mode(GLenum mode)
     return mode;
 }
 
+/* How many vertices the next draw may name, from the draw call itself. */
+static unsigned named_vertices;
+
+void webgl2_set_vertex_count(unsigned count)
+{
+    named_vertices = count;
+}
+
 WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned int type, const void *indices)
 {
     static void *verts;
@@ -2740,6 +2748,8 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     int use_tex0;
     int use_tex1;
 
+    unsigned named = named_vertices;
+    named_vertices = 0;
     gl2_init_state();
     if (!gl2.vertex_array.enabled || !gl2.vertex_array.pointer || !indices || count <= 0) {
         bind_layout(0);
@@ -2753,6 +2763,13 @@ WEBGL2_WEAK void webgl2_glDrawElements(unsigned int mode, int count, unsigned in
     int tangent_frame = tangent_frame_enabled();
     if (type == GL_UNSIGNED_SHORT && mode == GL_TRIANGLES) {
         const uint16_t *source = indices;
+        /* The world lies on the card, so its indices need no reading here: the count says whether the
+         * draw stays inside it, and WebGL itself checks each index. */
+        if (named && named <= UINT16_MAX && bind_world_vertices(named - 1, use_tex0, use_tex1, tangent_frame)) {
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, count * sizeof(uint16_t), indices, GL_STREAM_DRAW);
+            glDrawElements(mode, count, type, 0);
+            return;
+        }
         min_index = UINT16_MAX;
         for (i = 0; i < count; ++i) {
             if (source[i] < min_index) min_index = source[i];
