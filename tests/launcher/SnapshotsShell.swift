@@ -15,7 +15,7 @@ extension Snapshots {
     /// without favourites, the status toasts, the quit alert and The game couldn't start.
     static var shellScreens: [String] {
         setupScreens + ["home-notice", "home-game-running", "home-loadout-player-card", "home-loadout-player-card-no-key", "home-jump", "home-no-favorites",
-                        "home-quit-running", "sheet-game-could-not-start", "sheet-game-could-not-start-other", "sheet-crash-reports-question",
+                        "home-quit-running", "sheet-game-could-not-start", "sheet-game-could-not-start-file", "sheet-game-could-not-start-other", "sheet-crash-reports-question",
                         "sheet-usage-question", "sheet-usage-preview",
                         "sheet-problem-report", "sheet-problem-report-saving", "sheet-problem-report-saved", "sheet-problem-report-failed",
                         "sheet-problem-report-failed-write", "sheet-problem-report-failed-check"]
@@ -518,6 +518,7 @@ extension Snapshots {
         "home-jump": ["Jump to"],
         "home-quit-running": ["Quit Launcher Only", "Quit Both", "Cancel"],
         "sheet-game-could-not-start": ["Choose Folder…", "Show Log", "Save Problem Report…", "Cancel"],
+        "sheet-game-could-not-start-file": ["Check Again", "Choose Folder…", "Show Log", "Save Problem Report…", "Cancel"],
         "sheet-game-could-not-start-other": ["Try Again", "Show Log", "Save Problem Report…", "Cancel"],
         "sheet-problem-report": ["Save a problem report", "What goes in", "Left out or blanked", "Cancel", "Save…"],
         "sheet-problem-report-saving": ["Saving the problem report…", "Blanking passwords and names in the logs · 3 of 5", "Cancel"],

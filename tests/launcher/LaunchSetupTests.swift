@@ -42,6 +42,7 @@ final class QuietApplication: NSApplication {
         let bothEndsTold = try await twoGames(), noticesGo = try await noticeGoesWithGame()
         guard bothEndsTold && noticesGo else { exit(1) }
         guard try await windowAtStart() else { exit(1) }
+        guard try await missingFile() else { exit(1) }
         guard try await recordingWithSpace() else { exit(1) }
         guard try await serverDownloads() else { exit(1) }
         guard try wayBackToRecording() else { exit(1) }
@@ -319,6 +320,38 @@ final class QuietApplication: NSApplication {
         try await end()
         expect(model.notice == "Could not save your server library.", "A notice about something else stays.")
         model.notice = ""
+        return failures == 0
+    }
+
+    /// One file gone from the folder, the folder gone, and the file back again.
+    @MainActor private static func missingFile() async throws -> Bool {
+        let game = try StandInGame(), model = game.model, files = FileManager.default
+        defer { game.remove() }
+        let folder = URL(fileURLWithPath: model.dataPath), file = folder.appendingPathComponent("main/iw_04.iwd"), aside = folder.appendingPathExtension("aside")
+        defer { try? files.removeItem(at: aside) }
+        var failures = 0
+        func expect(_ good: Bool, _ result: String) {
+            if !good { failures += 1 }
+            print("\(good ? "PASS" : "FAIL"): \(result)")
+        }
+        try files.removeItem(at: file)
+        model.launch()
+        let named = "This file is missing: main/iw_04.iwd. Copy it from your disc or let Steam verify the game, then check again."
+        expect(!model.gameRunning && model.launchProblem == .filesMissing(folder.path, ["main/iw_04.iwd"]) && model.launchProblem?.message == named,
+               "Launch names the file that is gone (\(model.launchProblem?.message ?? "no problem")).")
+        try Data().write(to: file)
+        model.fixLaunchProblem()
+        expect(model.gameRunning && model.launchProblem == nil, "Check Again starts the game once the file is back.")
+        try Data("0".utf8).write(to: game.end); try await game.waitForEnd()
+        try files.moveItem(at: folder, to: aside)
+        model.launch()
+        expect(model.launchProblem == .dataMissing(folder.path), "A folder that is gone is still told as moved (\(model.launchProblem?.message ?? "no problem")).")
+        try files.createDirectory(at: folder.appendingPathComponent("main"), withIntermediateDirectories: true)
+        model.dismissSheet(); model.launchProblem = nil
+        model.launch()
+        expect(model.launchProblem == .dataMissing(folder.path), "So is an empty one left in its place.")
+        try files.removeItem(at: folder); try files.moveItem(at: aside, to: folder)
+        model.dismissSheet(); model.launchProblem = nil
         return failures == 0
     }
 

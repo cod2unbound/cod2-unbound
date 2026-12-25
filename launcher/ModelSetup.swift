@@ -531,6 +531,7 @@ enum ScreenChoice: String, CaseIterable, Identifiable {
         case "sheet-usage-question": page = .home; previewUsage = (.notAsked, nil); usageQuestionPending = true; sheet = .usageQuestion
         case "sheet-usage-preview": page = .home; previewUsage = (.notAsked, nil); sheet = .usagePreview
         case "sheet-game-could-not-start": page = .home; launchProblem = .dataMissing("/Volumes/Games/CoD2"); sheet = .gameCouldNotStart(reason: launchProblem!.message)
+        case "sheet-game-could-not-start-file": page = .home; launchProblem = .filesMissing("/Volumes/Games/CoD2", ["main/iw_04.iwd"]); sheet = .gameCouldNotStart(reason: launchProblem!.message)
         case "sheet-game-could-not-start-other": page = .home; launchProblem = .other("The game couldn’t be opened: the operation couldn’t be completed."); sheet = .gameCouldNotStart(reason: launchProblem!.message)
         default: return false
         }

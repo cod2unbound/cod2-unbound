@@ -95,7 +95,8 @@ public sealed class GameLifecycle(IProcessSupervisor processes, IGameSessionHost
                 return alreadyKnown ? GameStartState.AlreadyRunning : GameStartState.Attached;
             if (!setupComplete)
                 return GameStartState.NeedsSetup;
-            if (SetupDiscovery.InspectRemembered(files, request.DataPath, unfinishedSteam).State != SetupDataState.Found)
+            if (SetupDiscovery.InspectRemembered(files, request.DataPath, unfinishedSteam).State != SetupDataState.Found ||
+                !GameArchives.Gone(files, request.DataPath).IsEmpty)
                 return GameStartState.MissingData;
 
             string? demo = Path.GetFileNameWithoutExtension(request.Demo), copied = null;

@@ -10,6 +10,8 @@ import UserNotifications
 enum LaunchProblem: Equatable, Identifiable {
     /// The saved game data folder isn't there (moved, or its drive isn't connected).
     case dataMissing(String)
+    /// The folder is there and some of its archives are not.
+    case filesMissing(String, [String])
     case dataPathTooLong(String)
     /// This copy of the app is missing the game itself.
     case helperMissing
@@ -19,6 +21,7 @@ enum LaunchProblem: Equatable, Identifiable {
     var message: String {
         switch self {
         case .dataMissing: "The game data folder has moved or its drive isn’t connected."
+        case .filesMissing(_, let names): GameFilesWords.problem(GameFilesLook(missing: names)) ?? ""
         case .dataPathTooLong: GameDataFolder.pathTooLongMessage
         case .helperMissing: "This copy of CoD2 Unbound is missing the game itself. Download CoD2 Unbound again to put it back."
         case .other(let text): text
@@ -27,16 +30,24 @@ enum LaunchProblem: Equatable, Identifiable {
     /// The path to show under the message, when there is one.
     var path: String? {
         switch self {
-        case .dataMissing(let path), .dataPathTooLong(let path): PathDisplay.short(path)
+        case .dataMissing(let path), .filesMissing(let path, _), .dataPathTooLong(let path): PathDisplay.short(path)
         default: nil
         }
     }
     var fixTitle: String {
         switch self {
         case .dataMissing, .dataPathTooLong: "Choose Folder…"
+        case .filesMissing: "Check Again"
         case .helperMissing: "Open Releases Page"
         case .other: "Try Again"
         }
+    }
+    /// Beside Check Again: another copy of the game is the other way out.
+    var offersFolder: Bool { if case .filesMissing = self { true } else { false } }
+    /// Why the game's folder at `path` can't be used, or nil when nothing is missing.
+    static func data(at path: String, complete: Bool) -> LaunchProblem? {
+        let gone = GameFilesCheck.gone(path)
+        return gone.isEmpty ? complete ? nil : .dataMissing(path) : .filesMissing(path, gone)
     }
 }
 
@@ -160,7 +171,7 @@ enum PlayerNameRules {
         failedDemo = demo; failedDemoTime = time; failedMenuLaunch = atMenu
         let problem: LaunchProblem
         if GameDataFolder.pathProblem(dataPath) != nil { problem = .dataPathTooLong(dataPath) }
-        else if !dataPath.isEmpty, currentGameData() == nil { problem = .dataMissing(dataPath) }
+        else if !dataPath.isEmpty, let missing = LaunchProblem.data(at: dataPath, complete: currentGameData() != nil) { problem = missing }
         else if !FileManager.default.isExecutableFile(atPath: chosenEngine.executable(in: gameBundle).path) { problem = .helperMissing }
         else { problem = .other(error.localizedDescription) }
         launchProblem = problem
@@ -169,14 +180,15 @@ enum PlayerNameRules {
         recordUsage(.errorShown(.gameCouldNotStart))
     }
     /// The Game Couldn't Start sheet's default action.
-    func fixLaunchProblem() {
+    func fixLaunchProblem(choosingFolder: Bool = false) {
         let problem = launchProblem, demo = failedDemo, time = failedDemoTime, atMenu = failedMenuLaunch
         dismissSheet(); launchProblem = nil; failedDemo = nil; failedDemoTime = nil; failedMenuLaunch = false
         switch problem {
+        case .filesMissing where choosingFolder: chooseGameFolderAndLaunch(atMenu: atMenu)
         case .dataMissing, .dataPathTooLong: chooseGameFolderAndLaunch(atMenu: atMenu)
         case .helperMissing: NSWorkspace.shared.open(AppUpdate.releases)
-        // Try Again repeats what failed: the recording, when one was starting, not the game's menu.
-        case .other, nil: play(demo: demo, at: time, atMenu: atMenu)
+        // Try Again and Check Again repeat what failed: the recording, when one was starting, not the game's menu.
+        case .filesMissing, .other, nil: play(demo: demo, at: time, atMenu: atMenu)
         }
     }
     /// Choose Folder… from the sheet: a valid folder is remembered and the game starts; a wrong one says what's missing.

@@ -82,7 +82,7 @@ public sealed partial class MainWindow
         string? folderError = null;
         while (true)
         {
-            var content = new StackPanel { Spacing = 10, Children = { Body(problem.Message) } };
+            var content = new StackPanel { Spacing = 10, Children = { Body(problem.Kind == LaunchRecoveryKind.Files ? GameFilesWords.Shown(problem.Message) : problem.Message) } };
             if (problem.Path is { Length: > 0 } path)
                 content.Children.Add(Caption(path));
             if (folderError is not null)
@@ -100,10 +100,12 @@ public sealed partial class MainWindow
                 PrimaryButtonText = problem.Kind switch
                 {
                     LaunchRecoveryKind.Folder => "Choose Folder…",
+                    LaunchRecoveryKind.Files => "Check Again",
                     LaunchRecoveryKind.MissingGame => "Open Download Page",
                     _ => "Try Again"
                 },
-                SecondaryButtonText = "Show Log", CloseButtonText = "Close"
+                // Beside Check Again: another copy of the game is the other way out.
+                SecondaryButtonText = problem.Kind == LaunchRecoveryKind.Files ? "Choose Folder…" : "Show Log", CloseButtonText = "Close"
             }.WithSymbol("SystemWarning", tone: SheetPresentation.Tone.Negative);
             help.Click += (_, _) =>
             {
@@ -118,9 +120,10 @@ public sealed partial class MainWindow
             }
             switch (answer)
             {
-                case ContentDialogResult.Secondary:
+                case ContentDialogResult.Secondary when problem.Kind != LaunchRecoveryKind.Files:
                     await ShowGameStartLogAsync();
                     break;
+                case ContentDialogResult.Secondary:
                 case ContentDialogResult.Primary when problem.Kind == LaunchRecoveryKind.Folder:
                     if (await PickFolderAsync() is not { } folder)
                         break;

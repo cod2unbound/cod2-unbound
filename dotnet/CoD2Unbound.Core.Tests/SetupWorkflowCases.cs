@@ -451,6 +451,10 @@ internal static partial class Program
             Equal(true, SetupPlayer.NameProblem("Bad;name") is not null);
             Equal(LaunchRecoveryKind.Folder, LaunchRecovery.Classify("old", false, false, "error").Kind);
             Equal(LaunchRecoveryKind.MissingGame, LaunchRecovery.Classify("old", true, false, "error").Kind);
+            var gone = LaunchRecovery.Classify("old", false, true, "error", ["main/iw_04.iwd"]);
+            Equal(new LaunchRecovery(LaunchRecoveryKind.Files,
+                "This file is missing: main/iw_04.iwd. Copy it from your disc or let Steam verify the game, then check again.", "old"), gone);
+            Equal(LaunchRecoveryKind.Folder, LaunchRecovery.Classify("old", false, true, "error", []).Kind);
             Equal("error", LaunchRecovery.Classify("old", true, true, "error").Message);
         });
 

@@ -41,7 +41,18 @@ enum GameFilesParity {
         let sizes: [Int64] = [0, 1, 499_999, 949_999_999, 950_000_000, 3_499_999_999, 3_685_129_248, 4_500_000_000]
         let waits: [Int64] = [1, 1_499_999, 1_500_000, 2_249_999, 2_250_000, 3_600_000, 14_249_999, 14_999_999, 15_000_000, 52_000_000, 86_249_999, 86_250_000,
                               89_000_000, 89_999_999, 90_000_000, 97_499_999, 97_500_000, 117_000_000, 148_000_000, 195_000_000, 2_000_000_000]
-        return ["archives": archives, "changes": changes, "words": words, "progress": progress,
+        // What Launch names, by the archives that are there: gaps, a folder that has gone, and one language's own numbers.
+        let sixteen = names(Array(0..<16)), english = (0..<12).map { String(format: "main/localized_english_iw%02d.iwd", $0) }
+        let folders: [[String]] = [
+            sixteen, [], english, Array(sixteen.dropLast()), sixteen.filter { $0 != "main/iw_04.iwd" } + english, [sixteen[3]],
+            sixteen + english, sixteen + english.filter { $0 != "main/localized_english_iw09.iwd" }, sixteen + english.filter { $0 != "main/localized_english_iw05.iwd" },
+            sixteen + Array(english.prefix(9)), sixteen + ["main/localized_german_iw08.iwd", "main/localized_german_iw10.iwd"],
+            sixteen.filter { $0 != "main/iw_15.iwd" } + english.filter { $0 != "main/localized_english_iw09.iwd" }]
+        let gone = folders.map { there -> [String: Any] in
+            let gone = GameArchives.gone(Set(there))
+            return ["there": there, "gone": gone, "problem": GameFilesWords.problem(GameFilesLook(missing: gone)) as Any? ?? NSNull()]
+        }
+        return ["gone": gone, "archives": archives, "changes": changes, "words": words, "progress": progress,
                 "stopped": [("file", .file("main/iw_09.iwd")), ("folder", .folder), ("changed", .changed)].map { (why: String, stopped: GameFilesStopped) in ["why": why, "text": GameFilesWords.stopped(stopped)] },
                 "never": sizes.map { ["bytes": $0, "text": GameFilesWords.neverChecked($0)] },
                 "waits": waits.map { bytes -> [String: Any] in let wait = HostingCustom.wait(bytes); return ["bytes": bytes, "words": wait.words, "under": wait.underAMinute] },

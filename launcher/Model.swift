@@ -554,7 +554,8 @@ struct MediaEntry: Identifiable {
         // offers Choose Folder… (LaunchProblem.dataMissing).
         if found == nil, !dataPath.isEmpty {
             dataMissing = true
-            notice = LaunchProblem.dataMissing(dataPath).message + " It was " + PathDisplay.short(dataPath) + "."
+            let problem = LaunchProblem.data(at: dataPath, complete: false) ?? .dataMissing(dataPath)
+            notice = problem.message + (problem.offersFolder ? " The folder is " : " It was ") + PathDisplay.short(dataPath) + "."
         }
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
@@ -922,7 +923,7 @@ struct MediaEntry: Identifiable {
             try rememberData()
             // A folder that went missing (its drive was disconnected) gets the sheet with Choose Folder…, not a game
             // that starts without its files.
-            guard currentGameData() != nil else { throw LauncherError(message: LaunchProblem.dataMissing(dataPath).message) }
+            if let problem = LaunchProblem.data(at: dataPath, complete: currentGameData() != nil) { throw LauncherError(message: problem.message) }
             let gameEngine = chosenEngine
             let renderer = gameEngine.renderer(settings.renderer, in: gameBundle)
             let executable = gameEngine.executable(in: gameBundle, renderer: renderer)
