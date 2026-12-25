@@ -80,7 +80,7 @@ test('the game sends players to the relay for the files that it passes on, and o
 
 test('a saved server gives its archives under the names that players ask for', async () => {
   const Server = runInNewContext(source + '\nCoD2HostedServer', {});
-  const server = new Server({files:{'main/a.iwd':'1', 'mod/B.IWD':'2', 'main/unbound.cfg':'3', 'mod/maps/x.iwd':'4'}},
+  const server = new Server({files:{'main/a.iwd':'1', 'mod/B.IWD':'2', 'main/server.cfg':'3', 'mod/maps/x.iwd':'4'}},
     {scope:'', storage:{read:async name => ({name})}});
   assert.deepEqual([...await server.archives()].map(([path, {name}]) => [path, name]), [['main/a.iwd', '1'], ['mod/B.IWD', '2']]);
 });
@@ -816,6 +816,13 @@ test('the launcher learns how a server ended, and its log has no password', asyn
   damaged.server.launched = true;
   damaged.server.failed('Error during initialization:\nA damaged map, mapletree7');
   assert.deepEqual(damaged.logs, [['a1', 'Error during initialization:\nA damaged map, •••\n']]);
+  // The first map: the engine loads it before it says that a server runs.
+  const beginning = Hosted();
+  await beginning.server.claim();
+  beginning.server.launched = true;
+  assert.deepEqual(JSON.parse(JSON.stringify(beginning.server.failed('Error during initialization:\nMap maps/mp/mp_broken.d3dbsp has the wrong version number.\n'))),
+    {start:true, map:'mp_broken', damaged:true});
+  assert(beginning.server.broken);
   // A map that is missing later, and a server that its player ended.
   const played = Hosted();
   await played.server.claim();

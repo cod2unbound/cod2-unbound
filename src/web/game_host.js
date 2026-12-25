@@ -365,7 +365,11 @@ globalThis.CoD2HostedServer ??= class CoD2HostedServer {
   // itself started, the page knows why. The engine's reason goes into the log here, as above.
   failed(reason) {
     if (this.over || !this.claimed) return null;
-    const {missing, broken} = this, map = missing || broken?.map, start = !this.ran && this.launched;
+    const {broken} = this, start = !this.ran && this.launched;
+    // The engine names a damaged first map before it runs the server.
+    const first = start && !broken && /^Map maps\/mp\/([^\s"]+)\.d3dbsp /m.exec(reason)?.[1];
+    if (first) this.broken = {map:first};
+    const {missing} = this, map = missing || this.broken?.map;
     const words = start || this.ran && map ? {...start && {start:true},
       ...map && {map, name:this.server.names[map.toLowerCase()], ...!missing && {damaged:true}}} : null;
     if (start && reason && !broken) this.add(reason);
