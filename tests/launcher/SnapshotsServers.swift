@@ -14,7 +14,7 @@ extension Snapshots {
                                      "servers-hosting", "servers-hosting-new", "servers-hosting-add-map", "servers-hosting-zpam-missing", "servers-hosting-zpam-getting",
                                      "servers-hosting-zpam-ready", "servers-hosting-port-busy", "servers-hosting-running", "servers-hosting-running-wifi", "servers-hosting-full", "servers-hosting-players",
                                      "servers-hosting-export", "servers-hosting-custom", "servers-hosting-custom-add-map", "servers-hosting-custom-bad-address",
-                                     "servers-hosting-custom-downloads-off", "servers-hosting-custom-mod-missing", "servers-hosting-custom-running",
+                                     "servers-hosting-custom-downloads-off", "servers-hosting-custom-room", "servers-hosting-custom-mod-missing", "servers-hosting-custom-running",
                                      "servers-hosting-custom-address", "servers-hosting-custom-zpam", "servers-hosting-custom-zpam-running",
                                      "servers-hosting-files", "servers-hosting-files-empty", "servers-hosting-files-bad", "servers-hosting-files-no-iwd",
                                      "servers-hosting-files-room", "servers-hosting-files-replace", "servers-custom"]

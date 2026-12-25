@@ -553,6 +553,23 @@ enum HostingCustom {
         }
         return "Players who don’t have them download \(files(total.files)), \(size(total.bytes))."
     }
+    static let roomTitle = "Too many custom files for Original 1.3"
+    static let roomMessage = "Players may not be able to join. An Original 1.3 server has little room for the names of its files. Remove some in Custom files or give them shorter names, or host with CoD2x, which has room for more."
+    /// An Original 1.3 server tells its players the names and checksums of its files in one text of 1024
+    /// characters. What doesn't fit is left out whole, and then the game refuses to join. Measured with the
+    /// original server: the game's own part takes 610, and a file its name twice, two checksums and its folder.
+    /// Which files a map reads isn't known before, so every one counts.
+    static func outOfRoom(_ server: HostedServer, _ content: HostedContent) -> Bool {
+        guard server.engine == .original else { return false }
+        func room(_ file: HostedFile, in folder: String) -> Int {
+            file.archives.reduce(0) { $0 + 25 + folder.utf8.count + 2 * ($1.utf8.count - ".iwd".utf8.count) }
+        }
+        var used = 610 + content.mapArchives.reduce(0) { $0 + room($1, in: "main") }
+        if let mod = HostingConfig.activeMod(server, content) { used += 9 + mod.name.utf8.count + room(mod, in: mod.name) }
+        // zPAM 3.36 and its map pack.
+        if server.rules == .zpam { used += 110 }
+        return used > 1024 && !content.isEmpty
+    }
     /// The running page's line under its tiles; nil for a server without custom files.
     static func runningLine(_ server: HostedServer, _ content: HostedContent) -> String? {
         guard !content.isEmpty else { return nil }

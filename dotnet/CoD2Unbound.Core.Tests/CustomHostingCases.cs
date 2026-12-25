@@ -75,6 +75,11 @@ internal static partial class Program
                 Equal((row.String("name"), row.GetProperty("valid").GetBoolean()), (row.String("name"), HostingCustom.ValidModFolder(row.String("name")!)));
             foreach (var row in fixture.GetProperty("serverLines").EnumerateArray())
                 Equal(row.String("line"), HostingCustom.ServerLine(row.String("mod")!, row.String("map")!, row.GetProperty("allowsDownload").GetBoolean()));
+            foreach (var row in fixture.GetProperty("room").EnumerateArray())
+                Equal(row.GetProperty("outOfRoom").GetBoolean(), HostingCustom.OutOfRoom(ReadParityServer(row),
+                    new([.. row.GetProperty("content").EnumerateArray().Select(file => new HostedFile(file.String("kind") == "mod" ? HostedFileKind.Mod : HostedFileKind.Map,
+                        file.String("name")!, [], [], [.. file.GetProperty("archives").EnumerateArray().Select(name => name.GetString()!)], 1, 1))])));
+            Sequence([HostingCustom.RoomTitle, HostingCustom.RoomMessage], fixture.GetProperty("roomWords").EnumerateArray().Select(word => word.GetString()!));
             var downloads = fixture.GetProperty("downloads");
             WithHostingScratch(root =>
             {
