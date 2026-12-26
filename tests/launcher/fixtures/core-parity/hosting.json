@@ -3060,7 +3060,7 @@
       "status" : null
     }
   ],
-  "swiftRevision" : "eaa5e931dc1d5b9be1603ece35bc414d07c92dae",
+  "swiftRevision" : "fa82d37eeb291dec1c2e202c52eded36d3ffab66",
   "updateHosting" : [
     {
       "confirmation" : null,
@@ -3273,7 +3273,8 @@
       "details" : "Details",
       "dismiss" : "Dismiss",
       "tryAgain" : "Try Again",
-      "whatsNew" : "What’s New"
+      "whatsNew" : "What’s New",
+      "withdrawn" : "Version 0.5.3 is no longer offered, so nothing was installed. Your current version keeps working."
     },
     "failures" : [
       {
