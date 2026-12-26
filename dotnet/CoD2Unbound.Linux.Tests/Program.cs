@@ -76,3 +76,4 @@ await HistoryReviewCases.RunAsync();
 await FolderDropCases.RunAsync();
 await SteamWatchCases.RunAsync();
 await CreditsCases.RunAsync();
+await MouseSpeedCases.RunAsync();
