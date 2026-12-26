@@ -42,6 +42,7 @@ internal sealed class LinuxLauncher : IAsyncDisposable
         var hosting = new LinuxHosting(session.Home, session.Processes, loopbackOnly);
         var servers = await LinuxServerBrowser.LoadAsync(session.Folders.State, hosting.Transport, token);
         var notices = new LinuxLauncherUpdates(version, updates, servers);
+        await notices.RestoreFoundAsync(token);
         await notices.LoadNoticeAsync(session.Folders.State, token);
         if (session.Ready)
         {

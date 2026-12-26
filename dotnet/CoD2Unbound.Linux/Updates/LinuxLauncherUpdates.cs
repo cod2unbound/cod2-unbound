@@ -35,6 +35,20 @@ internal sealed class LinuxLauncherUpdates(string version, LinuxUpdatePolicy pol
         remove => updates.Changed -= value;
     }
 
+    internal async Task RestoreFoundAsync(CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var library = browser.Library;
+        if (library.FoundUpdate is not { } found || updates.RestoreFound(library).FoundUpdate is not null)
+            return;
+        try
+        {
+            await browser.UpdateLibraryAsync(current => current.FoundUpdate == found
+                ? current with { FoundUpdate = null } : current, token).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
     internal TimeSpan WaitForAutomaticCheck() => LauncherUpdates.WaitForAutomaticCheck(
         (clock ?? TimeProvider.System).GetUtcNow(), attempted, browser.Library.DispatchesCheckedAt);
 
@@ -61,7 +75,7 @@ internal sealed class LinuxLauncherUpdates(string version, LinuxUpdatePolicy pol
             await browser.UpdateLibraryAsync(current => current with
             {
                 Dispatches = next.Dispatches, DispatchesCheckedAt = next.DispatchesCheckedAt,
-                News = next.News, NewsNext = next.NewsNext, Releases = next.Releases
+                News = next.News, NewsNext = next.NewsNext, Releases = next.Releases, FoundUpdate = next.FoundUpdate
             }, token).ConfigureAwait(false);
         }
         return result.NotifyVersion;

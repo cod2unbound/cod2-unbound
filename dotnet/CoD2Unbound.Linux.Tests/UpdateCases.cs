@@ -101,6 +101,17 @@ internal static class UpdateCases
             updates.State.Notes.Single().Title == "Linux change", "Offer details and Linux notes");
         Check(browser.Library.Favorites.Count == 1 && browser.Library.News.Single().Title == "Fixture news" &&
             browser.Library.Releases.Single().Version == candidate, "Merge into current library");
+        var restarted = await LinuxServerBrowser.LoadAsync(folder, new NoUdp());
+        var restored = new LinuxLauncherUpdates("91.1.0", policy, restarted, download, clock, TimeZoneInfo.Utc);
+        await restored.RestoreFoundAsync();
+        Check(restored.State is { Phase: UpdatePhase.Offered, AvailableVersion: "91.2.0", Offer.ChecksumsSize: 100 } &&
+            restored.State.Notes.Single().Title == "Linux change", "Offer survives restart without another feed request");
+        await managed.RestoreFoundAsync();
+        Check(managed.State.Offer is null, "Managed distributions ignore a cached package offer");
+        var installed = new LinuxLauncherUpdates("91.2.0", policy, restarted, download, clock, TimeZoneInfo.Utc);
+        await installed.RestoreFoundAsync();
+        Check(installed.State.Offer is null && (await LauncherLibrary.LoadAsync(folder)).FoundUpdate is null &&
+            restarted.Library.Favorites.Count == 1, "Installing a release clears just the saved offer");
         await updates.CheckAsync(true, enabled, idle);
         Check(handler.Requests == 2, "Daily cooldown");
         Check(!await updates.NotifyAsync(candidate, true, idle, _ => true) &&
