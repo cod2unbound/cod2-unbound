@@ -13,6 +13,18 @@ from client import environment
 from tools.game_data import require_archives
 
 
+def require_standins(env):
+    """Refuse to start either process if the shared test environment changes."""
+    expected = {
+        'COD2X_TEST_SERVICE_URL': 'http://127.0.0.1:9',
+        'COD2X_TEST_UPDATER_ADDRESS': '127.0.0.1:9',
+        'COD2X_TEST_UPDATER_URL': 'http://127.0.0.1:9/api/updater/check',
+    }
+    for name, local in expected.items():
+        if env.get(name) != local:
+            raise RuntimeError(f'{name} must point to the local test service')
+
+
 def check_closed_output(engine, data, out, env):
     """Simulate a launcher exiting after spawn. Keep stdin for an orderly quit."""
     game = out / 'detached'
@@ -75,6 +87,7 @@ def main():
     os.umask(0o077)
     out.mkdir(mode=0o700, parents=True)
     env = environment(out, data)
+    require_standins(env)
     env.update(XDG_STATE_HOME=str(out / 'home/.local/state'), DOTNET_EnableDiagnostics='0')
     # Preserve the private compositor's runtime directory when using Wayland.
     if not env.get('WAYLAND_DISPLAY'):
