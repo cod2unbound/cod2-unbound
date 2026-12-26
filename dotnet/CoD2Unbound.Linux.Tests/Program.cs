@@ -32,3 +32,4 @@ await ServerBrowserCases.RunAsync();
 await ReportCases.RunAsync();
 UpdateCases.Run();
 ConnectionReviewCases.Run();
+await LibrarySessionCases.RunAsync();
