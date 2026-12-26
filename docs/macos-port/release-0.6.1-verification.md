@@ -33,9 +33,19 @@ same test with 0.5.3 let the banned player in.
 ## Before you join
 
 The launchers ask before the game starts when a server needs PunkBuster, a
-password or a CD key that isn't stored. The questions were seen in the Windows app
-and in the browser version, and on the Mac in pictures of the views and in tests. A server that had switched PunkBuster on since the list was read sent the
-player away, and the browser version said why.
+password or a CD key that isn't stored. The questions were seen in the Windows app,
+in the Mac app and in the browser version, and no game had started yet. A server
+that had switched PunkBuster on since the list was read sent the player away, and
+the browser version said why.
+
+## Joining public servers
+
+On 26 December the Mac app joined two public servers that were empty, from its own
+server list and with a real CD key. An Original 1.3 server let the player in 6
+seconds after Join, and a CoD2x server, found with the search, after 11. Both games
+stayed for 50 seconds, showed the server's rules and the scoreboard, and closed
+without an error. Home then showed the server, the map and the ping. Nothing was
+played. The list had about 470 servers after 11 seconds.
 
 ## Report a problem
 
@@ -65,6 +75,12 @@ could not be made to happen.
 game's own keys in Binds, a refused game folder, the notice about too many custom
 files, the update window at 1280 x 800, "up to date" only after a check, and the
 uninstaller, which left another copy of the game as it was, byte for byte.
+
+## The Mac launcher
+
+A launcher that hides during a game was ended by force three times while the game
+ran. The next start showed its window each time, within a second. With 0.5.3 it
+could start without one.
 
 ## The game on Mac and Windows
 
