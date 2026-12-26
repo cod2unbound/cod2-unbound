@@ -61,3 +61,4 @@ await DirectoryCases.RunAsync();
 GameRecoveryCases.Run();
 DisplayCases.Run();
 await QuitCases.RunAsync();
+await PlayerCardCases.RunAsync();
