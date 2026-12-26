@@ -4,8 +4,9 @@
 /* Jumping to any moment of a recording. Times are milliseconds on the recording's own time line, as in
  * demo_facts.h: 0 is the first snapshot, and a map change adds nothing.
  *
- * Forward: every message is read and the game module takes every snapshot, without drawing. Back: the state
- * kept after the map's first message is put back in place, then forward. Another map is loaded like any other.
+ * Forward: every message is read and the game module takes every snapshot, without drawing. Back: a state kept
+ * on the way, the last one before the target, is put back in place, then forward. Without one it is the state
+ * after the map's first message. Another map is loaded like any other.
  * The last seconds before the target run with effects, marks and kill lines; sound stays off to the end. */
 
 typedef enum {
@@ -19,7 +20,33 @@ typedef struct {
     int from, to, now;
 } demoSeekState_t;
 
+/* Where the recording has set the loudness of everything and of each kind of sound, and the echo; not how far a
+ * fade has come. */
+typedef struct {
+    float all;
+    float channels[4][11];
+    int channelsSet[4];
+    struct {
+        int set, room;
+        float dry, wet;
+    } echo[3];
+} sndLevels_t;
+
+/* The weapon in hand, one for each kind. */
+enum { VIEW_WEAPONS = 129 };
+typedef struct {
+    short last;    /* the number of its last movement; -1: none */
+    short playing; /* what its model does, and how far that has come */
+    float time;
+} viewWeapon_t;
+
 #if COD2_RECONCILED && !defined(DEDICATED)
+void SND_KeepLevels(sndLevels_t *levels);
+void SND_ReturnToLevels(const sndLevels_t *levels); /* at once */
+void CG_KeepViewWeapons(viewWeapon_t *to);
+void CG_ReturnToViewWeapons(const viewWeapon_t *from);
+void CG_SkipViewWeapons(playerState_t *ps, int msec);
+
 extern demoSeekStage_t cl_demoSeekStage;
 extern int cl_demoSeekStepping; /* the game module runs a frame that is not drawn */
 
