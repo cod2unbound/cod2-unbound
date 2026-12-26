@@ -1,5 +1,12 @@
+using CoD2Unbound.Linux;
 using CoD2Unbound.Linux.Tests;
 
+if (LinuxDisplays.TryRunProbe(args)) return;
+if (args is ["--check-display", var driver, var logical, var pixels])
+{
+    await DisplayCases.CheckAsync(driver, logical, pixels);
+    return;
+}
 if (args is ["--check-client", var edition, var executable, var data])
 {
     await ClientCases.RunAsync(edition, executable, data);
@@ -26,7 +33,7 @@ if (args is ["--check-portal", var portalRoot])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments, --check-client/--check-server EDITION BINARY DATA, --check-join EDITION CLIENT SERVER DATA, --check-portal ROOT, or --check-recording PATH MAP.");
+    throw new ArgumentException("Expected no arguments, --check-display DRIVER LOGICAL PIXELS, --check-client/--check-server EDITION BINARY DATA, --check-join EDITION CLIENT SERVER DATA, --check-portal ROOT, or --check-recording PATH MAP.");
 
 GameDiscoveryCases.Run();
 await SettingsFolderCases.RunAsync();
@@ -52,3 +59,4 @@ await HostingProfileCases.RunAsync();
 await SteamCases.RunAsync();
 await DirectoryCases.RunAsync();
 GameRecoveryCases.Run();
+DisplayCases.Run();
