@@ -17,6 +17,7 @@ jobs:
       - run: python3 tools/check_trace_guards.py
       - run: python3 tools/ci/check-platform-guards.py
       - run: python3 tools/ci/check-web-separation.py
+      - run: python3 tools/ci/check-test-list.py
       - run: python3 tools/ci/check-32bit-compile.py
       - run: python3 tools/check_cod2x_standin.py
       - run: python3 tests/launcher/test_snapshots_script.py
@@ -269,9 +270,9 @@ jobs:
           python3 tests/lp64/game/client_events.py --compile-db build-macos-codx/compile_commands.engine.json \
             --output "$RUNNER_TEMP/client-events-codx"
           python3 tests/movement/run.py --compile-db build-macos/compile_commands.engine.json \
-            --output "$RUNNER_TEMP/spectator-stock" --test spectator-vertical --test spectator-horizontal
+            --output "$RUNNER_TEMP/movement-stock"
           python3 tests/movement/run.py --compile-db build-macos-codx/compile_commands.engine.json \
-            --output "$RUNNER_TEMP/spectator-codx" --test spectator-vertical --test spectator-horizontal
+            --output "$RUNNER_TEMP/movement-codx"
           python3 tests/xanim/run_sync_notify.py --compile-db build-macos/compile_commands.engine.json \
             --output "$RUNNER_TEMP/sync-notify-stock"
           python3 tests/xanim/run_sync_notify.py --compile-db build-macos-codx/compile_commands.engine.json \
@@ -400,6 +401,305 @@ jobs:
           # fixes13 timing cases live in CoD2x-only code; the stock database
           # preprocesses them away, so run it on the CoD2x build as the gate does.
           python3 tests/fixes13/run.py --build build-macos-codx
+      - name: Fixtures that need nothing but a compile database
+        if: ${{ !cancelled() && steps.stock.outcome == 'success' && steps.codx.outcome == 'success' }}
+        run: |
+          status=0
+          run_fixture() { "$@" || status=1; }
+          run_fixture python3 tests/cod2x/test_inactive_gates.py
+          run_fixture python3 tests/fidelity/scalar_rounding.py --output "$RUNNER_TEMP/more-fidelity-scalar_rounding"
+          run_fixture python3 tests/fidelity/test_math_reference.py
+          run_fixture python3 tests/fixes13/script_number_text.py
+          run_fixture python3 tests/launcher/engine_import_persistence.py "$RUNNER_TEMP/more-launcher-engine_import_persistence"
+          run_fixture python3 tests/lp64/dvar/f1_run.py --output "$RUNNER_TEMP/more-dvar-f1_run"
+          run_fixture python3 tests/platform/directx_escalation.py --cc clang --output "$RUNNER_TEMP/more-platform-directx_escalation"
+          run_fixture python3 tests/rendering/test_visibility_luma.py
+          run_fixture python3 tests/hardening/format_calls.py
+          # Every input that once broke a parser, without a campaign.
+          run_fixture sh tests/fuzz/run.sh build-macos 0
+          run_fixture sh tests/fuzz/run.sh build-macos-codx 0
+          run_fixture python3 tests/browser/mod_aliases.py
+          run_fixture python3 tests/browser/shock_fields.py
+          run_fixture python3 tests/browser/start_values.py
+          run_fixture python3 tests/lp64/script/vm_host.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-vm_host"
+          run_fixture python3 tests/voice/playback_init.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-playback_init"
+          run_fixture python3 tests/voice/playback_init.py --rate-contract --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-playback_rate"
+          run_fixture python3 tests/voice/playback_init.py --relay-contract --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-playback_relay"
+          run_fixture python3 tests/audio/output.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-audio-output-stock"
+          run_fixture python3 tests/audio/output.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-audio-output-codx"
+          run_fixture python3 tests/audio/run.py --build build-macos
+          run_fixture python3 tests/audio/run.py --build build-macos-codx
+          run_fixture python3 tests/camera/run.py --compile-commands build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-camera-run-stock"
+          run_fixture python3 tests/camera/run.py --compile-commands build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-camera-run-codx"
+          run_fixture python3 tests/cod2x/animation_stance.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-animation_stance-stock"
+          run_fixture python3 tests/cod2x/animation_stance.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-animation_stance-codx"
+          run_fixture python3 tests/cod2x/host_lifecycle.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-host_lifecycle-stock"
+          run_fixture python3 tests/cod2x/host_lifecycle.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-host_lifecycle-codx"
+          run_fixture python3 tests/cod2x/host_lifecycle.py --dedicated --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-host_lifecycle-ded-stock"
+          run_fixture python3 tests/cod2x/host_lifecycle.py --dedicated --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-host_lifecycle-ded-codx"
+          run_fixture python3 tests/cod2x/run_host_protocol.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-run_host_protocol-stock"
+          run_fixture python3 tests/cod2x/run_host_protocol.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-run_host_protocol-codx"
+          run_fixture python3 tests/cod2x/run_mouse_sensitivity.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-run_mouse_sensitivity-stock"
+          run_fixture python3 tests/cod2x/run_mouse_sensitivity.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-run_mouse_sensitivity-codx"
+          run_fixture python3 tests/cod2x/run_player_broadcast.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-run_player_broadcast-stock"
+          run_fixture python3 tests/cod2x/run_player_broadcast.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-run_player_broadcast-codx"
+          run_fixture python3 tests/cod2x/run_shotgun_spread.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-run_shotgun_spread-stock"
+          run_fixture python3 tests/cod2x/run_shotgun_spread.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-run_shotgun_spread-codx"
+          run_fixture python3 tests/cod2x/stop_gametype.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-stop_gametype-stock"
+          run_fixture python3 tests/cod2x/stop_gametype.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-stop_gametype-codx"
+          run_fixture python3 tests/cod2x/stop_gametype.py --dedicated --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-stop_gametype-ded-stock"
+          run_fixture python3 tests/cod2x/stop_gametype.py --dedicated --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-stop_gametype-ded-codx"
+          run_fixture python3 tests/cod2x/stop_gametype_vm.py --ubsan --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-stop_gametype_vm-stock"
+          run_fixture python3 tests/cod2x/stop_gametype_vm.py --ubsan --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-stop_gametype_vm-codx"
+          run_fixture python3 tests/cod2x/stop_gametype_vm.py --ubsan --dedicated --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-stop_gametype_vm-ded-stock"
+          run_fixture python3 tests/cod2x/stop_gametype_vm.py --ubsan --dedicated --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-stop_gametype_vm-ded-codx"
+          run_fixture python3 tests/cod2x/udp_operations.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-udp_operations-stock"
+          run_fixture python3 tests/cod2x/udp_operations.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-cod2x-udp_operations-codx"
+          run_fixture python3 tests/collision/run.py --build build-macos
+          run_fixture python3 tests/collision/run.py --build build-macos-codx
+          run_fixture python3 tests/fidelity/run.py --build build-macos
+          run_fixture python3 tests/fidelity/run.py --build build-macos-codx
+          run_fixture python3 tests/fixes13/build_flags.py --build build-macos
+          run_fixture python3 tests/fixes13/build_flags.py --build build-macos-codx
+          run_fixture python3 tests/hardening/web_download.py --build build-macos
+          run_fixture python3 tests/hardening/web_download.py --build build-macos-codx
+          run_fixture python3 tests/hud/ownerdraw.py --compile-commands build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-hud-ownerdraw-stock"
+          run_fixture python3 tests/hud/ownerdraw.py --compile-commands build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-hud-ownerdraw-codx"
+          run_fixture python3 tests/hud/run.py --compile-commands build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-hud-run-stock"
+          run_fixture python3 tests/hud/run.py --compile-commands build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-hud-run-codx"
+          run_fixture python3 tests/hud/scoreboard.py --compile-commands build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-hud-scoreboard-stock"
+          run_fixture python3 tests/hud/scoreboard.py --compile-commands build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-hud-scoreboard-codx"
+          run_fixture python3 tests/lp64/network/f1_msg.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-network-f1_msg-stock"
+          run_fixture python3 tests/lp64/network/f1_msg.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-network-f1_msg-codx"
+          run_fixture python3 tests/lp64/script/f1_compiler.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_compiler-stock"
+          run_fixture python3 tests/lp64/script/f1_compiler.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_compiler-codx"
+          run_fixture python3 tests/lp64/script/f1_compiler_arrays.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_compiler_arrays-stock"
+          run_fixture python3 tests/lp64/script/f1_compiler_arrays.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_compiler_arrays-codx"
+          run_fixture python3 tests/lp64/script/f1_error_recovery.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_error_recovery-stock"
+          run_fixture python3 tests/lp64/script/f1_error_recovery.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_error_recovery-codx"
+          run_fixture python3 tests/lp64/script/f1_runtime.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_runtime-stock"
+          run_fixture python3 tests/lp64/script/f1_runtime.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_runtime-codx"
+          run_fixture python3 tests/lp64/script/f1_services.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_services-stock"
+          run_fixture python3 tests/lp64/script/f1_services.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_services-codx"
+          run_fixture python3 tests/lp64/script/f1_variable.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_variable-stock"
+          run_fixture python3 tests/lp64/script/f1_variable.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_variable-codx"
+          run_fixture python3 tests/lp64/script/f1_vm.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_vm-stock"
+          run_fixture python3 tests/lp64/script/f1_vm.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_vm-codx"
+          run_fixture python3 tests/lp64/script/identity_methods.py --parser-ubsan --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-identity_methods-stock"
+          run_fixture python3 tests/lp64/script/identity_methods.py --parser-ubsan --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-identity_methods-codx"
+          run_fixture python3 tests/lp64/server/f1_contact.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-server-f1_contact-stock"
+          run_fixture python3 tests/lp64/server/f1_contact.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-server-f1_contact-codx"
+          run_fixture python3 tests/lp64/universal/f1_parse.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-universal-f1_parse-stock"
+          run_fixture python3 tests/lp64/universal/f1_parse.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-universal-f1_parse-codx"
+          run_fixture python3 tests/lp64/universal/text_steps.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-universal-text_steps-stock"
+          run_fixture python3 tests/lp64/universal/text_steps.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-universal-text_steps-codx"
+          run_fixture python3 tests/movement/weapons.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-movement-weapons-stock"
+          run_fixture python3 tests/movement/weapons.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-movement-weapons-codx"
+          run_fixture python3 tests/movement/f1_animation.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-movement-f1_animation-stock"
+          run_fixture python3 tests/movement/f1_animation.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-movement-f1_animation-codx"
+          run_fixture python3 tests/movement/f1_misc.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-movement-f1_misc-stock"
+          run_fixture python3 tests/movement/f1_misc.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-movement-f1_misc-codx"
+          run_fixture python3 tests/movement/f1_weapons.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-movement-f1_weapons-stock"
+          run_fixture python3 tests/movement/f1_weapons.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-movement-f1_weapons-codx"
+          run_fixture python3 tests/voice/capture_device.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-voice-capture_device-stock"
+          run_fixture python3 tests/voice/capture_device.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-voice-capture_device-codx"
+          run_fixture python3 tests/voice/run.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-voice-run-stock"
+          run_fixture python3 tests/voice/run.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-voice-run-codx"
+          run_fixture python3 tests/xanim/run.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-xanim-run-stock"
+          run_fixture python3 tests/xanim/run.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-xanim-run-codx"
+          run_fixture python3 tests/lp64/game/active_module.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-active_module-stock"
+          run_fixture python3 tests/lp64/game/active_module.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-active_module-codx"
+          run_fixture python3 tests/lp64/game/client_lifecycle.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-client_lifecycle-stock"
+          run_fixture python3 tests/lp64/game/client_lifecycle.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-client_lifecycle-codx"
+          run_fixture python3 tests/lp64/game/client_module.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-client_module-stock"
+          run_fixture python3 tests/lp64/game/client_module.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-client_module-codx"
+          run_fixture python3 tests/lp64/game/combat_table.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-combat_table-stock"
+          run_fixture python3 tests/lp64/game/combat_table.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-combat_table-codx"
+          run_fixture python3 tests/lp64/game/f1_damage.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-f1_damage-stock"
+          run_fixture python3 tests/lp64/game/f1_damage.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-f1_damage-codx"
+          run_fixture python3 tests/lp64/game/f1_items.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-f1_items-stock"
+          run_fixture python3 tests/lp64/game/f1_items.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-f1_items-codx"
+          run_fixture python3 tests/lp64/game/f1_missile.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-f1_missile-stock"
+          run_fixture python3 tests/lp64/game/f1_missile.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-f1_missile-codx"
+          run_fixture python3 tests/lp64/game/f1_mover.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-f1_mover-stock"
+          run_fixture python3 tests/lp64/game/f1_mover.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-f1_mover-codx"
+          run_fixture python3 tests/lp64/game/hud_module.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-hud_module-stock"
+          run_fixture python3 tests/lp64/game/hud_module.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-hud_module-codx"
+          run_fixture python3 tests/lp64/game/item_drop.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-item_drop-stock"
+          run_fixture python3 tests/lp64/game/item_drop.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-item_drop-codx"
+          run_fixture python3 tests/lp64/game/item_pickup.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-item_pickup-stock"
+          run_fixture python3 tests/lp64/game/item_pickup.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-item_pickup-codx"
+          run_fixture python3 tests/lp64/game/item_registry.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-item_registry-stock"
+          run_fixture python3 tests/lp64/game/item_registry.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-item_registry-codx"
+          run_fixture python3 tests/lp64/game/load_utils.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-load_utils-stock"
+          run_fixture python3 tests/lp64/game/load_utils.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-load_utils-codx"
+          run_fixture python3 tests/lp64/game/main_frame.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_frame-stock"
+          run_fixture python3 tests/lp64/game/main_frame.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_frame-codx"
+          run_fixture python3 tests/lp64/game/main_init.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_init-stock"
+          run_fixture python3 tests/lp64/game/main_init.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_init-codx"
+          run_fixture python3 tests/lp64/game/main_register.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_register-stock"
+          run_fixture python3 tests/lp64/game/main_register.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_register-codx"
+          run_fixture python3 tests/lp64/game/main_script_load.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_script_load-stock"
+          run_fixture python3 tests/lp64/game/main_script_load.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_script_load-codx"
+          run_fixture python3 tests/lp64/game/main_shutdown.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_shutdown-stock"
+          run_fixture python3 tests/lp64/game/main_shutdown.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_shutdown-codx"
+          run_fixture python3 tests/lp64/game/main_votes.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_votes-stock"
+          run_fixture python3 tests/lp64/game/main_votes.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-main_votes-codx"
+          run_fixture python3 tests/lp64/game/misc_fire.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-misc_fire-stock"
+          run_fixture python3 tests/lp64/game/misc_fire.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-misc_fire-codx"
+          run_fixture python3 tests/lp64/game/misc_spawn.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-misc_spawn-stock"
+          run_fixture python3 tests/lp64/game/misc_spawn.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-misc_spawn-codx"
+          run_fixture python3 tests/lp64/game/misc_use.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-misc_use-stock"
+          run_fixture python3 tests/lp64/game/misc_use.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-misc_use-codx"
+          run_fixture python3 tests/lp64/game/scr_main.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-scr_main-stock"
+          run_fixture python3 tests/lp64/game/scr_main.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-scr_main-codx"
+          run_fixture python3 tests/lp64/game/scr_mover.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-scr_mover-stock"
+          run_fixture python3 tests/lp64/game/scr_mover.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-scr_mover-codx"
+          run_fixture python3 tests/lp64/game/spawn_fields.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-spawn_fields-stock"
+          run_fixture python3 tests/lp64/game/spawn_fields.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-spawn_fields-codx"
+          run_fixture python3 tests/lp64/game/svcmds.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-svcmds-stock"
+          run_fixture python3 tests/lp64/game/svcmds.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-svcmds-codx"
+          run_fixture python3 tests/lp64/game/trigger_fields.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-trigger_fields-stock"
+          run_fixture python3 tests/lp64/game/trigger_fields.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-trigger_fields-codx"
+          run_fixture python3 tests/voice/recording_queue.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-voice-recording_queue-stock"
+          run_fixture python3 tests/voice/recording_queue.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-voice-recording_queue-codx"
+          run_fixture python3 tests/lp64/script/f1_variable_vm.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_variable_vm-stock"
+          run_fixture python3 tests/lp64/script/f1_variable_vm.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-script-f1_variable_vm-codx"
+          exit "$status"
       - name: Preserve diagnostics only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

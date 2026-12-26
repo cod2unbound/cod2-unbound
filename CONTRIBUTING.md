@@ -405,6 +405,8 @@ gates cannot establish fidelity to the original.
 
 ## Which checks need game data?
 
+[tests/README.md](tests/README.md) says for every script who runs it and when.
+
 Checks using the player's archives print \`SKIP: no game data\` and exit 77
 when those inputs are absent. Release summaries mark that check as owed.
 
