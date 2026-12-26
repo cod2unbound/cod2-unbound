@@ -87,8 +87,9 @@ and installed nothing.
 program was removed, and only then opened the folder of those files, in front.
 
 **Not checked on Windows:** what a join code's server answers, because the machine has no
-network; high contrast and a screen reader on the new pages; closing the launcher several
-hundred times.
+network; saving a recording's numbers through the window, of which only the contents of the
+file are tested; Add Map with a mod of several hundred maps; high contrast and a screen
+reader on the new pages; closing the launcher several hundred times.
 
 ## The browser version
 
