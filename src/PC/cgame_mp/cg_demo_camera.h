@@ -28,6 +28,8 @@ demoCameraLine_t CG_DemoCameraLine(void);
 int CG_DemoCameraDetached(void);
 /* 1: the camera is in this player's head, so the player is not drawn. */
 int CG_DemoCameraInside(const float origin[3], int eFlags);
+/* 1: the camera is right at this icon over a player, so the icon is not drawn. */
+int CG_DemoCameraAtIcon(const float origin[3]);
 void CG_DemoCameraUpdate(void);
 void CG_DemoCameraApply(void);
 void CG_DemoCameraDrawPlayer(void);

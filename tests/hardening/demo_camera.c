@@ -315,6 +315,15 @@ static void check_detached_camera(void)
     wall_time += 2000;
     assert(!CG_DemoCameraAway() && CG_DemoCameraLine() == DEMO_CAMERA_LINE_NONE);
 
+    /* An icon right at the camera is left out, in the follow and the free camera only. */
+    vec3_t icon = { cg->refdef.vieworg[0] + 63.0f, cg->refdef.vieworg[1], cg->refdef.vieworg[2] };
+    assert(CG_DemoCameraAtIcon(icon));
+    icon[0] += 2.0f;
+    assert(!CG_DemoCameraAtIcon(icon));
+    select_camera("player");
+    icon[0] -= 65.0f;
+    assert(!CG_DemoCameraAtIcon(icon));
+
     world_max = 100.0f;
     check_free_camera_input();
 }

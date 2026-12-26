@@ -37,6 +37,7 @@ enum {
     CAM_FAST = 1 << 6, CAM_SLOW = 1 << 7,
     CAM_CLIENTS = 64,
     CAM_INSIDE = 40, /* units from a player's eyes: their helmet would fill the picture */
+    CAM_ICON = 64, /* units from the icon over a player: nearer it covers much of the picture */
     CAM_LINE_AFTER = 1000, /* most players are there within the first pictures of a map */
     CAM_LINE_UNTIL = 7000
 };
@@ -399,6 +400,12 @@ int CG_DemoCameraInside(const float origin[3], int eFlags)
     const float x = camera.origin[0] - origin[0], y = camera.origin[1] - origin[1];
     const float z = camera.origin[2] - origin[2] - CG_DemoCameraEyes(eFlags);
     return CG_DemoCameraDetached() && camera.hasPose && x * x + y * y + z * z < (float)(CAM_INSIDE * CAM_INSIDE);
+}
+
+int CG_DemoCameraAtIcon(const float origin[3])
+{
+    const float x = camera.origin[0] - origin[0], y = camera.origin[1] - origin[1], z = camera.origin[2] - origin[2];
+    return CG_DemoCameraDetached() && camera.hasPose && x * x + y * y + z * z < (float)(CAM_ICON * CAM_ICON);
 }
 
 static void CG_DemoCameraChase(const vec3_t origin, const vec3_t angles, float height, int clientNum)
