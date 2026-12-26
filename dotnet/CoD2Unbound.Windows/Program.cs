@@ -91,8 +91,7 @@ internal static class Program
                         gone = true;
                         Volatile.Write(ref schedule, () => OpenAgain(window));
                         OpenAgain(window);
-                        if (!window.StaysClosed)
-                            EndWithoutWaiting();
+                        EndWithoutWaiting();
                     };
                     window.ReceiveActivation(ReadArguments(initial), bringForward: initial.Data is AppNotificationActivatedEventArgs);
                     Volatile.Write(ref schedule, () => dispatcher.TryEnqueue(Drain));
@@ -147,8 +146,9 @@ internal static class Program
     }
 
     /// <summary>At the end .NET waits, without a limit, for the object its finalizer is letting go. One that needs the
-    /// thread of the closed window never gets it, and the program stayed for good, unseen. Everything is saved when the
-    /// window has closed, so the program ends itself if that takes too long.</summary>
+    /// thread of the closed window never gets it, and the program stayed for good, unseen; Setup, which waits for its end,
+    /// gave the update up. Everything is saved and Setup is running when the window has closed, so the program ends
+    /// itself if that takes too long.</summary>
     private static void EndWithoutWaiting() => new Thread(() =>
     {
         Thread.Sleep(5000);
