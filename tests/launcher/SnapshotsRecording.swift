@@ -93,7 +93,7 @@ extension Snapshots {
 
     /// The made-up match of recording_map_fixture.py. COD2_RECORDING_MAP names another one on this Mac, as the path its
     /// three answers have in common (….json, ….places.json, ….plan.json), and COD2_RECORDING_MAP_TIME a moment of it.
-    private static func seedMap(_ model: LauncherModel, _ state: String) {
+    static func seedMap(_ model: LauncherModel, _ state: String) {
         let given = ProcessInfo.processInfo.environment
         let base = given["COD2_RECORDING_MAP"] ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("fixtures/recordings/made-up-map").path
         func answer(_ end: String) -> RecordingProgram.Answer? { (try? Data(contentsOf: URL(fileURLWithPath: base + end))).map { .init(output: $0, status: 0) } }
@@ -221,6 +221,74 @@ extension Snapshots {
         guard model.recordings.page?.file.url.lastPathComponent == RecordingPreview.file, !window.isVisible else { print("FAIL: a press on the row did not open the recording's page"); return false }
         print("PASS: with VoiceOver a press on a recording's row opens its page, and Select selects it")
         return true
+    }
+    /// The match from above by its keys and by VoiceOver, and what playing costs: `--suite recording-map`.
+    static func map(output: URL) async -> Bool {
+        let model = LauncherModel(snapshot: true)
+        model.preview("library-demos")
+        let window = await Snapshots.show(model: model, dark: true, glass: true)
+        defer { window.orderOut(nil); window.close() }
+        AccessibilityTree.wake(window)
+        var passed = true
+        func check(_ condition: Bool, _ what: String) { if !condition { passed = false; print("FAIL: \(what)") } }
+        func settle(_ milliseconds: Int = 300) async { try? await Task.sleep(for: .milliseconds(milliseconds)) }
+        func element(_ role: String, _ label: String) -> AccessibilityTree.Element? { AccessibilityTree.elements(of: window).first { $0.role == role && $0.label.hasPrefix(label) } }
+        func key(_ code: UInt16, _ characters: String, _ modifiers: NSEvent.ModifierFlags = []) async { ConfigsPreview.press(window, keyCode: code, characters: characters, modifiers: modifiers); await settle(150) }
+        func arrow(_ code: UInt16) async { ConfigsPreview.pressArrow(window, keyCode: code); await settle(150) }
+
+        RecordingPreview.seedMap(model, "reading"); await settle(500)
+        RecordingPreview.seedMap(model, "ready"); await settle(800)
+        guard let map = model.recordings.page?.map, let moment = map.moment else { print("FAIL: the map did not open"); return false }
+        let clock = map.clock, begin = clock.time
+        await arrow(124); check(clock.time == begin + 5000, "Right goes 5 seconds on (\(clock.time - begin))")
+        await arrow(123); check(clock.time == begin, "Left goes 5 seconds back")
+        await arrow(125); check(map.followed != nil, "Down follows a player")
+        await arrow(126); check(map.followed == nil, "Up from the first follows nobody")
+        await key(24, "+", .shift); check(clock.speed == 2, "Plus is faster")
+        await key(27, "-"); check(clock.speed == 1, "Minus is slower")
+        await key(49, " "); check(clock.playing, "Space plays"); await settle(700)
+        await key(49, " "); check(!clock.playing && clock.exact > Double(begin) + 500, "Space pauses, and the match went on (\(clock.exact - Double(begin)))")
+        model.gameRunning = true
+        await key(36, "\r"); check(model.mediaMessage == "Close the game before watching a recording.", "Return watches from here")
+        model.gameRunning = false; model.mediaMessage = nil; model.mediaError = false
+
+        let spoken = AccessibilityTree.elements(of: window)
+        for (role, label) in [("AXButton", "Play"), ("AXSlider", "Time"), ("AXButton", "Larger"), ("AXButton", "Whole Map"), ("AXButton", "Keys"), ("AXButton", "Watch From Here")] {
+            check(spoken.contains { $0.role == role && $0.label.hasPrefix(label) }, "VoiceOver finds \(label)")
+        }
+        for mark in moment.players(at: clock.time) {
+            let name = map.plain[mark.player] ?? ""
+            check(spoken.contains { $0.role == "AXButton" && $0.label.hasPrefix(name + ",") }, "VoiceOver reads how it is with \(name)")
+        }
+        if let first = moment.everyone.first, let hide = element("AXButton", "Hide " + (map.plain[first] ?? "")) {
+            _ = AccessibilityTree.press(hide); await settle()
+            check(map.hidden == [first], "a player can be hidden"); map.hidden = []
+        } else { check(false, "VoiceOver finds no way to hide a player") }
+        if !passed { for one in spoken { print("  \(one.role) \(one.label)") } }
+
+        // What playing costs, and that a map that stands still costs nothing.
+        var pictures = 0, last = 0.0, longest = 0.0
+        let moved = clock.moved
+        clock.moved = { let now = ProcessInfo.processInfo.systemUptime; if last > 0 { longest = max(longest, now - last) }; last = now; pictures += 1; moved() }
+        func spent() -> Double {
+            var usage = rusage(); getrusage(RUSAGE_SELF, &usage)
+            return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+        }
+        let still = spent(); await settle(3000)
+        let idle = spent() - still
+        check(pictures == 0 && idle < 0.15, "a map that stands still draws nothing (\(pictures) pictures, \(idle) s)")
+        for speed in [1.0, 8.0] {
+            clock.set(speed: speed); clock.play(); await settle(500)
+            (pictures, last, longest) = (0, 0, 0)
+            let before = spent(), start = ProcessInfo.processInfo.systemUptime
+            await settle(5000)
+            let cost = spent() - before, time = ProcessInfo.processInfo.systemUptime - start
+            clock.pause()
+            print(String(format: "at %.0f times: %d pictures in %.1f s, %.2f ms of processor each, longest gap %.1f ms", speed, pictures, time, cost * 1000 / Double(max(1, pictures)), longest * 1000))
+        }
+        print(String(format: "standing still for 3 s: %.0f ms of processor", idle * 1000))
+        if passed { print("PASS: the match from above answers its keys, reads its players and rests when it stands still") }
+        return passed
     }
     static func run(output: URL) async -> Bool {
         let model = LauncherModel(snapshot: true)

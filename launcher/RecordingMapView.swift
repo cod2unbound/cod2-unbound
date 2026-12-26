@@ -52,6 +52,8 @@ struct RecordingMapView: View {
             VStack(spacing: 0) {
                 RecordingMapCanvas(map: map, dark: palette.dark, reduceMotion: reduceMotion)
                     .focusable(interactions: .edit).focused(focus, equals: .map).focusEffectDisabled()
+                    // The page asks for the keyboard while the map is still read.
+                    .onAppear { Task { focus.wrappedValue = .map } }
                     .overlay(alignment: .topLeading) { top.padding(12) }
                     .overlay(alignment: .bottomTrailing) { sizes.padding(12) }
                     .overlay(alignment: .bottomLeading) { if map.heat == nil { MapFeed(map: map, clock: clock).padding(.leading, 16).padding(.bottom, 12) } }
