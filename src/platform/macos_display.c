@@ -1,7 +1,4 @@
 #include "macos_display.h"
-#ifndef COD2_LINUX_D3D9
-#define COD2_LINUX_D3D9 0
-#endif
 #if defined(COD2_X64)
 #include "macos_display_modes.h"
 #include "PC/qcommon/frame_activity.h"
@@ -812,9 +809,10 @@ void *MacDisplay_CreateScreenContext(int depth, int stencil, int samples,
 #endif
     if (hasAux)
         *hasAux = 0;
+#if COD2_LINUX_D3D9
     /* This target presents exclusively through its Vulkan surface. */
-    if (COD2_LINUX_D3D9)
-        return NULL;
+    return NULL;
+#endif
     if (MacDisplay_Initialize() != 0)
         return NULL;
 #if defined(__APPLE__) && defined(COD2_X64)
@@ -969,7 +967,9 @@ static GLenum RenderBuffer(unsigned int buffer)
     return buffer;
 }
 void MacGL_DrawBuffer(unsigned int buffer) {
-    if (COD2_LINUX_D3D9) return;
+#if COD2_LINUX_D3D9
+    return;
+#endif
 #if defined(COD2_X64)
     /* The frame buffer draws multisampled; AUX targets stay single-sample. */
     if (screenContext && screenContext->msFramebuffer)
@@ -979,7 +979,9 @@ void MacGL_DrawBuffer(unsigned int buffer) {
     glDrawBuffer(RenderBuffer(buffer));
 }
 void MacGL_ReadBuffer(unsigned int buffer) {
-    if (COD2_LINUX_D3D9) return;
+#if COD2_LINUX_D3D9
+    return;
+#endif
 #if defined(COD2_X64)
     /* Every frame-buffer read selects BACK first: copy, screenshot, resolve. */
     if (screenContext && RenderBuffer(buffer) == GL_COLOR_ATTACHMENT0_EXT)
@@ -993,7 +995,9 @@ void MacGL_ReadBuffer(unsigned int buffer) {
  * MacGL_ReadBuffer; resolving here would copy the previous scene needlessly. */
 void MacGL_SelectReadBuffer(unsigned int buffer)
 {
-    if (COD2_LINUX_D3D9) return;
+#if COD2_LINUX_D3D9
+    return;
+#endif
     glReadBuffer(RenderBuffer(buffer));
 }
 #endif
@@ -1027,10 +1031,12 @@ void MacPlatform_TransformPoint(int x, int y, int logicalW, int logicalH,
 void MacPlatform_MapWindowPoint(int x, int y, int *rx, int *ry)
 {
     int logicalW, logicalH, pixelW, pixelH;
-    if (COD2_LINUX_D3D9 && !sdl_gl_window) {
+#if COD2_LINUX_D3D9
+    if (!sdl_gl_window) {
         *rx = *ry = 0;
         return;
     }
+#endif
     SDL_GetWindowSize(sdl_gl_window, &logicalW, &logicalH);
 #if (defined(__APPLE__) && defined(COD2_X64)) || COD2_LINUX_D3D9
     MacPlatform_GetDrawableSize(&pixelW, &pixelH);
@@ -1043,7 +1049,10 @@ void MacPlatform_MapWindowPoint(int x, int y, int *rx, int *ry)
 void SDL_GL_SwapWindowDirect(void)
 {
     MacContext *ctx = screenContext;
-    if (COD2_LINUX_D3D9 || !ctx)
+#if COD2_LINUX_D3D9
+    return;
+#endif
+    if (!ctx)
         return;
 #if defined(COD2_X64)
     ResolveFrameBuffer(ctx);
@@ -1318,12 +1327,12 @@ uint16_t MacDisplay_SetMode(int w, int h, int d, int r)
         CGLDisable(CGLGetCurrentContext(), kCGLCESurfaceBackingSize);
 #endif
     if (screenContext && (screenContext->width != w || screenContext->height != h)) {
+#if COD2_LINUX_D3D9
         /* The device owns the back buffer and resizes it at Reset. */
-        if (COD2_LINUX_D3D9) {
-            screenContext->width = w;
-            screenContext->height = h;
-            return 0;
-        }
+        screenContext->width = w;
+        screenContext->height = h;
+        return 0;
+#endif
         MacContext replacement = { 0 };
         replacement.width = w;
         replacement.height = h;
@@ -1388,13 +1397,22 @@ void MacDisplay_FadeIn(float duration) { (void)duration; }
 void MacDisplay_FadeOut(float duration) { (void)duration; }
 uint16_t MacDisplay_StopCapture(void) { return 0; }
 const char *MacDisplay_GetGLVendor(void) {
-    return COD2_LINUX_D3D9 ? NULL : (const char *)glGetString(GL_VENDOR);
+#if COD2_LINUX_D3D9
+    return NULL;
+#endif
+    return (const char *)glGetString(GL_VENDOR);
 }
 const char *MacDisplay_GetGLRenderer(void) {
-    return COD2_LINUX_D3D9 ? NULL : (const char *)glGetString(GL_RENDERER);
+#if COD2_LINUX_D3D9
+    return NULL;
+#endif
+    return (const char *)glGetString(GL_RENDERER);
 }
 const char *MacDisplay_GetGLExtensions(void) {
-    return COD2_LINUX_D3D9 ? NULL : (const char *)glGetString(GL_EXTENSIONS);
+#if COD2_LINUX_D3D9
+    return NULL;
+#endif
+    return (const char *)glGetString(GL_EXTENSIONS);
 }
 int MacDisplay_IsGLExtensionSupported(const char *name)
 {
@@ -1418,11 +1436,15 @@ void MacDisplay_GetVideoMemoryInfo(int *video, int *texture)
     *texture = (int)budget;
 }
 int MacDisplay_GetMaxTextureUnits(void) {
-    if (COD2_LINUX_D3D9) return 0;
+#if COD2_LINUX_D3D9
+    return 0;
+#endif
     GLint n = 0; glGetIntegerv(GL_MAX_TEXTURE_UNITS, &n); return n;
 }
 int MacDisplay_GetMaxTextureImageUnits(void) {
-    if (COD2_LINUX_D3D9) return 0;
+#if COD2_LINUX_D3D9
+    return 0;
+#endif
     GLint n = 0; glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &n);
 #if COD2_WINDOWS_NATIVE
     /* Windows drivers often report more than the sixteen units COpenGL stores. */
@@ -1489,7 +1511,9 @@ void aglDestroyPixelFormat(void *pixelFormat) { free(pixelFormat); }
 void *aglCreateContext(void *pixelFormat, void *share)
 {
     (void)pixelFormat;
-    if (COD2_LINUX_D3D9) return NULL;
+#if COD2_LINUX_D3D9
+    return NULL;
+#endif
     if (share && SDL_GL_MakeCurrent(sdl_gl_window, share) != 0)
         return NULL;
     SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, share != NULL);
@@ -1499,24 +1523,34 @@ void *aglCreateContext(void *pixelFormat, void *share)
 }
 int aglDestroyContext(void *ctx)
 {
-    if (ctx && !COD2_LINUX_D3D9) SDL_GL_DeleteContext(ctx);
+#if COD2_LINUX_D3D9
+    (void)ctx;
     return 1;
+#else
+    if (ctx) SDL_GL_DeleteContext(ctx); return 1;
+#endif
 }
 int aglSetCurrentContext(void *ctx)
 {
-    if (COD2_LINUX_D3D9) return 0;
+#if COD2_LINUX_D3D9
+    return 0;
+#endif
     return SDL_GL_MakeCurrent(sdl_gl_window, ctx) == 0;
 }
 int aglSetDrawable(void *ctx, void *drawable)
 {
-    if (COD2_LINUX_D3D9) return 0;
+#if COD2_LINUX_D3D9
+    return 0;
+#endif
     return SDL_GL_MakeCurrent(drawable ? drawable : sdl_gl_window, ctx) == 0;
 }
 void *aglGetDrawable(void *ctx) { (void)ctx; return sdl_gl_window; }
 int aglUpdateContext(void *ctx) { return aglSetCurrentContext(ctx); }
 void aglSwapBuffers(void *ctx)
 {
-    if (COD2_LINUX_D3D9) return;
+#if COD2_LINUX_D3D9
+    return;
+#endif
     if (screenContext && ctx == screenContext->context) SDL_GL_SwapWindowDirect(); else if (sdl_gl_window) SDL_GL_SwapWindow(sdl_gl_window);
 }
 int aglSetFullScreen(void *ctx, int w, int h, int rate, int device) { (void)ctx; (void)device; MacPlatform_ConfigureWindow(w, h, MAC_FULLSCREEN, rate); return SetWindowMode() == 0; }
