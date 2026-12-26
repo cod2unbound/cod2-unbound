@@ -33,6 +33,13 @@ enum {
 
     ENTITY_OBITUARY = 10 + 0xc6, /* ET_EVENTS + the event */
     ATTACKER_WORLD = 0x3fe,
+    ENTITY_PLAYER = 1,
+    EVENT_FIRED = 0x9e, EVENT_FIRED_LAST = 0xa0, EVENT_THROWN = 0xa6, EVENTS_KEPT = 4,
+    HAND_BUSY_FIRST = 12, HAND_THROWS = 15, HAND_BUSY_LAST = 16, /* the weapon states around a throw */
+    CLIPS = 128,
+    BEAMED = 2, /* this flag of a player turns over when he spawns */
+    /* No weapon fires faster than this, and after a longer gap a magazine tells nothing. */
+    SHORTEST_SHOT_MSEC = 50, LONGEST_GAP_MSEC = 1000,
 
     /* A kill cam shows a kill again; the same player cannot have died twice this close together. It goes back
      * a minute at most, as the server keeps no more. The time it names is that of the followed player's view,
@@ -54,13 +61,26 @@ typedef struct {
     int victim, attacker, parm;
 } demoObituary_t;
 
+/* The events of a player as last seen, to know the new ones by. */
+typedef struct {
+    int seen;             /* the snapshot count at that time */
+    int sequence, flags;
+} demoEvents_t;
+
+typedef struct {
+    int seen;
+    int client, weapon, health;
+    int64_t time;
+    int clips[CLIPS];
+} demoHeld_t;
+
 typedef struct {
     demoFacts_t facts;    /* first: the caller holds this part */
     demoRead_t read;
     void *context;
     int64_t offset, messageOffset;
     int messages;
-    int capacity[7];
+    int capacity[8];
 
     /* The connection, as the client keeps it */
     char *config[CONFIG_COUNT];
@@ -95,6 +115,10 @@ typedef struct {
     int allies, axis, knownAllies, knownAxis; /* the team scores; -1 not known */
     int restarted;                            /* in the commands of this snapshot */
     int exploded;
+
+    demoEvents_t events[CLIENTS], viewEvents;
+    demoHeld_t held;                          /* by the player the view belongs to */
+    int firedEntry[DEMO_MAX_PLAYERS];         /* the player's last entry in the list, plus one */
 
     byte packet[MAX_MSGLEN];
     byte plain[MAX_MSG_DECOMPRESS_BYTES];
@@ -681,6 +705,9 @@ static void Demo_Kill(demoReader_t *r, const entityState_t *es, int64_t time)
     }
     if (kill->weapon)
         Demo_WeaponName(r, kill->weapon, kill->weaponName, sizeof(kill->weaponName));
+    kill->teamKill = attacker >= 0 && attacker != victim && kill->attackerTeam == kill->victimTeam &&
+                     (kill->victimTeam == DEMO_TEAM_AXIS || kill->victimTeam == DEMO_TEAM_ALLIES) &&
+                     !Demo_SameText(r->part->mode, "dm");
     r->stretchEvents = 1;
 }
 
@@ -703,6 +730,108 @@ static void Demo_Obituaries(demoReader_t *r, const demoSnapshot_t *snap, int64_t
         last->victim = es->otherEntityNum;
         last->attacker = es->attackerEntityNum;
         last->parm = es->eventParm;
+    }
+}
+
+/* ---- Shots and grenades ------------------------------------------------------------------------------- */
+
+static void Demo_Fired(demoReader_t *r, int slot, int shots, int grenades)
+{
+    demoFired_t *entry = NULL;
+    int player = (unsigned int)slot < CLIENTS ? r->slotPlayer[slot] : -1;
+
+    if (player < 0 || (!shots && !grenades))
+        return;
+    if (r->firedEntry[player]) {
+        entry = &r->facts.fired[r->firedEntry[player] - 1];
+        if (entry->part != r->facts.partCount - 1 || entry->start != r->stretch.start)
+            entry = NULL;
+    }
+    if (!entry) {
+        entry = DEMO_ADD(r, fired, firedCount, 7, DEMO_MAX_FIRED);
+        if (!entry)
+            return;
+        entry->part = r->facts.partCount - 1;
+        entry->round = -1;
+        entry->player = player;
+        entry->start = r->stretch.start;
+        r->firedEntry[player] = r->facts.firedCount;
+    }
+    entry->shots += shots;
+    entry->grenades += grenades;
+}
+
+/* The shots and throws among a player's events since the snapshot before. The last four are kept; what was there
+ * when he came into sight, or before he spawned, is not counted. */
+static void Demo_NewEvents(const demoReader_t *r, demoEvents_t *last, int sequence, const int *events, int flags,
+                           int *shots, int *grenades)
+{
+    int count = (sequence - last->sequence) & 0xff, i;
+
+    *shots = *grenades = 0;
+    if (last->seen == r->snapshotCount - 1 && !((flags ^ last->flags) & BEAMED) && count < 0x80) {
+        for (i = 1; i <= count && i <= EVENTS_KEPT; ++i) {
+            int event = events[(sequence - i) & (EVENTS_KEPT - 1)];
+            *shots += event == EVENT_FIRED || event == EVENT_FIRED_LAST;
+            *grenades += event == EVENT_THROWN;
+        }
+    }
+    last->seen = r->snapshotCount;
+    last->sequence = sequence;
+    last->flags = flags;
+}
+
+/* The player the view belongs to: he who recorded, or the one he follows after his death. His magazine is in every
+ * snapshot, so a shot counts also when its event was pushed out by others or its snapshot is missing. */
+static void Demo_ViewFired(demoReader_t *r, const playerState_t *ps)
+{
+    demoHeld_t *held = &r->held;
+    int64_t gap = r->time - held->time;
+    int same = held->seen == r->snapshotCount - 1 && held->client == ps->clientNum && held->health > 0;
+    int shots, grenades, spent = 0, i;
+
+    if (!same)
+        r->viewEvents.seen = 0;
+    same = same && !((ps->eFlags ^ r->viewEvents.flags) & BEAMED);
+    Demo_NewEvents(r, &r->viewEvents, ps->eventSequence, ps->events, ps->eFlags, &shots, &grenades);
+    if (same && ps->stats[0] > 0 && ps->weapon && ps->weapon == held->weapon && gap <= LONGEST_GAP_MSEC) {
+        /* Not when a script or a drop empties it at once. */
+        for (i = 0; i < CLIPS; ++i) {
+            int less = held->clips[i] - ps->ammoclip[i];
+            if (less > spent && less <= 1 + (int)gap / SHORTEST_SHOT_MSEC)
+                spent = less;
+        }
+        if (ps->weaponstate < HAND_BUSY_FIRST || ps->weaponstate > HAND_BUSY_LAST) {
+            if (!grenades && spent > shots)
+                shots = spent;
+        } else if (ps->weaponstate >= HAND_THROWS && spent && !grenades) {
+            grenades = 1;
+        }
+    }
+    held->seen = r->snapshotCount;
+    held->client = ps->clientNum;
+    held->weapon = ps->weapon;
+    held->health = ps->stats[0];
+    held->time = r->time;
+    for (i = 0; i < CLIPS; ++i)
+        held->clips[i] = (short)ps->ammoclip[i];
+    Demo_Fired(r, ps->clientNum, shots, grenades);
+}
+
+static void Demo_Shots(demoReader_t *r, const demoSnapshot_t *snap)
+{
+    int i, shots, grenades;
+
+    /* A kill cam shows shots again. */
+    if (r->inKillCam)
+        return;
+    Demo_ViewFired(r, &snap->ps);
+    for (i = 0; i < snap->numEntities && r->facts.stop == DEMO_STOP_NONE; ++i) {
+        const entityState_t *es = &r->entities[(snap->firstEntity + (unsigned int)i) & (RING - 1)];
+        if (es->eType != ENTITY_PLAYER || (unsigned int)es->number >= CLIENTS || es->number == snap->ps.clientNum)
+            continue;
+        Demo_NewEvents(r, &r->events[es->number], es->eventSequence, es->events, es->eFlags, &shots, &grenades);
+        Demo_Fired(r, es->number, shots, grenades);
     }
 }
 
@@ -757,6 +886,7 @@ static int Demo_UseSnapshot(demoReader_t *r, const demoSnapshot_t *snap, int ser
     Demo_KillCam(r, snap->ps.deltaTime != 0);
     Demo_Roster(r, snap);
     Demo_Obituaries(r, snap, shown);
+    Demo_Shots(r, snap);
     return r->facts.stop == DEMO_STOP_NONE;
 }
 
@@ -939,6 +1069,9 @@ static int Demo_ReadGameState(demoReader_t *r, msg_t *msg)
         r->slotTeam[i] = DEMO_TEAM_NONE;
     }
     memset(r->obituaries, 0, sizeof(r->obituaries));
+    memset(r->events, 0, sizeof(r->events));
+    memset(&r->viewEvents, 0, sizeof(r->viewEvents));
+    memset(&r->held, 0, sizeof(r->held));
     r->snapshotCount = 1; /* so that "the one before" is never 0, the value of a cleared entry */
     r->haveTime = 0;
     /* Configstrings 5 and 6 hold the score of when a player last joined, so they are not used. */
@@ -1127,6 +1260,8 @@ void DemoFacts_Finish(demoFacts_t *facts)
         facts->kills[i].round = Demo_RoundAt(facts, facts->kills[i].part, facts->kills[i].time);
     for (i = 0; i < facts->bombCount; ++i)
         facts->bombs[i].round = Demo_RoundAt(facts, facts->bombs[i].part, facts->bombs[i].time);
+    for (i = 0; i < facts->firedCount; ++i)
+        facts->fired[i].round = Demo_RoundAt(facts, facts->fired[i].part, facts->fired[i].start);
 }
 
 void DemoFacts_Close(demoFacts_t *facts)
@@ -1144,6 +1279,7 @@ void DemoFacts_Close(demoFacts_t *facts)
     free(facts->kills);
     free(facts->bombs);
     free(facts->killCams);
+    free(facts->fired);
     free(facts->index);
     free(r);
 }
