@@ -4,6 +4,21 @@ All notable changes to CoD2 Unbound are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 0.3.6 the app
 was called CoD2 Silicon, and the entries from before then still use that name.
 
+## Unreleased
+
+### Added
+
+- Linux x86-64 multiplayer builds for Original 1.3 and CoD2x, with a GTK 3
+  launcher, Vulkan rendering, SDL sound and input, and optional desktop
+  integration for links, configs and recordings. The [Linux build guide](docs/linux.md)
+  covers the archive, AppImage, Flatpak and separate dedicated servers.
+  [Hardware testing and CoD2x play remain open](docs/macos-port/release-0.7.0-verification.md).
+
+### Changed
+
+- When a vote expires, Linux and Windows hosts round the abstention weight
+  as their original servers did. Mac hosts keep the original Mac rounding.
+
 ## [0.6.1] - 2026-12-26
 
 A kick or ban that meets only the player you mean, a problem report without a GitHub

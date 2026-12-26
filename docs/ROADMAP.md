@@ -200,7 +200,11 @@ was tested and what was not.
 One platform at a time, each brought to a complete state before the next
 starts:
 
-- **0.7: Linux.**
+- **0.7: Linux.** The x86-64 desktop and dedicated packages are in
+  testing. Original 1.3 reached local play on software Vulkan. CoD2x still
+  needs a machine that supplies the required hardware information. Check
+  the installed packages on a PC and Steam Deck before release. See the
+  [verification record](macos-port/release-0.7.0-verification.md).
 - **1.0: all of it, with the single-player campaign.**
 
 Alongside these, in no fixed order:
