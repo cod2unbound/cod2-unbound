@@ -87,7 +87,7 @@ const modLimits = { files: 2_000, bytes: 8_000_000_000 }
 const serverFolders: readonly string[] = ["main", "logs", "user"]
 /** Folders that the launchers keep their own files in, on every platform a mod can come from. */
 export const launcherFolders: readonly string[] =
-  ["hosting", "cod2x", "shaders", "shaders-previous", "steam", "tmp", "logs", "directory", "map-artwork-v1", "user", "launcher"]
+  ["hosting", "cod2x", "shaders", "shaders-previous", "steam", "tmp", "logs", "directory", "map-artwork-v1", "map-plans-v1", "user", "launcher"]
 
 export const hasIwdEnding = (name: string): boolean => name.toLowerCase().endsWith(".iwd")
 

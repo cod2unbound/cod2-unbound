@@ -4,7 +4,8 @@ import { useEffect, useState } from "react"
 import type * as React from "react"
 
 import { choiceRow, Segments } from "@/components/configs-parts"
-import { FileName, MapScene, RecordedName } from "@/components/library-parts"
+import { RecordingMap } from "@/components/library-map"
+import { FileName, MapScene, RecordedName, SideMark } from "@/components/library-parts"
 import { Banner, Empty } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { mapName } from "@/core/maps"
@@ -19,12 +20,13 @@ import { cleanName, recordingPlace } from "@/core/recording-text"
 import { features } from "@/lib/features.ts"
 import { stamp } from "@/lib/library"
 import type { LibraryItem, OpenRecording } from "@/lib/library"
+import { MapClock } from "@/lib/map-clock"
 import { tabHash } from "@/lib/library-route"
 import { useWide } from "@/lib/use-wide"
 
 /* The page of one recording: its rounds, kills and players. The words and figures come ready from core. */
 
-type Side = "kills" | "players"
+type Side = "kills" | "players" | "map"
 
 const backLink = "flex h-7 w-fit items-center gap-1 rounded-capsule px-1.5 text-control font-semibold text-link no-underline hover:underline"
 /* The heads stand in the same columns as the rows: what the row's button holds, then the place of the play symbol. */
@@ -51,7 +53,7 @@ function WatchHere({ from, chosen, className, onWatch }: { from: string; chosen:
 /* The button that chooses a row covers the whole of it. */
 const chooser = "flex h-full min-w-0 flex-1 cursor-pointer items-center border-0 bg-transparent p-0 text-start text-inherit outline-none after:absolute after:inset-0 after:rounded-well focus-visible:after:outline-3 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring/75 focus-visible:after:outline-solid"
 
-export function RecordingView({ name, known, header, recording, notes, menu, onWatch, onRetry }: {
+export function RecordingView({ name, known, header, recording, notes, menu, onWatch, onRetry, onMap }: {
   name: string
   /** Its row in the list. Null when the file is not there. */
   known: LibraryItem | null
@@ -62,7 +64,12 @@ export function RecordingView({ name, known, header, recording, notes, menu, onW
   /** From the beginning, or from a time in the recording. */
   onWatch: (time?: number) => void
   onRetry: () => void
+  /** The player wants to see the match from above. */
+  onMap: () => void
 }) {
+  const [side, setSide] = useState<Side>("kills")
+  // The map needs the room in a small window.
+  const spare = side === "map" ? "max-xl:hidden" : undefined
   useEffect(() => {
     const leave = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("[role=dialog], [role=alertdialog], [role=menu]")) return
@@ -94,17 +101,17 @@ export function RecordingView({ name, known, header, recording, notes, menu, onW
       <div className="flex shrink-0 flex-col gap-2.5">
         <div className="ps-2">{back}</div>
         <header className="flex items-center gap-5 ps-3.5 pe-1">
-          <MapScene map={map ?? name} className="h-22.5 w-30 rounded-banner" />
+          <MapScene map={map ?? name} className={cn("h-22.5 w-30 rounded-banner", spare)} />
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <h1 className="t-page m-0 truncate"><bdi>{title ?? file}</bdi></h1>
             {page && (
-              <p className="m-0 truncate text-sm">
+              <p className={cn("m-0 truncate text-sm", spare)}>
                 {page.server !== "" && <><RecordedName name={page.server} /><span className="text-muted-foreground"> · </span></>}
                 <span className="text-muted-foreground">{page.facts}</span>
               </p>
             )}
             {state === "otherVersion" && <p className="m-0 truncate text-sm text-muted-foreground">version {version}</p>}
-            <p className="t-sub m-0 truncate">
+            <p className={cn("t-sub m-0 truncate", spare)}>
               {title !== null && <><FileName>{file}</FileName> · </>}
               {known.size} · file date {stamp(known.file.lastModified)}
             </p>
@@ -124,7 +131,7 @@ export function RecordingView({ name, known, header, recording, notes, menu, onW
           Reading the recording…
         </p>
       )}
-      {page && <Lists page={page} onWatch={onWatch} />}
+      {page && recording && <Lists page={page} recording={recording} side={side} onSide={setSide} onWatch={onWatch} onMap={onMap} />}
     </main>
   )
 }
@@ -174,14 +181,43 @@ const weaponColumn = "flex-5 max-xl:flex-11"
 
 const heading = (name: string) => <h3 className="t-label m-0 flex h-9 shrink-0 items-end px-2.5 pbe-1">{name}</h3>
 
-function Lists({ page, onWatch }: { page: RecordingPage; onWatch: (time: number) => void }) {
+function Lists({ page, recording, side, onSide, onWatch, onMap }: {
+  page: RecordingPage
+  recording: OpenRecording
+  side: Side
+  onSide: (side: Side) => void
+  onWatch: (time: number) => void
+  onMap: () => void
+}) {
   const [round, setRound] = useState<RoundChoice>(null)
-  const [side, setSide] = useState<Side>("kills")
+  const { facts, map, reading } = recording
+  // The moment stays when the player looks at the lists and comes back.
+  const [clock] = useState(() => new MapClock(facts?.parts[0]?.start ?? 0, facts?.parts.at(-1)?.end ?? 0, facts?.parts.find(part => part.rounds.length > 0)?.rounds[0]?.start))
+  const [followed, setFollowed] = useState<number | null>(null)
   const [opened, setOpened] = useState<PlayerChoice>(null)
   const hasRounds = page.parts.some(part => part.rounds.length > 0)
   const chosen = round && `${round.part} ${round.number}`
   const parts = round === null ? page.parts : page.parts.filter(part => part.id === round.part)
   const ended = round && page.parts.find(part => part.id === round.part)?.rounds.find(({ number }) => number === round.number)?.ended
+  const show = (picked: Side) => {
+    onSide(picked)
+    setOpened(null)
+    if (picked !== "map") return
+    onMap()
+    // The round that was chosen in the list, unless the map is in it already.
+    const from = round && facts?.parts[round.part]?.rounds.find(({ number }) => number === round.number)
+    if (from && (clock.time < from.start || clock.time >= from.until)) clock.seek(from.start)
+  }
+  const chooser = (
+    <Segments label="Show" value={side} options={[{ value: "kills", label: "Kills" }, { value: "players", label: "Players" }, { value: "map", label: "Map" }]} onPick={show} />
+  )
+  if (side === "map" && facts)
+    return (
+      <RecordingMap
+        map={map} facts={facts} page={page} stopsEarly={reading.state === "stopsEarly"} clock={clock} followed={followed} chooser={chooser}
+        onFollow={setFollowed} onRetry={onMap} onWatch={onWatch}
+      />
+    )
   return (
     <div className="flex min-h-0 flex-1 gap-4">
       {hasRounds && <Rounds page={page} chosen={chosen} onChoose={setRound} onWatch={onWatch} />}
@@ -191,13 +227,15 @@ function Lists({ page, onWatch }: { page: RecordingPage; onWatch: (time: number)
             <h2 className="t-panel m-0 truncate">{side === "players" ? "Players" : killsTitle(page, round)}</h2>
             {side === "kills" && ended && <span className="shrink-0 text-control text-muted-foreground">{ended}</span>}
           </div>
-          <Segments label="Show" value={side} options={[{ value: "kills", label: "Kills" }, { value: "players", label: "Players" }]} onPick={picked => {
-            setSide(picked)
-            setOpened(null)
-          }} />
+          {chooser}
         </div>
         {side === "players"
-          ? <Players parts={parts} severalMaps={page.parts.length > 1} opened={opened} onOpen={setOpened} />
+          ? <Players parts={parts} severalMaps={page.parts.length > 1} opened={opened} onOpen={setOpened} onShowOnMap={player => {
+            const there = facts?.parts[player.part]
+            show("map")
+            setFollowed(player.id)
+            if (there && (clock.time < there.start || clock.time >= there.end)) clock.seek(there.start)
+          }} />
           : <Kills key={chosen} page={page} round={round} onWatch={onWatch} />}
       </section>
     </div>
@@ -317,22 +355,22 @@ type PlayerChoice = { readonly part: number; readonly id: number } | null
 
 /** The team by shape as well as color. */
 function TeamMark({ team, className }: { team: string | null; className?: string }) {
-  if (team === null) return null
-  return <span aria-hidden className={cn("size-2.5 shrink-0", team === "Allies" ? "rounded-full bg-allies" : "scale-86 rotate-45 rounded-xs bg-axis", className)} />
+  return team !== null && <SideMark side={team === "Allies" ? "allies" : "axis"} className={className} />
 }
 
-function Players({ parts, severalMaps, opened, onOpen }: {
+function Players({ parts, severalMaps, opened, onOpen, onShowOnMap }: {
   parts: readonly PagePart[]
   severalMaps: boolean
   opened: PlayerChoice
   onOpen: (player: PlayerChoice) => void
+  onShowOnMap: (player: NonNullable<PlayerChoice>) => void
 }) {
   // The row to go back to.
   const [last, setLast] = useState<PlayerChoice>(null)
   const part = parts.find(({ id }) => id === opened?.part)
   const player = part?.teams.flatMap(team => team.players).find(({ id }) => id === opened?.id)
   if (part && player)
-    return <OnePlayer key={`${part.id} ${player.id}`} part={part} player={player} mapName={severalMaps ? part.mapName : null} onBack={() => onOpen(null)} />
+    return <OnePlayer key={`${part.id} ${player.id}`} part={part} player={player} mapName={severalMaps ? part.mapName : null} onBack={() => onOpen(null)} onShowOnMap={() => onShowOnMap({ part: part.id, id: player.id })} />
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       {parts.map(shown => (
@@ -395,7 +433,13 @@ function PlayersTable({ part, last, onOpen }: { part: PagePart; last: number | n
   )
 }
 
-function OnePlayer({ part, player, mapName, onBack }: { part: PagePart; player: PagePlayer; mapName: string | null; onBack: () => void }) {
+function OnePlayer({ part, player, mapName, onBack, onShowOnMap }: {
+  part: PagePart
+  player: PagePlayer
+  mapName: string | null
+  onBack: () => void
+  onShowOnMap: () => void
+}) {
   const { rounds, weapons } = player.numbers
   const most = weapons[0]?.kills ?? 1
   return (
@@ -413,6 +457,7 @@ function OnePlayer({ part, player, mapName, onBack }: { part: PagePart; player: 
         <TeamMark team={player.team} className="ms-1.5" />
         <h3 className="t-panel m-0 min-w-0 truncate"><RecordedName name={player.name} /></h3>
         <span className="shrink-0 text-control text-muted-foreground">{[aboutPlayer(player), mapName].filter(Boolean).join(" · ")}</span>
+        <Button className="ms-auto" onClick={onShowOnMap}>Show on the Map</Button>
       </header>
       <dl className="m-0 flex shrink-0">
         {playerFigures(player).map(([title, value]) => (

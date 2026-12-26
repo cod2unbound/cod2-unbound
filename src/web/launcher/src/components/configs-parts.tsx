@@ -40,12 +40,14 @@ export const choiceRow =
 export const railRow =
   "flex h-9.5 w-full cursor-pointer items-center gap-3 rounded-well border-0 bg-transparent px-3 text-start text-interface max-xl:gap-2 max-xl:px-2 whitespace-nowrap font-medium text-foreground outline-none hover:bg-hover focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-ring/75 aria-[current=true]:bg-button aria-[current=true]:text-heading aria-[current=true]:shadow-highlight aria-pressed:bg-button aria-pressed:text-heading aria-pressed:shadow-highlight [&_svg]:size-4.25"
 
-export function Segments<Value extends string>({ value, options, onPick, large = false, label, disabled, mark }: {
+export function Segments<Value extends string>({ value, options, onPick, large = false, isPlain = false, label, disabled, mark }: {
   value: Value | null
   options: readonly Option<Value>[]
   onPick: (value: Value) => void
   label: string
   large?: boolean
+  /** Without a frame of its own, on something that has one. */
+  isPlain?: boolean
   disabled?: boolean
   /** What more a choice says, such as that the rules forbid it. */
   mark?: (value: Value) => { readonly className: string; readonly say: string } | null
@@ -53,7 +55,7 @@ export function Segments<Value extends string>({ value, options, onPick, large =
   return (
     <ToggleGroup
       aria-label={label}
-      className={cn(segmentGroup, large && "h-9")}
+      className={cn(segmentGroup, large && "h-9", isPlain && "border-transparent bg-transparent")}
       disabled={disabled}
       value={value === null ? [] : [value]}
       onValueChange={next => {
