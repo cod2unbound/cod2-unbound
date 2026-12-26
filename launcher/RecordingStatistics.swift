@@ -124,9 +124,9 @@ extension RecordingPage {
     }
     /// “Allies · made this recording”
     static func about(_ player: Player) -> String { [player.team ?? "", player.madeRecording ? "made this recording" : ""].filter { !$0.isEmpty }.joined(separator: " · ") }
-    /// Under the kills by weapon; empty when there is nothing to say.
+    /// Under the kills by weapon.
     static func weaponsNote(_ player: Player) -> String {
-        var words: [String] = []
+        var words = player.statistics.weapons.isEmpty ? ["No kills."] : []
         if let grenades = player.statistics.grenades, !grenades.atLeast {
             words.append(grenades.value == 0 ? "No grenades thrown." : RecordingStatistics.counted(grenades.value, "grenade") + " thrown.")
         }

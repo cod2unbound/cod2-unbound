@@ -184,13 +184,13 @@ public sealed partial record RecordingPage
     /// <summary>“Allies · made this recording”</summary>
     public static string About(Player player) => string.Join(" · ", new[] { player.Team ?? "", player.MadeRecording ? "made this recording" : "" }.Where(words => words.Length > 0));
 
-    /// <summary>Under the kills by weapon; empty when there is nothing to say.</summary>
+    /// <summary>Under the kills by weapon.</summary>
     public static string WeaponsNote(Player player)
     {
         var numbers = player.Statistics;
         string thrown = numbers.Grenades is not { AtLeast: false } grenades ? ""
             : grenades.Value == 0 ? "No grenades thrown." : RecordingStatistics.Counted(grenades.Value, "grenade") + " thrown.";
-        return string.Join(' ', new[] { thrown, numbers.WeaponMissing ? WeaponMissingNote : "" }.Where(words => words.Length > 0));
+        return string.Join(' ', new[] { numbers.Weapons.IsEmpty ? "No kills." : "", thrown, numbers.WeaponMissing ? WeaponMissingNote : "" }.Where(words => words.Length > 0));
     }
 
     public static string ShotsTitle(Player player) => player.MadeRecording ? "Own shots" : "Shots";
