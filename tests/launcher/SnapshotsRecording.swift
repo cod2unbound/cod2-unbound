@@ -72,7 +72,10 @@ extension Snapshots {
         case "one": open(match(), round: nil, side: .players); model.recordings.page?.player = .init(part: 0, id: 0)
         case "other": open(match(), round: nil, side: .players); model.recordings.page?.player = .init(part: 0, id: 1)
         case "one-norounds": open(freeForAll(kills: true), round: nil, side: .players); model.recordings.page?.player = .init(part: 0, id: 2)
-        case "save", "save-json": open(match(), round: nil); model.recordings.savesStatistics = true
+        case "save", "save-json":
+            open(match(), round: nil)
+            model.recordings.statisticsKind = state == "save" ? .table : .json
+            model.recordings.savesStatistics = true
         case "names": open(match(hostile: true), kill: "12:20")
         default: open(match(), kill: "12:20")
         }

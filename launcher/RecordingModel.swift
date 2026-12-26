@@ -45,6 +45,7 @@ struct RecordingFile: Equatable, Sendable {
     @Published var page: Page?
     /// The Save Statistics sheet of the open page.
     @Published var savesStatistics = false
+    @Published var statisticsKind = RecordingExport.table
     /// Called when rows learned something new, so their pictures can be loaded.
     var headersChanged: () -> Void = {}
 

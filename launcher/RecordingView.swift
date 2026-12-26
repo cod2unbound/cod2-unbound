@@ -178,7 +178,7 @@ struct RecordingPageView: View {
         var entries: [PullDownMenu.Entry] = []
         if canWatch { entries.append(.item("Watch") { watch(entry.url) }) }
         entries.append(.item("Show in Finder") { model.revealMedia(entry) })
-        if recordings.page?.content != nil { entries.append(.item("Save Statistics…") { recordings.savesStatistics = true }) }
+        if recordings.page?.content != nil { entries.append(.item("Save Statistics…") { recordings.statisticsKind = .table; recordings.savesStatistics = true }) }
         return entries + [.separator,
                           .item("Rename…") { model.renamingMedia = entry },
                           .item("Copy") { model.copyDemo(entry) },
@@ -706,8 +706,8 @@ private struct RecordingSaveSheet: View {
     @ObservedObject var recordings: RecordingsModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
-    @State private var kind = RecordingExport.table
     @State private var error: String?
+    private var kind: RecordingExport { recordings.statisticsKind }
     private var file: String { recordings.page?.file.key.name ?? "" }
     var body: some View {
         SheetScaffold(icon: .symbol("doc.text"), title: RecordingExport.sheetTitle, message: RecordingExport.sheetMessage(recordings.page?.content?.title ?? ""),
@@ -715,7 +715,7 @@ private struct RecordingSaveSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 FormGroup {
                     FormRow("Kind of file", detail: kind.detail) {
-                        ScopeSwitch("Kind of file", selection: $kind, options: [(.table, "Table"), (.json, "JSON")])
+                        ScopeSwitch("Kind of file", selection: $recordings.statisticsKind, options: [(.table, "Table"), (.json, "JSON")])
                     }
                     FormRow("Name", detail: RecordingText.isolated(RecordingText.clean(kind.fileName(file), limit: 200)), monospacedDetail: true) { EmptyView() }
                 }
