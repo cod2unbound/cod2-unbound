@@ -44,7 +44,9 @@ internal static class WindowsTaskbarJumpList
             list.CommitList();
             updating = false;
         }
-        catch (Exception error) when (error is COMException or InvalidCastException)
+        // .NET turns some of the shell's results into its own exceptions: a scanner or the taskbar itself can hold the
+        // list's file, or Windows can refuse it. The launcher works without the list.
+        catch (Exception error) when (error is COMException or InvalidCastException or IOException or UnauthorizedAccessException)
         {
             StartupTrace.Mark($"taskbar jump list unavailable (0x{error.HResult:X8})");
         }
