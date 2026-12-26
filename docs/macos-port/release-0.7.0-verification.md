@@ -1,9 +1,9 @@
 # CoD2 Unbound 0.7.0 verification
 
 **Linux candidate, 26 December 2026. Release checks are incomplete.**
-Original 1.3 reached a match through the packaged launcher in three Linux
-environments. CoD2x stopped at its hardware check. A physical Linux PC
-and Steam Deck still need to run the packages.
+Both editions reached local play through the launcher in three Linux
+guests. CoD2x needed a test environment with firmware information.
+Physical Linux PC and Steam Deck checks remain open.
 
 The tests used x86-64 Linux containers on an Apple silicon Mac. Xvfb or
 Weston provided the display and Mesa lavapipe rendered in software.
@@ -12,7 +12,7 @@ made-up player key and local replacements for network services. No
 public server, real account or online update was involved. See the
 [build and test instructions](../linux.md) for the commands and inputs.
 
-## From the desktop archive to a match
+## First desktop archive
 
 [The match test](../../tests/linux/desktop_match.py) asked a local
 Original 1.3 server for its name, map and challenge, then opened its link
@@ -40,12 +40,53 @@ desktop size and the match test counted 92 snapshots and two sampled frames.
 The guest lacked enough machine information to proceed. The game showed
 Fatal Error and Retry or Exit. Escape closed the game and returned to the
 launcher, which quit normally. The hardware requirement remains in force.
-Menu, map, join and play still need confirmation with this edition.
+The later tests below cover play in a guest that supplied those fields.
 
 **Dedicated servers.** Both executables from the separate server archive
 answered status requests on Toujane and Carentan in Ubuntu. The
 [server test](../../tests/linux/server.py) checks the reported map, hostname,
 challenge and clean shutdown. It does not depend on a display.
+
+## Two editions in the same test environment
+
+The following runs used revision `bea7477d8`, before integrating the
+0.6.2 shared launcher changes. The desktop archive had SHA-256
+`097e38d6a6fe5ee0e465555e9b56da2a97746d490917b22435a4952078222e54`.
+In the Ubuntu and Debian controls, missing firmware information again
+produced both startup dialogs. With synthetic firmware in isolated
+guests, the same CoD2x client joined a private game. No package or
+client check changed. Arch lacked the window tool for the control.
+
+The [launcher match test](../../tests/linux/desktop_match.py) used
+`--edition codx` on each application tree. Each cell gives received
+snapshots and sampled frames. All nine runs ended with a client
+disconnect, normal launcher exit and server shutdown.
+
+| Guest | Archive | Extracted AppImage | Extracted Flatpak |
+| --- | ---: | ---: | ---: |
+| Ubuntu 24.04 | 83 / 8 | 83 / 8 | 83 / 6 |
+| Debian 13.8 | 119 / 2 | 122 / 2 | 119 / 2 |
+| Arch Linux, 1 June 2026 packages | 118 / 2 | 115 / 2 | 97 / 2 |
+
+A separate Ubuntu run verified the four package digests, tested the
+launcher and started both dedicated servers. The Original 1.3 match
+recorded 111 snapshots and two sampled frames, CoD2x 91 and two.
+
+- Two CoD2x clients joined one local server. The server counted one,
+  then two, then one player. Both scoreboards showed both players.
+  After one left, the remaining scoreboard showed a single player.
+- On Toujane the player spawned, switched weapons, walked to a wall,
+  fired and reloaded. The pistol went from 8 / 24 to 7 / 24 to 8 / 23.
+  A separate session stayed connected across a change to Carentan.
+- A 12,909-byte local recording played 181 frames. A second launcher
+  invocation opened that file for review. The Library kept an identical
+  copy. Watch showed Toujane in spectator view and returned to the menu.
+- Both editions played through a virtual audio sink. Original 1.3
+  opened the virtual microphone on push-to-talk, recovered when the
+  source changed and released it afterward. CoD2x keeps voice chat off.
+
+These runs do not verify a mounted AppImage, installed Flatpak, graphics
+hardware or network services. Repeat them after changes to the build.
 
 ## Desktop packages
 

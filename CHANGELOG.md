@@ -12,7 +12,7 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   launcher, Vulkan rendering, SDL sound and input, and optional desktop
   integration for links, configs and recordings. The [Linux build guide](docs/linux.md)
   covers the archive, AppImage, Flatpak and separate dedicated servers.
-  [Hardware testing and CoD2x play remain open](docs/macos-port/release-0.7.0-verification.md).
+  [Both editions ran in guests. Hardware testing remains open](docs/macos-port/release-0.7.0-verification.md).
 
 ### Changed
 
