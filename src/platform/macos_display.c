@@ -188,6 +188,13 @@ int MacDisplay_Initialize(void)
 {
     if (initialized)
         return 0;
+#if COD2_LINUX_D3D9
+    /* sdl2-compat sets this to 1 during its first subsystem initialization.
+     * Our window is DPI-aware: SDL must expose Wayland points separately
+     * from drawable pixels. The Wayland driver reads this at video init. */
+    if (!SDL_getenv("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY"))
+        SDL_SetHintWithPriority("SDL_VIDEO_WAYLAND_SCALE_TO_DISPLAY", "0", SDL_HINT_OVERRIDE);
+#endif
 #if COD2_WINDOWS_NATIVE && COD2_X64
     /* The foreground window owns the display idle request. */
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
@@ -286,6 +293,20 @@ void MacPlatform_SelectMonitor(int monitor)
         nativeWidth = desktop.w;
         nativeHeight = desktop.h;
     }
+#if COD2_LINUX_D3D9
+    /* On Wayland the desktop mode is logical. SDL lists the output's
+     * unscaled pixel resolution among its fullscreen modes. Keep it
+     * available to r_mode and the monitor-sized window check. */
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver && !strcmp(driver, "wayland")) {
+        for (int i = 0; i < modeCount; ++i) {
+            if (modes[i].width >= nativeWidth && modes[i].height >= nativeHeight) {
+                nativeWidth = modes[i].width;
+                nativeHeight = modes[i].height;
+            }
+        }
+    }
+#endif
 #if defined(__APPLE__) && defined(COD2_X64)
     SDL_Rect bounds;
     CGDirectDisplayID displays[32];
@@ -365,6 +386,29 @@ void MacPlatform_ConfigureWindow(int width, int height, int mode, int refresh)
     refreshRate = refresh;
     sInWindowMode = mode == MAC_WINDOWED;
 }
+
+#if COD2_LINUX_D3D9
+/* A compositor can finish a mode or scale change after the SDL request.
+ * Report the observed dimensions again when the new surface arrives. */
+static void LinuxWindow_Report(int requested)
+{
+    static int last[5];
+    if (!sdl_gl_window || !Dvar_GetInt("developer"))
+        return;
+    int now[5];
+    SDL_GetWindowSize(sdl_gl_window, &now[0], &now[1]);
+    SDL_GetWindowSizeInPixels(sdl_gl_window, &now[2], &now[3]);
+    now[4] = SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_FULLSCREEN_DESKTOP;
+    if (!requested && !memcmp(now, last, sizeof(now)))
+        return;
+    memcpy(last, now, sizeof(now));
+    const char *mode = now[4] == SDL_WINDOW_FULLSCREEN_DESKTOP ? "borderless" :
+                       now[4] == SDL_WINDOW_FULLSCREEN ? "exclusive" : "windowed";
+    extern void Com_DPrintf(const char *, ...);
+    Com_DPrintf("Linux window: driver=%s mode=%s logical=%dx%d pixels=%dx%d render=%dx%d\n",
+                SDL_GetCurrentVideoDriver(), mode, now[0], now[1], now[2], now[3], sdl_gl_width, sdl_gl_height);
+}
+#endif
 
 static int SetWindowMode(void)
 {
@@ -472,6 +516,8 @@ static int SetWindowMode(void)
     }
 #if defined(__APPLE__) && defined(COD2_X64)
     MacWindow_SetBorderless(windowMode == MAC_BORDERLESS);
+#elif COD2_LINUX_D3D9
+    LinuxWindow_Report(1);
 #endif
     return 0;
 }
@@ -655,6 +701,9 @@ int MacDisplay_WindowState(void)
 
 void MacDisplay_PumpVisibility(void)
 {
+#if COD2_LINUX_D3D9
+    LinuxWindow_Report(0);
+#endif
 #if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     /* Mission Control briefly exposes thumbnails while animating. Latch the
      * safe desktop mode until a real focus-loss/gain pair, rather than treating
