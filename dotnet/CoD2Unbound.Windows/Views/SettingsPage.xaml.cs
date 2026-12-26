@@ -207,7 +207,7 @@ public sealed partial class SettingsPage : Page
         dataActions.Children.Insert(0, SettingStatus(dataStatus, found));
         Row("Game data", string.Join("\n", new[]
         {
-            data.Path, data.Problem ?? (data.State == SetupDataState.Found ? SetupSession.FoundSummary : "")
+            data.Path, data.Problem is { } wrong ? GameFilesWords.Shown(wrong) : (data.State == SetupDataState.Found ? SetupSession.FoundSummary : "")
         }.Where(line => line.Length != 0)), dataActions, Fluent("Folder", 14));
         GameFilesRow();
         bool hasKey = session.Setup.HasStoredKey;
@@ -544,7 +544,7 @@ public sealed partial class SettingsPage : Page
                     AddWhatsNew(current);
                     break;
                 default:
-                    title = state.WasChecked || checkedAt is not null ? $"CoD2 Unbound {current} is up to date" : installed;
+                    title = UpdateWords.Standing(current, state.WasChecked);
                     message = checkedAt ?? "Not checked yet.";
                     AddAction("Check Now", "UpdateCheck");
                     break;

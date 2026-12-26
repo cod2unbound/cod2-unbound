@@ -121,7 +121,11 @@ public sealed partial class ServersPage
             panel.Children.Add(Caption($"{ServerReadyWords.Values(fixedCheck.Overrides, session.ServerCatalog, ReadyMode)} while you play here. Your “{chosen}” loadout is unchanged."));
             // What the fix can't change, which the player still has to know.
             foreach (var (_, text) in words.Changes.Where(change => !fixedCheck.Overrides.ContainsKey(change.Setting)))
-                panel.Children.Add(Caption(text));
+            {
+                var left = Caption(text);
+                left.Foreground = ThemeBrush("caution", ActualTheme, shell.IsHighContrast);
+                panel.Children.Add(left);
+            }
             panel.Children.Add(Caption(DiscardChanges));
             focus = ReadyAction("Undo", UndoReadyChoiceAsync, "Undo the fix for this server");
             panel.Children.Add(focus);
@@ -139,7 +143,7 @@ public sealed partial class ServersPage
             tone = words.Kind switch
             {
                 ServerReadyKind.Matches or ServerReadyKind.ServerSets => "PositiveBrush",
-                ServerReadyKind.NeedsChange => "AddressBrush",
+                ServerReadyKind.NeedsChange => "caution",
                 _ => null
             };
             focus = AddFinding(panel, words, alternative);
@@ -174,6 +178,7 @@ public sealed partial class ServersPage
         Background = ThemeBrush("FieldBrush", ActualTheme, shell.IsHighContrast),
         BorderBrush = ThemeBrush(tone ?? "ControlStrokeBrush", ActualTheme, shell.IsHighContrast),
         BorderThickness = new Thickness(1),
+        CornerRadius = (CornerRadius)Application.Current.Resources["OverlayCornerRadius"],
         Padding = new Thickness(10, 8, 10, 8)
     };
 
@@ -203,7 +208,7 @@ public sealed partial class ServersPage
 
     private void AddNeedsChanges(StackPanel panel, ServerReadyWords words, ConfigProfile? alternative)
     {
-        panel.Children.Add(ReadyHeading(words.Title, "AddressBrush"));
+        panel.Children.Add(ReadyHeading(words.Title, "caution"));
         foreach (var (_, text) in words.Changes)
             panel.Children.Add(Caption(text));
 
