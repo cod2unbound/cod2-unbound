@@ -252,6 +252,7 @@ The shared `va()` limit and its error behavior remain in place.
 | Recording cameras (issue 1139) | [`cg_demo_camera.c`](../../src/PC/cgame_mp/cg_demo_camera.c), `CL_DemoCameraAllowed`, `CG_DemoCameraUpdate`; [`cg_view_mp.c`](../../src/PC/cgame_mp/cg_view_mp.c), `CG_OffsetThirdPersonView`; [`cg_players_mp.c`](../../src/PC/cgame_mp/cg_players_mp.c), `CG_Player` | Playback opens from the recording player's viewpoint. | `demo_camera` selects the recording player, follow camera or free camera. `demo_follow` switches players. Follow uses the third-person wall trace and holds its view if the player is absent. Free camera moves within map bounds on wall time, including while paused. Both camera controls require local recording playback. A player whose eyes are closer than 40 units to such a camera is not drawn. | The `demo_camera` hardening test covers command refusal in connected, recording, and timedemo states, pointer capture, free movement at all six playback speeds, map bounds, and a followed player leaving and reappearing. |
 | Recording control bar (issue 1139) | [`cg_demo_bar.c`](../../src/PC/cgame_mp/cg_demo_bar.c), [`cg_demo_bar_layout.c`](../../src/PC/cgame_mp/cg_demo_bar_layout.c); [`cl_keys_mp.c`](../../src/PC/client_mp/cl_keys_mp.c), `CL_KeyEvent`; [`cl_demo_control.c`](../../src/PC/client_mp/cl_demo_control.c), `CL_DemoLeave_f`; [`cl_input.c`](../../src/PC/client_mp/cl_input.c), `CL_MouseEvent`; [`cl_scrn_mp.c`](../../src/PC/client_mp/cl_scrn_mp.c), `SCR_UpdateFrame`; [`cg_draw_mp.c`](../../src/PC/cgame_mp/cg_draw_mp.c), `CG_Draw2D`; [`cg_hudelem_mp.c`](../../src/PC/cgame_mp/cg_hudelem_mp.c), `CG_Draw2dHudElems`; [`ui_shared_mp.c`](../../src/PC/ui_mp/ui_shared_mp.c), `Menu_Paint` | A recording has no controls. Almost any key opens the main menu over it, and at its end the game goes back to the menu. | Moving the mouse shows a bar with a time line, the rounds, kills and bombs on it, and the controls; it goes after three seconds and is never in a screenshot. While it is there, what the HUD draws in the lower part of the screen is left out. Until a control is used every key does what it did. After that the bar's keys work with the bar hidden too, other keys no longer open the menu, and at the end the last picture stays with "Watch Again" and "Leave". "Leave" is `demo_leave`: it quits a game that was started with the recording on its command line, and otherwise goes to the main menu as a recording's own end does, without the error box `disconnect` puts there. Escape, the console and the function keys never change. The pictures are the game's own, looked up by name; without them plain fills are drawn. | The `demo_bar` hardening test covers the places, the marks and the keys. A scripted player used every control by mouse and by key in all three cameras, over rounds, a change of maps, the end and a damaged recording, in both editions. Playback with the bar unused matches the build without it pose for pose. |
 | What a recording says about its players (issue 1178) | [`demo_facts.c`](../../src/PC/qcommon/demo_facts.c), [`demo_facts.h`](../../src/PC/qcommon/demo_facts.h) | The original game reads a recording only to play it. | The project's own reader also lists shots and grenades for each player and round, who played a round from its start, and which kills were of the player's own team. The recording player's shots come from the magazine in every snapshot; those of others are what the server sent, so the least. Playing a recording is unchanged: the game itself doesn't use these lists. | Every one of 2,496 kills in 12 recordings has the team kill the server's log has. The recording player's 287 shots of one recording are the same counted by events and by the magazine. `tests/hardening/demo_facts.c`, with 55,000 damaged files in both editions. |
+| Where everyone was in a recording (issue 1179) | [`demo_facts.c`](../../src/PC/qcommon/demo_facts.c), [`demo_facts.h`](../../src/PC/qcommon/demo_facts.h) | The original game reads a recording only to play it. | When asked to, the project's own reader keeps four places a second of every living player the server was sending, the ways of grenades, the bomb sites and the bomb, who was in the match and when, and where a kill's victim and killer had just been. What wasn't sent stays a gap; a kill cam is left out. Playing a recording is unchanged: the game itself doesn't ask. | Without the option the reader's answer is byte for byte what it was in all ten recordings, in the same time. In recordings of both editions made for this, all eight grenades thrown are found and begin 46 to 48 units from the player who threw them. `tests/hardening/demo_facts.c`, with 55,000 damaged files in both editions. |
 
 ## Native audio output
 
@@ -985,6 +986,8 @@ The 25 December review at `4bfefaea` found one changed dependency, `common.c`, w
 
 The second 26 December review, at `c54199c2`, covers the new lists of the reader (issue 1178). The browser's game links the reader for jumping in a recording and uses none of these lists; the page's own copy of the reader writes them. The other files of this review are unchanged.
 
+The third 26 December review, at `931b9b5f`, covers the places the reader keeps when it is asked for them (issue 1179). The browser's game never asks, so its reader does what it did; the page's own copy does. The other files of this review are unchanged.
+
 ## Browser render scale
 
 `r_renderScale` works in the browser as it does with Metal on the Mac: from 50 to 100 percent of the display each way, rounded to an even number of pixels, worked out when the renderer starts and kept in no config. The 3D scene is drawn at that size and stretched smoothly over the picture where it ends. Glow, blur, CoD2x's film colors, the HUD, menus, text, the console and a recording's bar are drawn after that, in the display's own pixels. `COD2_RENDER_SCALE` names the rules both builds share: the scene's size, its viewports, the sun's test square, glow's radius, and which commands end the scene. The original game has no such setting.
@@ -1093,8 +1096,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "c54199c24bb3576ef43e54f461537e2ae579ac7c",
-  "wasm_reviewed": "c54199c24bb3576ef43e54f461537e2ae579ac7c",
+  "reviewed": "931b9b5f4619d5221a0923a3e4a2ededaaab4954",
+  "wasm_reviewed": "931b9b5f4619d5221a0923a3e4a2ededaaab4954",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -2257,7 +2260,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "c54199c24bb3576ef43e54f461537e2ae579ac7c",
+      "reviewed": "931b9b5f4619d5221a0923a3e4a2ededaaab4954",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",
