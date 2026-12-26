@@ -47,3 +47,4 @@ HomeCases.Run();
 await SettingsSessionCases.RunAsync();
 await FileDialogCases.RunAsync();
 ShortcutCases.Run();
+BindingCases.Run();
