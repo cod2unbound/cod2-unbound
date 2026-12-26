@@ -72,3 +72,4 @@ await ExpertSettingsCases.RunAsync();
 await LoadoutExportCases.RunAsync();
 await ConfigCheckerCases.RunAsync();
 await HistoryReviewCases.RunAsync();
+await FolderDropCases.RunAsync();
