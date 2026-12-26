@@ -154,7 +154,7 @@ private struct MapNow: View {
             Text(first).fontWeight(.semibold).foregroundStyle(palette.text)
             if !rest.isEmpty { Text(rest).foregroundStyle(palette.secondary) }
         }
-        .font(.system(size: 13)).monospacedDigit().fixedSize().padding(.horizontal, 14).frame(height: 34).glassCapsule()
+        .font(.system(size: 13)).monospacedDigit().fixedSize().padding(.horizontal, 14).frame(height: 30).glassCapsule()
         .accessibilityElement(children: .combine)
     }
 }
@@ -177,6 +177,7 @@ private struct MapHeatRounds: View {
                 }
                 map.heat?.round = choice.round
             }, options: options)
+                .padding(3).glassCapsule()
         }
     }
 }
