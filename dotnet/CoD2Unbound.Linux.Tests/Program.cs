@@ -20,8 +20,13 @@ if (args is ["--check-join", var mode, var player, var dedicated, var folder])
     await LocalJoinCases.RunAsync(mode, player, dedicated, folder);
     return;
 }
+if (args is ["--check-portal", var portalRoot])
+{
+    await PortalCases.RunAsync(portalRoot);
+    return;
+}
 if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments, --check-client/--check-server EDITION BINARY DATA, --check-join EDITION CLIENT SERVER DATA, or --check-recording PATH MAP.");
+    throw new ArgumentException("Expected no arguments, --check-client/--check-server EDITION BINARY DATA, --check-join EDITION CLIENT SERVER DATA, --check-portal ROOT, or --check-recording PATH MAP.");
 
 GameDiscoveryCases.Run();
 await SettingsFolderCases.RunAsync();
@@ -40,3 +45,4 @@ ConnectionReviewCases.Run();
 await LibrarySessionCases.RunAsync();
 HomeCases.Run();
 await SettingsSessionCases.RunAsync();
+await FileDialogCases.RunAsync();

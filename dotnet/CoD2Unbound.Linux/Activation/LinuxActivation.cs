@@ -52,7 +52,7 @@ internal abstract record LinuxActivation
 
     // Do not let URI normalization discard a remote authority or a dot
     // component. Decode exactly once. A plus in a filename is a literal plus.
-    private static string? FilePath(string value)
+    internal static string? FilePath(string value)
     {
         if (value.Contains('?') || value.Contains('#'))
             return null;

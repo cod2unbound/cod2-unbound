@@ -52,6 +52,13 @@ The browser and update tests use in-memory replies. The report tests inspect
 the local ZIP and check that private information stays out.
 They do not require a graphical desktop or a game installation.
 
+To exercise the native desktop file dialogs, supply a Linux build
+of the test executable to `bash tests/linux/portal.sh /path/to/CoD2Unbound.Linux.Tests`.
+This requires a C compiler, pkg-config, GIO Unix development headers,
+dbus-run-session and timeout. The fixture starts a private bus with its own
+portal service. It checks paths, filters, returned file descriptors and
+cancellation. A desktop session is still needed to check the system picker.
+
 The optional client and server exercises require a disposable Linux home,
 a clean read-only game folder, an isolated loopback network and the test
 environment described in [the Linux checks](../docs/linux.md). Run each
