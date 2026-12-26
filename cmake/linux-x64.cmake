@@ -130,7 +130,7 @@ if(COD2_LINUX_CLIENT)
   add_executable(cod2_linux ${LINUX_C} ${LINUX_GEN_C}
     src/PC/groupvoice/record.c
     src/unix/linux_input.c src/platform/linux_rawmouse.c
-    src/platform/macos_display.c src/platform/linux_d3d9.c src/platform/linux_gamma.c
+    src/platform/macos_display.c src/platform/linux_d3d9.c src/platform/linux_gamma.c src/platform/linux_vulkan.c
     src/platform/d3d9_shader_readback.c src/win32/win_jpeg.c
     src/platform/macos_audio.c src/platform/macos_voice.c src/platform/macos_record.c)
   target_include_directories(cod2_linux PRIVATE

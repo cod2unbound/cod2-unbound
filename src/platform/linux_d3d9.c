@@ -16,14 +16,41 @@ extern SDL_Window *sdl_gl_window;
 extern const void *Dvar_RegisterBool(const char *name, unsigned char value, unsigned short flags);
 extern unsigned char Dvar_GetBool(const char *name);
 
+static const char *videoError;
+
+/* Use SDL for the error before the game has a usable window. A terminal
+ * launch must also explain what happened when SDL has no display. */
+void LinuxGraphics_Error(void)
+{
+    const char *message = videoError ? videoError :
+        "The game could not start Vulkan graphics. Check the display mode and the Vulkan driver for your GPU.";
+    fprintf(stderr, "%s\n", message);
+    if (SDL_WasInit(SDL_INIT_VIDEO))
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Graphics initialization failed", message, sdl_gl_window);
+}
+
 void *Win_D3D9_Direct3DCreate9(void)
 {
     /* DXVK enumerates monitors before the renderer chooses a window size. */
     if (SDL_setenv("DXVK_WSI_DRIVER", "SDL3", 1) != 0 || MacDisplay_Initialize() != 0) {
+        videoError = "No video display is available. Start the game in an X11 or Wayland desktop session.";
         fprintf(stderr, "Could not initialize the video display: %s\n", SDL_GetError());
         return NULL;
     }
-    return Direct3DCreate9(D3D_SDK_VERSION);
+    extern const char *LinuxVulkan_CheckDriver(void);
+    videoError = LinuxVulkan_CheckDriver();
+    if (videoError)
+        return NULL;
+    IDirect3D9 *d3d = Direct3DCreate9(D3D_SDK_VERSION);
+    if (!d3d || !IDirect3D9_GetAdapterCount(d3d)) {
+        if (d3d)
+            IDirect3D9_Release(d3d);
+        videoError = "No compatible Vulkan graphics driver was found. The driver may be missing or too old. "
+                     "Install or update the 64-bit Vulkan driver for your GPU, then restart the game.";
+        return NULL;
+    }
+    videoError = NULL;
+    return d3d;
 }
 
 void Win_D3D9_DetectVideoCard(int limit, char *description)
@@ -51,9 +78,11 @@ void *Win_D3D9_PrepareWindow(int width, int height, int fullscreen, int refresh)
         mode != appliedMode || refresh != appliedRefresh) {
         MacPlatform_ConfigureWindow(width, height, mode, refresh);
         if (!MacDisplay_CreateD3D9Window()) {
+            videoError = "The desktop could not open a Vulkan window. Check the display mode and Vulkan surface support.";
             fprintf(stderr, "Could not create the Vulkan window: %s\n", SDL_GetError());
             return NULL;
         }
+        videoError = NULL;
         appliedWidth = width;
         appliedHeight = height;
         appliedMode = mode;

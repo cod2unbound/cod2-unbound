@@ -167,9 +167,14 @@ void Sys_DirectXFatalError(void)
         }
     }
 #endif
+#if COD2_LINUX_D3D9
+    extern void LinuxGraphics_Error(void);
+    LinuxGraphics_Error();
+#else
     const char *title = Win_LocalizeRef("WIN_DIRECTX_INIT_TITLE");
     const char *body = Win_LocalizeRef("WIN_DIRECTX_INIT_BODY");
     MessageBoxA(0, body, title, 0x10);
+#endif
     exit(-1);
 }
 
