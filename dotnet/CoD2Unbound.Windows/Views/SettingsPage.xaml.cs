@@ -544,7 +544,7 @@ public sealed partial class SettingsPage : Page
                     AddWhatsNew(current);
                     break;
                 default:
-                    title = state.WasChecked || checkedAt is not null ? $"CoD2 Unbound {current} is up to date" : installed;
+                    title = UpdateWords.Standing(current, state.WasChecked);
                     message = checkedAt ?? "Not checked yet.";
                     AddAction("Check Now", "UpdateCheck");
                     break;

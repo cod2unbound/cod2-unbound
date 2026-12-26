@@ -12,6 +12,8 @@ namespace CoD2Unbound.Core;
 public static class UpdateWords
 {
     public static string Updated(string version) => $"Updated to CoD2 Unbound {version}";
+    /// <summary>With no update to show. An earlier opening's check says nothing about today: what it found is not kept.</summary>
+    public static string Standing(string version, bool wasChecked) => $"CoD2 Unbound {version}" + (wasChecked ? " is up to date" : "");
 
     public static string? StillStopped(IReadOnlyList<string> names) => names.Count switch
     {
