@@ -19,7 +19,8 @@ import Foundation
 
     init(start: Int, end: Int, time: Int? = nil) {
         self.start = start; self.end = max(start, end)
-        self.time = min(max(start, end), max(start, time ?? start)); exact = Double(self.time)
+        let first = min(max(start, end), max(start, time ?? start))
+        exact = Double(first); self.time = first
     }
     func play() {
         guard !playing else { return }
