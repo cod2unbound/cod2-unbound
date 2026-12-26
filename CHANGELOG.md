@@ -77,6 +77,8 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   example while another program held that file.
 - On Windows, the launcher always ends when you close it. It could stay behind
   unseen, and an update then waited for it and gave up.
+- On Windows, an update could end with the old version open again, because Windows
+  still held the launcher's file for a moment. Setup waits for it now.
 
 ### In the game for Mac and Windows
 
