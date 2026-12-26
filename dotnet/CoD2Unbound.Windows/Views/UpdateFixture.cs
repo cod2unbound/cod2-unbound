@@ -7,7 +7,8 @@ namespace CoD2Unbound.Windows.Views;
 /// without a real server or a real update. COD2_UNBOUND_TEST_UPDATE_VIEW names the servers (none, one, two, or
 /// unknown for a server whose player count is unavailable), then optional steps separated by colons: home (stay on
 /// Home), ask (click Install and leave the question open), stopping (confirmed, and the servers never finish
-/// stopping), failed (stopping fails), cancelled (Cancel while stopping), game (a game is running). With real in
+/// stopping), failed (stopping fails), cancelled (Cancel while stopping), game (a game is running), handover (Install
+/// closes the launcher as if Setup had started; nothing is downloaded or run). With real in
 /// place of the servers, the server the Hosting fixture started is used as it is: ask, or confirm (stop it for
 /// real; the download then fails in the offline guest). The offer comes from the release list in
 /// COD2_UNBOUND_TEST_RELEASES. Public builds compile the empty half.
@@ -45,9 +46,21 @@ internal static class UpdateFixture
     {
         public void CheckInstallLocation() { }
         public ValueTask<IStagedLauncherUpdate> DownloadAsync(ReleaseOffer offer, Action<long> progress,
-            CancellationToken cancellationToken) => real.DownloadAsync(offer, progress, cancellationToken);
+            CancellationToken cancellationToken) => Steps.Contains("handover")
+                ? ValueTask.FromResult<IStagedLauncherUpdate>(new NoSetup()) : real.DownloadAsync(offer, progress, cancellationToken);
         public ValueTask<IUpdateInstallLease> AcquireInstallLeaseAsync(CancellationToken cancellationToken) =>
             real.AcquireInstallLeaseAsync(cancellationToken);
+    }
+
+    private sealed class NoSetup : IStagedLauncherUpdate
+    {
+        public ValueTask VerifyAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        public ValueTask InstallAsync(CancellationToken cancellationToken)
+        {
+            StartupTrace.Mark("update fixture stands in for Setup");
+            return ValueTask.CompletedTask;
+        }
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private static async Task StopAsync(string id)
