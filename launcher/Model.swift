@@ -458,6 +458,15 @@ struct MediaEntry: Identifiable {
                                                                                   cacheURL: home.appendingPathComponent("directory/index.json")))
         hosting = HostingModel(folder: home.appendingPathComponent("hosting"),
                                gameBundle: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app"))
+        if !snapshot {
+            let home = home, plans = MapPlans(tool: MapPlans.tool(in: gameApp), cache: home.appendingPathComponent(MapPlans.folder, isDirectory: true))
+            recordings.planOf = { [weak self] map in
+                guard let data = self?.dataPath else { return nil }
+                var plans = plans
+                plans.downloads = { ServerDownloads.list(home: home, dataPath: data).sorted { $0.date > $1.date }.map(\.url) }
+                return await plans.plan(map, dataPath: data)
+            }
+        }
         recordings.headersChanged = { [weak self] in self?.loadLibraryArtwork() }
         discover.landsOnHome = !snapshot
         discover.notify = { [weak self] in self?.notice = $0 }

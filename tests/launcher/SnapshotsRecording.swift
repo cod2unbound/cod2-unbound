@@ -8,7 +8,9 @@ extension Snapshots {
     static let recordingScreens = ["library-recording", "library-recording-all", "library-recording-players", "library-recording-noscore", "library-recording-reading",
                                    "library-recording-cut", "library-recording-toolong", "library-recording-unread", "library-recording-version", "library-recording-norounds",
                                    "library-recording-nokills", "library-recording-maps", "library-recording-maps-players", "library-recording-names",
-                                   "library-recording-one", "library-recording-other", "library-recording-one-norounds", "library-recording-save", "library-recording-save-json"]
+                                   "library-recording-one", "library-recording-other", "library-recording-one-norounds", "library-recording-save", "library-recording-save-json",
+                                   "library-recording-map", "library-recording-map-reading", "library-recording-map-failed", "library-recording-map-follow", "library-recording-map-upper",
+                                   "library-recording-map-heat", "library-recording-map-heat-side", "library-recording-map-kills", "library-recording-map-nopicture", "library-recording-map-two"]
     static let recordingLabels: [String: [String]] = [
         "library-recording": ["Back to Demos", "Toujane · Search & Destroy", "More actions", "Watch", "Round 7, Allies 4, Axis 3, bomb exploded, 2 minutes 22 seconds", "Watch from round 7",
                               "12 minutes 20 seconds, vargr killed kestrel, M1 Garand", "Watch from 12:20", "Kills", "Players"],
@@ -17,6 +19,10 @@ extension Snapshots {
         "library-recording-one": ["Back to all players", "Round 7, 1 kill, died", "MP40, 3 kills"],
         "library-recording-save": ["Kind of file", "Save…", "Cancel"],
         "library-recording-reading": ["Reading the recording…"],
+        "library-recording-map": ["The map from above with the players of this moment", "Match", "Heat Map", "Time", "Play", "5 seconds back", "Speed", "Keys", "Watch From Here", "Larger", "Whole Map"],
+        "library-recording-map-heat": ["The map from above with a heat map", "Rounds", "What to add up", "Everyone"],
+        "library-recording-map-reading": ["Reading where everyone was…"],
+        "library-recording-map-failed": ["Try Again"],
         "library-recording-unread": ["Try to Watch", "old_match.dm_1"],
         "library-recording-norounds": ["13 kills"],
     ]
@@ -77,9 +83,38 @@ extension Snapshots {
             model.recordings.statisticsKind = state == "save" ? .table : .json
             model.recordings.savesStatistics = true
         case "names": open(match(hostile: true), kill: "12:20")
+        case _ where state.hasPrefix("map-") || state == "map": seedMap(model, String(state.dropFirst(4)))
         default: open(match(), kill: "12:20")
         }
         return true
+    }
+
+    // MARK: The match from above
+
+    /// The made-up match of recording_map_fixture.py. COD2_RECORDING_MAP names another one on this Mac, as the path its
+    /// three answers have in common (….json, ….places.json, ….plan.json), and COD2_RECORDING_MAP_TIME a moment of it.
+    private static func seedMap(_ model: LauncherModel, _ state: String) {
+        let given = ProcessInfo.processInfo.environment
+        let base = given["COD2_RECORDING_MAP"] ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("fixtures/recordings/made-up-map").path
+        func answer(_ end: String) -> RecordingProgram.Answer? { (try? Data(contentsOf: URL(fileURLWithPath: base + end))).map { .init(output: $0, status: 0) } }
+        let reading = RecordingReading(answer(".json"))
+        guard let facts = reading.facts, let places = RecordingPlaces.read(answer(".places.json"), parts: facts.parts) else { return }
+        model.recordings.preview(open: RecordingFile(url: model.media[0].url, bytes: 9_200_000, modified: date(10, 21, 14).timeIntervalSince1970), reading: reading)
+        model.recordings.showMap()
+        guard let map = model.recordings.page?.map else { return }
+        if state == "reading" { return }
+        if state == "failed" { map.preview(nil, plans: [:]); return }
+        let plan = state == "nopicture" ? nil : MapPlan(answer(".plan.json"))
+        map.preview(places, plans: Dictionary(uniqueKeysWithValues: places.indices.map { ($0, $0 == 0 ? plan : nil) }))
+        map.clock.seek(given["COD2_RECORDING_MAP_TIME"].flatMap(Int.init) ?? (state == "two" ? facts.parts.last!.start + 9000 : 9000))
+        switch state {
+        case "follow": map.followed = map.moment?.everyone.first
+        case "upper": map.upper = true
+        case "heat": map.showHeat(true)
+        case "heat-side": map.showHeat(true); map.heat?.of = map.moment?.everyone.last.map { .player($0) } ?? .everyone
+        case "kills": map.showHeat(true); map.heat?.kind = .kills
+        default: break
+        }
     }
 
     // MARK: The boards' facts

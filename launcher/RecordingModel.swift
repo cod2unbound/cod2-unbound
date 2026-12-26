@@ -20,7 +20,7 @@ struct RecordingFile: Equatable, Sendable {
 
 @MainActor final class RecordingsModel: ObservableObject {
     /// What stands on the right of the page.
-    enum Side: Hashable { case kills, players }
+    enum Side: Hashable { case kills, players, map }
     /// A player on one map of the recording.
     struct PlayerChoice: Hashable { var part: Int, id: Int }
     /// The open page.
@@ -34,6 +34,8 @@ struct RecordingFile: Equatable, Sendable {
         var side = Side.kills { didSet { player = nil } }
         /// The player whose numbers are open; nil is the table of all.
         var player: PlayerChoice?
+        /// The match seen from above, once the player asked for it. It keeps its moment while the page is there.
+        var map: RecordingMapModel?
         /// The list the arrow keys work in when the page opens again: the kills, or as always the first.
         var keysInKills = false
     }
@@ -46,6 +48,8 @@ struct RecordingFile: Equatable, Sendable {
     /// The Save Statistics sheet of the open page.
     @Published var savesStatistics = false
     @Published var statisticsKind = RecordingExport.table
+    /// Draws a map from above, by the name its server gave.
+    var planOf: (String) async -> MapPlan? = { _ in nil }
     /// Called when rows learned something new, so their pictures can be loaded.
     var headersChanged: () -> Void = {}
 
@@ -116,6 +120,7 @@ struct RecordingFile: Equatable, Sendable {
     /// Leaving the page ends the program that reads for it.
     func close() {
         pageRead?.cancel(); pageRead = nil
+        page?.map?.stop()
         if page != nil { page = nil }
         savesStatistics = false
     }
@@ -160,6 +165,31 @@ struct RecordingFile: Equatable, Sendable {
         } else { close() }
     }
 
+    // MARK: The match from above
+
+    /// Shows the map: at the round chosen in the list, unless the moment lies in it already, and with a player when one was asked for.
+    func showMap(following player: PlayerChoice? = nil) {
+        guard let current = page, let facts = current.reading.facts, let content = current.content else { return }
+        let map = current.map ?? RecordingMapModel(current.reading, facts: facts, content: content)
+        page?.map = map
+        page?.side = .map
+        loadMap()
+        if let player, facts.parts.indices.contains(player.part) {
+            let part = facts.parts[player.part]
+            map.heat = nil; map.followed = player.id
+            if map.clock.time < part.start || map.clock.time >= part.end { map.clock.seek(part.start) }
+        } else if let chosen = current.round, facts.parts.indices.contains(chosen.part), let round = facts.parts[chosen.part].rounds.first(where: { $0.number == chosen.number }),
+                  map.clock.time < round.start || map.clock.time >= round.until {
+            map.clock.seek(round.start)
+        }
+    }
+
+    /// Reads what the map still lacks: after a failure, or when the page was left meanwhile.
+    func loadMap() {
+        guard let page, let map = page.map, !previews else { return }
+        map.load(page.file.url, tool: tool, limits: limits, planOf: planOf)
+    }
+
     // MARK: Moving through the page
 
     func choose(round: RecordingPage.Round.ID?) {
@@ -186,6 +216,8 @@ struct RecordingFile: Equatable, Sendable {
     #if COD2_LAUNCHER_SNAPSHOTS
     // MARK: Review harness
     func preview(headers: [String: RecordingHeader]) { self.headers = headers }
-    func preview(open file: RecordingFile, reading: RecordingReading) { page = Page(file: file); show(reading) }
+    func preview(open file: RecordingFile, reading: RecordingReading) { previews = true; page = Page(file: file); show(reading) }
+    /// The harness has no files to read a map from.
+    private var previews = false
     #endif
 }

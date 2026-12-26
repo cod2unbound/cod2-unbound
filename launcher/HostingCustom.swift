@@ -181,7 +181,7 @@ enum HostingCustom {
     /// Folders of the player's game home the launcher keeps for itself. A server's mod folder may not
     /// use these names either: a player's game downloads a mod's files into a folder of that name.
     static let launcherFolders: Set<String> = ["hosting", "cod2x", "shaders", "shaders-previous", "steam", "tmp", "logs",
-                                               "directory", "map-artwork-v1", "user", "launcher"]
+                                               "directory", "map-artwork-v1", "map-plans-v1", "user", "launcher"]
 
     /// “hold_the_line” → “Hold The Line”, “lts” → “LTS”: a file's own name made readable.
     static func tidy(_ name: String) -> String {

@@ -36,6 +36,11 @@ Source layout:
   recording itself: it runs `demofacts` (`tools/demofacts`, in the game app's Helpers), reads
   its answer, and ends it when it takes too long. Names in the answer come from strangers and
   are shown as cleaned text only. `Resources/WeaponNames.json` names the stock weapons.
+- `RecordingPlaces.swift` (who was where at any moment), `RecordingMap.swift` (the same in words, the
+  time line, names and colours), `MapPlans.swift`, `RecordingMapModel.swift`,
+  `RecordingMapCanvas.swift`, `RecordingMapView.swift`: the match of a recording seen from
+  above. `demofacts --places` says where everyone was, and `mapplan` (`tools/mapplan`) draws the
+  map from the player's own game files.
 - `ConfigsHomeView.swift`: Configs · Home, the page Configs opens on: your loadouts, then
   player setups from the signed catalogue (`ConfigDirectory.swift` reads and verifies it,
   `ConfigDiscoverModel.swift` holds the page's state). With no public key in the build
@@ -237,7 +242,8 @@ they ended, newest first, and each tab keeps its scroll position while the launc
 The library file also records when each recent server was joined, for Home's Jump back in;
 a server joined by address that no list has shown is kept with the map of its match
 summary. What each recording's first message says is kept in `recording-headers.json` there
-and forgotten with its file. Config Studio edits the
+and forgotten with its file. The maps drawn for recordings lie in `map-plans-v1` there, the
+newest forty. Config Studio edits the
 selected loadout's `main/players/<profile>/config_mp.cfg` through the shared
 profile store, with history and disk-conflict checks. The selected loadout and
 the one used for the next game are separate. After migration succeeds,

@@ -15,6 +15,7 @@ trap 'rm -rf "$scratch"' EXIT INT TERM
 /usr/bin/xcrun swiftc -j 1 -swift-version 6 -strict-concurrency=complete -warnings-as-errors -parse-as-library \
     -target "$target" -sdk "$sdk" -Onone -import-objc-header "$root/launcher/NativeSetup.h" \
     "$root/launcher/Core.swift" "$root/launcher/Presentation.swift" "$root/launcher/RecordingFacts.swift" "$root/launcher/RecordingStatistics.swift" "$root/launcher/RecordingModel.swift" \
+    "$root/launcher/RecordingPlaces.swift" "$root/launcher/RecordingMap.swift" "$root/launcher/RecordingMapModel.swift" "$root/launcher/MapPlans.swift" \
     "$root/tests/launcher/RecordingPageTests.swift" \
     "$out/NativeSetup.o" "$out/NativeShaders.o" "$out/URL.o" -framework AppKit -lz -o "$out/RecordingPageTests"
 set -- "$root/tests/launcher/fixtures/recordings" "$scratch"
