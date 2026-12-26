@@ -47,6 +47,16 @@ static BOOL quitPending;
 @end
 
 @implementation MacGameApplication
+- (instancetype)init
+{
+    /* AppKit saves what the windows look like for its next start, on the main
+     * thread, half a minute after they last changed: one frame of 20 to 30 ms in
+     * the middle of play. The game never restores windows, so nothing is lost.
+     * A registered default lives in this process only and writes no file. */
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{ @"ApplePersistence" : @NO }];
+    return [super init];
+}
+
 - (void)finishLaunching
 {
     [super finishLaunching];
