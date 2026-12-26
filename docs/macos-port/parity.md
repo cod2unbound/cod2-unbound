@@ -187,13 +187,16 @@ The vote rule follows each original host. The other rows describe the proposed r
 | --- | --- | --- |
 | Shotgun impact on scenery | The Linux server can emit event 0xb5. Windows and Mac use 0xb6 or 0xb7. The port sends the latter pair and its client accepts all three. | Keep the Windows and Mac choice on every host. Check that the client still shows impacts from either server. |
 | Vote at the deadline | With seven voters, two yes, none against and five abstaining, set `g_voteAbstainWeight` to 0.2. Mac hosts count one against and pass the vote. Windows and Linux count two and fail it. | Use double precision on native Linux and Windows and single precision on Mac. The browser keeps single precision. |
-| Scoreboard ties | With the same score **and deaths** for connected players, the comparator returns zero. The Windows game uses its own sort. The port uses the host C library, which need not preserve equal rows in the same order. | Keep the host sort. Compare every row by client slot as well as checking order. Report a permutation only within a tied group separately from changed scores, deaths or missing players. |
-| Scoreboard keypad | The Windows client also accepts keypad Page Up and Page Down while showing scores. No original Linux client exists. | Retain the Windows behavior there. Use the Mac wheel and Page Up/Down behavior as the Linux reference. Test this on the client, outside server comparisons. |
+| Scoreboard ties | Connected players outside the spectator team tie if both score and deaths match. Connected spectators sort by slot. The Windows game uses its own sort. The port uses the host C library, which need not preserve equal rows in the same order. | Keep the host sort. Compare every row by client slot as well as checking order. Report a permutation only within a tied group separately from changed scores, deaths or missing players. |
+| Scoreboard keypad | The Windows Direct3D 9 client also accepts keypad Page Up and Page Down while showing scores. The Windows OpenGL client uses the Mac rules. No original Linux client exists. | Retain the Windows behavior there. Use the Mac wheel and Page Up/Down behavior as the Linux reference. Test this on the client, outside server comparisons. |
 
 For a shotgun test, compare the same shot against the same surface.
 `G_TempEntity` adds 10 to the event number, so `wire.py compare` points out
 a possible Linux impact when only the corresponding `eType` fields change
-from 191 to 192 or 193. It still returns a finding. Check the weapon and
+from 191 to 192 or 193. It still returns a finding. The comparison keeps
+fractional values as printed. It discounts a change to the spawn coordinates
+in `pos.trBase` only for a delta that identifies a player (`eType:1`).
+Impact coordinates in the same snapshot still count. Check the weapon and
 surface in the recording before assigning a cause. The default rifle spawn
 does not exercise this case.
 

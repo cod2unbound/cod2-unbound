@@ -187,7 +187,8 @@ def record(args):
 CLOCK = {'commandTime', 'weaponTime', 'weaponDelay', 'legsTimer', 'torsoTimer', 'pm_time', 'pos.trTime', 'apos.trTime',
          'time', 'time2'}
 # What a spawn picks at random: the spawn point and the soldier's model and head.
-RANDOM = re.compile(r'^(origin\[\d\]|delta_angles\[\d\]|modelindex|attachModelIndex\[\d\]|pos\.trBase\[\d\]|apos\.trBase\[\d\])$')
+RANDOM = re.compile(r'^(origin\[\d\]|delta_angles\[\d\]|modelindex|attachModelIndex\[\d\])$')
+FIELD = re.compile(r'([A-Za-z_][A-Za-z_0-9.\[\]]*):(-?\d+(?:\.\d+)?)')
 
 
 def read(folder):
@@ -207,8 +208,11 @@ def read(folder):
         if 'svc_snapshot' not in message:
             continue
         message = re.sub(r'(?m)(^| )\s*\d+:', ' ', message)
-        fields = [(name, value) for name, value in re.findall(r'([A-Za-z_][A-Za-z_0-9.\[\]]*):(-?\d+)', message)]
-        snapshots.append((fields, re.findall(r'PS_[A-Z_]+', message), message.count('svc_serverCommand')))
+        # MSG_ReadDeltaStruct prints "#<number>" before each delta. The
+        # number comes from the destination before it is set, so use only
+        # the boundary. MSG_ReadDeltaField prints both integers and floats.
+        groups = [FIELD.findall(part) for part in re.split(r'#-?\d+\s+', message)]
+        snapshots.append((groups, re.findall(r'PS_[A-Z_]+', message), message.count('svc_serverCommand')))
     return strings, baseline, snapshots
 
 
@@ -227,14 +231,22 @@ def compare(args):
     def content(snapshots):
         """Snapshots that carry more than the clock, with clock fields reduced to their names."""
         kept = []
-        for fields, stats, commands in snapshots:
-            items = [name if name in CLOCK else f'{name}:{value}' for name, value in fields]
-            if set(items) - {'commandTime'} or stats:
+        for groups, stats, commands in snapshots:
+            items = [[name if name in CLOCK else f'{name}:{value}' for name, value in group]
+                     for group in groups if group]
+            if any(item != 'commandTime' for group in items for item in group) or stats:
                 kept.append((items, stats, commands))
         return kept
 
-    def fixed(items):
-        return [item for item in items if not RANDOM.match(item.split(':')[0])]
+    def fixed(groups):
+        # G_TempEntity puts impact coordinates in pos.trBase too. Only
+        # discount a trajectory for a player identified in this delta.
+        for group in groups:
+            player = 'eType:1' in group
+            fields = [item for item in group if not RANDOM.match(item.split(':')[0])
+                      and not (player and item.startswith(('pos.trBase[', 'apos.trBase[')))]
+            if fields:
+                yield fields
 
     a, b = content(ours[2]), content(original[2])
     print(f'snapshots: {len(ours[2])} and {len(original[2])}; with content beyond the clock: {len(a)} and {len(b)}')
@@ -246,7 +258,7 @@ def compare(args):
             continue
         # Keep order and multiplicity. A membership test loses repeated fields,
         # e.g. two identical pellet impacts on one side and one on the other.
-        if x[1:] == y[1:] and fixed(x[0]) == fixed(y[0]):
+        if x[1:] == y[1:] and list(fixed(x[0])) == list(fixed(y[0])):
             random_only += 1
             print(f'  snapshot {index}: differs only in what a spawn picks at random: {x[0]} / {y[0]}')
             continue
@@ -254,8 +266,8 @@ def compare(args):
         findings += 1
         # G_TempEntity puts event + 10 in eType. Only flag the known Linux
         # signature when all other fields agree. A hint never excuses a mismatch.
-        if x[1:] == y[1:] and len(x[0]) == len(y[0]):
-            changes = [(a, b) for a, b in zip(x[0], y[0]) if a != b]
+        if x[1:] == y[1:] and list(map(len, x[0])) == list(map(len, y[0])):
+            changes = [(a, b) for left, right in zip(x[0], y[0]) for a, b in zip(left, right) if a != b]
             if changes and all(a in ('eType:192', 'eType:193') and b == 'eType:191' for a, b in changes):
                 print(f'  snapshot {index}: possible original Linux shotgun impact (0xb5 vs 0xb6/0xb7)')
         print(f'  snapshot {index}: ours {x[0]} {x[1:]} / original {y[0]} {y[1:]}')
