@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Formats.Asn1;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -61,6 +63,7 @@ internal static class SetupPublisher
                 throw new LauncherUpdateException("Windows could not verify the Setup signature.",
                     new CryptographicException(status));
 
+            VerifySignatureEnd(handle);
             VerifyPublisher(data.State, WindowsReleaseSource.LocalOrigin is not null);
         }
         finally
@@ -71,6 +74,68 @@ internal static class SetupPublisher
             Marshal.FreeHGlobal(pathPointer);
             GC.KeepAlive(handle);
         }
+    }
+
+    /// <summary>Windows leaves out the bytes that fill up the space behind a signature. Only the zeros that round its
+    /// entry up to eight bytes may stand there, and nothing after them.</summary>
+    internal static void VerifySignatureEnd(SafeFileHandle setup)
+    {
+        const int entryHeader = 8, signedDataType = 2, currentRevision = 0x200, largest = 1 << 20;
+        long length = RandomAccess.GetLength(setup);
+        try
+        {
+            long header = BinaryPrimitives.ReadUInt32LittleEndian(Read(0x3c, 4));
+            int directories = BinaryPrimitives.ReadUInt16LittleEndian(Read(header + 24, 2)) switch
+            {
+                0x10b => 96,
+                0x20b => 112,
+                _ => throw Unexpected()
+            };
+            // The fifth directory names the signature table, by its place in the file.
+            var directory = Read(header + 24 + directories + 4 * 8, 8);
+            long start = BinaryPrimitives.ReadUInt32LittleEndian(directory);
+            uint size = BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(4));
+            if (size is <= entryHeader or > largest || start + size != length)
+                throw Unexpected();
+
+            var table = Read(start, (int)size);
+            uint entry = BinaryPrimitives.ReadUInt32LittleEndian(table);
+            if (entry <= entryHeader || entry > size ||
+                BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(4)) != currentRevision ||
+                BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(6)) != signedDataType)
+                throw Unexpected();
+
+            var reader = new AsnReader(table.AsMemory(entryHeader), AsnEncodingRules.DER);
+            int signature = reader.PeekEncodedValue().Length;
+            var content = reader.ReadSequence();
+            if (content.ReadObjectIdentifier() != "1.2.840.113549.1.7.2") // Signed data
+                throw Unexpected();
+            var wrapped = content.ReadSequence(new Asn1Tag(TagClass.ContextSpecific, 0));
+            _ = wrapped.ReadSequence();
+            wrapped.ThrowIfNotEmpty();
+            content.ThrowIfNotEmpty();
+
+            // Signing tools count the filling zeros in the entry's own length or leave them out.
+            int end = entryHeader + signature;
+            if (size != (end + 7) / 8 * 8 || (entry != end && entry != size) || table.AsSpan(end).ContainsAnyExcept((byte)0))
+                throw Unexpected();
+        }
+        catch (AsnContentException) { throw Unexpected(); }
+
+        byte[] Read(long offset, int count)
+        {
+            var bytes = new byte[count];
+            for (int read = 0; read < count;)
+            {
+                int next = offset < 0 ? 0 : RandomAccess.Read(setup, bytes.AsSpan(read), offset + read);
+                if (next == 0)
+                    throw Unexpected();
+                read += next;
+            }
+            return bytes;
+        }
+
+        static LauncherUpdateException Unexpected() => new("Setup held something else than its signature at its end.");
     }
 
     private static void VerifyPublisher(nint state, bool offlineFixture)
