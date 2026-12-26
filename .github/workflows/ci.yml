@@ -699,6 +699,22 @@ jobs:
             --output "$RUNNER_TEMP/more-script-f1_variable_vm-stock"
           run_fixture python3 tests/lp64/script/f1_variable_vm.py --compile-db build-macos-codx/compile_commands.engine.json \
             --output "$RUNNER_TEMP/more-script-f1_variable_vm-codx"
+          run_fixture python3 tests/lp64/game/guns.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-guns-stock"
+          run_fixture python3 tests/lp64/game/guns.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-guns-codx"
+          run_fixture python3 tests/lp64/game/killcam.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-killcam-stock"
+          run_fixture python3 tests/lp64/game/killcam.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-killcam-codx"
+          run_fixture python3 tests/lp64/game/tie_order.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-tie_order-stock"
+          run_fixture python3 tests/lp64/game/tie_order.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-tie_order-codx"
+          run_fixture python3 tests/lp64/game/votes.py --compile-db build-macos/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-votes-stock"
+          run_fixture python3 tests/lp64/game/votes.py --compile-db build-macos-codx/compile_commands.engine.json \
+            --output "$RUNNER_TEMP/more-game-votes-codx"
           exit "$status"
       - name: Preserve diagnostics only
         if: always()

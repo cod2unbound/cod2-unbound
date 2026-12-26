@@ -1,4 +1,4 @@
-"""Build one production translation unit with a fixture and run named cases.
+"""Build one production translation unit, or a few, with a fixture and run named cases.
 
 Large game modules reference much of the engine through builtin tables. Symbols a fixture
 does not provide are bound to inert zeroed storage, so calling one faults at once instead of
@@ -14,7 +14,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def run(description, source, fixture, cases):
+def run(description, source, fixture, cases, extra=()):
     p = argparse.ArgumentParser(description=description)
     p.add_argument('--compile-db', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
@@ -24,18 +24,22 @@ def run(description, source, fixture, cases):
     out = a.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     rows = json.loads(a.compile_db.read_text())
-    entry = next(row for row in rows if row['file'].endswith('/' + source))
+    sources = [source] if isinstance(source, str) else source
+    entry = next(row for row in rows if row['file'].endswith('/' + sources[0]))
     command = entry.get('arguments') or shlex.split(entry['command'])
-    old_root = entry['file'][:-len('/' + source)]
+    old_root = entry['file'][:-len('/' + sources[0])]
     flags = [arg.replace(old_root, str(ROOT)) for arg in command[:command.index('-o')]
              if arg not in ('-c', '-DNDEBUG')]
     flags += ['-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
-              '-fno-omit-frame-pointer']
-    production = out / Path(source).name
-    production.write_bytes(subprocess.check_output(['git', 'show', a.baseline + ':' + source], cwd=ROOT)
-                           if a.baseline else (ROOT / source).read_bytes())
+              '-fno-omit-frame-pointer', *extra]
+    flags += [flag for path in sources for flag in ('-iquote', str((ROOT / path).parent))]
+    production = []
+    for path in sources:
+        production.append(out / Path(path).name)
+        production[-1].write_bytes(subprocess.check_output(['git', 'show', a.baseline + ':' + path], cwd=ROOT)
+                                   if a.baseline else (ROOT / path).read_bytes())
     objects = []
-    for path in [production, ROOT / fixture]:
+    for path in [*production, ROOT / fixture]:
         obj = out / (path.stem + '.o')
         with (out / (path.stem + '.compile.log')).open('w') as log:
             subprocess.run([*flags, '-c', str(path), '-o', str(obj)], cwd=ROOT,
