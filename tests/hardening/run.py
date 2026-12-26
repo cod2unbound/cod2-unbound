@@ -230,6 +230,7 @@ if selected('download_names'):
 if selected('download_parse'):
     path = 'src/PC/client_mp/cl_parse_mp.c'
     generated = function(path, 'CL_DownloadBlockNumber')
+    generated += ''.join(function(path, n) for n in ['CL_DiskLacks', 'CL_CannotKeepFile'] if present(path, n))
     if present(path, 'CL_RefuseDownload'):
         generated += function(path, 'CL_RefuseDownload')
     generated += function(path, 'CL_ParseDownload')
@@ -240,7 +241,8 @@ if selected('web_address'):
 
 if selected('www_redirect'):
     path = 'src/PC/client_mp/cl_parse_mp.c'
-    generated = ''.join(function(path, n) for n in ['CL_SameWWWRetry', 'CL_ReportWWWRetry', 'CL_ParseWWWDownload'])
+    generated = ''.join(function(path, n) for n in ['CL_CannotKeepFile', 'CL_SameWWWRetry', 'CL_ReportWWWRetry',
+                                                    'CL_ParseWWWDownload'] if present(path, n))
     results.append(compile_and_run('www_redirect', generated, [
         'src/PC/qcommon/net_hardening.c', *(f'src/PC/client_mp/cl_{n}.c' for n in ('web_address', 'web_question', 'box'))]))
 

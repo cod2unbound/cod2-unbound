@@ -1005,10 +1005,19 @@ static void tooManyMenus(void)
     reset();
     for (int again = 0; again < 70; again++) {
         assert(!load(text));
-        assert(strstr(dropped, "EXE_ERR_OUT_OF_MEMORY"));
+        assert(strstr(dropped, "\x15The main folder has more menus than the game can load (128)."));
     }
+    /* The menus of several files count together, and a mod is named. */
+    reset();
+    Dvar_SetFromStringByName("fs_game", "many");
+    *strstr(text, "menudef { name m100 ") = 0;
+    assert(load(text) && dc->menuCount == 100);
+    assert(!load(text));
+    assert(strstr(dropped, "\x15The mod many has more menus than the game can load (128)."));
+    Dvar_SetFromStringByName("fs_game", "");
     free(text);
     assert(!sourceFiles[1]);
+    reset();
     open(MENU(BUTTON));
     buttonWorks();
 }

@@ -32,8 +32,10 @@ dlStatus_t DL_GetStatus(void);
 #if defined(COD2_X64)
 /* Why the last server download failed, in plain words; empty when not known. */
 const char *DL_FailureReason(void);
-/* 1 when the last download failed on this computer (disk full, cannot write),
-   where the game server sending the file would fail too. */
+/* Not 0 when the last download failed on this computer, where the game server
+   sending the file would fail too. */
+#define DL_NOT_WRITABLE 1
+#define DL_NO_ROOM 2
 int DL_FailureIsLocal(void);
 #endif
 
@@ -48,6 +50,7 @@ static inline int        DL_DLIsMotd(void) { return 0; }
 static inline dlStatus_t DL_GetStatus(void) { return DL_STATUS_IDLE; }
 #if defined(COD2_X64)
 static inline const char *DL_FailureReason(void) { return ""; }
+#define DL_NO_ROOM 2
 static inline int DL_FailureIsLocal(void) { return 0; }
 #endif
 
