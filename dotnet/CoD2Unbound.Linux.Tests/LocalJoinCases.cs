@@ -57,8 +57,10 @@ internal sealed class LocalJoinCases(string data) : IGameDiscovery
             {
                 await host.Session.PollAsync(token);
                 var state = (await host.Session.SnapshotAsync(token))[definition.Id];
+                // SV_Frame reports 999 until this client is active and has acknowledged a
+                // snapshot. An early status row alone does not establish a playable join.
                 if (state.Phase == HostedPhase.Running && state.Status is { Map: "mp_toujane", GameType: "dm" } status &&
-                    (!playing || status.Players.Any(player => player.Ping >= 0)))
+                    (!playing || status.Players.Any(player => player.Ping is >= 0 and < 999)))
                     return status;
                 if (state.Phase is not (HostedPhase.Starting or HostedPhase.Running))
                     throw new InvalidOperationException($"Server state {state.Phase}.");
@@ -95,7 +97,8 @@ internal sealed class LocalJoinCases(string data) : IGameDiscovery
                 !browser.Library.Recent.SequenceEqual([address]))
                 throw new InvalidOperationException("The launcher did not hand off the local game.");
             Console.WriteLine("PASS: desktop link waited for confirmation, then launched the game and recorded one recent server");
-            await WaitForStatusAsync(true);
+            var active = await WaitForStatusAsync(true);
+            Console.WriteLine($"PASS: hosted server measured a local ping of {active.Players.Single().Ping} ms");
             await Task.Delay(3500, token);
             if ((await WaitForStatusAsync(true)).Players.Length != 1)
                 throw new InvalidOperationException("Expected one player.");
@@ -110,5 +113,16 @@ internal sealed class LocalJoinCases(string data) : IGameDiscovery
         if (launcher.Game.ExitedClient?.Code != 0 || !app.Processes.FindRunning(null, default).IsEmpty)
             throw new InvalidOperationException("Expected clean shutdown.");
         Console.WriteLine("PASS: local client and server shut down");
+        var history = new LinuxMatchHistory(app);
+        var reviewHistory = await history.ReviewAsync(token);
+        if (reviewHistory.State != MatchLibraryState.Ready ||
+            reviewHistory.Matches is not [{ Map: "mp_toujane", Mode: "dm", SnapshotsReceived: > 0, FrameCount: > 0 }])
+            throw new InvalidOperationException($"Unexpected history after local match ({reviewHistory.State}, {reviewHistory.Matches.Length} records).");
+        Console.WriteLine("PASS: Library read the local match, snapshots and frame samples");
+        if (await history.DeleteAsync(reviewHistory, confirmed: false, token) ||
+            !await history.DeleteAsync(reviewHistory, confirmed: true, token) ||
+            (await history.ReviewAsync(token)).State != MatchLibraryState.Empty)
+            throw new InvalidOperationException("History deletion did not follow confirmation.");
+        Console.WriteLine("PASS: kept the match on cancel, cleared after confirmation, recording still on");
     }
 }
