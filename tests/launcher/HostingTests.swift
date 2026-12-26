@@ -64,7 +64,7 @@ import Network
         private func answer(_ question: String) -> [Data] {
             lock.withLock {
                 heard.append(question)
-                return question == "getIp" ? own.map { [WireParser.marker + Data("getIpResponse \($0)".utf8)] } ?? [] : packets
+                return question == "getIp" ? own.map { [WireParser.marker + Data("getIpResponse \"\($0):41000\"".utf8)] } ?? [] : packets
             }
         }
         func answers(own: String?, listed: [(String, Int)]?, whole: Bool = true) {

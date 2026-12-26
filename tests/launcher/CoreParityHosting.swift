@@ -160,7 +160,7 @@ enum PublicListParity {
             (own, 28961, [28960], there, false, 600), (own, 28960, [28961], ["203.0.113.24:28961", "203.0.113.24:40123"], true, 600),
             (own, 28960, [], ["203.0.113.24:40124", "203.0.113.24:40123"], true, 600), (own, 28960, [], ["203.0.113.240:28960", "203.0.113.24", "203.0.113.24:x"], true, 600),
             (own, 28960, [], [], true, 600), (own, 28960, [], [], false, 600)]
-        let answers = ["getIpResponse 203.0.113.24", "getIpResponse 203.0.113.24:41000\n\0", "getIpResponse 192.168.1.20", "getIpResponse 100.64.0.9", "getIpResponse 0.0.0.0",
+        let answers = ["getIpResponse \"203.0.113.24:41000\"", "getIpResponse \"192.168.1.20:41000\"", "getIpResponse \"\"", "getIpResponse 203.0.113.24", "getIpResponse 203.0.113.24:41000\n\0", "getIpResponse 192.168.1.20", "getIpResponse 100.64.0.9", "getIpResponse 0.0.0.0",
                        "getIpResponse name.example", "getIpResponse", "getIpResponse 203.0.113.24 more", "getIp 203.0.113.24", ""]
         return ["looks": looks.map { look -> [String: Any] in
             let found = HostingLookup.result(own: look.own, port: look.port, others: Set(look.others), listed: look.listed, answered: look.answered,

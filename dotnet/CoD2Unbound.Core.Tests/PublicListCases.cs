@@ -101,7 +101,7 @@ internal static partial class Program
             Asked.Add($"{exchange.Endpoint.Host} {command}");
             Answering?.Invoke();
             if (command == "getIp")
-                return Task.FromResult(new UdpReplies(Own is null ? [] : [[.. WireParser.Marker, .. Encoding.UTF8.GetBytes("getIpResponse " + Own)]]));
+                return Task.FromResult(new UdpReplies(Own is null ? [] : [[.. WireParser.Marker, .. Encoding.UTF8.GetBytes($"getIpResponse \"{Own}:41000\"")]]));
             return Task.FromResult(new UdpReplies([[.. WireParser.Marker, .. "getserversResponse\n\0"u8,
                 .. Listed.IsEmpty ? Listed : Listed.Insert(0, 92), .. "\\EOT\0\0\0"u8]]));
         }

@@ -47,12 +47,13 @@ public sealed record HostedLookup(HostedLookupState State = HostedLookupState.Lo
         return ports.Count == 1 ? Endpoint(own, ports.Single()) : null;
     }
 
-    /// <summary>The address in the list's answer to “getIp”. One that only a network of its own knows is no answer.</summary>
+    /// <summary>The address in the list's answer to “getIp”, which comes in quotation marks and with a port. One that
+    /// only a network of its own knows is no answer.</summary>
     public static string? OwnAddress(ReadOnlySpan<byte> packet)
     {
         if (packet.Length > 256 || !packet.StartsWith(WireParser.Marker))
             return null;
-        string[] words = Encoding.UTF8.GetString(packet[4..]).Split([' ', '\n', '\r', '\0'], StringSplitOptions.RemoveEmptyEntries);
+        string[] words = Encoding.UTF8.GetString(packet[4..]).Split([' ', '"', '\n', '\r', '\0'], StringSplitOptions.RemoveEmptyEntries);
         if (words is not ["getIpResponse", var answer])
             return null;
         string address = answer.Split(':')[0];

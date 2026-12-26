@@ -98,10 +98,11 @@ enum WireParser {
         let end = Data("\\EOT".utf8)
         return packet.count <= 65535 && packet.starts(with: marker) && (packet.suffix(7).starts(with: end) || packet.suffix(4) == end)
     }
-    /// The address in the list's answer to “getIp”. One that only a network of its own knows is no answer.
+    /// The address in the list's answer to “getIp”, which comes in quotation marks and with a port. One that only a
+    /// network of its own knows is no answer.
     static func ownAddress(_ packet: Data) -> String? {
         guard packet.count <= 256, packet.starts(with: marker) else { return nil }
-        let words = String(decoding: packet.dropFirst(4), as: UTF8.self).split(whereSeparator: { " \n\r\0".contains($0) })
+        let words = String(decoding: packet.dropFirst(4), as: UTF8.self).split(whereSeparator: { " \"\n\r\0".contains($0) })
         guard words.count == 2, words[0] == "getIpResponse" else { return nil }
         let address = String(words[1].split(separator: ":", omittingEmptySubsequences: false)[0])
         guard JoinCode.code(for: address + ":28960") != nil, !JoinCode.isPrivate(address) else { return nil }
