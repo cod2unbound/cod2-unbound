@@ -251,6 +251,11 @@ void Sys_OpenURL(const char *url, int activate)
     extern void Cbuf_ExecuteText(int exec_when, const char *text);
     if (MacLaunch_OpenURL(url) && activate)
         Cbuf_ExecuteText(2, "quit\n");
+#elif COD2_LINUX_CLIENT
+    extern void Cbuf_ExecuteText(int exec_when, const char *text);
+    if (url && (!strncmp(url, "https://", 8) || !strncmp(url, "http://", 7)) &&
+        Linux_OpenAddress(url) && activate)
+        Cbuf_ExecuteText(2, "quit\n");
 #else
     char cmd[1100];
     (void)activate;
