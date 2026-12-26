@@ -23,6 +23,7 @@ public sealed partial class RecordingView : UserControl
     private RecordingHeader? known;
     private Control? watchedFrom;
     private bool contrast, canWatch = true, compact, stacked, reasons, wholeWords;
+    private int numbers = 6;
     private const double RoundsRoom = 170;
 
     public RecordingView()
@@ -187,10 +188,14 @@ public sealed partial class RecordingView : UserControl
         if (page is null || width <= 0)
             return;
         bool wasCompact = compact;
-        stacked = page.HasRounds && width < 640 * TextScale;
         double rounds = width < 900 ? 250 : 320;
+        double number = 48 * TextScale + 12, names = 110 * TextScale + 60;
+        stacked = page.HasRounds && (width < 640 * TextScale || width - rounds * TextScale < names + 6 * number);
         double side = width - (page.HasRounds && !stacked ? rounds * TextScale : 0);
         compact = side < 640 * TextScale;
+        // With very large text the last numbers give way before the names do; the player's own page has them all.
+        int hadNumbers = numbers;
+        numbers = compact ? Math.Clamp((int)((side - names) / number), 1, 6) : 6;
         // Without a weapon the column says so in full, as long as the names beside it keep some room.
         bool hadWholeWords = wholeWords;
         wholeWords = page.Parts.Any(part => part.Kills.Any(kill => kill.WeaponMissing)) &&
@@ -214,7 +219,7 @@ public sealed partial class RecordingView : UserControl
         FitWeapon(KillsHeading);
         FitHeight();
         // Rows that are drawn already have the old widths.
-        if ((wasCompact != compact || hadWholeWords != wholeWords) && Kills.ItemsSource is not null && !FitPlayer())
+        if ((wasCompact != compact || hadNumbers != numbers || hadWholeWords != wholeWords) && Kills.ItemsSource is not null && !FitPlayer())
             FillSide();
         if (hadReasons != reasons && Rounds.ItemsSource is not null)
             FillRounds();
@@ -339,7 +344,7 @@ public sealed partial class RecordingView : UserControl
             case RoundRow row: ShowRound(grid, row); break;
             case KillRow row: ShowKill(grid, row, ReferenceEquals(row, sender.SelectedItem)); break;
             case ColumnsRow row:
-                var heads = RecordingPage.Columns(row.Part);
+                var heads = RecordingPage.Columns(row.Part).Take(numbers).ToArray();
                 SetColumns(grid, PlayerColumns(heads.Length));
                 Put(grid, 0, Cell("Player", "RecordingLabel", VerticalAlignment.Bottom));
                 for (int column = 0; column < heads.Length; column++)
@@ -431,7 +436,7 @@ public sealed partial class RecordingView : UserControl
 
     private void ShowPlayer(Grid grid, PlayerRow row)
     {
-        var columns = RecordingPage.Columns(row.Part);
+        var columns = RecordingPage.Columns(row.Part).Take(numbers).ToArray();
         SetColumns(grid, PlayerColumns(columns.Length));
         var name = PlayerName(row.Player.Name);
         name.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
