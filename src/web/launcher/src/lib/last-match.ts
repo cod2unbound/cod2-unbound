@@ -1,5 +1,5 @@
 import { mapName, modeName } from "../core/maps.ts"
-import { matchConnection, matchDay, matchDuration, readMatches } from "../core/matches.ts"
+import { matchConnection, matchDay, matchDuration, ranSlowly, readMatches } from "../core/matches.ts"
 import type { MatchConnection, MatchSummary } from "../core/matches.ts"
 import { pageEnv } from "./env.ts"
 import { withoutGame } from "./game-tab.ts"
@@ -58,6 +58,8 @@ export interface LastMatch {
   readonly when: string
   readonly ping: string
   readonly connection: MatchConnection
+  /** The whole match ran slowly on this computer. */
+  readonly slow: boolean
 }
 
 export function lastMatch(matches: readonly MatchSummary[], now = new Date()): LastMatch | null {
@@ -70,5 +72,6 @@ export function lastMatch(matches: readonly MatchSummary[], now = new Date()): L
     when: [matchDay(match.endedAt, now), matchDuration(match.durationSeconds)].filter(part => part !== "").join(" · "),
     ping: match.pingAverageMS === null ? "Not measured" : `${Math.round(match.pingAverageMS)} ms`,
     connection: matchConnection(match),
+    slow: ranSlowly(match),
   }
 }

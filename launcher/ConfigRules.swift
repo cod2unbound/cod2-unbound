@@ -37,6 +37,8 @@ struct ConfigRuleset: Codable, Equatable, Sendable, Identifiable {
     let id: String
     let title: String
     let version: String
+    /// Later versions whose rules were compared and are the same.
+    let alsoVersions: [String]?
     let mode: ConfigCatalogMode
     let baseID: String?
     let scope: String

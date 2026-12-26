@@ -23,7 +23,7 @@ taskpolicy -b nice -n 19 /usr/bin/xcrun swiftc -j 1 -D COD2_HOSTING_TESTS \
     -target arm64-apple-macos26 -sdk "$(/usr/bin/xcrun --sdk macosx --show-sdk-path)" -O -parse-as-library \
     -import-objc-header "$root/launcher/NativeSetup.h" \
     "$root/launcher/Core.swift" "$root/launcher/Presentation.swift" \
-    "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" "$root/launcher/HostingModel.swift" "$root/tests/launcher/HostingTests.swift" \
+    "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" "$root/launcher/HostingModel.swift" "$root/launcher/Network.swift" "$root/tests/launcher/HostingTests.swift" \
     "$scratch/core/NativeSetup.o" "$scratch/core/NativeShaders.o" "$scratch/core/URL.o" \
     -framework AppKit -lz -o "$scratch/HostingTests"
 mkdir "$scratch/run"

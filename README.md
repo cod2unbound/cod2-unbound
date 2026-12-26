@@ -348,7 +348,10 @@ it offers GitHub's own form with what you wrote, for people with an account.
   `https://cod2unbound.com/releases/`. The CoD2x files come from GitHub.
   The launcher asks both master servers when you refresh the server list or enable refresh on opening
   Servers, and asks a single server when you type its address in **Connect to
-  Address**. Passwords you choose to remember stay in your keychain on this Mac
+  Address**. While the page of a server you host for the internet is open, the
+  launcher asks the CoD2x list which internet address this Mac has and looks for
+  the server in the public list, again every three minutes. For a server on your
+  network only, it asks neither. Passwords you choose to remember stay in your keychain on this Mac
   and are sent only to that server. **Settings → Privacy** lists these contacts.
 - **Downloading the game from Steam**, only if you choose it in setup: the
   launcher fetches the download tool (DepotDownloader) from its release page

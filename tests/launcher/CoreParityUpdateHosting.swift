@@ -76,7 +76,7 @@ import Foundation
         }
         return ["notices": notices, "failures": failures, "records": records, "fileName": UpdateInstalledRecord.fileName,
                 "buttons": ["whatsNew": UpdateWords.whatsNew, "dismiss": UpdateWords.dismiss, "details": UpdateWords.details,
-                            "checkNow": UpdateWords.checkNow, "tryAgain": UpdateWords.tryAgain]]
+                            "checkNow": UpdateWords.checkNow, "tryAgain": UpdateWords.tryAgain, "withdrawn": UpdateWords.withdrawn("0.5.3")]]
     }
 
     func beginUpdate(_ offer: AppUpdate.Offer, stopping: Set<String>, fetch: @escaping AppUpdate.AssetFetch) {

@@ -3,7 +3,7 @@ import {
   BugIcon, CheckIcon, CopyIcon, DownloadIcon, ExternalLinkIcon, FileTextIcon, FolderIcon, GlobeIcon, InfoIcon, LayersIcon, LightbulbIcon, LockIcon,
   MonitorIcon, SettingsIcon, SlidersHorizontalIcon, UsersIcon, XIcon,
 } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type * as React from "react"
 
 import type { Launcher } from "@/app-state"
@@ -24,7 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { reportWords } from "@/core/problem-report-words"
 import { copyText } from "@/lib/copy.ts"
 import { settingsPanes, type PaneName } from "@/lib/jump.ts"
-import { renderScales, scaleName } from "@/lib/render-scale.ts"
+import { renderScales, scaleName, slowScale } from "@/lib/render-scale.ts"
 import { reportLines } from "@/lib/report.ts"
 import { helpAddress, newsPageAddress, releaseNotesAddress } from "@/lib/sites.ts"
 import { tips } from "@/lib/tips.ts"
@@ -210,11 +210,41 @@ function ScreenPicture({ inTab, scale }: { inTab: boolean; scale: number }) {
   )
 }
 
+/** The hint after a match that ran slowly: once, the next time Display is opened. Shown is seen, whatever is done then. */
+function useSlowHint({ settings, page }: Launcher): { readonly shown: boolean; readonly dismiss: () => void } {
+  const { match, settingsOpen } = useStore(page)
+  const [open, setOpen] = useState(() => !settings.page.slowHintSeen)
+  const shown = open && settingsOpen && match?.slow === true && settings.preferences.renderScale > slowScale
+  useEffect(() => {
+    if (!shown) return
+    try {
+      settings.save(settings.preferences, undefined, { ...settings.page, slowHintSeen: true })
+    } catch {
+      // Nothing can be saved in this browser now, so the hint may come again with the next visit.
+    }
+    // Whatever took it away, it does not come back.
+    return () => setOpen(false)
+  }, [shown, settings])
+  return { shown, dismiss: () => setOpen(false) }
+}
+
+function SlowHint({ onSet, onDismiss }: { onSet: () => void; onDismiss: () => void }) {
+  return (
+    <div role="note" className="flex items-center gap-2.5 px-2 pbs-2 text-control text-muted-foreground">
+      <LightbulbIcon aria-hidden className="size-4 shrink-0" />
+      <span className="min-w-0">Your last match ran slowly. Render scale {scaleName(slowScale)} can help.</span>
+      <Button onClick={onSet}>Set to {scaleName(slowScale)}</Button>
+      <Button variant="ghost" size="icon-sm" aria-label="Dismiss" className="ms-auto" onClick={onDismiss}><XIcon aria-hidden /></Button>
+    </div>
+  )
+}
+
 function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => void }) {
   const { settings } = launcher
   const { display, renderer, renderScale } = useStore(settings, () => settings.preferences)
   const { problem, save } = useSave(launcher)
   const inTab = display === "window"
+  const hint = useSlowHint(launcher)
   return (
     <>
       <div className="flex items-stretch gap-5 max-lg:flex-col max-lg:items-center">
@@ -251,6 +281,7 @@ function Display({ launcher, onClose }: { launcher: Launcher; onClose: () => voi
               />
             </Row>
           </Group>
+          {hint.shown && <SlowHint onSet={() => save({ renderScale: slowScale })} onDismiss={hint.dismiss} />}
         </Section>
       </div>
       <LoadoutsTip

@@ -10,6 +10,8 @@ const log = await core('log-filter');
 const words = await core('recording-text');
 const {readRecording, readRecordingHeader} = await core('recording-facts');
 const {killsTitle, recordingPage, recordingWords, weaponName, weaponNames} = await core('recording-page');
+const numbers = await core('recording-statistics');
+const {exportName, exportText, exportWords, tableCell} = await core('recording-export');
 const {RecordingRows, watchArguments} = await core('recording-rows');
 const matches = await core('matches');
 
@@ -53,8 +55,16 @@ cases('recordings', 'pages', row => {
     map: part.mapName, scoreboard: part.hasScoreboard,
     rounds: part.rounds.map(({part: _part, ...round}) => ({...round, title: killsTitle(page, {part: part.id, number: round.number})})),
     kills: part.kills.map(({part: _part, ...kill}) => kill),
-    teams: part.teams,
+    note: numbers.playersNote(part, recordingWords.noScoreboard),
+    columns: numbers.playerColumns(part).map(({title: whole, short}) => [whole, short]),
+    teams: part.teams.map(team => ({name: team.name, players: team.players.map(player => ({
+      name: player.name, madeRecording: player.madeRecording, about: numbers.aboutPlayer(player), spoken: numbers.spokenPlayer(player),
+      row: numbers.playerColumns(part).map(column => column.value(player)), figures: numbers.playerFigures(player),
+      rounds: player.numbers.rounds.map(numbers.spokenRound), weapons: player.numbers.weapons,
+      weaponsNote: numbers.weaponsNote(player), shotsTitle: numbers.shotsTitle(player), shotsNote: numbers.shotsNote(player, part),
+    }))})),
   })), parts);
+  for (const [kind, saved] of Object.entries(row.saved ?? {})) assert.equal(exportText(kind, reading, page, 'round "one".dm_1'), saved, kind);
 }, row => row.file ?? row.id);
 cases('recordings', 'headers', row => {
   const header = readRecordingHeader({output: text(row.output), status: row.status});
@@ -65,6 +75,9 @@ cases('recordings', 'texts', row => assert.deepEqual(words.nameRuns(row.text), r
 cases('recordings', 'times', row => assert.deepEqual([words.recordingTime(row.milliseconds), words.spokenTime(row.milliseconds)], [row.shown, row.spoken]), row => row.milliseconds);
 cases('recordings', 'weapons', row => assert.equal(weaponName(weapons, row.file), row.shown), row => row.file);
 cases('recordings', 'launches', row => assert.deepEqual(watchArguments('round.one-2', row.time), row.arguments), row => String(row.time));
+record('recordings', 'save', () => assert.deepEqual({title: exportWords.title, message: exportWords.message('Toujane · Search & Destroy'), note: exportWords.note,
+  kinds: ['table', 'json'].map(kind => ({detail: exportWords.detail[kind], name: exportName('toujane.sd_1110.dm_1', kind)})),
+  cells: recordings.save.cells.map(({text: cell}) => ({text: cell, cell: tableCell(cell)}))}, recordings.save));
 record('recordings', 'words', () => assert.deepEqual({...recordingWords, stopsEarly: recordingWords.stopsEarly('13:44'),
   tooLong: recordingWords.tooLong('13:44'), otherVersion: recordingWords.otherVersion('1.0')}, recordings.words));
 
@@ -117,6 +130,28 @@ check('Recordings, pictures and configs keep to their lists and names', () => {
   assert.deepEqual(media.renamedMedia('first.DM_1', ' last-round '), {name: 'last-round.DM_1', problem: null});
   for (const name of ['.hidden', 'path/elsewhere', 'final round', 'NUL', '']) assert.equal(media.renamedMedia('first.dm_1', name).name, null);
   assert.equal(media.renamedMedia('old.cfg', 'config_mp').problem, 'Choose a name that isn’t used by the launcher.');
+});
+check('A match counts as slow only when all of it was, in view, and not by the player\u2019s own limit', async () => {
+  const slow = {schemaVersion: 1, endedAt: '2026-11-10T21:14:00Z', endReason: 'map', map: 'mp_toujane', mode: 'tdm', durationSeconds: 900, serverAddress: '',
+    ruleHints: {}, frameCount: 27_000, frameTimeP50MS: 33, frameTimeP99MS: 60, frameTimeMaxMS: 80, capSampleFrames: 27_000, framesUnderCap: 900, capFPS: 125,
+    pingSamples: 0, snapshotsReceived: 1, packetsReceived: 0, packetsLost: 0, windowSamples: 844, windowHiddenSamples: 0};
+  const without = ({windowSamples: _, windowHiddenSamples: __, ...rest}) => rest;
+  const cases = [
+    [slow, true], [{...slow, frameTimeP50MS: 25}, true], [{...slow, windowHiddenSamples: 42}, true], [{...slow, capFPS: 0, capSampleFrames: 0, framesUnderCap: null}, true],
+    // Fast but for its first seconds and some freezes.
+    [{...slow, frameTimeP50MS: 8, frameTimeP99MS: 400, frameTimeMaxMS: 9000}, false], [{...slow, frameTimeP50MS: 24}, false],
+    // Left in a tab out of view, or a summary that doesn't say.
+    [{...slow, windowHiddenSamples: 43}, false], [{...slow, windowHiddenSamples: 844}, false], [without(slow), false],
+    // Short, limited by the player, or without a single frame.
+    [{...slow, frameCount: 3600, capSampleFrames: 3600}, false], [{...slow, capFPS: 30}, false],
+    // A tab out of view in which the game stood still: one endless frame and no look at the page during it.
+    [{...slow, durationSeconds: 140, frameCount: 32, frameTimeP50MS: 155, frameTimeP99MS: 131_530, frameTimeMaxMS: 131_530, capSampleFrames: 32, framesUnderCap: 0, windowSamples: 1}, false],
+    [{...slow, frameCount: 0, frameTimeP50MS: null, frameTimeP99MS: null, frameTimeMaxMS: null, capSampleFrames: 0, framesUnderCap: null}, false],
+  ];
+  for (const [row, expected] of cases) {
+    const [match] = await matches.readMatches(new Blob([JSON.stringify(row) + '\n']));
+    assert.equal(matches.ranSlowly(match), expected, JSON.stringify(row));
+  }
 });
 check('Match summaries are read from the end and only when they can be true', async () => {
   const plain = {schemaVersion: 1, endedAt: '2026-11-10T21:14:00Z', endReason: '', map: 'mp_toujane', mode: 'tdm', durationSeconds: 90, serverAddress: '',

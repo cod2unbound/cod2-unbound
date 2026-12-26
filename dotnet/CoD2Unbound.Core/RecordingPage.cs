@@ -25,26 +25,30 @@ public static class WeaponNames
 }
 
 /// <summary>One recording as its page shows it: rounds, kills and players, in words. Views only lay it out.</summary>
-public sealed record RecordingPage
+public sealed partial record RecordingPage
 {
     /// <summary>The place among the file's maps and the number in that part.</summary>
     public readonly record struct RoundId(int Part, int Number);
     /// <param name="Start">Where watching it begins.</param>
-    public sealed record Round(RoundId Id, string Score, string Length, string Spoken, long Start);
+    /// <param name="Why">Why it ended, in the list: “Bomb exploded”. Empty when it isn't known.</param>
+    /// <param name="Ended">The same in words: “Axis won · bomb exploded”.</param>
+    public sealed record Round(RoundId Id, string Score, string Length, string Spoken, long Start, string Why = "", string Ended = "");
     /// <param name="Player">Null: the world, shown as an en dash.</param>
     /// <param name="WeaponMissing">The kill itself is known but not what it was made with.</param>
     /// <param name="Start">Two seconds before it.</param>
     public sealed record Kill(int Part, int? Round, string Time, string? Player, string Weapon, bool WeaponMissing, string? Killed, string Spoken, long Start);
-    public sealed record Player(string Name, bool MadeRecording, int? Score, int? Deaths);
+    /// <param name="Team">“Allies” or “Axis”; null without teams.</param>
+    /// <param name="Score">From the last scoreboard.</param>
+    public sealed record Player(int Id, string Name, bool MadeRecording, string? Team, int? Score, RecordingStatistics Statistics);
     public sealed record Team(string? Name, ImmutableArray<Player> Players);
-    public sealed record Part(int Id, string MapName, ImmutableArray<Round> Rounds, ImmutableArray<Kill> Kills, ImmutableArray<Team> Teams, bool HasScoreboard);
+    public sealed record Part(int Id, string MapName, ImmutableArray<Round> Rounds, ImmutableArray<Kill> Kills, ImmutableArray<Team> Teams, bool HasScoreboard,
+        bool HasKillCams, string? Recorder);
 
     private const int KillLead = 2000;
     private const string Unnamed = "Player";
     public const string NotRecorded = "Weapon not recorded";
     public const string KillCamNote = "Kills during this player’s kill cams may be missing.";
     public const string NobodyKilled = "Nobody was killed in this recording.";
-    public const string ScoreboardNote = "The last scoreboard the server sent during the recording.";
     public const string NoScoreboardNote = "This recording has no scoreboard: the server sends one only when someone looks at it.";
     public const string CannotBeRead = "This recording couldn’t be read, so there is nothing to show about it. It may be damaged. " +
         "You can still try to watch it; the game goes back to its menu if it can’t.";
@@ -107,7 +111,8 @@ public sealed record RecordingPage
             playing.UnionWith(ids);
             parts.Add(new(index, MapCatalog.DisplayName(part.Map), [.. part.Rounds.Select((round, place) =>
                     ShownRound(round, part, index, listEnds: !whole && index == facts.Parts.Length - 1 && place == part.Rounds.Length - 1))],
-                [.. part.Kills.Select(kill => ShownKill(kill, part, index, Shown))], teams, part.Scoreboard?.Rows.Length > 0));
+                [.. part.Kills.Select(kill => ShownKill(kill, part, index, Shown))], teams, part.Scoreboard?.Rows.Length > 0,
+                part.KillCams.Length > 0, part.Recorder is { } recorder ? Shown(recorder) : null));
         }
         Parts = parts.ToImmutable();
         Map = first.Map;
@@ -129,8 +134,9 @@ public sealed record RecordingPage
         long length = Math.Max(0, (round.End ?? Math.Min(round.Until, part.End)) - round.Start);
         var (score, spoken) = round.End is null ? ("Cut off", "cut off")
             : round.Allies is { } allies && round.Axis is { } axis ? ($"{Text(allies)} – {Text(axis)}", $"Allies {Text(allies)}, Axis {Text(axis)}") : ("–", "");
-        string[] sentence = [$"Round {Text(round.Number)}", spoken, RecordingText.SpokenTime(length)];
-        return new(new(index, round.Number), score, RecordingText.Time(length), string.Join(", ", sentence.Where(words => words.Length > 0)), round.Start);
+        var (why, ended) = Ending(round);
+        string[] sentence = [$"Round {Text(round.Number)}", spoken, why.ToLowerInvariant(), RecordingText.SpokenTime(length)];
+        return new(new(index, round.Number), score, RecordingText.Time(length), string.Join(", ", sentence.Where(words => words.Length > 0)), round.Start, why, ended);
     }
 
     private static Kill ShownKill(RecordingFacts.Kill kill, RecordingFacts.Part part, int index, Func<int, string?> shown)
@@ -165,7 +171,7 @@ public sealed record RecordingPage
     {
         var side = new Dictionary<int, string>();
         var order = new List<int>();
-        var scores = new Dictionary<int, (int Score, int Deaths)>();
+        var scores = new Dictionary<int, int>();
         void Add(int id, string? team)
         {
             if (team is null or "spectator" || shown(id) is null || !side.TryAdd(id, team))
@@ -173,7 +179,7 @@ public sealed record RecordingPage
             order.Add(id);
         }
         foreach (var row in part.Scoreboard?.Rows ?? [])
-            if (scores.TryAdd(row.Player, (row.Score, row.Deaths)))
+            if (scores.TryAdd(row.Player, row.Score))
                 Add(row.Player, row.Team);
         foreach (var kill in part.Kills.Reverse())
         {
@@ -190,8 +196,9 @@ public sealed record RecordingPage
         // Without a scoreboard the order is the file's own.
         if (scores.Count == 0)
             order.Sort();
+        var statistics = RecordingStatistics.CountAll(part, order, side.Values.Any(team => team is "allies" or "axis"), Weapon);
         Team Group(string? name, Func<string, bool> keep) => new(name, [.. order.Where(id => keep(side[id])).Select(id =>
-            new Player(shown(id)!, id == part.Recorder, scores.TryGetValue(id, out var row) ? row.Score : null, scores.TryGetValue(id, out row) ? row.Deaths : null))]);
+            new Player(id, shown(id)!, id == part.Recorder, name, scores.TryGetValue(id, out int score) ? score : null, statistics[id]))]);
         Team[] teams = [Group("Allies", team => team == "allies"), Group("Axis", team => team == "axis"), Group(null, team => team is not ("allies" or "axis"))];
         return ([.. teams.Where(team => !team.Players.IsEmpty)], playing);
     }

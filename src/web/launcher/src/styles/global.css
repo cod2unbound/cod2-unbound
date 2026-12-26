@@ -20,10 +20,15 @@
 :root {
   --system-sheet: #282727;
   --system-sheet-edge: rgba(255, 255, 255, 0.1);
+  /* The two teams of a match. The boards give them too, and the token file not yet. */
+  --allies: #5b9bf0;
+  --axis: #e0803a;
 }
 :root[data-theme="light"] {
   --system-sheet: #ffffff;
   --system-sheet-edge: rgba(0, 0, 0, 0.06);
+  --allies: #2a5db0;
+  --axis: #b4481a;
   /* The tones that are too faint on a row under the pointer or a chosen one, a step nearer to the text. */
   --row-red: color-mix(in srgb, var(--game-red), var(--text) 12%);
   --row-green: color-mix(in srgb, var(--game-green), var(--text) 18%);
@@ -109,6 +114,8 @@
   --color-prominent-edge: var(--prominent-edge);
   --color-prominent-glow: var(--prominent-glow);
   --color-compare: var(--compare);
+  --color-allies: var(--allies);
+  --color-axis: var(--axis);
   --color-key-movement: var(--key-movement);
   --color-key-communication: var(--key-communication);
   --color-key-combat: var(--key-combat);
@@ -199,6 +206,8 @@
   --grid-template-columns-checker-start: 1.3fr 1fr;
   --grid-template-columns-checker: minmax(0, 1fr) 23.75rem;
   --grid-template-columns-checker-small: minmax(0, 1fr) 19rem;
+  /* A match can have thirty rounds, which take a second line. */
+  --grid-template-columns-rounds: repeat(auto-fit, minmax(2.625rem, 1fr));
   --grid-template-columns-text: auto minmax(0, 1fr);
   --grid-template-columns-review: 6.75rem minmax(0, 1fr) 4rem 4.5rem 5.125rem;
 }

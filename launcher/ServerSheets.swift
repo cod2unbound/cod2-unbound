@@ -3,8 +3,9 @@ import SwiftUI
 // Owner: ship-servers. Sheets for joining servers (AllSheets board): Connect to Address, a server's
 // password, and switching the game version for one match.
 
-/// File › Connect to Address… (⌘L) and the Servers toolbar: accepts `host:port`, a host name with or
-/// without a port, or a `cod2x://`/`cod2://` link; asks that one server and shows what answered.
+/// File › Connect to Address… (⌘L) and the Servers toolbar: accepts a join code, `host:port`, a host name with
+/// or without a port, or a `cod2x://`/`cod2://` link; asks that one server and shows what answered. A join code
+/// is read here and nowhere else.
 struct ConnectSheet: View {
     @ObservedObject var model: LauncherModel
     @State private var address: String
@@ -18,8 +19,18 @@ struct ConnectSheet: View {
         let input = ServerAddressInput.parse(address ?? "")
         _address = State(initialValue: input?.address ?? address ?? "")
         _password = State(initialValue: input?.password ?? "")
+        #if COD2_LAUNCHER_SNAPSHOTS
+        if let typed = model.previewTyped { _address = State(initialValue: typed) }
+        #endif
     }
-    private var parsed: (address: String, password: String?)? { ServerAddressInput.parse(address) }
+    private var code: JoinCode.Reading { JoinCode.read(address) }
+    private var parsed: (address: String, password: String?)? {
+        switch code {
+        case .server(let server): (server, nil)
+        case .wrong: nil
+        case .none: ServerAddressInput.parse(address)
+        }
+    }
     private var invalid: Bool { !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && parsed == nil }
     private var passwordProblem: String? { ServerAddressInput.passwordProblem(password) }
     var body: some View {
@@ -27,7 +38,7 @@ struct ConnectSheet: View {
                       actions: [.cancel { model.dismissSheet() },
                                 .primary("Join", symbol: "play.fill", enabled: parsed != nil && passwordProblem == nil && model.canJoinServer, join)]) {
             VStack(alignment: .leading, spacing: 8) {
-                LauncherTextField("Server address", text: $address, prompt: "203.0.113.24:28960", shape: .capsule, monospaced: true, invalid: invalid, autofocus: true)
+                LauncherTextField("Server address", text: $address, prompt: "Address or join code", shape: .capsule, monospaced: true, invalid: invalid, autofocus: true)
                     .onSubmit(join)
                 status.padding(.leading, 8)
             }
@@ -42,14 +53,16 @@ struct ConnectSheet: View {
             }
             recent
         } note: {
-            Text("Accepts an address, a name with a port, or a cod2x:// or cod2:// link.")
+            Text("Accepts a join code, an address, a name with a port, or a cod2x:// or cod2:// link.")
         }
         .task(id: parsed?.address) { await ask(parsed?.address) }
         .onChange(of: address) { _, _ in if let link = parsed?.password, password.isEmpty { password = link } }
     }
 
     @ViewBuilder private var status: some View {
-        if invalid {
+        if code == .wrong {
+            explained("This join code can’t be right.", "Compare it with the one your friend sent, or ask for the address.", palette.negative)
+        } else if invalid {
             Label("Use a host name or IP address, with an optional port from 1 to 65535. For example, 203.0.113.24:28960.", systemImage: "exclamationmark.triangle")
                 .font(.system(size: 12)).foregroundStyle(palette.negative).fixedSize(horizontal: false, vertical: true)
         } else {
@@ -60,19 +73,30 @@ struct ConnectSheet: View {
                     .font(.system(size: 12)).foregroundStyle(palette.secondary)
                     .accessibilityElement(children: .combine)
             case .answered(let server) where server.punkbuster:
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("\(answer(server)) · needs PunkBuster", systemImage: "exclamationmark.triangle").foregroundStyle(palette.caution)
-                    Text("CoD2 Unbound doesn’t include it, and this server lets nobody in without it.").foregroundStyle(palette.secondary).padding(.leading, 22)
-                }
-                .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
+                explained("\(answer(server)) · needs PunkBuster", "CoD2 Unbound doesn’t include it, and this server lets nobody in without it.", palette.caution)
+            case .answered(let server) where code != .none:
+                explained(answer(server), "This code stands for \(server.address).", palette.positive, symbol: "checkmark.circle")
             case .answered(let server):
                 StatusLabel(.ready, answer(server))
+            case .silent(let target) where code != .none:
+                explained("Nothing answered at \(target).", JoinCode.isPrivate(target)
+                    ? "This code is for people on the host’s own network. If you aren’t on it, ask for the code under “Over the internet”."
+                    : "The code itself is right. The server may have stopped, or its router doesn’t let you in. You can still join and the game will try to connect.", palette.caution)
             case .silent(let target):
                 Label("Nothing answered at \(target). Check the address and port. You can still join and the game will try to connect.", systemImage: "exclamationmark.triangle")
                     .font(.system(size: 12)).foregroundStyle(palette.caution).fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    /// What is so, and under it what that means.
+    private func explained(_ line: String, _ meaning: String, _ color: Color, symbol: String = "exclamationmark.triangle") -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(line, systemImage: symbol).fontWeight(.semibold).foregroundStyle(color)
+            Text(meaning).foregroundStyle(palette.secondary).padding(.leading, 22)
+        }
+        .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
     }
 
     private func answer(_ server: GameServer) -> String {

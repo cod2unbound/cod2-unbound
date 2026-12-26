@@ -36,7 +36,10 @@ enum {
     CAM_UP = 1 << 4, CAM_DOWN = 1 << 5,
     CAM_FAST = 1 << 6, CAM_SLOW = 1 << 7,
     CAM_CLIENTS = 64,
-    CAM_INSIDE = 40 /* units from a player's eyes: their helmet would fill the picture */
+    CAM_INSIDE = 40, /* units from a player's eyes: their helmet would fill the picture */
+    CAM_ICON = 64, /* units from the icon over a player: nearer it covers much of the picture */
+    CAM_LINE_AFTER = 1000, /* most players are there within the first pictures of a map */
+    CAM_LINE_UNTIL = 7000
 };
 
 static struct {
@@ -47,6 +50,9 @@ static struct {
     unsigned int lastTime;
     int hasPose;
     int followMissing;
+    int away;               /* A map began without the followed player: the recording player's view until they are seen. */
+    demoCameraLine_t line;  /* Said for a while from lineFrom on. */
+    int lineFrom;
     int pointer;
     unsigned char keys[256];
     float mouseX, mouseY;
@@ -123,6 +129,8 @@ static void CL_DemoCameraSelect(demoCameraMode_t mode, int clientNum)
         camera.followName[0] = '\0';
         camera.followMissing = 0;
     }
+    camera.away = 0;
+    camera.line = DEMO_CAMERA_LINE_NONE;
     cl_demoControl.cameraMode = mode;
     cl_demoControl.followClientNum = clientNum;
 }
@@ -312,7 +320,22 @@ int CL_DemoCameraMouse(int dx, int dy)
 
 int CG_DemoCameraFollowMissing(void)
 {
-    return CL_DemoCameraMode() == DEMO_CAMERA_FOLLOW && camera.followMissing;
+    return CL_DemoCameraMode() == DEMO_CAMERA_FOLLOW && camera.followMissing && !camera.away;
+}
+
+int CG_DemoCameraAway(void)
+{
+    return CL_DemoCameraMode() == DEMO_CAMERA_FOLLOW && camera.away;
+}
+
+demoCameraLine_t CG_DemoCameraLine(void)
+{
+    const int since = Sys_Milliseconds() - camera.lineFrom;
+
+    if (!CL_DemoCameraAllowed() || since < 0 || since >= CAM_LINE_UNTIL ||
+        (camera.line == DEMO_CAMERA_LINE_AWAY && since < CAM_LINE_AFTER))
+        return DEMO_CAMERA_LINE_NONE;
+    return camera.line;
 }
 
 const char *CG_DemoCameraFollowName(void)
@@ -320,10 +343,15 @@ const char *CG_DemoCameraFollowName(void)
     return CL_DemoCameraMode() == DEMO_CAMERA_FOLLOW ? camera.followName : "";
 }
 
-int CG_DemoCameraDetached(void)
+static int CG_DemoCameraChosen(void)
 {
     return !cg->cubemapShot && cg->demoType == DEMO_TYPE_CLIENT &&
            CL_DemoCameraMode() != DEMO_CAMERA_RECORDED;
+}
+
+int CG_DemoCameraDetached(void)
+{
+    return CG_DemoCameraChosen() && !camera.away;
 }
 
 static void CG_DemoCameraFree(unsigned int elapsed, const vec3_t mins, const vec3_t maxs)
@@ -374,6 +402,12 @@ int CG_DemoCameraInside(const float origin[3], int eFlags)
     return CG_DemoCameraDetached() && camera.hasPose && x * x + y * y + z * z < (float)(CAM_INSIDE * CAM_INSIDE);
 }
 
+int CG_DemoCameraAtIcon(const float origin[3])
+{
+    const float x = camera.origin[0] - origin[0], y = camera.origin[1] - origin[1], z = camera.origin[2] - origin[2];
+    return CG_DemoCameraDetached() && camera.hasPose && x * x + y * y + z * z < (float)(CAM_ICON * CAM_ICON);
+}
+
 static void CG_DemoCameraChase(const vec3_t origin, const vec3_t angles, float height, int clientNum)
 {
     memcpy(cg->refdef.vieworg, origin, sizeof(vec3_t));
@@ -384,6 +418,10 @@ static void CG_DemoCameraChase(const vec3_t origin, const vec3_t angles, float h
     memcpy(camera.origin, cg->refdef.vieworg, sizeof(vec3_t));
     memcpy(camera.angles, cg->refdefViewAngles, sizeof(vec3_t));
     camera.followMissing = 0;
+    if (camera.away) {
+        camera.away = 0;
+        camera.line = DEMO_CAMERA_LINE_NONE;
+    }
 }
 
 static void CG_DemoCameraFollow(void)
@@ -429,7 +467,7 @@ static void CG_DemoCameraFollow(void)
 
 void CG_DemoCameraUpdate(void)
 {
-    if (!CG_DemoCameraDetached())
+    if (!CG_DemoCameraChosen())
         return;
 
     unsigned int now = (unsigned int)Sys_Milliseconds();
@@ -441,9 +479,11 @@ void CG_DemoCameraUpdate(void)
     int newMap = strcmp(camera.map, cgs->mapname) != 0;
     if (newMap) {
         memcpy(camera.map, cgs->mapname, sizeof(camera.map));
-        if (CL_DemoCameraMode() == DEMO_CAMERA_FOLLOW) {
+        if (CL_DemoCameraMode() == DEMO_CAMERA_FOLLOW && camera.hasPose) {
             camera.hasPose = 0;
-            camera.followName[0] = '\0';
+            camera.away = 1;
+            camera.line = DEMO_CAMERA_LINE_AWAY;
+            camera.lineFrom = (int)now;
         }
     }
 
@@ -454,6 +494,8 @@ void CG_DemoCameraUpdate(void)
             for (int i = 0; i < 3; ++i) {
                 if (camera.origin[i] < mins[i] || camera.origin[i] > maxs[i]) {
                     CL_DemoCameraSelect(DEMO_CAMERA_RECORDED, -1);
+                    camera.line = DEMO_CAMERA_LINE_OUTSIDE;
+                    camera.lineFrom = (int)now;
                     return;
                 }
             }
@@ -470,6 +512,8 @@ void CG_DemoCameraUpdate(void)
             memcpy(camera.angles, cg->nextSnap->ps.viewangles, sizeof(vec3_t));
         }
         CG_DemoCameraFollow();
+        if (camera.away)
+            return;
     }
     camera.hasPose = 1;
     memcpy(cg->refdef.vieworg, camera.origin, sizeof(vec3_t));

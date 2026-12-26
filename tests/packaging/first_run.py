@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix="cod2-unbound-first-run-", suffix=".noin
     subprocess.run(["taskpolicy", "-b", "nice", "-n", "19", "clang", "-fobjc-arc",
                     "-mmacosx-version-min=26.0", "-DCOD2_X64=1", "-DCOD2_CODX=1", "-Isrc",
                     "tests/packaging/first_run.m", "src/platform/cod2x_native_shaders.m",
-                    "-framework", "AppKit", "-o", str(executable)], cwd=ROOT, check=True)
+                    "-framework", "AppKit", "-lz", "-o", str(executable)], cwd=ROOT, check=True)
     app = scratch / "CoD2 Unbound.app"
     subprocess.run(["taskpolicy", "-b", "nice", "-n", "19", "python3",
                     "tools/cod2x/make_macos_app.py", str(executable), str(app), "--engine-only"], cwd=ROOT, check=True)

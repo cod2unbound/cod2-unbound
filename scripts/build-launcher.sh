@@ -53,7 +53,7 @@ elif [[ ${2:-} == --launch-setup-test ]]; then
     swift_flags+=(-Onone -whole-module-optimization)
     name=LauncherFlowTests
 elif [[ ${2:-} == --steam-download-test ]]; then
-    sources+=("${views[@]}" "$root/tests/launcher/SteamDownloadTests.swift" "$root/tests/launcher/ArchiveFixture.swift" "$root/tests/launcher/SteamQRFixture.swift")
+    sources+=("${views[@]}" "$root/tests/launcher/SteamDownloadTests.swift" "$root/tests/launcher/ArchiveFixture.swift" "$root/tests/launcher/SteamNotesFixture.swift" "$root/tests/launcher/SteamQRFixture.swift")
     swift_flags+=(-Onone -whole-module-optimization -parse-as-library)
     name=SteamDownloadTests
 else

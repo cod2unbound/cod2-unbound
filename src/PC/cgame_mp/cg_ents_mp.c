@@ -2,6 +2,7 @@
 #include "imports.h"
 #include "bytematch.h"
 #include "headers/PC/cgame_mp/cg_local.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include <string.h>
 extern scr_const_t scr_const;
 
@@ -778,7 +779,7 @@ void CG_Missile(centity_t *cent)
     if (!obj)
         return;
 
-    if (weapInfo->projTrailEffect && !cent->bTrailMade) {
+    if (weapInfo->projTrailEffect && !cent->bTrailMade && cl_demoSeekStage != DEMO_SEEK_QUIET) {
         FxBoltInfo bolt;
 
         bolt.dobjHandle = s1->number;
@@ -876,6 +877,9 @@ static void CG_PlayLoopedFx(centity_t *cent)
     vec_t *forward = s1->origin2;
     float cullDist;
     float forwardLenSq;
+
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET) /* it would count as played, and stay away until its next turn */
+        return;
 
     if (cg->time >= cent->dl_time) {
         repeat = (int)s1->angles2[1];

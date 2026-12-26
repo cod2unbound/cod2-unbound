@@ -283,7 +283,7 @@
         },
         {
           "name" : "r_drawsun",
-          "reason" : "zPAM 4.08 sets Draw the sun = 0 when you join. The server controls this setting.",
+          "reason" : "zPAM sets Draw the sun = 0 when you join. The server controls this setting.",
           "status" : "violation"
         },
         {
@@ -2292,5 +2292,5 @@
       "unresolved" : false
     }
   ],
-  "swiftRevision" : "eaa5e931dc1d5b9be1603ece35bc414d07c92dae"
+  "swiftRevision" : "b0b538fa18fef14cc663726480eff1e66a1aa877"
 }

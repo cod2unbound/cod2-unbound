@@ -16,6 +16,8 @@ export interface PageSettings {
   configName: string;
   crashReports: Answer;
   usageData: Answer;
+  /** The hint after a match that ran slowly was shown. It is shown once. */
+  slowHintSeen: boolean;
 }
 
 type Choices = {preferences: LaunchPreferences; page: PageSettings};
@@ -98,15 +100,16 @@ export class LauncherSettings {
       configName: typeof page.configName === 'string' ? page.configName.slice(0, 255) : '',
       crashReports: answer(page.crashReports),
       usageData: answer(page.usageData),
+      slowHintSeen: page.slowHintSeen === true,
     };
   }
 
   /* Back to how the Settings window started. A config that waits for the next game and the answers already given
      stay; crash reports go back to off. */
   reset() {
-    const {configName, crashReports, usageData} = this.page;
+    const {configName, crashReports, usageData, slowHintSeen} = this.page;
     this.save(this.launchSettings(), undefined,
-      {...this.pageSettings(), configName, crashReports: crashReports && 'no', usageData, downloadLimit: 0});
+      {...this.pageSettings(), configName, crashReports: crashReports && 'no', usageData, slowHintSeen, downloadLimit: 0});
   }
 
   storedLimit() {

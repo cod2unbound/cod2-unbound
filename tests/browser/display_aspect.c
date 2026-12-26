@@ -3,17 +3,21 @@
 #include <stdio.h>
 
 typedef struct { struct { int integer; } current; } dvar_t;
+typedef struct { void *device; int hasSeparateAlphaBlend, hasTransparencyMsaa; } DxGlobals;
+typedef struct { int width, height; float aspectRatioWindow, aspectRatioPixel; } vidConfig_t;
 static dvar_t selection;
-const dvar_t *r_aspectRatio = &selection;
-static struct { float aspectRatioWindow; } vidConfig;
+const dvar_t *r_aspectRatio = &selection, *r_rendererInUse;
+vidConfig_t vidConfig;
+static struct { void (*Printf)(int channel, const char *format, ...); } ri;
 
 void Web_ApplyDisplayRate(void) {}
 #define MAIN_THREAD_EM_ASM(...) ((void)0)
+#include "../../src/web/seams/r_init/02.inc"
 
 static int check(int width, int height, int setting, float expected)
 {
     selection.current.integer = setting;
-    vidConfig.aspectRatioWindow = (float)width / (float)height;
+    vidConfig.aspectRatioWindow = 0;
 #include "../../src/web/seams/r_init/07.inc"
     if (vidConfig.aspectRatioWindow == expected)
         return 0;
