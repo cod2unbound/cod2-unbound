@@ -31,9 +31,10 @@ internal static class SessionCases
             LinuxLauncherSession Open() => new(paths, install, [], new Unavailable(), f => f(),
                 new LinuxGameDiscovery(root, []), reports: true, usage: true);
             var app = Open();
-            await app.InitializeAsync(false);
+            await using var launcher = await LinuxLauncher.OpenAsync(app, "0.7.0", new("Managed by your distribution."),
+                hasStoredKey: false, loopbackOnly: true);
             Check(!app.Ready && app.Setup.Step == SetupStep.Welcome, "First run");
-            var desktop = new LinuxDesktop(app);
+            var desktop = launcher.Desktop;
             var notices = new List<string>();
             int raises = 0;
             desktop.RaiseWindow += () => ++raises;
@@ -42,7 +43,7 @@ internal static class SessionCases
             desktop.Receive(LinuxActivation.Parse(["cod2://localhost"]));
             Check(raises == 2 && notices.Count == 1 && desktop.Page == LinuxPage.Setup &&
                 !desktop.Navigate(LinuxPage.Library) && !await desktop.OpenNextAsync(), "Desktop waits for setup");
-            Check(await app.StartAsync() == GameStartState.NeedsSetup, "Launch waits for setup");
+            Check(await launcher.LaunchAsync() == GameStartState.NeedsSetup, "Launch waits for setup");
             Check(await app.Setup.ContinueAsync(), "Welcome");
             Check(app.Setup.Data.Path == game && app.Setup.Data.State == SetupDataState.Found, "Detected game");
             Check(await app.AcceptFolderAsync() && app.Setup.SkipKey(), "Continue without credentials");
@@ -89,6 +90,16 @@ internal static class SessionCases
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             while (app.Check.IsChecking) await Task.Delay(20, timeout.Token);
             Check(app.Check.Result?.Files.Length == 16 && app.Check.Damaged == 0, "Full check");
+            Check(!launcher.Updates.CanCheck && !launcher.ConnectionContext().HasStoredKey &&
+                launcher.ConnectionContext().Installed.Count == 0, "Isolated launcher does not invent an edition or key");
+            var snapshot = await launcher.ReadHomeAsync();
+            Check(!snapshot.CanLaunch && snapshot.NeedsKey && snapshot.Display == "Windowed", "Home reflects completed setup");
+            Check(launcher.ProblemReport().Details.Contains("0.7.0 for Linux", StringComparison.Ordinal), "Report version");
+            await launcher.Library.RefreshAsync(MediaKind.Demo);
+            Check(launcher.Library.Rows.IsEmpty, "New Library");
+            var ready = launcher.CheckServer(GameEdition.Cod2x);
+            Check(ready.State.Address is null, "Offline readiness opens without a server");
+            Check(!await launcher.CloseGameAsync(new(1, DateTimeOffset.UtcNow)), "Unknown process left alone");
             var reopened = Open();
             await reopened.InitializeAsync(false);
             Check(reopened.Ready && reopened.Setup.DataPath == game, "Restore accepted path");

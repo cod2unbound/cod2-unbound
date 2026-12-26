@@ -27,6 +27,8 @@ internal sealed class LinuxLauncherSession
     internal LinuxMediaFiles Media { get; }
     internal MediaLibrary Library { get; }
     internal GameFilesChecker Check { get; }
+    internal LinuxFolders Folders => paths;
+    internal ServerPasswordStore ServerPasswords => new(credentials);
     internal string Home => paths.Data.Root;
     internal bool Ready => completed && Setup.Step == SetupStep.Complete;
     private bool Running() => !Processes.FindRunning(EngineRole.Client, default).IsEmpty;
@@ -181,7 +183,8 @@ internal sealed class LinuxLauncherSession
     }
 
     internal async Task<GameStartState> StartAsync(LaunchLink? link = null, string? demo = null,
-        CancellationToken token = default, GameEdition? edition = null, long? demoTime = null)
+        CancellationToken token = default, GameEdition? edition = null, long? demoTime = null,
+        ServerLaunchLoadout? serverLoadout = null)
     {
         if (!Ready) return GameStartState.NeedsSetup;
         if (OwnFolder(Setup.DataPath) || !LinuxGameFiles.IsDirectory(Setup.DataPath))
@@ -189,7 +192,7 @@ internal sealed class LinuxLauncherSession
         // An opened server link or recording can request a different edition for just this launch.
         var request = new ClientLaunchRequest(edition ?? Settings.Engine, Settings, Setup.DataPath, Home)
         {
-            Link = link, Demo = demo, DemoTime = demoTime
+            Link = link, Demo = demo, DemoTime = demoTime, ServerLoadout = serverLoadout
         };
         var start = await Game.StartAsync(request, true, token);
         Check.SetGameRuns(Game.State.Running);
