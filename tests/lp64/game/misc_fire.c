@@ -90,7 +90,8 @@ static void G_TraceCapsule(trace_t *result,const vec_t *start,const vec_t *mins,
     assert(start[0]==3 && start[1]==5 && start[2]==client.ps.origin[2]+40);
     assert(end[0]==3 && end[1]==5 && end[2]==client.ps.origin[2]-60);
     for(int i=0;i<3;++i)assert(mins[i]==0 && maxs[i]==0);
-    assert(pass==2 && mask==0x2810011);result->fraction=traceFraction;++traces;
+    /* Without players, unlike the original: one passing under the gunner is no ground. */
+    assert(pass==2 && mask==0x810011);result->fraction=traceFraction;++traces;
 }
 static void BG_PlayerStateToEntityState(playerState_t *ps,entityState_t *s,qboolean snap,int handler) { assert(ps==&client.ps && s==&entities[2].s && snap==1 && handler==1); }
 static void AxisToAngles(vec3_t *axis,vec_t *angles) { assert(axis[3][0]==3 && axis[3][1]==5);angles[0]=10;angles[1]=20;angles[2]=30; }

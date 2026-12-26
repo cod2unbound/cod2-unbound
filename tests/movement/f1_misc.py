@@ -25,7 +25,9 @@ flags = [f.replace(source_root, str(ROOT)) for f in flags[:flags.index('-o')] if
 flags += ['-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer',
           '-I' + str(out), '-ffunction-sections', '-fdata-sections']
 source = subprocess.check_output(['git', 'show', f'{a.baseline}:{path}'], cwd=ROOT, text=True) if a.baseline else (ROOT / path).read_text()
-source = subprocess.run(['unifdef', '-DCOD2_X64=1'], input=source, text=True, stdout=subprocess.PIPE, check=False).stdout
+# Preprocessed, so that both sides of an #if never count at once.
+source = subprocess.run([*[f for f in flags if f != '-c'], '-iquote', str((ROOT / path).parent), '-E', '-P', '-x', 'c', '-'],
+                           cwd=ROOT, input=source, text=True, capture_output=True, check=True).stdout
 (out / 'f1_prone_source.h').write_text(function(source, 'BG_CheckProneValid') + function(source, 'BG_CheckProne'))
 subprocess.run([*flags, str(ROOT / 'tests/movement/f1_misc.c'), '-Wl,-dead_strip', '-o', str(out / 'f1-misc')], cwd=ROOT, check=True)
 subprocess.run([str(out / 'f1-misc')], check=True)

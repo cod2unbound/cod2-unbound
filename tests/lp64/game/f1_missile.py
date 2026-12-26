@@ -31,7 +31,7 @@ missile_source = out / 'g_missile_mp.c'
 missile_source.write_bytes(subprocess.check_output(['git', 'show', a.baseline + ':' + source], cwd=ROOT)
                            if a.baseline else (ROOT / source).read_bytes())
 objects = []
-for path in [missile_source, ROOT / 'src/PC/bgame/bg_misc.c', ROOT / 'src/PC/universal/com_math.c', ROOT / 'src/PC/qcommon/port_debug.c',
+for path in [missile_source, ROOT / 'src/PC/bgame/bg_misc.c', ROOT / 'src/PC/universal/com_math.c', ROOT / 'src/PC/universal/com_random.c', ROOT / 'src/PC/qcommon/port_debug.c',
              ROOT / 'tests/lp64/game/f1_missile.c']:
     obj = out / (path.stem + '.o')
     with (out / (path.stem + '.compile.log')).open('w') as log:

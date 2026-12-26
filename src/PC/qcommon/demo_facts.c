@@ -818,7 +818,9 @@ static void Demo_ViewFired(demoReader_t *r, const playerState_t *ps)
 
     if (!same)
         r->viewEvents.seen = 0;
-    same = same && !((ps->eFlags ^ r->viewEvents.flags) & BEAMED);
+    /* Nor over a new life: the teleport bit may be back where it was, but the event number then went back. */
+    same = same && !((ps->eFlags ^ r->viewEvents.flags) & BEAMED)
+        && ((ps->eventSequence - r->viewEvents.sequence) & 0xff) < 0x80;
     Demo_NewEvents(r, &r->viewEvents, ps->eventSequence, ps->events, ps->eFlags, &shots, &grenades);
     if (same && ps->stats[0] > 0 && ps->weapon && ps->weapon == held->weapon && gap <= LONGEST_GAP_MSEC) {
         /* Not when a script or a drop empties it at once. */

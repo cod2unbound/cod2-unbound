@@ -116,6 +116,7 @@ const char *SV_Cod2xClientAuthorization(int n) { (void)n; return ""; }
 void SV_Cod2xClearIdentities(void) {}
 #endif
 
+static void Dvar_SetSizedLimit(const char *name, int limit) { (void)name; (void)limit; }
 #include "identity_shutdown_source.h"
 
 char *TempMalloc(int n) { char *p=(char *)program+programSize; programSize+=(size_t)n; assert(programSize<=sizeof(program)); return p; }
