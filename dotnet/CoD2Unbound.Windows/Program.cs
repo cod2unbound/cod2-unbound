@@ -66,6 +66,7 @@ internal static class Program
             var initial = current.GetActivatedEventArgs();
 
             StartupTrace.Mark("AppLifecycle registration");
+            WindowsRecycleBin.NoteSettings();
             bool gone = false;
             Application.Start(initialization =>
             {

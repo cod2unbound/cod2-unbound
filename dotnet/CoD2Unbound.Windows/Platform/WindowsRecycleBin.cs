@@ -18,6 +18,26 @@ internal static class WindowsRecycleBin
     // Windows keeps the settings it read first for as long as the program runs. So does this, or it would let an item
     // through that Windows still finds too big.
     private static readonly ConcurrentDictionary<string, RecycleBinSettings> Kept = new(StringComparer.OrdinalIgnoreCase);
+    private const string Volumes = @"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume";
+
+    /// <summary>Keeps each bin's settings from the launcher's start: Windows can have read them long before the first item
+    /// is moved. Reads the registry only, so no drive wakes up.</summary>
+    internal static void NoteSettings()
+    {
+        try
+        {
+            using var volumes = Registry.CurrentUser.OpenSubKey(Volumes);
+            foreach (string id in volumes?.GetSubKeyNames() ?? [])
+            {
+                using var settings = volumes!.OpenSubKey(id);
+                // Policies and the size of the drive are read when something is moved.
+                var now = new RecycleBinSettings(settings?.GetValue("MaxCapacity") is int most ? (uint)most : null,
+                    settings?.GetValue("NukeOnDelete") is int and not 0, false, null, 0);
+                Kept.AddOrUpdate(id, now, (_, kept) => RecycleBinRoom.Stricter(kept, now));
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+    }
 
     /// <summary>The room an item needs in the Recycle Bin of its drive. Throws when the bin wouldn't take it, or when
     /// that can't be told: Windows would offer to delete the item for good.</summary>
@@ -39,9 +59,8 @@ internal static class WindowsRecycleBin
                 !GetVolumeNameForVolumeMountPoint(drive, name, (uint)name.Length))
                 throw new NoRecycleBinException();
             string volume = Text(name), id = volume[volume.IndexOf('{')..(volume.IndexOf('}') + 1)];
-            const string explorer = @"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\";
             const string policies = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
-            using var settings = Registry.CurrentUser.OpenSubKey(explorer + id);
+            using var settings = Registry.CurrentUser.OpenSubKey(Volumes + "\\" + id);
             using var user = Registry.CurrentUser.OpenSubKey(policies);
             using var machine = Registry.LocalMachine.OpenSubKey(policies);
             long? Policy(string value) => Number(machine, value) ?? Number(user, value);
