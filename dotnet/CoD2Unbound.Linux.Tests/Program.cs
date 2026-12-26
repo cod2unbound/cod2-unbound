@@ -78,3 +78,4 @@ await SteamWatchCases.RunAsync();
 await CreditsCases.RunAsync();
 await MouseSpeedCases.RunAsync();
 await HostedDashboardCases.RunAsync();
+await TipsCases.RunAsync();
