@@ -39,6 +39,7 @@ extern int RB_FxLayer_Holds(unsigned stateBits0, unsigned stateBits1);
 extern void RB_FxLayer_SceneFloatZ(void *texture);
 extern void RB_FxLayer_DepthOnly(void *device, int on);
 extern void RB_FxLayer_PrepareRun(void *device, int samples, void (*effects)(void));
+extern void RB_FxLayer_PrepareDepthPass(void *device, void (*scene)(void));
 
 extern r_backEndGlobals_t backEnd;
 extern r_global_permanent_t rgp;
@@ -54,10 +55,13 @@ extern void RB_ChangeGenTexCoords(int samplerIndex, int genTexCoords);
 
 enum { PREPARE_WAIT_MS = 400, NO_LIGHTMAP = 0x1f, MAX_MATERIALS = 1024, ARG_CODE_SAMPLER = 3 };
 
-enum { SORT_KEY_EFFECTS = 25, STATE1_DECAL = 0x30, LIGHTS_DX7 = 8 };
+enum { SORT_KEY_EFFECTS = 25, STATE1_DEPTH_WRITE = 1, STATE1_DECAL = 0x30, LIGHTS_DX7 = 8 };
 
 static int emissive; /* the technique this frame's effects are drawn with */
+static int fogged;   /* what the fog adds to a technique */
+static int depthWriters; /* only what writes depth: the pass that draws nothing else */
 static unsigned char worldLightmap[MAX_MATERIALS]; /* 1 + the lightmap of a surface with this material */
+static unsigned char worldNoLightmap[MAX_MATERIALS]; /* a surface with this material has none */
 
 static int StateMapFits(const Material *material, const MaterialStateMap *map)
 {
@@ -132,7 +136,7 @@ static void Prepare(const Material *material, int techType, MaterialVertexDeclTy
     GfxDrawPrimArgs args;
     int stride;
 
-    if (!material || !material->techniqueSet)
+    if (!material || !material->techniqueSet || (depthWriters && !(material->stateBits[1] & STATE1_DEPTH_WRITE)))
         return;
     const MaterialTechnique *technique = material->techniqueSet->techniques[techType];
     if (!technique || !Drawable(material, technique, decl, lightmap))
@@ -171,8 +175,19 @@ static void PrepareAll(int techType, MaterialVertexDeclType decl)
 static void PrepareWorld(int techType)
 {
     for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i)
-        if (worldLightmap[i])
-            Prepare(rgp.sortedMaterials[i], techType, VERTDECL_WORLD, worldLightmap[i] - 1);
+        if (worldLightmap[i] || worldNoLightmap[i])
+            Prepare(rgp.sortedMaterials[i], techType, VERTDECL_WORLD, worldLightmap[i] ? worldLightmap[i] - 1 : NO_LIGHTMAP);
+}
+
+/* Models, and the map's surfaces without a lightmap, which are lit as models are
+ * (rb_backend.c: RB_RenderDrawSurfList). */
+static void PrepareLit(void)
+{
+    PrepareAll(TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_GENERIC);
+    for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i)
+        if (worldNoLightmap[i])
+            Prepare(rgp.sortedMaterials[i], TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_WORLD, NO_LIGHTMAP);
+    PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL + fogged, VERTDECL_GENERIC);
 }
 
 /* Marks (bullet holes, burns) lie on the map's surfaces and are drawn as those are. */
@@ -217,14 +232,30 @@ static void SetLightsDx7(int count)
     }
 }
 
-static void PrepareModelsDx7(int fogged)
+static void PrepareLitDx7(void)
 {
     for (int count = 1; count <= LIGHTS_DX7; ++count) {
         SetLightsDx7(count);
-        PrepareAll(TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_GENERIC);
-        PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL + fogged, VERTDECL_GENERIC);
+        PrepareLit();
     }
     SetLightsDx7(0);
+}
+
+/* The scene's depth alone, for the effects layer (r_scene.c: R_RenderScene). */
+static void PrepareDepthPass(void)
+{
+    depthWriters = 1;
+    if (r_rendererInUse->current.integer == 2) {
+        PrepareWorld(TECHNIQUE_SKY);
+        PrepareWorld(TECHNIQUE_LIGHTMAP + fogged);
+        PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL_CACHED + fogged, VERTDECL_STATICMODELCACHE);
+        PrepareLitDx7();
+    } else {
+        PrepareWorld(TECHNIQUE_DEPTH_PREPASS);
+        PrepareAll(TECHNIQUE_DEPTH_PREPASS, VERTDECL_GENERIC);
+        PrepareAll(TECHNIQUE_DEPTH_PREPASS, VERTDECL_STATICMODELCACHE);
+    }
+    depthWriters = 0;
 }
 
 /* Soldiers' shadows (r_shadowcookie.c): the soldier into a small picture, blurred there,
@@ -255,6 +286,7 @@ void RB_PreparePipelines(void)
     GfxEntityLighting *lighting = backEnd.currentEntityLighting;
     Bool flat = backEnd.projection2D;
     GfxLightDef *lights[2] = { backEnd.light[0].def, backEnd.light[1].def };
+    GfxImage *feedback = backEnd.currentFeedbackImage;
     const GfxViewParms *view = backEnd.viewParms;
     static GfxViewParms standIn;
 
@@ -264,18 +296,25 @@ void RB_PreparePipelines(void)
         RB_EndSurface();
 
     memset(worldLightmap, 0, sizeof worldLightmap);
+    memset(worldNoLightmap, 0, sizeof worldNoLightmap);
     for (int i = 0; i < world->surfaceCount; ++i) {
         const Material *material = world->surfaces[i].material;
-        if (material && material->info.sortedIndex < MAX_MATERIALS && !worldLightmap[material->info.sortedIndex])
-            worldLightmap[material->info.sortedIndex] = (unsigned char)(1 + (world->surfaces[i].lightmapIndex & 0x1f));
+        int lightmap = world->surfaces[i].lightmapIndex & NO_LIGHTMAP;
+        if (!material || material->info.sortedIndex >= MAX_MATERIALS)
+            continue;
+        if (lightmap == NO_LIGHTMAP)
+            worldNoLightmap[material->info.sortedIndex] = 1;
+        else if (!worldLightmap[material->info.sortedIndex])
+            worldLightmap[material->info.sortedIndex] = (unsigned char)(1 + lightmap);
     }
 
     /* The frame the first scene will be drawn in: its fog, and pictures of the scene to read. */
     if (rg.fogIndex && rg.fogSettings[rg.fogIndex].registered)
         backEndData->fogSettings = rg.fogSettings[rg.fogIndex];
-    int fogged = backEndData->fogSettings.techniqueOffset;
+    fogged = backEndData->fogSettings.techniqueOffset;
     backEnd.resolvedPostSunTarget = R_RENDERTARGET_RESOLVED_POST_SUN;
     backEnd.resolvedSceneTarget = R_RENDERTARGET_RESOLVED_SCENE;
+    backEnd.currentFeedbackImage = rgp.whiteImage;
     backEnd.currentEntity = &backEnd.worldEntity;
     backEnd.currentEntityLighting = NULL;
     backEnd.light[0].def = backEnd.light[1].def = rgp.dlightDef; /* no light is set before the first scene */
@@ -298,19 +337,18 @@ void RB_PreparePipelines(void)
     emissive = (feather ? TECHNIQUE_EMISSIVE_FEATHERED : TECHNIQUE_EMISSIVE) + fogged;
     PrepareAll(emissive, VERTDECL_GENERIC);
     PrepareAll(TECHNIQUE_UNLIT, VERTDECL_GENERIC); /* the sun, coronas and full-screen quads */
-    PrepareAll(TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_GENERIC);
+    PrepareLit();
     PrepareWorld(TECHNIQUE_LIGHTMAP + fogged);
     PrepareMarks(TECHNIQUE_LIGHTMAP + fogged);
     PrepareWorld(emissive);
     PrepareMarks(emissive);
     if (!dx7)
         PrepareAll(emissive, VERTDECL_POS_TEX);
-    PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL + fogged, VERTDECL_GENERIC);
     PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL_CACHED + fogged, VERTDECL_STATICMODELCACHE);
     PrepareAll(emissive, VERTDECL_STATICMODELCACHE);
     PrepareWorld(TECHNIQUE_SKY);
     if (dx7)
-        PrepareModelsDx7(fogged);
+        PrepareLitDx7();
     PrepareShadows();
     RB_PrepareSceneTarget(1);
     if (!dx7) {
@@ -330,6 +368,8 @@ void RB_PreparePipelines(void)
     }
     {
         GfxImage *image = feather ? (GfxImage *)dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image : NULL;
+        if (!feather)
+            RB_FxLayer_PrepareDepthPass(dx.device, PrepareDepthPass);
         RB_FxLayer_SceneFloatZ(image ? (void *)image->texture.map : NULL);
         RB_FxLayer_PrepareRun(dx.device, RB_SceneTarget_Samples(), PrepareLayerEffects);
     }
@@ -348,6 +388,7 @@ void RB_PreparePipelines(void)
     backEndData->fogSettings = fog;
     backEnd.resolvedPostSunTarget = postSun;
     backEnd.resolvedSceneTarget = scene;
+    backEnd.currentFeedbackImage = feedback;
     backEnd.currentEntity = entity;
     backEnd.currentEntityLighting = lighting;
     backEnd.projection2D = flat;

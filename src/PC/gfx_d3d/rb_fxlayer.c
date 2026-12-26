@@ -1985,4 +1985,16 @@ void RB_FxLayer_PrepareRun(void *device, int samples, void (*effects)(void))
     }
     s_mode = mode;
 }
+
+/* The same for the pass that draws the scene's depth alone for the layer. */
+void RB_FxLayer_PrepareDepthPass(void *device, void (*scene)(void))
+{
+    int drawn = s_sceneDepthDrawn;
+
+    if (!Setting() || !RB_FxLayer_DepthPassBegin(device))
+        return;
+    scene();
+    RB_FxLayer_DepthPassEnd();
+    s_sceneDepthDrawn = drawn;
+}
 #endif /* COD2_MAC_D3D9 */
