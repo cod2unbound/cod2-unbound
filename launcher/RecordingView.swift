@@ -502,7 +502,7 @@ private struct PlayersList: View {
                         ForEach(team.players) { row($0, scores: part.hasScoreboard) }
                         Color.clear.frame(height: 14)
                     }
-                    Text(part.hasScoreboard ? RecordingPage.scoreboardNote : RecordingPage.noScoreboardNote)
+                    Text(RecordingPage.playersNote(part))
                         .font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 10).padding(.bottom, 14)
                 }
@@ -519,7 +519,7 @@ private struct PlayersList: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if scores {
                 Text(player.score.map(String.init) ?? "–").monospacedDigit().frame(width: 70, alignment: .trailing)
-                Text(player.deaths.map(String.init) ?? "–").monospacedDigit().foregroundStyle(palette.secondary).frame(width: 70, alignment: .trailing)
+                Text("\(player.statistics.deaths)").monospacedDigit().foregroundStyle(palette.secondary).frame(width: 70, alignment: .trailing)
             }
         }
         .font(.system(size: 13)).foregroundStyle(palette.text)
@@ -531,7 +531,7 @@ private struct PlayersList: View {
     private func spoken(_ player: RecordingPage.Player, scores: Bool) -> String {
         var words = [RecordingText.plain(player.name)]
         if player.madeRecording { words.append("made this recording") }
-        if scores, let score = player.score, let deaths = player.deaths { words += ["score \(score)", "\(deaths) death\(deaths == 1 ? "" : "s")"] }
+        if scores, let score = player.score { words.append("score \(score)") }
         return words.joined(separator: ", ")
     }
 }

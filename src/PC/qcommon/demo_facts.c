@@ -37,7 +37,7 @@ enum {
     EVENT_FIRED = 0x9e, EVENT_FIRED_LAST = 0xa0, EVENT_THROWN = 0xa6, EVENTS_KEPT = 4,
     HAND_BUSY_FIRST = 12, HAND_THROWS = 15, HAND_BUSY_LAST = 16, /* the weapon states around a throw */
     CLIPS = 128,
-    BEAMED = 2, /* this flag of a player turns over when he spawns */
+    BEAMED = 2, /* this flag of a player turns over at every spawn */
     /* No weapon fires faster than this, and after a longer gap a magazine tells nothing. */
     SHORTEST_SHOT_MSEC = 50, LONGEST_GAP_MSEC = 1000,
 
@@ -788,7 +788,7 @@ static void Demo_Fired(demoReader_t *r, int slot, int shots, int grenades)
 }
 
 /* The shots and throws among a player's events since the snapshot before. The last four are kept; what was there
- * when he came into sight, or before he spawned, is not counted. */
+ * when the player came into sight, or before a spawn, is not counted. */
 static void Demo_NewEvents(const demoReader_t *r, demoEvents_t *last, int sequence, const int *events, int flags,
                            int *shots, int *grenades)
 {
@@ -807,7 +807,7 @@ static void Demo_NewEvents(const demoReader_t *r, demoEvents_t *last, int sequen
     last->flags = flags;
 }
 
-/* The player the view belongs to: he who recorded, or the one he follows after his death. His magazine is in every
+/* The player the view belongs to: the one who recorded, or whom that one follows after a death. The magazine is in every
  * snapshot, so a shot counts also when its event was pushed out by others or its snapshot is missing. */
 static void Demo_ViewFired(demoReader_t *r, const playerState_t *ps)
 {

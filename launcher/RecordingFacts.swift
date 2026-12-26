@@ -75,12 +75,20 @@ struct RecordingFacts: Decodable, Equatable, Sendable {
     struct Round: Decodable, Equatable, Sendable {
         var number: Int, start: Int, end: Int?, until: Int
         var allies: Int?, axis: Int?
+        var winner: String?, how: String?
+        /// false: the recording began inside the round.
+        var startSeen: Bool?
+        /// Who was on a side from its start until it was decided.
+        var played: [Int]?
     }
     struct Kill: Decodable, Equatable, Sendable {
         var time: Int, round: Int?
         var victim: Int, victimTeam: String?, attacker: Int?, attackerTeam: String?
         var weaponName: String?, way: String?, withBomb: Bool
+        var teamKill: Bool?
     }
+    /// What a player fired and threw in one round, or outside of one.
+    struct Fired: Decodable, Equatable, Sendable { var player: Int, shots: Int, grenades: Int }
     struct Scoreboard: Decodable, Equatable, Sendable {
         struct Row: Decodable, Equatable, Sendable { var player: Int, team: String?, score: Int, deaths: Int }
         var rows: [Row]
@@ -89,6 +97,7 @@ struct RecordingFacts: Decodable, Equatable, Sendable {
         var map: String, mode: String, server: String
         var start: Int, end: Int, recorder: Int?
         var rounds: [Round], kills: [Kill], killCams: [[Int]], scoreboard: Scoreboard?
+        var fired: [Fired]?
     }
     var edition: String, version: String
     var length: Int
@@ -101,6 +110,7 @@ struct RecordingFacts: Decodable, Equatable, Sendable {
             limit.contains(part.start) && limit.contains(part.end) && part.start <= part.end
                 && part.rounds.allSatisfy { limit.contains($0.start) && limit.contains($0.until) && limit.contains($0.end ?? $0.start) }
                 && part.kills.allSatisfy { limit.contains($0.time) }
+                && (part.fired ?? []).allSatisfy { limit.contains($0.shots) && limit.contains($0.grenades) }
         }
     }
 }
@@ -293,6 +303,8 @@ struct RecordingPage: Equatable, Sendable {
         struct ID: Hashable, Sendable { var part: Int, number: Int }
         var id: ID
         var score: String, length: String, spoken: String
+        /// Why it ended, in the list and in words: “Bomb exploded”, “Axis won · bomb exploded”. Empty when it isn't known.
+        var why = "", ended = ""
         /// Where watching it begins.
         var start: Int
     }
@@ -314,14 +326,20 @@ struct RecordingPage: Equatable, Sendable {
         var id: Int
         var name: String
         var madeRecording: Bool
-        var score: Int?, deaths: Int?
+        /// “Allies” or “Axis”; nil without teams.
+        var team: String?
+        /// From the last scoreboard.
+        var score: Int?
+        var statistics = RecordingStatistics()
     }
     struct Team: Equatable, Sendable { var name: String?; var players: [Player] }
     struct Part: Equatable, Sendable, Identifiable {
         var id: Int
         var mapName: String
         var rounds: [Round], kills: [Kill], teams: [Team]
-        var hasScoreboard: Bool
+        var hasScoreboard: Bool, hasKillCams = false
+        /// The name of the player who made the recording.
+        var recorder: String?
     }
     /// The first map, for its picture.
     var map: String
@@ -338,7 +356,6 @@ struct RecordingPage: Equatable, Sendable {
     static let notRecorded = "Weapon not recorded"
     static let killCamNote = "Kills during this player’s kill cams may be missing."
     static let nobodyKilled = "Nobody was killed in this recording."
-    static let scoreboardNote = "The last scoreboard the server sent during the recording."
     static let noScoreboardNote = "This recording has no scoreboard: the server sends one only when someone looks at it."
     static func stopsEarly(at length: String) -> String { "This recording stops early, at \(length). Everything before that is here and can be watched." }
     static func tooLong(at length: String) -> String { "This recording is too long to list in full. The list ends at \(length); you can watch all of it." }
@@ -391,8 +408,9 @@ struct RecordingPage: Equatable, Sendable {
                 if round.end == nil { score = "Cut off"; spokenScore = "cut off" }
                 else if let allies = round.allies, let axis = round.axis { score = "\(allies) – \(axis)"; spokenScore = "Allies \(allies), Axis \(axis)" }
                 else { score = "–"; spokenScore = "" }
-                let spoken = ["Round \(round.number)", spokenScore, RecordingText.spokenTime(length)].filter { !$0.isEmpty }.joined(separator: ", ")
-                return Round(id: .init(part: index, number: round.number), score: score, length: RecordingText.time(length), spoken: spoken, start: round.start)
+                let ending = Self.ending(round)
+                let spoken = ["Round \(round.number)", spokenScore, ending.list.lowercased(), RecordingText.spokenTime(length)].filter { !$0.isEmpty }.joined(separator: ", ")
+                return Round(id: .init(part: index, number: round.number), score: score, length: RecordingText.time(length), spoken: spoken, why: ending.list, ended: ending.words, start: round.start)
             }
             let kills = part.kills.map { kill -> Kill in
                 defer { nextKill += 1 }
@@ -408,9 +426,9 @@ struct RecordingPage: Equatable, Sendable {
                 return Kill(id: nextKill, part: index, round: kill.round, time: RecordingText.time(kill.time), player: player, weapon: weapon, weaponMissing: missing,
                             killed: killed, spoken: "\(RecordingText.spokenTime(kill.time)), \(deed), \(how)", start: max(part.start, kill.time - Self.killLead))
             }
-            let (teams, players) = Self.teams(part, players: facts.players, only: shownParts.count == 1, shown: shown)
+            let (teams, players) = Self.teams(part, players: facts.players, only: shownParts.count == 1, shown: shown, weapon: { Self.weapon($0, weapons) })
             playing.formUnion(players)
-            return Part(id: index, mapName: MapCatalog.displayName(part.map), rounds: rounds, kills: kills, teams: teams, hasScoreboard: part.scoreboard?.rows.isEmpty == false)
+            return Part(id: index, mapName: MapCatalog.displayName(part.map), rounds: rounds, kills: kills, teams: teams, hasScoreboard: part.scoreboard?.rows.isEmpty == false, hasKillCams: !part.killCams.isEmpty, recorder: part.recorder.flatMap(shown))
         }
         map = first.map
         title = RecordingText.place(map: first.map, mode: first.mode)
@@ -439,13 +457,14 @@ struct RecordingPage: Equatable, Sendable {
 
     /// Who played in one part, by side: the scoreboard's rows first, in its order, then others who took part.
     /// Spectators are left out, except the one who made the recording.
-    private static func teams(_ part: RecordingFacts.Part, players: [RecordingFacts.Player], only: Bool, shown: (Int) -> String?) -> ([Team], playing: [Int]) {
-        var side: [Int: String] = [:], order: [Int] = [], scores: [Int: (Int, Int)] = [:]
+    private static func teams(_ part: RecordingFacts.Part, players: [RecordingFacts.Player], only: Bool, shown: (Int) -> String?,
+                              weapon: (RecordingFacts.Kill) -> (String, missing: Bool)) -> ([Team], playing: [Int]) {
+        var side: [Int: String] = [:], order: [Int] = [], scores: [Int: Int] = [:]
         func add(_ id: Int, _ team: String?) {
             guard let team, team != "spectator", side[id] == nil, shown(id) != nil else { return }
             side[id] = team; order.append(id)
         }
-        for row in part.scoreboard?.rows ?? [] where scores[row.player] == nil { scores[row.player] = (row.score, row.deaths); add(row.player, row.team) }
+        for row in part.scoreboard?.rows ?? [] where scores[row.player] == nil { scores[row.player] = row.score; add(row.player, row.team) }
         for kill in part.kills.reversed() {
             add(kill.victim, kill.victimTeam)
             if let attacker = kill.attacker { add(attacker, kill.attackerTeam) }
@@ -455,10 +474,11 @@ struct RecordingPage: Equatable, Sendable {
         if let recorder = part.recorder, side[recorder] == nil, shown(recorder) != nil { side[recorder] = ""; order.append(recorder) }
         // Without a scoreboard the order is the file's own.
         if scores.isEmpty { order.sort() }
+        let statistics = RecordingStatistics.count(part, players: order, teams: side.values.contains { $0 == "allies" || $0 == "axis" }, weapon: weapon)
         func group(_ name: String?, _ keep: (String) -> Bool) -> Team? {
             let ids = order.filter { keep(side[$0] ?? "") }
             return ids.isEmpty ? nil : Team(name: name, players: ids.map {
-                Player(id: $0, name: shown($0) ?? "", madeRecording: $0 == part.recorder, score: scores[$0]?.0, deaths: scores[$0]?.1)
+                Player(id: $0, name: shown($0) ?? "", madeRecording: $0 == part.recorder, team: name, score: scores[$0], statistics: statistics[$0] ?? .init())
             })
         }
         return ([group("Allies") { $0 == "allies" }, group("Axis") { $0 == "axis" }, group(nil) { $0 != "allies" && $0 != "axis" }].compactMap { $0 }, playing)

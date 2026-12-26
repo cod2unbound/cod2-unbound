@@ -86,8 +86,8 @@ typedef struct {
 } demoKill_t;
 
 /* What one player fired and threw between two restarts; nothing is listed for a player who did neither.
- * For the player who recorded it is all of it: his own state is in every snapshot. Of the others a recording has
- * what the server sent him, so it is the least they can have fired. A shot of a machine gun on a mount is not in it. */
+ * For the player who recorded it is all of it: that player's own state is in every snapshot. Of the others a recording
+ * has what the server sent to that player, so it is the least they can have fired. A shot of a machine gun on a mount is not in it. */
 typedef struct {
     int part, round;      /* round is -1 outside a round */
     int player;
