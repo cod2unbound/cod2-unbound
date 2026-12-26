@@ -10,11 +10,11 @@
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 #include "win32/win_frame_trace.h"
 #include "win32/win_graphics_probe.h"
-#if COD2X_FILM
+#endif
+#if COD2X_FILM && (COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9))
 #include "win32/win_film.h"
 #endif
-#endif
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9)
 #include "platform/macos_system.h"
 extern float MacFeatures_GetCPUSpeedInGHz(void);
 extern void WinSleep(DWORD milliseconds);
@@ -662,7 +662,7 @@ const char *RB_Cod2xFilm_D3D9(const Cod2xFilmPass *pass)
 }
 #endif
 
-#if COD2X_FILM && COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2X_FILM && (COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9))
 const char *RB_Cod2xFilm_D3D9(const Cod2xFilmPass *pass)
 {
     RB_SetRenderTarget(R_RENDERTARGET_FRAME_BUFFER);
@@ -854,7 +854,7 @@ static void RB_TouchAllImagesCmd(GfxRenderCommandExecState *execState)
 
 qboolean RB_IsGpuFenceFinished(void)
 {
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     extern int Win_D3D9_GpuFencePending(void *query);
     if (dx.flushGpuQueryIssued && dx.flushGpuQuery && !dx.deviceLost &&
         Win_D3D9_GpuFencePending(dx.flushGpuQuery))
@@ -1498,7 +1498,7 @@ static void RB_InitGpuSyncClock(void)
 
 static inline unsigned int rdtsc_lo(void)
 {
-#if COD2_WINDOWS_NATIVE
+#if COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9
     return (unsigned int)__builtin_ia32_rdtsc();
 #elif defined(COD2_X64) && defined(__APPLE__)
     /* Native synthetic cycles, not a measurement of the original Intel TSC.
@@ -1512,7 +1512,7 @@ static inline unsigned int rdtsc_lo(void)
 #endif
 }
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
 static void RB_WaitForD3D9GpuFence(void)
 {
     uint32_t start = rdtsc_lo();
@@ -1543,7 +1543,7 @@ static void RB_FinishD3D9Gpu(void)
 
 void RB_AdaptiveGpuSyncWait(void)
 {
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9)
     /* API59 retains its void callback. Implement Mac CL_SyncGpu 0x14a726
      * behind that boundary instead of casting a void callback to a query. */
     uint32_t startTime = rdtsc_lo();
@@ -1609,7 +1609,7 @@ void RB_AdaptiveGpuSyncTarget(void)
     byte *dx = (byte *)dx_g;
     int val;
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     if (!RB_IsGpuFenceFinished())
         return;
 #else
@@ -1623,7 +1623,7 @@ void RB_AdaptiveGpuSyncTarget(void)
     }
 #endif
 
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9)
     /* Mac 0xd93c0-0xd93e7 truncates before multiplying by 127. */
     val = (int32_t)((uint32_t)((DxGlobals *)dx)->gpuSyncDelay - 0x4e20u);
     if (val < 0)
@@ -1655,7 +1655,7 @@ static void RB_BACKEND_REGPARM1_ABI RB_EndBenchmarkGpu_impl(void *time)
     dx = (byte *)dx_g;
     ((DxGlobals *)dx)->inScene = 0;
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     RB_FinishD3D9Gpu();
 #else
     while (((DxGlobals *)dx)->flushGpuQueryIssued) {
@@ -1703,7 +1703,7 @@ static void RB_BACKEND_REGPARM1_ABI RB_BeginBenchmarkGpu_impl(void *time)
     void *device;
     void **vtable;
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     RB_FinishD3D9Gpu();
 #else
     dx = (byte *)dx_g;
@@ -4211,7 +4211,7 @@ void RB_ExecuteRenderCommands(const void *data)
     memset(&shadowCookieViews, 0, sizeof(shadowCookieViews));
 #endif
 
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9)
     /* Retire a completed fence after switching sync off, including disabled or
      * lost-device frames. This native cleanup was previously in R_EndFrame. */
     if (((DxGlobals *)dx_g)->gpuSync == 0)
@@ -4297,10 +4297,10 @@ void RB_ExecuteRenderCommands(const void *data)
 
     dx = (char *)dx_g;
     deviceState = ((DxGlobals *)dx)->gpuSync;
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9)
     /* Mac 0xd8a04 waits before drawing only in mode 1. */
     if (deviceState == 1) {
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
         RB_WaitForD3D9GpuFence();
         RB_InsertD3D9GpuFence();
 #else
@@ -4563,7 +4563,7 @@ post_render:
 
     dx = (char *)dx_g;
     deviceState = ((DxGlobals *)dx)->gpuSync;
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9)
     if (deviceState == 3) {
         if (RB_IsGpuFenceFinished()) {
             RB_AdaptiveGpuSyncTarget();
@@ -4582,7 +4582,7 @@ post_render:
             }
             int32_t elapsed = (int32_t)(rdtsc_lo() - startTime);
             if (elapsed >= 0) {
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                 DxGlobals *globals = (DxGlobals *)dx_g;
                 int growth = elapsed / 32;
                 globals->gpuSyncDelay = globals->gpuSyncDelay <= INT32_MAX - growth
@@ -4598,7 +4598,7 @@ post_render:
         ((DxGlobals *)dx_g)->gpuSyncDelay = 0;
         if (deviceState != 2)
             goto done;
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
         RB_WaitForD3D9GpuFence();
 #else
         while (!RB_IsGpuFenceFinished()) {
@@ -4606,7 +4606,7 @@ post_render:
 #endif
     }
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     RB_InsertD3D9GpuFence();
 #else
     glGenFencesAPPLE(1, (unsigned int *)(&g_FenceID));
@@ -4780,7 +4780,7 @@ static void RB_BlendSavedScreenCmd(GfxRenderCommandExecState *execState)
 #endif
     }
 
-#if COD2_MAC_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if COD2_MAC_D3D9 || COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     /* The OpenGL path's copy of the screen is stored bottom row first, which is what the
      * flipped coordinates below undo. The Direct3D copy (StretchRect, RB_SaveScreenCmd)
      * keeps the top row first, and drawn flipped the saved screen hung upside down over

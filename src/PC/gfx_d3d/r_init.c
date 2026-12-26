@@ -10,7 +10,9 @@
 #if COD2_HOSTED
 #include "r_init/01.inc"
 #endif
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9
+#include "platform/macos_display.h"
+#elif COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 #include "win32/win_graphics_probe.h"
 #include "platform/macos_display_modes.h"
 #endif
@@ -73,6 +75,8 @@ extern void R_SyncRenderThread(void);
 extern void RB_SetGammaRamp(const GfxGammaRamp *gammaTable);
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 extern void Win_D3D9_RestoreGammaRamp(void *deviceObject);
+#endif
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
 extern unsigned Win_D3D9_MultisampleLevels(void *d3d, unsigned adapter, int windowed,
                                          int samples, unsigned *colorLevelCount);
 extern HRESULT Win_D3D9_CreateGpuFence(void *device, void **query);
@@ -104,7 +108,7 @@ static void R_CreateParticleCloudBuffer(void);
 static void R_ReleaseForShutdownOrReset(void);
 static Bool R_DisplayModeLess(const _D3DDISPLAYMODE *mode0, const _D3DDISPLAYMODE *mode1);
 void R_UpdateGpuSyncType(void);
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9)
 extern qboolean RB_IsGpuFenceFinished(void);
 extern void RB_AdaptiveGpuSyncWait(void);
 extern void RB_GpuWaited(int ticks);
@@ -265,7 +269,7 @@ static void R_ReleaseForShutdownOrReset(void)
         R_FreeStaticIndexBuffer(dx.particleCloudIndexBuffer);
         dx.particleCloudIndexBuffer = NULL;
     }
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     Win_D3D9_ReleaseGpuFence(dx.flushGpuQuery);
     dx.flushGpuQuery = NULL;
     dx.flushGpuQueryIssued = 0;
@@ -581,7 +585,7 @@ refexport_t *GetRefAPI(int apiVersion, refimport_t *rimp)
 #endif
     RE(328, imp_R_SyncRenderThread);
     RE(332, imp_R_AbortRenderCommands);
-#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9)
     /* Keep API59's layout and void wait ABI. Its native wait callback owns
      * Mac CL_SyncGpu's delay query and polling, with one renderer clock. */
     re.IsGpuFenceFinished = RB_IsGpuFenceFinished;
@@ -726,6 +730,10 @@ static void R_Shutdown(qboolean destroyWindow)
         }
         R_SafeRelease((void **)&dx.device);
         R_SafeRelease((void **)&dx.d3d9);
+#if COD2_LINUX_D3D9
+        /* The Vulkan surface belongs to the device and must retire before its SDL window. */
+        MacDisplay_ReleaseDisplay();
+#endif
 #else
         while (*(int *)(d + 11592) != 0) {
             int idx = *(int *)(d + 11592) - 1;
@@ -905,7 +913,7 @@ static Bool R_CreateForInitOrReset(void)
 #if COD2_RECONCILED
     dx.flushGpuQueryIssued = 0;
     dx.flushGpuQuery = NULL;
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     HRESULT fenceResult = Win_D3D9_CreateGpuFence(dx.device, (void **)&dx.flushGpuQuery);
     if (fenceResult < 0)
         ri.Printf(0, "Direct3D 9 GPU event query unavailable: %s\n", R_ErrorDescription(fenceResult));
@@ -1366,7 +1374,7 @@ static Bool R_InitNativeHardware(void)
     extern const dvar_t *r_gamma;
     extern void *MacDisplay_GetMainWindow(void);
     void *d3d;
-#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if !COD2_LINUX_D3D9 && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     void **methods;
 #endif
 
@@ -1410,7 +1418,7 @@ static Bool R_InitNativeHardware(void)
 #endif
     }
     d3d = dx.d3d9;
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     const int requestedSamples = r_aaSamples->current.integer;
 #else
     methods = *(void ***)d3d;
@@ -1434,12 +1442,17 @@ static Bool R_InitNativeHardware(void)
         ri.Printf(0, "Game window successfully created.\n");
         dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
         dx.multiSampleQuality = 0;
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+#if COD2_LINUX_D3D9
+        const int windowed = 1; /* SDL owns fullscreen. DXVK always presents windowed. */
+#else
+        const int windowed = !fullscreen;
+#endif
         unsigned qualityLevels = 0;
         unsigned colorLevels = 0;
         for (samples = r_aaSamples->current.integer; samples > 1; --samples) {
             qualityLevels = Win_D3D9_MultisampleLevels(
-                d3d, dx.adapterIndex, !fullscreen, samples, &colorLevels);
+                d3d, dx.adapterIndex, windowed, samples, &colorLevels);
             if (qualityLevels) {
                 dx.multiSampleType = (D3DMULTISAMPLE_TYPE)samples;
                 dx.multiSampleQuality = qualityLevels - 1;
@@ -1515,6 +1528,8 @@ static Bool R_InitNativeHardware(void)
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
                 ri.Printf(0, "Direct3D 9 adapter: %s (ordinal %u)\n",
                     Win_D3D9_AdapterName(d3d, dx.adapterIndex), dx.adapterIndex);
+#endif
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
                 if (samples > 1) {
                     ri.Printf(0, "Direct3D 9 anti-aliasing: %ix requested, %ix selected, %u color quality levels, %u usable, using quality %u\n",
                         requestedSamples, samples, colorLevels, qualityLevels, (unsigned)dx.multiSampleQuality);
@@ -1835,6 +1850,16 @@ Bool R_RecoverLostDevice(void)
     Printf(0, "Recovering lost device");
 #endif
 
+#if COD2_LINUX_D3D9
+    /* Recheck the SDL mode before tearing down resources for Reset. */
+    HWND window = (HWND)Win_D3D9_PrepareWindow(dx.windows[0].width, dx.windows[0].height,
+                                               vidConfig.isFullscreen != 0, vidConfig.displayFrequency);
+    if (!window) {
+        R_FatalInitError("Couldn't prepare the Vulkan window for a Direct3D device reset");
+        return 0;
+    }
+    dx.windows[0].hwnd = window;
+#endif
     R_ReleaseAllModels();
     R_ReleaseLostImages();
     Material_ReleaseAll();
@@ -1855,7 +1880,8 @@ Bool R_RecoverLostDevice(void)
 #endif
     int refreshRate = vidConfig.displayFrequency;
     int isFullscreen = vidConfig.isFullscreen != 0;
-#if !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+    /* Windows and DXVK retain the color/depth pair validated at creation. */
+#if !COD2_LINUX_D3D9 && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
 #if COD2_RECONCILED
     int aaSamples = (*(const dvar_t **)imp_r_aaSamples)->current.integer;
     dx.multiSampleType = (D3DMULTISAMPLE_TYPE)0;
