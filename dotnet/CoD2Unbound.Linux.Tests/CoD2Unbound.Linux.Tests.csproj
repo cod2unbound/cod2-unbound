@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../CoD2Unbound.Linux/CoD2Unbound.Linux.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../CoD2Unbound.Core/CoD2Unbound.Core.csproj" />
+    <InternalsVisibleTo Include="CoD2Unbound.Linux.Tests" />
+    <InternalsVisibleTo Include="CoD2Unbound.Linux.App" />
+  </ItemGroup>
+</Project>
