@@ -1183,8 +1183,21 @@ void RB_TessStaticModelCached(const surfaceType_t *surfType)
     Com_Memcpy(dest, src, triIndexCount * 2);
 }
 
-#if COD2_HOSTED
-#include "rb_tess/06.inc"
+#if COD2_RECONCILED && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
+/* The skinned cache submits model BGRA directly. The dynamic tessellation
+ * buffer expects ARGB and reverses the bytes when it uploads each vertex, so
+ * they are reversed here first. Windows marks these vertices instead. */
+static inline void RB_CopySkinnedVertices(byte *dst, const byte *src, int count,
+                                          unsigned stride, unsigned colorOffset)
+{
+    for (int i = 0; i < count; ++i, dst += stride, src += stride) {
+        unsigned int color;
+        memcpy(&color, src + colorOffset, sizeof(color));
+        color = __builtin_bswap32(color);
+        memcpy(dst, src, stride);
+        memcpy(dst + colorOffset, &color, sizeof(color));
+    }
+}
 #endif
 
 void RB_TessXModelSkinned(const surfaceType_t *surfType)
@@ -1289,7 +1302,7 @@ void RB_TessXModelSkinned(const surfaceType_t *surfType)
 
         if (r_rendererInUse->current.integer == 2) {
 
-#if COD2_HOSTED
+#if COD2_RECONCILED && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
             RB_CopySkinnedVertices((byte *)tess + vertBase * sizeof(GfxVertexDx7),
                                   skinSurf->skinnedVert.variant, vertexCount,
                                   sizeof(GfxVertexDx7), offsetof(GfxVertexDx7, color));
@@ -1298,7 +1311,7 @@ void RB_TessXModelSkinned(const surfaceType_t *surfType)
 #endif
         } else {
 
-#if COD2_HOSTED
+#if COD2_RECONCILED && !(COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
             RB_CopySkinnedVertices((byte *)tess + vertBase * sizeof(GfxVertex),
                                   skinSurf->skinnedVert.variant, vertexCount,
                                   sizeof(GfxVertex), offsetof(GfxVertex, color));

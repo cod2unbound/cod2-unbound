@@ -1,7 +1,8 @@
 /* The menu precompiler (src/PC/botlib/l_precomp.c and l_script.c) reads menu
  * files, which a server can supply in a downloaded IWD. Long include names,
  * long pasted tokens, long file names and doubled path separators must stay
- * inside their buffers; ordinary menus read the same tokens as before. */
+ * inside their buffers, and so must a file whose archive names a wrong length
+ * for it; ordinary menus read the same tokens as before. */
 #include "common_types.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -30,7 +31,8 @@ static int failures;
 static struct {
     const char *name;
     const char *text;
-} files[8];
+    int claimed; /* the length its archive names, when that is not the text's own */
+} files[16];
 static int fileCount;
 static const char *openText;
 static int openOffset;
@@ -38,6 +40,7 @@ static char lastOpened[1024];
 
 static void add_file(const char *name, const char *text)
 {
+    CHECK(fileCount < (int)(sizeof(files) / sizeof(files[0])));
     files[fileCount].name = name;
     files[fileCount].text = text;
     ++fileCount;
@@ -52,7 +55,7 @@ int FS_FOpenFileRead(const char *filename, fileHandle_t *file, qboolean uniqueFI
             openText = files[i].text;
             openOffset = 0;
             *file = 1;
-            return (int)strlen(openText);
+            return files[i].claimed ? files[i].claimed : (int)strlen(openText);
         }
     }
     *file = 0;
@@ -61,7 +64,10 @@ int FS_FOpenFileRead(const char *filename, fileHandle_t *file, qboolean uniqueFI
 
 int FS_Read(void *buffer, int len, fileHandle_t f)
 {
-    CHECK(f == 1 && openText);
+    CHECK(f == 1 && openText && len >= 0);
+    const int left = (int)strlen(openText) - openOffset;
+    if (len > left)
+        len = left;
     memcpy(buffer, openText + openOffset, (size_t)len);
     openOffset += len;
     return len;
@@ -212,6 +218,20 @@ int main(void)
     CHECK(!strcmp(tokens[3], "dvar") && !strcmp(tokens[4], "choice_4"));
     CHECK(!strcmp(tokens[5], "text") && !strcmp(tokens[6], "label"));
 
+    /* An archive that names a wrong length for a menu: what is there is read, and nothing past it.
+       Every length up to twice the text's own is tried, and one far beyond it. */
+    static const char menu[] = "menuDef { name \"end\" /* note */ #define W 640\n rect 0 0 W \"480\" }";
+    add_file("ui/length.menu", menu);
+    int whole = read_all("ui/length.menu", tokens, 8);
+    CHECK(whole == 10);
+    for (int length = 1; length <= 2 * (int)sizeof(menu); ++length) {
+        files[fileCount - 1].claimed = length;
+        int count = read_all("ui/length.menu", tokens, 8);
+        CHECK(length < (int)sizeof(menu) - 1 ? count >= 0 && count <= whole : count == whole);
+    }
+    files[fileCount - 1].claimed = 1 << 24;
+    CHECK(read_all("ui/length.menu", tokens, 8) == whole);
+
     free(quoted);
     free(angled);
     free(longName);
@@ -222,6 +242,6 @@ int main(void)
         fprintf(stderr, "%d checks failed\n", failures);
         return 1;
     }
-    puts("menu source: includes, long names, pasted tokens and path separators stay in bounds");
+    puts("menu source: includes, long names, pasted tokens, path separators and wrong lengths stay in bounds");
     return 0;
 }

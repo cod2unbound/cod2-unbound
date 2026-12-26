@@ -26,6 +26,7 @@ int FS_FileClose(FILE *file) { ++closed; return FS_RealFileClose(file); }
 void Com_Memset(void *p, int value, int size) { memset(p, value, size); }
 void Com_Error(int code, const char *fmt, ...) { (void)code; (void)fmt; abort(); }
 int SEH_GetCurrentLanguage(void) { return language; }
+void Sys_LoadingProgress(void) {}
 const char *va(const char *fmt, ...)
 {
     static char result[512];

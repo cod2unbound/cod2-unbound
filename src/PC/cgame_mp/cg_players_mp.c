@@ -227,6 +227,10 @@ static void CG_PlayerFloatSprite(centity_t *cent, MaterialHandle material, float
     origin[2] += (float)height + 82.0f;
 
 draw:
+#if COD2_RECONCILED
+    if (CG_DemoCameraAtIcon(origin))
+        return;
+#endif
     if (fixedScreenSize) {
         radius = (additionalRadiusSize + 10.0f) * 0.0043f;
         drawFlags = 0x3000;
