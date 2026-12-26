@@ -59,9 +59,11 @@ public sealed partial class HostingPage
             Put(Stats, 1, Tile(mapValue, gameType));
             Put(Stats, 2, Tile(Heading(Edition(server)), Caption(server.Rules == HostedRules.Zpam ? "Competitive · zPAM" : "Public rules")));
             Put(Stats, 3, Tile(NumberValue(FormattableString.Invariant($"{server.Port}")), Caption("UDP port")));
+            // Large text needs the room sooner.
+            double scale = new global::Windows.UI.ViewManagement.UISettings().TextScaleFactor;
             Stats.SizeChanged += (_, args) =>
             {
-                bool narrow = args.NewSize.Width < 480;
+                bool narrow = args.NewSize.Width < 480 * scale;
                 for (int index = 0; index < 4; index++)
                 {
                     Stats.ColumnDefinitions[index].Width = narrow && index >= 2 ? new GridLength(0) : Fill;
@@ -90,7 +92,7 @@ public sealed partial class HostingPage
             full.Visibility = Visibility.Collapsed;
             AutomationProperties.SetLiveSetting(full, AutomationLiveSetting.Polite);
             log.TextWrapping = TextWrapping.Wrap;
-            log.LineHeight = 18;
+            log.LineHeight = 18 * scale;
             log.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             log.IsTextSelectionEnabled = true;
             AutomationProperties.SetName(log, "Server log");
@@ -123,7 +125,7 @@ public sealed partial class HostingPage
             Put(Content, 1, logPanel);
             Content.SizeChanged += (_, args) =>
             {
-                bool narrow = args.NewSize.Width < 620;
+                bool narrow = args.NewSize.Width < 620 * scale;
                 Content.ColumnDefinitions[1].Width = narrow ? new GridLength(0) : Fill;
                 Grid.SetRow(logPanel, narrow ? 1 : 0);
                 Grid.SetColumn(logPanel, narrow ? 0 : 1);
@@ -134,7 +136,7 @@ public sealed partial class HostingPage
 
             void ResizePlayerList(object sender, SizeChangedEventArgs args)
             {
-                ResizeLog(Content.ActualWidth < 620);
+                ResizeLog(Content.ActualWidth < 620 * scale);
                 inlineLimit = args.NewSize.Height < 575 ? 3 : 6;
                 UpdatePlayers(HostedDashboard.From(server, page.hosting.DashboardState(page.State(server))));
             }
