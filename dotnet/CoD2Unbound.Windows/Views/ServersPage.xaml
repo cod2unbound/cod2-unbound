@@ -277,6 +277,16 @@
                                             </Border>
                                         </Grid>
                                     </StackPanel>
+                                    <!-- With large text: the room of a full row, so that an answer never moves the rows below. -->
+                                    <StackPanel x:Name="RowRoom" Grid.Column="1" Spacing="6" Opacity="0" IsHitTestVisible="False" Visibility="Collapsed">
+                                        <TextBlock x:Name="RowRoomName" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.AccessibilityView="Raw" />
+                                        <StackPanel>
+                                            <TextBlock x:Name="RowRoomMap" Style="{StaticResource CaptionTextBlockStyle}" AutomationProperties.AccessibilityView="Raw" />
+                                            <Border Style="{StaticResource EditionTag}">
+                                                <TextBlock x:Name="RowRoomTag" Style="{StaticResource CaptionTextBlockStyle}" AutomationProperties.AccessibilityView="Raw" />
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </Grid>
                                 <TextBlock x:Name="RowPlayers" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="NoWrap" />
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">

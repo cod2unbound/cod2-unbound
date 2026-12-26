@@ -262,18 +262,18 @@ public sealed partial class ServersPage : Page
     private GridLength RowPlayersWidth => new(LargeText ? 104 : compactRows ? 48 : 80);
     private GridLength RowPingWidth => new(LargeText ? 104 : compactRows ? 72 : 84);
 
+    // Protect the name column when the details panel and sidebar leave a narrow list. Large text needs more room.
+    private bool Compact(double width) => width > 0 && width < (LargeText ? 740 : 550);
+
     private void OnServerListSizeChanged(object sender, SizeChangedEventArgs args)
     {
-        // Protect the name column when the details panel and sidebar leave a narrow list.
-        bool compact = args.NewSize.Width is > 0 and < 550;
-        if (compact == compactRows)
-            return;
-        compactRows = compact;
-        UpdateServerColumns();
+        if (Compact(args.NewSize.Width) != compactRows)
+            UpdateServerColumns();
     }
 
     private void UpdateServerColumns()
     {
+        compactRows = Compact(ServerList.ActualWidth);
         ColumnHeaders.ColumnSpacing = RowColumnSpacing;
         ColumnHeaders.ColumnDefinitions[0].Width = RowMapWidth;
         ColumnHeaders.ColumnDefinitions[2].Width = RowPlayersWidth;
@@ -299,9 +299,16 @@ public sealed partial class ServersPage : Page
             row.FindName("RowEdition") is Border { Child: TextBlock editionText } edition &&
             row.FindName("RowMod") is Border mod)
         {
-            map.TextWrapping = LargeText ? TextWrapping.Wrap : TextWrapping.NoWrap;
-            map.TextTrimming = LargeText ? TextTrimming.None : TextTrimming.CharacterEllipsis;
-            editionText.TextWrapping = LargeText ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            // Large text: two lines for the name, and in a narrow list for the map and the version too. Every row keeps
+            // that room, filled or not.
+            int lines = LargeText && compactRows ? 2 : 1;
+            SetLines((TextBlock)row.FindName("RowName")!, LargeText ? 2 : 1);
+            SetLines(map, lines);
+            SetLines(editionText, lines);
+            map.MaxWidth = LargeText ? double.PositiveInfinity : 176;
+            ((StackPanel)row.FindName("RowRoom")!).Visibility = IsVisible(LargeText);
+            ((TextBlock)row.FindName("RowRoomName")!).Text = "X\nX";
+            ((TextBlock)row.FindName("RowRoomMap")!).Text = ((TextBlock)row.FindName("RowRoomTag")!).Text = lines == 2 ? "X\nX" : "X";
             Grid.SetColumnSpan(map, LargeText ? 3 : 1);
             Grid.SetRow(edition, LargeText ? 1 : 0);
             Grid.SetColumn(edition, LargeText ? 0 : 1);
@@ -317,9 +324,15 @@ public sealed partial class ServersPage : Page
             }
             else if (!LargeText)
                 tags.RowDefinitions.Clear();
-            mod.MaxWidth = compactRows ? 48 : 80;
             // In a narrow list the map's name needs the room. The mod stands in the details beside it.
-            mod.Visibility = (compactRows && !LargeText) || row.DataContext is not ServerRow entry ? Visibility.Collapsed : entry.ModVisibility;
+            mod.Visibility = compactRows || row.DataContext is not ServerRow entry ? Visibility.Collapsed : entry.ModVisibility;
+        }
+
+        static void SetLines(TextBlock text, int lines)
+        {
+            text.TextWrapping = lines == 1 ? TextWrapping.NoWrap : TextWrapping.Wrap;
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.MaxLines = lines;
         }
     }
 
@@ -329,8 +342,6 @@ public sealed partial class ServersPage : Page
             return;
         ApplyServerRowLayout(row);
         var server = entry.Server;
-        name.TextWrapping = LargeText ? TextWrapping.Wrap : TextWrapping.NoWrap;
-        name.TextTrimming = LargeText ? TextTrimming.None : TextTrimming.CharacterEllipsis;
         if (ServerList.ContainerFromItem(entry) is ListViewItem item)
         {
             AutomationProperties.SetName(item, entry.Label);
