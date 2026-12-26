@@ -14,6 +14,8 @@ struct HostingView: View {
     @FocusState private var onMain: Bool
     @AccessibilityFocusState private var spokenMain: Bool
     @State private var pressedFor: String?
+    /// The server whose start was pressed, until it runs: a start that fails brings its form back a moment later.
+    @State private var startedFor: String?
 
     var body: some View {
         // The reader gives the page the window's size and no minimum of its own, so a wide control
@@ -31,11 +33,13 @@ struct HostingView: View {
         .background(WindowOriginReader(origin: $origin))
         .modifier(HostingToolbar(model: model, hosting: hosting))
         .onChange(of: shown) { old, new in
-            guard let id = pressedFor else { return }
-            pressedFor = nil
+            guard let id = pressedFor ?? startedFor else { return }
+            pressedFor = nil; startedFor = nil
             guard old.id == id, new.id == id else { return }
+            if new.running, hosting.phase(id) == .starting { startedFor = id }
             Task { onMain = true; spokenMain = true }
         }
+        .onChange(of: startedFor.map(hosting.phase)) { _, phase in if case .running = phase { startedFor = nil } }
         .sheet(item: $hosting.exporting) { server in HostingExportSheet(hosting: hosting, server: server).sheetShapeAudit() }
         .sheet(item: $hosting.showingPlayers) { server in HostingPlayersSheet(hosting: hosting, server: server).sheetShapeAudit() }
         .sheet(item: $hosting.editingFiles, onDismiss: { hosting.filesProblem = nil }) { server in HostingFilesSheet(hosting: hosting, server: server).sheetShapeAudit() }
