@@ -46,8 +46,8 @@ player's numbers in a recording. For Mac, Windows and the browser.
   long list.
 - On Windows, the server list stands still while servers answer, also with large
   text.
-- On Windows, the uninstaller opens your game folder after its last message, not
-  over it.
+- On Windows, when the uninstaller couldn't move some of your files to the Recycle
+  Bin, it opens their folder after its last message, not over it.
 - On Windows, a file moved to the Recycle Bin stays where it is when the bin's
   size was changed while the launcher was open. Windows could ask about deleting
   it for good.
