@@ -28,7 +28,7 @@ public static class SteamToolNotes
                 record = new byte[input.Length];
                 input.ReadExactly(record);
             }
-            return Finished(record, Directory.EnumerateFiles(notes).Select(Path.GetFileName).OfType<string>()) &&
+            return RecordFinished(record, Directory.EnumerateFiles(notes).Select(Path.GetFileName).OfType<string>()) &&
                 GameArchives.Required.All(archive => File.Exists(Path.Combine(gameFolder, archive))) &&
                 Directory.EnumerateFiles(Path.Combine(gameFolder, "main"), "localized_*.iwd").Any();
         }
@@ -38,7 +38,7 @@ public static class SteamToolNotes
         }
     }
 
-    internal static bool Finished(byte[] record, IEnumerable<string> names)
+    public static bool RecordFinished(byte[] record, IEnumerable<string> names)
     {
         var lists = names.ToHashSet(StringComparer.Ordinal);
         byte[] text = new byte[MaximumRecord + 1];

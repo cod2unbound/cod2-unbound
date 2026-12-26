@@ -35,7 +35,7 @@ internal static partial class Program
 
         foreach (var row in fixture.RootElement.GetProperty("steamNotes").EnumerateArray())
             Check($"The download tool's record: {row.GetProperty("name").GetString()}", () =>
-                Equal(row.GetProperty("finished").GetBoolean(), SteamToolNotes.Finished(row.GetProperty("record").GetBytesFromBase64(),
+                Equal(row.GetProperty("finished").GetBoolean(), SteamToolNotes.RecordFinished(row.GetProperty("record").GetBytesFromBase64(),
                     [.. row.GetProperty("names").EnumerateArray().Select(name => name.GetString()!)])));
 
         Check("A finished game is taken with the download tool's folder still in it, an unfinished one is not", () =>
