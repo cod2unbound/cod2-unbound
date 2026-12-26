@@ -5,7 +5,7 @@ using System.Text;
 namespace CoD2Unbound.Linux;
 
 // The presentation host serializes edits. Slow archive reads and discovery stay off the UI thread.
-internal sealed class LinuxLauncherSession
+internal sealed partial class LinuxLauncherSession
 {
     private readonly LinuxFolders paths;
     private readonly string installation;
