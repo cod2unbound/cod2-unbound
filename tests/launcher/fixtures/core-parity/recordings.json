@@ -23030,7 +23030,68 @@
       "status" : 0
     }
   ],
-  "swiftRevision" : "7c504bfd54762f0e0e1ed3fdb54682fc25419fd6",
+  "save" : {
+    "cells" : [
+      {
+        "cell" : "\"'=1+1\"",
+        "text" : "=1+1"
+      },
+      {
+        "cell" : "\" '+1\"",
+        "text" : " +1"
+      },
+      {
+        "cell" : "\"'-x\"",
+        "text" : "-x"
+      },
+      {
+        "cell" : "\"'@x\"",
+        "text" : "@x"
+      },
+      {
+        "cell" : "\"a;'=1\"",
+        "text" : "a;=1"
+      },
+      {
+        "cell" : "\"a, '-b\"",
+        "text" : "a, -b"
+      },
+      {
+        "cell" : "\"'＝1\"",
+        "text" : "＝1"
+      },
+      {
+        "cell" : "\"x=1\"",
+        "text" : "x=1"
+      },
+      {
+        "cell" : "\"a\"\"b\"",
+        "text" : "a\"b"
+      },
+      {
+        "cell" : "\"|'=x\"",
+        "text" : "|=x"
+      },
+      {
+        "cell" : "\"\"",
+        "text" : ""
+      }
+    ],
+    "kinds" : [
+      {
+        "detail" : "One row for each player, for Numbers, Excel or another spreadsheet.",
+        "name" : "toujane.sd_1110.csv"
+      },
+      {
+        "detail" : "Everything the page shows: rounds, kills and players, for a program to read.",
+        "name" : "toujane.sd_1110.json"
+      }
+    ],
+    "message" : "Of Toujane · Search & Destroy, for teams that keep their own.",
+    "note" : "What the recording doesn’t hold is left empty, not set to 0. The players’ names are in the file. Chat isn’t.",
+    "title" : "Save the statistics"
+  },
+  "swiftRevision" : "f439f7331ac16b8348f2b2835ab39639aab66370",
   "texts" : [
     {
       "runs" : [
