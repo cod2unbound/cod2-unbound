@@ -19,20 +19,43 @@ internal sealed partial class Window
     LinuxPage? nextPage;
     string Asset(string name) => Path.Combine(AppContext.BaseDirectory, "Assets", name);
 
+    // GTK sizes the content in logical units. The game mode may include
+    // desktop panels and uses a different scale on high-density displays.
+    void SetInitialSize()
+    {
+        const int width = 1280, height = 800;
+        nint connection = gdk_display_get_default();
+        nint monitor = gdk_display_get_primary_monitor(connection);
+        if (monitor == 0) monitor = gdk_display_get_monitor(connection, 0);
+        if (monitor != 0)
+        {
+            gdk_monitor_get_workarea(monitor, out var area);
+            // Leave room for decorations when restoring a maximized window.
+            if (area.Width > 0 && area.Height > 0 &&
+                (area.Width < width + 64 || area.Height < height + 100))
+            {
+                gtk_window_set_default_size(win, Math.Min(width, Math.Max(1, area.Width - 64)),
+                    Math.Min(height, Math.Max(1, area.Height - 100)));
+                gtk_window_maximize(win);
+                return;
+            }
+        }
+        gtk_window_set_default_size(win, width, height);
+    }
+
     Window(LinuxLauncher host,GtkContext context,ImmutableArray<LinuxDisplay> panels)
     {
         launcher=host;
         displayInventory=panels;
-        var panel=LinuxDisplays.Selected(panels);
-        display=panel;
+        display=LinuxDisplays.Selected(panels);
         app=host.Session;
         ui=context;
         ConfigureTheme();
         win=gtk_window_new(0);
         gtk_window_set_title(win,"CoD2 Unbound");
         InstallCommands();
-        gtk_window_set_default_size(win,Math.Min(1280,panel?.Desktop.Width??1280),Math.Min(800,panel?.Desktop.Height??800));
         gtk_window_set_position(win,1);
+        SetInitialSize();
         On(win,"delete-event",(CloseCallback)((_,_,_)=>{Queue(CloseAsync);return 1;}),true);
         area=gtk_overlay_new();
         gtk_container_add(win,area);

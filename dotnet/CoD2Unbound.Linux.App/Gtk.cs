@@ -10,6 +10,12 @@ internal static class Gtk {
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_main_quit();
     [DllImport("libgtk-3.so.0")] internal static extern nint gtk_window_new(int x0);
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_window_set_title(nint x0, string x1);
+    [StructLayout(LayoutKind.Sequential)] internal struct WorkArea { internal int X, Y, Width, Height; }
+    [DllImport("libgdk-3.so.0")] internal static extern nint gdk_display_get_default();
+    [DllImport("libgdk-3.so.0")] internal static extern nint gdk_display_get_primary_monitor(nint display);
+    [DllImport("libgdk-3.so.0")] internal static extern nint gdk_display_get_monitor(nint display, int index);
+    [DllImport("libgdk-3.so.0")] internal static extern void gdk_monitor_get_workarea(nint monitor, out WorkArea area);
+    [DllImport("libgtk-3.so.0")] internal static extern void gtk_window_maximize(nint window);
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_window_set_default_size(nint x0, int x1, int x2);
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_window_set_resizable(nint x0, bool x1);
     [DllImport("libgtk-3.so.0")] internal static extern void gtk_window_set_focus(nint x0, nint x1);

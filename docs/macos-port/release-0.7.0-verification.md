@@ -57,6 +57,15 @@ configuration and a server link to the first window for review. The
 1280 × 800 Xvfb run checked window dimensions at each step. An actual
 handheld still needs input, keyboard, layout and Game Mode tests.
 
+A separate Wayland check caught a placement problem missed by the Xvfb
+size check. In a fresh 1280 × 800 Weston session the first window hid the
+setup buttons below the desktop. On a 1320 × 830 desktop it hid Quit.
+The revised launcher opened maximized on both. At 1280 × 800, the first
+and last setup buttons were visible, and the sidebar still showed Quit
+after restoring the window. To repeat, start with a fresh test profile,
+inspect Welcome and Ready before resizing, then double-click the title
+bar on Home and check the bottom of the sidebar again.
+
 - **Archive.** Installing the optional launcher entries twice and removing
   them twice succeeded on Ubuntu. The desktop recognized the three server
   and setup link schemes, configuration files and recordings.
