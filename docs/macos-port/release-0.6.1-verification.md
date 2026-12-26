@@ -153,8 +153,10 @@ both editions.
 ## Automated checks
 
 Page tests, the tests of both source exports, the relay and policy tests, the engine
-fixtures with the platform tests, the Windows core tests and the record of
-differences from the original passed.
+fixtures with the platform tests, the Windows core tests, the Mac launcher's tests that
+open no window and the record of differences from the original passed. Three tests had
+failed because they compiled parts of the engine without a switch the programs have. The
+tests were corrected, the engine was right.
 
 ## Not checked
 
