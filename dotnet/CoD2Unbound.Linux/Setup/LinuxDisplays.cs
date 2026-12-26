@@ -79,6 +79,11 @@ internal static class LinuxDisplays
         info.ArgumentList.Add(Probe);
         info.Environment.Clear();
         info.Environment[Child] = "1";
+        // Keep the probe on the bundled SDL, independently of the caller’s
+        // library path. The probe clears the environment before it starts.
+        string libraries = Path.Join(AppContext.BaseDirectory, "lib");
+        if (new LinuxGameFiles().IsRegularFile(libraries, "libSDL3.so.0"))
+            info.Environment["LD_LIBRARY_PATH"] = libraries;
         // A framework-dependent apphost can be using a private SDK installation.
         var runtime = new DirectoryInfo(RuntimeEnvironment.GetRuntimeDirectory());
         if (runtime.Parent?.Name == "Microsoft.NETCore.App" && runtime.Parent.Parent?.Parent is { } sdk)
