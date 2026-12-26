@@ -1,23 +1,52 @@
-# Building the Linux game
+# Building CoD2 Unbound for Linux
 
-The optional x86-64 client uses SDL for its window, sound and input. DXVK Native
-presents the game's Direct3D 9 frames through Vulkan. The [dedicated server](server.md)
-builds independently and requires none of these libraries.
+The x86-64 build produces a launcher archive, an AppImage, a Flatpak bundle
+and a separate [dedicated server archive](../scripts/linux/server/BUILD.md).
+Each includes Original 1.3 and CoD2x. The desktop packages also contain both
+servers for Hosting, the GTK 3 launcher with its .NET runtime, and one
+recording reader shared by both editions. Game files and user settings
+stay outside the build. See the [desktop guide](../scripts/linux/README.md)
+and [server guide](../scripts/linux/server/README.md) for running the packages.
 
-The client checks for a 64-bit Vulkan loader and a graphics driver supporting
-Vulkan 1.3 or later before starting DXVK. The version alone does not establish
-device compatibility. If startup reports an older driver, check the device
-API version with `vulkaninfo --summary` and update the driver for that GPU.
+The client uses SDL for its window, sound and input. DXVK Native presents
+Direct3D 9 frames through Vulkan. The client checks for a 64-bit loader and
+Vulkan 1.3 or later. Device features and driver support also matter. Check
+the adapter and driver with `vulkaninfo --summary` on the target machine.
 
-## Local build inputs
+## Prepare the offline build
 
-Use a Linux x86-64 build environment with GCC and G++ 14, CMake, Ninja, GNU make,
-Bison, Flex, pkg-config, Perl with JSON, Python 3 and the development files for zlib,
-curl, OpenGL, X11, Wayland, Vulkan, ALSA, PulseAudio and PipeWire. The compatibility
-library and DXVK must use the same SDL 3 runtime.
+Use a clean checkout and a fresh Linux x86-64 build environment. The examples
+use Bash from the repository root, an ordinary user and local inputs. Keep
+the same shell for all the build steps. Use the same source revision, source
+and build paths, tool versions, system packages and timestamp for repeat
+builds. Record the output hashes before comparing runs.
 
-Place these files in one directory. The [build script](../scripts/build-linux-client-deps.sh)
-checks each SHA-256 before extraction and does not fetch files.
+- The native tools are GCC and G++ 14 at `/usr/bin/gcc-14` and
+  `/usr/bin/g++-14`, CMake, Ninja, GNU make, Bison, Flex, pkg-config, Perl
+  with JSON, Python 3, Git, GNU tar, gzip and xz. Include development files
+  for zlib, libcurl, OpenGL, X11, Wayland, Vulkan, ALSA, PulseAudio and
+  PipeWire. Use shared system zlib and libcurl.
+- The launcher uses the Linux .NET SDK **10.0.404** pinned by
+  [global.json](../dotnet/global.json). The SDK and the packaged runtime
+  have different version numbers. The [launcher checks](../dotnet/test.sh)
+  also pin the SDK image by digest. The repository includes the artwork,
+  fonts, catalogues and project lock files.
+- Packaging needs GNU binutils, coreutils, findutils, grep, sed, awk and
+  `desktop-file-validate` from desktop-file-utils. The format-specific
+  tools used here are squashfs-tools 4.6.1 with zstd and Flatpak 1.14.6.
+  The Flatpak inspection example also uses the OSTree CLI.
+
+Prepare the following inputs before disabling network access. The commands
+below assume `inputs/archives`, `inputs/feed` and `inputs/runtime-x86_64`
+under a local directory of your choice. Keep the inputs outside the source
+and output directories.
+
+### Native archives
+
+Place these six files in `archives/`. The [SDK script](../scripts/build-linux-client-deps.sh)
+checks the SHA-256 of every archive and of the extracted DXVK library.
+The desktop packages require the unmodified DXVK Native 3.1.1 library.
+SDL 2 compatibility and DXVK use the same SDL 3 runtime.
 
 | Component | Archive |
 | --- | --- |
@@ -28,31 +57,223 @@ checks each SHA-256 before extraction and does not fetch files.
 | [SPIR-V headers](https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz) | `SPIRV-Headers-vulkan-sdk-1.4.363.0.tar.gz` |
 | [DXVK Native](https://github.com/doitsujin/dxvk/releases/download/v3.1.1/dxvk-native-3.1.1-steamrt-sniper.tar.gz) | `dxvk-native-3.1.1-steamrt-sniper.tar.gz` |
 
-From the repository root, choose a fresh writable installation directory with
-no spaces. Use separate build directories for the two editions.
+### Launcher feed and AppImage runtime
 
-```sh
-export CC=gcc-14 CXX=g++-14
-export CMAKE_PREFIX_PATH="$HOME/cod2-client-sdk"
-bash scripts/build-linux-client-deps.sh /path/to/archives "$CMAKE_PREFIX_PATH"
-(cd "$CMAKE_PREFIX_PATH" && sha256sum --strict -c installed.sha256)
-export LD_LIBRARY_PATH="$CMAKE_PREFIX_PATH/lib"
-cmake -G Ninja -S . -B build/linux-plain -DCOD2_X64=ON -DCOD2_LINUX_CLIENT=ON
-cmake -G Ninja -S . -B build/linux-codx -DCOD2_X64=ON -DCOD2_LINUX_CLIENT=ON \
-    -DCOD2_FEATURE_CFLAGS=-DCOD2_CODX=1
+Put these four files directly in `feed/`. The [launcher script](../scripts/linux/launcher.sh)
+checks their SHA-256 values before restore. The DXVK license is a separate
+file from the header notices in the native archive.
+
+| Source | Local file |
+| --- | --- |
+| [NuGet runtime](https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.linux-x64/10.0.15/microsoft.netcore.app.runtime.linux-x64.10.0.15.nupkg) | `microsoft.netcore.app.runtime.linux-x64.10.0.15.nupkg` |
+| [NuGet app host](https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.host.linux-x64/10.0.15/microsoft.netcore.app.host.linux-x64.10.0.15.nupkg) | `microsoft.netcore.app.host.linux-x64.10.0.15.nupkg` |
+| [Bouncy Castle](https://api.nuget.org/v3-flatcontainer/bouncycastle.cryptography/2.7.0/bouncycastle.cryptography.2.7.0.nupkg) | `bouncycastle.cryptography.2.7.0.nupkg` |
+| [DXVK v3.1.1 license](https://raw.githubusercontent.com/doitsujin/dxvk/v3.1.1/LICENSE) | `dxvk-3.1.1-LICENSE.txt` |
+
+For AppImage, place the static [type 2 runtime](https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64)
+at `inputs/runtime-x86_64`. The continuous release can change. The
+[image script](../scripts/linux/appimage.sh) requires asset 657374641 at
+revision `fedfad51acc2860b2916a1eef32ba4a500ff31ef`, 944,632 bytes,
+SHA-256 `617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46`.
+Keep the matching file with the build inputs.
+
+## Build the native programs
+
+Choose an output path without spaces or colons. Use new paths for the
+output and both CMake builds. The SDK script uses its fixed timestamp of
+1704067200. The game and packagers below use the source commit time.
+If building from a full source snapshot without Git metadata, supply
+the matching revision and Unix timestamp directly.
+
+```bash
+set -euo pipefail
+umask 022
+inputs=/path/to/inputs
+out="$PWD/output/linux-0.7.0"
+version=0.7.0
+revision=$(git rev-parse --short=8 HEAD)
+SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
+mkdir -p "$PWD/output"
+mkdir "$out"
+sdk="$out/client-sdk"
+bash scripts/build-linux-client-deps.sh "$inputs/archives" "$sdk" 3.1.1
+(cd "$sdk" && sha256sum --strict -c installed.sha256)
+
+export CC=gcc-14 CXX=g++-14 CMAKE_PREFIX_PATH="$sdk"
+export PKG_CONFIG_PATH="$sdk/lib/pkgconfig" LD_LIBRARY_PATH="$sdk/lib"
 for edition in plain codx; do
-    cmake --build "build/linux-$edition" --parallel 3 --target cod2_linux cod2_lnxded
+    flags=
+    if [[ $edition == codx ]]; then flags=-DCOD2_CODX=1; fi
+    dir="build/linux-$edition"
+    test ! -e "$dir"
+    cmake -G Ninja -S . -B "$dir" \
+        -DCOD2_X64=ON -DCOD2_LINUX_CLIENT=ON -DCOD2_FEATURE_CFLAGS="$flags" \
+        -DCMAKE_SKIP_RPATH=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DCOD2_GIT_HASH="$revision" -DSDL2_DIR="$sdk/lib/cmake/SDL2" \
+        -DCOD2_DXVK_D3D9="$sdk/lib/libdxvk_d3d9.so" \
+        -DCOD2_DXVK_INCLUDE="$sdk/include/dxvk" \
+        -DCOD2_VKD3D_SHADER="$sdk/lib/libvkd3d-shader.so" \
+        -DCOD2_VKD3D_INCLUDE="$sdk/include"
+    cmake --build "$dir" --parallel 3 --target cod2_linux cod2_lnxded
+done
+cmake --build build/linux-plain --parallel 3 --target cod2_demofacts
+test -x build/linux-plain/demofacts
+```
+
+The build-tree executables use `LD_LIBRARY_PATH` to find the client SDK.
+The package scripts reject native executables containing `RPATH` or
+`RUNPATH`. The reader target is named `cod2_demofacts` and produces
+`demofacts` at the top of the Original build directory. For a server-only
+build omit the client SDK and client flags, build `cod2_lnxded` twice with
+the same edition flags, then follow the [server packaging instructions](../scripts/linux/server/BUILD.md).
+
+## Publish the launcher and assemble the packages
+
+Use the full checkout so the launcher can copy its shared resources and
+notices. The script checks the portable lock files in a temporary copy,
+restores for `linux-x64` from the local feed, then publishes a self-contained
+Release build with .NET 10.0.15. Keep its output directory dedicated to this
+build. The package script copies its runtime files and assets by extension.
+
+```bash
+unset LD_LIBRARY_PATH
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false DOTNET_NOLOGO=1
+(cd dotnet && test "$(dotnet --version)" = 10.0.404)
+bash scripts/linux/launcher.sh "$inputs/feed" "$sdk/licenses" "$out/launcher"
+
+plain=build/linux-plain
+codx=build/linux-codx
+bash scripts/linux/server/package.sh "$version" "$plain/cod2_lnxded" \
+    "$codx/cod2_lnxded" "$out/dedicated"
+bash scripts/linux/package.sh "$version" "$out/launcher" "$sdk" \
+    "$plain" "$codx" "$out/client"
+stem="CoD2-Unbound-$version-linux-x86_64"
+stage="$out/client/$stem"
+bash scripts/linux/appimage.sh "$stage" "$version" "$out/formats" "$inputs/runtime-x86_64"
+bash scripts/linux/flatpak.sh "$stage" "$version" "$out/formats"
+```
+
+The [client packager](../scripts/linux/package.sh) leaves the staged
+installation beside its archive.
+Keep that tree unchanged for the two format scripts. The entry point
+`bin/cod2-unbound` sets up the packaged libraries for the launcher,
+display probe and games.
+
+| Output relative to `$out` | Contents |
+| --- | --- |
+| `client/CoD2-Unbound-0.7.0-linux-x86_64.tar.gz` | Complete desktop tree with optional per-user integration scripts |
+| `dedicated/CoD2-Unbound-0.7.0-linux-x86_64-server.tar.gz` | Two headless servers, sample config, dependency list and notices |
+| `formats/CoD2-Unbound-0.7.0-x86_64.AppImage` | Static runtime, AppRun and compressed desktop tree |
+| `formats/CoD2-Unbound-0.7.0-x86_64.flatpak` | Unsigned single-file bundle for `com.cod2unbound.App`, stable branch |
+
+Each file has a matching `.sha256` file. No signing or upload occurs.
+The [Flatpak script](../scripts/linux/flatpak.sh) exports without an installed
+SDK, runtime or remote. It targets `org.gnome.Platform/x86_64/50` for
+execution. Use the normal sandboxed icon check on a desktop. In an
+already isolated offline build container that cannot create nested user
+namespaces, set `COD2_ISOLATED_ICON_CHECK=1` for this script only. That
+mode checks the three exact icon hashes before running the export check
+without its nested sandbox. It leaves application permissions unchanged.
+
+## Check the packages
+
+Run the following with the same shell variables in a private Linux
+environment. The checks use each package’s own libraries. Verify the
+archive checksums before extracting and keep results outside the payloads.
+
+```bash
+for folder in client dedicated formats; do
+    (cd "$out/$folder" && sha256sum --strict -c ./*.sha256)
+done
+check="$out/check"
+mkdir -m 700 "$check"
+tar -xzf "$out/client/$stem.tar.gz" -C "$check"
+tar -xzf "$out/dedicated/$stem-server.tar.gz" -C "$check"
+(cd "$check/$stem-server" && sha256sum --strict -c SHA256SUMS)
+kit="$check/$stem"
+app="$kit/lib/cod2-unbound"
+for binary in "$app"/engine/{plain,codx}/{cod2_linux,cod2_lnxded} "$app/demofacts"; do
+    LD_LIBRARY_PATH="$app/lib" ldd "$binary" > "$check/dependencies"
+    if grep -F -e 'not found' -e "$sdk" "$check/dependencies"; then exit 1; fi
 done
 ```
 
-## Local smoke test
+To compare the three desktop payloads offline, extract the AppImage
+in its own directory and import the Flatpak into a fresh local
+OSTree repository. This runs the AppImage extraction code. Only use
+artifacts from your trusted build.
+
+```bash
+mkdir "$check/image"
+(cd "$check/image" && "$out/formats/CoD2-Unbound-$version-x86_64.AppImage" --appimage-extract)
+repo="$check/repo"
+ostree --repo="$repo" init --mode=archive-z2
+flatpak build-import-bundle "$repo" "$out/formats/CoD2-Unbound-$version-x86_64.flatpak"
+ostree --repo="$repo" fsck
+ostree --repo="$repo" checkout --user-mode app/com.cod2unbound.App/x86_64/stable "$check/bundle"
+cat "$check/bundle/metadata"
+image="$check/image/squashfs-root/usr"
+bundle="$check/bundle/files"
+test -f "$image/lib/cod2-unbound/appimage"
+test -f "$bundle/lib/cod2-unbound/flatpak"
+for prefix in "$image" "$bundle"; do
+    for binary in CoD2Unbound.Linux.App demofacts engine/{plain,codx}/{cod2_linux,cod2_lnxded}; do
+        cmp "$app/$binary" "$prefix/lib/cod2-unbound/$binary"
+    done
+done
+```
+
+### Launcher and local play
+
+Use a disposable guest with only loopback networking, an unprivileged user,
+Python 3, GTK 3, librsvg, fontconfig and fonts, Xvfb, xauth, xdotool,
+`dbus-run-session`, `gdbus` and AT-SPI 2. The system also supplies libcurl,
+ICU, OpenSSL, zlib, the GCC runtime, X11 and graphics libraries. The Ubuntu
+24.04 native build requires glibc 2.38 or newer. Check symbol requirements
+again when changing the build environment.
+
+The first test uses synthetic archives and a temporary home. It runs setup,
+reopens the launcher and checks reviews for recordings, configurations and
+server links. The second test needs the Vulkan loader, a suitable driver
+and a read-only licensed stock game folder containing `main/`. It starts
+Original 1.3 through the launcher and joins a server on loopback with
+synthetic credentials. The last two runs exercise both packaged dedicated
+servers independently.
+
+```bash
+game=/path/to/read-only-game
+python3 -IB tests/linux/desktop.py "$kit" --output "$check/desktop"
+python3 -IB tests/linux/desktop_match.py "$kit" --data "$game" --output "$check/match"
+# On a machine with the hardware information required by CoD2x:
+python3 -IB tests/linux/desktop_match.py "$kit" --edition codx --data "$game" --output "$check/match-codx"
+for edition in plain codx; do
+    python3 -IB tests/linux/server.py "$check/$stem-server/engine/$edition/cod2_lnxded" \
+        --data "$game" --output "$check/server-$edition"
+done
+```
+
+Repeat the desktop check with `"$image"` and `"$bundle"` and fresh
+output paths to test their extracted files. Keep captures, profiles
+and logs private. For headless software rendering, set `VK_DRIVER_FILES`
+to the absolute path of the system’s Mesa lavapipe ICD JSON file.
+
+Test a mounted AppImage and an installed Flatpak separately on a Linux
+desktop. The Flatpak needs its matching GNOME runtime and desktop portals.
+Check game folder access, desktop link and file activation, sound and input,
+and both game editions in each installed format. Extracted files alone
+cannot demonstrate FUSE mounting, sandbox permissions or GPU compatibility.
+
+## Smoke test the build directory
 
 Run inside an isolated Linux environment with only loopback networking, an
 X server, a Vulkan driver and a read-only copy of the licensed stock archives
 under `main/`. Use a fresh private output directory outside the data folder.
-The example uses a virtual X server and silent audio.
+The example uses a virtual X server and silent audio. Repeat with
+`dir=build/linux-codx` and a fresh results directory for CoD2x.
 
 ```sh
+export LD_LIBRARY_PATH="$CMAKE_PREFIX_PATH/lib"
 dir=build/linux-plain
 SDL_AUDIODRIVER=dummy SDL_AUDIO_DRIVER=dummy \
     xvfb-run -a -s '-screen 0 1280x720x24 -nolisten tcp' \
@@ -77,6 +298,7 @@ selects a microphone nor plays through the desktop's default device.
 
 ```sh
 export COD2_PREFIX="$CMAKE_PREFIX_PATH"
+export LD_LIBRARY_PATH="$COD2_PREFIX/lib"
 export PKG_CONFIG_PATH="$COD2_PREFIX/lib/pkgconfig"
 export DXVK_CONFIG="dxvk.numCompilerThreads = 2"
 bash tests/linux/gamepad.sh
