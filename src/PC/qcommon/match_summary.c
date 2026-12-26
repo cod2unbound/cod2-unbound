@@ -207,12 +207,12 @@ void MatchSummary_Frame(int rawMsec, int frameBudgetMsec, int capFPS)
 #endif
         if (memoryMB > match.memoryPeakMB)
             match.memoryPeakMB = memoryMB;
-        if (match.hitchCount < MATCH_HITCH_LIMIT) {
+        if (match.hitchCount < MATCH_HITCH_LIMIT)
             match.hitches[match.hitchCount] = (MatchHitch){at, match.frames, rawMsec, activity, window, memoryMB};
 #if COD2_MAC_D3D9
+        if (match.hitchCount < MATCH_HITCH_LIMIT)
             match.hitches[match.hitchCount].gpuMS = gpuMS;
 #endif
-        }
         ++match.hitchCount;
     }
     ++match.histogram[rawMsec < MATCH_HISTOGRAM_LIMIT ? rawMsec : MATCH_HISTOGRAM_LIMIT];

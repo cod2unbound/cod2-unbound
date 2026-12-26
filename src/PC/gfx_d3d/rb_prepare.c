@@ -33,6 +33,12 @@ extern void RB_SetRenderTarget(GfxRenderTargetId newTargetId);
 extern void RB_PrepareSceneTarget(int scene); /* rb_backend.c */
 extern void MacD3D9_PrepareDraws(void *device, int on, unsigned waitMS); /* mac_d3d9.c */
 extern int R_UseZFeather(void);
+extern int RB_SceneTarget_Samples(void);
+/* rb_fxlayer.c */
+extern int RB_FxLayer_Holds(unsigned stateBits0, unsigned stateBits1);
+extern void RB_FxLayer_SceneFloatZ(void *texture);
+extern void RB_FxLayer_DepthOnly(void *device, int on);
+extern void RB_FxLayer_PrepareRun(void *device, int samples, void (*effects)(void));
 
 extern r_backEndGlobals_t backEnd;
 extern r_global_permanent_t rgp;
@@ -45,6 +51,9 @@ extern const dvar_t *r_fullbright;
 
 enum { PREPARE_WAIT_MS = 400, NO_LIGHTMAP = 0x1f, MAX_MATERIALS = 1024, ARG_CODE_SAMPLER = 3 };
 
+enum { SORT_KEY_EFFECTS = 25, STATE1_DECAL = 0x30 };
+
+static int emissive; /* the technique this frame's effects are drawn with */
 static unsigned char worldLightmap[MAX_MATERIALS]; /* 1 + the lightmap of a surface with this material */
 
 static int StateMapFits(const Material *material, const MaterialStateMap *map)
@@ -77,6 +86,8 @@ static int SamplerFits(const MaterialShaderArgument *arg, int lightmap)
     case TEXTURE_SRC_CODE_LIGHTMAP_2:
     case TEXTURE_SRC_CODE_LIGHTMAP_3:
         return world && lightmap != NO_LIGHTMAP && lightmap < world->lightmapCount;
+    case TEXTURE_SRC_CODE_SMODEL_LIGHTING:
+        return world && world->smodelLightingImage;
     case TEXTURE_SRC_CODE_SKY:
         return world && world->skyImage;
     case TEXTURE_SRC_CODE_OUTDOOR:
@@ -88,7 +99,7 @@ static int SamplerFits(const MaterialShaderArgument *arg, int lightmap)
 
 /* Whether the game could draw the material this way. The draw code ends the game over
  * a material that does not fit its technique, and here every pair is tried. */
-static int Drawable(const Material *material, const MaterialTechnique *technique, int lightmap)
+static int Drawable(const Material *material, const MaterialTechnique *technique, MaterialVertexDeclType decl, int lightmap)
 {
     int dx7 = r_rendererInUse->current.integer == 2;
     for (int pass = 0; pass < technique->passCount; ++pass) {
@@ -99,7 +110,8 @@ static int Drawable(const Material *material, const MaterialTechnique *technique
                 return 0;
         } else {
             const MaterialPassDx9 *p = &technique->passArray.dx9[pass];
-            if (!StateMapFits(material, p->stateMap) || !p->vertexShader || !p->pixelShader)
+            if (!StateMapFits(material, p->stateMap) || !p->vertexShader || !p->pixelShader || !p->vertexDecl ||
+                !p->vertexDecl->decl[decl])
                 return 0;
             for (int arg = 0; arg < p->pixelArgCount; ++arg)
                 if (!SamplerFits(&p->pixelArgs[arg], lightmap))
@@ -120,7 +132,7 @@ static void Prepare(const Material *material, int techType, MaterialVertexDeclTy
     if (!material || !material->techniqueSet)
         return;
     const MaterialTechnique *technique = material->techniqueSet->techniques[techType];
-    if (!technique || !Drawable(material, technique, lightmap))
+    if (!technique || !Drawable(material, technique, decl, lightmap))
         return;
     /* The buffers and strides RB_EndSurface and rb_tess.c draw each layout from. */
     if (decl == VERTDECL_WORLD) {
@@ -129,6 +141,9 @@ static void Prepare(const Material *material, int techType, MaterialVertexDeclTy
     } else if (decl == VERTDECL_STATICMODELCACHE) {
         vb = dx.smodelCacheVb;
         stride = dx7 ? 0x18 : 0x40;
+    } else if (decl == VERTDECL_POS_TEX) {
+        vb = dx.particleCloudVertexBuffer;
+        stride = 0x14;
     } else {
         vb = dx.dynamicVertexBuffer ? (IDirect3DVertexBuffer9 *)dx.dynamicVertexBuffer->buffer : NULL;
         stride = dx7 ? 0x24 : 0x40;
@@ -157,6 +172,28 @@ static void PrepareWorld(int techType)
             Prepare(rgp.sortedMaterials[i], techType, VERTDECL_WORLD, worldLightmap[i] - 1);
 }
 
+/* Marks (bullet holes, burns) lie on the map's surfaces and are drawn as those are. */
+static void PrepareMarks(int techType)
+{
+    for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i)
+        if (!worldLightmap[i] && (rgp.sortedMaterials[i]->stateBits[1] & STATE1_DECAL))
+            Prepare(rgp.sortedMaterials[i], techType, VERTDECL_WORLD, rgp.world->lightmapCount ? 0 : NO_LIGHTMAP);
+}
+
+/* The effects the layer can hold (rb_backend.c: RB_SurfInFxLayer). */
+static void PrepareLayerEffects(void)
+{
+    for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i) {
+        const Material *material = rgp.sortedMaterials[i];
+        if (material->info.sortKey >= SORT_KEY_EFFECTS &&
+            RB_FxLayer_Holds((unsigned)material->stateBits[0], (unsigned)material->stateBits[1])) {
+            Prepare(material, emissive, VERTDECL_GENERIC, NO_LIGHTMAP);
+            if (r_rendererInUse->current.integer != 2)
+                Prepare(material, emissive, VERTDECL_POS_TEX, NO_LIGHTMAP);
+        }
+    }
+}
+
 void RB_PreparePipelines(void)
 {
     const GfxWorld *world = rgp.world;
@@ -167,8 +204,9 @@ void RB_PreparePipelines(void)
     GfxEntity *entity = backEnd.currentEntity;
     GfxEntityLighting *lighting = backEnd.currentEntityLighting;
     Bool flat = backEnd.projection2D;
+    GfxLightDef *lights[2] = { backEnd.light[0].def, backEnd.light[1].def };
 
-    if (!world || r_fullbright->current.enabled)
+    if (!world || !rgp.dlightDef || r_fullbright->current.enabled)
         return;
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
@@ -188,6 +226,7 @@ void RB_PreparePipelines(void)
     backEnd.resolvedSceneTarget = R_RENDERTARGET_RESOLVED_SCENE;
     backEnd.currentEntity = &backEnd.worldEntity;
     backEnd.currentEntityLighting = NULL;
+    backEnd.light[0].def = backEnd.light[1].def = rgp.dlightDef; /* no light is set before the first scene */
 
     MacD3D9_PrepareDraws(dx.device, 1, 0);
 
@@ -197,21 +236,39 @@ void RB_PreparePipelines(void)
 
     backEnd.projection2D = 0;
     RB_PrepareSceneTarget(1);
-    PrepareAll((feather ? TECHNIQUE_EMISSIVE_FEATHERED : TECHNIQUE_EMISSIVE) + fogged, VERTDECL_GENERIC);
+    emissive = (feather ? TECHNIQUE_EMISSIVE_FEATHERED : TECHNIQUE_EMISSIVE) + fogged;
+    PrepareAll(emissive, VERTDECL_GENERIC);
+    PrepareAll(TECHNIQUE_UNLIT, VERTDECL_GENERIC); /* the sun, coronas and full-screen quads */
     PrepareAll(TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_GENERIC);
     PrepareWorld(TECHNIQUE_LIGHTMAP + fogged);
+    PrepareMarks(TECHNIQUE_LIGHTMAP + fogged);
+    PrepareWorld(emissive);
+    PrepareMarks(emissive);
+    if (!dx7)
+        PrepareAll(emissive, VERTDECL_POS_TEX);
     PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL + fogged, VERTDECL_GENERIC);
     PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL_CACHED + fogged, VERTDECL_STATICMODELCACHE);
+    PrepareAll(emissive, VERTDECL_STATICMODELCACHE);
     PrepareWorld(TECHNIQUE_SKY);
     if (!dx7) {
         if (feather) {
             RB_SetRenderTarget(R_RENDERTARGET_FLOAT_Z);
             PrepareWorld(TECHNIQUE_BUILD_FLOAT_Z);
+            RB_FxLayer_DepthOnly(dx.device, 1); /* models are drawn into its depth alone */
             PrepareAll(TECHNIQUE_BUILD_FLOAT_Z, VERTDECL_GENERIC);
+            PrepareAll(TECHNIQUE_BUILD_FLOAT_Z, VERTDECL_STATICMODELCACHE);
+            RB_FxLayer_DepthOnly(dx.device, 0);
         }
         RB_SetRenderTarget(R_RENDERTARGET_FRAME_BUFFER);
         PrepareWorld(TECHNIQUE_POINTLIGHT + fogged);
+        PrepareMarks(TECHNIQUE_POINTLIGHT + fogged);
         PrepareAll(TECHNIQUE_POINTLIGHT + fogged, VERTDECL_GENERIC);
+        PrepareAll(TECHNIQUE_POINTLIGHT + fogged, VERTDECL_STATICMODELCACHE);
+    }
+    {
+        GfxImage *image = feather ? (GfxImage *)dx.renderTargets[R_RENDERTARGET_FLOAT_Z].image : NULL;
+        RB_FxLayer_SceneFloatZ(image ? (void *)image->texture.map : NULL);
+        RB_FxLayer_PrepareRun(dx.device, RB_SceneTarget_Samples(), PrepareLayerEffects);
     }
 
     RB_PrepareSceneTarget(0);
@@ -223,6 +280,8 @@ void RB_PreparePipelines(void)
     backEnd.currentEntity = entity;
     backEnd.currentEntityLighting = lighting;
     backEnd.projection2D = flat;
+    backEnd.light[0].def = lights[0];
+    backEnd.light[1].def = lights[1];
     tess.material = NULL;
 }
 #endif

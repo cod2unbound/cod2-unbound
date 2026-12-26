@@ -1950,4 +1950,39 @@ void RB_FxLayer_ApplyEarly(void *device, int apply, int skyOnlyAlpha)
     CALL(ViewportFn, device, DEV_GetViewport)(device, &s_viewport);
     Apply();
 }
+
+/* One of each thing the layer draws, called while a map loads and drawing is off in the
+ * graphics layer (rb_prepare.c), so that the frame that first needs the layer does not
+ * wait for its programs. `effects` takes the effects through the engine's draw code.
+ * What it draws with is the same at every size; only what goes over the picture differs.
+ * The scene's target is bound. */
+void RB_FxLayer_PrepareRun(void *device, int samples, void (*effects)(void))
+{
+    int mode = s_mode, level;
+
+    if (!Setting() || !s_sceneDepthTexture || s_active || s_earlyPending)
+        return;
+    s_nearFrame = Dvar_GetInt("r_fxLayerTwice") != 0;
+    for (level = samples > 1 ? 0 : 1; level < LEVELS; level++) {
+        s_mode = level;
+        if (!RB_FxLayer_BeginEarly(device, samples))
+            continue;
+        if (level == 1) {
+            effects();
+            if (RB_FxLayer_GateSplit(1000)) {
+                RB_FxLayer_GateBegin();
+                RB_FxLayer_GateEnd();
+            }
+        }
+        RB_FxLayer_AlphaBegin();
+        if (level == 1) {
+            effects();
+            if (RB_FxLayer_FarBegin())
+                effects();
+        }
+        RB_FxLayer_EndEarly();
+        RB_FxLayer_ApplyEarly(device, 1, 0);
+    }
+    s_mode = mode;
+}
 #endif /* COD2_MAC_D3D9 */
