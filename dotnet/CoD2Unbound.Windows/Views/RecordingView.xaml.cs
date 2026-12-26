@@ -151,7 +151,7 @@ public sealed partial class RecordingView : UserControl
     {
         double above = Trail.ActualHeight + Trail.Margin.Bottom + Header.ActualHeight + Header.Margin.Bottom +
             (State.Visibility == Visibility.Visible ? State.ActualHeight + State.Margin.Bottom : 0);
-        double needed = page is null ? 0 : ShowsMap ? above + (420 * TextScale) : above + (stacked ? RoundsRoom * TextScale + 12 : 0) + 230 * TextScale;
+        double needed = page is null ? 0 : ShowsMap ? above + 230 + (150 * TextScale) : above + (stacked ? RoundsRoom * TextScale + 12 : 0) + 230 * TextScale;
         Layout.Height = Math.Max(Room.ActualHeight, needed);
     }
 
