@@ -11,8 +11,14 @@ import Foundation
         }
         try displayResolutions()
         let fixtures = URL(fileURLWithPath: CommandLine.arguments[1])
-        let release = HomeDispatches.builtIn(version: "0.5.3")
-        precondition(Dispatch.bundled.first?.title == "CoD2 Unbound 0.5.3", "bundled news must describe the shipping release")
+        // The texts that stand in the launchers until the first check, against the version that comes out next.
+        let project = fixtures.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        func file(_ path: String) throws -> String { try String(contentsOf: project.appendingPathComponent(path), encoding: .utf8) }
+        let coming = try file("RELEASE_VERSION").trimmingCharacters(in: .whitespacesAndNewlines)
+        let release = HomeDispatches.builtIn(version: coming)
+        precondition(Dispatch.bundled.first?.title == "CoD2 Unbound \(coming)", "bundled news must describe the shipping release")
+        let windows = try file("dotnet/CoD2Unbound.Core/LauncherPresentation.cs")
+        precondition(windows.contains("\"\(coming)\" => \"\(release.summary)\""), "Home on Windows must describe the shipping release in the same words")
         precondition(!release.summary.isEmpty && release.summary == Dispatch.bundled.first?.summary, "Home and bundled news must describe the same release")
         precondition(!Dispatch.bundled.contains { $0.summary.contains("Planned for 0.3") }, "future work has no promised version")
         // Metal shipped in 0.4.0: nothing bundled may still call it the next thing.
