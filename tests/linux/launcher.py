@@ -7,9 +7,45 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 from client import environment
 from tools.game_data import require_archives
+
+
+def check_closed_output(engine, data, out, env):
+    """Simulate a launcher exiting after spawn. Keep stdin for an orderly quit."""
+    game = out / 'detached'
+    (game / 'main/players/default').mkdir(parents=True)
+    (game / 'main/players/active.txt').write_text('default')
+    args = [engine]
+    for name, value in dict(fs_basepath=f'"{data}"', fs_homepath=f'"{game}"', net_ip='127.0.0.1',
+                            developer=1, com_introPlayed=1, r_fullscreen=0, r_mode='640x480',
+                            com_maxfps=30, name='trial').items():
+        args.extend(['+set', name, str(value)])
+    frame = game / 'main/screenshots/detached.tga'
+    with subprocess.Popen(args, cwd=out, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT) as child:
+        try:
+            child.stdout.close()
+            child.stdin.write(b'echo closed-output\nscreenshot detached\n')
+            child.stdin.flush()
+            deadline = time.monotonic() + 60
+            while child.poll() is None and time.monotonic() < deadline:
+                if frame.is_file() and frame.stat().st_size == 18 + 640 * 480 * 3:
+                    break
+                time.sleep(0.1)
+            else:
+                raise RuntimeError(f'No frame after launcher closed output pipes (exit {child.poll()})')
+            child.stdin.write(b'quit\n')
+            child.stdin.flush()
+            if child.wait(timeout=20) != 0:
+                raise RuntimeError(f'Detached game exited with {child.returncode}')
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+    print('PASS: closed output pipes, 640x480 game readback and normal quit')
 
 
 def main():
@@ -46,6 +82,8 @@ def main():
     print(f'Private launcher test results in {out}', flush=True)
     result = subprocess.run([suite, '--check-' + args.kind, args.edition, *engines, data],
                             cwd=out, env=env, stdin=subprocess.DEVNULL)
+    if result.returncode == 0 and args.kind == 'client':
+        check_closed_output(engine, data, out, env)
     return result.returncode
 
 

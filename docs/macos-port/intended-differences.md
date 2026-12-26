@@ -253,6 +253,15 @@ weight of 0.5 and votes decided early are unaffected. See the
 [server comparison](parity.md#comparing-with-the-original-linux-13-server)
 and the vote expiry case in `tests/lp64/game/main_votes.c`.
 
+## Closing the Linux launcher during a game
+
+The Linux client can keep running after the launcher closes its log pipes.
+Previously, printing the next console message could end the game with
+`SIGPIPE`. The client now ignores that signal so the write fails without
+interrupting play. The dedicated server keeps its existing signal handling.
+The client check in [tests/linux/launcher.py](../../tests/linux/launcher.py)
+closes the output pipes, waits for a new frame and checks for a normal exit.
+
 ## Recording playback controls
 
 | Entry | Source and functions | Original behavior | CoD2 Unbound and player impact | Evidence |

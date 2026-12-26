@@ -8,6 +8,9 @@
 #include <signal.h>
 #include <sys/ucontext.h>
 #endif
+#if COD2_LINUX_CLIENT
+#include <signal.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -313,6 +316,11 @@ int main(int argc, char **argv)
     int i;
     int offset;
 
+#if COD2_LINUX_CLIENT
+    /* The launcher can quit while the game stays open. A diagnostic written
+       to its closed pipe must fail like a write to a full log, not kill us. */
+    signal(SIGPIPE, SIG_IGN);
+#endif
     cmdLine[0] = '\0';
     offset = 0;
 #if defined(__APPLE__) && defined(COD2_X64) && !defined(DEDICATED) && (!defined(COD2_ENGINE_ONLY) || (defined(COD2_CODX) && COD2_CODX))
