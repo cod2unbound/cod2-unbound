@@ -104,6 +104,8 @@ static void game_state(const char *map, const char *protocol)
 #endif
     configstring(7, "first_mp second_mp third_mp");
     configstring(CONFIG_SOUNDS + 9, "MP_announcer_objdest");
+    configstring(CONFIG_ICONS + 1, "objectiveA");
+    configstring(CONFIG_ICONS + 2, "objective");
     base.number = 70;
     base.eType = 3;
     MSG_WriteByte(&message, 3);

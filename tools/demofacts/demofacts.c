@@ -1,8 +1,9 @@
 /* demofacts: what happens in one recording, as JSON on the standard output.
  *
- * usage: demofacts [--header | --index] <recording.dm_1>
+ * usage: demofacts [--header | --index | --places] <recording.dm_1>
  *   --header  read the first message only: map, mode, server, edition, version
  *   --index   add the file offset and time of about one message a second
+ *   --places  where everyone was, and nothing else: for the map from above
  *
  * exit status: 0 the recording could be read (also when it stops early), 1 it could not, or it is of another
  * version (the JSON says which), 2 wrong use, no such file, or no memory (no JSON).
@@ -197,6 +198,20 @@ static void PutKills(const demoFacts_t *facts, int part)
     Print("]");
 }
 
+static void PutKillCams(const demoFacts_t *facts, int part)
+{
+    int i, any = 0;
+
+    Print("\"killCams\":[");
+    for (i = 0; i < facts->killCamCount; ++i) {
+        if (facts->killCams[i].part != part)
+            continue;
+        Print("%s[%lld,%lld]", any ? "," : "", (long long)facts->killCams[i].start, (long long)facts->killCams[i].end);
+        any = 1;
+    }
+    Print("]");
+}
+
 static void PutPart(const demoFacts_t *facts, int number)
 {
     const demoPart_t *part = &facts->parts[number];
@@ -224,15 +239,10 @@ static void PutPart(const demoFacts_t *facts, int number)
         Print("}");
         any = 1;
     }
-    Print("],\"killCams\":[");
-    for (i = any = 0; i < facts->killCamCount; ++i) {
-        if (facts->killCams[i].part != number)
-            continue;
-        Print("%s[%lld,%lld]", any ? "," : "", (long long)facts->killCams[i].start, (long long)facts->killCams[i].end);
-        any = 1;
-    }
+    Print("],");
+    PutKillCams(facts, number);
     /* All of it for the player who recorded, the least it can have been for the others. */
-    Print("],\"fired\":[");
+    Print(",\"fired\":[");
     for (i = any = 0; i < facts->firedCount; ++i) {
         if (facts->fired[i].part != number)
             continue;
@@ -269,6 +279,78 @@ static void PutIndex(const demoFacts_t *facts)
         any = 1;
     }
     Print("]");
+}
+
+/* ---- Places: packed, because a match has a hundred thousand -------------------------------------------- */
+
+static unsigned int packedBits;
+static int packedBytes;
+
+/* Base64, a byte at a time. */
+static void PackByte(unsigned int byte)
+{
+    static const char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    char text[4];
+
+    packedBits = packedBits << 8 | (byte & 0xff);
+    if (++packedBytes < 3)
+        return;
+    text[0] = digits[packedBits >> 18 & 63];
+    text[1] = digits[packedBits >> 12 & 63];
+    text[2] = digits[packedBits >> 6 & 63];
+    text[3] = digits[packedBits & 63];
+    Put(text, 4);
+    packedBits = 0;
+    packedBytes = 0;
+}
+
+static void PackEnd(void)
+{
+    int missing = (3 - packedBytes) % 3, i;
+
+    for (i = 0; i < missing; ++i)
+        PackByte(0);
+    if (missing && !outFailed)
+        memset(out + outSize - missing, '=', (size_t)missing);
+}
+
+/* Seven bits a byte, the lowest first; the top bit says that more follow. A number with a sign is folded: 0, -1, 1, -2. */
+static void PackNumber(int number)
+{
+    unsigned int left = number < 0 ? ~((unsigned int)number << 1) : (unsigned int)number << 1;
+
+    for (; left > 127; left >>= 7)
+        PackByte(left | 128);
+    PackByte(left);
+}
+
+/* The places of one player on one side, or of one flight: from each to the next the time and the three steps, then the
+ * direction as a byte. The first one counts from the start of the map and from nothing. */
+static int PutTrack(const demoFacts_t *facts, int first, int64_t start)
+{
+    const demoPlace_t *places = facts->places;
+    int at = first, time = (int)start, i;
+    short from[3] = { 0, 0, 0 };
+
+    for (; at < facts->placeCount && places[at].part == places[first].part && places[at].flight == places[first].flight &&
+           places[at].who == places[first].who && places[at].team == places[first].team; ++at) {
+        PackNumber(places[at].time - time);
+        for (i = 0; i < 3; ++i)
+            PackNumber(places[at].at[i] - from[i]);
+        PackByte(places[at].yaw);
+        time = places[at].time;
+        memcpy(from, places[at].at, sizeof(from));
+    }
+    PackEnd();
+    return at;
+}
+
+static void PutKillPlace(const char *key, int placed, const short *at)
+{
+    if (placed)
+        Print("\"%s\":[%d,%d,%d]", key, at[0], at[1], at[2]);
+    else
+        Print("\"%s\":null", key);
 }
 
 static const char *StopName(const demoFacts_t *facts, int late)
@@ -323,6 +405,95 @@ static int PutFacts(const demoFacts_t *facts, int header, int index, int late)
     return readable;
 }
 
+/* What a mark on the compass stands for: a site by the letter its icon ends in, or the bomb, which gets its mark as it is
+ * planted, or as the kill cam ends in which that happened. The icon's name itself is a stranger's text and stays here. */
+static void PutObjective(const demoFacts_t *facts, const demoObjective_t *objective)
+{
+    size_t length = strlen(objective->icon);
+    char letter = length > 9 ? objective->icon[length - 1] & ~0x20 : 0;
+    int64_t since = objective->start;
+    int i, bomb = 0;
+
+    for (i = 0; i < facts->killCamCount; ++i)
+        if (facts->killCams[i].part == objective->part && facts->killCams[i].end == objective->start)
+            since = facts->killCams[i].start;
+    if (letter != 'A' && letter != 'B')
+        letter = 0;
+    for (i = 0; !letter && i < facts->bombCount; ++i) {
+        const demoBombEvent_t *event = &facts->bombs[i];
+        bomb |= event->what == DEMO_BOMB_PLANTED && event->part == objective->part && event->time > since - 1000 &&
+                event->time < objective->start + 1000;
+    }
+    Print("{\"start\":%lld,\"end\":%lld,\"what\":\"%s\",\"at\":[%d,%d,%d]}", (long long)objective->start, (long long)objective->end,
+          bomb ? "bomb" : letter == 'A' ? "siteA" : letter == 'B' ? "siteB" : "mark", objective->at[0], objective->at[1], objective->at[2]);
+}
+
+/* The kills are those of the full answer, in the same order. */
+static int PutPlaces(const demoFacts_t *facts, int late)
+{
+    int readable = facts->partCount > 0 && facts->stop != DEMO_STOP_NOT_A_DEMO && facts->stop != DEMO_STOP_VERSION;
+    int part, i, any, at = 0;
+
+    Print("{\"format\":%d,\"readable\":%s,\"stopped\":\"%s\",\"length\":%lld,\"parts\":[", FORMAT, readable ? "true" : "false",
+          StopName(facts, late), (long long)facts->length);
+    for (part = 0; readable && part < facts->partCount; ++part) {
+        Print("%s\n{\"start\":%lld,\"tracks\":[", part ? "," : "", (long long)facts->parts[part].start);
+        for (any = 0; at < facts->placeCount && facts->places[at].part == part && !facts->places[at].flight; any = 1) {
+            Print("%s\n{\"player\":%d,\"team\":%s,\"places\":\"", any ? "," : "", facts->places[at].who, teams[facts->places[at].team]);
+            at = PutTrack(facts, at, facts->parts[part].start);
+            Print("\"}");
+        }
+        Print("],\"stays\":[");
+        for (i = any = 0; i < facts->stayCount; ++i) {
+            const demoStay_t *stay = &facts->stays[i];
+
+            if (stay->part != part)
+                continue;
+            Print("%s{\"player\":%d,\"team\":%s,\"start\":%lld,\"end\":%lld}", any ? "," : "", stay->player, teams[stay->team],
+                  (long long)stay->start, (long long)stay->end);
+            any = 1;
+        }
+        Print("],\"flights\":[");
+        for (any = 0; at < facts->placeCount && facts->places[at].part == part; any = 1) {
+            Print("%s\"", any ? "," : "");
+            at = PutTrack(facts, at, facts->parts[part].start);
+            Print("\"");
+        }
+        Print("],\"kills\":[");
+        for (i = any = 0; i < facts->killCount; ++i) {
+            if (facts->kills[i].part != part)
+                continue;
+            Print("%s{", any ? "," : "");
+            PutKillPlace("victim", facts->kills[i].victimPlaced, facts->kills[i].victimAt);
+            Print(",");
+            PutKillPlace("attacker", facts->kills[i].attackerPlaced, facts->kills[i].attackerAt);
+            Print("}");
+            any = 1;
+        }
+        Print("],\"objectives\":[");
+        for (i = any = 0; i < facts->objectiveCount; ++i) {
+            if (facts->objectives[i].part != part)
+                continue;
+            if (any)
+                Print(",");
+            PutObjective(facts, &facts->objectives[i]);
+            any = 1;
+        }
+        Print("],\"planted\":[");
+        for (i = any = 0; i < facts->bombCount; ++i) {
+            if (facts->bombs[i].part != part || facts->bombs[i].what != DEMO_BOMB_PLANTED)
+                continue;
+            Print("%s%lld", any ? "," : "", (long long)facts->bombs[i].time);
+            any = 1;
+        }
+        Print("],");
+        PutKillCams(facts, part);
+        Print("}");
+    }
+    Print("]}\n");
+    return readable;
+}
+
 /* ---- The program ---------------------------------------------------------------------------------------- */
 
 static int ReadFile_(void *context, void *buffer, int length)
@@ -334,13 +505,14 @@ int main(int argc, char **argv)
 {
     int header = argc == 3 && !strcmp(argv[1], "--header");
     int index = argc == 3 && !strcmp(argv[1], "--index");
+    int places = argc == 3 && !strcmp(argv[1], "--places");
     demoFacts_t *facts;
     FILE *file;
     time_t begun;
     int late = 0, readable;
 
-    if (argc != 2 + (header || index)) {
-        fputs("usage: demofacts [--header | --index] <recording>\n", stderr);
+    if (argc != 2 + (header || index || places)) {
+        fputs("usage: demofacts [--header | --index | --places] <recording>\n", stderr);
         return 2;
     }
     Confined_Begin();
@@ -358,6 +530,8 @@ int main(int argc, char **argv)
         fputs("demofacts: no memory\n", stderr);
         return 2;
     }
+    if (places)
+        DemoFacts_WantPlaces(facts);
     if (header) {
         DemoFacts_Read(facts, 1);
     } else {
@@ -366,7 +540,7 @@ int main(int argc, char **argv)
             late = difftime(time(NULL), begun) >= DEADLINE_SECONDS;
     }
     DemoFacts_Finish(facts);
-    readable = PutFacts(facts, header, index, late);
+    readable = places ? PutPlaces(facts, late) : PutFacts(facts, header, index, late);
     DemoFacts_Close(facts);
     fclose(file);
     if (outFailed) {
