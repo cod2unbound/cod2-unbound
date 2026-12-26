@@ -34,7 +34,7 @@ internal static class LinuxInstallation
     {
         var files = new LinuxGameFiles();
         if (files.IsRegularFile(root, "flatpak"))
-            return new("Update CoD2 Unbound in your software center or with flatpak update.");
+            return new("Quit and install the new verified Flatpak bundle. If you use a repository, update through your software center.");
         if (files.IsRegularFile(root, "appimage"))
             return new("Download the new AppImage and replace the old one after quitting.",
                 version => $"CoD2-Unbound-{version}-x86_64.AppImage");

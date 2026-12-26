@@ -164,6 +164,10 @@ internal sealed class LinuxInstance : IAsyncDisposable
 
     private static string RuntimeFolder(string? runtime)
     {
+        // Each Flatpak launch can have its own runtime mount. Share the
+        // existing private fallback across launches of the same installed app.
+        if (runtime == null && new LinuxGameFiles().IsRegularFile(AppContext.BaseDirectory, "flatpak"))
+            return Path.Join(LinuxFolders.FromEnvironment().State.Root, "run");
         runtime ??= Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
         if (string.IsNullOrEmpty(runtime))
             return Path.Join(LinuxFolders.FromEnvironment().State.Root, "run");

@@ -182,6 +182,9 @@ internal sealed partial class Window
 
     nint SteamWatchPanel()
     {
+        if (new LinuxGameFiles().IsRegularFile(AppContext.BaseDirectory, "flatpak"))
+            return Card(Text("Steam library", "heading"),
+                Text("Finish installing Call of Duty 2 in Steam. Reopen this app or choose the completed game folder to give Flatpak access.", "muted"));
         bool watching = app.SteamWatch is not null;
         return Card(Row(Text("Steam library", "heading"), Space(),
                 Button(watching ? "Stop Watching" : "Watch Steam Library", () =>
