@@ -1,4 +1,5 @@
 using System.Net;
+using System.Collections.Immutable;
 using CoD2Unbound.Core;
 
 namespace CoD2Unbound.Linux.Tests;
@@ -28,7 +29,7 @@ internal static class UpdateCases
         Console.WriteLine("PASS: Linux update policy, offline feeds, notices, cancellation and library merge");
     }
 
-    private static async Task CheckAsync(ISettingsFolder folder)
+    private static async Task CheckAsync(LinuxSettingsFolder folder)
     {
         var browser = await LinuxServerBrowser.LoadAsync(folder, new NoUdp());
         var handler = new Feeds();
@@ -48,10 +49,41 @@ internal static class UpdateCases
         Check(updates.InstalledNotice is null, "First install has no notice");
         await folder.WriteAsync(UpdateInstalledRecord.FileName, [.. new UpdateInstalledRecord("91.0.0", "91.1.0", ["practice"]).Serialize()], default);
         await updates.LoadNoticeAsync(folder);
-        Check(updates.HomeNotice([new("practice", "^1Drill", null), new("other", "Other", null)])?.StoppedServerNames
-            .SequenceEqual(["Drill"]) == true, "Only relevant stopped servers");
-        updates.DismissNotice();
-        Check(updates.HomeNotice([]) is null && updates.InstalledNotice?.PreviousVersion == "91.0.0", "Dismiss on Home only");
+        var states = ImmutableDictionary.Create<string, HostedRunState>(StringComparer.OrdinalIgnoreCase);
+        var profiles = new LinuxHostingProfiles(Path.Join(folder.Root, "hosting"), _ => ValueTask.FromResult(states));
+        var practice = await profiles.CreateAsync(HostedServer.New("Practice", "^1Drill", GameEdition.Original)
+            with { AdminPassword = "dummy" });
+        var other = await profiles.CreateAsync(HostedServer.New("other", "Other", GameEdition.Original)
+            with { AdminPassword = "dummy", Port = practice.Port + 1 });
+        async Task<UpdateInstalledNotice?> Read() => await updates.ReadHomeNoticeAsync(profiles, default);
+        var notice = await Read();
+        Check(notice?.StoppedServerNames.SequenceEqual(["Drill"]) == true && profiles.Selected == other,
+            "Only relevant stopped servers without changing the saved selection");
+        practice = await profiles.UpdateAsync(practice with { Port = practice.Port + 2 });
+        Check((await updates.TakeStoppedAsync(notice!, profiles, default)).IsEmpty, "Do not start a changed profile");
+        foreach (var phase in new[] { HostedPhase.Starting, HostedPhase.Running, HostedPhase.Stopping })
+        {
+            states = states.SetItem(practice.Id, new(phase));
+            Check((await Read())?.StoppedServerNames.IsEmpty == true, "No restart action on an active profile");
+        }
+        states = states.Clear();
+        var last = (await Read())!;
+        Check((await updates.TakeStoppedAsync(notice!, profiles, default)).IsEmpty, "Obsolete question");
+        await profiles.DeleteAsync(practice.Id);
+        Check((await updates.TakeStoppedAsync(last, profiles, default)).IsEmpty &&
+            (await Read())?.StoppedServerNames.IsEmpty == true, "Deleted server removed from notice");
+        await profiles.CreateAsync(practice);
+        last = (await Read())!;
+        using (var cancelled = new CancellationTokenSource())
+        {
+            cancelled.Cancel();
+            try { await updates.TakeStoppedAsync(last, profiles, cancelled.Token); throw new InvalidOperationException("Cancelled"); }
+            catch (OperationCanceledException) { }
+        }
+        last = (await Read())!;
+        Check((await updates.TakeStoppedAsync(last, profiles, default)) is [{ Id: "Practice" }] &&
+            (await updates.TakeStoppedAsync(last, profiles, default)).IsEmpty, "Restart selection is single use");
+        Check(await Read() is null && updates.InstalledNotice?.PreviousVersion == "91.0.0", "Dismiss on Home only");
         var reopened = Updates(policy);
         await reopened.LoadNoticeAsync(folder);
         Check(reopened.InstalledNotice is null, "Receipt consumed once");

@@ -28,6 +28,8 @@ internal sealed class LocalJoinCases(string data) : IGameDiscovery
         var paths = LinuxFolders.FromEnvironment();
         if (new[] { paths.Config, paths.Data, paths.State }.Any(path => Directory.Exists(path.Root)))
             throw new InvalidOperationException("Use an empty private home.");
+        await paths.State.WriteAsync(UpdateInstalledRecord.FileName,
+            [.. new UpdateInstalledRecord("0.6.0", "0.7.0", ["local"]).Serialize()], default);
         var dedicated = new GameBinary(version, EngineRole.Dedicated, server);
         var app = new LinuxLauncherSession(paths, Path.GetDirectoryName(client)!,
             [new(version, EngineRole.Client, client), dedicated], new SessionCases.Unavailable(),
@@ -48,7 +50,7 @@ internal sealed class LocalJoinCases(string data) : IGameDiscovery
         var host = launcher.Hosting;
         var definition = HostedServer.New("local", "Local game", version) with
         {
-            Port = 29717, Maps = ["mp_toujane"], GameType = "dm", AllowDownload = false
+            Port = 29717, Reach = HostedReach.Network, Maps = ["mp_toujane"], GameType = "dm", AllowDownload = false
         };
         const string address = "127.0.0.1:29717";
         async Task<HostedStatus> WaitForStatusAsync(bool playing)
@@ -76,8 +78,17 @@ internal sealed class LocalJoinCases(string data) : IGameDiscovery
 
         try
         {
-            var start = await host.Session.StartAsync(definition, dedicated, data, host.Root, token);
-            if (start.Phase != HostedPhase.Starting || !(await WaitForStatusAsync(false)).Players.IsEmpty)
+            var profiles = new LinuxHostingProfiles(host);
+            await profiles.CreateAsync(definition, token);
+            var prompt = (await launcher.ReadHomeAsync(token)).Updated;
+            if (prompt?.StoppedServerNames is not ["Local game"] || !(await host.Session.SnapshotAsync(token)).IsEmpty)
+                throw new InvalidOperationException("Reading the update notice must leave the saved server stopped.");
+            if (!await launcher.StartStoppedServersAsync(prompt, token) ||
+                await launcher.StartStoppedServersAsync(prompt, token) || (await launcher.ReadHomeAsync(token)).Updated != null)
+                throw new InvalidOperationException("Expected one explicit server restart after the update.");
+            Console.WriteLine("PASS: Home listed the update’s stopped server and accepted one explicit restart");
+            if ((await host.Session.SnapshotAsync(token))[definition.Id].Phase != HostedPhase.Starting ||
+                !(await WaitForStatusAsync(false)).Players.IsEmpty)
                 throw new InvalidOperationException("Expected an empty local server.");
             var browser = launcher.Servers;
             await browser.AddFavoriteAsync(address, token);

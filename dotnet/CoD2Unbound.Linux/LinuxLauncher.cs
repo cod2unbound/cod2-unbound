@@ -58,8 +58,25 @@ internal sealed class LinuxLauncher : IAsyncDisposable
         var active = await ConfigProfileStore.ReadActiveForDisplayAsync(Session.Folders.Data, token, mode);
         var matches = await Task.Run(() => LinuxLibrarySession.ReadMatches(Session.Home, settings.MatchSummariesEnabled), token);
         var state = Home.Read(settings, Session.Processes.Binaries, Game, Servers.Library, Session.Setup.Data.State,
-            Session.Setup.HasStoredKey, Session.Check.Damaged, matches, active, Updates.HomeNotice([]));
+            Session.Setup.HasStoredKey, Session.Check.Damaged, matches, active,
+            await Updates.ReadHomeNoticeAsync(new(Hosting), token));
         return Session.Processes.Recovery?.OnHome(Game, state) ?? state;
+    }
+
+    internal async Task<bool> StartStoppedServersAsync(UpdateInstalledNotice shown, CancellationToken token = default)
+    {
+        RequireSetup();
+        var stopped = await Updates.TakeStoppedAsync(shown, new(Hosting), token);
+        bool success = !stopped.IsEmpty;
+        foreach (var server in stopped)
+        {
+            var binary = Session.Processes.Binaries.FirstOrDefault(b =>
+                b.Role == EngineRole.Dedicated && b.Edition == server.Engine);
+            var result = await Hosting.Session.StartAsync(server, binary, Session.Setup.DataPath, Hosting.Root, token);
+            Hosting.Dashboard.Started(server, result);
+            success &= result.Phase is HostedPhase.Starting or HostedPhase.Running;
+        }
+        return success;
     }
 
     internal LinuxProblemReport ProblemReport(string? adapter = null) =>

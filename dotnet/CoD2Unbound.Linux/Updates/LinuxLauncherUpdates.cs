@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CoD2Unbound.Core;
 
 namespace CoD2Unbound.Linux;
@@ -106,13 +107,46 @@ internal sealed class LinuxLauncherUpdates(string version, LinuxUpdatePolicy pol
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
-    internal UpdateInstalledNotice? HomeNotice(IEnumerable<UpdateHostedServer> stoppedServers)
+    private ImmutableArray<HostedServer> stopped = [];
+    private UpdateInstalledNotice? displayed;
+
+    internal async Task<UpdateInstalledNotice?> ReadHomeNoticeAsync(LinuxHostingProfiles profiles, CancellationToken token)
     {
-        if (dismissed || record is not { } saved || InstalledNotice is not { } notice)
-            return null;
-        return notice.WithStopped(stoppedServers.Where(server =>
-            saved.StoppedServers.Contains(server.Id, StringComparer.OrdinalIgnoreCase)).Select(server => server.Name));
+        displayed = null;
+        stopped = [];
+        if (dismissed || record is not { } saved || InstalledNotice is not { } notice) return null;
+        if (saved.StoppedServers.IsDefaultOrEmpty) return notice;
+        try
+        {
+            stopped = await profiles.StillStoppedAsync(saved.StoppedServers, token);
+            return displayed = notice.WithStopped(stopped.Select(server => server.Name));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            // The installation still completed. No server action is possible without a reliable list.
+            return notice;
+        }
     }
 
-    internal void DismissNotice() => dismissed = true;
+    // Only the foreground command for this particular notice may consume its restart list.
+    internal async Task<ImmutableArray<HostedServer>> TakeStoppedAsync(UpdateInstalledNotice shown,
+        LinuxHostingProfiles profiles, CancellationToken token)
+    {
+        if (dismissed || !ReferenceEquals(displayed, shown) || stopped.IsEmpty || record is null) return [];
+        var previous = stopped;
+        displayed = null;
+        stopped = [];
+        var current = await profiles.StillStoppedAsync(record.StoppedServers, token);
+        if (current.Length != previous.Length ||
+            !current.Zip(previous, LinuxHostingProfiles.Matches).All(match => match)) return [];
+        DismissNotice();
+        return current;
+    }
+
+    internal void DismissNotice()
+    {
+        dismissed = true;
+        displayed = null;
+        stopped = [];
+    }
 }

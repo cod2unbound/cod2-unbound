@@ -27,6 +27,17 @@ internal sealed class LinuxHostingProfiles(string root,
         finally { changes.Release(); }
     }
 
+    // Reading the update notice must not change the selection or replace a draft in Hosting.
+    internal async Task<ImmutableArray<HostedServer>> StillStoppedAsync(ImmutableArray<string> ids, CancellationToken token)
+    {
+        if (ids.IsDefaultOrEmpty) return [];
+        var saved = await ReadAsync(token).ConfigureAwait(false);
+        var states = await snapshot(token).ConfigureAwait(false);
+        var wanted = ids.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. saved.Where(server => wanted.Contains(server.Id) && (!states.TryGetValue(server.Id, out var state)
+            || state.Phase is not (HostedPhase.Starting or HostedPhase.Running or HostedPhase.Stopping)))];
+    }
+
     internal HostedServer NewDraft(GameEdition edition)
     {
         var draft = HostedServer.New(name: "New server", edition: edition);
@@ -97,12 +108,14 @@ internal sealed class LinuxHostingProfiles(string root,
 
     // Merge changes to other profiles made by another launcher while this form was open.
     // ImmutableArray compares by backing array, so compare deserialized map lists by value.
+    internal static bool Matches(HostedServer saved, HostedServer current) =>
+        saved.Maps.SequenceEqual(current.Maps) && saved == (current with { Maps = saved.Maps });
+
     private HostedServer Unchanged(ImmutableArray<HostedServer> saved, string id)
     {
         var expected = HostedServer.FindSaved(Servers, id);
         var current = HostedServer.FindSaved(saved, id);
-        if (expected is null || current is null || !expected.Maps.SequenceEqual(current.Maps) ||
-            expected != (current with { Maps = expected.Maps }))
+        if (expected is null || current is null || !Matches(expected, current))
             throw new InvalidOperationException("This server changed or was removed. Reload your servers and try again.");
         return current;
     }
