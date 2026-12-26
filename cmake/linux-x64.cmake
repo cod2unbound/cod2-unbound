@@ -130,7 +130,7 @@ if(COD2_LINUX_CLIENT)
   add_executable(cod2_linux ${LINUX_C} ${LINUX_GEN_C}
     src/PC/groupvoice/record.c
     src/unix/linux_input.c src/platform/linux_rawmouse.c
-    src/platform/macos_display.c src/platform/linux_d3d9.c
+    src/platform/macos_display.c src/platform/linux_d3d9.c src/platform/linux_gamma.c
     src/platform/d3d9_shader_readback.c src/win32/win_jpeg.c
     src/platform/macos_audio.c src/platform/macos_voice.c src/platform/macos_record.c)
   target_include_directories(cod2_linux PRIVATE
@@ -155,7 +155,7 @@ if(COD2_LINUX_CLIENT)
   # supplies the public Direct3D entry point in this build.
   set_property(SOURCE src/Mac/DirectX_9/CDirect3D.c APPEND PROPERTY COMPILE_DEFINITIONS
     Direct3DCreate9=GL_Direct3DCreate9)
-  set_property(SOURCE src/platform/linux_d3d9.c APPEND PROPERTY INCLUDE_DIRECTORIES "${COD2_DXVK_INCLUDE}")
+  set_property(SOURCE src/platform/linux_d3d9.c src/platform/linux_gamma.c APPEND PROPERTY INCLUDE_DIRECTORIES "${COD2_DXVK_INCLUDE}")
   set_property(SOURCE src/platform/d3d9_shader_readback.c APPEND PROPERTY INCLUDE_DIRECTORIES "${COD2_VKD3D_INCLUDE}")
   set_property(SOURCE src/platform/macos_threads.c src/Mac/DirectX_9/COpenGLVAO.c
     APPEND PROPERTY COMPILE_OPTIONS "$<$<STREQUAL:$<TARGET_PROPERTY:NAME>,cod2_linux>:-fexceptions>")

@@ -7,6 +7,9 @@
 #endif
 #include "imports.h"
 #include "r_cod2x_film.h"
+#if COD2_LINUX_D3D9
+#include "platform/linux_gamma.h"
+#endif
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 #include "win32/win_frame_trace.h"
 #include "win32/win_graphics_probe.h"
@@ -820,7 +823,9 @@ static void RB_ReturnCmd(GfxRenderCommandExecState *execState)
 
 void RB_SetGammaRamp(const GfxGammaRamp *gammaTable)
 {
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9
+    LinuxGamma_SetRamp(gammaTable->entries);
+#elif COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     extern void Win_D3D9_RequestGammaRamp(const unsigned short *entries);
     Win_D3D9_RequestGammaRamp(gammaTable->entries);
 #else
@@ -1062,6 +1067,17 @@ static void RB_EndFrame_real(void)
         }
 #endif
         R_CapturePendingScreenshotBeforePresent();
+#if COD2_LINUX_D3D9
+        {
+            static int warned;
+            if (LinuxGamma_Apply(device))
+                warned = 0;
+            else if (!warned) {
+                ri.Printf(0, "Could not apply the brightness setting to the game window.\n");
+                warned = 1;
+            }
+        }
+#endif
 #if defined(__APPLE__) && defined(COD2_X64)
         {
             extern void MacFrameTrace_PresentBegin(void);
@@ -1119,7 +1135,7 @@ static void RB_EndFrame_real(void)
         r_ignoreHwGamma_cvar = *(char **)imp_r_ignoreHwGamma;
         ri.Dvar_ClearModified((const dvar_t *)r_ignoreHwGamma_cvar);
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
         R_SetColorMappings();
 #elif defined(__EMSCRIPTEN__) || (defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE))
         R_SetColorMappings();

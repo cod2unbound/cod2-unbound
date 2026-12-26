@@ -11,6 +11,7 @@
 #include "r_init/01.inc"
 #endif
 #if COD2_LINUX_D3D9
+#include "platform/linux_gamma.h"
 #include "platform/macos_display.h"
 #elif COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
 #include "win32/win_graphics_probe.h"
@@ -227,6 +228,9 @@ static inline void R_SafeRelease(void **objPtr)
 
 static void R_ReleaseForShutdownOrReset(void)
 {
+#if COD2_LINUX_D3D9
+    LinuxGamma_Release();
+#endif
 #if COD2X_FILM
     R_Cod2xFilm_Release();
 #if COD2X_XRAY_RENDER
@@ -774,7 +778,7 @@ void R_SetColorMappings(void)
 #endif
 #if COD2_RECONCILED
     invGamma = 1.0f / (*(const dvar_t **)imp_r_gamma)->current.value;
-#if defined(__APPLE__)
+#if defined(__APPLE__) || COD2_LINUX_D3D9
     if ((*(const dvar_t **)imp_r_ignoreHwGamma)->current.enabled)
         invGamma = 1.0f;
 #endif
@@ -1753,7 +1757,7 @@ static void R_BeginRegistration_impl(vidConfig_t *vidConfigOut)
 #endif
 #if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
     R_SetColorMappings();
-#elif defined(__EMSCRIPTEN__) || (defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE))
+#elif COD2_LINUX_D3D9 || defined(__EMSCRIPTEN__) || (defined(COD2_X64) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE))
     /* Gamma belongs to presentation, including windowed native rendering. */
     vidConfig.deviceSupportsGamma = 1;
     R_SetColorMappings();
@@ -1993,7 +1997,7 @@ aa_done:;
     R_OptimizeAllModels();
     dx.sunSpriteSamples = RB_CalcSunSpriteSamples();
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     R_SetColorMappings();
 #endif
 #if COD2_RECONCILED
