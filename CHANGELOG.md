@@ -69,6 +69,11 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   during a game.
 - On Windows, Updates says that the launcher is up to date only after a check. It
   also said so after a new start, when an update had been found before.
+- On Windows, the launcher no longer closes by itself just after it opens. That
+  happened when Windows could not write the list behind its taskbar button, for
+  example while another program held that file.
+- On Windows, the launcher always ends when you close it. It could stay behind
+  unseen, and an update then waited for it and gave up.
 
 ### In the game for Mac and Windows
 
