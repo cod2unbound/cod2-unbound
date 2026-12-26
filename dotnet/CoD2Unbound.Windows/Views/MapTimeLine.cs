@@ -99,6 +99,8 @@ internal sealed partial class MapTimeLine : UserControl
             {
                 label = Caption(segment.Label);
                 (label.TextWrapping, label.FontSize, label.FontWeight) = (TextWrapping.NoWrap, 11, FontWeights.SemiBold);
+                // Part of the drawing, like the names on the map: larger ones would cover the kills and each other.
+                label.IsTextScaleFactorEnabled = false;
                 AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
                 label.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
                 Set(label, ((At(segment.Start) + right) / 2) - (label.DesiredSize.Width / 2), -3);

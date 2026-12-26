@@ -417,7 +417,10 @@ public sealed partial class RecordingMapView : UserControl
         KeysButton.Visibility = IsVisible(!narrow);
         // Large text needs a second row, over the map and below it.
         double room = args.NewSize.Width - SidePanel.Width - 12;
-        Grid.SetRow(FloorPlate, room < 410 * scale + 36 ? 1 : 0);
+        bool under = room < 410 * scale + 36;
+        Grid.SetRow(FloorPlate, under ? 1 : 0);
+        Grid.SetColumn(FloorPlate, under ? 0 : 3);
+        Grid.SetColumnSpan(FloorPlate, under ? 4 : 1);
         bool below = room - 32 < 500 * scale;
         Grid.SetRow(Actions, below ? 1 : 0);
         Grid.SetColumn(Actions, below ? 0 : 2);

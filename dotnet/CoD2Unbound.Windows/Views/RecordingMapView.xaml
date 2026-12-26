@@ -19,7 +19,7 @@
                         </Border>
                         <ComboBox x:Name="HeatRounds" Grid.Column="1" SelectionChanged="OnHeatRoundsChanged" VerticalAlignment="Center" Visibility="Collapsed"
                                   AutomationProperties.Name="Rounds" />
-                        <Border x:Name="FloorPlate" Grid.Column="3" Style="{StaticResource ToolbarSurface}" Visibility="Collapsed">
+                        <Border x:Name="FloorPlate" Grid.Column="3" HorizontalAlignment="Right" Style="{StaticResource ToolbarSurface}" Visibility="Collapsed">
                             <SelectorBar x:Name="Floor" SelectionChanged="OnFloorChanged" VerticalAlignment="Center" AutomationProperties.Name="Floor">
                                 <SelectorBarItem x:Name="GroundItem" Text="Ground" />
                                 <SelectorBarItem x:Name="UpstairsItem" Text="Upstairs" />
