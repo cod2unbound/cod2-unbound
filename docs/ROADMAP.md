@@ -12,10 +12,12 @@ evidence is in the [port reports](macos-port/README.md).
   copy of the game. Chrome, Brave and Firefox were tested, on a Mac.
 - **The same launcher and both editions**: join servers, host a match from the
   tab, watch recordings and import your config.
-- A release for the browser only. The Mac and Windows programs stay at 0.5.3.
+- 0.6.0 was a release for the browser only. Since 0.6.1 the Mac, Windows and
+  browser versions come out together again.
 
-The [0.6.0 verification](macos-port/release-0.6.0-verification.md) says what
-was tested and what was not.
+The [0.6.0](macos-port/release-0.6.0-verification.md) and
+[0.6.1](macos-port/release-0.6.1-verification.md) verifications say what was
+tested and what was not.
 
 ## 0.5 — Windows (released 0.5.0)
 

@@ -1,0 +1,133 @@
+# CoD2 Unbound 0.6.1 verification
+
+Recorded on 25 and 26 December 2026. See the [release
+notes](../../CHANGELOG.md#061---2026-12-26). It is one release for Mac, Windows
+and the browser.
+
+The checks ran on an Apple silicon Mac, in Chrome for Testing and Brave without a
+window on the same Mac, and on a Windows 11 virtual machine that draws in
+software. Unless a point says otherwise, the servers, key checks, names, keys and
+recordings were made for the test and ran on the same computer. "Test" below
+means an automated check without a window.
+
+## Kick and ban
+
+**A kick or ban meets only that player.** An Original 1.3 server hosted with the
+Mac app, and one with the Windows program, asked the key check about each player
+with that player's own key. Of two players with two keys at one address, the
+kicked one was refused and the other got in; after the time was over the first one
+got in again. 0.5.3 asks the key check without saying which key it is about.
+
+**In the browser,** two pages with two keys had two numbers on the original 1.3
+server program for Linux. The kicked one stayed out after its site data had been
+cleared, and the other played on. A page that was changed to join as somebody else
+was refused.
+
+**A ban on a server you start in the game.** In both editions, on Mac and on
+Windows, a banned player was refused at once, on the next map and after the game
+had been started again. Others got in, and `unbanUser` let the player back in. The
+same test with 0.5.3 let the banned player in.
+
+**Not checked:** two real keys at the real key service.
+
+## Before you join
+
+The launchers ask before the game starts when a server needs PunkBuster, a
+password or a CD key that isn't stored. The questions were seen in the Windows app
+and in the browser version, and on the Mac in pictures of the views and in tests. A server that had switched PunkBuster on since the list was read sent the
+player away, and the browser version said why.
+
+## Report a problem
+
+The form was filled in, sent and refused in each way the service can refuse,
+against a stand-in, on Windows and in the browser; the text stayed. What the page
+"What becomes public" showed was what was sent. On the Mac this was checked in
+tests and pictures. No report went to the real service from the Mac or Windows app
+in these checks.
+
+## The Windows launcher
+
+**It could close by itself just after it opened.** 8 of 189 starts did, with several
+launchers side by side. Another program held the file for the list of the taskbar
+button, and the answer was not handled. With the file held on purpose, or refused,
+the repaired launcher stayed open, and none of 156 further starts closed.
+
+**It could stay without a window after it was closed.** An object that needed the
+thread of the closed window held the program for good. That was made to happen on
+purpose, also in a copy without this release's other change to the close. The
+program now ends itself five seconds after its window has closed. All 156 closes
+ended without an error, half of them on the way an update takes.
+
+A crash at the very end, seen once in a test on 23 December, did not come back and
+could not be made to happen.
+
+**Also seen on Windows:** Join Again, the sheet that names a missing game file, the
+game's own keys in Binds, a refused game folder, the notice about too many custom
+files, the update window at 1280 x 800, "up to date" only after a check, and the
+uninstaller, which left another copy of the game as it was, byte for byte.
+
+## The game on Mac and Windows
+
+**A slow disk.** With reads slowed down, the old program said that the game had
+frozen after about 13 seconds of loading. The new one said nothing in 170 seconds
+on Windows and in 119 on the Mac. A read that never ended was still reported.
+
+**A full disk.** A mod of 4 MB with 300 KB free ended the join in less than half a
+second on Windows and about one on the Mac, in both editions, from the server and
+from a web address. No part of the file stayed. With room again the file came and
+the match started. On Windows that last step was not run for a CoD2x server that
+sends the file itself.
+
+**A mod with too many menus** is named with the limit, at the start and when a
+server sends it, in both editions on both systems.
+
+**Recordings and your settings.** A recording in which the server changes two
+settings was watched to its end on Windows. 0.5.3 left its values in the player's
+config; this version gave back what was there, in both editions.
+
+**Posters.** In Downtown the same poster was on top at each of seven starts on the
+Mac, with Metal and OpenGL.
+
+## The browser version
+
+**The first picture.** A new player in Chrome and in Brave had glow, heat haze, soft
+smoke edges and shadows on in Original 1.3. In a loadout with the four switched off,
+as 0.6.0 left them, they could be turned on in Configs › Settings › Graphics ›
+Expert, and the game used them.
+
+**A break in the connection.** The line was cut, or went silent, for 3, 10 and 20
+seconds, in both editions, on a server and in a hosted match. The game was back in
+the same place within 3 seconds each time. A player who left the page was off the
+server after about 3 seconds.
+
+**Maps and mods from a match you host.** 20 MB took 51 seconds over a line that sends 5
+Mbit a second, while the ping of a player in the match stayed at 17 ms or less. Six
+matches with 11 players each and 12 such downloads at once needed 22 percent of one
+processor for the relay on this Mac.
+
+**The picture.** Trees, crates and other placed models stay on the graphics card.
+On 15 maps, with DX9 and DX7, every point drawn was the same as before. The time
+saved on this Mac was too small to measure.
+
+**The mouse.** On a graphics chip slowed down for the test, the delay to the picture
+went from about 45 to between 36 and 43 milliseconds in Chrome, and from about 48 to
+between 39 and 42 in Brave. On a fast chip and in Firefox nothing changed.
+
+**What the page may reach.** The game page reaches only its own site and its relays.
+Joins, a hosted match with a second player and a custom map ran under that rule in
+both editions.
+
+## Automated checks
+
+Page tests, the tests of both source exports, the relay and policy tests, the engine
+fixtures with the platform tests, the Windows core tests and the record of
+differences from the original passed.
+
+## Not checked
+
+- Safari, and any phone or tablet.
+- A Mac or Windows player who gets a map from a match hosted in a browser, over the
+  public address.
+- A Windows PC with a graphics card of its own.
+- How a real mouse feels in this browser version.
+- A screen reader on the browser version.
