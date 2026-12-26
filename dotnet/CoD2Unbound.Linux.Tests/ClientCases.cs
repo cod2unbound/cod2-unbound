@@ -23,22 +23,28 @@ internal static class ClientCases
         var paths = LinuxFolders.FromEnvironment();
         var binary = new GameBinary(version, EngineRole.Client, executable);
         string home = paths.Data.Root, logs = Path.Join(paths.State.Root, "logs");
-        if (Directory.Exists(home) || Directory.Exists(logs))
+        if (Directory.Exists(home) || Directory.Exists(logs) || Directory.Exists(paths.Config.Root))
             throw new InvalidOperationException("Use a fresh private game home and log directory.");
-        var supervisor = new LinuxProcessSupervisor([binary], logs);
-        var host = new LinuxGameSession(supervisor, home, () => ValueTask.CompletedTask);
-        var game = new GameLifecycle(supervisor, host, new LinuxGameFiles(), TimeProvider.System);
         var settings = new GameSettings
         {
             Engine = version, Resolution = "640x480", Fullscreen = "windowed", IntroFilmsPlayed = true, Fps = 30
         };
-        var request = new ClientLaunchRequest(version, settings, data, home)
+        await new GameSettingsStorage(paths.Config).WriteAsync(settings);
+        await paths.Config.WriteAsync(SetupSession.DataPathFile, [.. System.Text.Encoding.UTF8.GetBytes(data)], default);
+        await paths.Config.WriteAsync(SetupSession.CompletionFile, [.. "prepared\n"u8.ToArray()], default);
+        var app = new LinuxLauncherSession(paths, Path.GetDirectoryName(executable)!, [binary],
+            new SessionCases.Unavailable(), f => f());
+        await app.InitializeAsync(false);
+        if (!app.Ready || app.Setup.DataPath != data || app.Settings.Engine != version)
+            throw new InvalidOperationException("Failed to restore the isolated setup.");
+        var game = app.Game;
+        var request = new ClientLaunchRequest(app.Settings.Engine, app.Settings, app.Setup.DataPath, app.Home)
         {
             Forwarded = ["+set", "net_ip", "127.0.0.1", "+set", "net_port", "29715", "+set", "developer", "1",
                          "+set", "name", "trial", "+set", "r_aaSamples", "1", "+wait", "30", "+screenshot", "launcher"]
         };
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(110));
-        var state = await game.StartAsync(request, setupComplete: true, limit.Token);
+        var state = await game.StartAsync(request, app.Ready, limit.Token);
         if (state != GameStartState.Started || game.State.ActiveGame is not { } identity)
             throw new InvalidOperationException($"Expected an owned client, got {state}.");
         Console.WriteLine($"Started {edition} via GameLifecycle");

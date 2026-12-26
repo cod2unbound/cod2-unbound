@@ -15,3 +15,4 @@ await SetupCases.RunAsync();
 await HostingFilesCases.RunAsync();
 ConfigCases.Run();
 ActivationCases.Run();
+await SessionCases.RunAsync();
