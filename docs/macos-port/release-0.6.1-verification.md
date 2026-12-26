@@ -34,8 +34,9 @@ same test with 0.5.3 let the banned player in.
 
 The launchers ask before the game starts when a server needs PunkBuster, a
 password or a CD key that isn't stored. The questions were seen in the Windows app,
-in the Mac app and in the browser version, and no game had started yet. A server that had switched PunkBuster on since the list was read sent the
-player away, and the browser version said why.
+in the Mac app and in the browser version, and no game had started yet. A server
+that had switched PunkBuster on since the list was read sent the player away, and
+the browser version said why.
 
 ## Joining public servers
 
