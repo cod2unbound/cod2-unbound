@@ -59,9 +59,9 @@
                 <Grid x:Name="Controls" Grid.Row="1" RowDefinitions="Auto,Auto" RowSpacing="2" Padding="16,6,16,8"
                       BorderBrush="{ThemeResource separator}" BorderThickness="0,1,0,0">
                     <views:MapTimeLine x:Name="Line" />
-                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,*">
+                    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                         <TextBlock x:Name="Clock" VerticalAlignment="Center" TextWrapping="NoWrap" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" AutomationProperties.Name="Playing">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Center" AutomationProperties.Name="Playing">
                             <Button x:Name="PreviousRound" Style="{StaticResource QuietButton}" Click="OnPreviousRound" AutomationProperties.Name="Previous round"
                                     ToolTipService.ToolTip="Previous Round (Shift+Left)">
                                 <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemPrevious}" FontSize="13" />
@@ -86,7 +86,7 @@
                                 <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemNext}" FontSize="13" />
                             </Button>
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                             <ComboBox x:Name="Speed" SelectionChanged="OnSpeedChanged" VerticalAlignment="Center" AutomationProperties.Name="Speed" />
                             <Button x:Name="KeysButton" Style="{StaticResource QuietButton}" VerticalAlignment="Center" AutomationProperties.Name="Keys" ToolTipService.ToolTip="Keys">
                                 <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemKeyboard}" FontSize="16" />

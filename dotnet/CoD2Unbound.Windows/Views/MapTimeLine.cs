@@ -37,6 +37,7 @@ internal sealed partial class MapTimeLine : UserControl
         Height = 40;
         IsTabStop = true;
         UseSystemFocusVisuals = true;
+        FocusVisualMargin = new(-8, -5, -8, 0);
         Content = room;
         SizeChanged += (_, _) => Lay();
         PointerPressed += (_, args) =>
