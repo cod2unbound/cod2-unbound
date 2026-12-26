@@ -54,6 +54,8 @@ src/win32/win_launcher_join.*
 src/win32/unbound.rc
 src/win32/unbound.manifest
 tests/launcher/
+tests/linux/desktop.py
+tests/linux/desktop_match.py
 tests/linux/launcher.py
 tests/linux/portal.c
 tests/linux/portal.sh
