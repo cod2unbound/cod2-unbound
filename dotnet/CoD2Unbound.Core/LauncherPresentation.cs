@@ -199,6 +199,7 @@ public sealed record NewsFeed(ImmutableArray<NewsDispatch> Items, NewsDispatch? 
         var available = releases.Select(item => new NewsDispatch(item.Stamp, item.Title, item.Summary, item.Link, item.Date, item.Version)).ToArray();
         string summary = version switch
         {
+            "0.6.2" => "Send friends a join code instead of an address. See whether your server is in the public list, and read every player’s numbers in a recording.",
             "0.6.1" => "Report a problem without a GitHub account. The launcher says before you join when a server needs PunkBuster, and a kick on your server meets only the player you mean.",
             "0.5.3" => "Uninstall with a choice for your files, a Kick that works for every player, and fixes for Mac and Windows.",
             "0.5.2" => "Open a recording to see its rounds and kills, and watch from any of them. Host servers with your own maps and mods. Downloads resume, retry and say why they failed. On Mac, sound dropouts are fixed.",

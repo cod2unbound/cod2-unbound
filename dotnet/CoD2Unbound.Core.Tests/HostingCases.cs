@@ -52,6 +52,7 @@ internal static partial class Program
         Check("both launchers write and run the same config file name", () => Equal(root.String("configName"), HostingConfig.ConfigName));
         CustomHostingParity(root.GetProperty("custom"), release);
         CustomHostingCases();
+        PublicListCases(root.GetProperty("publicList"));
 
         foreach (var row in root.GetProperty("status").EnumerateArray())
         {

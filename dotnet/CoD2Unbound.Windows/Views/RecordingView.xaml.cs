@@ -208,7 +208,7 @@ public sealed partial class RecordingView : UserControl
         Headings(KillsHeading, KillColumns(), "Time", "Player", "Weapon", "Killed");
         FitHeight();
         // Rows that are drawn already have the old widths.
-        if (wasCompact != compact && Kills.ItemsSource is not null)
+        if (wasCompact != compact && Kills.ItemsSource is not null && !FitPlayer())
             FillSide();
         if (hadReasons != reasons && Rounds.ItemsSource is not null)
             FillRounds();

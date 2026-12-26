@@ -818,8 +818,292 @@
       "position" : "done"
     }
   ],
+  "joinCodes" : [
+    {
+      "address" : "203.0.113.24:28960",
+      "code" : "SC07-266Z",
+      "private" : false
+    },
+    {
+      "address" : "203.0.113.24:28961",
+      "code" : "SC07-263H-472Y",
+      "private" : false
+    },
+    {
+      "address" : "192.168.1.20:28960",
+      "code" : "R2M0-256A",
+      "private" : true
+    },
+    {
+      "address" : "192.168.1.20:28961",
+      "code" : "R2M0-253H-45DV",
+      "private" : true
+    },
+    {
+      "address" : "10.0.0.5:28960",
+      "code" : "1800-01C7",
+      "private" : true
+    },
+    {
+      "address" : "172.16.0.1:28960",
+      "code" : "NG80-00DJ",
+      "private" : true
+    },
+    {
+      "address" : "172.31.255.254:28960",
+      "code" : "NGFZ-ZZPH",
+      "private" : true
+    },
+    {
+      "address" : "172.32.0.1:28960",
+      "code" : "NGG0-00AK",
+      "private" : false
+    },
+    {
+      "address" : "169.254.7.7:28960",
+      "code" : "N7Z0-E1V7",
+      "private" : true
+    },
+    {
+      "address" : "100.64.0.1:28960",
+      "code" : "CH00-00CC",
+      "private" : true
+    },
+    {
+      "address" : "100.128.0.1:28960",
+      "code" : "CJ00-0081",
+      "private" : false
+    },
+    {
+      "address" : "1.0.0.0:1",
+      "code" : "0400-0000-06DF",
+      "private" : false
+    },
+    {
+      "address" : "223.255.255.255:65535",
+      "code" : "VZZZ-ZZZZ-ZX24",
+      "private" : false
+    },
+    {
+      "address" : "198.51.100.7:20500",
+      "code" : "RRSP-81TG-2HVK",
+      "private" : false
+    },
+    {
+      "address" : "0.0.0.0:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "0.1.2.3:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "127.0.0.1:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "127.255.255.254:28961",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "224.0.0.1:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "239.1.2.3:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "240.0.0.1:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "255.255.255.255:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "203.0.113.24",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "203.0.113.24:0",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "203.0.113.24:65536",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "203.0.113.256:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "203.0.113:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "example.invalid:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "[::1]:28960",
+      "code" : null,
+      "private" : false
+    },
+    {
+      "address" : "",
+      "code" : null,
+      "private" : false
+    }
+  ],
+  "joinTyped" : [
+    {
+      "address" : "203.0.113.24:28960",
+      "code" : true,
+      "input" : "SC07-266Z"
+    },
+    {
+      "address" : "203.0.113.24:28960",
+      "code" : true,
+      "input" : "sc07266z"
+    },
+    {
+      "address" : "203.0.113.24:28960",
+      "code" : true,
+      "input" : " SC07 – 266Z "
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : "scо7-266z"
+    },
+    {
+      "address" : "203.0.113.24:28960",
+      "code" : true,
+      "input" : "SCO7-266Z"
+    },
+    {
+      "address" : null,
+      "code" : true,
+      "input" : "SC07-26GZ"
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : "SC07-266"
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : "SC07-266ZZ"
+    },
+    {
+      "address" : "203.0.113.24:28961",
+      "code" : true,
+      "input" : "SC07-263H-472Y"
+    },
+    {
+      "address" : "203.0.113.24:28961",
+      "code" : true,
+      "input" : "sc07 263h 472y"
+    },
+    {
+      "address" : null,
+      "code" : true,
+      "input" : "SC07-263H-472Z"
+    },
+    {
+      "address" : "192.168.1.20:28960",
+      "code" : true,
+      "input" : "R2M0-256A"
+    },
+    {
+      "address" : null,
+      "code" : true,
+      "input" : "r2mo 2s6a"
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : "SCU7-266Z"
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : "SC07.266Z"
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : "SC07-266Z:28960"
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : "cod2x://SC07-266Z"
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : "203.0.113.24"
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : "localhost"
+    },
+    {
+      "address" : null,
+      "code" : false,
+      "input" : ""
+    },
+    {
+      "address" : null,
+      "code" : true,
+      "input" : "0000-0000"
+    },
+    {
+      "address" : null,
+      "code" : true,
+      "input" : "FW0000F7"
+    },
+    {
+      "address" : null,
+      "code" : true,
+      "input" : "W00000B3"
+    },
+    {
+      "address" : null,
+      "code" : true,
+      "input" : "ZZZZZZYY"
+    },
+    {
+      "address" : null,
+      "code" : true,
+      "input" : "00000000"
+    }
+  ],
   "library" : {
-    "data" : "eyJjYWNoZSI6W3siYWRkcmVzcyI6InRlc3QuaW52YWxpZDoyODk2MCIsImZpZWxkcyI6eyJtYXBuYW1lIjoibXBfdG91amFuZSIsInByb3RvY29sIjoiMTIwIn0sInBpbmciOjQxLCJwbGF5ZXJzIjpbeyJpZCI6MCwibmFtZSI6IlN5bnRoZXRpYyIsInBpbmciOjgsInNjb3JlIjotNH1dfV0sImNhY2hlZEF0IjoxMjMuNSwiZGlzcGF0Y2hlcyI6W10sImZhdm9yaXRlcyI6WyJ0ZXN0LmludmFsaWQ6Mjg5NjAiXSwibmV3cyI6W10sIm5ld3NOZXh0Ijp7Im9wZW4iOiJjb25maWdzIiwic3RhbXAiOiJORVhUIiwic3VtbWFyeSI6IiIsInRpdGxlIjoiTmV3cyJ9LCJwbGF5ZWQiOnsicmVtb3ZlZC5pbnZhbGlkIjo0NTYsInRlc3QuaW52YWxpZDoyODk2MCI6MjM0LjV9LCJyZWNlbnQiOlsidGVzdC5pbnZhbGlkOjI4OTYwIiwib3RoZXIuaW52YWxpZDoyODk2MCJdLCJyZWNlbnRTZXJ2ZXJOYW1lcyI6e30sInNpbGVudEFkZHJlc3NlcyI6W119",
+    "data" : "eyJjYWNoZSI6W3siYWRkcmVzcyI6InRlc3QuaW52YWxpZDoyODk2MCIsImZpZWxkcyI6eyJtYXBuYW1lIjoibXBfdG91amFuZSIsInByb3RvY29sIjoiMTIwIn0sInBpbmciOjQxLCJwbGF5ZXJzIjpbeyJpZCI6MCwibmFtZSI6IlN5bnRoZXRpYyIsInBpbmciOjgsInNjb3JlIjotNH1dfV0sImNhY2hlZEF0IjoxMjMuNSwiZGlzcGF0Y2hlcyI6W10sImZhdm9yaXRlcyI6WyJ0ZXN0LmludmFsaWQ6Mjg5NjAiXSwiZm91bmRVcGRhdGUiOnsiYXNzZXRzIjpbeyJuYW1lIjoiQ29EMi1VbmJvdW5kLTkuMC4wLW1hY29zLWFybTY0LnppcCIsInNpemUiOjIwMCwidXJsIjoiaHR0cHM6XC9cL2dpdGh1Yi5jb21cL2NvZDJ1bmJvdW5kXC9jb2QyLXVuYm91bmRcL3JlbGVhc2VzXC9kb3dubG9hZFwvdjkuMC4wXC9Db0QyLVVuYm91bmQtOS4wLjAtbWFjb3MtYXJtNjQuemlwIn0seyJuYW1lIjoiU0hBMjU2U1VNUyIsInNpemUiOjIwMSwidXJsIjoiaHR0cHM6XC9cL2dpdGh1Yi5jb21cL2NvZDJ1bmJvdW5kXC9jb2QyLXVuYm91bmRcL3JlbGVhc2VzXC9kb3dubG9hZFwvdjkuMC4wXC9TSEEyNTZTVU1TIn1dLCJsaW5rIjoiaHR0cHM6XC9cL2dpdGh1Yi5jb21cL2NvZDJ1bmJvdW5kXC9jb2QyLXVuYm91bmRcL3JlbGVhc2VzXC90YWdcL3Y5LjAuMCIsImxpc3RlZEJ5R2l0SHViIjpmYWxzZSwibm90ZXMiOlt7ImRldGFpbCI6IldpdGggcGljdHVyZXMuIiwidGFnIjoiTmV3IiwidGl0bGUiOiJBIGxvbmdlciBsaXN0IG9mIG1hcHMifV0sInZlcnNpb24iOiI5LjAuMCJ9LCJuZXdzIjpbXSwibmV3c05leHQiOnsib3BlbiI6ImNvbmZpZ3MiLCJzdGFtcCI6Ik5FWFQiLCJzdW1tYXJ5IjoiIiwidGl0bGUiOiJOZXdzIn0sInBsYXllZCI6eyJyZW1vdmVkLmludmFsaWQiOjQ1NiwidGVzdC5pbnZhbGlkOjI4OTYwIjoyMzQuNX0sInJlY2VudCI6WyJ0ZXN0LmludmFsaWQ6Mjg5NjAiLCJvdGhlci5pbnZhbGlkOjI4OTYwIl0sInJlY2VudFNlcnZlck5hbWVzIjp7fSwic2lsZW50QWRkcmVzc2VzIjpbXX0=",
+    "found" : "9.0.0",
+    "foundFiles" : [
+      "CoD2-Unbound-9.0.0-macos-arm64.zip",
+      "SHA256SUMS"
+    ],
     "played" : [
       "test.invalid:28960"
     ]
@@ -910,7 +1194,7 @@
     "restored" : "TWFpbg0KLy8gcmV0YWluZWQgc2VsZWN0aW9uDQo=",
     "temporary" : "T3RoZXI="
   },
-  "swiftRevision" : "3a9d789e21fed50a493322be9ed1f5bfae65462d",
+  "swiftRevision" : "a8e76dbd36e6c373c3445fb21da0fc3614ef4a98",
   "values" : [
     {
       "choices" : [

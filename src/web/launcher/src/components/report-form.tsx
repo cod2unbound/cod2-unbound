@@ -200,7 +200,7 @@ function Words({ control, name, title, rows }: { control: Control<Typed, unknown
 function Fact({ control, name, text }: { control: Control<Typed, unknown, PlayerReport>; name: ReportFactName; text: string }) {
   const id = useId()
   const path: FieldPath<Typed> = `facts.${name}`
-  const shown = { app: `CoD2 Unbound ${text.replace(/, in the browser$/, "")}`, window: `Window ${text}` }[name as "app" | "window"] ?? text
+  const shown = { app: `CoD2 Unbound ${text.replace(/, in the browser$/, "")}`, window: `Picture ${text}` }[name as "app" | "window"] ?? text
   return (
     <Controller control={control} name={path} render={({ field }) => (
       <Field orientation="horizontal" className="min-w-0">

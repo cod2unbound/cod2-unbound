@@ -18,11 +18,11 @@ const typed = {what: 'The map stops loading.', before: 'I joined from Favorites.
 // The service on cod2unbound.com runs copies of these. A new checksum belongs in both repositories, with the copies.
 test('the service has the same rules', () => {
   const sums = {
-    'src/core/player-report.ts': 'f45f6426bc9f00081d8e5da7b32c2d74476cde57e756c1705b412b431a7f2030', 'src/core/log-filter.ts': '358157d437937bf0342bee2fbda146d1523f4f251109788a7afa3bd3adff8eaa', 'src/core/text.ts': '9ec5dee281038928e5c1f81a6490517f05238bede0218c2fe0c558a03d74ebd6', 'src/lib/key.ts': 'cbadd473714effb8f98a74370db5086a5e3588ffd07bc90408a0a70e9efb8745',
+    'src/core/player-report.ts': 'a5f87b1746c90564dd6e781fa8bc9ff72e9a5e373b880f2f862ade1d7c6bf25e', 'src/core/log-filter.ts': '358157d437937bf0342bee2fbda146d1523f4f251109788a7afa3bd3adff8eaa', 'src/core/text.ts': '9ec5dee281038928e5c1f81a6490517f05238bede0218c2fe0c558a03d74ebd6', 'src/lib/key.ts': 'cbadd473714effb8f98a74370db5086a5e3588ffd07bc90408a0a70e9efb8745',
   };
   const sum = path => createHash('sha256').update(read(path)).digest('hex');
   for (const [path, want] of Object.entries(sums)) assert.equal(sum(`../../src/web/launcher/${path}`), want, path);
-  assert.equal(sum('player_report_cases.json'), 'fd145f2cf8af0acb64d2196d482233cad81054a53e4741e9038b12be17c7c563');
+  assert.equal(sum('player_report_cases.json'), '69efabe08fc32903a3bdeccbbd74ea9056b88200bf68864fe815a23606d25aa4');
 });
 
 for (const [name, text, want] of cleaned) test(`cleaning: ${name}`, () => {

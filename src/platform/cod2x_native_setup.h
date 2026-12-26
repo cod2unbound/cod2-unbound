@@ -6,6 +6,10 @@
 #include "cod2x_native_shaders.h"
 #include "macos_home_adopt.h"
 #include "../headers/cod2_platform.h"
+#if COD2_APPLE_SDK
+#include <dirent.h>
+#include <zlib.h>
+#endif
 
 static NSString *Cod2xAppHome(void)
 {
@@ -132,13 +136,101 @@ static void Cod2xGameDataAlert(void)
 #define COD2_GAME_DATA_SUBFOLDERS @[@"", @"Contents/Resources", @"Contents", @"Call of Duty 2.app/Contents/Resources"]
 
 #if COD2_APPLE_SDK
+/* What the download tool's own record says. It gives every file its full size before it fills it, so
+   names and sizes prove nothing. In depot.config (packed; one pair of numbers for each part of the game
+   it was asked for) it writes an impossible number before it starts on a part, and the number of that
+   part's list of files once all of it is there. The list lies beside it as "<part>_<number>.manifest".
+   dotnet/CoD2Unbound.Core/SteamToolNotes.cs reads it the same way. */
+static BOOL Cod2xSteamRecordFinished(NSData *record, NSArray<NSString *> *names)
+{
+    unsigned char text[16 * 1024];
+    z_stream stream = {0};
+    if (!record.length || record.length > sizeof(text) || inflateInit2(&stream, -MAX_WBITS) != Z_OK) return NO;
+    stream.next_in = (Bytef *)record.bytes; stream.avail_in = (uInt)record.length;
+    stream.next_out = text; stream.avail_out = sizeof(text);
+    int status = inflate(&stream, Z_FINISH);
+    size_t length = sizeof(text) - stream.avail_out, at = 0;
+    inflateEnd(&stream);
+    if (status != Z_STREAM_END || !length) return NO;
+    while (at < length) {
+        /* A field of at most 17 bytes: the part's number, then the list's. */
+        if (text[at++] != 0x0a || at == length) return NO;
+        size_t end = at + 1 + text[at];
+        ++at;
+        if (text[at - 1] > 17 || end > length) return NO;
+        unsigned long long numbers[2] = {0, 0};
+        for (int field = 0; field < 2; ++field) {
+            if (at == end || text[at++] != (field ? 0x10 : 0x08)) return NO;
+            BOOL more = YES;
+            for (int shift = 0; more; shift += 7) {
+                if (at == end || shift > 63) return NO;
+                more = (text[at] & 0x80) != 0;
+                numbers[field] |= (unsigned long long)(text[at++] & 0x7f) << shift;
+            }
+        }
+        if (at != end) return NO;
+        NSString *list = [NSString stringWithFormat:@"%llu_%llu.manifest", numbers[0], numbers[1]];
+        if (![names containsObject:list]) return NO;
+    }
+    return YES;
+}
+
+static NSArray<NSString *> *Cod2xNamesIn(int folder, const char *name)
+{
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    int fd = openat(folder, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    DIR *directory = fd >= 0 ? fdopendir(fd) : NULL;
+    if (!directory) { if (fd >= 0) close(fd); return names; }
+    for (struct dirent *entry; (entry = readdir(directory)); ) {
+        NSString *found = [NSString stringWithUTF8String:entry->d_name];
+        if (found) [names addObject:found];
+    }
+    closedir(directory);
+    return names;
+}
+
+/* The tool's folder in `folder` says that everything it was asked for is there. */
+static BOOL Cod2xSteamNotesFinished(int folder)
+{
+    int file = openat(folder, ".DepotDownloader/depot.config", O_RDONLY | O_NONBLOCK | O_NOFOLLOW_ANY | O_CLOEXEC);
+    struct stat info;
+    if (file < 0) return NO;
+    NSMutableData *record = nil;
+    if (fstat(file, &info) == 0 && S_ISREG(info.st_mode) && info.st_size > 0 && info.st_size <= 16 * 1024) {
+        record = [NSMutableData dataWithLength:(NSUInteger)info.st_size];
+        if (read(file, record.mutableBytes, record.length) != (ssize_t)record.length) record = nil;
+    }
+    close(file);
+    return record && Cod2xSteamRecordFinished(record, Cod2xNamesIn(folder, ".DepotDownloader"));
+}
+
+/* The sixteen are the same in every language; the language's own come as one more part. */
+static BOOL Cod2xHasLanguageArchive(int folder)
+{
+    for (NSString *name in Cod2xNamesIn(folder, "main"))
+        if ([name.lowercaseString hasPrefix:@"localized_"] && [name.lowercaseString hasSuffix:@".iwd"]) return YES;
+    return NO;
+}
+
+static NSString *Cod2xDataArchivesInFolder(NSString *folder);
+static BOOL Cod2xInFolder(NSString *folder, BOOL (*question)(int))
+{
+    int fd = open(folder.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    BOOL answer = fd >= 0 && question(fd);
+    if (fd >= 0) close(fd);
+    return answer;
+}
+
+/* The tool's folder is there, and it isn't proved that the tool finished and the game is whole. */
 static BOOL Cod2xSteamDownloadUnfinished(NSString *folder)
 {
     if (!folder.length) return NO;
     for (NSString *relative in COD2_GAME_DATA_SUBFOLDERS) {
         NSString *path = relative.length ? [folder stringByAppendingPathComponent:relative] : folder;
         struct stat marker;
-        if (lstat([path stringByAppendingPathComponent:@".DepotDownloader"].fileSystemRepresentation, &marker) == 0) return YES;
+        if (lstat([path stringByAppendingPathComponent:@".DepotDownloader"].fileSystemRepresentation, &marker) != 0) continue;
+        NSString *data = Cod2xDataArchivesInFolder(folder);
+        if (!data || !Cod2xInFolder(path, Cod2xSteamNotesFinished) || !Cod2xInFolder(data, Cod2xHasLanguageArchive)) return YES;
     }
     return NO;
 }

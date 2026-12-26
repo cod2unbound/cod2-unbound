@@ -66,7 +66,7 @@ public sealed partial record PlayerReport
     public static string Title(ReportFact fact) => fact switch
     {
         ReportFact.App => "CoD2 Unbound", ReportFact.Games => "Game versions", ReportFact.Browser => "Browser",
-        ReportFact.System => "System", ReportFact.Graphics => "Graphics", _ => "Window"
+        ReportFact.System => "System", ReportFact.Graphics => "Graphics", _ => "Picture"
     };
 
     /// <summary>The report as it is sent and shown as public, and what is wrong with each of the texts.</summary>

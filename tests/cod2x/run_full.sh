@@ -52,7 +52,7 @@ clang $flags -I"$(sdl2-config --prefix)/include" $(sdl2-config --cflags) -Wl,-de
 "$work/input"
 clang $flags -fobjc-arc -Wl,-headerpad_max_install_names tests/cod2x/test_url_native.m src/platform/cod2x_native_macos.m \
     src/platform/cod2x_native_shaders.m src/PC/qcommon/cod2x_url.c \
-    -framework AppKit -framework Foundation -o "$work/native-url"
+    -framework AppKit -framework Foundation -lz -o "$work/native-url"
 "$work/native-url"
 # Synthetic placeholders satisfy first-run data validation; no licensed assets.
 mkdir -p "$work/game/main" "$work/home"

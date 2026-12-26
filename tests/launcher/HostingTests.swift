@@ -35,6 +35,108 @@ import Network
             return parts.count % 2 == 0 || parts.enumerated().contains { $0.offset % 2 == 0 && $0.element.contains(";") }
         }
     }
+    /// A public list on 127.0.0.1 that keeps what it is asked and answers as told: `own` to “getIp”, `packets` to
+    /// “getservers”, nothing where there is none.
+    final class ListStandIn: @unchecked Sendable {
+        let port: UInt16
+        private let socket: Int32, lock = NSLock()
+        private var heard: [String] = [], own: String?, packets: [Data] = []
+        init() {
+            socket = Darwin.socket(AF_INET, SOCK_DGRAM, 0)
+            var address = sockaddr_in(), size = socklen_t(MemoryLayout<sockaddr_in>.size)
+            address.sin_family = sa_family_t(AF_INET); address.sin_addr.s_addr = inet_addr("127.0.0.1")
+            let handle = socket
+            port = withUnsafeMutablePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { _ = Darwin.bind(handle, $0, size); _ = getsockname(handle, $0, &size) }
+                return UInt16(bigEndian: $0.pointee.sin_port)
+            }
+            Thread.detachNewThread { [self] in
+                var buffer = [UInt8](repeating: 0, count: 2048), from = sockaddr(), length = socklen_t(MemoryLayout<sockaddr>.size)
+                while true {
+                    let count = recvfrom(handle, &buffer, buffer.count, 0, &from, &length)
+                    guard count > 4 else { return }
+                    for reply in answer(String(decoding: buffer[4..<count], as: UTF8.self)) {
+                        _ = reply.withUnsafeBytes { sendto(handle, $0.baseAddress, reply.count, 0, &from, length) }
+                    }
+                }
+            }
+        }
+        private func answer(_ question: String) -> [Data] {
+            lock.withLock {
+                heard.append(question)
+                return question == "getIp" ? own.map { [WireParser.marker + Data("getIpResponse \"\($0):41000\"".utf8)] } ?? [] : packets
+            }
+        }
+        func answers(own: String?, listed: [(String, Int)]?, whole: Bool = true) {
+            let entries = (listed ?? []).map { Data([92]) + Data($0.0.split(separator: ".").map { UInt8($0)! }) + Data([UInt8($0.1 >> 8), UInt8($0.1 & 255)]) }
+            let packet = WireParser.marker + Data("getserversResponse\n\0".utf8) + entries.reduce(Data(), +) + (whole ? Data("\\EOT\0\0\0".utf8) : Data())
+            lock.withLock { self.own = own; packets = listed == nil ? [] : [packet] }
+        }
+        func questions() -> [String] { lock.withLock { defer { heard = [] }; return heard.sorted() } }
+    }
+    /// The page of a running server: which of the list's words it shows, and what went out for them.
+    @MainActor static func publicList(_ scratch: URL) async throws {
+        let list = ListStandIn(), here = [(host: "127.0.0.1", port: list.port)]
+        let model = HostingModel(folder: scratch.appendingPathComponent("listed"), gameBundle: scratch.appendingPathComponent("Game.app"))
+        model.publicList = .init(ownAddress: { await ServerQueries.ownAddress(from: here[0]) }, listed: { await ServerQueries.listed(in: here, engine: $0) })
+        var server = HostedServer.new(id: "one", name: "Listed"); server.reach = .listed; server.port = 28960
+        var second = HostedServer.new(id: "two", name: "Second"); second.reach = .listed; second.port = 28961
+        func run(_ server: HostedServer, minutes: Double, phase: HostingModel.Phase? = nil) {
+            model.preview(servers: [server, second], selection: server.id, phases: [server.id: phase ?? .running(since: Date().addingTimeInterval(-minutes * 60))])
+        }
+        /// Opens the page until the look is through, and closes it.
+        func look(for seconds: Double = 6) async throws -> HostingLookup? {
+            let page = Task { await model.followPublicList(server) }
+            for _ in 0..<Int(seconds * 20) where model.lookups[server.id]?.at == nil { try await Task.sleep(for: .milliseconds(50)) }
+            page.cancel(); await page.value
+            return model.lookups[server.id]
+        }
+        let asked = ["getIp", "getservers 118 full empty", "getservers 120 full empty"]
+        list.answers(own: "203.0.113.24", listed: [("198.51.100.7", 28960), ("203.0.113.24", 28960)])
+        run(server, minutes: 9)
+        var seen = try await look()
+        require(seen?.state == .seen && seen?.address == "203.0.113.24:28960" && list.questions() == asked, "a listed server is seen: \(String(describing: seen))")
+        require(model.joinAddress(server) == "203.0.113.24:28960" && model.joinCode(server) == "SC07-266Z", "the menu copies the internet code while there is one")
+        _ = try await look(for: 0.5)
+        require(list.questions().isEmpty, "the page opened again within three minutes asks nothing")
+        model.lookAgain(server)
+        seen = try await look()
+        require(seen?.state == .seen && list.questions() == asked, "Look Again asks at once")
+
+        list.answers(own: "203.0.113.24:41000", listed: [("203.0.113.24", 28961), ("203.0.113.24", 40123)])
+        run(server, minutes: 9); seen = try await look()
+        require(seen?.state == .seen && seen?.address == "203.0.113.24:40123", "a router's other port is the server's; the other server's isn't: \(String(describing: seen))")
+        list.answers(own: "203.0.113.24", listed: [("203.0.113.24", 40123), ("203.0.113.24", 40124)])
+        run(server, minutes: 9); seen = try await look()
+        require(seen?.state == .notSeen && seen?.address == "203.0.113.24:28960", "two unknown ports say nothing about this server")
+        list.answers(own: "203.0.113.24", listed: [("198.51.100.7", 28960)])
+        run(server, minutes: 1); seen = try await look()
+        require(seen?.state == .looking && seen?.address == "203.0.113.24:28960", "a server that has just started is still being looked for")
+        run(server, minutes: 9); seen = try await look()
+        require(seen?.state == .notSeen, "a whole list without the server")
+        list.answers(own: "203.0.113.24", listed: [("198.51.100.7", 28960)], whole: false)
+        run(server, minutes: 9); seen = try await look()
+        require(seen?.state == .noAnswer && seen?.address == nil && model.joinAddress(server).hasPrefix("192.168.1.20:"), "a list cut short proves nothing")
+        _ = list.questions()
+        for own in [nil, "192.168.1.20", "nonsense"] {
+            list.answers(own: own, listed: [("203.0.113.24", 28960)])
+            run(server, minutes: 9); seen = try await look()
+            require(seen?.state == .noAnswer && seen?.address == nil && list.questions() == ["getIp"], "without an internet address nothing is looked for: \(own ?? "no answer")")
+        }
+        // What isn't public, isn't running or isn't up yet asks nothing at all.
+        list.answers(own: "203.0.113.24", listed: [("203.0.113.24", 28960)])
+        run(server, minutes: 9, phase: .starting); _ = try await look(for: 0.7)
+        run(server, minutes: 9, phase: .stopped); _ = try await look(for: 0.7)
+        server.reach = .network
+        run(server, minutes: 9); seen = try await look(for: 2)
+        require(seen == nil && list.questions().isEmpty, "nothing goes out for a server on the network only")
+        // The original edition reports to one list, under one number.
+        server.reach = .listed; server.engine = .original
+        run(server, minutes: 9); seen = try await look()
+        require(seen?.state == .seen && list.questions() == ["getIp", "getservers 118 full empty"], "the original edition's list")
+        require(ServerQueries.lists(.original).map(\.host) == ["cod2master.activision.com"] && ServerQueries.lists(.cod2x).count == 2, "the lists of each edition")
+        print("PASS: the public list is asked only for a running public server, and its words follow what it proves")
+    }
     static func main() async throws {
         // MARK: server.cfg for public rules
         var server = HostedServer.new(id: "one", name: "Friday \"Rifles\"; quit // night")
@@ -410,6 +512,7 @@ import Network
             model.delete(edited)
             require(model.servers.isEmpty, "deleted")
         }
+        try await publicList(scratch)
         // MARK: The model: adding, replacing and removing a server's files, and adopting what a host put there
         let hostingFolder = scratch.appendingPathComponent("hosting-custom")
         let customModel = await MainActor.run { HostingModel(folder: hostingFolder, gameBundle: scratch.appendingPathComponent("Game.app")) }
@@ -458,18 +561,29 @@ import Network
             try FileManager.default.copyItem(at: stock, to: home.appendingPathComponent("main/zpam412.iwd"))
             try FileManager.default.copyItem(at: pack, to: home.appendingPathComponent("main/by_hand.iwd"))
             try Data("log".utf8).write(to: home.appendingPathComponent("northwind/games_mp.log"))
-            // Removing a mod takes only what was copied, unchooses it, and its game type goes with it.
-            customModel.removeFile(customModel.content(hosted.id).mod("northwind")!, from: customModel.servers[0])
+        }
+        // Removing a mod takes only what was copied, unchooses it, and its game type goes with it.
+        await customModel.removeFile(customModel.content(hosted.id).mod("northwind")!, from: customModel.servers[0])
+        await MainActor.run {
+            let home = customModel.home(hosted.id)
             require(customModel.servers[0].mod == "" && customModel.servers[0].gameType == "tdm", "a removed mod is no longer chosen")
             require(!FileManager.default.fileExists(atPath: home.appendingPathComponent("northwind/z_northwind.iwd").path)
                     && FileManager.default.fileExists(atPath: home.appendingPathComponent("northwind/games_mp.log").path), "only the copied files go")
             require(customModel.content(hosted.id).files.contains { $0.name == "by_hand.iwd" } && !customModel.content(hosted.id).files.contains { $0.name == "zpam412.iwd" },
                     "a hand-placed archive is adopted, zPAM's is not")
-            customModel.removeFile(customModel.content(hosted.id).files.first { $0.name == "old_mill.iwd" }!, from: customModel.servers[0])
+        }
+        await customModel.removeFile(customModel.content(hosted.id).files.first { $0.name == "old_mill.iwd" }!, from: customModel.servers[0])
+        let reread = try await MainActor.run {
+            let home = customModel.home(hosted.id)
             require(customModel.servers[0].maps == ["mp_toujane", "mp_saltmarsh"], "a removed archive's maps leave the rotation: \(customModel.servers[0].maps)")
             // A list read again adopts files put there by hand since.
             try FileManager.default.copyItem(at: mill, to: home.appendingPathComponent("main/later.iwd"))
             let reread = HostingModel(folder: hostingFolder, gameBundle: scratch.appendingPathComponent("Game.app"))
+            require(reread.content(hosted.id).files.map(\.name).sorted() == ["by_hand.iwd", "coastal_pack.iwd"], "what the record lists is there at once")
+            return reread
+        }
+        await reread.refreshContent(hosted.id)
+        await MainActor.run {
             require(reread.content(hosted.id).files.map(\.name).sorted() == ["by_hand.iwd", "coastal_pack.iwd", "later.iwd"], "adopted on load: \(reread.content(hosted.id).files.map(\.name))")
             // A missing mod stops the start with the board's reason, before anything is written.
             var missing = reread.servers[0]; missing.mod = "northwind"; reread.update(missing)
@@ -773,6 +887,12 @@ import Network
             server.port = (40100...40200).first { HostingNetwork.portFree($0) }!
             model.draft = server
             let saved = model.saveDraft()!
+            // Stopped while its archives are still being read: no server comes after all.
+            model.start(saved)
+            require(model.isRunning(saved.id), "a start counts at once")
+            model.stop(saved)
+            await model.refreshContent(saved.id)
+            require(model.phase(saved.id) == .stopped, "a start stopped before the server began doesn't go on")
             model.start(saved)
             func wait(_ what: String, _ done: () -> Bool) async throws {
                 for _ in 0..<120 { if done() { return }; try await Task.sleep(for: .milliseconds(100)) }
@@ -902,7 +1022,7 @@ import Network
                 """.utf8).write(to: home.appendingPathComponent("unboundmod/server.cfg"))
                 require(server.mod == "unboundmod" && content.mod("unboundmod")?.gameTypes == ["unbtdm"] && content.mod("unboundmod")?.gameTypeTitle("unbtdm") == "Unbound TDM"
                         && content.mapTitle("mp_unbound_yard") == "Unbound Yard", "\(engine): the fixture's mod, game type and map are read: \(content)")
-                await MainActor.run { model.start(server) }
+                await MainActor.run { _ = model.start(server) }
                 cleanup = { usleep(700_000); _ = HostingNetwork.exchange(port: port, command: "rcon \(server.adminPassword) quit"); usleep(500_000) }
                 var status: HostedStatus?
                 for _ in 0..<80 {

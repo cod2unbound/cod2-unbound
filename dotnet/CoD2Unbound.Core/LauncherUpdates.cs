@@ -56,16 +56,39 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
     Func<string, string, bool>? isNewer = null, Action<string>? diagnostic = null,
     Func<string, IEnumerable<ReleaseAsset>, string>? describeRefusal = null)
 {
+    private const string Unanswered =
+        "The update server didn’t answer. Check your connection and try again. Your current version keeps working.";
     private static readonly Uri ReleasesPage = new("https://github.com/cod2unbound/cod2-unbound/releases");
     private LauncherUpdateState state = new(Notes: []);
     private int busy;
     private IStagedLauncherUpdate? verified;
     private ImmutableArray<UpdateHostedServer> notStopped = [];
+    private Func<LauncherLibrary, LauncherLibrary>? listed;
     public LauncherUpdateState State => Volatile.Read(ref state);
     /// <summary>The confirmed servers that didn't stop, with the card's pair and the reason; null otherwise.</summary>
     public UpdateStopFailure? StopFailure => State.NotStopped.IsDefaultOrEmpty ? null
         : new(currentVersion, [.. State.NotStopped.Select(server => server.PlainName)]);
     public event Action<LauncherUpdateState>? Changed;
+
+    /// <summary>The version an earlier opening found, offered again without asking anybody, until this one has caught up.</summary>
+    public LauncherLibrary RestoreFound(LauncherLibrary library)
+    {
+        if (library.FoundUpdate is not { } found)
+            return library;
+        if (!IsNewer(found.Version))
+            return library with { FoundUpdate = null };
+        if (selectOffer(found.Version, found.Assets) is { } offer)
+            Publish(new(Phase: UpdatePhase.Offered, WasChecked: true, AvailableVersion: found.Version,
+                ReleaseUrl: ReleaseNotes.BrowserLink(found.Link), Offer: offer with { ListedByGitHub = found.ListedByGitHub },
+                Notes: found.Notes, CheckedAt: library.DispatchesCheckedAt));
+        return library;
+    }
+
+    /// <summary>What the list said when Install asked for it, for the next opening. Save it after an install that didn't
+    /// go through.</summary>
+    public LauncherLibrary KeepListed(LauncherLibrary library) => listed?.Invoke(library) ?? library;
+
+    private bool IsNewer(string version) => (isNewer ?? ReleaseNotes.IsNewer)(version, currentVersion);
 
     public void RestoreInstallResult(bool installed, DateTimeOffset? checkedAt = null) =>
         Publish(new(Phase: installed ? UpdatePhase.Installed : UpdatePhase.Idle, WasChecked: true,
@@ -111,30 +134,10 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
             }
             catch (Exception error) when (IsFetchError(error, cancellationToken)) { }
             cancellationToken.ThrowIfCancellationRequested();
-            library = library with { Dispatches = release.Dispatches.IsEmpty ? library.Dispatches : release.Dispatches,
-                News = news?.Items ?? library.News, NewsNext = news is null ? library.NewsNext : news.Next,
-                Releases = [.. release.Details.Concat(library.Releases)
-                    .Where(item => item.Version == currentVersion || item.Version == release.LatestVersion)
-                    .DistinctBy(item => item.Version).OrderByDescending(item => item.Version == currentVersion).Take(2)],
-                DispatchesCheckedAt = clock.GetUtcNow() };
-            if (release.LatestVersion is { } version && (isNewer ?? ReleaseNotes.IsNewer)(version, currentVersion))
-            {
-                var offer = selectOffer(version, release.LatestAssets);
-                if (offer is null)
-                {
-                    diagnostic?.Invoke(describeRefusal?.Invoke(version, release.LatestAssets) ?? "The release did not provide a valid Windows Setup.");
-                    Publish(new(WasChecked: true, AvailableVersion: version, Issue: UpdateIssue.Refused,
-                        FailedStage: UpdateFailureStage.Check, ReleaseUrl: release.LatestUrl ?? ReleasesPage,
-                        Notes: [], CheckedAt: library.DispatchesCheckedAt));
-                    return new(State, library, null);
-                }
-                Publish(new(Phase: UpdatePhase.Offered, WasChecked: true, AvailableVersion: version,
-                    ReleaseUrl: release.LatestUrl, Offer: offer with { ListedByGitHub = release.ListedByGitHub },
-                    Notes: release.LatestNotes, CheckedAt: library.DispatchesCheckedAt));
-                return new(State, library, automatic ? version : null);
-            }
-            Publish(new(WasChecked: true, Notes: [], CheckedAt: library.DispatchesCheckedAt));
-            return new(State, library, null);
+            var (found, keep) = Read(release);
+            library = keep(library) with { News = news?.Items ?? library.News, NewsNext = news is null ? library.NewsNext : news.Next };
+            Publish(found);
+            return new(State, library, automatic ? found.Offer?.Version : null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -146,10 +149,65 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
             LogError(error);
             Publish(automatic ? before : State with { Phase = UpdatePhase.Idle, FailedStage = UpdateFailureStage.Check,
                 Issue = UpdateIssue.CheckUnavailable,
-                Message = "The update server didn’t answer. Check your connection and try again. Your current version keeps working." });
+                Message = Unanswered });
             return new(State, library, null);
         }
         finally { Volatile.Write(ref busy, 0); }
+    }
+
+    // What the release list says now: the state to show, and what the library remembers of it.
+    private (LauncherUpdateState State, Func<LauncherLibrary, LauncherLibrary> Keep) Read(ReleaseFeed release)
+    {
+        var now = clock.GetUtcNow();
+        string? version = release.LatestVersion is { } latest && IsNewer(latest) ? latest : null;
+        var offer = version is null ? null : selectOffer(version, release.LatestAssets);
+        LauncherUpdateState next;
+        if (offer is not null)
+            next = new(Phase: UpdatePhase.Offered, WasChecked: true, AvailableVersion: version, ReleaseUrl: release.LatestUrl,
+                Offer: offer with { ListedByGitHub = release.ListedByGitHub }, Notes: release.LatestNotes, CheckedAt: now);
+        else if (version is not null)
+        {
+            diagnostic?.Invoke(describeRefusal?.Invoke(version, release.LatestAssets) ?? "The release did not provide a valid Windows Setup.");
+            next = new(WasChecked: true, AvailableVersion: version, Issue: UpdateIssue.Refused,
+                FailedStage: UpdateFailureStage.Check, ReleaseUrl: release.LatestUrl ?? ReleasesPage, Notes: [], CheckedAt: now);
+        }
+        else
+            next = new(WasChecked: true, Notes: [], CheckedAt: now);
+        var found = offer is null ? null : new FoundUpdate(version!, release.LatestUrl?.OriginalString, release.ListedByGitHub,
+            [.. release.LatestAssets.Where(asset => asset.Url == offer.Archive.Url || asset.Url == offer.Checksums)], release.LatestNotes);
+        return (next, library => library with
+        {
+            Dispatches = release.Dispatches.IsEmpty ? library.Dispatches : release.Dispatches,
+            Releases = [.. release.Details.Concat(library.Releases)
+                .Where(item => item.Version == currentVersion || item.Version == release.LatestVersion)
+                .DistinctBy(item => item.Version).OrderByDescending(item => item.Version == currentVersion).Take(2)],
+            DispatchesCheckedAt = now, FoundUpdate = found
+        });
+    }
+
+    // Install asks for the list first: what an earlier check found can have been taken back or followed by a newer one.
+    // Null when nothing can be installed any more; the state then says why.
+    private async Task<ReleaseOffer?> ListedNowAsync(LauncherUpdateState before, ReleaseOffer offer, CancellationToken cancellationToken)
+    {
+        Publish(before with { Phase = UpdatePhase.Checking, FailedStage = null, Message = null, Issue = UpdateIssue.None, Hold = null });
+        ReleaseFeed release;
+        try { release = await source.ReleasesAsync(timeZone, cancellationToken).ConfigureAwait(false); }
+        catch (Exception error) when (IsFetchError(error, cancellationToken))
+        {
+            Publish(State with { Message = Unanswered });
+            throw new LauncherUpdateException(Unanswered, error, UpdateIssue.Unexpected);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var (now, keep) = Read(release);
+        listed = keep;
+        if (now.Offer == offer)
+            return offer;
+        await DiscardVerifiedAsync().ConfigureAwait(false);
+        Publish(now.Offer is not null || now.Issue == UpdateIssue.Refused ? now : now with
+        {
+            FailedStage = UpdateFailureStage.Install, Issue = UpdateIssue.Unexpected, Message = UpdateWords.Withdrawn(offer.Version)
+        });
+        return now.Offer;
     }
 
     public UpdateInstallAction GetInstallAction(LauncherActivity activity, ImmutableArray<UpdateHostedServer> servers)
@@ -218,13 +276,18 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
         notStopped = [];
         try
         {
-            if (before.Offer is not { } offer || !(isNewer ?? ReleaseNotes.IsNewer)(offer.Version, currentVersion) ||
+            if (before.Offer is not { } offer || !IsNewer(offer.Version) ||
                 (expectedOffer is not null && (offer != expectedOffer || before.Phase == UpdatePhase.Installing)))
             {
                 keepVerified = true;
                 return State;
             }
             adapter.CheckInstallLocation();
+            // Before a server is stopped for it, and back on the caller's thread, where the servers are looked at.
+            if (await ListedNowAsync(before, offer, cancellationToken) is not { } current)
+                return State;
+            if (current != offer)
+                (before, offer) = (State, current);
             if (beforeDownload is not null && await beforeDownload().ConfigureAwait(false) is { } earlyBlock)
             {
                 keepVerified = true;

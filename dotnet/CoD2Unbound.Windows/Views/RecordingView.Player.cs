@@ -15,6 +15,7 @@ public sealed partial class RecordingView
 {
     private (int Part, int Id)? player;
     private Button? allPlayers;
+    private TextBlock? shownName;
     // The page is built again only when another number of columns fits.
     private (int Figures, int Rounds, bool Compact) built;
 
@@ -57,10 +58,19 @@ public sealed partial class RecordingView
     {
         if (args.PreviousSize.Width == args.NewSize.Width || OpenPlayer() is not { } open || built == Fitting(open.Player))
             return;
-        bool focused = allPlayers is { FocusState: not FocusState.Unfocused };
-        FillPlayer(open.Part, open.Player);
-        if (focused)
-            _ = allPlayers?.Focus(FocusState.Programmatic);
+        FitPlayer();
+    }
+
+    /// <summary>Lays an open player's numbers out for the width of now; false when none is open. The first line stays,
+    /// and with it the keyboard: a button made here can't take the focus before it is laid out.</summary>
+    private bool FitPlayer()
+    {
+        if (PlayerRoom.Visibility != Visibility.Visible || OpenPlayer() is not { } open)
+            return false;
+        while (PlayerBody.Children.Count > 1)
+            PlayerBody.Children.RemoveAt(PlayerBody.Children.Count - 1);
+        FillNumbers(open.Part, open.Player);
+        return true;
     }
 
     private (int Figures, int Rounds, bool Compact) Fitting(RecordingPage.Player shown)
@@ -74,8 +84,6 @@ public sealed partial class RecordingView
 
     private void FillPlayer(RecordingPage.Part part, RecordingPage.Player shown)
     {
-        built = Fitting(shown);
-        var numbers = shown.Statistics;
         PlayerBody.Children.Clear();
 
         allPlayers = new Button { Style = StyleFor("LauncherButton"), Content = IconLabel("ChevronLeft", "Players", 14) };
@@ -95,14 +103,22 @@ public sealed partial class RecordingView
         Put(top, 0, allPlayers);
         if (TeamMark(shown.Team) is { } mark)
             Put(top, 1, mark);
-        // A very long name leaves the button in its place.
-        name.MaxWidth = Math.Max(120, (PlayerRoom.ActualWidth > 0 ? PlayerRoom.ActualWidth : Players.ActualWidth) * 0.4);
+        shownName = name;
         Put(top, 2, name);
         Put(top, 3, about);
         var showOnMap = new Button { Style = StyleFor("LauncherButton"), Content = "Show on the Map" };
         showOnMap.Click += (_, _) => ShowMap((part.Id, shown.Id));
         Put(top, 4, showOnMap);
         PlayerBody.Children.Add(top);
+        FillNumbers(part, shown);
+    }
+
+    private void FillNumbers(RecordingPage.Part part, RecordingPage.Player shown)
+    {
+        built = Fitting(shown);
+        var numbers = shown.Statistics;
+        // A very long name leaves the button in its place.
+        shownName!.MaxWidth = Math.Max(120, (PlayerRoom.ActualWidth > 0 ? PlayerRoom.ActualWidth : Players.ActualWidth) * 0.4);
 
         PlayerBody.Children.Add(Rows(RecordingPage.Figures(shown), built.Figures, figure =>
         {

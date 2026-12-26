@@ -51,7 +51,7 @@ internal sealed class PlayerReportDialog : ContentDialog
         {
             var box = new CheckBox
             {
-                Content = new TextBlock { Text = fact switch { ReportFact.App => $"CoD2 Unbound {text}", ReportFact.Window => $"Window {text}", _ => text }, TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = fact switch { ReportFact.App => $"CoD2 Unbound {text}", ReportFact.Window => $"Picture {text}", _ => text }, TextWrapping = TextWrapping.Wrap },
                 IsChecked = draft.Facts.ContainsKey(fact)
             };
             AutomationProperties.SetName(box, ((TextBlock)box.Content).Text);

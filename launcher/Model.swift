@@ -295,6 +295,8 @@ struct MediaEntry: Identifiable {
     @Published var releaseURL: URL?
     /// The newer release Install and Relaunch installs, when it carries this Mac's archive and SHA256SUMS.
     @Published var updateOffer: AppUpdate.Offer?
+    /// How Install asks for the release list, for tests to replace: no network there.
+    var updateList: AppUpdate.FeedFetch = AppUpdate.fetchFeed
     @Published var installingUpdate = false
     /// The check or install in flight (Cancel stops a download), and the daily automatic check.
     var updateTask: Task<Void, Never>?
@@ -365,6 +367,8 @@ struct MediaEntry: Identifiable {
     var serverPrefsLoaded = false
     /// The review harness keeps remembered passwords in memory instead of the Keychain.
     var previewPasswords: [String: String] = [:]
+    /// What the review harness has typed into Connect to Address.
+    var previewTyped: String?
     var browserTask: Task<Void, Never>?
     /// The refresh under way, for the last save when the launcher quits in the middle of it.
     var refreshRun: ServerRefresh?
@@ -466,6 +470,8 @@ struct MediaEntry: Identifiable {
                 plans.downloads = { ServerDownloads.list(home: home, dataPath: data).sorted { $0.date > $1.date }.map(\.url) }
                 return await plans.plan(map, dataPath: data)
             }
+            hosting.publicList = .init(ownAddress: { await ServerQueries.ownAddress() },
+                                       listed: { await ServerQueries.listed(in: ServerQueries.lists($0), engine: $0) })
         }
         recordings.headersChanged = { [weak self] in self?.loadLibraryArtwork() }
         discover.landsOnHome = !snapshot
@@ -562,6 +568,7 @@ struct MediaEntry: Identifiable {
             dataError = Self.steamUnfinishedMessage
         }
         confirmedDataPath = dataPath
+        restoreFoundUpdate()
         refreshSteamUnfinished()
         refreshCoD2xFiles()
         keyVerified = KeyStore.hasValidKey(at: preferences)
@@ -580,7 +587,7 @@ struct MediaEntry: Identifiable {
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
     }
-    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.1" }
+    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.2" }
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CoD2BuildVersion") as? String ?? releaseVersion }
     /// This build's crash report receiver (a Sentry DSN written at build time); without one nothing is ever sent
     /// and Settings doesn't offer it. The review harness shows the switch with a placeholder that is never used.

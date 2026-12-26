@@ -34,6 +34,20 @@ enum ZPAMState: Equatable {
     var notify: (String) -> Void = { _ in }
     var onStarted: (HostedServer.Reach, GameEngine) -> Void = { _, _ in }
     var onFailure: () -> Void = {}
+    /// This Mac's address on its own network, or nil without one; tests and pictures put theirs here.
+    var ownAddress: () -> String? = HostingNetwork.localIPv4
+    /// Asks the public list. Without one nothing is asked, as in tests and pictures.
+    struct PublicList {
+        var ownAddress: @MainActor () async -> String?
+        var listed: @MainActor (GameEngine) async -> (addresses: [String], answered: Bool)
+    }
+    var publicList: PublicList?
+    /// What the list last said of each running public server.
+    @Published private(set) var lookups: [String: HostingLookup] = [:]
+    /// Counts the presses of Look Again.
+    @Published private(set) var looks = 0
+    /// The ports that servers here had since the app started: the list keeps an entry for a while.
+    private var usedPorts: [String: Set<Int>] = [:]
     @Published private(set) var servers: [HostedServer] = []
     @Published var selection: String?
     /// A new server that isn't saved yet. Saved servers save as they are edited.
@@ -107,8 +121,10 @@ enum ZPAMState: Equatable {
         guard let data = try? Data(contentsOf: listURL), let saved = try? JSONDecoder().decode([HostedServer].self, from: data) else { return }
         servers = saved
         selection = saved.first?.id
+        // The records first, so nothing looks missing while the archives are read.
+        for server in saved { contents[server.id] = HostedContent(files: HostingCustom.readRecord(home: home(server.id)).files) }
         // Servers saved by 0.5.1 had no record: what a host put in their folders by hand is adopted here.
-        for server in saved { refreshContent(server.id) }
+        Task { [weak self] in for server in saved { await self?.refreshContent(server.id) } }
         for line in [ZPAMLine.four, .three] { if let version = installedZPAM(line) { zpam[line] = .ready(version: version) } }
     }
     private func store() {
@@ -175,34 +191,45 @@ enum ZPAMState: Equatable {
     func executable(_ engine: GameEngine) -> URL {
         gameBundle.appendingPathComponent("Contents/MacOS/" + (engine == .cod2x ? "cod2_macos_ded" : "cod2_macos_ded_stock"))
     }
-    /// Save and Start, or Start on a saved server. `port` replaces a busy one.
-    func start(_ server: HostedServer, port: Int? = nil) {
-        guard canStart() else { return }
+    /// Save and Start, or Start on a saved server. `port` replaces a busy one. What it returns ends when the server's
+    /// program has begun or was refused; nil when it was refused at once.
+    @discardableResult func start(_ server: HostedServer, port: Int? = nil) -> Task<Void, Never>? {
+        guard canStart() else { return nil }
         var server = server
         if let port, port != server.port {
             server.port = port
             if let index = servers.firstIndex(where: { $0.id == server.id }) { servers[index] = server; store() }
         }
-        guard !isRunning(server.id) else { return }
+        guard !isRunning(server.id) else { return nil }
         let binary = executable(server.engine), data = dataPath()
         if let problem = GameDataFolder.pathProblem(data) {
             onFailure()
             phases[server.id] = .failed(problem)
-            return
+            return nil
         }
         guard FileManager.default.isExecutableFile(atPath: binary.path) else {
             onFailure()
-            phases[server.id] = .failed("This copy of CoD2 Unbound doesn’t include the \(server.engine == .cod2x ? "CoD2x" : "original 1.3") server. Reinstall CoD2 Unbound to restore it."); return
+            phases[server.id] = .failed("This copy of CoD2 Unbound doesn’t include the \(server.engine == .cod2x ? "CoD2x" : "original 1.3") server. Reinstall CoD2 Unbound to restore it."); return nil
         }
         guard !data.isEmpty, FileManager.default.fileExists(atPath: data + "/main/iw_00.iwd") else {
             onFailure()
-            phases[server.id] = .failed("The server uses your game files, and they aren’t set up yet. Choose your Call of Duty 2 folder in Settings › Game Data."); return
+            phases[server.id] = .failed("The server uses your game files, and they aren’t set up yet. Choose your Call of Duty 2 folder in Settings › Game Data."); return nil
         }
         if server.rules == .zpam, installedZPAM(server.zpamLine) == nil {
             onFailure()
-            phases[server.id] = .failed("This server needs zPAM, which isn’t on this Mac yet. Get it in the server’s settings, then start again."); return
+            phases[server.id] = .failed("This server needs zPAM, which isn’t on this Mac yet. Get it in the server’s settings, then start again."); return nil
         }
-        refreshContent(server.id)
+        // Its archives are read once more, away from the window; until then it counts as starting.
+        phases[server.id] = .starting
+        let id = server.id
+        return Task {
+            await refreshContent(id)
+            // Stopped, or deleted, before it began.
+            guard case .starting = phase(id), processes[id] == nil else { return }
+            launch(server, binary: binary, data: data)
+        }
+    }
+    private func launch(_ server: HostedServer, binary: URL, data: String) {
         if HostingConfig.modMissing(server, content(server.id)) {
             onFailure()
             phases[server.id] = .failed("\(HostingCustom.tidy(server.mod)) isn’t in this server’s folder any more. Add it again in Custom files, or choose None."); return
@@ -235,6 +262,7 @@ enum ZPAMState: Equatable {
             sessionLogs[id] = log
             processes[id] = process
             started[id] = server
+            usedPorts[id, default: []].insert(server.port)
             phases[id] = .starting
             statuses[id] = nil
             startPolling()
@@ -249,13 +277,18 @@ enum ZPAMState: Equatable {
         let content = content(server.id)
         let source = server.rules == .zpam ? installedZPAM(server.zpamLine).map { zpamFolder(server.zpamLine, $0) } : nil
         try HostingFilesCopy.prepareStart(home: home(server.id), keepUpdate: server.rules == .zpam && server.engine == .cod2x,
-                                          tracked: Set(content.mapArchives.map { $0.name.lowercased() }), zpam: zpamArchiveNames(), zpamSource: source) { template in
+                                          tracked: Set(content.mapArchives.map { $0.name.lowercased() }), zpam: Self.zpamArchiveNames(in: folder), zpamSource: source) { template in
             template.map { HostingConfig.serverConfig(server, zpamTemplate: $0, content: content) } ?? HostingConfig.serverConfig(server, content: content)
         }
     }
     func stop(_ server: HostedServer) {
         // SIGTERM asks the engine for its normal shutdown, which tells the players and the masters.
-        processes[server.id]?.terminate()
+        if let process = processes[server.id] { process.terminate() } else { cancelStart(server.id) }
+    }
+
+    /// A start whose archives are still being read doesn't go on.
+    private func cancelStart(_ id: String) {
+        if case .starting = phase(id), processes[id] == nil { phases[id] = nil }
     }
 
     /// Wait for shutdown before the updater starts downloading. A server that
@@ -263,6 +296,7 @@ enum ZPAMState: Equatable {
     func stopForUpdate(_ ids: Set<String>) async throws {
         let listed = servers.map(\.id).filter(ids.contains)
         let stopping = (listed + ids.subtracting(listed).sorted()).compactMap { id in processes[id].map { (id, $0) } }
+        ids.forEach(cancelStart)
         for (_, process) in stopping where process.isRunning { process.terminate() }
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         while stopping.contains(where: { $0.1.isRunning }) {
@@ -275,6 +309,7 @@ enum ZPAMState: Equatable {
     }
     /// For quitting: asks every server to shut down, waits up to three seconds, then ends what is left.
     func stopAllAndWait() {
+        servers.forEach { cancelStart($0.id) }
         let running = Array(processes.values)
         guard !running.isEmpty else { return }
         for process in running { process.terminate() }
@@ -287,6 +322,7 @@ enum ZPAMState: Equatable {
         started[id] = nil
         sessionLogs[id] = nil
         statuses[id] = nil
+        lookups[id] = nil
         if editing == id { editing = nil }
         refreshLog(id)
         if case .starting = phase(id), status != 0 || signalled {
@@ -387,7 +423,46 @@ enum ZPAMState: Equatable {
         await refresh()
     }
     /// The address people on the same network join with.
-    func localAddress(_ server: HostedServer) -> String { "\(HostingNetwork.localIPv4() ?? "127.0.0.1"):\(asStarted(server).port)" }
+    func localAddress(_ server: HostedServer) -> String { "\(ownAddress() ?? "127.0.0.1"):\(asStarted(server).port)" }
+
+    // MARK: The public list
+
+    /// The address people on the internet join with, while the list says one.
+    func internetAddress(_ server: HostedServer) -> String? { isRunning(server.id) ? lookups[server.id]?.address : nil }
+    /// Looks for a running public server in the public list, now and then every three minutes, for as long as its page
+    /// is open: the page cancels this when it goes. Nothing is asked for a server that isn't public.
+    func followPublicList(_ server: HostedServer) async {
+        guard let publicList, asStarted(server).reach == .listed, case .running(let since) = phase(server.id) else { return }
+        let server = asStarted(server), id = server.id
+        while !Task.isCancelled {
+            if let last = lookups[id]?.at {
+                let left = HostingLookup.interval - Date().timeIntervalSince(last)
+                if left > 0 { do { try await Task.sleep(for: .seconds(left)) } catch { return } }
+            }
+            let own = await publicList.ownAddress()
+            guard follows(id, since) else { return }
+            // Known before the list is through: friends can have the code already.
+            if let own, lookups[id]?.address == nil { lookups[id] = HostingLookup(at: lookups[id]?.at, address: "\(own):\(server.port)") }
+            let list = own == nil ? ([], false) : await publicList.listed(server.engine)
+            guard follows(id, since) else { return }
+            let others = Set(servers.filter { $0.id != id }.map(\.port)).union(usedPorts.values.joined())
+            lookups[id] = HostingLookup.result(own: own, port: server.port, others: others, listed: list.0, answered: list.1,
+                                               runningFor: Date().timeIntervalSince(since), at: Date())
+        }
+    }
+    /// Whether the page is still open on the same run of the server.
+    private func follows(_ id: String, _ since: Date) -> Bool { !Task.isCancelled && phase(id) == .running(since: since) }
+    func lookAgain(_ server: HostedServer) {
+        lookups[server.id] = HostingLookup(address: lookups[server.id]?.address)
+        looks += 1
+    }
+
+    /// What the server's own menu copies: what the most friends can use.
+    func joinAddress(_ server: HostedServer) -> String { internetAddress(server) ?? localAddress(server) }
+    func joinCode(_ server: HostedServer) -> String? { JoinCode.code(for: joinAddress(server)) }
+    func copy(_ text: String) {
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+    }
 
     static func portFree(_ port: Int) -> Bool { HostingNetwork.portFree(port) }
 
@@ -401,17 +476,28 @@ enum ZPAMState: Equatable {
         var id: String { file.id }
     }
     func content(_ id: String) -> HostedContent { contents[id] ?? .none }
+    /// Everything that reads or changes the servers' own folders for their custom files, one at a time and away from the
+    /// window: a large archive takes a while to read, and two writers of one record would lose an entry.
+    private let filesQueue = DispatchQueue(label: "com.cod2unbound.hosting-files", qos: .userInitiated)
+    private func onFiles<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { done in filesQueue.async { done.resume(returning: work()) } }
+    }
     /// Reads what the server's folder holds, adopting archives a host put there by hand, and keeps the
     /// record in step with it.
-    func refreshContent(_ id: String) {
-        let folder = home(id)
-        guard FileManager.default.fileExists(atPath: folder.path) else { contents[id] = HostedContent(); return }
-        let result = HostingCustom.reconcile(home: folder, zpam: zpamArchiveNames())
-        if result.changed { try? HostingCustom.writeRecord(result.record, home: folder) }
-        if contents[id] != HostedContent(files: result.record.files) { contents[id] = HostedContent(files: result.record.files) }
+    func refreshContent(_ id: String) async {
+        let home = home(id), folder = folder
+        let content = await onFiles { () -> HostedContent in
+            guard let held = try? HeldFolder.open(home, create: false) else { return HostedContent() }
+            let result = HostingCustom.reconcile(home: home, zpam: Self.zpamArchiveNames(in: folder))
+            // Through the folder as it was opened: one that went to the Trash meanwhile isn't made again.
+            if result.changed { try? HostingCustom.writeRecord(result.record, held) }
+            return HostedContent(files: result.record.files)
+        }
+        guard current(id) != nil, contents[id] != content else { return }
+        contents[id] = content
     }
     /// The archive names of every zPAM version kept on this Mac.
-    private func zpamArchiveNames() -> Set<String> {
+    nonisolated private static func zpamArchiveNames(in folder: URL) -> Set<String> {
         let manager = FileManager.default, base = folder.appendingPathComponent("zpam")
         var names = Set<String>()
         for line in (try? manager.contentsOfDirectory(atPath: base.path)) ?? [] {
@@ -464,11 +550,11 @@ enum ZPAMState: Equatable {
         }
         copying = true
         defer { copying = false }
-        let result: Result<Void, Error> = await Task.detached { Result { _ = try HostingFilesCopy.place(file, from: source, home: home, replacing: there) } }.value
+        let result: Result<Void, Error> = await onFiles { Result { _ = try HostingFilesCopy.place(file, from: source, home: home, replacing: there) } }
+        await refreshContent(server.id)
         if case .failure(let error) = result {
-            notify("Couldn’t copy “\(file.name)”. \(error.localizedDescription)"); refreshContent(server.id); return false
+            notify("Couldn’t copy “\(file.name)”. \(error.localizedDescription)"); return false
         }
-        refreshContent(server.id)
         // The first mod added is the one the server starts with.
         if file.kind == .mod, var changed = current(server.id), changed.mod.isEmpty || HostingConfig.modMissing(changed, content(server.id)) {
             changed.mod = file.name; save(changed)
@@ -477,11 +563,13 @@ enum ZPAMState: Equatable {
     }
     /// Removes the server's copy of an added file: only what the launcher copied, nothing else in the folder.
     /// Its maps leave the rotation, and a removed mod is no longer chosen.
-    func removeFile(_ file: HostedFile, from server: HostedServer) {
-        do { try HostingFilesCopy.remove(file, home: home(server.id)) } catch {
-            notify("Couldn’t remove “\(file.name)”. \(error.localizedDescription)"); refreshContent(server.id); return
+    func removeFile(_ file: HostedFile, from server: HostedServer) async {
+        let home = home(server.id)
+        let result: Result<Void, Error> = await onFiles { Result { _ = try HostingFilesCopy.remove(file, home: home) } }
+        await refreshContent(server.id)
+        if case .failure(let error) = result {
+            notify("Couldn’t remove “\(file.name)”. \(error.localizedDescription)"); return
         }
-        refreshContent(server.id)
         guard var changed = current(server.id) else { return }
         if file.kind == .mod, changed.mod.lowercased() == file.name.lowercased() { changed.mod = "" }
         let content = content(server.id)
@@ -565,16 +653,18 @@ enum ZPAMState: Equatable {
         return target
     }
 
-    #if COD2_LAUNCHER_SNAPSHOTS
-    // MARK: Review harness (preview mode only)
+    #if COD2_LAUNCHER_SNAPSHOTS || COD2_HOSTING_TESTS
+    // MARK: Review harness and tests
 
     func preview(servers: [HostedServer], selection: String?, draft: HostedServer? = nil, editing: String? = nil, phases: [String: Phase] = [:], statuses: [String: HostedStatus] = [:],
                  logs: [String: [String]] = [:], zpam: [ZPAMLine: ZPAMState] = [:], exporting: HostedServer? = nil,
                  showingPlayers: HostedServer? = nil, onWiFi: Bool = false, contents: [String: HostedContent] = [:],
-                 editingFiles: HostedServer? = nil, filesProblem: HostingCustom.Problem? = nil, replacing: Replacement? = nil) {
+                 editingFiles: HostedServer? = nil, filesProblem: HostingCustom.Problem? = nil, replacing: Replacement? = nil, lookups: [String: HostingLookup] = [:]) {
+        self.lookups = lookups
         self.servers = servers; self.selection = selection; self.draft = draft; self.editing = editing; self.phases = phases; self.statuses = statuses; self.logs = logs
         for (line, state) in zpam { self.zpam[line] = state }
         self.exporting = exporting; self.showingPlayers = showingPlayers; self.onWiFi = onWiFi
+        ownAddress = { "192.168.1.20" }
         self.contents = contents; self.editingFiles = editingFiles; self.filesProblem = filesProblem; self.replacing = replacing
     }
     #endif

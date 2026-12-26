@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -11,6 +12,35 @@ internal static partial class Program
 {
     private static void CustomHostingParity(JsonElement fixture, ZpamRelease release)
     {
+        foreach (var row in fixture.GetProperty("limits").EnumerateArray())
+            Check($"as much is read from an archive of {row.GetProperty("maps")} maps and {row.GetProperty("lists")} lists as on the Mac", () =>
+                WithHostingScratch(root =>
+                {
+                    int Number(string name) => row.GetProperty(name).GetInt32();
+                    int maps = Number("maps"), types = Number("types"), lists = Number("lists"), named = Number("named"), padding = Number("padding");
+                    var entries = new List<(string, string)>();
+                    for (int number = Math.Max(maps, Math.Max(types, lists)) - 1; number >= 0; number--)
+                    {
+                        if (number < maps)
+                            entries.Add(($"maps/mp/mp_field_{number}.d3dbsp", ""));
+                        if (number < types)
+                            entries.AddRange([($"maps/mp/gametypes/kind_{number}.gsc", ""), ($"maps/mp/gametypes/kind_{number}.txt", $"\"Kind {number}\" team")]);
+                        if (number >= lists)
+                            continue;
+                        string text = string.Concat(Enumerable.Range(number, named).Select(map => $"{{ map \"mp_field_{map}\" longname \"Field {map}, France\" }}\n"));
+                        entries.Add(($"mp/list_{number}.arena", text + string.Concat(Enumerable.Repeat("a ", Math.Max(0, padding - text.Length) / 2))));
+                    }
+                    string folder = Path.Combine(root, "largemod");
+                    Iwd(folder, "z_large.iwd", [.. entries]);
+                    var mod = new HostingContentStore().Inspect(folder);
+                    string[][] found = [[.. mod.Maps], [.. mod.GameTypes],
+                        [.. mod.Names.OrderBy(name => name.Key, StringComparer.Ordinal).Select(name => $"{name.Key}={name.Value}")]];
+                    foreach (var (list, expected) in found.Zip(row.GetProperty("found").EnumerateArray()))
+                    {
+                        Equal(expected.GetProperty("count").GetInt32(), list.Length);
+                        Equal(expected.String("sha256"), Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', list)))));
+                    }
+                }));
         Check("custom hosting reads the Swift fixture builder’s archives and matches the form, arguments, config and export", () =>
         {
             WithHostingScratch(root =>

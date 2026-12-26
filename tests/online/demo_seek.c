@@ -34,7 +34,7 @@ static demoFacts_t facts;
 static demoPart_t map_parts[2];
 static demoRound_t rounds[4];
 static int file, last, clock_ms, clock_step, clock_reads, factReads, factsOpen, files;
-static int maps, processed, stepped, healthSteps, fogs, codinfos, ambients, musics, stops, cleared, freed, colours;
+static int maps, processed, stepped, quietSteps, healthSteps, fogs, codinfos, ambients, musics, stops, cleared, freed, colours;
 static int lastTaken, printed, disconnectAt, headsRead;
 static char lastLine[256], dvarValue[64];
 static snapshot_t module_snap;
@@ -102,11 +102,17 @@ void CG_ProcessSnapshots(void)
 qboolean CG_DrawActiveFrame(int time, DemoType type, CubemapShot shot, int size, qboolean render)
 {
     (void)type, (void)shot, (void)size, (void)render;
-    assert(cl_demoSeekStage == DEMO_SEEK_EFFECTS && cl_demoSeekStepping && r_skipScene);
-    assert(time < clients[0].snap.serverTime && time >= cg->time && (!cg->snap || time - cg->time <= STEP_MSEC));
-    assert(!cg->snap || time - cg->time <= 8); /* a longer one puts a weapon's animation ahead at a round's start */
+    assert(cl_demoSeekStage != DEMO_SEEK_NONE && cl_demoSeekStepping && r_skipScene);
+    assert(time < clients[0].snap.serverTime && time >= cg->time);
+    assert(lastTaken + 2 >= clients[0].snap.messageNum || !cg->snap); /* the module takes what came since */
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET) {
+        assert(!cg->snap || time - cg->time <= SNAP_MSEC);
+        ++quietSteps;
+    } else {
+        assert(!cg->snap || time - cg->time <= 8); /* a longer one puts a weapon's animation ahead at a round's start */
+        ++stepped;
+    }
     cg->time = time;
-    ++stepped;
     clock_ms += clock_step;
     take();
     return 1;
@@ -279,19 +285,25 @@ int main(void)
 {
     int reads, before;
 
-    /* Forward: every snapshot is taken, the last seconds step by step, and pause stays as it was. */
+    /* Forward: every snapshot is taken, the last seconds frame by frame, and pause stays as it was. */
     begin(MESSAGES, DEMO_STOP_END);
     CL_DemoControlStart();
     cl_demoControl.paused = 1;
-    processed = stepped = healthSteps = 0;
-    jump(30020, 30020);
-    assert(healthSteps == stepped);
-    assert(processed > 480 && stepped >= EFFECTS_MSEC / STEP_MSEC && stepped <= (EFFECTS_MSEC + SNAP_MSEC) / STEP_MSEC + 2);
+    processed = stepped = quietSteps = healthSteps = 0;
+    jump(50020, 50020);
+    assert(healthSteps == stepped + quietSteps);
+    /* From thirty to five seconds before the target the players' legs move, without effects. */
+    assert(quietSteps >= 500 && quietSteps <= 502);
+    assert(processed > 380 && processed <= 401 && stepped >= EFFECTS_MSEC / STEP_MSEC && stepped <= (EFFECTS_MSEC + SNAP_MSEC) / STEP_MSEC + 2);
     assert(maps == 1 && !fogs && cl_demoControl.paused && !strcmp(dvarValue, "changed by the server"));
     reads = file;
-    jump(30020, 30020); /* where it is already */
+    jump(50020, 50020); /* where it is already */
     assert(file == reads);
-    jump(30040, 30040);
+    jump(50040, 50040);
+    /* A second on from there: frames all the way, and no other. */
+    processed = quietSteps = 0;
+    jump(51000, 51000);
+    assert(!processed && !quietSteps);
 
     /* Back: the same map in place, with the fog read again, ambience once, and the camera left alone. */
     ambients = musics = freed = 0;

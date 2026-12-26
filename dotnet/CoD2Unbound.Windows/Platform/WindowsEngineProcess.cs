@@ -25,6 +25,8 @@ internal sealed class WindowsProcessSupervisor(WindowsEngineInventory inventory,
             {
                 string path = WindowsFiles.Under(start.HomeDirectory, file.RelativePath);
                 using var parent = new WindowsFiles.DirectoryHandles(Path.GetDirectoryName(path)!, create: true);
+                // A launcher that ended without stopping its server left this file; the next start writes it again.
+                File.Delete(path);
                 using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 privateFiles.Add(file.RelativePath);
                 await stream.WriteAsync(file.Data.AsMemory(), cancellationToken).ConfigureAwait(false);

@@ -1,6 +1,7 @@
 /* On a real WebGL 2 context: the smoothed edges of alpha-tested pictures (r_aaAlpha) and the
  * blend operations a material can ask for. */
 #include <GLES3/gl3.h>
+#include <emscripten.h>
 #include <emscripten/html5.h>
 #include <assert.h>
 #include <stdio.h>
@@ -53,6 +54,17 @@ static void clear(float value)
     glClear(GL_COLOR_BUFFER_BIT);
 }
 
+/* Whether this graphics card has two samples or more, up to `wanted`, for color and depth alike. A software
+ * one may have four and not two; the scene is not smoothed then. */
+static int offered(int wanted)
+{
+    return EM_ASM_INT({
+        const counts = format => Array.from(GLctx.getInternalformatParameter(GLctx.RENDERBUFFER, format, GLctx.SAMPLES));
+        const depth = counts(GLctx.DEPTH24_STENCIL8);
+        return counts(GLctx.RGBA8).some(count => count > 1 && count <= $0 && depth.includes(count));
+    }, wanted);
+}
+
 static void edges(int samples, int scaled)
 {
     if (scaled) webgl2_scale_scene(SIZE / 2, SIZE / 2);
@@ -60,8 +72,8 @@ static void edges(int samples, int scaled)
     webgl2_scene_begin();
     if (scaled) glViewport(0, 0, SIZE / 2, SIZE / 2);
     int smooth = webgl2_scene_antialiased();
-    assert(smooth == (samples > 1));
-    printf("%d samples, %s\n", samples, scaled ? "smaller scene" : "full size");
+    assert(smooth == offered(samples));
+    printf("%d samples, %s%s\n", samples, scaled ? "smaller scene" : "full size", samples > 1 && !smooth ? ", not offered here" : "");
 
     webgl2_glEnable(ALPHA_TEST);
     glAlphaFunc(GL_GEQUAL, 0.5f);
@@ -136,6 +148,7 @@ int main(void)
     glDisable(GL_DITHER);
     glViewport(0, 0, SIZE, SIZE);
 
+    assert(offered(4)); /* WebGL 2 promises four */
     for (int samples = 1; samples <= 4; samples *= 2)
         for (int scaled = 0; scaled <= 1; ++scaled)
             edges(samples, scaled);

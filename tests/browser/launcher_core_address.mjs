@@ -18,7 +18,8 @@ const differs = new Map([
   ['cod2x://password%20%22%22%20%2Bconnect%20.a..-:00001', {address: '.a..-:1', reason: zero}],
 ]);
 
-const {addresses} = fixture('extras'), {links} = fixture('wire');
+const {joinCode, readJoinCode, isPrivateAddress} = await import(new URL('src/web/launcher/src/core/join-code.ts', root));
+const {addresses, joinCodes, joinTyped} = fixture('extras'), {links} = fixture('wire');
 test(`the desktop's ${addresses.length} addresses`, async t => {
   assert(addresses.length > 0);
   for (const row of addresses) await t.test(JSON.stringify(row.input), () => {
@@ -48,4 +49,27 @@ test('one server has one spelling', () => {
     assert.equal(canonicalAddress(text), 'host.example:28960');
   for (const text of ['', 'host:', 'host:0', 'host:65536', 'host:-1', 'ho st', 'host/x', 'host:1:2']) assert.equal(canonicalAddress(text), null);
   assert.equal(parseServer('cod2x://connect%20%22host%20%22'), null);
+});
+
+test(`the desktop's ${joinCodes.length} join codes and ${joinTyped.length} typed ones`, async t => {
+  assert(joinCodes.length > 0 && joinTyped.length > 0);
+  for (const row of joinCodes) await t.test(JSON.stringify(row.address), () => {
+    assert.equal(joinCode(row.address), row.code);
+    assert.equal(isPrivateAddress(row.address), row.private);
+  });
+  for (const row of joinTyped) await t.test(JSON.stringify(row.input), () =>
+    assert.deepEqual(readJoinCode(row.input), row.code ? {address: row.address ?? ''} : null));
+});
+
+test('every wrong character and every two swapped ones of a join code are caught', () => {
+  const wrong = {address: ''};
+  for (const {address} of joinCodes.filter(row => row.code)) {
+    const code = joinCode(address).replaceAll('-', '');
+    assert.equal(code.length, address.endsWith(':28960') ? 8 : 12);
+    for (let place = 0; place < code.length; place++) {
+      const [before, letter, next = '', after] = [code.slice(0, place), code[place], code[place + 1], code.slice(place + 2)];
+      for (const other of '0123456789ABCDEFGHJKMNPQRSTVWXYZ') if (other !== letter) assert.deepEqual(readJoinCode(before + other + next + after), wrong);
+      if (next && next !== letter) assert.deepEqual(readJoinCode(before + next + letter + after), wrong);
+    }
+  }
 });

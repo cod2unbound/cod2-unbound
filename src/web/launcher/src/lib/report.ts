@@ -44,7 +44,7 @@ export const reportLines = (facts: ReportFacts): string[] => [
   `CoD2 Unbound ${facts.version}, in the browser`,
   facts.editions.join(" · "),
   `${facts.browser} · ${facts.system}`,
-  `Graphics: ${facts.graphics} · Window: ${facts.window}`,
+  `Graphics: ${facts.graphics} · Picture: ${facts.window}`,
 ]
 
 /** The details as the report form sends them, each one a line the player can leave out. */
@@ -62,7 +62,7 @@ const githubForm = (fields: Readonly<Record<string, string>>): string => {
   return address.href
 }
 const graphicsLines = (graphics: string | null, size: string | null): string =>
-  [...(graphics === null ? [] : [`Graphics: ${graphics}`]), ...(size === null ? [] : [`Window: ${size}`])].join("\n")
+  [...(graphics === null ? [] : [`Graphics: ${graphics}`]), ...(size === null ? [] : [`Picture: ${size}`])].join("\n")
 
 /** A new issue on the project's browser form with these lines filled in. The person decides whether to post it. */
 export const issueAddress = (facts: ReportFacts): string => githubForm({

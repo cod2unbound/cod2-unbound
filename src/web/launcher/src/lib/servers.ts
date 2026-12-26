@@ -1,6 +1,7 @@
 /* The server list behind the Servers page and the join links: which list is shown, refresh and its relay, filters,
  * selection, favorites, recent servers, Connect to Address and joining. Moved from the hand-written home.js with
  * its behaviour unchanged; the page draws `state` and calls the methods. No DOM here, so tests drive it directly. */
+import {isPrivateAddress, readJoinCode} from '../core/join-code.ts';
 import {canonicalAddress, defaultPort, parseServer, passwordProblem} from '../core/server-address.ts';
 import {pageEnv, type WatchedRecording} from './env.ts';
 import {customFiles, editionName, rosterCount, hasRoom, isFull, mapName, mapPlace, modeName, plainName, version} from './names.ts';
@@ -825,8 +826,10 @@ export class ServerBrowser {
   checkTarget() {
     this.stopTyping();
     const {connect} = this.state;
-    const input = parseServer(connect.target);
-    const check = input ? 'checking' : connect.target.trim() ? 'invalid' : '';
+    // A join code is read here and nowhere else.
+    const code = readJoinCode(connect.target);
+    const input = code ? code.address && !isPrivateAddress(code.address) ? code : null : parseServer(connect.target);
+    const check = input ? 'checking' : code ? code.address ? 'code-network' : 'code-wrong' : connect.target.trim() ? 'invalid' : '';
     this.state.connect = {...connect, check, asked: input?.address ?? '', server: null};
     if (input) {
       const id = this.connectId;
@@ -849,6 +852,7 @@ export class ServerBrowser {
   /* What the sheet says under the address. */
   connectLine(): {tone: 'ok' | 'none' | 'warn' | 'bad'; text: string; help?: string} | null {
     const {check, target, asked, server} = this.state.connect;
+    const code = readJoinCode(target);
     if (check === 'checking') return {tone: 'none', text: `Asking ${asked}…`};
     if (check === 'ready' && server) {
       const players = `${server.players ?? '–'} of ${server.capacity || '–'} players`;
@@ -859,12 +863,18 @@ export class ServerBrowser {
       const input = parseServer(target);
       const named = canonicalAddress(asked) !== server.address;
       return {tone: 'ok', text: parts.join(' · '),
-        help: input?.link ? `The link names ${server.address}.` :
+        help: code ? `This code stands for ${server.address}.` : input?.link ? `The link names ${server.address}.` :
           named ? `${asked.replace(/:\d+$/, '')} is ${server.address}.` : undefined};
     }
     if (check === 'invalid') return {tone: 'bad',
       text: 'Use a host name or IP address, with an optional port from 1 to 65535. For example, 203.0.113.24:28960.'};
+    if (check === 'code-wrong') return {tone: 'bad', text: 'This join code can’t be right.',
+      help: 'Compare it with the one your friend sent, or ask for the address.'};
+    if (check === 'code-network') return {tone: 'bad', text: 'This code is for people on the host’s own network.',
+      help: 'A web page reaches only servers on the internet. CoD2 Unbound for Mac and Windows can join this one from that network.'};
     const problem = serverProblem(check, asked);
+    if (code && problem && check === 'silent')
+      problem.help = 'The code itself is right. The server may have stopped, or its router doesn’t let you in. A browser can join only a server that answers.';
     return problem && {tone: check === 'network' ? 'bad' : 'warn', ...problem};
   }
   /* Join in the sheet: the game opens and joins the server that answered. */

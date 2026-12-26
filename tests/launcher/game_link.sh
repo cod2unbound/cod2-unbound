@@ -22,7 +22,7 @@ for edition in 0 1; do
     for program in link_queue receiver; do
         compile -fobjc-arc -DCOD2_MAC_D3D9=1 -DCOD2_MAC_APP_URL=1 "-DCOD2_CODX=$edition" "$tests/$program.m" \
             "$root/src/platform/cod2x_native_macos.m" "$root/src/platform/cod2x_native_shaders.m" "$root/src/PC/qcommon/cod2x_url.c" \
-            -framework AppKit -framework Carbon -o "$scratch/$program-$edition"
+            -framework AppKit -framework Carbon -lz -o "$scratch/$program-$edition"
     done
     "$scratch/link_queue-$edition"
 done
