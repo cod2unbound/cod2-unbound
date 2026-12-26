@@ -365,6 +365,8 @@ struct MediaEntry: Identifiable {
     var serverPrefsLoaded = false
     /// The review harness keeps remembered passwords in memory instead of the Keychain.
     var previewPasswords: [String: String] = [:]
+    /// What the review harness has typed into Connect to Address.
+    var previewTyped: String?
     var browserTask: Task<Void, Never>?
     /// The refresh under way, for the last save when the launcher quits in the middle of it.
     var refreshRun: ServerRefresh?

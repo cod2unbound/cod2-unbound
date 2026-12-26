@@ -62,7 +62,7 @@ struct HostingView: View {
                 if hosting.showingDraft, let draft = hosting.draft {
                     HostingForm(model: model, hosting: hosting, initial: draft, isNew: true, columns: columns)
                 } else if let server = hosting.selected {
-                    if hosting.isRunning(server.id) && hosting.editing != server.id { HostingRunning(model: model, hosting: hosting, server: hosting.asStarted(server)) }
+                    if hosting.isRunning(server.id) && hosting.editing != server.id { HostingRunning(model: model, hosting: hosting, server: hosting.asStarted(server), columns: columns) }
                     else { HostingForm(model: model, hosting: hosting, initial: server, isNew: false, columns: columns) }
                 }
             }
@@ -83,6 +83,10 @@ struct HostingView: View {
                     hosting.selection = server.id
                 }
                 .contextMenu {
+                    // A server that isn't running answers nobody, so there is nothing to pass on.
+                    Button("Copy Join Code") { if let code = hosting.joinCode(server) { hosting.copy(code) } }.disabled(!running || hosting.joinCode(server) == nil)
+                    Button("Copy Address") { hosting.copy(hosting.joinAddress(server)) }.disabled(!running)
+                    Divider()
                     Button("Export for Another Machine…") { hosting.exporting = server }
                     Button("Show Its Folder in Finder") { NSWorkspace.shared.activateFileViewerSelecting([hosting.home(server.id)]) }
                         .disabled(!FileManager.default.fileExists(atPath: hosting.home(server.id).path))
@@ -627,11 +631,16 @@ private struct HostingRunning: View {
     @ObservedObject var model: LauncherModel
     @ObservedObject var hosting: HostingModel
     var server: HostedServer
+    /// Two beside each other, or one that scrolls where the window is too narrow for two.
+    var columns = 2
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let status = hosting.statuses[server.id]
-        VStack(alignment: .leading, spacing: 14) {
+        if columns == 1 { ScrollView { page } } else { page }
+    }
+    private var page: some View {
+        let status = hosting.statuses[server.id], players = status?.players ?? []
+        return VStack(alignment: .leading, spacing: 14) {
             // One row as on the board; a window too narrow for the name beside the buttons puts them under it.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 12) { title; Spacer(minLength: 12); actions(status) }
@@ -649,77 +658,91 @@ private struct HostingRunning: View {
                 Label(line, systemImage: "square.on.square").font(.system(size: 13)).foregroundStyle(palette.secondary)
                     .padding(.horizontal, 6).fixedSize(horizontal: false, vertical: true)
             }
-            HStack(alignment: .top, spacing: 20) {
-                VStack(alignment: .leading, spacing: 0) {
-                    label("How to join")
-                    FormGroup {
-                        // Off the ports the game's own list asks, friends need the address: say so here.
-                        FormWideRow("On your network") {
-                            Button("Copy") { copy(hosting.localAddress(server)) }.glassAction().controlSize(.large)
-                        } detail: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(hosting.localAddress(server)).font(.typewriter(12))
-                                if !server.inLocalList {
-                                    Text("Not in the game’s own local list, which looks at ports \(String(server.listedPorts.lowerBound)) to \(String(server.listedPorts.upperBound)). Friends connect to this address.")
-                                }
-                            }
-                        }
-                        FormWideRow("Over the internet", detail: "Your router has to pass UDP port \(String(server.port)) to this Mac. CoD2 Unbound can’t check that from here.") {
-                            Button("How To") { NSWorkspace.shared.open(HostingCatalog.portGuide) }.glassAction().controlSize(.large).help("Opens the server guide on GitHub")
-                        }
-                        FormWideRow("Invite link", detail: "Opens CoD2 Unbound on a friend’s Mac on your network. The password is not in the link.") {
-                            Button("Copy Link") { if let link = (try? LaunchLink.direct(hosting.localAddress(server)))?.url { copy(link) } }.glassAction().controlSize(.large)
-                        }
-                        if hosting.onWiFi {
-                            FormWideRow("This Mac is on Wi-Fi", detail: "AirDrop and Handoff can make players freeze for a moment. A network cable is steadier.") {
-                                Button("Why") { NSWorkspace.shared.open(HostingCatalog.wifiGuide) }.glassAction().controlSize(.large).help("Opens the server guide on GitHub")
-                            }
-                        }
-                    }
-                    // Its full height always: the players below take what is left, never this group's lines.
-                    .fixedSize(horizontal: false, vertical: true)
-                    label("Players").padding(.top, 14)
+            if columns == 1 {
+                VStack(alignment: .leading, spacing: 20) { joining(players, shown: 6); log.frame(height: 295) }
+            } else {
+                HStack(alignment: .top, spacing: 20) {
                     // The page never runs past the window: as many players as fit, and the rest behind
-                    // All Players, which opens every one of them as a dialog.
-                    let players = status?.players ?? []
+                    // All Players, which opens every one of them as a dialog. Where even How to join is
+                    // taller than the window, this column scrolls.
                     ViewThatFits(in: .vertical) {
-                        playerRows(players, shown: players.count)
-                        playerRows(players, shown: 10)
-                        playerRows(players, shown: 8)
-                        playerRows(players, shown: 6)
-                        playerRows(players, shown: 4)
-                        playerRows(players, shown: 3)
-                        playerRows(players, shown: 2)
-                        playerRows(players, shown: 1)
-                        playerRows(players, shown: 0)
+                        joining(players, shown: players.count)
+                        joining(players, shown: 10)
+                        joining(players, shown: 8)
+                        joining(players, shown: 6)
+                        joining(players, shown: 4)
+                        joining(players, shown: 3)
+                        joining(players, shown: 2)
+                        joining(players, shown: 1)
+                        joining(players, shown: 0)
+                        ScrollView { joining(players, shown: 6) }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    log.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline) {
-                        label("Server log")
-                        Spacer()
-                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([hosting.logURL(server.id)]) }.buttonStyle(.plain)
-                            .font(.system(size: 13)).foregroundStyle(palette.link).padding(.trailing, 6)
-                    }
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 2) {
-                                ForEach(Array((hosting.logs[server.id] ?? []).enumerated()), id: \.offset) { index, line in
-                                    Text(line).font(.typewriter(12)).foregroundStyle(palette.secondary).textSelection(.enabled).id(index)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                            }
-                            .padding(.vertical, 12).padding(.horizontal, 14)
-                        }
-                        .onChange(of: hosting.logs[server.id]?.count) { _, count in if let count, count > 0 { proxy.scrollTo(count - 1, anchor: .bottom) } }
-                    }
-                    .background(palette.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(palette.wellStroke, lineWidth: 1))
-                    .accessibilityLabel("Server log")
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+        }
+    }
+    private func joining(_ players: [HostedStatus.Player], shown: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            label("How to join")
+            FormGroup {
+                let address = hosting.localAddress(server)
+                FormWideRow("On your network") {
+                    HostingJoinCopies(hosting: hosting, address: address, place: "on your network")
+                } detail: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HostingJoinAddress(address: address)
+                        // Off the ports the game's own list asks, friends need the address: say so here.
+                        if !server.inLocalList {
+                            Text("Not in the game’s own local list, which looks at ports \(String(server.listedPorts.lowerBound)) to \(String(server.listedPorts.upperBound)). Friends connect to this address.")
+                        }
+                    }
+                }
+                FormWideRow("Over the internet", detail: "Your router has to pass UDP port \(String(server.port)) to this Mac. CoD2 Unbound can’t check that from here.") {
+                    Button("How To") { NSWorkspace.shared.open(HostingCatalog.portGuide) }.glassAction().controlSize(.large).help("Opens the server guide on GitHub")
+                }
+                FormWideRow("Invite link", detail: "Opens CoD2 Unbound on a friend’s Mac on your network. The password is not in the link.") {
+                    HostingCopyButton(hosting: hosting, title: "Copy Link", text: (try? LaunchLink.direct(address))?.url)
+                }
+                if hosting.onWiFi {
+                    FormWideRow("This Mac is on Wi-Fi", detail: "AirDrop and Handoff can make players freeze for a moment. A network cable is steadier.") {
+                        Button("Why") { NSWorkspace.shared.open(HostingCatalog.wifiGuide) }.glassAction().controlSize(.large).help("Opens the server guide on GitHub")
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Text("A join code is the address in a short form. It is made on this Mac and holds nothing else. Whoever has a code can read the address from it.")
+                .font(StudioTypography.help).foregroundStyle(palette.tertiary).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 6).padding(.top, 8)
+            label("Players").padding(.top, 14)
+            playerRows(players, shown: shown)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+    private var log: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                label("Server log")
+                Spacer()
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([hosting.logURL(server.id)]) }.buttonStyle(.plain)
+                    .font(.system(size: 13)).foregroundStyle(palette.link).padding(.trailing, 6)
+            }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array((hosting.logs[server.id] ?? []).enumerated()), id: \.offset) { index, line in
+                            Text(line).font(.typewriter(12)).foregroundStyle(palette.secondary).textSelection(.enabled).id(index)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(.vertical, 12).padding(.horizontal, 14)
+                }
+                .onChange(of: hosting.logs[server.id]?.count) { _, count in if let count, count > 0 { proxy.scrollTo(count - 1, anchor: .bottom) } }
+            }
+            .background(palette.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(palette.wellStroke, lineWidth: 1))
+            .accessibilityLabel("Server log")
         }
     }
     private var title: some View {
@@ -744,7 +767,7 @@ private struct HostingRunning: View {
         let shown = min(shown, players.count)
         return FormGroup {
             if players.isEmpty {
-                FormRow("No one is on the server yet", detail: "Share the address above.") { EmptyView() }
+                FormRow("No one is on the server yet", detail: "Share a code or an address from above.") { EmptyView() }
             } else {
                 ForEach(players.prefix(shown)) { player in HostingPlayerRow(hosting: hosting, server: server, player: player) }
                 if shown < players.count {
@@ -783,9 +806,56 @@ private struct HostingRunning: View {
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(palette.panelStroke, lineWidth: 1))
         .accessibilityElement(children: .ignore).accessibilityLabel("\(value)\(suffix) \(caption)").accessibilityAddTraits(.isStaticText)
     }
-    private func copy(_ text: String) {
-        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
-        model.notice = "Copied."
+}
+
+/// An address as friends type it: the join code first, then the address it stands for. An address that nobody else
+/// can use (this Mac without a network) has no code.
+private struct HostingJoinAddress: View {
+    var address: String
+    @Environment(\.palette) private var palette
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 11) {
+            if let code = JoinCode.code(for: address) { Text(code).font(.typewriter(14, bold: true)).foregroundStyle(palette.text) }
+            Text(address).font(.typewriter(12)).foregroundStyle(palette.address)
+        }
+        .textSelection(.enabled)
+    }
+}
+private struct HostingJoinCopies: View {
+    var hosting: HostingModel
+    var address: String
+    /// Where the address holds, for VoiceOver.
+    var place: String
+    var body: some View {
+        HStack(spacing: 8) {
+            if let code = JoinCode.code(for: address) { HostingCopyButton(hosting: hosting, title: "Copy Code", text: code, spoken: "Copy the join code \(place)") }
+            HostingCopyButton(hosting: hosting, title: "Copy Address", text: address, spoken: "Copy the address \(place)")
+        }
+    }
+}
+/// Copies a text and says Copied for a moment, as wide as before.
+private struct HostingCopyButton: View {
+    var hosting: HostingModel
+    var title: String
+    var text: String?
+    var spoken: String?
+    @State private var copied = 0
+    @State private var shown = false
+    var body: some View {
+        Button {
+            guard let text else { return }
+            hosting.copy(text); shown = true; copied += 1
+            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: "Copied."])
+        } label: {
+            ZStack { Text(title).opacity(shown ? 0 : 1); Text("Copied").opacity(shown ? 1 : 0) }
+        }
+        .glassAction().controlSize(.large).fixedSize().disabled(text == nil)
+        .accessibilityLabel(spoken ?? title)
+        .task(id: copied) {
+            guard shown else { return }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { shown = false }
+        }
     }
 }
 

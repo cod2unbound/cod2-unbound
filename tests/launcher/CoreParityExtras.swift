@@ -1,6 +1,13 @@
 import Foundation
 
 enum ExtrasParity {
+    /// The short code an address would have if it could be a server's: with the right check, so that only the address is wrong.
+    private static func shortCode(_ host: String) -> String {
+        let address = host.split(separator: ".").reduce(UInt64(0)) { $0 << 8 | UInt64($1)! }
+        let rest = (0..<32).reversed().reduce(UInt64(0)) { rest, bit in (rest << 1 & 0xFF) ^ ((rest >> 7 ^ address >> UInt64(bit)) & 1 == 1 ? 7 : 0) }
+        let digits = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+        return String((0..<8).map { digits[Int((address << 8 | rest) >> UInt64(35 - 5 * $0) & 31)] })
+    }
     @MainActor static func build(root: URL, scratch: URL) throws -> [String: Any] {
         let input = scratch.appendingPathComponent("parity-artwork")
         let paths = try FileManager.default.contentsOfDirectory(at: input, includingPropertiesForKeys: nil)
@@ -79,6 +86,22 @@ enum ExtrasParity {
                     "link": ServerAddressInput.joinLink(value) as Any? ?? NSNull(), "problem": ServerAddressInput.passwordProblem(value) as Any? ?? NSNull()]
         }
 
+        let served = ["203.0.113.24:28960", "203.0.113.24:28961", "192.168.1.20:28960", "192.168.1.20:28961", "10.0.0.5:28960", "172.16.0.1:28960", "172.31.255.254:28960",
+            "172.32.0.1:28960", "169.254.7.7:28960", "100.64.0.1:28960", "100.128.0.1:28960", "1.0.0.0:1", "223.255.255.255:65535", "198.51.100.7:20500"]
+        let refused = ["0.0.0.0:28960", "0.1.2.3:28960", "127.0.0.1:28960", "127.255.255.254:28961", "224.0.0.1:28960", "239.1.2.3:28960", "240.0.0.1:28960", "255.255.255.255:28960",
+            "203.0.113.24", "203.0.113.24:0", "203.0.113.24:65536", "203.0.113.256:28960", "203.0.113:28960", "example.invalid:28960", "[::1]:28960", ""]
+        let codeCases: [[String: Any]] = (served + refused).map { ["address": $0, "code": JoinCode.code(for: $0) as Any? ?? NSNull(), "private": JoinCode.isPrivate($0)] }
+        let typed = ["SC07-266Z", "sc07266z", " SC07 – 266Z ", "sc\u{43E}7-266z", "SCO7-266Z", "SC07-26GZ", "SC07-266", "SC07-266ZZ", "SC07-263H-472Y", "sc07 263h 472y", "SC07-263H-472Z",
+            "R2M0-256A", "r2mo 2s6a", "SCU7-266Z", "SC07.266Z", "SC07-266Z:28960", "cod2x://SC07-266Z", "203.0.113.24", "localhost", "", "0000-0000"]
+            + ["127.0.0.1", "224.0.0.1", "255.255.255.255", "0.0.0.0"].map(Self.shortCode)
+        let typedCases: [[String: Any]] = typed.map { text in
+            switch JoinCode.read(text) {
+            case .none: ["input": text, "code": false, "address": NSNull()]
+            case .wrong: ["input": text, "code": true, "address": NSNull()]
+            case .server(let address): ["input": text, "code": true, "address": address]
+            }
+        }
+
         var learner = PointerButtonLearning()
         var inputCases: [[String: Any]] = []
         for value in [0, 0, 1, -1, 7, 3, 9, 9, -1] {
@@ -139,7 +162,7 @@ enum ExtrasParity {
         return ["artwork": artwork, "cod2x": cod2x, "config": config, "values": values, "loadouts": loadouts,
             "preferences": preferences, "diff": change, "history": history, "duration": duration, "contrast": contrast,
             "existing": existing, "library": ["data": libraryData.base64EncodedString(), "played": read.played.keys.sorted()],
-            "addresses": serverCases, "input": inputCases, "session": ["main": active, "launch": launch.profileID, "reserved": reserved,
+            "addresses": serverCases, "joinCodes": codeCases, "joinTyped": typedCases, "input": inputCases, "session": ["main": active, "launch": launch.profileID, "reserved": reserved,
                 "originalSelection": selection.base64EncodedString(), "temporary": temporary.base64EncodedString(),
                 "restored": restored.base64EncodedString()]]
     }

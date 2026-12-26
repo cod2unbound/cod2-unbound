@@ -34,6 +34,8 @@ enum ZPAMState: Equatable {
     var notify: (String) -> Void = { _ in }
     var onStarted: (HostedServer.Reach, GameEngine) -> Void = { _, _ in }
     var onFailure: () -> Void = {}
+    /// This Mac's address on its own network, or nil without one; tests and pictures put theirs here.
+    var ownAddress: () -> String? = HostingNetwork.localIPv4
     @Published private(set) var servers: [HostedServer] = []
     @Published var selection: String?
     /// A new server that isn't saved yet. Saved servers save as they are edited.
@@ -387,7 +389,14 @@ enum ZPAMState: Equatable {
         await refresh()
     }
     /// The address people on the same network join with.
-    func localAddress(_ server: HostedServer) -> String { "\(HostingNetwork.localIPv4() ?? "127.0.0.1"):\(asStarted(server).port)" }
+    func localAddress(_ server: HostedServer) -> String { "\(ownAddress() ?? "127.0.0.1"):\(asStarted(server).port)" }
+
+    /// What the server's own menu copies.
+    func joinAddress(_ server: HostedServer) -> String { localAddress(server) }
+    func joinCode(_ server: HostedServer) -> String? { JoinCode.code(for: joinAddress(server)) }
+    func copy(_ text: String) {
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+    }
 
     static func portFree(_ port: Int) -> Bool { HostingNetwork.portFree(port) }
 
@@ -575,6 +584,7 @@ enum ZPAMState: Equatable {
         self.servers = servers; self.selection = selection; self.draft = draft; self.editing = editing; self.phases = phases; self.statuses = statuses; self.logs = logs
         for (line, state) in zpam { self.zpam[line] = state }
         self.exporting = exporting; self.showingPlayers = showingPlayers; self.onWiFi = onWiFi
+        ownAddress = { "192.168.1.20" }
         self.contents = contents; self.editingFiles = editingFiles; self.filesProblem = filesProblem; self.replacing = replacing
     }
     #endif

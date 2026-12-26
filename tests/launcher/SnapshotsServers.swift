@@ -18,7 +18,8 @@ extension Snapshots {
                                      "servers-hosting-custom-address", "servers-hosting-custom-zpam", "servers-hosting-custom-zpam-running",
                                      "servers-hosting-files", "servers-hosting-files-empty", "servers-hosting-files-bad", "servers-hosting-files-no-iwd",
                                      "servers-hosting-files-room", "servers-hosting-files-replace", "servers-custom",
-                                     "servers-punkbuster", "servers-connect-punkbuster"]
+                                     "servers-punkbuster", "servers-connect-punkbuster", "servers-connect-empty", "servers-connect-code", "servers-connect-code-wrong",
+                                     "servers-connect-code-silent", "servers-connect-code-network"]
     static let serversAccessibilityScreens = ["servers", "servers-filters", "servers-connect", "servers-password", "servers-version", "servers-remove-favorite",
                                               "servers-punkbuster-join", "servers-join-key"]
     static let serversLabels: [String: [String]] = [
@@ -32,6 +33,10 @@ extension Snapshots {
         "servers-join-key": ["Add your CD key to join", "CD key, twenty characters", "Cancel", "Save and Join"],
         "servers-connect": ["Connect to an address", "Server address", "Server password", "Add to Favorites", "Recent addresses", "Join", "Cancel"],
         "servers-connect-error": ["Use a host name or IP address"],
+        "servers-connect-code": ["Northern Lights | Public answered", "This code stands for 203.0.113.24:28960."],
+        "servers-connect-code-wrong": ["This join code can’t be right."],
+        "servers-connect-code-silent": ["Nothing answered at 198.51.100.77:28960.", "The code itself is right."],
+        "servers-connect-code-network": ["Nothing answered at 192.168.1.20:28960.", "This code is for people on the host’s own network."],
         "servers-password": ["“Night Sessions” needs a password", "Password for Night Sessions", "Remember for this server, on this Mac only", "Join"],
         "servers-version": ["“Northern Lights | Public” runs CoD2x 1.4.6.8", "Don’t ask again; always join CoD2x servers with CoD2x", "Join with CoD2x"],
         "servers-remove-favorite": ["Remove “Desert Fox SD” from Favorites?", "Remove", "Cancel"],
@@ -55,7 +60,7 @@ extension Snapshots {
         "servers-hosting-zpam-getting": ["Downloading zPAM", "Cancel"],
         "servers-hosting-zpam-ready": ["Match mode", "Players get maps from"],
         "servers-hosting-port-busy": ["Use 28962 and Start"],
-        "servers-hosting-running": ["Friday Night Rifles, Running · 3 of 12 · Toujane", "Edit…", "Next Map", "Join", "Stop Server", "Copy", "Copy Link", "How To",
+        "servers-hosting-running": ["Friday Night Rifles, Running · 3 of 12 · Toujane", "Edit…", "Next Map", "Join", "Stop Server", "Copy the join code on your network", "Copy the address on your network", "Copy Link", "How To",
                                     "Remove Sample Player from the server", "Server log", "Show in Finder"],
         "servers-hosting-full": ["Friday Night Rifles, Running · 12 of 12 · Toujane", "All 12 Players…"],
         "servers-hosting-players": ["Players on Friday Night Rifles", "Remove Third Sample 12 from the server", "Done"],

@@ -153,6 +153,93 @@ struct LaunchLink: Sendable {
     }
 }
 
+/// A server's IPv4 address and port in a form short enough to say aloud, with a check at the end. It holds nothing
+/// else and is made and read without asking anybody. 8 characters on the usual port (address and check), 12 on any
+/// other (address, port and check), five bits each, written in fours: `SC07-266Z`. The letters I, L, O and U are never
+/// in one; I and L are read as 1 and O as 0. The check catches every single wrong character and every two neighbours
+/// that changed places. dotnet/CoD2Unbound.Core/JoinCode.cs and src/web/launcher/src/core/join-code.ts read the same.
+enum JoinCode {
+    enum Reading: Equatable {
+        /// Not in the shape of a code: an address, a name, a link or nothing.
+        case none
+        /// In the shape of a code, but not one that a server can have.
+        case wrong
+        case server(String)
+    }
+    private static let digits = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ".utf8)
+    private static let usualPort: UInt64 = 28960
+
+    /// The code for `a.b.c.d:port`, or nil for a name or an address that can't be a server's.
+    static func code(for address: String) -> String? {
+        let parts = address.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2, let host = number(parts[0]), canServe(host), let port = decimal(parts[1], most: 65535), port > 0 else { return nil }
+        let short = port == usualPort, held = short ? host : host << 16 | port
+        let value = short ? held << 8 | check(held, bits: 32, by: 0x07, width: 8) : held << 12 | check(held, bits: 48, by: 0x80F, width: 12)
+        let count = short ? 8 : 12
+        let letters = (0..<count).map { String(UnicodeScalar(digits[Int(value >> UInt64(5 * (count - 1 - $0)) & 31)])) }
+        return stride(from: 0, to: count, by: 4).map { letters[$0..<$0 + 4].joined() }.joined(separator: "-")
+    }
+    /// What a typed or pasted text says. Capitals, spaces and dashes don't matter.
+    static func read(_ text: String) -> Reading {
+        var value: UInt64 = 0, count = 0
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x09, 0x0A, 0x0D, 0x20, 0x2D, 0xA0, 0x2010...0x2015, 0x2212: continue
+            default: break
+            }
+            guard count < 12, let digit = digit(scalar.value) else { return .none }
+            value = value << 5 | digit
+            count += 1
+        }
+        let host: UInt64, port: UInt64
+        switch count {
+        case 8:
+            host = value >> 8; port = usualPort
+            guard value & 0xFF == check(host, bits: 32, by: 0x07, width: 8) else { return .wrong }
+        case 12:
+            let held = value >> 12
+            host = held >> 16; port = held & 0xFFFF
+            // The usual port has the short code only, so that a server has one code.
+            guard value & 0xFFF == check(held, bits: 48, by: 0x80F, width: 12), port > 0, port != usualPort else { return .wrong }
+        default: return .none
+        }
+        guard canServe(host) else { return .wrong }
+        return .server([24, 16, 8, 0].map { String(host >> UInt64($0) & 255) }.joined(separator: ".") + ":\(port)")
+    }
+    /// Whether an address, with or without a port, is one that only people on the same network reach.
+    static func isPrivate(_ address: String) -> Bool {
+        guard let host = address.split(separator: ":", omittingEmptySubsequences: false).first.flatMap(number) else { return false }
+        return host >> 24 == 10 || host >> 20 == 0xAC1 || host >> 16 == 0xC0A8 || host >> 16 == 0xA9FE || host >> 22 == 0x191
+    }
+    /// "This network", this computer, multicast and what lies above it are nobody's server.
+    private static func canServe(_ host: UInt64) -> Bool { let first = host >> 24; return first != 0 && first != 127 && first < 224 }
+    private static func number(_ host: Substring) -> UInt64? {
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false).map { decimal($0, most: 255) }
+        guard parts.count == 4 else { return nil }
+        return parts.reduce(UInt64?(0)) { sum, part in sum.flatMap { sum in part.map { sum << 8 | $0 } } }
+    }
+    private static func decimal(_ text: Substring, most: UInt64) -> UInt64? {
+        guard (1...5).contains(text.utf8.count), text.utf8.allSatisfy({ (0x30...0x39).contains($0) }), let value = UInt64(text), value <= most else { return nil }
+        return value
+    }
+    private static func digit(_ scalar: UInt32) -> UInt64? {
+        guard var letter = UInt8(exactly: scalar) else { return nil }
+        if (0x61...0x7A).contains(letter) { letter -= 0x20 }
+        switch letter {
+        case UInt8(ascii: "I"), UInt8(ascii: "L"): return 1
+        case UInt8(ascii: "O"): return 0
+        default: return digits.firstIndex(of: letter).map(UInt64.init)
+        }
+    }
+    /// The remainder of a division without carries (a CRC), the highest bit first.
+    private static func check(_ value: UInt64, bits: Int, by divisor: UInt64, width: UInt64) -> UInt64 {
+        (0..<bits).reversed().reduce(0) { rest, bit in
+            let carry = (rest >> (width - 1) ^ value >> UInt64(bit)) & 1
+            return (rest << 1 & (1 << width - 1)) ^ (carry == 1 ? divisor : 0)
+        }
+    }
+}
+
 /// A server link sent to a game that is already running, as the Apple event the game takes links by. The game answers
 /// that event once it has used the link, which can be minutes later when it is waiting on a question at its start.
 enum GameLink {
