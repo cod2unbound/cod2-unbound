@@ -9,6 +9,7 @@ internal sealed class LinuxHosting
 {
     internal string Root { get; }
     internal LinuxHostingFiles Files { get; }
+    internal LinuxHostedDashboard Dashboard { get; } = new();
     internal HostingSession Session { get; }
     internal IUdpTransport Transport { get; }
 
