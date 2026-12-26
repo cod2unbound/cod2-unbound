@@ -130,7 +130,9 @@ check('A match counts as slow only when all of it was, in view, and not by the p
     // Left in a tab out of view, or a summary that doesn't say.
     [{...slow, windowHiddenSamples: 43}, false], [{...slow, windowHiddenSamples: 844}, false], [without(slow), false],
     // Short, limited by the player, or without a single frame.
-    [{...slow, durationSeconds: 119}, false], [{...slow, capFPS: 30}, false],
+    [{...slow, frameCount: 3600, capSampleFrames: 3600}, false], [{...slow, capFPS: 30}, false],
+    // A tab out of view in which the game stood still: one endless frame and no look at the page during it.
+    [{...slow, durationSeconds: 140, frameCount: 32, frameTimeP50MS: 155, frameTimeP99MS: 131_530, frameTimeMaxMS: 131_530, capSampleFrames: 32, framesUnderCap: 0, windowSamples: 1}, false],
     [{...slow, frameCount: 0, frameTimeP50MS: null, frameTimeP99MS: null, frameTimeMaxMS: null, capSampleFrames: 0, framesUnderCap: null}, false],
   ];
   for (const [row, expected] of cases) {

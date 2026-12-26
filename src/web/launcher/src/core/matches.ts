@@ -167,14 +167,15 @@ const freezeLength = (milliseconds: number): string => `${(milliseconds / 1000).
 const timeOf = ({ atMS }: MatchHitch): string => `${Math.floor(atMS / 60_000)}:${String(Math.floor(atMS / 1000) % 60).padStart(2, "0")}`
 
 const slowFrameMS = 25
-const enoughSeconds = 120
+const enoughMS = 120_000
 
-/** Whether a whole match was slow on this computer. The half-way frame decides, so neither the first seconds after
- * loading nor a few freezes count. A match in a tab that was out of view says nothing, and neither does a short one,
- * or one that was as fast as the player's own limit allows. */
+/** Whether a whole match was slow on this computer. The half-way frame decides, and enough of them have to be that slow
+ * to fill two minutes: neither the first seconds after loading nor a few freezes count, and neither does a tab out of
+ * view. There the game stands still, which is one endless frame, or goes on at another pace, which it notes down. A
+ * match as fast as the player's own limit allows isn't slow. */
 export function ranSlowly(match: MatchSummary): boolean {
-  const { capFPS, durationSeconds, frameTimeP50MS, windowSamples, windowHiddenSamples } = match
-  if (frameTimeP50MS === null || durationSeconds < enoughSeconds) return false
+  const { capFPS, frameCount, frameTimeP50MS, windowSamples, windowHiddenSamples } = match
+  if (frameTimeP50MS === null || frameCount * frameTimeP50MS < enoughMS) return false
   if (!windowSamples || windowHiddenSamples === null || windowHiddenSamples * 20 > windowSamples) return false
   const wanted = capFPS > 0 ? 1000 / capFPS : 0
   return frameTimeP50MS >= slowFrameMS && frameTimeP50MS > wanted * 1.5
