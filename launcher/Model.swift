@@ -295,6 +295,8 @@ struct MediaEntry: Identifiable {
     @Published var releaseURL: URL?
     /// The newer release Install and Relaunch installs, when it carries this Mac's archive and SHA256SUMS.
     @Published var updateOffer: AppUpdate.Offer?
+    /// How Install asks for the release list, for tests to replace: no network there.
+    var updateList: AppUpdate.FeedFetch = AppUpdate.fetchFeed
     @Published var installingUpdate = false
     /// The check or install in flight (Cancel stops a download), and the daily automatic check.
     var updateTask: Task<Void, Never>?
@@ -559,6 +561,7 @@ struct MediaEntry: Identifiable {
             dataError = Self.steamUnfinishedMessage
         }
         confirmedDataPath = dataPath
+        restoreFoundUpdate()
         refreshSteamUnfinished()
         refreshCoD2xFiles()
         keyVerified = KeyStore.hasValidKey(at: preferences)
@@ -577,7 +580,7 @@ struct MediaEntry: Identifiable {
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
     }
-    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.1" }
+    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.2" }
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CoD2BuildVersion") as? String ?? releaseVersion }
     /// This build's crash report receiver (a Sentry DSN written at build time); without one nothing is ever sent
     /// and Settings doesn't offer it. The review harness shows the switch with a placeholder that is never used.

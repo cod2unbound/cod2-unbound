@@ -26,7 +26,7 @@ struct PlayerReport: Equatable, Sendable {
         var title: String {
             switch self {
             case .app: "CoD2 Unbound"; case .games: "Game versions"; case .browser: "Browser"
-            case .system: "System"; case .graphics: "Graphics"; case .window: "Window"
+            case .system: "System"; case .graphics: "Graphics"; case .window: "Picture"
             }
         }
     }
@@ -238,7 +238,7 @@ struct PlayerReport: Equatable, Sendable {
     /// left out. The person decides whether to post it.
     func githubForm() -> (address: URL?, whole: Bool) {
         let system = facts[.system]?.components(separatedBy: " · ") ?? []
-        let details = [facts[.games].map { "Game versions: \($0)" }, facts[.graphics].map { "Graphics: \($0)" }, facts[.window].map { "Window: \($0)" }].compactMap { $0 }.joined(separator: "\n")
+        let details = [facts[.games].map { "Game versions: \($0)" }, facts[.graphics].map { "Graphics: \($0)" }, facts[.window].map { "Picture: \($0)" }].compactMap { $0 }.joined(separator: "\n")
         func form(steps: String, expected: String) -> URL? {
             var parts = URLComponents(string: "https://github.com/cod2unbound/cod2-unbound/issues/new")
             let fields = [("version", facts[.app] ?? ""), ("macos", system.first?.replacingOccurrences(of: "macOS ", with: "") ?? ""), ("model", system.dropFirst().joined(separator: " · ")),

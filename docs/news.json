@@ -2,6 +2,12 @@
   "items": [
     {
       "date": "2026-12-26",
+      "title": "Join codes for your friends",
+      "summary": "Send eight characters instead of an address. See whether your server is in the public list, and read every player’s numbers in a recording.",
+      "open": "updates"
+    },
+    {
+      "date": "2026-12-26",
       "title": "Report a problem without a GitHub account",
       "summary": "The launcher says before you join when a server needs PunkBuster, and a kick on your server meets only the player you mean. In the browser, a short break in your connection no longer ends your match.",
       "open": "updates"

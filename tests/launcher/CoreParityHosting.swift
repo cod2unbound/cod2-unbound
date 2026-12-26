@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 enum HostingParity {
@@ -124,6 +125,7 @@ enum HostingParity {
             return ["server": try JSONSerialization.jsonObject(with: JSONEncoder().encode(server)), "content": try JSONSerialization.jsonObject(with: JSONEncoder().encode(content.files)),
                     "outOfRoom": HostingCustom.outOfRoom(server, content)]
         }
+        let limits = try contentLimits(scratch)
         // The game's download record, read by both launchers the same way.
         let downloadHome = scratch.appendingPathComponent("download-home")
         let downloadFiles: [(String, Int)] = [("main/coastal_pack.iwd", 96), ("main/old_mill.iwd", 21), ("main/old_mill.1a2b3c4d.iwd", 22),
@@ -142,11 +144,46 @@ enum HostingParity {
         for (path, _) in downloadFiles { try FileManager.default.removeItem(at: downloadHome.appendingPathComponent(path)) }
         try FileManager.default.removeItem(at: downloadHome)
         return ["configs": configs, "status": statuses, "kicks": try KickParity.build(), "joinAgain": KickParity.joinAgain(), "listing": listing.base64EncodedString(), "releases": releases, "configName": HostingConfig.configName, "publicList": PublicListParity.build(),
-                "custom": ["archives": archives, "content": contentJSON, "cases": customCases,
+                "custom": ["archives": archives, "content": contentJSON, "cases": customCases, "limits": limits,
                            "summary": HostingCustom.summary(content), "footer": HostingCustom.footer(content), "sizes": sizes,
                            "names": names, "folders": folders, "serverLines": serverLines, "downloads": downloads,
                            "room": room, "roomWords": [HostingCustom.roomTitle, HostingCustom.roomMessage]]]
 
+    }
+
+    /// How much is read from one archive: mods of `maps` maps, `types` game types and `lists` map lists, the last name
+    /// first, each list naming `named` maps and padded to `padding` letters. The Windows tests make the same archives.
+    private static func contentLimits(_ scratch: URL) throws -> [[String: Any]] {
+        try [(1500, 1500, 1500, 1, 0), (400, 6, 400, 1, 0), (1500, 0, 1, 1500, 0), (60, 2, 60, 1, 60_000)].map { maps, types, lists, named, padding in
+            var entries: [(String, String)] = []
+            for number in (0..<max(maps, types, lists)).reversed() {
+                if number < maps { entries.append(("maps/mp/mp_field_\(number).d3dbsp", "")) }
+                if number < types { entries += [("maps/mp/gametypes/kind_\(number).gsc", ""), ("maps/mp/gametypes/kind_\(number).txt", "\"Kind \(number)\" team")] }
+                if number < lists {
+                    let text = (0..<named).map { "{ map \"mp_field_\(number + $0)\" longname \"Field \(number + $0), France\" }\n" }.joined()
+                    entries.append(("mp/list_\(number).arena", text + String(repeating: "a ", count: max(0, padding - text.utf8.count) / 2)))
+                }
+            }
+            let folder = scratch.appendingPathComponent("limits/largemod")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+            try storedArchive(entries).write(to: folder.appendingPathComponent("z_large.iwd"))
+            let mod = try HostingCustom.inspect(folder)
+            return ["maps": maps, "types": types, "lists": lists, "named": named, "padding": padding,
+                    "found": [mod.maps, mod.gameTypes, mod.names.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }]
+                        .map { ["count": $0.count, "sha256": SHA256.hash(data: Data($0.joined(separator: "\n").utf8)).map { String(format: "%02x", $0) }.joined()] as [String: Any] }]
+        }
+    }
+    private static func storedArchive(_ entries: [(String, String)]) -> Data {
+        func le(_ value: Int, _ count: Int) -> [UInt8] { (0..<count).map { UInt8((value >> ($0 * 8)) & 0xff) } }
+        var body: [UInt8] = [], directory: [UInt8] = []
+        for (name, text) in entries {
+            let name = Array(name.utf8), text = Array(text.utf8), offset = body.count
+            let same = le(0, 8) + le(0, 4) + le(text.count, 4) + le(text.count, 4) + le(name.count, 2) + le(0, 2)
+            body += le(0x04034b50, 4) + le(20, 2) + same + name + text
+            directory += le(0x02014b50, 4) + le(20, 2) + le(20, 2) + same + le(0, 10) + le(offset, 4) + name
+        }
+        return Data(body + directory + le(0x06054b50, 4) + le(0, 4) + le(entries.count, 2) + le(entries.count, 2) + le(directory.count, 4) + le(body.count, 4) + le(0, 2))
     }
 }
 

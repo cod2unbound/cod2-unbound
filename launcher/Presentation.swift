@@ -131,7 +131,7 @@ struct Dispatch: Codable, Equatable, Sendable {
     /// A place in the app that a news entry opens instead of a link (NewsFeed.places).
     var open: String? = nil
     static let bundled = [
-        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.6.1", summary: "Report a problem without a GitHub account. The launcher says before you join when a server needs PunkBuster, and a kick on your server meets only the player you mean.",
+        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.6.2", summary: "Send friends a join code instead of an address. See whether your server is in the public list, and read every player’s numbers in a recording.",
                  link: "https://github.com/cod2unbound/cod2-unbound/releases"),
         Dispatch(stamp: "AHEAD", title: "What’s next", summary: "Linux comes next. This is a plan, not a promise.",
                  link: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"),
@@ -210,7 +210,8 @@ enum NewsFeed {
 enum HomeDispatches {
     static func builtIn(version: String) -> Dispatch {
         Dispatch(stamp: "NOW", title: "CoD2 Unbound \(version)",
-                 summary: version == "0.6.1" ? (Dispatch.bundled.first?.summary ?? "")
+                 summary: version == "0.6.2" ? (Dispatch.bundled.first?.summary ?? "")
+                        : version == "0.6.1" ? "Report a problem without a GitHub account. The launcher says before you join when a server needs PunkBuster, and a kick on your server meets only the player you mean."
                         : version == "0.5.3" ? "Uninstall with a choice for your files, a Kick that works for every player, and fixes for Mac and Windows."
                         : version == "0.5.2" ? "Open a recording to see its rounds and kills, and watch from any of them. Host servers with your own maps and mods. Downloads resume, retry and say why they failed. On Mac, sound dropouts are fixed."
                         : version == "0.5.1" ? "Join Server, Create Server and damaged recordings no longer crash the game. On Windows, the resolution list comes from your display, keypad paging scrolls the scoreboard and r_gpuSync works as in the original."
@@ -319,7 +320,7 @@ enum ReleaseNotes {
         let name = AppUpdate.archiveName(version(tag))
         return release.assets?.contains { $0.name == name } == true
     }
-    private static func releaseLink(_ link: String?) -> String? {
+    static func releaseLink(_ link: String?) -> String? {
         guard let link, link.hasPrefix("https://github.com/") || link.hasPrefix("https://cod2unbound.com/") else { return nil }
         return String(link.prefix(256))
     }
@@ -369,7 +370,7 @@ enum ReleaseNotes {
     }
 }
 
-struct ReleaseAsset: Equatable, Sendable { var name: String; var size: Int; var url: URL }
+struct ReleaseAsset: Codable, Equatable, Sendable { var name: String; var size: Int; var url: URL }
 
 // MARK: - ship-settings
 
@@ -427,7 +428,7 @@ enum SettingsText {
 
 /// One line of What's New, from a release's notes: its group as a tag (New, Changed, Fixed, or the group's own name; empty
 /// without one), the first sentence, the rest.
-struct ReleaseNoteItem: Equatable, Sendable {
+struct ReleaseNoteItem: Codable, Equatable, Sendable {
     var tag: String
     var title: String
     var detail: String

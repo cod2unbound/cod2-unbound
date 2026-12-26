@@ -90,9 +90,9 @@ extension Snapshots {
         try await Task.sleep(for: .milliseconds(300))
         guard let target = model.media.first,
               let row = AccessibilityTree.elements(of: window).first(where: { $0.role == "AXButton" && $0.label.hasPrefix("Demo " + target.url.lastPathComponent) }),
-              AccessibilityTree.press(row) else { print("FAIL: a demo row has no accessibility action to select it"); return false }
+              AccessibilityTree.perform("Select", on: row) else { print("FAIL: a demo row has no accessibility action to select it"); return false }
         try await Task.sleep(for: .milliseconds(200))
-        guard model.selectedMedia == target.url else { print("FAIL: pressing a demo row did not select it"); return false }
+        guard model.selectedMedia == target.url else { print("FAIL: Select on a demo row did not select it"); return false }
         ConfigsPreview.press(window, keyCode: 51, characters: "\u{7f}", modifiers: .command)
         try await Task.sleep(for: .milliseconds(300))
         guard model.confirmation?.title == "Move “\(target.url.lastPathComponent)” to the Trash?" else {

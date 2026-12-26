@@ -26,6 +26,9 @@ public sealed partial class ConnectDialog : ContentDialog
         this.highContrast = highContrast;
         DefaultStyleKey = typeof(ContentDialog);
         InitializeComponent();
+        // One width from the start: a sheet that grew with a longer answer left the field's clear button behind.
+        Resources["ContentDialogMinWidth"] = 548d;
+        Resources["ContentDialogMaxWidth"] = 548d;
         this.WithSymbol("SystemLink", "For a server that isn’t in the list, or one a friend sent you.");
         if (link is not null)
         {
