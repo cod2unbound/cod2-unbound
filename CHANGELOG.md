@@ -4,7 +4,11 @@ All notable changes to CoD2 Unbound are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 0.3.6 the app
 was called CoD2 Silicon, and the entries from before then still use that name.
 
-## [Unreleased]
+## [0.6.1] - 2026-12-26
+
+A kick or ban that meets only the player you mean, a problem report without a GitHub
+account, and a steadier browser version. For Mac, Windows and the browser.
+[What was tested and what was not](docs/macos-port/release-0.6.1-verification.md)
 
 ### In the browser
 
@@ -26,6 +30,10 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   faster: 20 MB in about a minute, where it took ten or more. The match comes first:
   the download slows down when your connection is full. The files pass through
   the site while a player gets them, and it keeps none.
+- The page asks before you join: when a server needs PunkBuster, a password or a
+  CD key that isn't stored yet. When a server sends you away, the page says why.
+- When a crash report is blocked, the page says by what and how to allow it.
+- The game's page can contact only its own site and its relays.
 - When you leave the game's page with the Back button or another address, you
   are off the server at once. Your player used to stand there for a minute and
   more.
@@ -64,11 +72,21 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 - Notices about a running game go away when the game closes.
 - Beside a CD key stands what was checked: that it looks right. Whether it may
   play online is decided when you join a server.
+- The note beside the CD key says that every server you join gets a hash of your
+  key, as in the original game. It named only CoD2x servers, and so did Settings ›
+  Privacy on Windows. What the game sends has not changed.
 - When two games ran and the second one crashed, the crash is noticed as well.
 - On the Mac, the launcher shows its window again after it was forced to quit
   during a game.
 - On Windows, Updates says that the launcher is up to date only after a check. It
   also said so after a new start, when an update had been found before.
+- On Windows, the launcher no longer closes by itself just after it opens. That
+  happened when Windows could not write the list behind its taskbar button, for
+  example while another program held that file.
+- On Windows, the launcher always ends when you close it. It could stay behind
+  unseen, and an update then waited for it and gave up.
+- On Windows, an update could end with the old version open again, because Windows
+  still held the launcher's file for a moment. Setup waits for it now.
 
 ### In the game for Mac and Windows
 

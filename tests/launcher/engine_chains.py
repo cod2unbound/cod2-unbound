@@ -85,6 +85,8 @@ static dvar_t *Dvar_FindVar(const char *name) {
 static const char *Dvar_DisplayableValue(const dvar_t *var) { return var->current.string; }
 static const char *Dvar_DisplayableLatchedValue(const dvar_t *var) { return var->current.string; }
 static const dvar_t *sortedDvars;
+/* What cl_demo_seek.h gives a build without the recording player: no recording is being watched here. */
+static const char *CL_DemoSavedValue(const char *name, const char *now) { (void)name; return now; }
 static char written_config[8192];
 static void FS_Printf(fileHandle_t file, const char *format, ...) {
     (void)file; size_t n = strlen(written_config); va_list args; va_start(args, format);
@@ -250,7 +252,9 @@ PASS: production competitive wait gate
 """
 for mode, mode_flags in [("stock", []), ("codx", ["-DCOD2_CODX=1"])]:
     subprocess.run(["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "clang", "-target", "arm64-apple-macos26",
-        "-DCOD2_X64=1", *mode_flags, "-DCOD2_APPLE_SDK=0", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
+        # The switches of cod2_platform.h for a Mac. -Wundef: one that is missing here stops the build
+        # instead of quietly testing the other path.
+        "-DCOD2_X64=1", "-DCOD2_RECONCILED=1", *mode_flags, "-DCOD2_APPLE_SDK=0", "-Wall", "-Wextra", "-Wundef", "-Werror", "-Wno-unused-function",
         "-fsanitize=address,undefined", str(fixture), "-o", str(binary)], check=True)
     output = subprocess.check_output(["taskpolicy", "-b", "nice", "-n", "19", str(binary),
         str(scratch / "emitted.cfg"), str(scratch / "trigger.cfg"), str(scratch / "quoted.cfg"), str(scratch / "quoted-trigger.cfg")], text=True, cwd=scratch)

@@ -86,7 +86,7 @@ public sealed partial class MainWindow
             if (problem.Path is { Length: > 0 } path)
                 content.Children.Add(Caption(path));
             if (folderError is not null)
-                content.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Error, Message = folderError });
+                content.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Error, Message = GameFilesWords.Shown(folderError) });
             bool saveReport = false;
             var help = new HyperlinkButton { Content = ProblemReportWords.Action, Padding = new Thickness(0) };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(help, "GameStartSaveReport");

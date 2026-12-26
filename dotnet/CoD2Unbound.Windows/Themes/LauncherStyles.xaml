@@ -71,7 +71,9 @@
 
     <Thickness x:Key="Stroke">1</Thickness>
 
+    <!-- A style of its own loses the rounded corners WinUI gives a control without one. -->
     <Style x:Key="LauncherButton" TargetType="Button">
+        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style x:Key="ToolbarSurface" TargetType="Border">
@@ -86,12 +88,15 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style x:Key="InlineTextBox" TargetType="TextBox">
+        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style x:Key="InlinePasswordBox" TargetType="PasswordBox">
+        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style x:Key="InlineNumberBox" TargetType="NumberBox">
+        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style x:Key="SearchField" TargetType="TextBox" BasedOn="{StaticResource AutoSuggestBoxTextBoxStyle}" />
@@ -125,9 +130,11 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style x:Key="AlertDestructiveButton" TargetType="Button">
+        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
         <Setter Property="Foreground" Value="{ThemeResource NegativeBrush}" />
     </Style>
     <Style x:Key="InsetFormPopover" TargetType="FlyoutPresenter">
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
         <Setter Property="Width" Value="380" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
@@ -221,6 +228,7 @@
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style x:Key="CrashFlyoutPresenter" TargetType="FlyoutPresenter">
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
         <Setter Property="IsTabStop" Value="True" />
     </Style>
 
@@ -538,7 +546,7 @@
     </Style>
     <Style x:Key="StudioColumnItem" TargetType="ListViewItem" BasedOn="{StaticResource SidebarItem}">
         <Setter Property="Margin" Value="0,0,0,4" />
-        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Padding" Value="10,4" />
     </Style>
     <Style x:Key="StudioCodeRow" TargetType="ListViewItem" BasedOn="{StaticResource SidebarItem}">
         <Setter Property="Padding" Value="0" />

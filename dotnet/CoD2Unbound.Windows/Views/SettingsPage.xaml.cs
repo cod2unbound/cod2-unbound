@@ -207,7 +207,7 @@ public sealed partial class SettingsPage : Page
         dataActions.Children.Insert(0, SettingStatus(dataStatus, found));
         Row("Game data", string.Join("\n", new[]
         {
-            data.Path, data.Problem ?? (data.State == SetupDataState.Found ? SetupSession.FoundSummary : "")
+            data.Path, data.Problem is { } wrong ? GameFilesWords.Shown(wrong) : (data.State == SetupDataState.Found ? SetupSession.FoundSummary : "")
         }.Where(line => line.Length != 0)), dataActions, Fluent("Folder", 14));
         GameFilesRow();
         bool hasKey = session.Setup.HasStoredKey;
@@ -340,7 +340,7 @@ public sealed partial class SettingsPage : Page
         {
             ("Master servers", "Activision’s and the CoD2x project’s, when the internet server list refreshes. The original game also asks Activision for its server list."),
             ("Activision’s key server", "When the game checks your key, as the original game does: your CD key, a hash of it, and whether the key may be checked anonymously."),
-            ("Game servers", "The launcher asks listed servers, favorites and recent servers for their status when the list refreshes. The one you join gets your player name and game settings, and any server password you supplied. When you play with CoD2x, the server also gets a hash of your CD key, the CoD2x protocol version and CoD2x’s IDs for this PC."),
+            ("Game servers", "The launcher asks listed servers, favorites and recent servers for their status when the list refreshes. The one you join gets your player name, a hash of your CD key, game settings and any server password you supplied. When you play with CoD2x, the server also gets the CoD2x protocol version and CoD2x’s IDs for this PC."),
             ("Addresses a server names", "A server can name a web address for the game to download maps and mods from, and with CoD2x, one to upload the match recording to."),
             ("The CoD2x project", "CoD2x checks for updates when the game’s menu opens. It sends your CoD2x version, a hash of your CD key if available, CoD2x’s own install number and IDs for this PC, and a short description of the system: its version, edition and build, its compatibility-mode settings, the country in its region settings, and whether it runs in a virtual machine or as administrator. It also sends how many times the hardware has changed and, after a change, the previous hardware ID and the old and new hardware details, serial numbers included. This is how CoD2x’s own update check works. CoD2x can also download missing zPAM files a server needs from the project’s site."),
             ("GitHub", "Used for updates, the news on Home, player setups in Configs and zPAM downloads for servers you host. In Report a Problem, Look on GitHub asks for open issues with a few of your words, and Open GitHub opens a form in your browser with what you wrote and the details you left ticked."),
@@ -544,7 +544,7 @@ public sealed partial class SettingsPage : Page
                     AddWhatsNew(current);
                     break;
                 default:
-                    title = state.WasChecked || checkedAt is not null ? $"CoD2 Unbound {current} is up to date" : installed;
+                    title = UpdateWords.Standing(current, state.WasChecked);
                     message = checkedAt ?? "Not checked yet.";
                     AddAction("Check Now", "UpdateCheck");
                     break;

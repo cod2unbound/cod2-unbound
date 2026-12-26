@@ -33,30 +33,56 @@ same test with 0.5.3 let the banned player in.
 ## Before you join
 
 The launchers ask before the game starts when a server needs PunkBuster, a
-password or a CD key that isn't stored. The questions were seen in the Windows app
-and in the browser version, and on the Mac in pictures of the views and in tests. A server that had switched PunkBuster on since the list was read sent the
-player away, and the browser version said why.
+password or a CD key that isn't stored. The questions were seen in the Windows app,
+in the Mac app and in the browser version, and no game had started yet. A server
+that had switched PunkBuster on since the list was read sent the player away, and
+the browser version said why.
+
+## Joining public servers
+
+On 26 December the Mac app joined two public servers that were empty, from its own
+server list and with a real CD key. An Original 1.3 server let the player in 6
+seconds after Join, and a CoD2x server, found with the search, after 11. Both games
+stayed for 50 seconds, showed the server's rules and the scoreboard, and closed
+without an error. Home then showed the server, the map and the ping. Nothing was
+played. The list had about 470 servers after 11 seconds.
 
 ## Report a problem
 
 The form was filled in, sent and refused in each way the service can refuse,
 against a stand-in, on Windows and in the browser; the text stayed. What the page
 "What becomes public" showed was what was sent. On the Mac this was checked in
-tests and pictures. No report went to the real service from the Mac or Windows app
-in these checks.
+tests and pictures. After the release one report went to the real service from the Mac
+app: it became an issue, and the app showed its link. None went there from Windows.
 
 ## The Windows launcher
 
 **It could close by itself just after it opened.** 8 of 189 starts did, with several
-launchers side by side. Another program held the file for the list of the taskbar
-button, and the answer was not handled. With the file held on purpose, or refused,
-the repaired launcher stayed open, and none of 156 further starts closed.
+launchers side by side. Windows could not write the file for the list of the taskbar
+button, and that answer was not handled. With the file held on purpose, or refused,
+one launcher alone closed every time before the repair and stayed open after it. None
+of 156 further starts, again side by side, closed.
 
 **It could stay without a window after it was closed.** An object that needed the
 thread of the closed window held the program for good. That was made to happen on
 purpose, also in a copy without this release's other change to the close. The
 program now ends itself five seconds after its window has closed. All 156 closes
-ended without an error, half of them on the way an update takes.
+ended without an error, half of them on the way an update takes, with a stand-in for
+Setup.
+
+**An update could end with the old version.** Windows can hold the launcher's file for
+a moment after the launcher has ended: 41 ms in one of twelve measured closes. Setup
+looked once and gave up. That was seen once, while the test itself kept the file
+held longer. Setup now waits up to five seconds. The Setup of this source, started the
+way the launcher starts it, then replaced a running 0.6.0 and a running 0.5.3 and
+opened the new version.
+
+**From the button to the new version.** A launcher of this source that called itself
+0.5.2 was offered the released, signed Setup of 0.5.3 by a list on the same computer. It
+downloaded and checked it, closed, and 0.5.3 opened, also when an object was held on
+purpose while it closed. A Setup without a signature was refused, and the launcher
+stayed open and said so. The signed Setup of 0.6.1 went the same way afterwards, see
+[The finished packages](#the-finished-packages).
 
 A crash at the very end, seen once in a test on 23 December, did not come back and
 could not be made to happen.
@@ -64,7 +90,15 @@ could not be made to happen.
 **Also seen on Windows:** Join Again, the sheet that names a missing game file, the
 game's own keys in Binds, a refused game folder, the notice about too many custom
 files, the update window at 1280 x 800, "up to date" only after a check, and the
-uninstaller, which left another copy of the game as it was, byte for byte.
+uninstaller, which left another copy of the game as it was, byte for byte. The
+questions before a join, the report form, the update window and the uninstaller were
+also looked at with Windows at 200 percent.
+
+## The Mac launcher
+
+A launcher that hides during a game was ended by force three times while the game
+ran. The next start showed its window each time, within a second. With 0.5.3 it
+could start without one.
 
 ## The game on Mac and Windows
 
@@ -86,7 +120,7 @@ settings was watched to its end on Windows. 0.5.3 left its values in the player'
 config; this version gave back what was there, in both editions.
 
 **Posters.** In Downtown the same poster was on top at each of seven starts on the
-Mac, with Metal and OpenGL.
+Mac, with Metal and OpenGL, and at each of eight on Windows, in both editions.
 
 ## The browser version
 
@@ -117,17 +151,70 @@ between 39 and 42 in Brave. On a fast chip and in Firefox nothing changed.
 Joins, a hosted match with a second player and a custom map ran under that rule in
 both editions.
 
+## The finished packages
+
+These checks ran on 26 December with the files that are published, built from the
+commit of the tag.
+
+**Mac.** The disk image and the zip hold the same app, signed and accepted by Apple.
+Both servers and four games, the two editions with Metal and OpenGL, started from the
+disk image. The update code of the released 0.5.3 installed the zip over 0.5.3 and
+refused a damaged copy.
+
+**Windows.** All 344 signatures were valid and time-stamped. After a fresh install both
+editions loaded a map with Direct3D 9 and with DirectX 7, and the uninstaller left
+nothing. Over the released 0.5.3, 16 of 16 player files and the stored key record stayed
+as they were, and Setup did not ask its questions again.
+
+**The Windows update, from the button.** A launcher of this source that called itself
+0.6.0 took the signed Setup from a list on the same computer: four of four times 0.6.1
+opened by itself after about half a minute, once with an object held on purpose. The
+released 0.5.3 was replaced while it ran and its file was held. Its own button could not
+be tried before the release.
+
+**A changed Setup.** With the published checksums it was refused, whether a byte in the
+middle or the last one was changed, and the installed version stayed open. With a
+checksum list changed to match, a byte in the middle was still refused by the signature.
+The last byte was not: it is filler behind the end of the signature that Windows leaves
+out, and no byte of the program differs. 0.5.3 checks it the same way.
+
+**Bans, kicks, a full disk, recordings** and the launcher's points above were seen again
+in the installed Windows program. The slow disk was not: it needs a test program.
+
+**Browser.** The finished pages ran on this Mac against stand-ins. In both editions one
+page hosted a match and another joined it. Its line was cut for ten seconds, and the
+same player was back in the match less than two seconds after the line was.
+
+## After the release
+
+On 26 December, with the public files and addresses:
+
+- All files were downloaded from GitHub and from cod2unbound.com and had the published
+  checksums.
+- Three copies of the released 0.5.3 for Mac updated themselves to 0.6.1 with their own
+  code: with everything reachable, with GitHub unreachable, and with only GitHub's
+  files unreachable.
+- At web.cod2unbound.com two browsers were set up. The list had 465 servers. In both
+  editions one hosted a match and the other joined it over the public address, with a
+  real CD key accepted by the game's key service, and one empty public server of each
+  edition let the player in.
+- The Mac app joined a match hosted in a browser and got its mod of 5 MB through the
+  site, byte for byte. It was in the match 24 seconds after Join.
+
 ## Automated checks
 
 Page tests, the tests of both source exports, the relay and policy tests, the engine
-fixtures with the platform tests, the Windows core tests and the record of
-differences from the original passed.
+fixtures with the platform tests, the Windows core tests, the Mac launcher's tests that
+open no window and the record of differences from the original passed. Three tests had
+failed because they compiled parts of the engine without a switch the programs have. The
+tests were corrected, the engine was right.
 
 ## Not checked
 
 - Safari, and any phone or tablet.
-- A Mac or Windows player who gets a map from a match hosted in a browser, over the
-  public address.
+- A Windows player who gets files from a match hosted in a browser, over the public
+  address.
+- The update button of the released 0.5.3 on Windows.
 - A Windows PC with a graphics card of its own.
 - How a real mouse feels in this browser version.
 - A screen reader on the browser version.

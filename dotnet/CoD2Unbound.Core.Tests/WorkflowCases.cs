@@ -56,6 +56,22 @@ internal static partial class Program
             Equal(TimeSpan.FromHours(1), LauncherUpdates.WaitForAutomaticCheck(clock.GetUtcNow(), null, result.Library.DispatchesCheckedAt));
         });
 
+        Check("The launcher is called up to date only after a check of its own", () =>
+        {
+            using var fixture = Fixtures("settings");
+            var row = fixture.RootElement.GetProperty("release")[1];
+            var releases = new TestReleases([.. Encoding.UTF8.GetBytes(row.GetProperty("json").GetString()!)]);
+            string version = row.GetProperty("latestVersion").GetString()!;
+            LauncherUpdates Open() => new(releases, new AdvancingClock(), version, (_, _) => null, TimeZoneInfo.Utc);
+            var library = Open().CheckAsync(new(), automatic: true).GetAwaiter().GetResult().Library;
+            var updates = Open();
+            Equal(true, library.DispatchesCheckedAt is not null);
+            Equal($"CoD2 Unbound {version}", UpdateWords.Standing(version, updates.State.WasChecked));
+            updates.CheckAsync(library).GetAwaiter().GetResult();
+            Equal(UpdatePhase.Idle, updates.State.Phase);
+            Equal($"CoD2 Unbound {version} is up to date", UpdateWords.Standing(version, updates.State.WasChecked));
+        });
+
         Check("Settings debounce and reset preserve setup flags across saving", () =>
         {
             var clock = new AdvancingClock();

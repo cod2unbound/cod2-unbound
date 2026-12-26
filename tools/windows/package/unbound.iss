@@ -300,20 +300,24 @@ function WaitForLauncher(): Boolean;
 var
   Handle: NativeInt;
   ProcessId: Integer;
-  Expected, Created, Exited, Kernel, User: Int64;
+  Expected, Created, Exited, Kernel, User, Ended: Int64;
 begin
   Result := True;
   ProcessId := StrToIntDef(ExpandConstant('{param:UNBOUNDLAUNCHERPID|0}'), 0);
   Expected := StrToInt64Def(ExpandConstant('{param:UNBOUNDLAUNCHERSTART|0}'), 0);
   if (ProcessId <= 0) or (Expected <= 0) then Exit;
   Handle := OpenProcess($101000, False, ProcessId);
-  if Handle = 0 then Exit;
+  if Handle <> 0 then
   try
     if GetProcessTimes(Handle, Created, Exited, Kernel, User) and (Created = Expected) then
       Result := WaitForSingleObject(Handle, 45000) = 0;
   finally
     CloseHandle(Handle);
   end;
+  { Windows can let go of the program file a moment after the process has ended. }
+  Ended := GetTickCount64();
+  while Result and Busy(ExpandConstant('{#InstallDir}\launcher\{#Launcher}')) and (GetTickCount64() - Ended < 5000) do
+    Sleep(50);
 end;
 
 function MoveInstall(const Source, Target: String): Boolean;

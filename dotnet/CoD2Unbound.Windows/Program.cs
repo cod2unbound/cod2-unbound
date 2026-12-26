@@ -85,12 +85,14 @@ internal static class Program
                             current.UnregisterKey();
                             StartupTrace.Mark("AppLifecycle key released");
                         }
-                        catch (COMException error) { StartupTrace.Mark($"AppLifecycle key kept hr=0x{error.HResult:X8}"); }
+                        // Whatever Windows answers, what follows has to run: the late starts, and the end itself.
+                        catch (Exception error) { StartupTrace.Mark($"AppLifecycle key kept hr=0x{error.HResult:X8}"); }
                         // Settings are saved and hosted servers have stopped by now. A start that came too late for
                         // this window gets a new launcher.
                         gone = true;
                         Volatile.Write(ref schedule, () => OpenAgain(window));
                         OpenAgain(window);
+                        EndWithoutWaiting();
                     };
                     window.ReceiveActivation(ReadArguments(initial), bringForward: initial.Data is AppNotificationActivatedEventArgs);
                     Volatile.Write(ref schedule, () => dispatcher.TryEnqueue(Drain));
@@ -144,6 +146,17 @@ internal static class Program
         }
     }
 
+    /// <summary>At the end .NET waits, without a limit, for the object its finalizer is letting go. One that needs the
+    /// thread of the closed window never gets it, and the program stayed for good, unseen; Setup, which waits for its end,
+    /// gave the update up. Everything is saved and Setup is running when the window has closed, so the program ends
+    /// itself if that takes too long.</summary>
+    private static void EndWithoutWaiting() => new Thread(() =>
+    {
+        Thread.Sleep(5000);
+        StartupTrace.Mark("ended without waiting for .NET");
+        _ = TerminateProcess(-1, 0);
+    }) { IsBackground = true }.Start();
+
     private static int Redirect(AppInstance owner, AppActivationArguments activation)
     {
         _ = AllowSetForegroundWindow(owner.ProcessId);
@@ -153,7 +166,7 @@ internal static class Program
         if (CoWaitForMultipleObjects(0, 15_000, 1, [completed.SafeWaitHandle.DangerousGetHandle()], out _) != 0)
             return 1;
         try { redirect.GetAwaiter().GetResult(); }
-        catch (COMException) { return 1; }
+        catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException) { return 1; }
         return 0;
     }
 
@@ -202,6 +215,11 @@ internal static class Program
 
     [DllImport("kernel32.dll")]
     private static extern nint LocalFree(nint memory);
+
+    // -1 is this process.
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(nint process, uint exitCode);
 
     [DllImport("ole32.dll")]
     private static extern int CoWaitForMultipleObjects(uint flags, uint timeout, uint count, nint[] handles, out uint index);

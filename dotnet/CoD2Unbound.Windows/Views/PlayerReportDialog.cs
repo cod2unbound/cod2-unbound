@@ -146,6 +146,7 @@ internal sealed class PlayerReportDialog : ContentDialog
         {
             Typed = Typed.With(words, box.Text);
             note.Text = PlayerReport.Note(words, box.Text);
+            problem.Visibility = Visibility.Collapsed;
         };
         var heading = Columns(12, new GridLength(1, GridUnitType.Star), GridLength.Auto);
         Put(heading, 0, Heading(PlayerReport.Title(words)));
@@ -219,7 +220,8 @@ internal sealed class PlayerReportDialog : ContentDialog
 
     private static ScrollViewer Scroll(UIElement content) => new()
     {
-        Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        FocusVisualMargin = new Thickness(-8, -4, -4, -4) // beside the words and the check boxes, not through them
     };
 
     /// The form is taller than a low window: it scrolls there, with the buttons in view.
@@ -272,7 +274,12 @@ internal sealed class PlayerReportDialog : ContentDialog
                 Spacing = 6,
                 Children = { Heading(title), new Border { Style = StyleFor("FieldCard"), Padding = new Thickness(12, 10, 12, 10), Child = Selectable(text, "MonoCaption") } }
             });
-        Fit(Scroll(new Border { Style = StyleFor("GroupCard"), Padding = new Thickness(16), Margin = new Thickness(0, 0, 14, 0), Child = body }));
+        var view = Scroll(new Border { Style = StyleFor("GroupCard"), Padding = new Thickness(16), Margin = new Thickness(0, 0, 14, 0), Child = body });
+        Fit(view);
+        // The button that was pressed is gone. Here the arrow keys scroll; on Back the main button would lose its colour.
+        view.IsTabStop = true;
+        view.UpdateLayout();
+        view.Focus(FocusState.Programmatic);
 
         static TextBlock Selectable(string text, string style) =>
             new() { Text = text, Style = StyleFor(style), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
@@ -286,6 +293,10 @@ internal sealed class PlayerReportDialog : ContentDialog
             ShowForm();
         // The bar stands where the answer will.
         form.Children.Insert(form.Children.IndexOf(notice), progress);
+        // With every control off, the keyboard would go to the window behind the sheet.
+        formView.IsTabStop = true;
+        formView.UpdateLayout();
+        formView.Focus(FocusState.Programmatic);
         SetEnabled(false);
         PrimaryButtonText = "Sending…";
         IsPrimaryButtonEnabled = false;
@@ -372,6 +383,7 @@ internal sealed class PlayerReportDialog : ContentDialog
             Hide();
         };
         var link = new HyperlinkButton { Content = "Open on GitHub", NavigateUri = address, Padding = new Thickness(0, 4, 0, 4) };
+        link.Loaded += (_, _) => link.Focus(FocusState.Programmatic);
         this.FitSheetBody(new StackPanel
         {
             Spacing = 12,
@@ -382,7 +394,6 @@ internal sealed class PlayerReportDialog : ContentDialog
                     "Somebody may ask in the issue for a saved problem report: one file with the logs, names and passwords blanked.", save, grouped: true) }
             }
         });
-        link.Focus(FocusState.Programmatic);
         Announce("Your report is on GitHub.");
     }
 

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using CoD2Unbound.Core;
 using CoD2Unbound.Windows.Platform;
 using CoD2Unbound.Windows.Views;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -185,6 +186,9 @@ public sealed partial class MainWindow
     private static async Task ReleaseClosedPagesAsync()
     {
         const long roomToClose = 32 << 20;
+#if UPDATE_FIXTURES
+        HeldRelease.Make(DispatcherQueue.GetForCurrentThread());
+#endif
         try
         {
             await Task.Run(() =>
@@ -202,6 +206,38 @@ public sealed partial class MainWindow
             StartupTrace.Mark($"closed pages not released error={error.GetType().Name}");
         }
     }
+
+#if UPDATE_FIXTURES
+    /// Stands in for an object whose letting go takes this many milliseconds, or, with "window", waits for the window's
+    /// thread like many objects of the window system.
+    private sealed class HeldRelease(int milliseconds, DispatcherQueue? window)
+    {
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void Make(DispatcherQueue window)
+        {
+            string? hold = Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_HELD_RELEASE");
+            if (hold == "window")
+                _ = new HeldRelease(0, window);
+            else if (int.TryParse(hold, out int time))
+                _ = new HeldRelease(time, null);
+        }
+
+        ~HeldRelease()
+        {
+            StartupTrace.Mark($"held release begins milliseconds={milliseconds} window={window is not null}");
+            Thread.Sleep(milliseconds);
+            if (window is not null)
+            {
+                // Longer than the launcher waits, so that the window is gone when this asks for its thread.
+                Thread.Sleep(3000);
+                using var answered = new ManualResetEvent(false);
+                window.TryEnqueue(() => answered.Set());
+                answered.WaitOne();
+            }
+            StartupTrace.Mark("held release ends");
+        }
+    }
+#endif
 
     private async Task<ContentDialogResult> AskCloseAsync(string title, string message, string primary, string secondary = "")
     {

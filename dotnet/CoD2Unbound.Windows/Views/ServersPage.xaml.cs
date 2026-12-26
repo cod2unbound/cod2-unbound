@@ -291,6 +291,10 @@ public sealed partial class ServersPage : Page
         identity.ColumnDefinitions[0].Width = RowMapWidth;
         row.ColumnDefinitions[1].Width = RowPlayersWidth;
         row.ColumnDefinitions[2].Width = RowPingWidth;
+        // Here, so that a row already drawn changes with the window's width too.
+        bool punkBuster = row.DataContext is ServerRow { Server.PunkBuster: true };
+        ((Border)row.FindName("RowPunkbuster")!).Visibility = IsVisible(punkBuster && !compactRows);
+        ((FontIcon)row.FindName("RowShield")!).Visibility = IsVisible(punkBuster && compactRows);
         if (row.FindName("RowMapMode") is TextBlock map && map.Parent is Grid tags &&
             row.FindName("RowEdition") is Border { Child: TextBlock editionText } edition &&
             row.FindName("RowMod") is Border mod)
@@ -302,6 +306,7 @@ public sealed partial class ServersPage : Page
             Grid.SetRow(edition, LargeText ? 1 : 0);
             Grid.SetColumn(edition, LargeText ? 0 : 1);
             Grid.SetColumnSpan(edition, LargeText ? 2 : 1);
+            edition.Margin = new(LargeText ? 0 : 4, 0, 0, 0);
             Grid.SetRow(mod, LargeText ? 1 : 0);
             if (row.FindName("RowPunkbuster") is Border punkbuster)
                 Grid.SetRow(punkbuster, LargeText ? 1 : 0);
@@ -313,6 +318,8 @@ public sealed partial class ServersPage : Page
             else if (!LargeText)
                 tags.RowDefinitions.Clear();
             mod.MaxWidth = compactRows ? 48 : 80;
+            // In a narrow list the map's name needs the room. The mod stands in the details beside it.
+            mod.Visibility = (compactRows && !LargeText) || row.DataContext is not ServerRow entry ? Visibility.Collapsed : entry.ModVisibility;
         }
     }
 
@@ -345,8 +352,6 @@ public sealed partial class ServersPage : Page
         var caption = (TextBlock)row.FindName("RowMapMode")!;
         SetRowTextBrush(tagText, server.IsCod2x ? "HeroAccentBrush" : "BodyBrush", contrast);
         SetRowTextBrush(caption, "CaptionBrush", contrast);
-        ((Border)row.FindName("RowPunkbuster")!).Visibility = IsVisible(server.PunkBuster && !compactRows);
-        ((FontIcon)row.FindName("RowShield")!).Visibility = IsVisible(server.PunkBuster && compactRows);
         SetRowTextBrush((TextBlock)row.FindName("RowPunkbusterText")!, "BodyBrush", contrast);
         var players = (TextBlock)row.FindName("RowPlayers")!;
         players.Inlines.Clear();

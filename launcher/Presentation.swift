@@ -131,9 +131,9 @@ struct Dispatch: Codable, Equatable, Sendable {
     /// A place in the app that a news entry opens instead of a link (NewsFeed.places).
     var open: String? = nil
     static let bundled = [
-        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.5.3", summary: "Uninstall with a choice for your files, a Kick that works for every player, and fixes for Mac and Windows.",
+        Dispatch(stamp: "PREVIEW", title: "CoD2 Unbound 0.6.1", summary: "Report a problem without a GitHub account. The launcher says before you join when a server needs PunkBuster, and a kick on your server meets only the player you mean.",
                  link: "https://github.com/cod2unbound/cod2-unbound/releases"),
-        Dispatch(stamp: "AHEAD", title: "What’s next", summary: "CoD2 Unbound in your browser comes next, then Linux. These are plans, not promises.",
+        Dispatch(stamp: "AHEAD", title: "What’s next", summary: "Linux comes next. This is a plan, not a promise.",
                  link: "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/ROADMAP.md"),
     ]
 }
@@ -210,7 +210,8 @@ enum NewsFeed {
 enum HomeDispatches {
     static func builtIn(version: String) -> Dispatch {
         Dispatch(stamp: "NOW", title: "CoD2 Unbound \(version)",
-                 summary: version == "0.5.3" ? (Dispatch.bundled.first?.summary ?? "")
+                 summary: version == "0.6.1" ? (Dispatch.bundled.first?.summary ?? "")
+                        : version == "0.5.3" ? "Uninstall with a choice for your files, a Kick that works for every player, and fixes for Mac and Windows."
                         : version == "0.5.2" ? "Open a recording to see its rounds and kills, and watch from any of them. Host servers with your own maps and mods. Downloads resume, retry and say why they failed. On Mac, sound dropouts are fixed."
                         : version == "0.5.1" ? "Join Server, Create Server and damaged recordings no longer crash the game. On Windows, the resolution list comes from your display, keypad paging scrolls the scoreboard and r_gpuSync works as in the original."
                         : version == "0.5.0" ? "CoD2 Unbound comes to Windows 10 and 11: one signed installer, the same launcher and both editions, Original 1.3 and CoD2x."
@@ -557,7 +558,7 @@ struct ReportDetails: Equatable, Sendable {
 enum PrivacyContacts {
     static let noticeTitle = "Read the full privacy notice"
     static let noticeURL = URL(string: "https://cod2unbound.com/privacy")!
-    static let cdKeyNote = "Stored only on this Mac. For online key checks, the game can send your CD key, its hash and your anonymous-play setting to Activision. CoD2x also sends the key hash to servers you join."
+    static let cdKeyNote = "Stored only on this Mac. For online key checks, the game can send your CD key, its hash and your anonymous-play setting to Activision. A server you join gets the hash."
     static let lines: [(who: String, when: String)] = [
         ("Master servers", "The launcher asks Activision’s and the CoD2x project’s for server addresses when the list refreshes. In the game’s own browser, Original 1.3 asks Activision’s and CoD2x asks both."),
         ("Activision’s key server", "When the game checks your key for online play, as the original game does: your CD key, a hash of it and your anonymous-play setting."),
