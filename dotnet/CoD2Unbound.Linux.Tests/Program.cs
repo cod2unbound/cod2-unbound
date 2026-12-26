@@ -14,3 +14,4 @@ GameProcessCases.Run();
 await SetupCases.RunAsync();
 await HostingFilesCases.RunAsync();
 ConfigCases.Run();
+ActivationCases.Run();
