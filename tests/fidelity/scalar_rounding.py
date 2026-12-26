@@ -79,7 +79,9 @@ int main(void) {
 fixture = a.output / 'scalar_rounding.c'
 fixture.write_text(source)
 exe = a.output / 'scalar_rounding'
-command = ['clang', '-std=c11', '-O3', '-ffp-contract=off', '-fno-strict-aliasing', '-DCOD2_APPLE_SDK=1', '-I' + str(ROOT / 'src'), '-fsanitize=address,undefined', str(fixture), '-o', str(exe)]
+command = ['clang', '-std=c11', '-O3', '-ffp-contract=off', '-fno-strict-aliasing',
+           # The switches of cod2_platform.h for the shipped builds. A missing one stops the build.
+           '-DCOD2_RECONCILED=1', '-DCOD2_SYSTEM_SDK=1', '-Wundef', '-Werror=undef', '-I' + str(ROOT / 'src'), '-fsanitize=address,undefined', str(fixture), '-o', str(exe)]
 build = subprocess.run(command, capture_output=True, text=True)
 (a.output / 'compile.log').write_text(build.stdout + build.stderr)
 if build.returncode:

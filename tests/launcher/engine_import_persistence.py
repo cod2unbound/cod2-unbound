@@ -72,6 +72,8 @@ static void Dvar_SetCommand(const char *name, const char *value) {
 static void Dvar_AddFlags(const dvar_t *var, int flags) { ((dvar_t *)var)->flags |= flags; }
 static const char *Dvar_DisplayableLatchedValue(const dvar_t *var) { return var->current.string; }
 static const dvar_t *sortedDvars;
+/* What cl_demo_seek.h gives a build without the recording player: no recording is being watched here. */
+static const char *CL_DemoSavedValue(const char *name, const char *now) { (void)name; return now; }
 static qboolean Dvar_Command(void) { return 0; }
 static const dvar_t *com_sv_running;
 static void *imp_legacyHacks;
@@ -137,7 +139,8 @@ fixture.write_text(preamble + "\n" + policy + "\n" + cmd + "\n" + dvar + "\n" + 
 binary = scratch / "engine-import-persistence"
 for mode, flags in [("stock", []), ("cod2x", ["-DCOD2_CODX=1"])]:
     subprocess.run(["taskpolicy", "-b", "nice", "-n", "19", "xcrun", "clang", "-target", "arm64-apple-macos26",
-        "-DCOD2_X64=1", "-DCOD2_APPLE_SDK=0", *flags, "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
+        # As in engine_chains.py: the Mac's switches, and a missing one stops the build.
+        "-DCOD2_X64=1", "-DCOD2_RECONCILED=1", "-DCOD2_APPLE_SDK=0", *flags, "-Wall", "-Wextra", "-Wundef", "-Werror", "-Wno-unused-function",
         "-fsanitize=address,undefined", str(fixture), "-o", str(binary)], check=True)
     subprocess.run(["taskpolicy", "-b", "nice", "-n", "19", str(binary)], check=True)
     print("PASS: " + mode + " production Cbuf/Cmd, Key_WriteBindings and Dvar_WriteVariables (ASan/UBSan)")
