@@ -1,5 +1,6 @@
 using CoD2Unbound.Core;
 using System.IO.Compression;
+using System.Text.Json;
 
 namespace CoD2Unbound.Linux.Tests;
 
@@ -105,6 +106,7 @@ internal static class SessionCases
             var ready = launcher.CheckServer(GameEdition.Cod2x);
             Check(ready.State.Address is null, "Offline readiness opens without a server");
             Check(!await launcher.CloseGameAsync(new(1, DateTimeOffset.UtcNow)), "Unknown process left alone");
+            await KeyReviewAsync(root, install, paths);
             var reopened = Open();
             await reopened.InitializeAsync(false);
             Check(reopened.Ready && reopened.Setup.DataPath == game, "Restore accepted path");
@@ -117,6 +119,98 @@ internal static class SessionCases
             Console.WriteLine("PASS: setup through Finish, background check, settings restoration, review and missing drive");
         }
         finally { temp.Delete(recursive: true); }
+    }
+
+    // Exercise the same synthetic case as the portable setup tests. Never call
+    // a desktop service, retain the supplied value or include it in diagnostics.
+    private sealed class FixtureStore(string expected) : ISecretStore
+    {
+        internal int Saves, Removals;
+        internal bool Deny;
+
+        public ValueTask<string?> ReadAsync(string name, CancellationToken token) =>
+            throw new InvalidOperationException("The launcher should only need the presence flag.");
+
+        public ValueTask WriteAsync(string name, string? value, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Check(name == SetupSession.KeySecret, "Only the game entry can change");
+            if (Deny) throw new UnauthorizedAccessException();
+            if (value is null) ++Removals;
+            else
+            {
+                Check(value == expected, "Normalized synthetic input");
+                ++Saves;
+            }
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private static async Task KeyReviewAsync(string root, string install, LinuxFolders paths)
+    {
+        using var fixture = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Join(AppContext.BaseDirectory, "setup.json")));
+        var valid = fixture.RootElement.GetProperty("keys").EnumerateArray().First(row => row.GetProperty("valid").GetBoolean());
+        string input = valid.GetProperty("input").GetString()!;
+        var store = new FixtureStore(valid.GetProperty("normalized").GetString()!);
+        var app = new LinuxLauncherSession(paths, install, [], store, f => f(), new LinuxGameDiscovery(root, []));
+        await app.InitializeAsync(false);
+        async Task BeginAsync()
+        {
+            await app.ReviewAsync();
+            Check(await app.Setup.ContinueAsync() && await app.AcceptFolderAsync() &&
+                app.Setup.Step == SetupStep.Key, "Review reaches key step");
+        }
+
+        await BeginAsync();
+        Check(!await app.ReviewKeyAsync("") && !await app.ReplaceKeyAsync(input), "Invalid draft and direct edit during setup");
+        Check(await app.ReviewKeyAsync(input) && app.HasKeyDraft && !app.DraftReplacesKey && store.Saves == 0,
+            "New entry deferred");
+        Check(app.Setup.Back(), "Return to draft");
+        app.DiscardKeyDraft();
+        Check(!app.HasKeyDraft && !app.Setup.HasStoredKey && app.Setup.SkipKey() && app.Setup.Back(),
+            "Discard restores skip");
+        Check(await app.ReviewKeyAsync(input) && app.CancelReview() && app.Ready &&
+            !app.HasKeyDraft && !app.Setup.HasStoredKey && store.Saves == 0, "Cancel abandons pending entry");
+
+        await BeginAsync();
+        Check(await app.ReviewKeyAsync(input) && app.Setup.ReviewPersonalization(null) && store.Saves == 0 &&
+            await app.FinishAsync() && app.Ready && app.Setup.HasStoredKey && !app.HasKeyDraft &&
+            store.Saves == 1, "Finish saves once");
+        await BeginAsync();
+        app.Setup.ReplaceKey();
+        Check(await app.ReviewKeyAsync(input) && app.DraftReplacesKey && app.Setup.Back(), "Replacement staged");
+        app.DiscardKeyDraft();
+        Check(app.Setup.HasStoredKey && !app.HasKeyDraft && await app.ReviewKeyAsync("") &&
+            app.Setup.ReviewPersonalization(null) && await app.FinishAsync() && store.Saves == 1 &&
+            store.Removals == 0, "Keep saved entry after discarding replacement");
+
+        Check(!await app.ReplaceKeyAsync("") && await app.ReplaceKeyAsync(input) && store.Saves == 2 &&
+            !await app.RemoveKeyAsync(false) && store.Removals == 0, "Validate edits and require removal confirmation");
+        await using (var lease = await LinuxGameSession.OpenLeaseAsync(app.Home, ".launcher-start.lock", default))
+        {
+            using var cancel = new CancellationTokenSource();
+            var blocked = app.RemoveKeyAsync(true, cancel.Token);
+            cancel.Cancel();
+            try { await blocked; throw new InvalidOperationException("Edit bypassed launch reservation"); }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+        }
+
+        // Treat this test runner as a client. No child is started or signalled.
+        var running = new LinuxLauncherSession(paths, install,
+            [new(GameEdition.Original, EngineRole.Client, Environment.ProcessPath!)], store,
+            f => f(), new LinuxGameDiscovery(root, []));
+        await running.InitializeAsync(true);
+        Check(running.Ready && running.Processes.FindRunning(EngineRole.Client, default).Any(p => p.Id == Environment.ProcessId) &&
+            !await running.ReplaceKeyAsync(input) && !await running.RemoveKeyAsync(true) &&
+            store.Saves == 2 && store.Removals == 0, "Running client prevents edits and removal");
+
+        store.Deny = true;
+        try { await app.RemoveKeyAsync(true); throw new InvalidOperationException("Unexpected removal"); }
+        catch (UnauthorizedAccessException) { }
+        store.Deny = false;
+        Check(app.Setup.HasStoredKey && await app.RemoveKeyAsync(true) && !app.Setup.HasStoredKey &&
+            !await app.RemoveKeyAsync(true) && store.Removals == 1, "Failed write preserves status and removal clears it once");
+        Console.WriteLine("PASS: synthetic key drafts, discard, cancel, save, replacement, launch guard and confirmed removal");
     }
 
     private static void Check(bool value, string what)
