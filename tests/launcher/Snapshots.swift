@@ -279,6 +279,13 @@ final class SnapshotWindow: NSWindow {
         defer { Watchdog.shared.end() }
         return (element.node as AnyObject).accessibilityPerformPress?() ?? false
     }
+    /// An action VoiceOver offers beside the press, by its name.
+    @discardableResult static func perform(_ name: String, on element: Element) -> Bool {
+        Watchdog.shared.begin("\(name) on \(element.role) “\(element.label)”")
+        defer { Watchdog.shared.end() }
+        let actions = (element.node as AnyObject).accessibilityCustomActions?() ?? nil
+        return actions?.first { $0.name == name }?.handler?() ?? false
+    }
     /// VoiceOver setting a field's value.
     static func setValue(_ element: Element, _ text: String) {
         (element.node as AnyObject).setAccessibilityValue?(text)
@@ -375,7 +382,7 @@ final class Watchdog: @unchecked Sendable {
     /// A window-driving check run by `--suite NAME`; snapshots.py runs every suite `--list-suites`
     /// prints, each with a private HOME below its output folder.
     struct Suite: Sendable { let name: String; let run: @MainActor @Sendable (URL) async -> Bool }
-    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions), Suite(name: "join-questions", run: ServersChecks.joinQuestions), Suite(name: "recording-page", run: RecordingChecks.run)] }
+    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions), Suite(name: "join-questions", run: ServersChecks.joinQuestions), Suite(name: "recording-page", run: RecordingChecks.run), Suite(name: "recording-press", run: RecordingChecks.press)] }
 
     /// The screens `--group pages` renders: the page screens and every Home, Servers, Library, Settings and About screen.
     static func inPagesGroup(_ screen: String) -> Bool {
@@ -427,7 +434,7 @@ final class Watchdog: @unchecked Sendable {
                                           reduceMotion: arguments.contains("--reduce-motion"))
         let app = NSApplication.shared
         // Match the shipping app: accessory activation can leave a real window inactive.
-        let windowless = arguments.contains("--offscreen") || arguments.contains("join-questions")
+        let windowless = ["--offscreen", "join-questions", "recording-press"].contains(where: arguments.contains)
         app.setActivationPolicy(windowless ? .prohibited : .regular)
         LauncherFonts.register()
         guard NSFont(name: LauncherFonts.stencilHeavy, size: 12) != nil, NSFont(name: LauncherFonts.typewriter, size: 12) != nil else {

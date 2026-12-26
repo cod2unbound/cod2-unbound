@@ -150,6 +150,29 @@ extension Snapshots {
 
 /// The page driven by the keyboard and by VoiceOver in a real window: `--suite recording-page`.
 @MainActor enum RecordingChecks {
+    /// What a press on a recording's row does with VoiceOver: `--suite recording-press`; its window is never shown.
+    static func press(output: URL) async -> Bool {
+        let model = LauncherModel(snapshot: true)
+        model.preview("library-demos")
+        let host = NSHostingView(rootView: Snapshots.root(model, dark: true, glass: false, screen: "library-demos"))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900), styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false; window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        AccessibilityTree.wake(window)
+        try? await Task.sleep(for: .milliseconds(700))
+        guard let row = AccessibilityTree.elements(of: window).first(where: { $0.role == "AXButton" && $0.label.hasPrefix("Demo " + RecordingPreview.file) }) else {
+            print("FAIL: VoiceOver finds no row for the recording"); return false
+        }
+        model.selectedMedia = nil
+        guard AccessibilityTree.perform("Select", on: row) else { print("FAIL: the row has no action to select it"); return false }
+        try? await Task.sleep(for: .milliseconds(200))
+        guard model.selectedMedia?.lastPathComponent == RecordingPreview.file, model.recordings.page == nil else { print("FAIL: Select did more or less than select the recording"); return false }
+        guard AccessibilityTree.press(row) else { print("FAIL: the row can't be pressed"); return false }
+        try? await Task.sleep(for: .milliseconds(200))
+        guard model.recordings.page?.file.url.lastPathComponent == RecordingPreview.file, !window.isVisible else { print("FAIL: a press on the row did not open the recording's page"); return false }
+        print("PASS: with VoiceOver a press on a recording's row opens its page, and Select selects it")
+        return true
+    }
     static func run(output: URL) async -> Bool {
         let model = LauncherModel(snapshot: true)
         model.preview("library-demos")
@@ -168,7 +191,7 @@ extension Snapshots {
             _ = RecordingPreview.show("library-recording-all", model); await settle(400)
         }
 
-        guard let row = element("AXButton", "Demo " + RecordingPreview.file), AccessibilityTree.press(row) else { print("FAIL: the recording's row can't be selected"); return false }
+        guard let row = element("AXButton", "Demo " + RecordingPreview.file), AccessibilityTree.perform("Select", on: row) else { print("FAIL: the recording's row can't be selected"); return false }
         await settle()
         check(row.label.contains("Toujane · Search & Destroy · Northern Lights | Public") && row.label.contains("file date 10 NOV 21:14"), "a row reads its facts: \(row.label)")
         await key(36, "\r")

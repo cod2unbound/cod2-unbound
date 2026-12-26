@@ -517,10 +517,11 @@ struct DemoRow: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(["Demo \(name)", RecordingRowFacts.spoken(header, mapHint: entry.facts.map), entry.facts.stamp.isEmpty ? "" : "file date \(entry.facts.stamp)", entry.facts.size].filter { !$0.isEmpty }.joined(separator: ", "))
-            // Pressing the row selects it (Return then opens it, Space previews, Command-Delete moves it to the Trash).
+            // With VoiceOver a press opens the recording's page, as Return and a double-click do. Selecting it is an action of
+            // its own (Space then previews, Command-Delete moves it to the Trash).
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { select() }
-            .accessibilityAction(named: "Open") { open() }
+            .accessibilityAction { open() }
+            .accessibilityAction(named: "Select") { select() }
             .accessibilityAction(named: "Watch") { play() }
             HStack(spacing: 8) {
                 Button(action: play) { Label { Text("Watch") } icon: { Image(systemName: "play.fill").font(.system(size: 11)) } }
