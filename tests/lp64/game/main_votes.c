@@ -17,8 +17,8 @@ static dvar_t maxclients, abstain;
 const dvar_t *g_maxclients = &maxclients;
 const dvar_t *g_voteAbstainWeight = &abstain;
 const dvar_t *g_banIPs;
-static int commandCount, messageCount, configCount, queueCount, logCount;
-static int queueAllowed, exitMode, sortCount;
+static int commandCount, messageCount, configCount, logCount;
+static int exitMode, sortCount;
 static int (*rankCompare)(const void *, const void *);
 static char command[128], message[128];
 
@@ -76,12 +76,6 @@ void Cbuf_ExecuteText(int mode, const char *text)
     ++commandCount;
     snprintf(command, sizeof(command), "%s", text);
 }
-qboolean GScr_Cod2xQueueExitLevel(void)
-{
-    BeforeExitMutation();
-    ++queueCount;
-    return queueAllowed;
-}
 void SV_GameSendServerCommand(int client, svscmd_type type, const char *text)
 {
     assert(client == -1 && type == 0);
@@ -129,8 +123,7 @@ static void Reset(void)
     level.time = 1000;
     maxclients.current.integer = 4;
     abstain.current.value = 0.5f;
-    commandCount = messageCount = configCount = queueCount = logCount = sortCount = 0;
-    queueAllowed = 1;
+    commandCount = messageCount = configCount = logCount = sortCount = 0;
     exitMode = 0;
     rankCompare = NULL;
     command[0] = message[0] = 0;
@@ -216,6 +209,13 @@ static void VoteEarly(void)
 }
 static void VoteExpiry(void)
 {
+    /* Five abstentions times the stored 0.2f round to 1 in single precision.
+       Promoting the weight before multiplication gives just over 1, so a
+       server using double precision would fail this vote instead. */
+    BeginVote(); level.time = 2000; level.numVotingClients = 7;
+    level.voteYes = 2; abstain.current.value = 0.2f;
+    assert(5.0 * abstain.current.value > 1.0);
+    CheckVote(); Result(1);
     BeginVote(); level.time = 2000; level.numVotingClients = 8;
     level.voteYes = 3; level.voteNo = 1;
     CheckVote(); Result(0); /* Strict >: three yes versus one no + ceil(4/2). */
@@ -260,32 +260,21 @@ static void ExitSetup(void)
     clients[1].sess.connected = CON_CONNECTING;
     clients[2].sess.connected = CON_DISCONNECTED;
 }
-static void ExitComplete(void)
+static void ExitComplete(int logging)
 {
-    ExitSetup(); ExitLevel();
-    assert(logCount == 1);
+    ExitSetup();
+    if (!logging)
+        level.logFile = 0;
+    /* The server decides whether to rotate when it runs the queued command.
+       ExitLevel always queues it before clearing scores in either edition. */
+    ExitLevel();
+    assert(commandCount == 1 && logCount == logging);
     assert(level.teamScores[TEAM_FREE] == 33 && level.teamScores[TEAM_SPECTATOR] == 34);
     for (int i = 0; i < 8; ++i) {
         assert(clients[i].sess.score == ((i == 0 || i == 3) ? 0 : 70 + i));
         assert(clients[i].sess.deaths == 90 + i);
         assert(clients[i].sess.connected == (i == 2 ? CON_DISCONNECTED : i < 4 ? CON_CONNECTING : CON_CONNECTED));
     }
-#if defined(COD2_CODX) && COD2_CODX
-    assert(queueCount == 1 && commandCount == 0);
-#else
-    assert(queueCount == 0 && commandCount == 1);
-#endif
-}
-static void ExitRejected(void)
-{
-#if defined(COD2_CODX) && COD2_CODX
-    ExitSetup(); queueAllowed = 0; ExitLevel();
-    BeforeExitMutation();
-    assert(logCount == 0 && queueCount == 1 && commandCount == 0);
-    assert(clients[3].sess.connected == CON_CONNECTED && clients[3].sess.score == 73);
-#else
-    ExitComplete();
-#endif
 }
 int main(int argc, char **argv)
 {
@@ -299,8 +288,8 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "vote-rollover-expired")) VoteRolloverExpired();
     else if (!strcmp(argv[1], "vote-rollover-schedule-early")) VoteRolloverSchedule(1);
     else if (!strcmp(argv[1], "vote-rollover-schedule-expiry")) VoteRolloverSchedule(0);
-    else if (!strcmp(argv[1], "exit-level")) ExitComplete();
-    else if (!strcmp(argv[1], "exit-rejected")) ExitRejected();
+    else if (!strcmp(argv[1], "exit-level")) ExitComplete(1);
+    else if (!strcmp(argv[1], "exit-no-log")) ExitComplete(0);
 #if MAIN_VOTES_ALLOCATOR
     else if (!strcmp(argv[1], "allocator")) Allocator();
 #endif
