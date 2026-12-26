@@ -586,6 +586,30 @@ static void test_places_limit(void)
     free(made.data);
 }
 
+/* A new life that began between two snapshots, seen only by the player's event number going back: the round that is
+ * missing from the magazine was not fired. A shot whose event is missing after the same gap still counts. */
+static void test_new_life(void)
+{
+    demoFacts_t *facts;
+    int end[2] = { -1, -1 };
+
+    begin_shots();
+    view.eventSequence = 1;
+    tick(50);
+    view.eventSequence = 0;
+    view.ammoclip[5] = 19;
+    tick(350);
+    view_event(1);
+    view.ammoclip[5] = 18;
+    tick(350);
+    append(&made, end, sizeof(end));
+    facts = read_all(made.data, made.size);
+    assert(facts->stop == DEMO_STOP_END && facts->firedCount == 1);
+    check_fired(&facts->fired[0], -1, 1, 1, 0);
+    DemoFacts_Close(facts);
+    free(made.data);
+}
+
 /* More entries than there is room for: it stops there, and what was read stays. */
 static void test_shots_limit(void)
 {
@@ -1061,6 +1085,7 @@ int main(int argc, char **argv)
     assert(argc >= 3);
     make_shots();
     test_shots();
+    test_new_life();
     test_shots_limit();
     make_places();
     test_places();

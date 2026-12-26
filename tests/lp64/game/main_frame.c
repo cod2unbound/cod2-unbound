@@ -85,6 +85,11 @@ void Dvar_SetBool(const dvar_t *dvar, qboolean value) { CHECK(dvar == g_listEnti
 void SaveRegisteredWeapons(void) { record(34); }
 void SaveRegisteredItems(void) { record(35); }
 void SV_DObjDisplayAnim(gentity_t *ent) { CHECK(ent == &level.gentities[dumpAnims.current.integer]); ++dumpCount; }
+/* CoD2x's own work at the end of a frame has its test in tests/cod2x/run_player_broadcast.py. */
+void SV_Cod2xMapChangeFrameDone(void) {}
+void SV_Cod2xUdpStats(void) {}
+int Cod2x_ServerGameVersion(void) { return 6; }
+void G_Cod2xPlayerInfoFrame(gentity_t *entities) { (void)entities; CHECK(!"revision 7 only"); }
 static void Think(gentity_t *ent) { CHECK(ent->nextthink == 0); ++thinkCount; record(18); }
 
 #include "main_frame_source.h"

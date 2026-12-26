@@ -7,7 +7,7 @@ const dvar_t *cl_shownet;
 unsigned int kbitmask[33];
 void Com_Printf(const char *fmt, ...) {}
 /* Character cleanup is tested separately; preserve the production char ABI. */
-int I_CleanChar(int ch) { return ch == (signed char)0x92 ? '\'' : ch; }
+int I_CleanChar(char ch) { return ch == (signed char)0x92 ? '\'' : ch; }
 #include "f1_msg_source.c"
 
 static int failures;

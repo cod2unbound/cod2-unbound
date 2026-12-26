@@ -17,6 +17,7 @@ src/web/launcher/
 src/web/RELEASE_VERSION
 tools/web/pair_site.py
 tests/browser/pair_site.py
+tests/README.md
 tests/browser/core_cases.mjs
 tests/browser/core_files.mjs
 tests/browser/configs_files.mjs

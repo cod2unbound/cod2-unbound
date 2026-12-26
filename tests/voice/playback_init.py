@@ -27,12 +27,11 @@ def main():
     if args.rate_contract and args.relay_contract:
         parser.error('Choose one contract per run')
     rows = json.loads(args.compile_db.read_text())
-    if args.relay_contract:
-        voice = next(row for row in rows if row['file'].endswith('/src/PC/win32/win_voice.c'))
-        if '-DCOD2_CODX=1' in (voice.get('arguments') or shlex.split(voice['command'])):
-            print('SKIP voice relay: this is the CoD2x edition, which has no voice. Give the original edition\'s '
-                  'compile database.')
-            return 0
+    voice = next(row for row in rows if row['file'].endswith('/src/PC/win32/win_voice.c'))
+    if '-DCOD2_CODX=1' in (voice.get('arguments') or shlex.split(voice['command'])):
+        print('SKIP voice playback and relay: this is the CoD2x edition, which has no voice. Give the original edition\'s '
+              'compile database.')
+        return 0
     out = args.output.resolve()
     if out.is_relative_to(ROOT):
         parser.error('Keep evidence outside the repository')

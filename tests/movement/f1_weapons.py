@@ -32,7 +32,9 @@ for name in ['weapons', 'mantle']:
     (out / (name + '_source.h')).write_bytes(data)
 path = 'src/PC/bgame/bg_weapons_load_obj.c'
 load_source = subprocess.check_output(['git', 'show', f'{a.baseline}:{path}'], cwd=ROOT, text=True) if a.baseline else (ROOT / path).read_text()
-load_source = subprocess.run(['unifdef', '-DCOD2_X64=1'], input=load_source, text=True, stdout=subprocess.PIPE, check=False).stdout
+# Preprocessed, so that both sides of an #if never count at once.
+load_source = subprocess.run([*[f for f in flags if f != '-c'], '-iquote', str((ROOT / path).parent), '-E', '-P', '-x', 'c', '-'],
+                                cwd=ROOT, input=load_source, text=True, capture_output=True, check=True).stdout
 (out / 'f1_load_source.h').write_text(function(load_source, 'BG_LoadWeaponDefInternal'))
 subprocess.run([*flags, str(ROOT / 'tests/movement/f1_weapons.c'), str(ROOT / 'tests/movement/weapon_mantle.c'),
                 '-Wl,-dead_strip', '-o', str(out / 'f1-weapons')], cwd=ROOT, check=True)

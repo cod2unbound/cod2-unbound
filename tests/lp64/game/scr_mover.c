@@ -140,7 +140,9 @@ static void accelerate_delta(void)
         const float expected = 100.0f * 2.0f / (1.0f * 2.0f - accelTimes[i] - 0.0f);
         assert(!errors && ent->s.pos.trType == TR_ACCELERATE);
         assert(ent->s.pos.trDelta[0] == expected);
-        assert(ent->s.pos.trDuration == (int)(accelTimes[i] * 1000.0f));
+        /* The original's 0 for less than a millisecond would be divided by; ours is at least 1. */
+        const int msec = (int)(accelTimes[i] * 1000.0f);
+        assert(ent->s.pos.trDuration == (msec ? msec : 1));
     }
 }
 

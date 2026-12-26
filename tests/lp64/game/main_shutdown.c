@@ -16,7 +16,12 @@ static int active, freeCase, events[256], values[256], count;
 enum { LOG=1, CLOSE, ENTITY, HUD, ACTIVE, PERS, SHUTDOWN, MANTLE, GAME_SCRIPTS,
     SCRIPTS, TREE, HUNK, BUFFER };
 static void Record(int event, int value) { assert(count < 256); events[count]=event; values[count++]=value; }
+/* CoD2x announces the script system instead. */
+#if defined(COD2_CODX) && COD2_CODX
+static void Com_Printf(const char *fmt, ...) { assert(!strcmp(fmt,"Shutting down script system (complete: %d)\n")); }
+#else
 static void Com_Printf(const char *fmt, ...) { assert(!strcmp(fmt,"==== ShutdownGame ====\n")); }
+#endif
 static void G_LogPrintf(const char *fmt, ...)
 {
     assert(!strcmp(fmt,"ShutdownGame:\n") || !strcmp(fmt,"------------------------------------------------------------\n")); Record(LOG,0);

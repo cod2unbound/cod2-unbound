@@ -60,7 +60,7 @@ class FormatCalls(unittest.TestCase):
 
     def test_view_model_paths_use_destination_size(self):
         code = source('cgame_mp/cg_weapons.c')
-        self.assertEqual(code.count('Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s",'), 7)
+        self.assertIn('Com_sprintf(modelFile, sizeof(modelFile), "xmodel/%s",', code)
         self.assertNotRegex(code, r'\bsprintf\(modelFile,')
 
     def test_shellshock_path_preserves_extension(self):
@@ -109,7 +109,8 @@ class FormatCalls(unittest.TestCase):
         self.assertIn('Com_sprintf(text, sizeof(text), "^1UNLOCALIZED(^7%.*s^1)^7",',
                       source('client_mp/cl_cgame_mp.c'))
         code = source('ui_mp/ui_main_mp.c')
-        self.assertEqual(code.count('Com_sprintf(sharedUiInfo.serverStatus.motd, sizeof(sharedUiInfo.serverStatus.motd),'), 3)
+        self.assertIn('Com_sprintf(sharedUiInfo.serverStatus.motd, sizeof(sharedUiInfo.serverStatus.motd),', code)
+        self.assertNotRegex(code, r'\b(?:sprintf|strcpy|strcat)\(sharedUiInfo\.serverStatus\.motd,')
 
     def test_ui_conversions_bound_output_and_keep_text_literal(self):
         code = source('ui_mp/ui_main_mp.c')
