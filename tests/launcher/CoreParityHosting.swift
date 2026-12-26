@@ -168,7 +168,7 @@ enum PublicListParity {
             return ["own": look.own as Any? ?? NSNull(), "port": look.port, "others": look.others, "listed": look.listed, "answered": look.answered, "seconds": look.seconds,
                     "state": found.state.rawValue, "address": found.address as Any? ?? NSNull(), "title": found.title(time: "20:14"),
                     "detail": found.detail(port: look.port).replacingOccurrences(of: "this Mac", with: "this computer")]
-        }, "answers": answers.map { ["packet": $0, "address": HostingLookup.ownAddress(WireParser.marker + Data($0.utf8)) as Any? ?? NSNull()] },
+        }, "answers": answers.map { ["packet": $0, "address": WireParser.ownAddress(WireParser.marker + Data($0.utf8)) as Any? ?? NSNull()] },
            "network": [HostingLookup.networkTitle, HostingLookup.networkDetail]]
     }
 }

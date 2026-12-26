@@ -118,15 +118,6 @@ struct HostingLookup: Equatable, Sendable {
         let left = ports.subtracting(others)
         return left.count == 1 ? "\(own):\(left.first!)" : nil
     }
-    /// The address in the list's answer to “getIp”. One that only a network of its own knows is no answer.
-    static func ownAddress(_ packet: Data) -> String? {
-        guard packet.count <= 256, packet.starts(with: WireParser.marker) else { return nil }
-        let words = String(decoding: packet.dropFirst(4), as: UTF8.self).split(whereSeparator: { " \n\r\0".contains($0) })
-        guard words.count == 2, words[0] == "getIpResponse" else { return nil }
-        let address = String(words[1].split(separator: ":", omittingEmptySubsequences: false)[0])
-        guard JoinCode.code(for: address + ":28960") != nil, !JoinCode.isPrivate(address) else { return nil }
-        return address
-    }
 
     func title(time: String) -> String {
         switch state {

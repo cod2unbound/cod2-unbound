@@ -114,7 +114,7 @@ import Network
     static func lists(_ engine: GameEngine) -> [(host: String, port: UInt16)] { engine == .cod2x ? masters : [masters[0]] }
     /// This computer's address on the internet as the CoD2x list sees it: the question a public CoD2x server asks it.
     static func ownAddress(from list: (host: String, port: UInt16) = masters[1]) async -> String? {
-        await UDPRequest(host: list.host, port: list.port).exchange("getIp", seconds: 1.5).lazy.compactMap(HostingLookup.ownAddress).first
+        await UDPRequest(host: list.host, port: list.port).exchange("getIp", seconds: 1.5).lazy.compactMap(WireParser.ownAddress).first
     }
     /// Everything in the lists now, and whether one of them came whole: only then a missing server is missing.
     static func listed(in lists: [(host: String, port: UInt16)], engine: GameEngine) async -> (addresses: [String], answered: Bool) {
