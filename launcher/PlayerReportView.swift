@@ -154,7 +154,7 @@ struct ReportProblemSheet: View {
             Text("Sent with it. Clear what you want to leave out.").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary)
             ForEach(facts, id: \.self) { fact in
                 let text = model.reportFacts[fact] ?? ""
-                Checkbox(fact == .app ? "CoD2 Unbound \(text)" : fact == .window ? "Window \(text)" : text,
+                Checkbox(fact == .app ? "CoD2 Unbound \(text)" : fact == .window ? "Picture \(text)" : text,
                          isOn: Binding(get: { typed.facts[fact] != nil }, set: { typed.facts[fact] = $0 ? text : nil }))
             }
         }

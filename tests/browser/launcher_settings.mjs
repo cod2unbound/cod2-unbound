@@ -82,6 +82,15 @@ function page({saved = {}, recent = [], favorites = [], hash = 'home', fs = {}, 
   };
 }
 
+test('the hint after a slow match is shown once, also after Restore Defaults of all settings', () => {
+  const {settings, data, key} = page({saved: {page: {slowHintSeen: 'yes'}}});
+  assert.equal(settings.page.slowHintSeen, false);
+  settings.save(settings.preferences, undefined, {...settings.page, slowHintSeen: true});
+  settings.reload();
+  settings.reset();
+  assert.deepEqual([settings.page.slowHintSeen, JSON.parse(data.get(key)).page.slowHintSeen], [true, true]);
+});
+
 const reply = (address, more) => ({address, name: '^2Oak ^7Hill', map: 'mp_carentan', mode: 'tdm', mod: '', ping: 40, pending: false,
   extended: false, players: 5, capacity: 12, ...more});
 

@@ -125,6 +125,12 @@ public static partial class HostingCustom
     public const string RecordName = "custom-files.json";
     public const int ModFileLimit = 2_000;
     public const long ModByteLimit = 8_000_000_000;
+    /// <summary>The most maps, the most game types of a mod, the most map lists (mp/*.arena) and the most named maps taken from
+    /// one archive, in the archive's own order. A pack of some hundred maps stays far below. What lies beyond is copied and
+    /// sent to players like the rest; the launcher only doesn't list it.</summary>
+    public const int ContentLimit = 1_024;
+    /// <summary>The most text read from one archive for the names of its game types and maps.</summary>
+    public const int TextLimit = 2 * 1024 * 1024;
     public const string CompetitiveModDetail = "Set by the competitive rules.";
     public const string MissingModHint = "The mod is missing.";
     internal static readonly ImmutableHashSet<string> ServerFolders =
@@ -167,40 +173,54 @@ public static partial class HostingCustom
 
     internal static bool EnginePathFits(string game, string entry) => Encoding.UTF8.GetByteCount($"@user/{game}/{entry}") <= 255;
 
-    internal static ImmutableArray<string> MapNames(IEnumerable<string> names) => FindNames(names, "maps/mp/", ".d3dbsp");
+    internal static ImmutableArray<string> MapNames(IEnumerable<string> names) =>
+        FindNames(names, "maps/mp/", ".d3dbsp", HostingConfig.ValidMap);
     internal static ImmutableArray<string> GameTypeNames(IEnumerable<string> names) =>
-        [.. FindNames(names, "maps/mp/gametypes/", ".gsc").Where(type =>
-            !type.StartsWith('_') && HostingCatalog.GameTypes.All(game => game.Id != type))];
+        FindNames(names, "maps/mp/gametypes/", ".gsc", type =>
+            !type.StartsWith('_') && HostingConfig.ValidMap(type) && HostingCatalog.GameTypes.All(game => game.Id != type));
 
-    private static ImmutableArray<string> FindNames(IEnumerable<string> names, string folder, string suffix) =>
+    private static ImmutableArray<string> FindNames(IEnumerable<string> names, string folder, string suffix, Func<string, bool> taken) =>
         [.. names.Select(name => name.ToLowerInvariant()).Where(name =>
                 name.StartsWith(folder, StringComparison.Ordinal) && name.EndsWith(suffix, StringComparison.Ordinal) &&
                 name.Length > folder.Length + suffix.Length)
-            .Select(name => name[folder.Length..^suffix.Length]).Where(HostingConfig.ValidMap)
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+            .Select(name => name[folder.Length..^suffix.Length]).Where(taken)
+            .Distinct(StringComparer.Ordinal).Take(ContentLimit).Order(StringComparer.Ordinal)];
 
     internal static void ReadNames(Stream stream, IwdDirectory archive, IEnumerable<string> types,
         ImmutableDictionary<string, string>.Builder names)
     {
+        int read = 0, named = 0;
         foreach (string type in types)
-            if (archive.ReadText(stream, $"maps/mp/gametypes/{type}.txt", 1023) is { } text &&
-                Tokens(text).FirstOrDefault() is { } token && Readable(token) is { } title)
+        {
+            if (read >= TextLimit)
+                break;
+            if (archive.Read(stream, $"maps/mp/gametypes/{type}.txt", 1023) is not { } bytes)
+                continue;
+            read += bytes.Length;
+            if (Tokens(Encoding.UTF8.GetString(bytes)).FirstOrDefault() is { } token && Readable(token) is { } title)
                 names[type] = title;
+        }
 
         foreach (string entry in archive.Names.Where(name => name.StartsWith("mp/", StringComparison.OrdinalIgnoreCase) &&
-                     name.EndsWith(".arena", StringComparison.OrdinalIgnoreCase)))
+                     name.EndsWith(".arena", StringComparison.OrdinalIgnoreCase)).Take(ContentLimit))
         {
-            if (archive.ReadText(stream, entry) is not { } text)
+            if (read >= TextLimit || named >= ContentLimit)
+                break;
+            if (archive.Read(stream, entry) is not { } bytes)
                 continue;
-            var words = Tokens(text).ToArray();
+            read += bytes.Length;
+            var words = Tokens(Encoding.UTF8.GetString(bytes)).ToArray();
             string? map = null;
-            for (int index = 0; index + 1 < words.Length; index++)
+            for (int index = 0; index + 1 < words.Length && named < ContentLimit; index++)
             {
                 if (words[index].Equals("map", StringComparison.OrdinalIgnoreCase))
                     map = words[index + 1].ToLowerInvariant();
                 if (map is not null && words[index].Equals("longname", StringComparison.OrdinalIgnoreCase) &&
                     Readable(words[index + 1]) is { } title)
+                {
                     names[map] = title.Split(',', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? title;
+                    named++;
+                }
             }
         }
     }

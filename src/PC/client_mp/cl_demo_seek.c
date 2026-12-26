@@ -71,6 +71,8 @@ extern void CG_StopAllRumbles(void);
 #endif
 
 enum {
+    FRAMES_MSEC = 30000,     /* how long before the target the game module's frames run: they move the players' legs */
+    QUIET_STEP_MSEC = 50,    /* one of those frames, until */
     EFFECTS_MSEC = 5000,     /* how long before the target effects, marks and kill lines come back */
     STEP_MSEC = 8,           /* about a drawn frame; 50 put a weapon's animation 90 ms ahead at a round's start */
     FIRST_SLICE_MSEC = 300,  /* a jump longer than this lets the window live and shows how far it is */
@@ -126,7 +128,7 @@ static struct {
     demoDvar_t *dvars;
     int dvarCount, dvarCapacity;
 
-    int begun, skipped;
+    int begun, skipped, frames;
     int part, target; /* server time of that map */
     int from, to, slice;
     int ambient;
@@ -711,6 +713,7 @@ void CL_DemoSeekFrame(void)
     if (!seek.begun) {
         seek.begun = 1;
         seek.skipped = 0;
+        seek.frames = 0;
         cl_demoSeekStage = DEMO_SEEK_QUIET;
         if (!CL_DemoSeekBegin()) {
             CL_DemoSeekGiveUp();
@@ -718,8 +721,8 @@ void CL_DemoSeekFrame(void)
         }
     }
 
-    if (cl_demoSeekStage == DEMO_SEEK_QUIET) {
-        const int reached = CL_DemoSeekQuietly(seek.target - EFFECTS_MSEC);
+    if (!seek.frames) {
+        const int reached = CL_DemoSeekQuietly(seek.target - FRAMES_MSEC);
         if (reached < 0)
             return;
         if (!reached) {
@@ -731,17 +734,27 @@ void CL_DemoSeekFrame(void)
             cl_demoControl.seeking = 0;
             return;
         }
-        cl_demoSeekStage = DEMO_SEEK_EFFECTS;
-        if (seek.skipped && cg->snap) { /* smoke outlives the seconds that follow */
-            *(void **)imp_bgs = &cg->bgs;
-            CG_PlaySmokeGrenadesAtTime(cg->time);
-            CG_ResetLowHealthOverlay();
-            *(void **)imp_bgs = 0;
-        }
+        seek.frames = 1;
     }
 
     for (;;) {
-        int time = cg->snap ? cg->time + STEP_MSEC : cl->snap.serverTime;
+        const int now = cg->snap ? cg->time : cl->snap.serverTime;
+        int time;
+        if (cl_demoSeekStage == DEMO_SEEK_QUIET && now >= seek.target - EFFECTS_MSEC) {
+            cl_demoSeekStage = DEMO_SEEK_EFFECTS;
+            if (seek.skipped && cg->snap) { /* smoke outlives the seconds that follow */
+                *(void **)imp_bgs = &cg->bgs;
+                CG_PlaySmokeGrenadesAtTime(cg->time);
+                CG_ResetLowHealthOverlay();
+                *(void **)imp_bgs = 0;
+            }
+        }
+        time = !cg->snap ? now : now + (cl_demoSeekStage == DEMO_SEEK_QUIET ? QUIET_STEP_MSEC : STEP_MSEC);
+        if (cl_demoSeekStage == DEMO_SEEK_QUIET) {
+            seek.skipped = 1;
+            if (time > seek.target - EFFECTS_MSEC)
+                time = seek.target - EFFECTS_MSEC;
+        }
         if (time > seek.target)
             time = seek.target;
         if (!CL_DemoSeekStep(time))

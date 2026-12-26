@@ -1,18 +1,23 @@
 import { cn } from "cn"
-import { PencilIcon, TriangleAlertIcon } from "lucide-react"
+import { FileTextIcon, PencilIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { capsuleInput, dialogPanel } from "@/components/controls"
-import { usePicture } from "@/components/library-parts"
-import { Status } from "@/components/parts"
+import { Segments } from "@/components/configs-parts"
+import { FileName, usePicture } from "@/components/library-parts"
+import { Group, Row, Status } from "@/components/parts"
 import { Sheet, SheetButton } from "@/components/sheet"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { exportName, exportWords } from "@/core/recording-export"
+import type { ExportKind } from "@/core/recording-export"
+import { cleanName } from "@/core/recording-text"
 import { stamp } from "@/lib/library"
 import type { LibraryItem } from "@/lib/library"
+import { saveToComputer } from "@/lib/save-files"
 
-/* A recording's new name, and a screenshot in full size. */
+/* A recording's new name, its statistics as a file, and a screenshot in full size. */
 
 export function RenameSheet({ item, onRename, onClose }: {
   item: LibraryItem
@@ -65,6 +70,41 @@ export function RenameSheet({ item, onRename, onClose }: {
           <SheetButton type="submit" variant="prominent" disabled={busy || name.trim() === ""}>Rename</SheetButton>
         </div>
       </form>
+    </Sheet>
+  )
+}
+
+export function StatisticsSheet({ recording, title, saved, onClose }: {
+  /** The name of the recording's file. */
+  recording: string
+  /** “Toujane · Search & Destroy” */
+  title: string
+  saved: (kind: ExportKind) => string
+  onClose: () => void
+}) {
+  const [kind, setKind] = useState<ExportKind>("table")
+  const name = exportName(recording, kind)
+  const save = () => {
+    saveToComputer(new Blob([saved(kind)], { type: kind === "table" ? "text/csv" : "application/json" }), name)
+    onClose()
+  }
+  return (
+    <Sheet
+      open onClose={onClose} icon={<FileTextIcon aria-hidden />} title={exportWords.title} text={exportWords.message(title)} className="w-130"
+      footer={
+        <>
+          <SheetButton onClick={onClose}>Cancel</SheetButton>
+          <SheetButton variant="prominent" onClick={save}>Save…</SheetButton>
+        </>
+      }
+    >
+      <Group inGlass className="shrink-0">
+        <Row tight title="Kind of file" detail={exportWords.detail[kind]}>
+          <Segments label="Kind of file" value={kind} options={[{ value: "table", label: "Table" }, { value: "json", label: "JSON" }]} onPick={setKind} />
+        </Row>
+        <Row tight title="Name" detail={<span className="wrap-anywhere"><FileName>{cleanName(name, 200)}</FileName></span>} />
+      </Group>
+      <p className="t-help m-0 px-1">{exportWords.note}</p>
     </Sheet>
   )
 }

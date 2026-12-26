@@ -52,7 +52,7 @@ import Foundation
         let fixture = try WireParser.status(Data(contentsOf: fixtures.appendingPathComponent("status.bin")), address: competitive.address, ping: 7)
         for unknown in [fixture, try server([:]), try server(["protocol": "120", "fs_game": ""]),
                         try server(["protocol": "118", "fs_game": "pam"]),
-                        try server(["protocol": "120", "fs_game": "zpam", "_zpam": "4.09", "g_competitive": "1"]),
+                        try server(["protocol": "120", "fs_game": "zpam", "_zpam": "4.99", "g_competitive": "1"]),
                         try server(["protocol": "118", "fs_game": "", "sv_ruleset": "invented"]),
                         try server(["protocol": "120", "fs_game": "", "g_competitive": "1", "sv_maxRate": "NaN"])] {
             let review = checker.evaluate(server: unknown, profile: profile, mode: .cod2x)
@@ -64,12 +64,16 @@ import Foundation
             (["protocol": "120", "fs_game": "", "g_competitive": "0"], .cod2x, "public-cod2x"),
             (["protocol": "118", "fs_game": "zpam336"], .stock, "zpam-3.36"),
             (["protocol": "120", "fs_game": "zpam408", "g_competitive": "1"], .cod2x, "zpam-4.08"),
-            (["protocol": "120", "fs_game": "zpam", "_zpam": "4.08", "g_competitive": "1"], .cod2x, "zpam-4.08")
+            (["protocol": "120", "fs_game": "zpam", "_zpam": "4.08", "g_competitive": "1"], .cod2x, "zpam-4.08"),
+            (["protocol": "120", "fs_game": "zpam413", "g_competitive": "1"], .cod2x, "zpam-4.08"),
+            (["protocol": "120", "fs_game": "zpam412", "_zpam": "4.12", "g_competitive": "1"], .cod2x, "zpam-4.08")
         ] {
             require(checker.evaluate(server: try server(fields), profile: profile, mode: mode).rulesetIDs == [expected], "verified identity did not map")
         }
         for bad in [try server(["protocol": "120", "fs_game": "zpam408", "g_competitive": "0"]),
                     try server(["protocol": "120", "fs_game": "zpam408", "_zpam": "3.36"]),
+                    try server(["protocol": "120", "fs_game": "zpam413", "_zpam": "4.12", "g_competitive": "1"]),
+                    try server(["protocol": "120", "fs_game": "zpam499", "g_competitive": "1"]),
                     try server(["protocol": "999", "fs_game": "", "g_competitive": "1"]),
                     try server(["protocol": "120", "fs_game": "", "g_competitive": "1", "G_COMPETITIVE": "0"])] {
             require(checker.evaluate(server: bad, profile: profile, mode: .cod2x).status == .unknown, "contradictory identity became positive")

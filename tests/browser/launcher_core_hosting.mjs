@@ -93,6 +93,7 @@ leaveOut('hosting', ['updateHosting', 'updateInstalled'],
 
 leaveOut('hosting', ['joinAgain'], 'the page says the same sentence for both editions');
 leaveOut('hosting', ['kicks'], 'the desktop launchers find a player by two answers of the server side by side; the page kicks through its own engine');
+leaveOut('hosting', ['publicList'], 'the desktop launchers look their public server up in the list; a match hosted here has its address and its place in the list from the relay');
 
 const refused = async (run, failure) => assert.rejects(run, error => error.failure === failure && error.message === `${error.title} ${error.detail}`);
 check('Files that a server cannot take are refused before they are copied', async () => {

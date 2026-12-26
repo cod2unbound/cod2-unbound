@@ -73,13 +73,13 @@ internal sealed class WindowsGameDiscovery(WindowsEngineInventory inventory) : I
         }
     }
 
-    /// <summary>Recognizes an unfinished download from the tool's marker or the matching Steam library manifest.</summary>
+    /// <summary>Recognizes an unfinished download from the tool's own notes or the matching Steam library manifest.</summary>
     internal static bool SteamDownloadUnfinished(string folder)
     {
         try
         {
             string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-            if (Path.Exists(Path.Combine(full, ".DepotDownloader")))
+            if (Path.Exists(Path.Combine(full, SteamToolNotes.Folder)) && !SteamToolNotes.Finished(full))
                 return true;
             var common = Path.GetDirectoryName(full);
             var steamapps = common is null ? null : Path.GetDirectoryName(common);

@@ -13,6 +13,7 @@ public sealed partial class ConnectDialog : ContentDialog
     private readonly ServerLink? openedLink;
     private readonly bool highContrast;
     private string? queriedAddress;
+    private bool queriedCode;
     private CancellationTokenSource? lookup;
     private Task lookupTask = Task.CompletedTask;
     private bool open;
@@ -25,6 +26,9 @@ public sealed partial class ConnectDialog : ContentDialog
         this.highContrast = highContrast;
         DefaultStyleKey = typeof(ContentDialog);
         InitializeComponent();
+        // One width from the start: a sheet that grew with a longer answer left the field's clear button behind.
+        Resources["ContentDialogMinWidth"] = 548d;
+        Resources["ContentDialogMaxWidth"] = 548d;
         this.WithSymbol("SystemLink", "For a server that isn’t in the list, or one a friend sent you.");
         if (link is not null)
         {
@@ -117,20 +121,25 @@ public sealed partial class ConnectDialog : ContentDialog
     private void UpdateAddress()
     {
         var entry = UpdateEntry();
-        if (queriedAddress == entry.Address && entry.Address is not null)
+        if (entry is { InvalidAddress: true, IsJoinCode: true })
+            AddressBox.BorderBrush = ThemeBrush("NegativeBrush", ActualTheme, highContrast);
+        else
+            AddressBox.ClearValue(BorderBrushProperty);
+        if (queriedAddress == entry.Address && queriedCode == entry.IsJoinCode && entry.Address is not null)
             return;
         lookup?.Cancel();
         queriedAddress = entry.Address;
+        queriedCode = entry.IsJoinCode;
         Observation = null;
         if (entry.Address is { } address)
-            lookupTask = AskAsync(address);
+            lookupTask = AskAsync(address, entry);
+        else if (entry.InvalidAddress)
+            ShowAnswer(entry.InvalidWords.Line, "NegativeBrush", entry.InvalidWords.Meaning);
         else
-            ShowAnswer(entry.InvalidAddress
-                ? "Use a host name or IP address, with an optional port from 1 to 65535. For example, 203.0.113.24:28960."
-                : "", "NegativeBrush");
+            ShowAnswer("", "NegativeBrush");
     }
 
-    private async Task AskAsync(string address)
+    private async Task AskAsync(string address, ServerConnectEntry entry)
     {
         using var request = new CancellationTokenSource();
         lookup = request;
@@ -145,8 +154,7 @@ public sealed partial class ConnectDialog : ContentDialog
             Observation = result;
             if (result is null)
             {
-                ShowAnswer($"Nothing answered at {address}. Check the address and port. You can still press Join. The game will try to connect.",
-                    "AddressBrush");
+                ShowAnswer(entry.SilentWords.Line, "AddressBrush", entry.SilentWords.Meaning);
                 return;
             }
 
@@ -156,7 +164,7 @@ public sealed partial class ConnectDialog : ContentDialog
             if (result.PunkBuster)
                 ShowAnswer(answer + " · needs PunkBuster", "AddressBrush", "CoD2 Unbound doesn’t include it, and this server lets nobody in without it.");
             else
-                ShowAnswer(answer, "PositiveBrush");
+                ShowAnswer(answer, "PositiveBrush", entry.IsJoinCode ? $"This code stands for {result.Address}." : null);
             if (result.PasswordRequired && !accepting)
                 PasswordInput.Focus(FocusState.Programmatic);
         }
@@ -192,7 +200,8 @@ public sealed partial class ConnectDialog : ContentDialog
         Asking.Visibility = IsVisible(asking);
         Asking.IsActive = asking;
         Answered.Visibility = IsVisible(color == "PositiveBrush" && text.Length > 0);
-        Cautioned.Visibility = IsVisible(note is not null);
+        Cautioned.Visibility = IsVisible(note is not null && color != "PositiveBrush");
+        Cautioned.Foreground = ThemeBrush(color, ActualTheme, highContrast);
         Answer.Foreground = ThemeBrush(color, ActualTheme, highContrast);
         Answer.Text = text;
         AnswerNote.Text = note ?? "";

@@ -6,6 +6,7 @@ NSString * _Nullable LauncherFindData(NSString * _Nullable selected);
 NSString * _Nullable LauncherFindUnfinishedData(void);
 BOOL LauncherIsBottleDataFolder(NSString *folder);
 BOOL LauncherSteamDownloadUnfinished(NSString *folder);
+BOOL LauncherSteamRecordFinished(NSData *record, NSArray<NSString *> *names);
 NSString * _Nullable LauncherSteamDataArchives(NSString *folder);
 BOOL LauncherKeyValid(NSString *key);
 BOOL LauncherPrepareShaders(NSString *data, NSString * _Nullable selected);

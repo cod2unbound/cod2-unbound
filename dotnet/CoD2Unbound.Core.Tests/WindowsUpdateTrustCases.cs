@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Formats.Asn1;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -112,6 +114,7 @@ internal static partial class Program
             {
                 using var http = new UpdateHttp(Reply(HttpStatusCode.InternalServerError),
                     Reply(HttpStatusCode.OK, UpdateRelease(MirrorRoot, MirrorNotes)), Reply(HttpStatusCode.NotFound),
+                    Reply(HttpStatusCode.InternalServerError), Reply(HttpStatusCode.OK, UpdateRelease(MirrorRoot, MirrorNotes)),
                     Reply(HttpStatusCode.OK, SetupSums), Reply(HttpStatusCode.OK, SetupBytes));
                 var updates = CreateUpdater(http.Download);
                 Equal(UpdatePhase.Offered, updates.CheckAsync(new()).GetAwaiter().GetResult().State.Phase);
@@ -121,9 +124,140 @@ internal static partial class Program
                 Equal(valid ? UpdatePhase.Installing : UpdatePhase.Idle, state.Phase);
                 Equal(valid ? UpdateIssue.None : UpdateIssue.Refused, state.Issue);
                 Equal<UpdateFailureStage?>(valid ? null : UpdateFailureStage.Install, state.FailedStage);
-                http.AssertRequests(GitHubReleases, MirrorReleases, GitHubNews, MirrorRoot + SumsName, MirrorRoot + SetupName);
+                // Install asks for the list again before it fetches anything.
+                http.AssertRequests(GitHubReleases, MirrorReleases, GitHubNews, GitHubReleases, MirrorReleases,
+                    MirrorRoot + SumsName, MirrorRoot + SetupName);
             }
         });
+    }
+
+    private static void SignatureEndCases()
+    {
+        // Signatures of every length up to the next eight bytes, and both ways to state the entry's length.
+        Check("a Setup with only its signature and zeros at its end is taken", () =>
+        {
+            foreach (int extra in Enumerable.Range(0, 8))
+                foreach (bool counted in new[] { false, true })
+                    foreach (bool wide in new[] { false, true })
+                        Equal(true, SignatureEnds(SignedFile(Signature(extra), counted, wide)));
+        });
+
+        Check("a Setup changed in the zeros behind its signature is refused", () =>
+        {
+            foreach (int extra in Enumerable.Range(0, 8))
+                foreach (bool counted in new[] { false, true })
+                {
+                    var signature = Signature(extra);
+                    var file = SignedFile(signature, counted);
+                    int zeros = (8 - signature.Length % 8) % 8;
+                    for (int index = 1; index <= zeros; index++)
+                    {
+                        var changed = file.ToArray();
+                        changed[^index] = 1;
+                        Equal(false, SignatureEnds(changed));
+                    }
+                }
+        });
+
+        Check("a Setup whose signature entry is longer than its signature needs is refused", () =>
+        {
+            var signature = Signature(3);
+            int start = SignedFile(signature).Length - (8 + signature.Length + 7) / 8 * 8;
+            foreach (byte filler in new byte[] { 0, 1 })
+            {
+                byte[] longer = [.. SignedFile(signature), .. Enumerable.Repeat(filler, 8)];
+                Equal(false, SignatureEnds(longer)); // behind the table
+                WriteLength(longer, SignedTableSize, longer.Length - start);
+                Equal(false, SignatureEnds(longer)); // in the table, behind its entry
+                WriteLength(longer, start, longer.Length - start);
+                Equal(false, SignatureEnds(longer)); // in the entry
+            }
+            var shorter = SignedFile(signature);
+            WriteLength(shorter, start, 8 + signature.Length - 1);
+            Equal(false, SignatureEnds(shorter));
+        });
+
+        Check("a Setup with something more inside the signature's own wrapping is refused", () =>
+        {
+            Equal(false, SignatureEnds(SignedFile(Signature(3, outside: true))));
+            Equal(false, SignatureEnds(SignedFile(Signature(3, inside: true))));
+            Equal(false, SignatureEnds(SignedFile(Signature(3, type: "1.2.840.113549.1.7.1"))));
+        });
+
+        Check("a file without a readable signature table is refused", () =>
+        {
+            var whole = SignedFile(Signature(3));
+            Equal(false, SignatureEnds([]));
+            Equal(false, SignatureEnds(new byte[600]));
+            for (int length = 1; length < whole.Length; length++)
+                Equal(false, SignatureEnds(whole[..length]));
+            foreach (int field in new[] { 0x3c, SignedTableSize - 4, SignedTableSize })
+                foreach (int value in new[] { 0, 8, int.MaxValue, -1 })
+                {
+                    var changed = whole.ToArray();
+                    WriteLength(changed, field, value);
+                    Equal(false, SignatureEnds(changed));
+                }
+        });
+    }
+
+    private const int SignedHeader = 0x80, SignedTableSize = SignedHeader + 24 + 112 + 4 * 8 + 4;
+
+    private static void WriteLength(byte[] file, int offset, int value) =>
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(offset), value);
+
+    private static byte[] Signature(int extra, bool outside = false, bool inside = false, string type = "1.2.840.113549.1.7.2")
+    {
+        var writer = new AsnWriter(AsnEncodingRules.DER);
+        using (writer.PushSequence())
+        {
+            writer.WriteObjectIdentifier(type);
+            using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0)))
+            {
+                using (writer.PushSequence())
+                    writer.WriteOctetString(Enumerable.Repeat((byte)0x5a, 300 + extra).ToArray());
+                if (inside)
+                    writer.WriteNull();
+            }
+            if (outside)
+                writer.WriteNull();
+        }
+        return writer.Encode();
+    }
+
+    // The parts of a program file that lead to its signature, and the signature.
+    private static byte[] SignedFile(byte[] signature, bool counted = true, bool wide = true)
+    {
+        const int start = 0x200;
+        int size = (8 + signature.Length + 7) / 8 * 8, directory = SignedHeader + 24 + (wide ? 112 : 96) + 4 * 8;
+        var file = new byte[start + size];
+        WriteLength(file, 0x3c, SignedHeader);
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(SignedHeader + 24), (ushort)(wide ? 0x20b : 0x10b));
+        WriteLength(file, directory, start);
+        WriteLength(file, directory + 4, size);
+        WriteLength(file, start, counted ? size : 8 + signature.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(start + 4), 0x200);
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(start + 6), 2);
+        signature.CopyTo(file, start + 8);
+        return file;
+    }
+
+    private static bool SignatureEnds(byte[] file)
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(path, file);
+            using var handle = File.OpenHandle(path);
+            SetupPublisher.VerifySignatureEnd(handle);
+            return true;
+        }
+        catch (LauncherUpdateException error)
+        {
+            Equal(UpdateIssue.Refused, error.Issue);
+            return false;
+        }
+        finally { File.Delete(path); }
     }
 
     private static async Task<string?> ReplyToLoopbackFeedAsync(TcpListener listener, CancellationToken token)

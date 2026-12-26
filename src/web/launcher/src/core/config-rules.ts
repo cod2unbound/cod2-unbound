@@ -40,6 +40,8 @@ export interface ConfigRuleset {
   readonly id: string
   readonly title: string
   readonly version: string
+  /** Later versions whose rules were compared and are the same. */
+  readonly alsoVersions?: readonly string[] | null
   readonly mode: ConfigDialect
   readonly baseID?: string | null
   readonly scope: string
@@ -121,6 +123,16 @@ export class ConfigRules {
   /** A ruleset's own rules after those of its base that it does not replace. */
   rulesOf(id: string): readonly ConfigSettingRule[] {
     return this.#resolved.get(id) ?? []
+  }
+
+  /** The rules for a zPAM version, or for the folder named after one (zpam413). */
+  zpam(match: { readonly version: string } | { readonly folder: string }): { readonly ruleset: ConfigRuleset; readonly version: string } | null {
+    for (const ruleset of this.#rulesets.values()) {
+      if (!ruleset.id.startsWith("zpam-")) continue
+      for (const version of [ruleset.version, ...ruleset.alsoVersions ?? []])
+        if ("version" in match ? version === match.version : `zpam${version.replaceAll(".", "")}` === match.folder) return { ruleset, version }
+    }
+    return null
   }
 
   /** The rules of several rulesets together, by setting name in lower case and in the order of those names. */

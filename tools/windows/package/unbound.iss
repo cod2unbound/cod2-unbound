@@ -653,6 +653,7 @@ end;
 #ifdef HasLauncher
 var
   RemoveChoice, UninstallStayed, UninstallStayedPath: String;
+  ShowStayed: Boolean;
 
 { The installed launcher looks at the player's files and removes them, so this script never touches them itself. }
 function AskLauncher(const Command, Choice: String; var Answer: String): Boolean;
@@ -884,7 +885,6 @@ end;
 procedure SayWhatStayed;
 var
   Heading: String;
-  Code: Integer;
 begin
   if UninstallStayed = '' then Exit;
   if UninstallStayedPath = '' then begin
@@ -892,7 +892,15 @@ begin
     Exit;
   end;
   Heading := '{#Product} was removed, but some of your files couldn’t be moved to the Recycle Bin:';
-  if TaskDialogMsgBox(Heading, UninstallStayed, mbError, MB_YESNO, ['Open Folder', 'OK'], 0) = IDYES then
+  ShowStayed := TaskDialogMsgBox(Heading, UninstallStayed, mbError, MB_YESNO, ['Open Folder', 'OK'], 0) = IDYES;
+end;
+
+{ After the uninstaller's own last message, which would open behind the folder's window. }
+procedure ShowWhatStayed;
+var
+  Code: Integer;
+begin
+  if ShowStayed then
     Exec(ExpandConstant('{win}\explorer.exe'), '/select,"' + UninstallStayedPath + '"', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
@@ -1106,6 +1114,7 @@ begin
     ClearInstallCopies;
     SayWhatStayed;
   end;
+  if CurUninstallStep = usDone then ShowWhatStayed;
 #ifdef FixtureIdentity
   if CurUninstallStep = usPostUninstall then begin
     RegDeleteKeyIfEmpty(LinkClassesRoot(''), 'Software\Classes\{#DemoExtension}');

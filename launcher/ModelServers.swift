@@ -821,12 +821,16 @@ extension GameServer {
                 library.favorites = [base[0].address, nameless]; library.recent = [base[0].address]; library.silentAddresses = []; selectedServer = nameless
             }
         case "servers-inspector-empty": page = .servers; selectedServer = nil
-        case "servers-connect", "servers-connect-error":
+        case "servers-connect", "servers-connect-error", "servers-connect-empty", "servers-connect-code", "servers-connect-code-wrong", "servers-connect-code-silent",
+             "servers-connect-code-network":
             page = .servers
             // The recent addresses show when each was last played.
             for (index, address) in library.recent.prefix(4).enumerated() {
                 serverPrefs.launchedAt[(try? LaunchLink.canonicalAddress(address)) ?? address] = Calendar.current.date(byAdding: .day, value: -(3 + index * 6), to: Date())
             }
+            // The join codes stand for 203.0.113.24, which answers, for 198.51.100.77 and for 192.168.1.20.
+            previewTyped = ["servers-connect-code": "SC07-266Z", "servers-connect-code-wrong": "SC07-26GZ", "servers-connect-empty": "",
+                            "servers-connect-code-silent": JoinCode.code(for: "198.51.100.77:28960")!, "servers-connect-code-network": "R2M0-256A"][screen]
             sheet = .connect(address: screen == "servers-connect" ? "203.0.113.24:28960" : "invalid address;quit")
         case "servers-password":
             page = .servers

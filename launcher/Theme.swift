@@ -10,6 +10,8 @@ struct Palette {
     var accent: Color, numeral: Color, link: Color, address: Color, hint: Color
     var prominentTop: Color, prominentBottom: Color, prominentText: Color, prominentTint: Color
     var control: Color, caution: Color, compare: Color
+    /// The two teams of a match, always beside a shape or the team's name.
+    var allies: Color, axis: Color
     var positive: Color, negative: Color, separator: Color, selection: Color, selectionStroke: Color
     var chipText: Color, chipIcon: Color, glassStroke: Color, glassFill: Color, track: Color
     var dark: Bool
@@ -37,6 +39,7 @@ struct Palette {
         accent: hex(0xe2bd72), numeral: hex(0xe8e0cc), link: hex(0xe2bd72), address: hex(0xb9a982), hint: hex(0xa59e8b),
         prominentTop: hex(0xe8c478), prominentBottom: hex(0xc4984c), prominentText: hex(0x1c170c), prominentTint: hex(0xd6ad62),
         control: hex(0xc99a4c), caution: hex(0xe2bd72), compare: hex(0x7fb0ff),
+        allies: hex(0x5b9bf0), axis: hex(0xe0803a),
         positive: hex(0x9fc58d), negative: hex(0xff7a6b), separator: .white.opacity(0.055),
         selection: hex(0xe2bd72).opacity(0.10), selectionStroke: hex(0xe2bd72).opacity(0.45),
         chipText: hex(0xe2dbc9), chipIcon: hex(0xcfc6b1), glassStroke: .white.opacity(0.11), glassFill: hex(0x1a1c16).opacity(0.46),
@@ -48,6 +51,7 @@ struct Palette {
         accent: hex(0x6b4a12), numeral: hex(0x2c2b22), link: hex(0x8a5a12), address: hex(0x7a5a1c), hint: hex(0x67645a),
         prominentTop: hex(0x5c6a33), prominentBottom: hex(0x46522a), prominentText: hex(0xfff8e8), prominentTint: hex(0x55622f),
         control: hex(0x55622f), caution: hex(0x6b4a12), compare: hex(0x2a5db0),
+        allies: hex(0x2a5db0), axis: hex(0xb4481a),
         positive: hex(0x3a7236), negative: hex(0xb3261e), separator: hex(0x504628).opacity(0.10),
         selection: hex(0x5c6a33).opacity(0.10), selectionStroke: hex(0x5c6a33).opacity(0.45),
         chipText: hex(0x33312a), chipIcon: hex(0x55523f), glassStroke: .white.opacity(0.75), glassFill: hex(0xfcf8ee).opacity(0.56),

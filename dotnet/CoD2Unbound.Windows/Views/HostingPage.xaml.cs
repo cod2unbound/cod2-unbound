@@ -211,17 +211,11 @@ public sealed partial class HostingPage : Page
         var stop = Action("Stop Server", () => ToggleAsync(server), "R");
         stop.Style = StyleFor("NegativeButton");
         AutomationProperties.SetName(stop, "Stop server");
-        var actions = Buttons(Action("Edit…", () =>
-        {
-            Details.Children.Clear();
-            dashboard = null;
-            ShowForm(configured, isNew: false, editingRunning: true);
-            return Task.CompletedTask;
-        }, "E"), nextMap, join, stop);
+        var actions = Buttons(Action("Edit…", Edit, "E"), nextMap, join, stop);
         Details.Children.Add(RunningHeader(server.Name, phaseText, actions));
         Details.Children.Add(actionFeedback);
 
-        dashboard = new Dashboard(this, server, join);
+        dashboard = new Dashboard(this, server, join, Edit);
         Details.Children.Add(dashboard.Stats);
         if (hosting.RunningCustomLine(configured) is { } custom)
         {
@@ -241,6 +235,14 @@ public sealed partial class HostingPage : Page
         }
         Details.Children.Add(dashboard.Content);
         await UpdateRunStateAsync();
+
+        Task Edit()
+        {
+            Details.Children.Clear();
+            dashboard = null;
+            ShowForm(configured, isNew: false, editingRunning: true);
+            return Task.CompletedTask;
+        }
     }
 
     private static Grid RunningHeader(string name, TextBlock phase, StackPanel actions)
@@ -415,6 +417,28 @@ public sealed partial class HostingPage : Page
         data.SetText(value);
         Clipboard.SetContent(data);
         Notify("Copied.");
+    }
+
+    /// Copies a text and says Copied for a moment, as wide as before.
+    private static Button CopyButton(string title, string value, string? name = null)
+    {
+        var button = new Button { Content = title };
+        AutomationProperties.SetName(button, name ?? title);
+        int copies = 0;
+        button.Click += async (_, _) =>
+        {
+            var data = new DataPackage();
+            data.SetText(value);
+            Clipboard.SetContent(data);
+            int copy = ++copies;
+            button.MinWidth = button.ActualWidth;
+            button.Content = "Copied";
+            Announce(button, "Copied.", "HostingCopy");
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            if (copy == copies)
+                button.Content = title;
+        };
+        return button;
     }
 
     private Button Action(string title, Func<Task> action, string accessKey = "")

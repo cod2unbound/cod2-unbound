@@ -577,22 +577,13 @@ extension KeyStore {
             defer { checkingUpdates = false; if !automatic { studio.announce(updateMessage) } }
             do {
                 let feed = try await ReleaseNotes.fetch(using: fetch)
-                if !feed.dispatches.isEmpty { library.dispatches = feed.dispatches }
                 if let news = await NewsFeed.fetch(using: fetch) { library.news = news.items; library.newsNext = news.next }
-                library.dispatchesCheckedAt = Date(); saveLibrary()
-                updateWasChecked = true; updateError = false; updateFailedStage = nil
-                if let latest = feed.latestVersion, ReleaseNotes.isNewer(latest, than: version) {
-                    let announced = availableVersion
-                    updateMessage = "Version \(latest) is available."
-                    releaseURL = feed.latestURL ?? AppUpdate.releases
-                    updateOffer = AppUpdate.offer(version: latest, assets: feed.latestAssets, listedByGitHub: feed.listedByGitHub)
-                    availableVersion = latest
-                    updateNotes = feed.latestNotes
-                    // Integration hook (ship-shell's notifyUpdateReady): a version the automatic check finds, once per version.
-                    // Nothing installs at quit, so installsOnQuit is always false.
-                    if announced != latest { recordUsageUpdate(from: version, to: latest, installed: false) }
-                    if automatic, announced != latest { onUpdateReady?(latest, false) }
-                } else { updateMessage = "You’re up to date · \(version)"; releaseURL = nil; updateOffer = nil; availableVersion = nil; updateNotes = [] }
+                let announced = availableVersion
+                keep(feed)
+                updateError = false; updateFailedStage = nil
+                // Integration hook (ship-shell's notifyUpdateReady): a version the automatic check finds, once per version,
+                // also when the launcher was closed in between. Nothing installs at quit, so installsOnQuit is always false.
+                if automatic, let latest = availableVersion, announced != latest { onUpdateReady?(latest, false) }
             } catch {
                 if automatic { updateMessage = before.message; updateError = before.error; updateFailedStage = before.stage; return }
                 updateMessage = "The update server didn’t answer. Check your connection and try again. Your current version keeps working."
@@ -600,6 +591,38 @@ extension KeyStore {
                 recordUsage(.errorShown(.updateCheck))
             }
         }
+    }
+    /// What the release list says now, on the page and for the next opening.
+    private func keep(_ feed: ReleaseNotes.Feed) {
+        let announced = availableVersion
+        if !feed.dispatches.isEmpty { library.dispatches = feed.dispatches }
+        library.foundUpdate = FoundUpdate(feed, newerThan: version)
+        library.dispatchesCheckedAt = Date(); saveLibrary()
+        updateWasChecked = true
+        showFoundUpdate()
+        if let latest = availableVersion, announced != latest { recordUsageUpdate(from: version, to: latest, installed: false) }
+    }
+    private func showFoundUpdate() {
+        let found = library.foundUpdate
+        updateMessage = found.map { "Version \($0.version) is available." } ?? "You’re up to date · \(version)"
+        releaseURL = found?.page; updateOffer = found?.offer; availableVersion = found?.version; updateNotes = found?.notes ?? []
+    }
+    /// The version an earlier opening found, offered again without asking anybody, until this one has caught up.
+    func restoreFoundUpdate() {
+        guard let found = library.foundUpdate else { return }
+        guard ReleaseNotes.isNewer(found.version, than: version) else { library.foundUpdate = nil; saveLibrary(); return }
+        updateWasChecked = true
+        showFoundUpdate()
+    }
+    /// Install asks for the list first: what an earlier check found can have been taken back or followed by a newer one.
+    private func offerListedNow(_ offer: AppUpdate.Offer) async throws -> AppUpdate.Offer {
+        let feed: ReleaseNotes.Feed
+        do { feed = try await ReleaseNotes.fetch(using: updateList) }
+        catch { try Task.checkCancellation(); throw AppUpdate.Failure.download }
+        try Task.checkCancellation()
+        keep(feed)
+        guard let listed = updateOffer else { throw AppUpdate.Failure.withdrawn(offer.version) }
+        return listed
     }
     /// Updates › Check for updates automatically: at most once a day while the launcher is open. Never in the
     /// review harness or the automated lifecycle tests (COD2_SETUP_NONINTERACTIVE).
@@ -675,12 +698,18 @@ extension KeyStore {
         if let refusal = AppUpdate.refusal(app: app, gameRunning: gameRunning, serversRunning: unconfirmed) { updateFailed(refusal); return }
         updateError = false; updateFailedStage = nil
         installingUpdate = true
-        updateMessage = stopping.isEmpty ? AppUpdate.Message.downloading(offer.version) : "Stopping your \(stopping.count == 1 ? "server" : "servers")…"
+        updateMessage = "Checking for updates…"
         studio.announce(updateMessage)
         updateTask = Task {
             var folder: URL?
             do {
+                // Before a server is stopped for it.
+                let offer = try await offerListedNow(offer)
                 if gameRunning { throw AppUpdate.Failure.gameRunning }
+                if !stopping.isEmpty {
+                    updateMessage = "Stopping your \(stopping.count == 1 ? "server" : "servers")…"
+                    studio.announce(updateMessage)
+                }
                 try await hosting.stopForUpdate(stopping)
                 try Task.checkCancellation()
                 updateMessage = AppUpdate.Message.downloading(offer.version)
@@ -782,9 +811,12 @@ extension KeyStore {
     func startStoppedServers() {
         guard let notice = updatedNotice else { return }
         updateInstalledOnHome = false
-        for server in notice.stopped { hosting.start(server) }
-        if let failed = notice.stopped.first(where: { !hosting.isRunning($0.id) }) {
-            page = .servers; serverScope = .hosting; hosting.selection = failed.id
+        let starts = notice.stopped.map { hosting.start($0) }
+        Task {
+            for start in starts { await start?.value }
+            if let failed = notice.stopped.first(where: { !hosting.isRunning($0.id) }) {
+                page = .servers; serverScope = .hosting; hosting.selection = failed.id
+            }
         }
     }
     /// When the release list was last fetched (nil before the first check).

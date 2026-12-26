@@ -12,7 +12,7 @@ namespace CoD2Unbound.Core;
 public static class UpdateWords
 {
     public static string Updated(string version) => $"Updated to CoD2 Unbound {version}";
-    /// <summary>With no update to show. An earlier opening's check says nothing about today: what it found is not kept.</summary>
+    /// <summary>With no update to show. An earlier opening's check says nothing about today.</summary>
     public static string Standing(string version, bool wasChecked) => $"CoD2 Unbound {version}" + (wasChecked ? " is up to date" : "");
 
     public static string? StillStopped(IReadOnlyList<string> names) => names.Count switch
@@ -39,6 +39,10 @@ public static class UpdateWords
                 : $"“{names[0]}” didn’t stop in time, {after} it in Servers › Hosting first.";
         return $"Your {Count(names.Count)} servers didn’t stop in time, {after} them in Servers › Hosting first.";
     }
+
+    /// <summary>Install asked for the list again, and the version is gone from it.</summary>
+    public static string Withdrawn(string version) =>
+        $"Version {version} is no longer offered, so nothing was installed. Your current version keeps working.";
 
     public const string WhatsNew = "What’s New";
     public const string Dismiss = "Dismiss";

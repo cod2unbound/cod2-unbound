@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 // The page of one recording in Library › Demos (Recording and RecordingStates boards): its rounds, kills and
 // players, each of them a place to watch from. The words and figures come ready from RecordingPage.
@@ -87,6 +88,7 @@ struct RecordingPageView: View {
             }
         }
         .background { shortcuts }
+        .sheet(isPresented: $recordings.savesStatistics) { RecordingSaveSheet(model: model, recordings: recordings).sheetShapeAudit() }
         .onAppear(perform: focusFirstList)
         .onChange(of: hasList) { _, _ in focusFirstList() }
         // Not when only its window went: the page is left when the launcher shows something else.
@@ -114,7 +116,8 @@ struct RecordingPageView: View {
     /// Keys that work wherever the focus is: Escape goes back, ⌘⌫ asks about the Trash as in the list.
     private var shortcuts: some View {
         ZStack {
-            Button("Back to Demos") { recordings.leave() }.keyboardShortcut(.cancelAction)
+            // From one player to all of them first.
+            Button("Back to Demos") { if recordings.page?.player != nil { recordings.page?.player = nil } else { recordings.leave() } }.keyboardShortcut(.cancelAction)
             Button("Move to Trash") { if let entry { model.requestTrash(entry) } }.keyboardShortcut(KeyEquivalent("\u{7f}"), modifiers: .command)
             // While there is no list the page itself has the keyboard, not the way back with a ring round it.
             if !hasList { Color.clear.focusable().focusEffectDisabled().focused($focus, equals: .page) }
@@ -174,8 +177,9 @@ struct RecordingPageView: View {
     private func menu(_ entry: MediaEntry) -> [PullDownMenu.Entry] {
         var entries: [PullDownMenu.Entry] = []
         if canWatch { entries.append(.item("Watch") { watch(entry.url) }) }
-        return entries + [.item("Show in Finder") { model.revealMedia(entry) },
-                          .separator,
+        entries.append(.item("Show in Finder") { model.revealMedia(entry) })
+        if recordings.page?.content != nil { entries.append(.item("Save Statistics…") { recordings.statisticsKind = .table; recordings.savesStatistics = true }) }
+        return entries + [.separator,
                           .item("Rename…") { model.renamingMedia = entry },
                           .item("Copy") { model.copyDemo(entry) },
                           .separator,
@@ -211,19 +215,27 @@ struct RecordingPageView: View {
         let roundsWidth: CGFloat = content.hasRounds ? (compact ? 270 : 330) : 0
         return HStack(alignment: .top, spacing: 16) {
             if content.hasRounds {
-                RoundsPanel(content: content, chosen: page.round, focus: $focus, recordings: recordings) { watch(page.file.url, at: $0, in: .rounds) }
+                RoundsPanel(content: content, chosen: page.round, compact: compact, focus: $focus, recordings: recordings) { watch(page.file.url, at: $0, in: .rounds) }
                     .frame(width: roundsWidth)
             }
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(page.side == .players ? "Players" : content.killsTitle(page.round))
                         .font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.heading).lineLimit(1).accessibilityAddTraits(.isHeader)
+                    if page.side == .kills, let ended = content.round(page.round)?.ended, !ended.isEmpty {
+                        Text(ended).font(.system(size: 13)).foregroundStyle(palette.secondary).lineLimit(1)
+                    }
                     Spacer(minLength: 12)
                     ScopeSwitch("Show", selection: Binding { page.side } set: { recordings.page?.side = $0 }, options: [(.kills, "Kills"), (.players, "Players")])
                 }
                 .padding(.leading, 10).padding(.trailing, 6).padding(.bottom, 12)
                 if page.side == .players {
-                    PlayersList(parts: content.players(in: page.round), severalMaps: content.parts.count > 1)
+                    let inner = width - (content.hasRounds ? roundsWidth + 16 : 0) - 40, severalMaps = content.parts.count > 1
+                    if let choice = page.player, let open = content.player((choice.part, choice.id)) {
+                        OnePlayer(part: open.part, player: open.player, mapName: severalMaps ? open.part.mapName : nil, width: inner, compact: compact) { recordings.page?.player = nil }
+                    } else {
+                        PlayersList(parts: content.players(in: page.round), severalMaps: severalMaps, compact: compact) { recordings.page?.player = $0 }
+                    }
                 } else {
                     KillsList(content: content, round: page.round, chosen: page.kill, focus: $focus, recordings: recordings,
                               columns: KillColumns(panel: width - (content.hasRounds ? roundsWidth + 16 : 0), compact: compact, content: content)) { watch(page.file.url, at: $0, in: .kills) }
@@ -290,15 +302,18 @@ private struct WatchSymbol: View {
 private struct RoundsPanel: View {
     var content: RecordingPage
     var chosen: RecordingPage.Round.ID?
+    /// A narrow list has no room for why a round ended; the title beside the open round says it.
+    var compact: Bool
     var focus: FocusState<RecordingList?>.Binding
     var recordings: RecordingsModel
     var watch: (Int) -> Void
     @Environment(\.palette) private var palette
+    private var scoreWidth: CGFloat { compact ? 84 : 72 }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 GroupLabel("Round", header: false).frame(maxWidth: .infinity, alignment: .leading)
-                GroupLabel("Allies – Axis", header: false).frame(width: 84)
+                GroupLabel("Allies – Axis", header: false).frame(width: scoreWidth)
                 GroupLabel("Length", header: false).frame(width: 40, alignment: .trailing)
                 Color.clear.frame(width: 28, height: 1)
             }
@@ -335,9 +350,13 @@ private struct RoundsPanel: View {
         let selected = chosen == round?.id
         return HStack(spacing: 10) {
             HStack(spacing: 10) {
-                Text(round.map { "\($0.id.number)" } ?? "All rounds").font(.system(size: 13, weight: .semibold)).monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    Text(round.map { "\($0.id.number)" } ?? "All rounds").font(.system(size: 13, weight: .semibold)).monospacedDigit().fixedSize()
+                    if !compact, let why = round?.why, !why.isEmpty { Text(why).font(.system(size: 12)).foregroundStyle(palette.tertiary) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if let round {
-                    Text(round.score).font(.system(size: 13)).monospacedDigit().frame(width: 84)
+                    Text(round.score).font(.system(size: 13)).monospacedDigit().frame(width: scoreWidth)
                     Text(round.length).font(.system(size: 12)).monospacedDigit().foregroundStyle(palette.secondary).fixedSize().frame(width: 40, alignment: .trailing)
                 }
             }
@@ -475,10 +494,26 @@ private struct KillsList: View {
     private func choose(_ kill: RecordingPage.Kill) { recordings.page?.kill = kill.id; focus.wrappedValue = .kills }
 }
 
+/// A player's team by shape as well as colour; nothing in a mode without teams.
+private struct TeamMark: View {
+    var team: String?
+    @Environment(\.palette) private var palette
+    var body: some View {
+        if team == "Allies" { Circle().fill(palette.allies).frame(width: 10, height: 10).accessibilityHidden(true) }
+        else if team != nil {
+            RoundedRectangle(cornerRadius: 2).fill(palette.axis).frame(width: 8.6, height: 8.6).rotationEffect(.degrees(45)).frame(width: 10, height: 10).accessibilityHidden(true)
+        }
+    }
+}
+
 private struct PlayersList: View {
     var parts: [RecordingPage.Part]
     var severalMaps: Bool
+    var compact: Bool
+    var open: (RecordingsModel.PlayerChoice) -> Void
     @Environment(\.palette) private var palette
+    private var columnWidth: CGFloat { compact ? 40 : 66 }
+    private var spacing: CGFloat { compact ? 8 : 12 }
     var body: some View {
         ScrollView {
             // Not lazy: a match has a few dozen players, and a lazy stack left the lines under them undrawn.
@@ -489,49 +524,221 @@ private struct PlayersList: View {
                         Text(part.mapName).font(.system(size: 15, weight: .semibold)).foregroundStyle(palette.text).lineLimit(1).accessibilityAddTraits(.isHeader)
                             .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 10)
                     }
-                    ForEach(Array(part.teams.enumerated()), id: \.offset) { _, team in
-                        HStack(spacing: 12) {
-                            Text(team.name ?? "").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader).accessibilityHidden(team.name == nil)
-                            if part.hasScoreboard {
-                                GroupLabel("Score", header: false).frame(width: 70, alignment: .trailing).accessibilityHidden(true)
-                                GroupLabel("Deaths", header: false).frame(width: 70, alignment: .trailing).accessibilityHidden(true)
-                            }
+                    HStack(spacing: spacing) {
+                        GroupLabel("Player", header: false).frame(maxWidth: .infinity, alignment: .leading)
+                        ForEach(RecordingPage.columns(part), id: \.title) { column in
+                            GroupLabel(compact ? column.short : column.title, header: false).fixedSize().frame(width: columnWidth, alignment: .trailing)
                         }
-                        .padding(.horizontal, 10).padding(.bottom, 6)
-                        ForEach(team.players) { row($0, scores: part.hasScoreboard) }
-                        Color.clear.frame(height: 14)
+                        Color.clear.frame(width: 14, height: 1)
                     }
-                    Text(part.hasScoreboard ? RecordingPage.scoreboardNote : RecordingPage.noScoreboardNote)
+                    .padding(.horizontal, 10).padding(.bottom, 6).accessibilityHidden(true)
+                    ForEach(Array(part.teams.enumerated()), id: \.offset) { _, team in
+                        if let name = team.name {
+                            Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary).accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 4)
+                        }
+                        ForEach(team.players) { row($0, part) }
+                    }
+                    Text(RecordingPage.playersNote(part))
                         .font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 10).padding(.bottom, 14)
+                        .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 14)
                 }
             }
         }
         .accessibilityLabel("Players")
     }
-    private func row(_ player: RecordingPage.Player, scores: Bool) -> some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 6) {
-                RecordingName(name: player.name, plain: palette.text).fontWeight(.semibold)
-                if player.madeRecording { Text("made this recording").foregroundStyle(palette.tertiary).fixedSize() }
+    private func row(_ player: RecordingPage.Player, _ part: RecordingPage.Part) -> some View {
+        Button { open(.init(part: part.id, id: player.id)) } label: {
+            HStack(spacing: spacing) {
+                HStack(spacing: 12) {
+                    TeamMark(team: player.team)
+                    // The words give way before the name does.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) { name(player); if player.madeRecording { Text("made this recording").foregroundStyle(palette.tertiary) } }
+                        name(player)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(RecordingPage.columns(part), id: \.title) { column in
+                    let value = column.value(player)
+                    Text(value.map(String.init) ?? "–").monospacedDigit().foregroundStyle((value ?? 0) == 0 ? palette.tertiary : palette.text).frame(width: columnWidth, alignment: .trailing)
+                }
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium)).foregroundStyle(palette.tertiary).frame(width: 14, alignment: .trailing)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if scores {
-                Text(player.score.map(String.init) ?? "–").monospacedDigit().frame(width: 70, alignment: .trailing)
-                Text(player.deaths.map(String.init) ?? "–").monospacedDigit().foregroundStyle(palette.secondary).frame(width: 70, alignment: .trailing)
+            .font(.system(size: 13)).foregroundStyle(palette.text)
+            .recordingRow(selected: false, focused: false, height: 34)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(RecordingPage.spoken(player, in: part))
+        .accessibilityHint("Shows this player’s rounds, weapons and shots")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open(.init(part: part.id, id: player.id)) }
+    }
+    private func name(_ player: RecordingPage.Player) -> some View { RecordingName(name: player.name, plain: palette.text).fontWeight(.semibold) }
+}
+
+/// One player on one map: the numbers, every round, the kills by weapon and what is known of the shots.
+private struct OnePlayer: View {
+    var part: RecordingPage.Part
+    var player: RecordingPage.Player
+    /// Said when the recording runs over more than one.
+    var mapName: String?
+    /// What the panel leaves inside its edges.
+    var width: CGFloat
+    var compact: Bool
+    var back: () -> Void
+    @Environment(\.palette) private var palette
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: compact ? 10 : 16) {
+                HStack(spacing: 10) {
+                    Button(action: back) { Label("Players", systemImage: "chevron.left") }.glassAction().controlSize(.large).help("Back to all players (Esc)").accessibilityLabel("Back to all players")
+                    TeamMark(team: player.team).padding(.leading, 6)
+                    RecordingName(name: player.name, plain: palette.heading).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text([RecordingPage.about(player), mapName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: 13)).foregroundStyle(palette.secondary).fixedSize()
+                }
+                HStack(alignment: .top, spacing: 6) {
+                    ForEach(RecordingPage.figures(player), id: \.title) { figure in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(figure.title).font(.system(size: 12)).foregroundStyle(palette.tertiary)
+                            Text(figure.value).font(.system(size: compact ? 16 : 21, weight: .bold)).monospacedDigit().foregroundStyle(palette.numeral)
+                        }
+                        .fixedSize().frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                if !player.statistics.rounds.isEmpty { rounds }
+                HStack(alignment: .top, spacing: 28) {
+                    weapons.frame(width: (width - 28) / 3)
+                    VStack(alignment: .leading, spacing: 8) {
+                        title(RecordingPage.shotsTitle(player))
+                        help(RecordingPage.shotsNote(player, in: part)).frame(maxWidth: 460, alignment: .leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, 10).padding(.top, 2).padding(.bottom, 14)
+        }
+        .accessibilityLabel(RecordingText.plain(player.name))
+    }
+    private func title(_ words: String) -> some View {
+        Text(words).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.secondary).accessibilityAddTraits(.isHeader)
+    }
+    private func help(_ words: String) -> some View {
+        Text(words).font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var rounds: some View {
+        let all = player.statistics.rounds
+        // A match can have thirty rounds, which take a second line.
+        let columns = min(all.count, max(1, Int((width + 4) / 46)))
+        return VStack(alignment: .leading, spacing: 6) {
+            title("Round by round")
+            VStack(spacing: 4) {
+                ForEach(Array(stride(from: 0, to: all.count, by: columns)), id: \.self) { start in
+                    HStack(spacing: 4) {
+                        ForEach(start..<start + columns, id: \.self) { index in
+                            if index < all.count { cell(all[index]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                        }
+                    }
+                }
+            }
+            help(RecordingPage.roundsNote)
+        }
+    }
+    private func cell(_ round: RecordingStatistics.Round) -> some View {
+        VStack(spacing: 6) {
+            Text("\(round.number)").font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(palette.tertiary)
+            kills(round).frame(height: 19, alignment: .bottom)
+            Text(round.word).font(.system(size: 11, weight: .medium)).foregroundStyle(round.died == false ? palette.positive : palette.secondary).frame(height: 14)
+        }
+        .lineLimit(1).padding(.top, 8).padding(.bottom, 9).frame(maxWidth: .infinity)
+        .background(palette.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(round.spoken)
+    }
+    /// A square for each kill, a ring for one with a grenade; a number when there are too many to draw.
+    @ViewBuilder private func kills(_ round: RecordingStatistics.Round) -> some View {
+        if round.kills > 6 {
+            Text("\(round.kills)").font(.system(size: 13, weight: .bold)).monospacedDigit().foregroundStyle(palette.numeral)
+        } else {
+            let across = round.kills > 4 ? 3 : 2
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(stride(from: 0, to: round.kills, by: across)), id: \.self) { start in
+                    HStack(spacing: 3) {
+                        ForEach(start..<min(start + across, round.kills), id: \.self) { index in
+                            if index < round.kills - round.grenadeKills { RoundedRectangle(cornerRadius: 2).fill(palette.control).frame(width: 8, height: 8) }
+                            else { Circle().strokeBorder(palette.control, lineWidth: 2).frame(width: 8, height: 8) }
+                        }
+                    }
+                }
             }
         }
-        .font(.system(size: 13)).foregroundStyle(palette.text)
-        .recordingRow(selected: false, focused: false, height: 34)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(player, scores: scores))
-        .accessibilityAddTraits(.isStaticText)
     }
-    private func spoken(_ player: RecordingPage.Player, scores: Bool) -> String {
-        var words = [RecordingText.plain(player.name)]
-        if player.madeRecording { words.append("made this recording") }
-        if scores, let score = player.score, let deaths = player.deaths { words += ["score \(score)", "\(deaths) death\(deaths == 1 ? "" : "s")"] }
-        return words.joined(separator: ", ")
+
+    private var weapons: some View {
+        let all = player.statistics.weapons, most = CGFloat(all.first?.kills ?? 1)
+        return VStack(alignment: .leading, spacing: 0) {
+            title("Kills by weapon").padding(.bottom, 4)
+            ForEach(all, id: \.name) { weapon in
+                HStack(spacing: 12) {
+                    Text(RecordingText.isolated(weapon.name)).lineLimit(1).truncationMode(.tail).frame(width: compact ? 76 : 130, alignment: .leading)
+                    GeometryReader { space in
+                        Capsule().fill(palette.control).frame(width: max(6, space.size.width * CGFloat(weapon.kills) / most), height: 6).frame(maxHeight: .infinity)
+                    }
+                    Text("\(weapon.kills)").fontWeight(.semibold).monospacedDigit().frame(width: 24, alignment: .trailing)
+                }
+                .font(.system(size: 13)).foregroundStyle(palette.text).frame(height: 30)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(weapon.name), \(RecordingStatistics.counted(weapon.kills, "kill"))")
+            }
+            let note = RecordingPage.weaponsNote(player)
+            if !note.isEmpty { help(note).padding(.top, 6) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Save Statistics…: which kind of file, then the system's own panel for where.
+private struct RecordingSaveSheet: View {
+    @ObservedObject var model: LauncherModel
+    @ObservedObject var recordings: RecordingsModel
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
+    @State private var error: String?
+    private var kind: RecordingExport { recordings.statisticsKind }
+    private var file: String { recordings.page?.file.key.name ?? "" }
+    var body: some View {
+        SheetScaffold(icon: .symbol("doc.text"), title: RecordingExport.sheetTitle, message: RecordingExport.sheetMessage(recordings.page?.content?.title ?? ""),
+                      actions: [.cancel { dismiss() }, .primary("Save…") { save() }]) {
+            VStack(alignment: .leading, spacing: 12) {
+                FormGroup {
+                    FormRow("Kind of file", detail: kind.detail) {
+                        ScopeSwitch("Kind of file", selection: $recordings.statisticsKind, options: [(.table, "Table"), (.json, "JSON")])
+                    }
+                    FormRow("Name", detail: RecordingText.isolated(RecordingText.clean(kind.fileName(file), limit: 200)), monospacedDetail: true) { EmptyView() }
+                }
+                Text(RecordingExport.note).font(.system(size: 12)).foregroundStyle(palette.tertiary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+                if let error {
+                    Label(error, systemImage: "exclamationmark.triangle").font(.system(size: 12)).foregroundStyle(palette.negative)
+                        .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+                }
+            }
+        }
+    }
+    private func save() {
+        error = nil
+        guard !model.snapshot, let page = recordings.page, let content = page.content, let window = NSApp.keyWindow else { return }
+        let panel = model.makeExportPanel(), kind = kind
+        panel.nameFieldStringValue = kind.fileName(file)
+        panel.allowedContentTypes = [kind == .table ? .commaSeparatedText : .json]
+        panel.beginSheetModal(for: window) { response in
+            guard response == .OK, let url = panel.url else { return }
+            do {
+                try Data(kind.text(page.reading, page: content, recording: page.file.key.name).utf8).write(to: url, options: .atomic)
+                dismiss()
+            } catch { self.error = "The statistics couldn’t be saved there. Choose another folder, then try again." }
+        }
     }
 }

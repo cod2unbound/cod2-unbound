@@ -1120,7 +1120,7 @@
     {
       "mode" : "cod2x",
       "owned" : true,
-      "reason" : "zPAM 4.08 sets Tracer chance = 1 when you join. The server controls this setting.",
+      "reason" : "zPAM sets Tracer chance = 1 when you join. The server controls this setting.",
       "ruleset" : "zpam-4.08",
       "setting" : "cg_tracerChance",
       "sources" : [
@@ -1132,7 +1132,7 @@
     {
       "mode" : "cod2x",
       "owned" : true,
-      "reason" : "zPAM 4.08 sets Tracer chance = 1 when you join. The server controls this setting.",
+      "reason" : "zPAM sets Tracer chance = 1 when you join. The server controls this setting.",
       "ruleset" : "zpam-4.08",
       "setting" : "cg_tracerChance",
       "sources" : [
@@ -1144,7 +1144,7 @@
     {
       "mode" : "cod2x",
       "owned" : true,
-      "reason" : "Matches the cited setting rules. zPAM 4.08 sets Tracer chance = 1 when you join. The server controls this setting.",
+      "reason" : "Matches the cited setting rules. zPAM sets Tracer chance = 1 when you join. The server controls this setting.",
       "ruleset" : "zpam-4.08",
       "setting" : "cg_tracerChance",
       "sources" : [
@@ -1156,7 +1156,7 @@
     {
       "mode" : "cod2x",
       "owned" : true,
-      "reason" : "Matches the cited setting rules. zPAM 4.08 sets Tracer chance = 1 when you join. The server controls this setting.",
+      "reason" : "Matches the cited setting rules. zPAM sets Tracer chance = 1 when you join. The server controls this setting.",
       "ruleset" : "zpam-4.08",
       "setting" : "cg_tracerChance",
       "sources" : [
@@ -1168,7 +1168,7 @@
     {
       "mode" : "cod2x",
       "owned" : true,
-      "reason" : "zPAM 4.08 sets Tracer chance = 1 when you join. The server controls this setting.",
+      "reason" : "zPAM sets Tracer chance = 1 when you join. The server controls this setting.",
       "ruleset" : "zpam-4.08",
       "setting" : "cg_tracerChance",
       "sources" : [
@@ -1180,7 +1180,7 @@
     {
       "mode" : "cod2x",
       "owned" : true,
-      "reason" : "zPAM 4.08 sets Tracer chance = 1 when you join. The server controls this setting.",
+      "reason" : "zPAM sets Tracer chance = 1 when you join. The server controls this setting.",
       "ruleset" : "zpam-4.08",
       "setting" : "cg_tracerChance",
       "sources" : [
@@ -1442,5 +1442,5 @@
       "value" : "-9999"
     }
   ],
-  "swiftRevision" : "eaa5e931dc1d5b9be1603ece35bc414d07c92dae"
+  "swiftRevision" : "a8e76dbd36e6c373c3445fb21da0fc3614ef4a98"
 }

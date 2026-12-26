@@ -258,8 +258,12 @@ static void check_detached_camera(void)
     assert(CL_DemoCameraMode() == DEMO_CAMERA_FREE);
     strcpy(cgs->mapname, "map_c");
     world_max = 50.0f;
+    assert(CG_DemoCameraLine() == DEMO_CAMERA_LINE_NONE);
     update_camera();
     assert(CL_DemoCameraMode() == DEMO_CAMERA_RECORDED);
+    assert(CG_DemoCameraLine() == DEMO_CAMERA_LINE_OUTSIDE);
+    wall_time += 7000;
+    assert(CG_DemoCameraLine() == DEMO_CAMERA_LINE_NONE);
 
     args[0] = "demo_follow";
     args[1] = "7";
@@ -280,6 +284,45 @@ static void check_detached_camera(void)
     entities[7].nextState.pos.trBase[0] = 80;
     update_camera();
     assert(!CG_DemoCameraFollowMissing() && cg->refdef.vieworg[0] == 40.0f);
+
+    /* The next map begins without the followed player: the recording player's view, and a line for a while. */
+    strcpy(cgs->mapname, "map_d");
+    snapshot.numClients = snapshot.numEntities = 0;
+    for (int i = 0; i < 160; ++i) {
+        cg->refdef.vieworg[0] = 5.0f + (float)i;
+        update_camera();
+        assert(CL_DemoCameraMode() == DEMO_CAMERA_FOLLOW && CG_DemoCameraAway());
+        assert(!CG_DemoCameraDetached() && !CG_DemoCameraFollowMissing());
+        assert(cg->refdef.vieworg[0] == 5.0f + (float)i);
+        assert(!strcmp(CG_DemoCameraFollowName(), "Pike"));
+        assert(CG_DemoCameraLine() == (i * 50 >= 1000 && i * 50 < 7000 ? DEMO_CAMERA_LINE_AWAY : DEMO_CAMERA_LINE_NONE));
+    }
+    /* Listed, but not yet seen. */
+    snapshot.numClients = 1;
+    update_camera();
+    assert(CG_DemoCameraAway());
+    snapshot.numEntities = 1;
+    update_camera();
+    assert(!CG_DemoCameraAway() && CG_DemoCameraDetached() && cg->refdef.vieworg[0] == 40.0f);
+    /* Gone again on the same map: the camera stays, as before. */
+    snapshot.numEntities = 0;
+    update_camera();
+    assert(CG_DemoCameraFollowMissing() && CG_DemoCameraDetached() && cg->refdef.vieworg[0] == 40.0f);
+    /* And another map, where they are from the start: no line. */
+    strcpy(cgs->mapname, "map_e");
+    snapshot.numEntities = 1;
+    update_camera();
+    wall_time += 2000;
+    assert(!CG_DemoCameraAway() && CG_DemoCameraLine() == DEMO_CAMERA_LINE_NONE);
+
+    /* An icon right at the camera is left out, in the follow and the free camera only. */
+    vec3_t icon = { cg->refdef.vieworg[0] + 63.0f, cg->refdef.vieworg[1], cg->refdef.vieworg[2] };
+    assert(CG_DemoCameraAtIcon(icon));
+    icon[0] += 2.0f;
+    assert(!CG_DemoCameraAtIcon(icon));
+    select_camera("player");
+    icon[0] -= 65.0f;
+    assert(!CG_DemoCameraAtIcon(icon));
 
     world_max = 100.0f;
     check_free_camera_input();

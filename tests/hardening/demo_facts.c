@@ -3,7 +3,8 @@
  *   demo_facts <changed files> <processes> [recording...]
  *
  * First a made-up recording, written with the engine's own message code: a warm-up, rounds, kills seen over
- * several snapshots, a repeated command, a kill cam, a bomb, half-time and a map change. Every fact is checked.
+ * several snapshots, a repeated command, a kill cam, a bomb, half-time and a map change; and a second one with shots
+ * and grenades. Every fact is checked.
  * Then the same file damaged in the ways a file can be. Then random changes to it and to the recordings given,
  * spread over several processes. To reach deep into a long recording quickly, a reader is stopped at many places
  * and copied, and each copy goes on with changed messages: changed as they lie in the file, or unpacked, changed
@@ -87,6 +88,10 @@ static void test_facts(void)
     check_round(&facts->rounds[2], AT(25), AT(26), AT(28), DEMO_TEAM_NONE, DEMO_END_ELIMINATED, 0, 2);
     check_round(&facts->rounds[3], AT(28), -1, AT(29) + 1, DEMO_TEAM_NONE, DEMO_END_NOT_RECORDED, -1, -1);
 
+    /* Who was in it from the start: Ann, Ben and Cas. The last round has no end. */
+    assert(facts->rounds[0].playedCount == 3 && facts->rounds[0].played[2] == 2 && facts->rounds[2].playedCount == 3);
+    assert(!facts->rounds[3].playedCount && strstr(text, "\"axis\":0,\"played\":[0,1,2]}"));
+
     assert(facts->killCount == 8);
     check_kill(&facts->kills[0], AT(4), -1, 2, 0, 1, DEMO_WAY_NOT_RECORDED, 0);
     check_kill(&facts->kills[1], AT(9), 0, 1, 0, 2, DEMO_WAY_NOT_RECORDED, 0);
@@ -99,6 +104,9 @@ static void test_facts(void)
     assert(!strcmp(facts->kills[1].weaponName, "second_mp") && !facts->kills[2].weaponName[0]);
     assert(facts->kills[5].withBomb && !facts->kills[4].withBomb);
     assert(facts->kills[3].victimTeam == DEMO_TEAM_ALLIES && facts->kills[3].attackerTeam == DEMO_TEAM_AXIS);
+    for (int i = 0; i < facts->killCount; ++i)
+        assert(!facts->kills[i].teamKill);
+    assert(!facts->firedCount && strstr(text, "\"fired\":[]"));
 
     assert(facts->bombCount == 2 && facts->bombs[0].what == DEMO_BOMB_PLANTED && facts->bombs[0].time == AT(14));
     assert(facts->bombs[1].what == DEMO_BOMB_EXPLODED && facts->bombs[1].time == AT(21) && facts->bombs[1].round == 1);
@@ -112,6 +120,229 @@ static void test_facts(void)
     assert(strstr(text, "\"name\":\"^2Ann\xe2\x82\xac\"") && strstr(text, "\"server\":\"^1Made \\\"up\\\"\""));
     assert(!strstr(text, "MP_"));
     DemoFacts_Close(facts);
+}
+
+/* ---- Shots, grenades, team kills ------------------------------------------------------------------------- */
+
+static blob_t shot; /* the second recording */
+
+static void add_event(int *events, int *sequence, int event)
+{
+    events[*sequence & 3] = event;
+    *sequence = (*sequence + 1) & 0xff;
+}
+
+static void view_event(int event)
+{
+    add_event(view.events, &view.eventSequence, event);
+}
+
+static void ann_event(int event)
+{
+    add_event(shown[0].events, &shown[0].eventSequence, event);
+}
+
+static void tick(int msec)
+{
+    begin_message();
+    snapshot(msec);
+}
+
+static void begin_shots(void)
+{
+    memset(&made, 0, sizeof(made));
+    memset(&view, 0, sizeof(view));
+    memset(shown, 0, sizeof(shown));
+    memset(crew, 0, sizeof(crew));
+    for (int i = 0; i < 3; ++i) {
+        crew[i].clientIndex = i;
+        crew[i].team = i == 0 ? TEAM_ALLIES : TEAM_AXIS;
+        snprintf(crew[i].name, sizeof(crew[i].name), "Player %d", i);
+    }
+    game_state("mp_first", "118");
+    view.clientNum = 1;
+    view.weapon = 2;
+    view.stats[0] = 100;
+    view.ammoclip[5] = 20;
+    view.ammoclip[9] = 3;
+    shown[0].eType = 1;
+    shown[0].clientNum = 0;
+    shown_count = 1;
+}
+
+/* Ben (1) records, Ann (0) is in sight, Cas (2) is not. */
+static void make_shots(void)
+{
+    entityState_t ann;
+    playerState_t ben;
+    int i, end[2] = { -1, -1 };
+
+    begin_shots();
+    shown[0].eventSequence = 254;
+    ann_event(EVENT_FIRED);     /* before anyone looked */
+    view_event(EVENT_FIRED);
+    tick(50);
+
+    view_event(EVENT_FIRED);
+    view.ammoclip[5] = 19;
+    ann_event(EVENT_FIRED);     /* her number goes from 255 to 0 */
+    tick(50);                   /* Ben 1, Ann 1 */
+    view_event(EVENT_FIRED);    /* pushed out by four others, but the magazine tells */
+    for (i = 0; i < 4; ++i)
+        view_event(1);
+    view.ammoclip[5] = 18;
+    tick(50);                   /* Ben 2 */
+    view_event(EVENT_FIRED_LAST); /* and a server that fills it again at once */
+    ann_event(EVENT_FIRED_LAST);
+    ann_event(EVENT_FIRED);
+    tick(50);                   /* Ben 3, Ann 3 */
+    view.ammoclip[5] = 0;       /* taken away by a script */
+    tick(50);
+    view.ammoclip[5] = 20;      /* loaded */
+    tick(50);
+    view.ammoclip[5] = 15;      /* snapshots are missing */
+    tick(400);                  /* Ben 8 */
+    view.ammoclip[5] = 10;      /* too many of them */
+    tick(LONGEST_GAP_MSEC + 1);
+    view.weaponstate = HAND_THROWS;
+    view_event(EVENT_THROWN);
+    view.ammoclip[9] = 2;
+    tick(50);                   /* Ben throws 1 */
+    view.weaponstate = HAND_BUSY_LAST;
+    view.ammoclip[9] = 1;
+    tick(50);                   /* Ben throws 2 */
+    view.weaponstate = 0;
+
+    ben = view;
+    ann = shown[0];
+    view.deltaTime = 500;       /* a kill cam: shots of the past */
+    view_event(EVENT_FIRED);
+    ann_event(EVENT_FIRED);
+    tick(50);
+    view_event(EVENT_FIRED);
+    ann_event(EVENT_THROWN);
+    tick(50);
+    view = ben;
+    shown[0] = ann;
+    tick(50);
+
+    ann_event(EVENT_FIRED);
+    shown[0].eFlags ^= BEAMED;  /* she spawned: whatever is there is old */
+    tick(50);
+    ann_event(EVENT_THROWN);
+    tick(50);                   /* Ann throws 1 */
+    shown_count = 0;            /* out of sight, and back */
+    tick(50);
+    ann_event(EVENT_FIRED);
+    shown_count = 1;
+    tick(50);
+
+    begin_message();            /* Ben is dead and follows Ann */
+    command("n");
+    shown_count = 0;
+    view.clientNum = 0;
+    view.eventSequence = 90;
+    view_event(EVENT_FIRED);
+    view.ammoclip[5] = 7;
+    snapshot(50);
+    view_event(EVENT_FIRED);
+    view.ammoclip[5] = 6;
+    tick(50);                   /* Ann 1 in round 1 */
+    view.clientNum = 1;         /* he is back */
+    view.ammoclip[5] = 5;
+    tick(50);
+    view_event(EVENT_FIRED);    /* a last shot, and dead in the same snapshot */
+    view.ammoclip[5] = 0;
+    view.weapon = 0;
+    view.stats[0] = 0;
+    show_kill(100, 2, 1, 2);    /* Cas, his own team */
+    show_kill(101, 0, 2, 2);    /* Ann, by the other */
+    show_kill(102, 1, 1, 12 | 0x80);
+    tick(50);                   /* Ben 1 in round 1 */
+    shown_count = 0;
+    with_command("H 1");
+    restart(1, 0);
+    append(&made, end, sizeof(end));
+    shot = made;
+}
+
+/* Who counts as having played a round: Ann leaves for the spectators, Cas joins too late, and in the round
+ * after it all three are there. A recording that begins inside a round can't say it. */
+static void test_played(void)
+{
+    demoFacts_t *facts;
+
+    begin_shots();
+    crew[2].team = TEAM_SPECTATOR;
+    quiet(1);
+    with_command("H 1");        /* decided, but its start was not seen */
+    restart(1, 0);
+    tick(ROUND_JOIN_MSEC + 1);
+    crew[2].team = TEAM_AXIS;
+    tick(50);
+    crew[0].team = TEAM_SPECTATOR;
+    tick(50);
+    with_command("H 2");
+    crew[0].team = TEAM_ALLIES;
+    quiet(1);
+    restart(2, 0);
+    quiet(1);
+    with_command("G 1");
+    restart(2, 1);
+    facts = read_all(made.data, made.size);
+    assert(facts->roundCount == 3 && !facts->rounds[0].playedCount && !facts->rounds[0].startSeen);
+    assert(facts->rounds[1].playedCount == 1 && facts->rounds[1].played[0] == 1);
+    assert(facts->rounds[2].playedCount == 3);
+    json(facts, 0, 0);
+    DemoFacts_Close(facts);
+    free(made.data);
+}
+
+static void check_fired(const demoFired_t *fired, int round, int player, int shots, int grenades)
+{
+    assert(fired->part == 0 && fired->round == round && fired->player == player);
+    assert(fired->shots == shots && fired->grenades == grenades);
+}
+
+static void test_shots(void)
+{
+    demoFacts_t *facts = read_all(shot.data, shot.size);
+    const char *text = json(facts, 0, 0);
+
+    puts(text);
+    fflush(stdout);
+    assert(facts->stop == DEMO_STOP_END && facts->roundCount == 1 && facts->firedCount == 4);
+    check_fired(&facts->fired[0], -1, 1, 8, 2);
+    check_fired(&facts->fired[1], -1, 0, 3, 1);
+    check_fired(&facts->fired[2], 0, 0, 1, 0);
+    check_fired(&facts->fired[3], 0, 1, 1, 0);
+    assert(strstr(text, "{\"round\":null,\"player\":1,\"shots\":8,\"grenades\":2}"));
+    assert(facts->killCount == 3 && facts->kills[0].victim == 0 && !facts->kills[0].teamKill);
+    assert(facts->kills[1].victim == 1 && !facts->kills[1].teamKill);
+    assert(facts->kills[2].victim == 2 && facts->kills[2].teamKill && strstr(text, "\"teamKill\":true"));
+    DemoFacts_Close(facts);
+}
+
+/* More entries than there is room for: it stops there, and what was read stays. */
+static void test_shots_limit(void)
+{
+    demoFacts_t *facts;
+    int i;
+
+    begin_shots();
+    tick(50);
+    for (i = 0; i <= DEMO_MAX_FIRED / 2; ++i) {
+        begin_message();
+        command("n");
+        view_event(EVENT_FIRED);
+        ann_event(EVENT_FIRED);
+        snapshot(50);
+    }
+    facts = read_all(made.data, made.size);
+    assert(facts->stop == DEMO_STOP_LIMIT && facts->firedCount == DEMO_MAX_FIRED);
+    printf("demo_facts: the fullest list of shots makes %zu bytes of JSON\n", strlen(json(facts, 0, 0)));
+    DemoFacts_Close(facts);
+    free(made.data);
 }
 
 static void expect(const byte *data, size_t size, demoStop_t stop, int64_t length)
@@ -263,6 +494,7 @@ static demoReader_t *copy_reader(const demoReader_t *from)
     COPY_LIST(killCams, 4);
     COPY_LIST(index, 5);
     COPY_LIST(parts, 6);
+    COPY_LIST(fired, 7);
     to->part = to->facts.partCount ? &to->facts.parts[to->facts.partCount - 1] : NULL;
     return to;
 }
@@ -371,9 +603,20 @@ static void check_lists(const demoFacts_t *facts, int64_t most)
         const demoRound_t *round = &facts->rounds[i];
         assert(round->start >= 0 && round->until >= round->start && (round->end < 0 || (round->end >= round->start && round->end <= round->until)));
         assert(round->part >= 0 && round->part < facts->partCount && (unsigned)round->winner <= DEMO_TEAM_ALLIES);
+        assert(round->playedCount >= 0 && round->playedCount <= DEMO_ROUND_PLAYERS && (round->playedCount == 0 || round->end >= 0));
+        for (int k = 0; k < round->playedCount; ++k)
+            assert(round->played[k] >= 0 && round->played[k] < facts->playerCount);
     }
     for (i = 0; i < facts->bombCount; ++i)
         assert(facts->bombs[i].part < facts->partCount && facts->bombs[i].round < facts->roundCount);
+    for (i = 0; i < facts->firedCount; ++i) {
+        const demoFired_t *fired = &facts->fired[i];
+        const int most = facts->indexCount * (1 + LONGEST_GAP_MSEC / SHORTEST_SHOT_MSEC);
+        assert(fired->part >= 0 && fired->part < facts->partCount && fired->round >= -1 && fired->round < facts->roundCount);
+        assert(fired->player >= 0 && fired->player < facts->playerCount && fired->start >= 0 && fired->start <= facts->length);
+        assert(fired->shots >= 0 && fired->shots <= most && fired->grenades >= 0 && fired->grenades <= most);
+        assert(fired->shots || fired->grenades);
+    }
     for (i = 1; i < facts->indexCount; ++i)
         assert(facts->index[i - 1].time <= facts->index[i].time && facts->index[i - 1].offset <= facts->index[i].offset);
 }
@@ -460,12 +703,13 @@ static void one_file(const seed_t *seed, tally_t *tally)
 
 static int random_changes(long files, int processes, int count, char **paths)
 {
-    seed_t *seeds = calloc((size_t)count + 1, sizeof(*seeds));
+    seed_t *seeds = calloc((size_t)count + 2, sizeof(*seeds));
     int pipes[2], i, failed = 0;
     time_t begun = time(NULL);
     tally_t all = { 0 }, part;
 
     assert(seeds && !pipe(pipes));
+    seeds[count + 1].file = shot;
     seeds[0].file = made;
     for (i = 0; i < count; ++i) {
         FILE *file = fopen(paths[i], "rb");
@@ -476,7 +720,7 @@ static int random_changes(long files, int processes, int count, char **paths)
             append(&seeds[i + 1].file, buffer, got);
         fclose(file);
     }
-    for (i = 0; i <= count; ++i)
+    for (i = 0; i <= count + 1; ++i)
         prepare(&seeds[i]);
     fflush(stdout);
     for (i = 0; i < processes; ++i) {
@@ -490,7 +734,7 @@ static int random_changes(long files, int processes, int count, char **paths)
             for (n = 0; n < share; ++n) {
                 /* A reader that hangs on a file is a failure too. */
                 alarm(20);
-                one_file(&seeds[roll((uint32_t)count + 1)], &mine);
+                one_file(&seeds[roll((uint32_t)count + 2)], &mine);
             }
             if (write(pipes[1], &mine, sizeof(mine)) != (ssize_t)sizeof(mine))
                 _exit(3);
@@ -517,7 +761,7 @@ static int random_changes(long files, int processes, int count, char **paths)
     }
     printf("demo_facts: %ld files (%ld unchanged as a control, %ld messages, %ld also written as JSON) from %d recordings in %d processes, "
            "%.0f s: end marker %ld, cut %ld, damaged %ld, limit %ld, not a recording %ld, other version %ld\n",
-           all.files, all.controls, all.messages, all.json, count + 1, processes, difftime(time(NULL), begun), all.stopped[DEMO_STOP_END],
+           all.files, all.controls, all.messages, all.json, count + 2, processes, difftime(time(NULL), begun), all.stopped[DEMO_STOP_END],
            all.stopped[DEMO_STOP_CUT], all.stopped[DEMO_STOP_DAMAGED], all.stopped[DEMO_STOP_LIMIT],
            all.stopped[DEMO_STOP_NOT_A_DEMO], all.stopped[DEMO_STOP_VERSION]);
     return failed || all.files != files;
@@ -526,6 +770,14 @@ static int random_changes(long files, int processes, int count, char **paths)
 int main(int argc, char **argv)
 {
     assert(argc >= 3);
+    make_shots();
+    test_shots();
+    test_shots_limit();
+    test_played();
+    memset(&made, 0, sizeof(made));
+    memset(&view, 0, sizeof(view));
+    memset(shown, 0, sizeof(shown));
+    shown_count = 0;
     make_recording();
     test_facts();
     test_damage();

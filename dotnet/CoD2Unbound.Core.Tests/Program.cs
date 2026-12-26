@@ -36,6 +36,9 @@ internal static partial class Program
         if (failed != 0)
             return 1;
 
+        Check("the core library carries the release's version", () =>
+            Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures/shared/RELEASE_VERSION")).Trim(),
+                typeof(PlayerReport).Assembly.GetName().Version!.ToString(3)));
         ConfigCases();
         WireCases();
         ServerRefreshCases();

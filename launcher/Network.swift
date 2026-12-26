@@ -110,6 +110,31 @@ import Network
             continuation.onTermination = { _ in work.cancel() }
         }
     }
+    /// The lists a public server of this edition reports to. The original game knows Activision's alone.
+    static func lists(_ engine: GameEngine) -> [(host: String, port: UInt16)] { engine == .cod2x ? masters : [masters[0]] }
+    /// This computer's address on the internet as the CoD2x list sees it: the question a public CoD2x server asks it.
+    static func ownAddress(from list: (host: String, port: UInt16) = masters[1]) async -> String? {
+        await UDPRequest(host: list.host, port: list.port).exchange("getIp", seconds: 1.5).lazy.compactMap(WireParser.ownAddress).first
+    }
+    /// Everything in the lists now, and whether one of them came whole: only then a missing server is missing.
+    static func listed(in lists: [(host: String, port: UInt16)], engine: GameEngine) async -> (addresses: [String], answered: Bool) {
+        await withTaskGroup(of: (list: Int, packets: [Data]).self) { group in
+            let protocols = engine == .cod2x ? [118, 120] : [118]
+            for (index, list) in lists.enumerated() {
+                for number in protocols {
+                    group.addTask {
+                        (index, await UDPRequest(host: list.host, port: list.port).exchange("getservers \(number) full empty", seconds: 1.5) { WireParser.masterEnds($0) ? 0.25 : 0.5 })
+                    }
+                }
+            }
+            var addresses: Set<String> = [], whole: [Int: Int] = [:]
+            for await answer in group {
+                addresses.formUnion(answer.packets.flatMap(WireParser.master))
+                if answer.packets.contains(where: WireParser.masterEnds) { whole[answer.list, default: 0] += 1 }
+            }
+            return (addresses.sorted(), whole.values.contains(protocols.count))
+        }
+    }
     /// One server's status and info. Both questions go out together and wait equally long for their answers.
     static func server(_ address: String) async -> GameServer? {
         guard let link = try? LaunchLink.direct(address) else { return nil }
