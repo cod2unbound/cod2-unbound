@@ -69,3 +69,4 @@ await MatchHistoryCases.RunAsync();
 await BindingEditorCases.RunAsync();
 await CheckupCases.RunAsync();
 await ExpertSettingsCases.RunAsync();
+await LoadoutExportCases.RunAsync();
