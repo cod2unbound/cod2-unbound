@@ -232,6 +232,10 @@ def compare(args):
             if set(items) - {'commandTime'} or stats:
                 kept.append((items, stats, commands))
         return kept
+
+    def fixed(items):
+        return [item for item in items if not RANDOM.match(item.split(':')[0])]
+
     a, b = content(ours[2]), content(original[2])
     print(f'snapshots: {len(ours[2])} and {len(original[2])}; with content beyond the clock: {len(a)} and {len(b)}')
     findings += len(a) != len(b)
@@ -240,14 +244,21 @@ def compare(args):
         if x == y:
             identical += 1
             continue
-        only_ours = [item for item in x[0] if item not in y[0]]
-        only_original = [item for item in y[0] if item not in x[0]]
-        if x[1:] == y[1:] and all(RANDOM.match(item.split(':')[0]) for item in only_ours + only_original):
+        # Keep order and multiplicity. A membership test loses repeated fields,
+        # e.g. two identical pellet impacts on one side and one on the other.
+        if x[1:] == y[1:] and fixed(x[0]) == fixed(y[0]):
             random_only += 1
-            print(f'  snapshot {index}: differs only in what a spawn picks at random: {only_ours} / {only_original}')
-        else:
-            findings += 1
-            print(f'  snapshot {index}: ours only {only_ours} {x[1:]} / original only {only_original} {y[1:]}')
+            print(f'  snapshot {index}: differs only in what a spawn picks at random: {x[0]} / {y[0]}')
+            continue
+
+        findings += 1
+        # G_TempEntity puts event + 10 in eType. Only flag the known Linux
+        # signature when all other fields agree. A hint never excuses a mismatch.
+        if x[1:] == y[1:] and len(x[0]) == len(y[0]):
+            changes = [(a, b) for a, b in zip(x[0], y[0]) if a != b]
+            if changes and all(a in ('eType:192', 'eType:193') and b == 'eType:191' for a, b in changes):
+                print(f'  snapshot {index}: possible original Linux shotgun impact (0xb5 vs 0xb6/0xb7)')
+        print(f'  snapshot {index}: ours {x[0]} {x[1:]} / original {y[0]} {y[1:]}')
     print(f'identical: {identical}; random picks only: {random_only}; findings: {findings}')
     return 1 if findings else 0
 
