@@ -34,7 +34,13 @@ The renderer entries are CPU wall time, not GPU execution time. Categories can o
 so do not add them. The draw category includes first-use driver work that may be
 deferred beyond program upload. An unexplained remainder can still be gameplay,
 network, filesystem, OS scheduling, or renderer work outside these call sites.
-No shader warm-up or other speculative hitch fix is applied.
+
+The Mac's Metal renderer makes the shaders and pipelines a map will need while the
+map loads (`src/PC/gfx_d3d/rb_prepare.c`): every loaded material goes once through
+the game's own draw code for each way the scene draws it, with drawing turned off
+in the graphics layer. Loading waits for them at most 0.4 seconds; the rest is made
+in the background, and a draw that needs one of the rest gets it first. The other
+renderers apply no shader warm-up.
 
 The match record retains up to the first eight hitches, fewer if escaped server
 metadata needs the existing 8192-byte line budget. `hitchesOmitted` makes that
