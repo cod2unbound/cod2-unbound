@@ -85,7 +85,8 @@ internal static class Program
                             current.UnregisterKey();
                             StartupTrace.Mark("AppLifecycle key released");
                         }
-                        catch (COMException error) { StartupTrace.Mark($"AppLifecycle key kept hr=0x{error.HResult:X8}"); }
+                        // Whatever Windows answers, what follows has to run: the late starts, and the end itself.
+                        catch (Exception error) { StartupTrace.Mark($"AppLifecycle key kept hr=0x{error.HResult:X8}"); }
                         // Settings are saved and hosted servers have stopped by now. A start that came too late for
                         // this window gets a new launcher.
                         gone = true;
@@ -165,7 +166,7 @@ internal static class Program
         if (CoWaitForMultipleObjects(0, 15_000, 1, [completed.SafeWaitHandle.DangerousGetHandle()], out _) != 0)
             return 1;
         try { redirect.GetAwaiter().GetResult(); }
-        catch (COMException) { return 1; }
+        catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException) { return 1; }
         return 0;
     }
 
