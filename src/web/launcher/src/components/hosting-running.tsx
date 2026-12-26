@@ -5,13 +5,14 @@ import type * as React from "react"
 
 import { dialogFooter, dialogPanel, dialogText, dialogTitle, sheetHead, sheetPanel, sheetProminent, sheetSymbol, sheetTop } from "@/components/controls"
 import { CopyButton, type HostState } from "@/components/host-panel"
-import { Banner, Group, Row, Section, Status } from "@/components/parts"
+import { Banner, Group, Row, Section, Status, WideRow } from "@/components/parts"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
 import { activeMod, hostedMapName, runningLine, serverGameTypes } from "@/core/hosted-content"
 import type { HostedServer } from "@/core/hosted-server"
 import { gameTypeTitle } from "@/core/hosted-server"
 import { serverGameType, serverMaps } from "@/core/hosting-config"
+import { joinCode } from "@/core/join-code"
 import type { Hosting, LiveServer } from "@/lib/hosting"
 import { browserRate } from "@/lib/hosting-list"
 import { editionName } from "@/lib/names"
@@ -34,6 +35,7 @@ export function HostingRunning({ hosting, server, live }: { hosting: Hosting; se
   const limit = host?.status?.limit || server.players
   const type = host?.status?.mode || serverGameType(server, content)
   const mode = serverGameTypes(server, content).find(known => known.id === type)?.title ?? gameTypeTitle(type)
+  const code = host ? joinCode(host.address) : null
   const line = runningLine(server, content, browserRate)
   const who = server.reach === "listed" ? "The Internet" : "Link or Address"
   const reach = lost ? "not reachable now" : server.reach !== "listed" ? "not in the public list"
@@ -92,10 +94,19 @@ export function HostingRunning({ hosting, server, live }: { hosting: Hosting; se
             <Group>
               {!starting && !lost && host ? (
                 <>
-                  <Row title="Address" detail={<span className="font-mono select-text">{host.address}</span>}><CopyButton text={host.address} label="Copy" /></Row>
-                  <Row title="Invite link" detail="Opens the server in a browser. On a Mac or a PC, friends connect to the address. The password is not in the link.">
-                    <CopyButton text={host.link} label="Copy Link" />
-                  </Row>
+                  <WideRow
+                    title="Address"
+                    controls={<>{code && <CopyButton text={code} label="Copy Code" />}<CopyButton text={host.address} label="Copy Address" /></>}
+                  >
+                    <span className="flex flex-wrap items-baseline gap-x-3 font-mono select-text">
+                      {code && <span className="text-intro font-bold text-heading">{code}</span>}
+                      <span className="text-xs text-address">{host.address}</span>
+                    </span>
+                    {code && <span className="t-help">The join code is the address in a short form. It is the address of this match, not of your computer.</span>}
+                  </WideRow>
+                  <WideRow title="Invite link" controls={<CopyButton text={host.link} label="Copy Link" />}>
+                    <span className="t-help">Opens the server in a browser. On a Mac or a PC, friends type the {code ? "code or the " : ""}address. The password is not in the link.</span>
+                  </WideRow>
                 </>
               ) : (
                 <Row title="Address" detail={starting ? "Shown here as soon as the server has started." : "None while the connection is lost."} />

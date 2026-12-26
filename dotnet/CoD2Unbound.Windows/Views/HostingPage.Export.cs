@@ -51,6 +51,12 @@ public sealed partial class HostingPage
                 hosting.HasServerFolder(server.Id), "Show its folder in File Explorer");
             AutomationProperties.SetAutomationId(export, "HostingRowExport");
             AutomationProperties.SetAutomationId(reveal, "HostingRowReveal");
+            // A server that isn't running answers nobody, so there is nothing to pass on.
+            string? address = hosting.IsActive(server.Id) ? hosting.SharedAddress(server) : null;
+            string? code = address is null ? null : JoinCode.For(address);
+            menu.Items.Add(Item("Copy Join Code", "C", () => { Copy(code!); return Task.CompletedTask; }, code is not null));
+            menu.Items.Add(Item("Copy Address", "A", () => { Copy(address!); return Task.CompletedTask; }, address is not null));
+            menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(export);
             menu.Items.Add(reveal);
             menu.Items.Add(new MenuFlyoutSeparator());

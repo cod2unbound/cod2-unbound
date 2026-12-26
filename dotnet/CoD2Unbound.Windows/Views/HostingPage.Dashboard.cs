@@ -20,10 +20,11 @@ public sealed partial class HostingPage
         private readonly HostingPage page;
         private readonly HostedServer server;
         private readonly Button join;
+        private readonly Func<Task> edit;
         private readonly StackPanel joinRows = new() { Spacing = 1 };
         private readonly ListView playerRows = PlayerList();
         private readonly ObservableCollection<Border> inlineRows = [];
-        private readonly Border emptyPlayers = SettingRow("No players connected", null, grouped: true);
+        private readonly Border emptyPlayers = SettingRow("No one is on the server yet", "Share a code or an address from above.", grouped: true);
         private readonly Border morePlayers;
         private readonly TextBlock morePlayerCount = Body("");
         private readonly Button showAllPlayers = new();
@@ -37,16 +38,18 @@ public sealed partial class HostingPage
         private readonly TextBlock full = Caption("Server is full.");
         private HostedJoinAddresses? lastAddresses;
         private bool lastWifi;
+        private HostedLookup? lastLookup;
         private int inlineLimit = 6;
 
         internal Grid Stats { get; } = Columns(14, Fill, Fill, Fill, Fill);
         internal Grid Content { get; } = Columns(20, Fill, Fill);
 
-        internal Dashboard(HostingPage page, HostedServer server, Button join)
+        internal Dashboard(HostingPage page, HostedServer server, Button join, Func<Task> edit)
         {
             this.page = page;
             this.server = server;
             this.join = join;
+            this.edit = edit;
             Stats.RowSpacing = 8;
             Stats.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Stats.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -79,7 +82,9 @@ public sealed partial class HostingPage
             playersTitle.Margin = new Thickness(0, 8, 0, 0);
             var joinPanel = new StackPanel { Spacing = 6, Children =
             {
-                GroupTitle("How to join"), Card(joinRows), playersTitle, full,
+                GroupTitle("How to join"), Card(joinRows),
+                Caption("A join code is the address in a short form. It is made on this PC and holds nothing else. Whoever has a code can read the address from it."),
+                playersTitle, full,
                 Card(new StackPanel { Children = { emptyPlayers, playerRows, morePlayers } })
             } };
             full.Visibility = Visibility.Collapsed;
@@ -156,13 +161,10 @@ public sealed partial class HostingPage
             full.Visibility = IsVisible(view.IsFull);
             join.IsEnabled = view.CanJoin;
             UpdatePlayers(view);
-            var (addresses, wifi) = page.hosting.JoinAddresses(server);
-            if (lastAddresses is null || !addresses.Network.SequenceEqual(lastAddresses.Network) || wifi != lastWifi)
-            {
-                lastAddresses = addresses;
-                lastWifi = wifi;
-                UpdateAddresses(addresses, wifi);
-            }
+            ShowAddresses();
+            // It asks at most every three minutes, and only while this page is open. The page goes on meanwhile.
+            _ = page.shell.ShowProblemAsync(() => page.hosting.PublicList.FollowAsync(server, state,
+                page.hosts.Where(other => other.Id != server.Id).Select(other => other.Port), IsOpen, ShowAddresses));
             string? next = await page.hosting.ReadLogAsync(server.Id);
             if (next is { Length: > 0 } && next != log.Text)
             {
@@ -176,6 +178,31 @@ public sealed partial class HostingPage
             }
         }
 
+        /// This server's page is what the window shows: not another page, another server or the settings form.
+        private bool IsOpen()
+        {
+            if (!ReferenceEquals(page.dashboard, this) || !page.IsLoaded || page.State(server).Phase != HostedPhase.Running)
+                return false;
+            for (DependencyObject? part = page; part is not null; part = VisualTreeHelper.GetParent(part))
+                if (part is UIElement { Visibility: Visibility.Collapsed })
+                    return false;
+            return true;
+        }
+
+        private void ShowAddresses()
+        {
+            var (addresses, wifi) = page.hosting.JoinAddresses(server);
+            var lookup = page.hosting.Listing(server).Lookup;
+            if (lastAddresses is not null && addresses.Network.SequenceEqual(lastAddresses.Network) && wifi == lastWifi && lookup == lastLookup)
+                return;
+            if (lastLookup is { } before && before.State != lookup.State)
+                Announce(joinRows, lookup.Title(Time(lookup)), "HostingPublicList");
+            lastAddresses = addresses;
+            lastWifi = wifi;
+            lastLookup = lookup;
+            UpdateAddresses(addresses, wifi);
+        }
+
         private void UpdateAddresses(HostedJoinAddresses addresses, bool wifi)
         {
             joinRows.Children.Clear();
@@ -186,14 +213,12 @@ public sealed partial class HostingPage
             if (!addresses.Network.IsEmpty && !addresses.InLocalList)
                 joinRows.Children.Add(SettingRow("Find the server by address",
                     $"The game’s local list checks ports {HostedServer.DefaultPort}–{server.LastListedPort}.", grouped: true));
+            joinRows.Children.Add(InternetRow(addresses.Network.IsEmpty ? null : addresses.Network[0]));
             if (addresses.Invite is { } link)
             {
-                joinRows.Children.Add(FormRow("Over the internet", Caption(
-                    $"Your router has to pass UDP port {server.Port} to this PC. CoD2 Unbound can’t check that from here."),
-                    page.Action("How To", OpenServerGuide)));
                 joinRows.Children.Add(FormRow("Invite link", Caption(
                     "Opens CoD2 Unbound on a friend’s PC on your network. The password is not in the link."),
-                    page.Action("Copy Link", () => { page.Copy(link); return Task.CompletedTask; })));
+                    CopyButton("Copy Link", link)));
             }
             if (wifi)
                 joinRows.Children.Add(FormRow("This PC is on Wi-Fi", Caption("A network cable is steadier for your players."),
@@ -203,12 +228,115 @@ public sealed partial class HostingPage
         private static Task OpenServerGuide() => OpenAsync(
             "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/server.md#letting-players-in-from-the-internet");
 
+        private static string Time(HostedLookup lookup) => lookup.At is { } at
+            ? at.LocalDateTime.ToString("t", System.Globalization.CultureInfo.CurrentCulture) : "";
+
+        /// What the public list says of a public server, with its code once the internet address is known.
+        private Border InternetRow(string? local)
+        {
+            var (isPublic, lookup) = page.hosting.Listing(server);
+            if (!isPublic)
+            {
+                var change = page.Action("Edit…", edit);
+                change.Style = StyleFor("SmallAction");
+                AutomationProperties.SetName(change, "Edit who can join");
+                return new Border { Child = FormRow(HostedLookup.NetworkTitle, Caption(HostedLookup.NetworkDetail), change) };
+            }
+
+            var status = Columns(8, GridLength.Auto, Fill, GridLength.Auto);
+            status.MinHeight = 32;
+            FrameworkElement icon = lookup.State switch
+            {
+                HostedLookupState.Looking => new ProgressRing { Width = 14, Height = 14, IsActive = true },
+                HostedLookupState.Seen => Fluent("CheckCircle", 16),
+                HostedLookupState.NotSeen => Fluent("Warning", 16),
+                _ => Fluent("Info", 16)
+            };
+            AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            var title = new TextBlock
+            {
+                Text = lookup.Title(Time(lookup)), Style = StyleFor("CaptionTextBlockStyle"), TextWrapping = TextWrapping.Wrap,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
+            };
+            void ApplyStatusTheme()
+            {
+                var brush = ThemeBrush(lookup.State switch
+                {
+                    HostedLookupState.Seen => "PositiveBrush", HostedLookupState.NotSeen => "caution", _ => "secondary"
+                }, status.ActualTheme, page.shell.IsHighContrast);
+                title.Foreground = brush;
+                if (icon is FontIcon glyph)
+                    glyph.Foreground = brush;
+            }
+            status.Loaded += (_, _) => ApplyStatusTheme();
+            status.ActualThemeChanged += (_, _) => ApplyStatusTheme();
+            Put(status, 0, icon);
+            Put(status, 1, title);
+            if (lookup.State != HostedLookupState.Looking)
+            {
+                var again = page.Action("Look Again", () =>
+                {
+                    page.hosting.PublicList.Again(server.Id);
+                    return UpdateAsync(page.State(server));
+                });
+                again.Style = StyleFor("SmallAction");
+                ToolTipService.SetToolTip(again, "Asks the public list now. While this page is open it is asked every three minutes.");
+                Put(status, 2, again);
+            }
+
+            var detail = new StackPanel { Spacing = 4 };
+            FrameworkElement copies = new Grid();
+            if (lookup.Address is { } address)
+            {
+                (var text, copies) = AddressParts("On the internet", address);
+                detail.Children.Add(text);
+            }
+            detail.Children.Add(status);
+            detail.Children.Add(Caption(lookup.Detail(server.Port)));
+            if (lookup.State == HostedLookupState.NotSeen)
+            {
+                string? host = local?.Split(':')[0];
+                foreach (var (step, index) in HostedLookup.Steps(server.Port, host).Select((step, index) => (step, index)))
+                {
+                    var line = Columns(6, GridLength.Auto, Fill);
+                    line.Margin = new Thickness(4, 0, 0, 0);
+                    Put(line, 0, Caption(FormattableString.Invariant($"{index + 1}.")));
+                    var words = Caption(step);
+                    if (index == 0)
+                    {
+                        var guide = new Hyperlink { Inlines = { new Run { Text = "How To" } } };
+                        AutomationProperties.SetName(guide, "How to let players in from the internet");
+                        guide.Click += async (_, _) => await page.shell.RunAsync(OpenServerGuide);
+                        words.Inlines.Add(new Run { Text = " " });
+                        words.Inlines.Add(guide);
+                    }
+                    Put(line, 1, words);
+                    detail.Children.Add(line);
+                }
+            }
+            return new Border { Child = FormRow("Over the internet", detail, copies) };
+        }
+
+        /// The join code first, then the address it stands for. An address that only this PC can use has no code.
         private Border AddressRow(string title, string address)
         {
-            var copy = page.Action("Copy", () => { page.Copy(address); return Task.CompletedTask; });
-            AutomationProperties.SetName(copy, $"Copy {title.ToLowerInvariant()} address {address}");
+            var (text, copies) = AddressParts(title, address);
+            return new Border { Child = FormRow(title, text, copies) };
+        }
+
+        private static (FrameworkElement Text, FrameworkElement Copies) AddressParts(string title, string address)
+        {
+            var copy = CopyButton("Copy Address", address, $"Copy {title.ToLowerInvariant()} address {address}");
             copy.Style = StyleFor("SmallAction");
-            return new Border { Child = FormRow(title, MonoCaption(address), copy) };
+            if (JoinCode.For(address) is not { } code)
+                return (MonoCaption(address), copy);
+            var copyCode = CopyButton("Copy Code", code, $"Copy {title.ToLowerInvariant()} join code {code}");
+            copyCode.Style = StyleFor("SmallAction");
+            var text = Buttons(
+                new TextBlock { Text = code, Style = StyleFor("BodyStrongTextBlockStyle"), IsTextSelectionEnabled = true },
+                new TextBlock { Text = address, Style = StyleFor("AddressText"), IsTextSelectionEnabled = true });
+            return (text, Buttons(copyCode, copy));
         }
 
         private void UpdatePlayers(HostedDashboard view)

@@ -1040,11 +1040,13 @@ At `29c79e53` (#491), the only change among the ten voice dependencies since `ab
 
 The browser's game writes a line about each match into `main/stats/matches.jsonl` in the player's folder, in the desktop's format and under the same setting, `cl_matchSummaries`. Three things differ. The host layer writes the file (`src/web/match_history.c`), because a browser cannot replace a file that is still open and the page's lock already keeps a second game away. The renderer's counters are left out. A frame longer than a tenth of a second is counted in the line but not printed, because a browser slows a hidden page down on purpose. A tab closed during a match leaves no line.
 
-`tests/matches/run.py --browser` drives this writer with the desktop's cases, natively. The changed files compile for wasm32 in both editions. The game has not written a line in a running browser yet.
+`tests/matches/run.py --browser` drives this writer with the desktop's cases, natively. The changed files compile for wasm32 in both editions. On 26 December a running game wrote its lines in a headless browser, once in view and once in a hidden tab.
 
 The 25 December review at `76b4e177` covers the frame clock that `common.c` includes. The limit of waiting frames described under browser frame pacing is new there. `common.c` itself, its call that asks whether a frame is due and the match summaries are unchanged: a frame that waits leaves the function at the same place as one that a cap holds back, and is not counted.
 
 The 25 December review at `4bfefaea` covers one more browser part of `common.c` (`src/web/seams/common/13.inc`). When an error ends the server that runs in the page, the page gets the engine's reason and the map that was being loaded, so that the launcher can name it. A plain disconnect tells nothing. The match summaries are unchanged.
+
+The 26 December review at `80824e4e` covers one more browser part, of `match_summary.c` (`src/web/seams/match_summary/01.inc`). The question whether the window is on screen, which the Mac already answers, gets the page's own answer: the line now says how many of its samples were taken while the tab was out of view. The keyboard is not asked, so the third number stays 0. Mac, Windows and Linux compile the same as before. The page reads the numbers from the player's own file and sends them nowhere.
 
 ## Mac multiplayer menu parity
 
@@ -2238,8 +2240,8 @@ and their reviewed commit.
     },
     {
       "label": "Browser match summaries",
-      "base": "14938567293fe90d8e25a7adc6e77551483e486c",
-      "reviewed": "506d70dcfd6e5aab74fd63bc24a245ebbd24ae73",
+      "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
+      "reviewed": "80824e4e15f72cea05555ed3fae1399902914505",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
