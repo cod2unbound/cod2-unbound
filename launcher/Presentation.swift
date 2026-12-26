@@ -319,7 +319,7 @@ enum ReleaseNotes {
         let name = AppUpdate.archiveName(version(tag))
         return release.assets?.contains { $0.name == name } == true
     }
-    private static func releaseLink(_ link: String?) -> String? {
+    static func releaseLink(_ link: String?) -> String? {
         guard let link, link.hasPrefix("https://github.com/") || link.hasPrefix("https://cod2unbound.com/") else { return nil }
         return String(link.prefix(256))
     }
@@ -369,7 +369,7 @@ enum ReleaseNotes {
     }
 }
 
-struct ReleaseAsset: Equatable, Sendable { var name: String; var size: Int; var url: URL }
+struct ReleaseAsset: Codable, Equatable, Sendable { var name: String; var size: Int; var url: URL }
 
 // MARK: - ship-settings
 
@@ -427,7 +427,7 @@ enum SettingsText {
 
 /// One line of What's New, from a release's notes: its group as a tag (New, Changed, Fixed, or the group's own name; empty
 /// without one), the first sentence, the rest.
-struct ReleaseNoteItem: Equatable, Sendable {
+struct ReleaseNoteItem: Codable, Equatable, Sendable {
     var tag: String
     var title: String
     var detail: String

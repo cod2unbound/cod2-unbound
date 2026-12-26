@@ -66,6 +66,13 @@ enum ExtrasParity {
         library.cachedAt = Date(timeIntervalSinceReferenceDate: 123.5)
         library.newsNext = Dispatch(stamp: "NEXT", title: "News", summary: "", link: nil, open: "configs")
         library.played = [addr: Date(timeIntervalSinceReferenceDate: 234.5), "removed.invalid": Date(timeIntervalSinceReferenceDate: 456)]
+        let foundFiles = [AppUpdate.archiveName("9.0.0"), "SHA256SUMS", "CoD2-Unbound-9.0.0-windows-x64-setup.exe"].enumerated().map {
+            ReleaseAsset(name: $1, size: 200 + $0, url: URL(string: AppUpdate.downloads + "v9.0.0/" + $1)!) }
+        let foundFeed = ReleaseNotes.Feed(dispatches: [], latestVersion: "9.0.0", latestAssets: foundFiles,
+            latestURL: URL(string: "https://github.com/cod2unbound/cod2-unbound/releases/tag/v9.0.0"), listedByGitHub: false,
+            latestNotes: [.init(tag: "New", title: "A longer list of maps", detail: "With pictures.")])
+        library.foundUpdate = FoundUpdate(foundFeed, newerThan: "0.6.1")
+        precondition(FoundUpdate(foundFeed, newerThan: "9.0.0") == nil && library.foundUpdate?.offer?.archiveSize == 200)
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let libraryData = try encoder.encode(library)
         let read = try JSONDecoder().decode(LauncherLibrary.self, from: libraryData)
@@ -138,7 +145,7 @@ enum ExtrasParity {
 
         return ["artwork": artwork, "cod2x": cod2x, "config": config, "values": values, "loadouts": loadouts,
             "preferences": preferences, "diff": change, "history": history, "duration": duration, "contrast": contrast,
-            "existing": existing, "library": ["data": libraryData.base64EncodedString(), "played": read.played.keys.sorted()],
+            "existing": existing, "library": ["data": libraryData.base64EncodedString(), "played": read.played.keys.sorted(), "found": read.foundUpdate!.version, "foundFiles": read.foundUpdate!.assets.map(\.name)],
             "addresses": serverCases, "input": inputCases, "session": ["main": active, "launch": launch.profileID, "reserved": reserved,
                 "originalSelection": selection.base64EncodedString(), "temporary": temporary.base64EncodedString(),
                 "restored": restored.base64EncodedString()]]

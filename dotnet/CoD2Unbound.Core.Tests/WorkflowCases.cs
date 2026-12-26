@@ -56,6 +56,59 @@ internal static partial class Program
             Equal(TimeSpan.FromHours(1), LauncherUpdates.WaitForAutomaticCheck(clock.GetUtcNow(), null, result.Library.DispatchesCheckedAt));
         });
 
+        Check("A found update is offered by the next opening, and Install asks for the list first", () =>
+        {
+            using var fixture = Fixtures("settings");
+            var row = fixture.RootElement.GetProperty("release")[1];
+            string json = row.GetProperty("json").GetString()!, version = row.GetProperty("latestVersion").GetString()!;
+            var releases = new TestReleases([.. Encoding.UTF8.GetBytes(json)]);
+            var clock = new AdvancingClock();
+            LauncherUpdates Open(string current = "0.0.1") => new(releases, clock, current,
+                (item, assets) => ReleasePackage.Offer(item, MacArchive(item), assets), TimeZoneInfo.Utc);
+            var files = new MemoryPlatform("C:/home");
+            var first = Open();
+            Sync(first.CheckAsync(new(), automatic: true).GetAwaiter().GetResult().Library.SaveAsync(files));
+            LauncherLibrary Saved() => Sync(LauncherLibrary.LoadAsync(files));
+
+            // The next opening the same day: the same offer, without a request, and no check is due.
+            var second = Open();
+            var library = second.RestoreFound(Saved());
+            Equal(1, releases.Asked);
+            Equal((UpdatePhase.Offered, version, first.State.Offer), (second.State.Phase, second.State.AvailableVersion, second.State.Offer));
+            Sequence(first.State.Notes, second.State.Notes);
+            Equal((first.State.ReleaseUrl, first.State.CheckedAt), (second.State.ReleaseUrl, second.State.CheckedAt));
+            Equal(false, LauncherUpdates.AutoCheckDue(clock.GetUtcNow(), null, library.DispatchesCheckedAt, false));
+
+            // Without the list nothing is fetched, and the offer stays.
+            var installer = new TestInstaller(new(false, false));
+            releases.Release = null;
+            var offline = second.InstallAsync(installer).GetAwaiter().GetResult();
+            Equal((UpdatePhase.Idle, UpdateFailureStage.Install, UpdateIssue.Unexpected, 0),
+                (offline.Phase, offline.FailedStage, offline.Issue, installer.Downloads));
+            Equal(true, offline.Offer is not null && offline.Message!.StartsWith("The update server didn’t answer.", StringComparison.Ordinal));
+            Equal(version, second.KeepListed(library).FoundUpdate?.Version);
+
+            // Taken back since: not installed, and forgotten.
+            releases.Release = [.. "[]"u8];
+            var gone = second.InstallAsync(installer).GetAwaiter().GetResult();
+            Equal((null, null, UpdateFailureStage.Install, UpdateWords.Withdrawn(version), 0),
+                (gone.Offer, gone.AvailableVersion, gone.FailedStage, gone.Message, installer.Downloads));
+            Equal(null, second.KeepListed(library).FoundUpdate);
+
+            // A newer one since: that is the one Install fetches.
+            releases.Release = [.. Encoding.UTF8.GetBytes(json.Replace(version, "9.9.9", StringComparison.Ordinal))];
+            var third = Open();
+            third.RestoreFound(library);
+            Equal(UpdatePhase.Installing, third.InstallAsync(installer).GetAwaiter().GetResult().Phase);
+            Equal(("9.9.9", 1), (third.State.AvailableVersion, installer.Downloads));
+            Equal("9.9.9", third.KeepListed(library).FoundUpdate?.Version);
+
+            // The installed version has caught up.
+            var updated = Open(version);
+            Equal(null, updated.RestoreFound(library).FoundUpdate);
+            Equal((UpdatePhase.Idle, false), (updated.State.Phase, updated.State.WasChecked));
+        });
+
         Check("The launcher is called up to date only after a check of its own", () =>
         {
             using var fixture = Fixtures("settings");
@@ -316,8 +369,14 @@ internal static partial class Program
 
     private sealed class TestReleases(ImmutableArray<byte> release) : ILauncherReleaseSource
     {
-        public ValueTask<ReleaseFeed> ReleasesAsync(TimeZoneInfo timeZone, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(ReleaseNotes.Parse(release.AsSpan(), timeZone: timeZone, fileName: MacArchive));
+        public ImmutableArray<byte>? Release { get; set; } = release;
+        public int Asked { get; private set; }
+        public ValueTask<ReleaseFeed> ReleasesAsync(TimeZoneInfo timeZone, CancellationToken cancellationToken)
+        {
+            Asked++;
+            return ValueTask.FromResult(ReleaseNotes.Parse((Release ?? throw new HttpRequestException("offline")).AsSpan(),
+                timeZone: timeZone, fileName: MacArchive));
+        }
         public ValueTask<ImmutableArray<byte>?> NewsAsync(CancellationToken cancellationToken) => ValueTask.FromResult<ImmutableArray<byte>?>(null);
     }
 
