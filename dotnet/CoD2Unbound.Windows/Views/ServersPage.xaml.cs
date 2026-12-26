@@ -318,6 +318,8 @@ public sealed partial class ServersPage : Page
             else if (!LargeText)
                 tags.RowDefinitions.Clear();
             mod.MaxWidth = compactRows ? 48 : 80;
+            // In a narrow list the map's name needs the room. The mod stands in the details beside it.
+            mod.Visibility = (compactRows && !LargeText) || row.DataContext is not ServerRow entry ? Visibility.Collapsed : entry.ModVisibility;
         }
     }
 
