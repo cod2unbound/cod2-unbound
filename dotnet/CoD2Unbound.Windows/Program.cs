@@ -91,6 +91,8 @@ internal static class Program
                         gone = true;
                         Volatile.Write(ref schedule, () => OpenAgain(window));
                         OpenAgain(window);
+                        if (!window.StaysClosed)
+                            EndWithoutWaiting();
                     };
                     window.ReceiveActivation(ReadArguments(initial), bringForward: initial.Data is AppNotificationActivatedEventArgs);
                     Volatile.Write(ref schedule, () => dispatcher.TryEnqueue(Drain));
@@ -143,6 +145,16 @@ internal static class Program
             Volatile.Read(ref schedule)?.Invoke();
         }
     }
+
+    /// <summary>At the end .NET waits, without a limit, for the object its finalizer is letting go. One that needs the
+    /// thread of the closed window never gets it, and the program stayed for good, unseen. Everything is saved when the
+    /// window has closed, so the program ends itself if that takes too long.</summary>
+    private static void EndWithoutWaiting() => new Thread(() =>
+    {
+        Thread.Sleep(5000);
+        StartupTrace.Mark("ended without waiting for .NET");
+        _ = TerminateProcess(-1, 0);
+    }) { IsBackground = true }.Start();
 
     private static int Redirect(AppInstance owner, AppActivationArguments activation)
     {
@@ -202,6 +214,11 @@ internal static class Program
 
     [DllImport("kernel32.dll")]
     private static extern nint LocalFree(nint memory);
+
+    // -1 is this process.
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool TerminateProcess(nint process, uint exitCode);
 
     [DllImport("ole32.dll")]
     private static extern int CoWaitForMultipleObjects(uint flags, uint timeout, uint count, nint[] handles, out uint index);
