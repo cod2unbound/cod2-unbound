@@ -4,6 +4,40 @@ All notable changes to CoD2 Unbound are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 0.3.6 the app
 was called CoD2 Silicon, and the entries from before then still use that name.
 
+## [Unreleased]
+
+### New
+
+- A join code: a server's address in eight or twelve characters, to read out or
+  paste. Connect to Address takes it on every system, and a mistyped code is noticed
+  before anything is asked.
+- Hosting on Mac and Windows says whether your public server was seen in the
+  public list, what to look at when it wasn't, and shows its internet address and
+  join code.
+- The players of a recording have their numbers: kills, deaths, head shots, first
+  kills and rounds with three kills or more. Open a player to see every round, the
+  kills by weapon and the shots.
+- The page of a recording says why each round ended.
+- Save Statistics… writes a recording's numbers to a table or a JSON file.
+  Players' names are in it, chat isn't.
+- In the browser, after a match that ran slowly, Settings › Display offers a
+  smaller render scale once.
+
+### Changed
+
+- zPAM 4.09 to 4.13 are known: the ready check and the notes in Configs go by
+  their rules.
+
+### Fixed
+
+- Recordings: when the player you follow is not on the next map, you see the
+  recording player until they are, and a line says so.
+- Recordings: a teammate's icon no longer fills the picture when the free camera
+  stands where they stand.
+- Recordings: after a jump, running players are at the right point of their step.
+- On the Mac, soldiers keep their colors with `r_skinCache 0` and on very full
+  servers.
+
 ## [0.6.1] - 2026-12-26
 
 A kick or ban that meets only the player you mean, a problem report without a GitHub
