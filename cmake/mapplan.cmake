@@ -7,7 +7,7 @@ function(cod2_add_mapplan)
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
   target_compile_options(cod2_mapplan PRIVATE -fno-strict-aliasing -fwrapv -fstack-protector-strong ${ARGN})
   if(NOT EMSCRIPTEN)
-    target_link_libraries(cod2_mapplan PRIVATE ZLIB::ZLIB m)
+    target_link_libraries(cod2_mapplan PRIVATE z m)
   endif()
 endfunction()
 
