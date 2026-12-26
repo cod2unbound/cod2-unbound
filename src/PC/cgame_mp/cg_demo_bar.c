@@ -823,6 +823,8 @@ static const char *Bar_CameraName(void)
     case DEMO_CAMERA_FREE:
         return "Free camera";
     case DEMO_CAMERA_FOLLOW:
+        if (CG_DemoCameraAway())
+            return "Recording player";
         name = CG_DemoCameraFollowName();
         return name[0] ? name : "Follow another player";
     default:
@@ -1182,6 +1184,15 @@ static int Bar_Notice(const char **lines, char *buffer, int size)
     /* As CL_DemoControlAudioRate has it: no sound below a half and above two. */
     if (bar.speedLine && bar.speedLineUntil - now > 0 && (cl_demoControl.speed < 10 || cl_demoControl.speed > 40)) {
         snprintf(buffer, (size_t)size, "Speed %s, no sound", barSpeeds[Bar_SpeedIndex()].name);
+        lines[0] = buffer;
+        return 1;
+    }
+    if (CG_DemoCameraLine() == DEMO_CAMERA_LINE_OUTSIDE) {
+        lines[0] = "The free camera was outside this map. You see the recording player.";
+        return 1;
+    }
+    if (CG_DemoCameraLine() == DEMO_CAMERA_LINE_AWAY && CG_DemoCameraFollowName()[0]) {
+        snprintf(buffer, (size_t)size, "%s^7 is not on this map yet. You see the recording player.", CG_DemoCameraFollowName());
         lines[0] = buffer;
         return 1;
     }

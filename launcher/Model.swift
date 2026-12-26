@@ -367,6 +367,8 @@ struct MediaEntry: Identifiable {
     var serverPrefsLoaded = false
     /// The review harness keeps remembered passwords in memory instead of the Keychain.
     var previewPasswords: [String: String] = [:]
+    /// What the review harness has typed into Connect to Address.
+    var previewTyped: String?
     var browserTask: Task<Void, Never>?
     /// The refresh under way, for the last save when the launcher quits in the middle of it.
     var refreshRun: ServerRefresh?
@@ -460,6 +462,10 @@ struct MediaEntry: Identifiable {
                                                                                   cacheURL: home.appendingPathComponent("directory/index.json")))
         hosting = HostingModel(folder: home.appendingPathComponent("hosting"),
                                gameBundle: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app"))
+        if !snapshot {
+            hosting.publicList = .init(ownAddress: { await ServerQueries.ownAddress() },
+                                       listed: { await ServerQueries.listed(in: ServerQueries.lists($0), engine: $0) })
+        }
         recordings.headersChanged = { [weak self] in self?.loadLibraryArtwork() }
         discover.landsOnHome = !snapshot
         discover.notify = { [weak self] in self?.notice = $0 }

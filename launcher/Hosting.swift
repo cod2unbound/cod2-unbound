@@ -85,6 +85,66 @@ extension HostedServer {
     var inLocalList: Bool { listedPorts.contains(port) }
 }
 
+/// Whether a public server shows up in the public list. It proves that the list reached the server, not that
+/// everybody can, and the words say no more than that. The list also shows which port the router gives the
+/// server, which can be another one than its own.
+struct HostingLookup: Equatable, Sendable {
+    enum State: String, Sendable { case looking, seen, notSeen, noAnswer }
+    var state: State = .looking
+    /// When the list was last asked.
+    var at: Date?
+    /// The address on the internet, once known. Without one there is nothing to look for, and no code to give.
+    var address: String?
+
+    /// The page looks again this often, and a server that hasn't run this long yet may still be on its way in.
+    static let interval: TimeInterval = 180
+
+    /// What the lists said. `own` is this computer's address on the internet, `others` the ports of its other
+    /// servers, whose entries say nothing about this one. `answered` is whether a list came whole.
+    static func result(own: String?, port: Int, others: Set<Int>, listed: [String], answered: Bool, runningFor: TimeInterval, at: Date) -> HostingLookup {
+        guard let own else { return HostingLookup(state: .noAnswer, at: at) }
+        if let found = find(own: own, port: port, others: others, in: listed) { return HostingLookup(state: .seen, at: at, address: found) }
+        guard answered else { return HostingLookup(state: .noAnswer, at: at) }
+        return HostingLookup(state: runningFor < interval ? .looking : .notSeen, at: at, address: "\(own):\(port)")
+    }
+    /// The entry of this server: its own port, or the one other port at this address that no other server here has.
+    /// With several such ports the list doesn't say which is whose.
+    static func find(own: String, port: Int, others: Set<Int>, in listed: [String]) -> String? {
+        let ports = Set(listed.compactMap { entry -> Int? in
+            let parts = entry.split(separator: ":")
+            return parts.count == 2 && parts[0] == own ? Int(parts[1]) : nil
+        })
+        if ports.contains(port) { return "\(own):\(port)" }
+        let left = ports.subtracting(others)
+        return left.count == 1 ? "\(own):\(left.first!)" : nil
+    }
+
+    func title(time: String) -> String {
+        switch state {
+        case .looking: "Looking in the public list…"
+        case .seen: "Seen in the public list at \(time)"
+        case .notSeen: "Not seen in the public list at \(time)"
+        case .noAnswer: "The public list didn’t answer at \(time)"
+        }
+    }
+    func detail(port: Int) -> String {
+        switch state {
+        case .looking: "A server that has just started can take a few minutes to appear. Only the list is asked."
+        case .seen: "The list reached your server. That doesn’t mean every friend can: ask one to try."
+        case .notSeen: "Friends on the internet may not get in. Look at these first:"
+        case .noAnswer: "That says nothing about your server. Your internet address and its code appear here when the list answers. Your router has to pass UDP port \(port) to this Mac."
+        }
+    }
+    /// What a host can look at when the server isn't in the list. The first one has the guide's link.
+    static func steps(port: Int, local: String?) -> [String] {
+        ["Your router has to pass UDP port \(port) to this Mac\(local.map { ", \($0)" } ?? "").",
+         "If macOS asks whether the server may accept incoming connections, choose Allow.",
+         "A server that has just started can take a few minutes to appear."]
+    }
+    static let networkTitle = "Only on your network"
+    static let networkDetail = "This server isn’t in the public list, so there is nothing to look up. To let friends in over the internet, choose The Internet under Who can join."
+}
+
 /// The stock game types, and zPAM's match formats as its server.cfg names them.
 enum HostingCatalog {
     static let gameTypes: [(id: String, title: String)] = [("tdm", "Team Deathmatch"), ("dm", "Deathmatch"), ("sd", "Search & Destroy"),

@@ -161,6 +161,8 @@ public sealed partial class LibraryPage
         if (!page)
             Add("Preview", () => PreviewMediaAsync(row), LauncherShortcuts.Keys(ShellCommand.PreviewMedia));
         Add("Show in File Explorer", () => RevealMediaAsync(row));
+        if (page && Recording.Statistics is not null)
+            Add("Save Statistics…", () => SaveStatisticsAsync(row));
         menu.Items.Add(new MenuFlyoutSeparator());
         if (demo)
             Add("Rename…", () => RenameAsync(row), "F2");

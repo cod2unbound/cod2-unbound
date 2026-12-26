@@ -570,92 +570,6 @@
       }
     ],
     "footer" : "2 files, 855 bytes. Added files are copied into this server’s own folder. Your game folder is never changed.",
-    "limits" : [
-      {
-        "found" : [
-          {
-            "count" : 1024,
-            "sha256" : "0f5f0062d0a532c0d8fdba69bc7a8507b1ff858e372bf47e9ddd29fba3d2b4ca"
-          },
-          {
-            "count" : 1024,
-            "sha256" : "9a27abbae4439db4ab4f8a29689b4ceb8d3dd31665d4199c38210ad44fc7b95d"
-          },
-          {
-            "count" : 2048,
-            "sha256" : "c37a294245e38cbb5a652065375d91ee37bf50ae3e4e6744f0456bda23191d0f"
-          }
-        ],
-        "lists" : 1500,
-        "maps" : 1500,
-        "named" : 1,
-        "padding" : 0,
-        "types" : 1500
-      },
-      {
-        "found" : [
-          {
-            "count" : 400,
-            "sha256" : "1798aeda86ec679ed3c5e188cd503116e5c0f12a74f389eaca76b0b8ec9b725a"
-          },
-          {
-            "count" : 6,
-            "sha256" : "d82b75a14331023b8ed526bd28c4385b626a86b9906d94eeef0fbeb603183869"
-          },
-          {
-            "count" : 406,
-            "sha256" : "cba08fd63df4b085204345ab4fec64dedbc75f84eeef30ec39ac960ed97a6de4"
-          }
-        ],
-        "lists" : 400,
-        "maps" : 400,
-        "named" : 1,
-        "padding" : 0,
-        "types" : 6
-      },
-      {
-        "found" : [
-          {
-            "count" : 1024,
-            "sha256" : "0f5f0062d0a532c0d8fdba69bc7a8507b1ff858e372bf47e9ddd29fba3d2b4ca"
-          },
-          {
-            "count" : 0,
-            "sha256" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-          },
-          {
-            "count" : 0,
-            "sha256" : "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-          }
-        ],
-        "lists" : 1,
-        "maps" : 1500,
-        "named" : 1500,
-        "padding" : 0,
-        "types" : 0
-      },
-      {
-        "found" : [
-          {
-            "count" : 60,
-            "sha256" : "7b5c59b3586289c359187b124ebddc3b011db015cf5977f2603180e50b2c9372"
-          },
-          {
-            "count" : 2,
-            "sha256" : "8c89d20a4b15acce07a4c23831304925c6ec7252efcc15f4eb3537895906a28b"
-          },
-          {
-            "count" : 37,
-            "sha256" : "0a36fe54ad0a442a2ec6dadfa47c3c708806c59fb410598b9b80084e6dae8df0"
-          }
-        ],
-        "lists" : 60,
-        "maps" : 60,
-        "named" : 1,
-        "padding" : 60000,
-        "types" : 2
-      }
-    ],
     "names" : [
       {
         "folder" : "main",
@@ -3054,6 +2968,305 @@
     }
   ],
   "listing" : "W3siYXNzZXRzIjpbeyJicm93c2VyX2Rvd25sb2FkX3VybCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9leXphLWNvZDIvenBhbTMvcmVsZWFzZXMvZG93bmxvYWQvNC45OS96cGFtNDk5LnppcCIsImRpZ2VzdCI6InNoYTI1NjphYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiIiwibmFtZSI6InpwYW00OTkuemlwIiwic2l6ZSI6MTAwMH1dLCJkcmFmdCI6dHJ1ZX0seyJhc3NldHMiOlt7ImJyb3dzZXJfZG93bmxvYWRfdXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL2V5emEtY29kMi96cGFtMy9yZWxlYXNlcy9kb3dubG9hZC80Ljk4L3pwYW00OTguemlwIiwiZGlnZXN0Ijoic2hhMjU2OmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJuYW1lIjoienBhbTQ5OC56aXAiLCJzaXplIjoxMDAwfV0sInByZXJlbGVhc2UiOnRydWV9LHsiYXNzZXRzIjpbeyJicm93c2VyX2Rvd25sb2FkX3VybCI6Imh0dHBzOi8vZXhhbXBsZS5pbnZhbGlkL3pwYW00MTMuemlwIiwiZGlnZXN0Ijoic2hhMjU2OmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJuYW1lIjoienBhbTQxMy56aXAiLCJzaXplIjoxMDAwfSx7ImJyb3dzZXJfZG93bmxvYWRfdXJsIjoiaHR0cHM6Ly9naXRodWIuY29tL2V5emEtY29kMi96cGFtMy9yZWxlYXNlcy9kb3dubG9hZC80LjEzL3pwYW00MTNfdGVzdC56aXAiLCJkaWdlc3QiOiJzaGEyNTY6YWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsIm5hbWUiOiJ6cGFtNDEzX3Rlc3QuemlwIiwic2l6ZSI6MTAwMH1dfSx7ImFzc2V0cyI6W3siYnJvd3Nlcl9kb3dubG9hZF91cmwiOiJodHRwczovL2dpdGh1Yi5jb20vZXl6YS1jb2QyL3pwYW0zL3JlbGVhc2VzL2Rvd25sb2FkLzQuMTIvenBhbTQxMi56aXAiLCJuYW1lIjoienBhbTQxMi56aXAiLCJzaXplIjoxMDAwfV19LHsiYXNzZXRzIjpbeyJicm93c2VyX2Rvd25sb2FkX3VybCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9leXphLWNvZDIvenBhbTMvcmVsZWFzZXMvZG93bmxvYWQvNC4xMS96cGFtNDExLnppcCIsImRpZ2VzdCI6InNoYTI1NjpBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCQUJBQkFCIiwibmFtZSI6InpwYW00MTEuemlwIiwic2l6ZSI6MTAwMH1dfSx7ImFzc2V0cyI6W3siYnJvd3Nlcl9kb3dubG9hZF91cmwiOiJodHRwczovL2dpdGh1Yi5jb20vZXl6YS1jb2QyL3pwYW0zL3JlbGVhc2VzL2Rvd25sb2FkLzMuMzYvenBhbTMzNi56aXAiLCJkaWdlc3QiOiJzaGEyNTY6YWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsIm5hbWUiOiJ6cGFtMzM2LnppcCIsInNpemUiOjEwMDB9XX1d",
+  "publicList" : {
+    "answers" : [
+      {
+        "address" : "203.0.113.24",
+        "packet" : "getIpResponse \"203.0.113.24:41000\""
+      },
+      {
+        "address" : null,
+        "packet" : "getIpResponse \"192.168.1.20:41000\""
+      },
+      {
+        "address" : null,
+        "packet" : "getIpResponse \"\""
+      },
+      {
+        "address" : "203.0.113.24",
+        "packet" : "getIpResponse 203.0.113.24"
+      },
+      {
+        "address" : "203.0.113.24",
+        "packet" : "getIpResponse 203.0.113.24:41000\n\u0000"
+      },
+      {
+        "address" : null,
+        "packet" : "getIpResponse 192.168.1.20"
+      },
+      {
+        "address" : null,
+        "packet" : "getIpResponse 100.64.0.9"
+      },
+      {
+        "address" : null,
+        "packet" : "getIpResponse 0.0.0.0"
+      },
+      {
+        "address" : null,
+        "packet" : "getIpResponse name.example"
+      },
+      {
+        "address" : null,
+        "packet" : "getIpResponse"
+      },
+      {
+        "address" : null,
+        "packet" : "getIpResponse 203.0.113.24 more"
+      },
+      {
+        "address" : null,
+        "packet" : "getIp 203.0.113.24"
+      },
+      {
+        "address" : null,
+        "packet" : ""
+      }
+    ],
+    "looks" : [
+      {
+        "address" : "203.0.113.24:28960",
+        "answered" : true,
+        "detail" : "The list reached your server. That doesn’t mean every friend can: ask one to try.",
+        "listed" : [
+          "198.51.100.7:28960",
+          "203.0.113.24:28960"
+        ],
+        "others" : [
+
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28960,
+        "seconds" : 600,
+        "state" : "seen",
+        "title" : "Seen in the public list at 20:14"
+      },
+      {
+        "address" : "203.0.113.24:28960",
+        "answered" : true,
+        "detail" : "The list reached your server. That doesn’t mean every friend can: ask one to try.",
+        "listed" : [
+          "198.51.100.7:28960",
+          "203.0.113.24:28960"
+        ],
+        "others" : [
+          28960
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28960,
+        "seconds" : 600,
+        "state" : "seen",
+        "title" : "Seen in the public list at 20:14"
+      },
+      {
+        "address" : "203.0.113.24:28960",
+        "answered" : false,
+        "detail" : "The list reached your server. That doesn’t mean every friend can: ask one to try.",
+        "listed" : [
+          "198.51.100.7:28960",
+          "203.0.113.24:28960"
+        ],
+        "others" : [
+
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28960,
+        "seconds" : 5,
+        "state" : "seen",
+        "title" : "Seen in the public list at 20:14"
+      },
+      {
+        "address" : null,
+        "answered" : true,
+        "detail" : "That says nothing about your server. Your internet address and its code appear here when the list answers. Your router has to pass UDP port 28960 to this computer.",
+        "listed" : [
+          "198.51.100.7:28960",
+          "203.0.113.24:28960"
+        ],
+        "others" : [
+
+        ],
+        "own" : null,
+        "port" : 28960,
+        "seconds" : 600,
+        "state" : "noAnswer",
+        "title" : "The public list didn’t answer at 20:14"
+      },
+      {
+        "address" : "203.0.113.24:28960",
+        "answered" : true,
+        "detail" : "The list reached your server. That doesn’t mean every friend can: ask one to try.",
+        "listed" : [
+          "198.51.100.7:28960",
+          "203.0.113.24:28960"
+        ],
+        "others" : [
+
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28961,
+        "seconds" : 600,
+        "state" : "seen",
+        "title" : "Seen in the public list at 20:14"
+      },
+      {
+        "address" : "203.0.113.24:28961",
+        "answered" : true,
+        "detail" : "Friends on the internet may not get in. Look at these first:",
+        "listed" : [
+          "198.51.100.7:28960",
+          "203.0.113.24:28960"
+        ],
+        "others" : [
+          28960
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28961,
+        "seconds" : 600,
+        "state" : "notSeen",
+        "title" : "Not seen in the public list at 20:14"
+      },
+      {
+        "address" : "203.0.113.24:28961",
+        "answered" : true,
+        "detail" : "A server that has just started can take a few minutes to appear. Only the list is asked.",
+        "listed" : [
+          "198.51.100.7:28960",
+          "203.0.113.24:28960"
+        ],
+        "others" : [
+          28960
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28961,
+        "seconds" : 179,
+        "state" : "looking",
+        "title" : "Looking in the public list…"
+      },
+      {
+        "address" : "203.0.113.24:28961",
+        "answered" : true,
+        "detail" : "Friends on the internet may not get in. Look at these first:",
+        "listed" : [
+          "198.51.100.7:28960",
+          "203.0.113.24:28960"
+        ],
+        "others" : [
+          28960
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28961,
+        "seconds" : 180,
+        "state" : "notSeen",
+        "title" : "Not seen in the public list at 20:14"
+      },
+      {
+        "address" : null,
+        "answered" : false,
+        "detail" : "That says nothing about your server. Your internet address and its code appear here when the list answers. Your router has to pass UDP port 28961 to this computer.",
+        "listed" : [
+          "198.51.100.7:28960",
+          "203.0.113.24:28960"
+        ],
+        "others" : [
+          28960
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28961,
+        "seconds" : 600,
+        "state" : "noAnswer",
+        "title" : "The public list didn’t answer at 20:14"
+      },
+      {
+        "address" : "203.0.113.24:40123",
+        "answered" : true,
+        "detail" : "The list reached your server. That doesn’t mean every friend can: ask one to try.",
+        "listed" : [
+          "203.0.113.24:28961",
+          "203.0.113.24:40123"
+        ],
+        "others" : [
+          28961
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28960,
+        "seconds" : 600,
+        "state" : "seen",
+        "title" : "Seen in the public list at 20:14"
+      },
+      {
+        "address" : "203.0.113.24:28960",
+        "answered" : true,
+        "detail" : "Friends on the internet may not get in. Look at these first:",
+        "listed" : [
+          "203.0.113.24:40124",
+          "203.0.113.24:40123"
+        ],
+        "others" : [
+
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28960,
+        "seconds" : 600,
+        "state" : "notSeen",
+        "title" : "Not seen in the public list at 20:14"
+      },
+      {
+        "address" : "203.0.113.24:28960",
+        "answered" : true,
+        "detail" : "Friends on the internet may not get in. Look at these first:",
+        "listed" : [
+          "203.0.113.240:28960",
+          "203.0.113.24",
+          "203.0.113.24:x"
+        ],
+        "others" : [
+
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28960,
+        "seconds" : 600,
+        "state" : "notSeen",
+        "title" : "Not seen in the public list at 20:14"
+      },
+      {
+        "address" : "203.0.113.24:28960",
+        "answered" : true,
+        "detail" : "Friends on the internet may not get in. Look at these first:",
+        "listed" : [
+
+        ],
+        "others" : [
+
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28960,
+        "seconds" : 600,
+        "state" : "notSeen",
+        "title" : "Not seen in the public list at 20:14"
+      },
+      {
+        "address" : null,
+        "answered" : false,
+        "detail" : "That says nothing about your server. Your internet address and its code appear here when the list answers. Your router has to pass UDP port 28960 to this computer.",
+        "listed" : [
+
+        ],
+        "others" : [
+
+        ],
+        "own" : "203.0.113.24",
+        "port" : 28960,
+        "seconds" : 600,
+        "state" : "noAnswer",
+        "title" : "The public list didn’t answer at 20:14"
+      }
+    ],
+    "network" : [
+      "Only on your network",
+      "This server isn’t in the public list, so there is nothing to look up. To let friends in over the internet, choose The Internet under Who can join."
+    ]
+  },
   "releases" : [
     {
       "asset" : "zpam411.zip",
@@ -3146,7 +3359,7 @@
       "status" : null
     }
   ],
-  "swiftRevision" : "f77bb8e701a34c320906763ed52a40401cfe7f54",
+  "swiftRevision" : "a1dbfacc6c25d63a86445903afe1e37e17879829",
   "updateHosting" : [
     {
       "confirmation" : null,
@@ -3359,8 +3572,7 @@
       "details" : "Details",
       "dismiss" : "Dismiss",
       "tryAgain" : "Try Again",
-      "whatsNew" : "What’s New",
-      "withdrawn" : "Version 0.5.3 is no longer offered, so nothing was installed. Your current version keeps working."
+      "whatsNew" : "What’s New"
     },
     "failures" : [
       {

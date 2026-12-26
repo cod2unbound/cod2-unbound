@@ -31,6 +31,7 @@ import Foundation
         let status = try Data(contentsOf: fixtures.appendingPathComponent("status.bin"))
         let server = try WireParser.status(status, address: "127.0.0.1:28960", ping: 31)
         precondition(server.map == "mp_trainstation" && server.maxPlayers == 33)
+        joinCodes()
         precondition(server.version == "1.3" && server.mod == "kingbot" && !server.players.isEmpty)
         precondition(server.players[0].name == "Pypson")
         precondition((try? WireParser.status(Data("bad".utf8), address: "x", ping: 0)) == nil)
@@ -1383,5 +1384,23 @@ extension CoreTests {
         try child.run(); disconnected.closeParentWriter(); disconnected.finish(); child.waitUntilExit()
         precondition(child.terminationReason == .exit && child.terminationStatus == 7, "Closing the log reader must not kill the game with SIGPIPE")
         print("PASS: session stdout/stderr and failed exit retained; split credentials filtered before disk; owner-only files; ten-session and byte limits; symlinks refused")
+    }
+    /// Every single wrong character and every two swapped neighbours of a code are caught, on the usual port and on others.
+    private static func joinCodes() {
+        let letters = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+        for address in ["203.0.113.24:28960", "192.168.1.20:28960", "1.0.0.0:28960", "223.255.255.255:28960", "203.0.113.24:28961", "10.0.0.5:1", "198.51.100.7:65535"] {
+            let code = JoinCode.code(for: address)!, right = Array(code.filter { $0 != "-" })
+            precondition(right.count == (address.hasSuffix(":28960") ? 8 : 12), "a join code has 8 or 12 characters")
+            precondition(JoinCode.read(code) == .server(address) && JoinCode.read(code.lowercased().replacingOccurrences(of: "-", with: " ")) == .server(address), "a join code gives its address back")
+            for place in right.indices {
+                for letter in letters where letter != right[place] {
+                    var wrong = right; wrong[place] = letter
+                    precondition(JoinCode.read(String(wrong)) == .wrong, "one wrong character of a join code is caught")
+                }
+                guard place + 1 < right.count, right[place] != right[place + 1] else { continue }
+                var swapped = right; swapped.swapAt(place, place + 1)
+                precondition(JoinCode.read(String(swapped)) == .wrong, "two swapped characters of a join code are caught")
+            }
+        }
     }
 }

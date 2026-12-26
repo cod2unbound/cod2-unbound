@@ -175,9 +175,12 @@ changed it) to this Mac:
    page shows under "On your network".
 2. When macOS asks whether CoD2 Unbound's server may accept incoming
    connections, allow it.
-3. Give players your public address and the port. CoD2 Unbound can't see from
-   inside your network whether the forward works; ask a friend to try, or use
-   "The Internet" so the server shows in the public list.
+3. Choose "The Internet" under "Who can join". While the server's page is open,
+   CoD2 Unbound looks for it in the public list and says when it was seen
+   there. That proves that the list reached your server, not that every friend
+   can: ask one to try.
+4. Give players the join code or the address that the page shows under "Over
+   the internet". A join code is the address in a short form.
 
 Keep the Mac awake while the server runs. The admin password travels
 unencrypted, as it always has in this game: use one you use nowhere else.

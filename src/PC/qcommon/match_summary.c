@@ -81,6 +81,8 @@ static int MatchSummary_Window(void)
 #if defined(__APPLE__)
     extern int MacDisplay_WindowState(void);
     return MacDisplay_WindowState();
+#elif COD2_HOSTED
+#include "match_summary/01.inc"
 #else
     return -1;
 #endif

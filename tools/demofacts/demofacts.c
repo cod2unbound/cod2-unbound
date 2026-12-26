@@ -143,7 +143,7 @@ static const char *const ends[] = { "null", "\"eliminated\"", "\"time\"", "\"exp
 
 static void PutRounds(const demoFacts_t *facts, int part)
 {
-    int i, number = 0;
+    int i, k, number = 0;
 
     Print(",\"rounds\":[");
     for (i = 0; i < facts->roundCount; ++i) {
@@ -159,7 +159,10 @@ static void PutRounds(const demoFacts_t *facts, int part)
         PutKeyNumber("allies", round->allies);
         Print(",");
         PutKeyNumber("axis", round->axis);
-        Print("}");
+        Print(",\"played\":[");
+        for (k = 0; k < round->playedCount; ++k)
+            Print("%s%d", k ? "," : "", round->played[k]);
+        Print("]}");
         ++number;
     }
     Print("]");
@@ -200,8 +203,8 @@ static void PutKills(const demoFacts_t *facts, int part)
         } else {
             Print("\"weapon\":null,\"weaponName\":null");
         }
-        Print(",\"way\":%s,\"withBomb\":%s,\"fromKillCam\":%s}", ways[kill->way], kill->withBomb ? "true" : "false",
-              kill->fromKillCam ? "true" : "false");
+        Print(",\"way\":%s,\"withBomb\":%s,\"fromKillCam\":%s,\"teamKill\":%s}", ways[kill->way],
+              kill->withBomb ? "true" : "false", kill->fromKillCam ? "true" : "false", kill->teamKill ? "true" : "false");
         any = 1;
     }
     Print("]");
@@ -239,6 +242,17 @@ static void PutPart(const demoFacts_t *facts, int number)
         if (facts->killCams[i].part != number)
             continue;
         Print("%s[%lld,%lld]", any ? "," : "", (long long)facts->killCams[i].start, (long long)facts->killCams[i].end);
+        any = 1;
+    }
+    /* All of it for the player who recorded, the least it can have been for the others. */
+    Print("],\"fired\":[");
+    for (i = any = 0; i < facts->firedCount; ++i) {
+        if (facts->fired[i].part != number)
+            continue;
+        Print("%s{", any ? "," : "");
+        PutKeyNumber("round", RoundNumber(facts, facts->fired[i].round));
+        Print(",\"player\":%d,\"shots\":%d,\"grenades\":%d}", facts->fired[i].player, facts->fired[i].shots,
+              facts->fired[i].grenades);
         any = 1;
     }
     Print("],\"scoreboard\":");

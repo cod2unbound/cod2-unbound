@@ -531,12 +531,29 @@ test('Connect to Address says why it cannot join and never offers to', async t =
     t.mock.timers.tick(600);
     assert.equal(view.connectLine()?.tone, text ? 'bad' : undefined);
   }
+  // Nor is a join code that can't be right, or one for somebody's own network.
+  for (const [text, expected] of [['SC07-26GZ', /can’t be right/], ['R2M0-256A', /host’s own network/]]) {
+    view.setTarget(text);
+    t.mock.timers.tick(600);
+    assert.match(view.connectLine().text, expected);
+    assert.equal(view.connectLine().tone, 'bad');
+    view.joinTarget();
+  }
+  assert.equal(asked, before);
+  // A right code asks its address.
+  result = 'silent';
+  view.setTarget(' sc07 266z');
+  assert.equal(view.connectLine().text, 'Asking 203.0.113.24:28960…');
+  t.mock.timers.tick(600);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(asked, before + 1);
+  assert.match(view.connectLine().help, /^The code itself is right/);
   // Closing the sheet takes the question back.
   view.setTarget('198.51.100.7');
   view.closeConnect();
   t.mock.timers.tick(600);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(asked, before);
+  assert.equal(asked, before + 1);
   assert.equal(sent.length, 0);
 });
 

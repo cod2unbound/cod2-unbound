@@ -25,6 +25,8 @@
             <SolidColorBrush x:Key="control" Color="#FFC99A4C" />
             <SolidColorBrush x:Key="caution" Color="#FFE2BD72" />
             <SolidColorBrush x:Key="compare" Color="#FF7FB0FF" />
+            <SolidColorBrush x:Key="allies" Color="#FF5B9BF0" />
+            <SolidColorBrush x:Key="axis" Color="#FFE0803A" />
             <SolidColorBrush x:Key="positive" Color="#FF9FC58D" />
             <SolidColorBrush x:Key="negative" Color="#FFFF7A6B" />
             <SolidColorBrush x:Key="separator" Color="#0EFFFFFF" />
@@ -135,6 +137,8 @@
             <SolidColorBrush x:Key="control" Color="#FF55622F" />
             <SolidColorBrush x:Key="caution" Color="#FF6B4A12" />
             <SolidColorBrush x:Key="compare" Color="#FF2A5DB0" />
+            <SolidColorBrush x:Key="allies" Color="#FF2A5DB0" />
+            <SolidColorBrush x:Key="axis" Color="#FFB4481A" />
             <SolidColorBrush x:Key="positive" Color="#FF3A7236" />
             <SolidColorBrush x:Key="negative" Color="#FFB3261E" />
             <SolidColorBrush x:Key="separator" Color="#1A504628" />
@@ -244,6 +248,8 @@
             <SolidColorBrush x:Key="control" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="caution" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="compare" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="allies" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="axis" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="positive" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="negative" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="separator" Color="{ThemeResource SystemColorWindowTextColor}" />

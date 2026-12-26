@@ -702,8 +702,8 @@ function ConnectDialog({ browser }: { browser: ServerBrowser }) {
               autoFocus
               value={connect.target}
               onChange={event => browser.setTarget(event.target.value)}
-              placeholder="Address, name or join link"
-              aria-label="Server address"
+              placeholder="Address, join code or link"
+              aria-label="Server address or join code"
               aria-invalid={bad || undefined}
               autoComplete="off"
               spellCheck={false}

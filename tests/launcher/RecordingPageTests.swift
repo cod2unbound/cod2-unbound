@@ -28,7 +28,7 @@ import Foundation
     static func main() async throws {
         fixtures = URL(fileURLWithPath: CommandLine.arguments[1])
         scratch = URL(fileURLWithPath: CommandLine.arguments[2])
-        try answers(); try pages(); try names()
+        try answers(); try pages(); try numbers(); try saved(); try names()
         try await programs(); try await rows(); try await openPage()
         if CommandLine.arguments.count > 4 {
             try await real(URL(fileURLWithPath: CommandLine.arguments[3]), folder: URL(fileURLWithPath: CommandLine.arguments[4]))
@@ -104,6 +104,44 @@ import Foundation
         let cut = page(RecordingReading(try answer("state-cut.json")))!
         check(cut.parts[0].rounds.last?.score == "Cut off" && cut.parts[0].rounds.last?.length == "0:12" && cut.length == "4:35", "the round the file ends in")
         try madeUp()
+    }
+
+    /// The numbers of original-named.json were counted by hand from the kill lines of the server's own log; the shots from
+    /// the recorder's magazine in the recording. Shots of the others have no log to hold them against.
+    static func numbers() throws {
+        guard let page = page(RecordingReading(try answer("original-named.json"))), let part = page.parts.first else { return check(false, "the named recording has a page") }
+        let players = part.teams.flatMap(\.players)
+        func of(_ name: String) -> RecordingStatistics { players.first { $0.name == name }?.statistics ?? .init() }
+        let own = of("Sgt. Morrow")
+        check(own.kills == 9 && own.deaths == 0 && own.headShots == 1 && own.firstKills == 0 && own.bigRounds == 1 && own.teamKills == 0, "the recorder's numbers: \(own)")
+        check(own.weapons == [.init(name: "Thompson", kills: 8), .init(name: "Head shot", kills: 1)] && own.weaponMissing, "the recorder's kills by weapon: \(own.weapons)")
+        check(own.rounds.map(\.kills) == [2, 2, 1, 3, 0, 1] && own.rounds.map(\.word) == ["Lived", "Lived", "Lived", "Lived", "Lived", ""], "the recorder's rounds: \(own.rounds.map(\.spoken))")
+        check(own.shots == .init(value: 287, atLeast: false) && own.grenades == .init(value: 0, atLeast: false), "the recorder's own shots")
+        let hand: [(String, kills: Int, deaths: Int, first: Int)] = [("kestrel", 5, 2, 3), ("Aurora", 6, 5, 2), ("Quill", 2, 4, 0), ("Mako", 2, 3, 1), ("rook", 2, 5, 0), ("nyx", 5, 2, 0), ("Tamsin", 0, 4, 0), ("vargr", 1, 5, 0), ("PIKE", 3, 5, 0)]
+        for (name, kills, deaths, first) in hand {
+            let numbers = of(name)
+            check(numbers.kills == kills && numbers.deaths == deaths && numbers.firstKills == first, "\(name): \(numbers.kills) kills, \(numbers.deaths) deaths, \(numbers.firstKills ?? -1) first kills")
+            check(numbers.shots?.atLeast == true, "\(name): shots are at least")
+        }
+        check(of("Aurora").rounds.map(\.kills) == [0, 2, 0, 2, 0, 2] && of("Aurora").rounds.map(\.word) == ["Died", "Died", "Died", "Died", "Lived", "Died"], "Aurora's rounds: \(of("Aurora").rounds.map(\.spoken))")
+        check(players.reduce(0) { $0 + $1.statistics.deaths } == part.kills.count && part.kills.count == 35, "every kill is somebody's death")
+        check(part.rounds.map(\.why) == ["Eliminated", "Eliminated", "Eliminated", "Time ran out", "Time ran out", ""] && part.rounds[3].ended == "Axis won · time ran out", "why the rounds ended: \(part.rounds.map(\.ended))")
+    }
+
+    /// What Save Statistics writes: a table a spreadsheet reads as text and numbers, and JSON a program reads.
+    static func saved() throws {
+        check(RecordingExport.cell("=1+1") == "\"'=1+1\"" && RecordingExport.cell("  +1") == "\"  '+1\"" && RecordingExport.cell("a;-1") == "\"a;'-1\"" && RecordingExport.cell("x=1") == "\"x=1\"", "no name is a formula")
+        let reading = RecordingReading(try answer("original-named.json"))
+        guard let page = page(reading) else { return check(false, "the named recording has a page") }
+        let table = RecordingExport.table.text(reading, page: page, recording: "a.dm_1").components(separatedBy: "\r\n")
+        check(table.count == 12 && table[0].hasPrefix("\u{feff}\"Map\",\"Player\"") && table[11].isEmpty, "one row for each player")
+        check(table.contains { $0 == "\"Toujane\",\"Sgt. Morrow\",\"Allies\",\"Yes\",,9,0,1,0,0,0,1,0,287,,0," }, "the recorder's row: \(table[1])")
+        check(table.contains { $0.hasPrefix("\"Toujane\",\"Mako\",\"Allies\",\"\",,2,3,0,0,0,1,0,0,,") && $0.hasSuffix(",,") }, "another player's shots stand under at least")
+        let json = RecordingExport.json.text(reading, page: page, recording: "a \"b\".dm_1")
+        let read = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
+        let map = (read?["maps"] as? [[String: Any]])?.first, players = map?["players"] as? [[String: Any]]
+        check(read?["recording"] as? String == "a \"b\".dm_1" && (map?["kills"] as? [Any])?.count == 35 && (map?["rounds"] as? [Any])?.count == 6 && players?.count == 10, "the JSON is whole")
+        check(players?.first?["shots"] as? Int == 287 && players?.first?["shotsAtLeast"] is NSNull && players?.last?["shots"] is NSNull, "unknown is null")
     }
 
     /// Kinds of kills, half-time, no scoreboard, nobody killed: not in our recordings.
@@ -295,12 +333,12 @@ import Foundation
 
     static func real(_ tool: URL, folder: URL) async throws {
         let recordings = ((FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []).filter { $0.pathExtension == "dm_1" }
-        check(recordings.count == 10, "ten recordings (\(recordings.count))")
+        check(recordings.count == 11, "eleven recordings (\(recordings.count))")
         for url in recordings.sorted(by: { $0.path < $1.path }) {
             let name = url.deletingPathExtension().lastPathComponent
             let header = RecordingHeader(await RecordingProgram.read(url, header: true, tool: tool))
             let reading = RecordingReading(await RecordingProgram.read(url, header: false, tool: tool))
-            check(header?.server == "^3Harbor ^7Lantern", "\(name): the first message")
+            check(header.map { RecordingText.plain($0.server) } == "Harbor Lantern", "\(name): the first message")
             check(reading == RecordingReading(try answer(name + ".json")), "\(name): the same facts as its fixture")
         }
         print("The real program ran on \(recordings.count) recordings")

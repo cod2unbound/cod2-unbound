@@ -65,12 +65,14 @@
                 </Border>
                 <Border x:Name="SidePanel" Grid.Column="1" Grid.RowSpan="2" Style="{StaticResource GroupCard}" Padding="0,4,0,4">
                     <Grid RowDefinitions="Auto,Auto,*,Auto">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="4,0,12,0">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="4,0,12,0">
                             <SelectorBar x:Name="Side" SelectionChanged="OnSideChanged" AutomationProperties.Name="Show">
                                 <SelectorBarItem x:Name="KillsSide" Text="Kills" />
                                 <SelectorBarItem x:Name="PlayersSide" Text="Players" />
                             </SelectorBar>
-                            <Button x:Name="WatchRound" Grid.Column="1" Style="{StaticResource QuietButton}" Click="OnWatchRound"
+                            <TextBlock x:Name="Ended" Grid.Column="1" Style="{StaticResource SecondaryCaption}" TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                            <Button x:Name="WatchRound" Grid.Column="2" Style="{StaticResource QuietButton}" Click="OnWatchRound"
                                     VerticalAlignment="Center" Visibility="Collapsed">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <FontIcon FontFamily="{StaticResource FluentRegular}" Glyph="{StaticResource FluentPlayOutline}" FontSize="14" />
@@ -82,9 +84,15 @@
                         <ListView x:Name="Kills" Grid.Row="2" SelectionMode="Single" TabNavigation="Once" IsSwipeEnabled="False"
                                   ItemTemplate="{StaticResource RecordingRow}" ItemContainerStyle="{StaticResource RecordingListItem}"
                                   ContainerContentChanging="OnRowShown" SelectionChanged="OnKillChosen" PreviewKeyDown="OnListKeyDown" />
-                        <ListView x:Name="Players" Grid.Row="2" SelectionMode="None" TabNavigation="Once" IsSwipeEnabled="False" Margin="0,6,0,0"
+                        <ListView x:Name="Players" Grid.Row="2" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnPlayerClicked"
+                                  TabNavigation="Once" IsSwipeEnabled="False" Margin="0,6,0,0"
                                   ItemTemplate="{StaticResource RecordingRow}" ItemContainerStyle="{StaticResource RecordingListItem}"
                                   ContainerContentChanging="OnRowShown" AutomationProperties.Name="Players" />
+                        <!-- One player takes the place of the list. -->
+                        <ScrollViewer x:Name="PlayerRoom" Grid.Row="2" Visibility="Collapsed" HorizontalScrollMode="Disabled"
+                                      HorizontalScrollBarVisibility="Disabled" SizeChanged="OnPlayerRoomSized">
+                            <StackPanel x:Name="PlayerBody" Spacing="16" Padding="16,10,16,14" />
+                        </ScrollViewer>
                         <TextBlock x:Name="Nobody" Grid.Row="2" Style="{StaticResource SecondaryText}" HorizontalAlignment="Center"
                                    VerticalAlignment="Top" Margin="16,110,16,0" />
                         <TextBlock x:Name="KillCams" Grid.Row="3" Style="{StaticResource SecondaryCaption}" Margin="16,8,16,10" />

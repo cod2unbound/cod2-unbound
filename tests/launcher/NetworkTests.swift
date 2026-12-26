@@ -15,6 +15,15 @@ import Foundation
                 }
             }
             precondition(answered > 0)
+            // What the page of a public server asks. The address itself is never printed.
+            let own = await ServerQueries.ownAddress()
+            print("The CoD2x list \(own == nil ? "did not say" : "said") which internet address this Mac has.")
+            precondition(own != nil)
+            for engine in GameEngine.allCases {
+                let (listed, whole) = await ServerQueries.listed(in: ServerQueries.lists(engine), engine: engine)
+                print("The lists of \(engine): \(listed.count) servers, \(whole ? "one of them whole" : "none of them whole").")
+                precondition(whole && !listed.isEmpty)
+            }
             print("PASS: Network.framework live discovery \(addresses.count) endpoints, \(answered) status/info responses, measured first-reply RTT")
             return
         }

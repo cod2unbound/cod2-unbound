@@ -143,7 +143,7 @@ enum HostingParity {
         let downloads: [String: Any] = ["files": downloadFiles.map { ["path": $0.0, "bytes": $0.1] }, "record": downloadRecord.base64EncodedString(), "listed": listed]
         for (path, _) in downloadFiles { try FileManager.default.removeItem(at: downloadHome.appendingPathComponent(path)) }
         try FileManager.default.removeItem(at: downloadHome)
-        return ["configs": configs, "status": statuses, "kicks": try KickParity.build(), "joinAgain": KickParity.joinAgain(), "listing": listing.base64EncodedString(), "releases": releases, "configName": HostingConfig.configName,
+        return ["configs": configs, "status": statuses, "kicks": try KickParity.build(), "joinAgain": KickParity.joinAgain(), "listing": listing.base64EncodedString(), "releases": releases, "configName": HostingConfig.configName, "publicList": PublicListParity.build(),
                 "custom": ["archives": archives, "content": contentJSON, "cases": customCases, "limits": limits,
                            "summary": HostingCustom.summary(content), "footer": HostingCustom.footer(content), "sizes": sizes,
                            "names": names, "folders": folders, "serverLines": serverLines, "downloads": downloads,
@@ -184,6 +184,29 @@ enum HostingParity {
             directory += le(0x02014b50, 4) + le(20, 2) + le(20, 2) + same + le(0, 10) + le(offset, 4) + name
         }
         return Data(body + directory + le(0x06054b50, 4) + le(0, 4) + le(entries.count, 2) + le(entries.count, 2) + le(directory.count, 4) + le(body.count, 4) + le(0, 2))
+    }
+}
+
+/// What the public list proves about a server, and what the page says then.
+enum PublicListParity {
+    static func build() -> [String: Any] {
+        let own = "203.0.113.24", there = ["198.51.100.7:28960", "203.0.113.24:28960"]
+        let looks: [(own: String?, port: Int, others: [Int], listed: [String], answered: Bool, seconds: Int)] = [
+            (own, 28960, [], there, true, 600), (own, 28960, [28960], there, true, 600), (own, 28960, [], there, false, 5), (nil, 28960, [], there, true, 600),
+            (own, 28961, [], there, true, 600), (own, 28961, [28960], there, true, 600), (own, 28961, [28960], there, true, 179), (own, 28961, [28960], there, true, 180),
+            (own, 28961, [28960], there, false, 600), (own, 28960, [28961], ["203.0.113.24:28961", "203.0.113.24:40123"], true, 600),
+            (own, 28960, [], ["203.0.113.24:40124", "203.0.113.24:40123"], true, 600), (own, 28960, [], ["203.0.113.240:28960", "203.0.113.24", "203.0.113.24:x"], true, 600),
+            (own, 28960, [], [], true, 600), (own, 28960, [], [], false, 600)]
+        let answers = ["getIpResponse \"203.0.113.24:41000\"", "getIpResponse \"192.168.1.20:41000\"", "getIpResponse \"\"", "getIpResponse 203.0.113.24", "getIpResponse 203.0.113.24:41000\n\0", "getIpResponse 192.168.1.20", "getIpResponse 100.64.0.9", "getIpResponse 0.0.0.0",
+                       "getIpResponse name.example", "getIpResponse", "getIpResponse 203.0.113.24 more", "getIp 203.0.113.24", ""]
+        return ["looks": looks.map { look -> [String: Any] in
+            let found = HostingLookup.result(own: look.own, port: look.port, others: Set(look.others), listed: look.listed, answered: look.answered,
+                                             runningFor: Double(look.seconds), at: Date(timeIntervalSince1970: 0))
+            return ["own": look.own as Any? ?? NSNull(), "port": look.port, "others": look.others, "listed": look.listed, "answered": look.answered, "seconds": look.seconds,
+                    "state": found.state.rawValue, "address": found.address as Any? ?? NSNull(), "title": found.title(time: "20:14"),
+                    "detail": found.detail(port: look.port).replacingOccurrences(of: "this Mac", with: "this computer")]
+        }, "answers": answers.map { ["packet": $0, "address": WireParser.ownAddress(WireParser.marker + Data($0.utf8)) as Any? ?? NSNull()] },
+           "network": [HostingLookup.networkTitle, HostingLookup.networkDetail]]
     }
 }
 

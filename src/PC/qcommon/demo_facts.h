@@ -26,8 +26,10 @@ enum {
     DEMO_MAX_KILLS = 20000,
     DEMO_MAX_BOMB_EVENTS = 2000,
     DEMO_MAX_KILL_CAMS = 20000,
+    DEMO_MAX_FIRED = 30000,
     DEMO_MAX_MESSAGES = 2000000,
-    DEMO_SCORE_ROWS = 64
+    DEMO_SCORE_ROWS = 64,
+    DEMO_ROUND_PLAYERS = 64
 };
 
 typedef enum {
@@ -80,7 +82,18 @@ typedef struct {
     demoWay_t way;
     int withBomb;         /* in the snapshot in which the bomb went off */
     int fromKillCam;      /* seen only in a kill cam: the recorder was watching one when it happened */
+    int teamKill;         /* by a player of the victim's own team, in a mode with teams */
 } demoKill_t;
+
+/* What one player fired and threw between two restarts; nothing is listed for a player who did neither.
+ * For the player who recorded it is all of it: that player's own state is in every snapshot. Of the others a recording
+ * has what the server sent to that player, so it is the least they can have fired. A shot of a machine gun on a mount is not in it. */
+typedef struct {
+    int part, round;      /* round is -1 outside a round */
+    int player;
+    int64_t start;        /* of that stretch */
+    int shots, grenades;  /* smoke grenades too */
+} demoFired_t;
 
 typedef struct {
     int64_t time;
@@ -96,6 +109,9 @@ typedef struct {
     demoTeam_t winner;    /* DEMO_TEAM_NONE: a draw, or not ended */
     demoRoundEnd_t how;
     int allies, axis;     /* the score after it, -1 when not recorded */
+    /* Who was on a side from its start until it was decided. Nobody when either is not in the recording. */
+    short played[DEMO_ROUND_PLAYERS];
+    int playedCount;
 } demoRound_t;
 
 typedef struct {
@@ -148,8 +164,9 @@ typedef struct {
     demoKill_t *kills;
     demoBombEvent_t *bombs;
     demoKillCam_t *killCams;
+    demoFired_t *fired;
     demoIndex_t *index;
-    int partCount, playerCount, roundCount, killCount, bombCount, killCamCount, indexCount;
+    int partCount, playerCount, roundCount, killCount, bombCount, killCamCount, firedCount, indexCount;
 } demoFacts_t;
 
 /* Fills `buffer` with up to `length` bytes and returns how many; fewer means the end. */

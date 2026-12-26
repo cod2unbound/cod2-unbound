@@ -555,7 +555,7 @@ public sealed partial class HostingPage
         };
     }
 
-    private static Grid FormRow(string title, TextBlock? detail, FrameworkElement action)
+    private static Grid FormRow(string title, FrameworkElement? detail, FrameworkElement action)
     {
         var row = Columns(8, new GridLength(1, GridUnitType.Star), GridLength.Auto);
         row.Style = StyleFor("FormRow");

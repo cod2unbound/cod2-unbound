@@ -122,6 +122,7 @@ test('a recording’s page is read once, and one that was left is not shown', as
   await reading;
   assert.equal(library.state.recording.reading.state, 'facts');
   assert.ok(library.state.recording.page.parts[0].rounds.length > 0);
+  assert.match(library.state.recording.saved('table'), /^\uFEFF"Map","Player"/);
   await library.load();
   await library.openRecording('one.dm_1');
   assert.deepEqual(asked, [['one.dm_1', false]]);
