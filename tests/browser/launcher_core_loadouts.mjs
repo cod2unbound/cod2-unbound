@@ -215,7 +215,7 @@ const matches = await core('matches');
   });
   cases('extras', 'loadouts', row => assert.equal(names.profileIdentifier(row.input, existing), row.id), row => row.input);
   cases('extras', 'duration', row => assert.equal(matches.matchDuration(row.seconds), row.result), row => row.seconds);
-  leaveOut('extras', ['addresses'], 'run by launcher_core_address.mjs');
+  leaveOut('extras', ['addresses', 'joinCodes', 'joinTyped'], 'run by launcher_core_address.mjs');
   leaveOut('extras', ['cod2x'], 'run by launcher_core_cod2x.mjs');
   leaveOut('extras', ['artwork', 'contrast', 'input', 'library', 'preferences', 'session'],
     'saved servers, pictures, mouse setup and start of the desktop launchers: not part of these rules');

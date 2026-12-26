@@ -23,6 +23,19 @@ export function Group({ className, inGlass = false, ...props }: React.ComponentP
 }
 
 /** One row: an optional symbol, a title with help under it, and the row's controls at the end. */
+/* A row whose words need its whole width: the title beside its controls, everything else under both. */
+export function WideRow({ title, controls, children }: { title: string; controls: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5 px-5 py-2.25">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <span className="text-sm text-foreground">{title}</span>
+        <span className="flex shrink-0 items-center gap-2">{controls}</span>
+      </div>
+      {children}
+    </div>
+  )
+}
+
 export function Row({
   className,
   icon,
