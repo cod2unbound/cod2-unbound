@@ -68,6 +68,7 @@ internal sealed partial class LinuxLauncherSession
 
     internal async Task InitializeAsync(bool hasStoredKey, CancellationToken token = default)
     {
+        StopSteamWatch();
         Preferences = new(await storage.ReadAsync(token), storage, paths.Data, () => Setup.DataPath, Processes.Binaries);
         completed = await paths.Config.ReadAsync(SetupSession.CompletionFile, token) is not null;
         var path = await paths.Config.ReadAsync(SetupSession.DataPathFile, token);
@@ -100,6 +101,7 @@ internal sealed partial class LinuxLauncherSession
 
     private async Task BeginAsync(string preferred, bool hasKey, bool review, CancellationToken token)
     {
+        StopSteamWatch();
         var installs = await discovery.DiscoverAsync(token);
         if (preferred.Length > 0 && !installs.Any(copy => copy.DataPath == preferred))
             installs = installs.Insert(0, new(preferred, []));
@@ -125,6 +127,7 @@ internal sealed partial class LinuxLauncherSession
 
     internal bool CancelReview()
     {
+        StopSteamWatch();
         if (previous is null || !Setup.Cancel()) return false;
         Setup = previous;
         previous = null;
@@ -134,6 +137,7 @@ internal sealed partial class LinuxLauncherSession
 
     internal async Task<bool> AcceptFolderAsync(CancellationToken token = default)
     {
+        StopSteamWatch();
         if (Setup.Step != SetupStep.Data) return false;
         if (!await Task.Run(async () => await Setup.ContinueAsync(cancellationToken: token), token))
             return false;
@@ -145,6 +149,7 @@ internal sealed partial class LinuxLauncherSession
 
     internal async Task<bool> FinishAsync(CancellationToken token = default)
     {
+        StopSteamWatch();
         if (Setup.Step != SetupStep.Ready || OwnFolder(Setup.DataPath)) return false;
         await using var launch = await LinuxGameSession.OpenLeaseAsync(Home, ".launcher-start.lock", token);
         if (Running()) throw new ConfigProfileException(ConfigProfileFailure.GameRunning);
