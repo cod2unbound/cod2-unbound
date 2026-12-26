@@ -48,10 +48,13 @@ extern DxGlobals dx;
 extern materialCommands_t tess;
 extern const dvar_t *r_rendererInUse;
 extern const dvar_t *r_fullbright;
+extern const dvar_t *sc_enable;
+extern void MatrixIdentity44(float (*out)[4]);
+extern void RB_ChangeGenTexCoords(int samplerIndex, int genTexCoords);
 
 enum { PREPARE_WAIT_MS = 400, NO_LIGHTMAP = 0x1f, MAX_MATERIALS = 1024, ARG_CODE_SAMPLER = 3 };
 
-enum { SORT_KEY_EFFECTS = 25, STATE1_DECAL = 0x30 };
+enum { SORT_KEY_EFFECTS = 25, STATE1_DECAL = 0x30, LIGHTS_DX7 = 8 };
 
 static int emissive; /* the technique this frame's effects are drawn with */
 static unsigned char worldLightmap[MAX_MATERIALS]; /* 1 + the lightmap of a surface with this material */
@@ -194,6 +197,53 @@ static void PrepareLayerEffects(void)
     }
 }
 
+/* The DirectX 7 look lights a model with as many of the device's lights as the place it
+ * stands in needs, all of them directional (rb_light.c: RB_DeriveEntityLights), and each
+ * number has a program of its own. The game sets every light anew for each lit model. */
+static void SetLightsDx7(int count)
+{
+    typedef HRESULT (*LightEnableFn)(void *, DWORD, BOOL);
+    typedef HRESULT (*SetLightFn)(void *, DWORD, const D3DLIGHT9 *);
+    void *device = dx.device, **vtable = *(void ***)device;
+    D3DLIGHT9 light;
+
+    memset(&light, 0, sizeof light);
+    light.Type = D3DLIGHT_DIRECTIONAL;
+    light.Direction.z = 1.0f;
+    for (int i = 0; i < LIGHTS_DX7; ++i) {
+        if (i < count)
+            ((SetLightFn)vtable[0xcc / 4])(device, (DWORD)i, &light);
+        ((LightEnableFn)vtable[0xd4 / 4])(device, (DWORD)i, i < count);
+    }
+}
+
+static void PrepareModelsDx7(int fogged)
+{
+    for (int count = 1; count <= LIGHTS_DX7; ++count) {
+        SetLightsDx7(count);
+        PrepareAll(TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_GENERIC);
+        PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL + fogged, VERTDECL_GENERIC);
+    }
+    SetLightsDx7(0);
+}
+
+/* Soldiers' shadows (r_shadowcookie.c): the soldier into a small picture, blurred there,
+ * and then the ground, the walls and the props it falls on. */
+static void PrepareShadows(void)
+{
+    if (!sc_enable->current.enabled || !dx.renderTargets[R_RENDERTARGET_SHADOWCOOKIE].colorSurface ||
+        !dx.renderTargets[R_RENDERTARGET_DYNAMICSHADOWS].colorSurface)
+        return;
+    RB_SetRenderTarget(R_RENDERTARGET_SHADOWCOOKIE);
+    PrepareAll(TECHNIQUE_SHADOWCOOKIE_CASTER, VERTDECL_GENERIC);
+    Prepare(rgp.shadowCookieBlurMaterial, TECHNIQUE_UNLIT, VERTDECL_GENERIC, NO_LIGHTMAP);
+    RB_SetRenderTarget(R_RENDERTARGET_DYNAMICSHADOWS);
+    PrepareWorld(TECHNIQUE_SHADOWCOOKIE_RECEIVER);
+    PrepareAll(TECHNIQUE_SHADOWCOOKIE_RECEIVER, VERTDECL_GENERIC);
+    PrepareAll(TECHNIQUE_SHADOWCOOKIE_RECEIVER, VERTDECL_STATICMODELCACHE);
+    RB_SetRenderTarget(R_RENDERTARGET_FRAME_BUFFER);
+}
+
 void RB_PreparePipelines(void)
 {
     const GfxWorld *world = rgp.world;
@@ -205,6 +255,8 @@ void RB_PreparePipelines(void)
     GfxEntityLighting *lighting = backEnd.currentEntityLighting;
     Bool flat = backEnd.projection2D;
     GfxLightDef *lights[2] = { backEnd.light[0].def, backEnd.light[1].def };
+    const GfxViewParms *view = backEnd.viewParms;
+    static GfxViewParms standIn;
 
     if (!world || !rgp.dlightDef || r_fullbright->current.enabled)
         return;
@@ -228,6 +280,13 @@ void RB_PreparePipelines(void)
     backEnd.currentEntityLighting = NULL;
     backEnd.light[0].def = backEnd.light[1].def = rgp.dlightDef; /* no light is set before the first scene */
 
+    /* Nor is there a camera: the DirectX 7 look takes reflections from it. */
+    MatrixIdentity44(standIn.viewMatrix.m);
+    MatrixIdentity44(standIn.projectionMatrix.m);
+    MatrixIdentity44(standIn.viewProjectionMatrix.m);
+    MatrixIdentity44(standIn.inverseViewProjectionMatrix.m);
+    backEnd.viewParms = &standIn;
+
     MacD3D9_PrepareDraws(dx.device, 1, 0);
 
     /* The HUD's pictures go onto the back buffer, in two dimensions. */
@@ -250,6 +309,10 @@ void RB_PreparePipelines(void)
     PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL_CACHED + fogged, VERTDECL_STATICMODELCACHE);
     PrepareAll(emissive, VERTDECL_STATICMODELCACHE);
     PrepareWorld(TECHNIQUE_SKY);
+    if (dx7)
+        PrepareModelsDx7(fogged);
+    PrepareShadows();
+    RB_PrepareSceneTarget(1);
     if (!dx7) {
         if (feather) {
             RB_SetRenderTarget(R_RENDERTARGET_FLOAT_Z);
@@ -273,6 +336,14 @@ void RB_PreparePipelines(void)
 
     RB_PrepareSceneTarget(0);
     MacD3D9_PrepareDraws(dx.device, 0, PREPARE_WAIT_MS);
+
+    /* A reflection's transform is set when a stage starts to reflect, not in every draw:
+     * the first real one has to set its own, from the real camera. */
+    if (dx7) {
+        RB_ChangeGenTexCoords(0, 0);
+        RB_ChangeGenTexCoords(1, 0);
+    }
+    backEnd.viewParms = view;
 
     backEndData->fogSettings = fog;
     backEnd.resolvedPostSunTarget = postSun;
