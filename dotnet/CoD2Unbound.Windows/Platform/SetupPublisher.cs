@@ -135,7 +135,7 @@ internal static class SetupPublisher
             return bytes;
         }
 
-        static LauncherUpdateException Unexpected() => new("Setup held something else than its signature at its end.");
+        static LauncherUpdateException Unexpected() => new("Setup has something other than its signature at its end.");
     }
 
     private static void VerifyPublisher(nint state, bool offlineFixture)
