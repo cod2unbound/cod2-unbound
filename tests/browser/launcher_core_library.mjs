@@ -10,6 +10,8 @@ const log = await core('log-filter');
 const words = await core('recording-text');
 const {readRecording, readRecordingHeader} = await core('recording-facts');
 const {killsTitle, recordingPage, recordingWords, weaponName, weaponNames} = await core('recording-page');
+const numbers = await core('recording-statistics');
+const {exportName, exportText, exportWords, tableCell} = await core('recording-export');
 const {RecordingRows, watchArguments} = await core('recording-rows');
 const matches = await core('matches');
 
@@ -53,8 +55,16 @@ cases('recordings', 'pages', row => {
     map: part.mapName, scoreboard: part.hasScoreboard,
     rounds: part.rounds.map(({part: _part, ...round}) => ({...round, title: killsTitle(page, {part: part.id, number: round.number})})),
     kills: part.kills.map(({part: _part, ...kill}) => kill),
-    teams: part.teams,
+    note: numbers.playersNote(part, recordingWords.noScoreboard),
+    columns: numbers.playerColumns(part).map(({title: whole, short}) => [whole, short]),
+    teams: part.teams.map(team => ({name: team.name, players: team.players.map(player => ({
+      name: player.name, madeRecording: player.madeRecording, about: numbers.aboutPlayer(player), spoken: numbers.spokenPlayer(player),
+      row: numbers.playerColumns(part).map(column => column.value(player)), figures: numbers.playerFigures(player),
+      rounds: player.numbers.rounds.map(numbers.spokenRound), weapons: player.numbers.weapons,
+      weaponsNote: numbers.weaponsNote(player), shotsTitle: numbers.shotsTitle(player), shotsNote: numbers.shotsNote(player, part),
+    }))})),
   })), parts);
+  for (const [kind, saved] of Object.entries(row.saved ?? {})) assert.equal(exportText(kind, reading, page, 'round "one".dm_1'), saved, kind);
 }, row => row.file ?? row.id);
 cases('recordings', 'headers', row => {
   const header = readRecordingHeader({output: text(row.output), status: row.status});
@@ -65,6 +75,9 @@ cases('recordings', 'texts', row => assert.deepEqual(words.nameRuns(row.text), r
 cases('recordings', 'times', row => assert.deepEqual([words.recordingTime(row.milliseconds), words.spokenTime(row.milliseconds)], [row.shown, row.spoken]), row => row.milliseconds);
 cases('recordings', 'weapons', row => assert.equal(weaponName(weapons, row.file), row.shown), row => row.file);
 cases('recordings', 'launches', row => assert.deepEqual(watchArguments('round.one-2', row.time), row.arguments), row => String(row.time));
+record('recordings', 'save', () => assert.deepEqual({title: exportWords.title, message: exportWords.message('Toujane · Search & Destroy'), note: exportWords.note,
+  kinds: ['table', 'json'].map(kind => ({detail: exportWords.detail[kind], name: exportName('toujane.sd_1110.dm_1', kind)})),
+  cells: recordings.save.cells.map(({text: cell}) => ({text: cell, cell: tableCell(cell)}))}, recordings.save));
 record('recordings', 'words', () => assert.deepEqual({...recordingWords, stopsEarly: recordingWords.stopsEarly('13:44'),
   tooLong: recordingWords.tooLong('13:44'), otherVersion: recordingWords.otherVersion('1.0')}, recordings.words));
 

@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import { ChevronLeftIcon, InfoIcon, LoaderCircleIcon, PlayIcon, TriangleAlertIcon } from "lucide-react"
+import { ChevronLeftIcon, ChevronRightIcon, InfoIcon, LoaderCircleIcon, PlayIcon, TriangleAlertIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import type * as React from "react"
 
@@ -10,12 +10,17 @@ import { Button } from "@/components/ui/button"
 import { mapName } from "@/core/maps"
 import type { RecordingHeader } from "@/core/recording-facts"
 import { killsIn, killsTitle, notRecorded, recordingWords } from "@/core/recording-page"
-import type { PageKill, PagePart, PagePlayer, PageRound, RecordingPage, RoundChoice } from "@/core/recording-page"
+import type { PageKill, PagePart, PagePlayer, PageRound, PageTeam, RecordingPage, RoundChoice } from "@/core/recording-page"
+import {
+  aboutPlayer, playerColumns, playerFigures, playersNote, roundWord, shotsNote, shotsTitle, spokenRound, weaponsNote,
+} from "@/core/recording-statistics"
+import type { PlayerRound } from "@/core/recording-statistics"
 import { cleanName, recordingPlace } from "@/core/recording-text"
 import { features } from "@/lib/features.ts"
 import { stamp } from "@/lib/library"
 import type { LibraryItem, OpenRecording } from "@/lib/library"
 import { tabHash } from "@/lib/library-route"
+import { useWide } from "@/lib/use-wide"
 
 /* The page of one recording: its rounds, kills and players. The words and figures come ready from core. */
 
@@ -172,23 +177,34 @@ const heading = (name: string) => <h3 className="t-label m-0 flex h-9 shrink-0 i
 function Lists({ page, onWatch }: { page: RecordingPage; onWatch: (time: number) => void }) {
   const [round, setRound] = useState<RoundChoice>(null)
   const [side, setSide] = useState<Side>("kills")
+  const [opened, setOpened] = useState<PlayerChoice>(null)
   const hasRounds = page.parts.some(part => part.rounds.length > 0)
   const chosen = round && `${round.part} ${round.number}`
+  const parts = round === null ? page.parts : page.parts.filter(part => part.id === round.part)
+  const ended = round && page.parts.find(part => part.id === round.part)?.rounds.find(({ number }) => number === round.number)?.ended
   return (
     <div className="flex min-h-0 flex-1 gap-4">
       {hasRounds && <Rounds page={page} chosen={chosen} onChoose={setRound} onWatch={onWatch} />}
       <section aria-label={side === "kills" ? "Kills" : "Players"} className="flex min-w-0 flex-1 flex-col rounded-panel border border-border bg-card px-2.5 pbs-3">
         <div className="flex shrink-0 items-center justify-between gap-3 ps-2.5 pe-1.5 pbe-3">
-          <h2 className="t-panel m-0 truncate" aria-live="polite">{side === "players" ? "Players" : killsTitle(page, round)}</h2>
-          <Segments label="Show" value={side} options={[{ value: "kills", label: "Kills" }, { value: "players", label: "Players" }]} onPick={setSide} />
+          <div className="flex min-w-0 items-baseline gap-2.5" aria-live="polite">
+            <h2 className="t-panel m-0 truncate">{side === "players" ? "Players" : killsTitle(page, round)}</h2>
+            {side === "kills" && ended && <span className="shrink-0 text-control text-muted-foreground">{ended}</span>}
+          </div>
+          <Segments label="Show" value={side} options={[{ value: "kills", label: "Kills" }, { value: "players", label: "Players" }]} onPick={picked => {
+            setSide(picked)
+            setOpened(null)
+          }} />
         </div>
         {side === "players"
-          ? <Players parts={round === null ? page.parts : page.parts.filter(part => part.id === round.part)} severalMaps={page.parts.length > 1} />
+          ? <Players parts={parts} severalMaps={page.parts.length > 1} opened={opened} onOpen={setOpened} />
           : <Kills key={chosen} page={page} round={round} onWatch={onWatch} />}
       </section>
     </div>
   )
 }
+
+const scoreColumn = "w-21 shrink-0 text-center xl:w-18"
 
 function Rounds({ page, chosen, onChoose, onWatch }: { page: RecordingPage; chosen: string | null; onChoose: (round: RoundChoice) => void; onWatch: (time: number) => void }) {
   const line = (round: PageRound | null) => {
@@ -199,10 +215,13 @@ function Rounds({ page, chosen, onChoose, onWatch }: { page: RecordingPage; chos
           type="button" data-choice="" className={cn(chooser, "gap-2.5")} tabIndex={id === chosen ? 0 : -1}
           aria-pressed={id === chosen} aria-label={round?.spoken ?? "All rounds"} onClick={() => onChoose(round)}
         >
-          <span className="flex-1 font-semibold whitespace-nowrap tabular-nums">{round?.number ?? "All rounds"}</span>
+          <span className="min-w-0 flex-1 truncate">
+            <span className="font-semibold tabular-nums">{round?.number ?? "All rounds"}</span>
+            {round && <span className="ps-2 text-xs text-tertiary max-xl:hidden">{round.why}</span>}
+          </span>
           {round && (
             <>
-              <span className="w-21 text-center tabular-nums">{round.score}</span>
+              <span className={cn(scoreColumn, "tabular-nums")}>{round.score}</span>
               <span className="w-10 text-end text-xs whitespace-nowrap text-muted-foreground tabular-nums">{round.length}</span>
             </>
           )}
@@ -219,7 +238,7 @@ function Rounds({ page, chosen, onChoose, onWatch }: { page: RecordingPage; chos
   return (
     <section aria-label="Rounds" className="flex w-82.5 shrink-0 flex-col overflow-hidden rounded-panel border border-border bg-card px-2.5 pbs-3.5 max-xl:w-67.5">
       <div aria-hidden className={listLabels}>
-        <span className={cn(chooserColumns, "gap-2.5")}><span className="flex-1">Round</span><span className="w-21 text-center">Allies – Axis</span><span className="w-10 text-end">Length</span></span>
+        <span className={cn(chooserColumns, "gap-2.5")}><span className="flex-1">Round</span><span className={scoreColumn}>Allies – Axis</span><span className="w-10 text-end">Length</span></span>
         {features.jumpsInRecordings && <span className="w-7" />}
       </div>
       <div data-list="rounds" className="min-h-0 flex-1 overflow-y-auto pbe-2.5" onKeyDown={moveFocus}>
@@ -293,43 +312,163 @@ const Who = ({ name, className }: { name: string | null; className?: string }) =
   <span className={cn("min-w-0 flex-4 truncate", className)}>{name === null ? "–" : <RecordedName name={name} />}</span>
 )
 
-function Players({ parts, severalMaps }: { parts: readonly PagePart[]; severalMaps: boolean }) {
+/** A player on one map, whose numbers are open. */
+type PlayerChoice = { readonly part: number; readonly id: number } | null
+
+/** The team by shape as well as color. */
+function TeamMark({ team, className }: { team: string | null; className?: string }) {
+  if (team === null) return null
+  return <span aria-hidden className={cn("size-2.5 shrink-0", team === "Allies" ? "rounded-full bg-allies" : "scale-86 rotate-45 rounded-xs bg-axis", className)} />
+}
+
+function Players({ parts, severalMaps, opened, onOpen }: {
+  parts: readonly PagePart[]
+  severalMaps: boolean
+  opened: PlayerChoice
+  onOpen: (player: PlayerChoice) => void
+}) {
+  // The row to go back to.
+  const [last, setLast] = useState<PlayerChoice>(null)
+  const part = parts.find(({ id }) => id === opened?.part)
+  const player = part?.teams.flatMap(team => team.players).find(({ id }) => id === opened?.id)
+  if (part && player)
+    return <OnePlayer key={`${part.id} ${player.id}`} part={part} player={player} mapName={severalMaps ? part.mapName : null} onBack={() => onOpen(null)} />
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      {parts.map(part => (
-        <div key={part.id} className="pbe-3.5">
-          {severalMaps && <h3 className="m-0 px-2.5 pbs-1.5 pbe-2.5 text-intro font-semibold">{part.mapName}</h3>}
-          {part.teams.map((team, index) => (
-            <table key={index} className="mbe-3.5 w-full table-fixed border-separate border-spacing-0 text-control">
-              <thead>
-                <tr>
-                  <th scope="col" className="t-sec px-2.5 pbe-1.5 text-start">{team.name ?? <span className="sr-only">Player</span>}</th>
-                  {part.hasScoreboard && ["Score", "Deaths"].map(label => <th key={label} scope="col" className="t-label w-20.5 pe-2.5 pbe-1.5 text-end">{label}</th>)}
-                </tr>
-              </thead>
-              <tbody>{team.players.map((player, place) => <PlayerRow key={place} player={player} scores={part.hasScoreboard} />)}</tbody>
-            </table>
-          ))}
-          <p className="t-help m-0 px-2.5">{part.hasScoreboard ? recordingWords.scoreboard : recordingWords.noScoreboard}</p>
+      {parts.map(shown => (
+        <div key={shown.id} className="pbe-3.5">
+          {severalMaps && <h3 className="m-0 px-2.5 pbs-1.5 pbe-2.5 text-intro font-semibold">{shown.mapName}</h3>}
+          <PlayersTable part={shown} last={last?.part === shown.id ? last.id : null} onOpen={id => {
+            setLast({ part: shown.id, id })
+            onOpen({ part: shown.id, id })
+          }} />
+          <p className="t-help m-0 px-2.5 pbs-2">{playersNote(shown, recordingWords.noScoreboard)}</p>
         </div>
       ))}
     </div>
   )
 }
 
-function PlayerRow({ player, scores }: { player: PagePlayer; scores: boolean }) {
-  return (
-    <tr className="h-8.5 hover:bg-hover">
-      <th scope="row" className="truncate rounded-s-well px-2.5 text-start font-semibold">
-        <RecordedName name={player.name} />
-        {player.madeRecording && <span className="font-normal text-tertiary">  made this recording</span>}
+function PlayersTable({ part, last, onOpen }: { part: PagePart; last: number | null; onOpen: (id: number) => void }) {
+  const wide = useWide()
+  const columns = playerColumns(part)
+  const line = (player: PagePlayer) => (
+    <tr key={player.id} className="h-8.5 cursor-pointer hover:row-tones hover:bg-hover" onClick={() => onOpen(player.id)}>
+      <th scope="row" className="rounded-s-well px-2.5 text-start font-semibold">
+        <button
+          type="button" autoFocus={player.id === last}
+          className="flex h-7 w-full min-w-0 cursor-pointer items-center gap-3 rounded-well border-0 bg-transparent p-0 text-start font-semibold text-inherit outline-none focus-visible:outline-3 focus-visible:outline-ring/75 focus-visible:outline-solid"
+        >
+          <TeamMark team={player.team} />
+          <span className="min-w-0 truncate">
+            <RecordedName name={player.name} />
+            {player.madeRecording && <span className="font-normal text-tertiary">  made this recording</span>}
+          </span>
+        </button>
       </th>
-      {scores && (
-        <>
-          <td className="pe-2.5 text-end tabular-nums">{player.score ?? "–"}</td>
-          <td className="rounded-e-well pe-2.5 text-end text-muted-foreground tabular-nums">{player.deaths ?? "–"}</td>
-        </>
-      )}
+      {columns.map(({ title, value }) => {
+        const number = value(player)
+        return <td key={title} className={cn("text-end tabular-nums", !number && "text-tertiary")}>{number ?? "–"}</td>
+      })}
+      <td aria-hidden className="rounded-e-well pe-2.5"><ChevronRightIcon className="ms-auto size-3 text-tertiary" strokeWidth={2} /></td>
     </tr>
+  )
+  const group = ({ name, players }: PageTeam) => (
+    <tbody key={name ?? "all"}>
+      {name !== null && <tr><th scope="rowgroup" colSpan={columns.length + 2} className="t-sec px-2.5 pbs-2 pbe-1 text-start">{name}</th></tr>}
+      {players.map(line)}
+    </tbody>
+  )
+  return (
+    <table className="w-full table-fixed border-separate border-spacing-0 text-control">
+      <thead>
+        <tr>
+          <th scope="col" className="t-label px-2.5 pbe-1.5 text-start">Player</th>
+          {columns.map(({ title, short }) => (
+            <th key={title} scope="col" aria-label={title} className="t-label w-22.5 pbe-1.5 text-end max-xl:w-15">{wide ? title : short}</th>
+          ))}
+          <td className="w-9" />
+        </tr>
+      </thead>
+      {part.teams.map(group)}
+    </table>
+  )
+}
+
+function OnePlayer({ part, player, mapName, onBack }: { part: PagePart; player: PagePlayer; mapName: string | null; onBack: () => void }) {
+  const { rounds, weapons } = player.numbers
+  const most = weapons[0]?.kills ?? 1
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2.5 pbs-1.5 pbe-3.5 max-xl:gap-2.5"
+      onKeyDown={event => {
+        if (event.key !== "Escape") return
+        // Back to the players, and not yet to the list of recordings.
+        event.preventDefault()
+        onBack()
+      }}
+    >
+      <header className="flex shrink-0 items-center gap-2.5">
+        <Button autoFocus className="gap-1 ps-2 pe-3" onClick={onBack}><ChevronLeftIcon aria-hidden />Players</Button>
+        <TeamMark team={player.team} className="ms-1.5" />
+        <h3 className="t-panel m-0 min-w-0 truncate"><RecordedName name={player.name} /></h3>
+        <span className="shrink-0 text-control text-muted-foreground">{[aboutPlayer(player), mapName].filter(Boolean).join(" · ")}</span>
+      </header>
+      <dl className="m-0 flex shrink-0">
+        {playerFigures(player).map(([title, value]) => (
+          <div key={title} className="flex grow basis-0 flex-col gap-1">
+            <dt className="t-help">{title}</dt>
+            <dd className="m-0 text-xl leading-interface font-bold whitespace-nowrap text-numeral tabular-nums max-xl:text-base">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {rounds.length > 0 && (
+        <section aria-label="Round by round" className="shrink-0">
+          <h4 className="t-sec m-0 pbe-1.5">Round by round</h4>
+          <ul className="m-0 grid list-none grid-cols-rounds gap-1 p-0">{rounds.map(round => <RoundCell key={round.number} round={round} />)}</ul>
+          <p className="t-help m-0 pbs-1.5">{recordingWords.roundsNote}</p>
+        </section>
+      )}
+      <div className="flex shrink-0 gap-7">
+        <section aria-label="Kills by weapon" className="min-w-0 flex-1">
+          <h4 className="t-sec m-0 pbe-1">Kills by weapon</h4>
+          <ul className="m-0 list-none p-0">
+            {weapons.map(({ name, kills }) => (
+              <li key={name} className="flex h-7.5 items-center gap-3 text-control">
+                <span className="w-32.5 shrink-0 truncate max-xl:w-26"><bdi>{name}</bdi></span>
+                <svg aria-hidden className="h-1.5 min-w-0 flex-1"><rect width={`${kills / most * 100}%`} height="100%" rx="3" className="fill-primary" /></svg>
+                <span className="w-6 text-end font-semibold tabular-nums">{kills}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="t-help m-0 pbs-1.5">{weaponsNote(player)}</p>
+        </section>
+        <section aria-label={shotsTitle(player)} className="min-w-0 flex-2">
+          <h4 className="t-sec m-0 pbe-1">{shotsTitle(player)}</h4>
+          <p className="t-help m-0 max-w-115 pbs-1">{shotsNote(player, part)}</p>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+/** A square for each kill, a ring for one with a grenade; a number when there are too many to draw. */
+function RoundCell({ round }: { round: PlayerRound }) {
+  const { number, kills, grenadeKills, died } = round
+  return (
+    <li className="flex min-w-0 flex-col items-center gap-1.5 rounded-control bg-well pbs-2 pbe-2.25">
+      <span className="sr-only">{spokenRound(round)}</span>
+      <span aria-hidden className="t-label tabular-nums">{number}</span>
+      {kills > 6
+        ? <span aria-hidden className="flex h-4.75 items-end text-control leading-none font-bold text-numeral tabular-nums">{kills}</span>
+        : (
+          <span aria-hidden className={cn("grid h-4.75 content-end gap-0.75", kills > 4 ? "grid-cols-3" : "grid-cols-2")}>
+            {Array.from({ length: kills }, (_, index) => (
+              <span key={index} className={cn("size-2", index < kills - grenadeKills ? "rounded-xs bg-primary" : "rounded-full border-2 border-primary")} />
+            ))}
+          </span>
+        )}
+      <span aria-hidden className={cn("t-label min-h-4 font-medium", died === false ? "text-positive" : "text-muted-foreground")}>{roundWord(round)}</span>
+    </li>
   )
 }
