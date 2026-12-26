@@ -29,3 +29,4 @@ await SessionCases.RunAsync();
 await LibraryCases.RunAsync();
 await InstanceCases.RunAsync();
 await ServerBrowserCases.RunAsync();
+await ReportCases.RunAsync();
