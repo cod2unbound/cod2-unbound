@@ -40,6 +40,14 @@ import Foundation
         return outcome
     }
     static func failed(_ result: Result<Void, Error>?) -> Bool { if case .failure? = result { true } else { false } }
+    /// What came back, for a step that expected nothing yet.
+    static func words(_ result: Result<Void, Error>?) -> String {
+        switch result {
+        case nil: "no answer"
+        case .success?: "the game took the link"
+        case .failure(let error)?: "\(error) (\((error as NSError).domain) \((error as NSError).code))"
+        }
+    }
     static func delivered(_ result: Result<Void, Error>?) -> Bool { if case .success? = result { true } else { false } }
 
     static func main() async throws {
@@ -48,7 +56,8 @@ import Foundation
         let game = try await Game(receiver); defer { game.end() }
         let waiting = send(link, to: game)
         try await Task.sleep(for: .milliseconds(700))
-        require(await waiting.value == nil && !game.said.contains("command"), "a link sent while an early box is open has no answer yet")
+        let early = await waiting.value
+        require(early == nil && !game.said.contains("command"), "a link sent while an early box is open has no answer yet: \(words(early)), and the game said \(game.said.debugDescription)")
         game.tell("run")
         require(delivered(await waiting.settled()), "the game answers once it has used the link")
         require(game.said.components(separatedBy: "command ").count == 2 && game.said.contains("connect 127.0.0.1:29851"), "the link is used once")
@@ -61,7 +70,8 @@ import Foundation
             let closing = try await Game(receiver); defer { closing.end() }
             let lost = send(link, to: closing)
             try await Task.sleep(for: .milliseconds(400))
-            require(await lost.value == nil, "\(what) hasn't answered yet")
+            let early = await lost.value
+            require(early == nil, "\(what) hasn't answered yet: \(words(early))")
             closing.tell(word)
             require(failed(await lost.settled()), "\(what) before using the link did not take it")
         }
