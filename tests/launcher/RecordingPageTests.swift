@@ -382,7 +382,8 @@ import Foundation
         let again = await plans.plan("mp_mill", dataPath: game.path)
         check(again == one && lines().count == 1, "and only once")
         let kept = try FileManager.default.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil)
-        check(kept.count == 1 && (try FileManager.default.attributesOfItem(atPath: kept[0].path)[.posixPermissions] as? Int) == 0o600, "kept privately in the launcher's own folder")
+        let rights = try FileManager.default.attributesOfItem(atPath: kept[0].path)[.posixPermissions] as? Int
+        check(kept.count == 1 && rights == 0o600, "kept privately in the launcher's own folder")
         check(try FileManager.default.contentsOfDirectory(atPath: main.path).count == 6, "nothing is written into the game's folder")
         try Data("damaged".utf8).write(to: kept[0])
         let repaired = await plans.plan("mp_mill", dataPath: game.path)

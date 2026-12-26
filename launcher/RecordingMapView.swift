@@ -161,7 +161,7 @@ private struct MapNow: View {
 
 private struct MapHeatRounds: View {
     @ObservedObject var map: RecordingMapModel
-    private struct Choice: Hashable { var part: Int, round: Int? }
+    private struct Choice: Hashable { var part: Int; var round: Int? = nil }
     var body: some View {
         let several = map.content.parts.count > 1
         let options = map.content.parts.flatMap { part -> [(value: Choice, title: String)] in
