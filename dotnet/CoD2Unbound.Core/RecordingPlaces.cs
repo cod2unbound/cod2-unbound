@@ -124,7 +124,7 @@ public sealed record RecordingPlaces
     /// <summary>The places of every map of the recording, in the order of its list. Null when there is no answer that fits.</summary>
     public static ImmutableArray<RecordingPlaces>? Read(RecordingAnswer? answer, IReadOnlyList<RecordingFacts.Part> parts)
     {
-        if (answer is not { Status: 0 } || RecordingReading.Decode(answer.Output, RecordingJson.Default.PlacesAnswer) is not { Format: 1, Readable: true } found ||
+        if (answer is not { Status: 0 } || RecordingReading.Decode(answer.Output, RecordingMapJson.Default.PlacesAnswer) is not { Format: 1, Readable: true } found ||
             found.Parts.Length != parts.Count)
             return null;
         try { return [.. found.Parts.Zip(parts, From)]; }
@@ -467,7 +467,7 @@ public sealed record MapPlan(int Left, int Top, int Unit, int Width, int Height,
     public static MapPlan? From(RecordingAnswer? answer)
     {
         static bool Near(int value) => value is >= -1_000_000 and <= 1_000_000;
-        if (answer is not { Status: 0 } || RecordingReading.Decode(answer.Output, RecordingJson.Default.PlanAnswer) is not { Format: 1, Levels: Levels } plan ||
+        if (answer is not { Status: 0 } || RecordingReading.Decode(answer.Output, RecordingMapJson.Default.PlanAnswer) is not { Format: 1, Levels: Levels } plan ||
             !plan.Kinds.SequenceEqual(Kinds) || plan.Width is < 1 or > MostSide || plan.Height is < 1 or > MostSide || plan.Unit is < 1 or > 1024 || plan.Low >= plan.High ||
             !Near(plan.Left) || !Near(plan.Top) || !Near(plan.Low) || !Near(plan.High))
             return null;

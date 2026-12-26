@@ -186,7 +186,10 @@ struct RecordingFile: Equatable, Sendable {
 
     /// Reads what the map still lacks: after a failure, or when the page was left meanwhile.
     func loadMap() {
-        guard let page, let map = page.map, !previews else { return }
+        #if COD2_LAUNCHER_SNAPSHOTS
+        if previews { return }
+        #endif
+        guard let page, let map = page.map else { return }
         map.load(page.file.url, tool: tool, limits: limits, planOf: planOf)
     }
 

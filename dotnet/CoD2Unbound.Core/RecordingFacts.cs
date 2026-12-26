@@ -248,6 +248,10 @@ internal sealed record RecordingEnvelope
 [JsonSerializable(typeof(RecordingFacts))]
 [JsonSerializable(typeof(RecordingEnvelope))]
 [JsonSerializable(typeof(RecordingHeaderRecord))]
+internal sealed partial class RecordingJson : JsonSerializerContext;
+
+// Apart from the one above: both answers have parts and kills of their own.
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(PlacesAnswer))]
 [JsonSerializable(typeof(PlanAnswer))]
-internal sealed partial class RecordingJson : JsonSerializerContext;
+internal sealed partial class RecordingMapJson : JsonSerializerContext;
