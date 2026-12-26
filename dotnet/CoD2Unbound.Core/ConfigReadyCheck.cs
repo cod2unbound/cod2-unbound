@@ -177,7 +177,10 @@ public sealed class ConfigReadyCheck(ConfigCatalog catalog, ConfigRules rules, T
             return ([], "The competitive flag is unknown.");
         if (fields.ContainsKey("zpam_version") || fields.ContainsKey("_pam"))
             return ([], "An unverified mod identity key was advertised.");
-        string? folderVersion = mod switch { "zpam336" => "3.36", "zpam408" => "4.08", _ => null };
+        // The folder is named after the version. The rules file lists the versions.
+        var zpamRules = rules.Rulesets.Where(policy => policy.Id.StartsWith("zpam-", StringComparison.Ordinal)).ToArray();
+        string? folderVersion = zpamRules.SelectMany(policy => (policy.AlsoVersions ?? []).Prepend(policy.Version))
+            .FirstOrDefault(known => "zpam" + known.Replace(".", "", StringComparison.Ordinal) == mod);
         if (version is not null && folderVersion is not null && version != folderVersion)
             return ([], "The zPAM identities contradict each other.");
 
@@ -186,20 +189,16 @@ public sealed class ConfigReadyCheck(ConfigCatalog catalog, ConfigRules rules, T
         {
             if (mod is not (null or "" or "zpam") && folderVersion is null)
                 return ([], "The zPAM version does not identify this mod folder.");
-            switch (zpam)
+            if (zpamRules.FirstOrDefault(policy => policy.Version == zpam || policy.AlsoVersions?.Contains(zpam) == true) is not { } policy)
+                return ([], "This zPAM version has no cited policy.");
+            if (policy.Mode == ConfigCatalogMode.Stock)
             {
-                case "3.36":
-                    if (cod2x || competitive == "1")
-                        return ([], "The zPAM 3.36 rules are checked only for Original 1.3 players.");
-                    basis = "zpam-3.36";
-                    break;
-                case "4.08":
-                    if (!cod2x || competitive == "0")
-                        return ([], "zPAM 4.08 requires CoD2x competitive rules, including pub.");
-                    basis = "zpam-4.08";
-                    break;
-                default: return ([], "This zPAM version has no cited policy.");
+                if (cod2x || competitive == "1")
+                    return ([], $"The zPAM {zpam} rules are checked only for Original 1.3 players.");
             }
+            else if (!cod2x || competitive == "0")
+                return ([], $"zPAM {zpam} requires CoD2x competitive rules, including pub.");
+            basis = policy.Id;
         }
         else
         {

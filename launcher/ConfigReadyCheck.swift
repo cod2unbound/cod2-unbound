@@ -161,25 +161,26 @@ struct ConfigReadyCheck: Sendable {
         guard mod != nil || fields["mod"] == "0" || fields["_zpam"] != nil else { return unknown("The server didn’t say which mod it runs, or that it runs Original 1.3.") }
         let competitive = fields["g_competitive"]
         guard competitive == nil || ["0", "1"].contains(competitive) else { return unknown("The competitive flag is unknown.") }
-        // Pinned zPAM 3.36/4.08 default_mp.cfg advertise `sets _zpam`.
+        // zPAM's default_mp.cfg advertises `sets _zpam`; its folder is named after the version. The rules file lists the versions.
         // Arbitrary aliases and names without an exact version are unverified.
         if fields["zpam_version"] != nil || fields["_pam"] != nil { return unknown("An unverified mod identity key was advertised.") }
         let version = fields["_zpam"]
-        let folderVersion = ["zpam336": "3.36", "zpam408": "4.08"][mod ?? ""]
+        let zpamRules = rules.rulesets.filter { $0.id.hasPrefix("zpam-") }
+        let folderVersion = zpamRules.flatMap { [$0.version] + ($0.alsoVersions ?? []) }.first { "zpam" + $0.replacingOccurrences(of: ".", with: "") == mod }
         if let version, let folderVersion, version != folderVersion { return unknown("The zPAM identities contradict each other.") }
         let zpamVersion = version ?? folderVersion
         let base: String
         if let zpamVersion {
             guard mod == nil || mod == "" || mod == "zpam" || folderVersion != nil else { return unknown("The zPAM version does not identify this mod folder.") }
-            switch zpamVersion {
-            case "3.36":
-                guard !cod2x, competitive != "1" else { return unknown("The zPAM 3.36 rules are checked only for Original 1.3 players.") }
-                base = "zpam-3.36"
-            case "4.08":
-                guard cod2x, competitive != "0" else { return unknown("zPAM 4.08 requires CoD2x competitive rules, including pub.") }
-                base = "zpam-4.08"
-            default: return unknown("This zPAM version has no cited policy.")
+            guard let policy = zpamRules.first(where: { $0.version == zpamVersion || $0.alsoVersions?.contains(zpamVersion) == true }) else {
+                return unknown("This zPAM version has no cited policy.")
             }
+            if policy.mode == .stock {
+                guard !cod2x, competitive != "1" else { return unknown("The zPAM \(zpamVersion) rules are checked only for Original 1.3 players.") }
+            } else {
+                guard cod2x, competitive != "0" else { return unknown("zPAM \(zpamVersion) requires CoD2x competitive rules, including pub.") }
+            }
+            base = policy.id
         } else {
             guard (mod ?? "").isEmpty else { return unknown("This mod has no verified policy mapping.") }
             if cod2x {
