@@ -22,7 +22,7 @@ public sealed partial class RecordingView : UserControl
     private RecordingPage.RoundId? round;
     private RecordingHeader? known;
     private Control? watchedFrom;
-    private bool contrast, canWatch = true, compact, stacked;
+    private bool contrast, canWatch = true, compact, stacked, reasons;
     private const double RoundsRoom = 170;
 
     public RecordingView()
@@ -43,6 +43,8 @@ public sealed partial class RecordingView : UserControl
     internal MediaFile? File { get; private set; }
     internal RecordingState Shown => reading.State;
     internal bool Playable => reading.State != RecordingState.OtherVersion;
+    /// <summary>What was read, for Save Statistics…; null when there is nothing to save.</summary>
+    internal (RecordingReading Reading, RecordingPage Page)? Statistics => page is { } shown ? (reading, shown) : null;
     private double TextScale => textSettings.TextScaleFactor;
 
     internal void Show(MediaFile file, RecordingHeader? header, RecordingReading what, MapPreviews pictures)
@@ -50,6 +52,7 @@ public sealed partial class RecordingView : UserControl
         (reading, known) = (what, header);
         page = what.Facts is { } facts ? new(facts, whole: what.State != RecordingState.TooLong) : null;
         round = null;
+        player = null;
         Rename(file);
         _ = pictures.FillAsync(Art, page?.Map ?? header?.Map ?? MediaFacts.MapHint(file.Name) ?? file.Name, squareAsFourByThree: true);
 
@@ -172,6 +175,9 @@ public sealed partial class RecordingView : UserControl
         stacked = page.HasRounds && width < 640 * TextScale;
         double rounds = width < 900 ? 250 : 320;
         compact = width - (page.HasRounds && !stacked ? rounds * TextScale : 0) < 640 * TextScale;
+        // A narrow list has no room for why a round ended; the words beside the open round say it.
+        bool hadReasons = reasons;
+        reasons = stacked || width >= 900;
         RoundsPanel.Visibility = IsVisible(page.HasRounds);
         RoundsPanel.Width = stacked ? double.NaN : rounds * TextScale;
         RoundsPanel.MaxHeight = stacked ? RoundsRoom * TextScale : double.PositiveInfinity;
@@ -189,6 +195,8 @@ public sealed partial class RecordingView : UserControl
         // Rows that are drawn already have the old widths.
         if (wasCompact != compact && Kills.ItemsSource is not null)
             FillSide();
+        if (hadReasons != reasons && Rounds.ItemsSource is not null)
+            FillRounds();
     }
 
     private GridLength[] RoundColumns() => [new(1, GridUnitType.Star), new(90 * TextScale), new(56 * TextScale)];
@@ -251,15 +259,22 @@ public sealed partial class RecordingView : UserControl
         {
             if (page.Parts.Length > 1)
                 people.Add(new HeadingRow(part.MapName));
+            people.Add(new ColumnsRow(part));
             foreach (var team in part.Teams)
             {
-                people.Add(new TeamRow(team.Name ?? "", part.HasScoreboard));
-                people.AddRange(team.Players.Select(player => new PlayerRow(player, part.HasScoreboard)));
+                if (team.Name is { } name)
+                    people.Add(new TeamRow(name));
+                people.AddRange(team.Players.Select(item => new PlayerRow(item, part)));
             }
             people.Add(new NoteRow(RecordingPage.PlayersNote(part)));
         }
         Players.ItemsSource = people;
-        Players.Visibility = IsVisible(players);
+        var open = players ? OpenPlayer() : null;
+        if (open is { } one)
+            FillPlayer(one.Part, one.Player);
+        PlayerRoom.Visibility = IsVisible(open is not null);
+        Players.Visibility = IsVisible(players && open is null);
+        Ended.Text = players ? "" : page.Parts.SelectMany(part => part.Rounds).FirstOrDefault(item => item.Id == round)?.Ended ?? "";
         Kills.Visibility = KillsHeading.Visibility = IsVisible(!players && !nobody);
         Nobody.Visibility = IsVisible(!players && nobody);
         KillCams.Visibility = IsVisible(!players && page.HasKillCams);
@@ -280,7 +295,7 @@ public sealed partial class RecordingView : UserControl
         // A heading is read in its place but can't be chosen.
         args.ItemContainer.IsEnabled = args.Item is RoundRow or KillRow or PlayerRow or NoteRow or TeamRow;
         AutomationProperties.SetName(args.ItemContainer, args.Item.ToString());
-        AutomationProperties.SetHeadingLevel(args.ItemContainer, args.Item is HeadingRow or TeamRow { Name.Length: > 0 } ? AutomationHeadingLevel.Level3 : AutomationHeadingLevel.None);
+        AutomationProperties.SetHeadingLevel(args.ItemContainer, args.Item is HeadingRow or TeamRow ? AutomationHeadingLevel.Level3 : AutomationHeadingLevel.None);
         switch (args.Item)
         {
             case HeadingRow heading:
@@ -298,14 +313,18 @@ public sealed partial class RecordingView : UserControl
                 break;
             case RoundRow row: ShowRound(grid, row); break;
             case KillRow row: ShowKill(grid, row, ReferenceEquals(row, sender.SelectedItem)); break;
+            case ColumnsRow row:
+                var heads = RecordingPage.Columns(row.Part);
+                SetColumns(grid, PlayerColumns(heads.Length));
+                Put(grid, 0, Cell("Player", "RecordingLabel", VerticalAlignment.Bottom));
+                for (int column = 0; column < heads.Length; column++)
+                    Put(grid, column + 1, Cell(compact ? heads[column].Short : heads[column].Title, "RecordingLabel", VerticalAlignment.Bottom, HorizontalAlignment.Right));
+                break;
             case TeamRow row:
-                SetColumns(grid, PlayerColumns(row.Scores));
-                Put(grid, 0, Cell(row.Name, "RecordingLabel", VerticalAlignment.Bottom));
-                if (row.Scores)
-                {
-                    Put(grid, 1, Cell("Score", "RecordingLabel", VerticalAlignment.Bottom, HorizontalAlignment.Right));
-                    Put(grid, 2, Cell("Deaths", "RecordingLabel", VerticalAlignment.Bottom, HorizontalAlignment.Right));
-                }
+                SetColumns(grid, [new(1, GridUnitType.Star)]);
+                var side = Quiet(Cell(row.Name, vertical: VerticalAlignment.Bottom));
+                side.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+                Put(grid, 0, side);
                 break;
             case PlayerRow row: ShowPlayer(grid, row); break;
             case NoteRow note:
@@ -318,14 +337,23 @@ public sealed partial class RecordingView : UserControl
         }
     }
 
-    private GridLength[] PlayerColumns(bool scores) =>
-        scores ? [new(1, GridUnitType.Star), new(70 * TextScale), new(70 * TextScale)] : [new(1, GridUnitType.Star)];
+    private GridLength[] PlayerColumns(int numbers) =>
+        [new(1, GridUnitType.Star), .. Enumerable.Repeat(new GridLength((compact ? 48 : 72) * TextScale), numbers), new(16)];
 
     private void ShowRound(Grid grid, RoundRow row)
     {
         SetColumns(grid, RoundColumns());
         var label = Cell(row.Round is { } item ? RoundLabel(item) : "All rounds");
         label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        if (reasons && row.Round is { Why.Length: > 0 } ended)
+        {
+            var why = new Run { Text = "   " + ended.Why, FontWeight = Microsoft.UI.Text.FontWeights.Normal, FontSize = 12 };
+            if (!contrast)
+                why.Foreground = ThemeBrush("tertiary", ActualTheme, false);
+            label.Text = "";
+            label.Inlines.Add(new Run { Text = RoundLabel(ended) });
+            label.Inlines.Add(why);
+        }
         if (row.Round is not { } shown)
         {
             Grid.SetColumnSpan(label, 3);
@@ -375,21 +403,35 @@ public sealed partial class RecordingView : UserControl
 
     private void ShowPlayer(Grid grid, PlayerRow row)
     {
-        SetColumns(grid, PlayerColumns(row.Scores));
+        var columns = RecordingPage.Columns(row.Part);
+        SetColumns(grid, PlayerColumns(columns.Length));
         var name = PlayerName(row.Player.Name);
         name.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         if (row.Player.MadeRecording)
         {
-            var made = new Run { Text = "  " + PlayerRow.MadeRecording, FontWeight = Microsoft.UI.Text.FontWeights.Normal };
+            var made = new Run { Text = "  made this recording", FontWeight = Microsoft.UI.Text.FontWeights.Normal };
             if (!contrast)
                 made.Foreground = ThemeBrush("tertiary", ActualTheme, false);
             name.Inlines.Add(made);
         }
-        Put(grid, 0, name);
-        if (!row.Scores)
-            return;
-        Put(grid, 1, Cell(PlayerRow.Number(row.Player.Score), alignment: HorizontalAlignment.Right));
-        Put(grid, 2, Quiet(Cell(PlayerRow.Number(row.Player.Statistics.Deaths), alignment: HorizontalAlignment.Right)));
+        var who = Columns(12, GridLength.Auto, new(1, GridUnitType.Star));
+        if (TeamMark(row.Player.Team) is { } mark)
+            Put(who, 0, mark);
+        Put(who, 1, name);
+        Put(grid, 0, who);
+        for (int column = 0; column < columns.Length; column++)
+        {
+            int? value = columns[column].Value(row.Player);
+            var number = Cell(PlayerRow.Number(value), alignment: HorizontalAlignment.Right);
+            if (value is null or 0 && !contrast)
+                number.Foreground = ThemeBrush("tertiary", ActualTheme, false);
+            Put(grid, column + 1, number);
+        }
+        var opens = Fluent("ChevronRight", 12);
+        opens.HorizontalAlignment = HorizontalAlignment.Right;
+        if (!contrast)
+            opens.Foreground = ThemeBrush("tertiary", ActualTheme, false);
+        Put(grid, columns.Length + 1, opens);
     }
 
     private TextBlock Cell(string text, string? style = null, VerticalAlignment vertical = VerticalAlignment.Center,
@@ -453,6 +495,7 @@ public sealed partial class RecordingView : UserControl
         if (page is null || Rounds.SelectedItem is not RoundRow row || row.Round?.Id == round)
             return;
         round = row.Round?.Id;
+        player = null;
         ShowWatchRound();
         if (!ReferenceEquals(Side.SelectedItem, KillsSide))
             Side.SelectedItem = KillsSide;
@@ -468,7 +511,10 @@ public sealed partial class RecordingView : UserControl
         AutomationProperties.SetName(WatchRound, WatchRoundText.Text);
     }
 
-    private void OnSideChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) => FillSide();
+    private void OnSideChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)     {
+        player = null;
+        FillSide();
+    }
 
     private void OnKillChosen(object sender, SelectionChangedEventArgs args)
     {
@@ -551,18 +597,23 @@ internal sealed class KillRow(RecordingPage.Kill kill) : RecordingRow
     public override string ToString() => Kill.Spoken;
 }
 
-internal sealed class TeamRow(string name, bool scores) : RecordingRow
+/// <summary>The heads of a map's numbers. Each row says its own, so Narrator passes this one.</summary>
+internal sealed class ColumnsRow(RecordingPage.Part part) : RecordingRow
+{
+    internal RecordingPage.Part Part { get; } = part;
+    public override string ToString() => string.Join(", ", RecordingPage.Columns(Part).Select(column => column.Title).Prepend("Player"));
+}
+
+internal sealed class TeamRow(string name) : RecordingRow
 {
     internal string Name { get; } = name;
-    internal bool Scores { get; } = scores;
     public override string ToString() => Name;
 }
 
-internal sealed class PlayerRow(RecordingPage.Player player, bool scores) : RecordingRow
+internal sealed class PlayerRow(RecordingPage.Player player, RecordingPage.Part part) : RecordingRow
 {
-    internal const string MadeRecording = "made this recording";
     internal RecordingPage.Player Player { get; } = player;
-    internal bool Scores { get; } = scores;
+    internal RecordingPage.Part Part { get; } = part;
     internal static string Number(int? value) => value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–";
     public override string ToString() => RecordingPage.Spoken(Player);
 }
