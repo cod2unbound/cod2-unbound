@@ -3,13 +3,10 @@ import type { ConfigDialect } from "../core/config-document.ts"
 import { gameKeyFiles, gameKeys } from "../core/game-keys.ts"
 import { IwdDirectory } from "../core/iwd-directory.ts"
 import { pageEnv } from "./env.ts"
+import { mainArchives } from "./main-archives.ts"
+import type { ArchivesEnvironment } from "./main-archives.ts"
 
 // The keys the game sets by itself, read from the player's own game files. They are never part of this site.
-
-export interface GameKeysEnvironment {
-  readonly document: { readonly body: { readonly dataset: DOMStringMap } }
-  readonly Cod2Fs: Pick<typeof Cod2Fs, "hasOpfs" | "getCacheMeta" | "readCached" | "getSavedHandle" | "queryHandlePermission" | "inspectInstall">
-}
 
 export interface GameKeysState {
   /** `missing` when the game files are not in this browser, or can't be read now. */
@@ -17,31 +14,7 @@ export interface GameKeysState {
   readonly keys: ReadonlyMap<number, Uint8Array>
 }
 
-interface Archive {
-  readonly name: string
-  open(): Promise<File>
-}
-
 const nothing: ReadonlyMap<number, Uint8Array> = new Map()
-
-/** The archives in the game's main folder, in this browser's storage or in the folder the page reads itself. */
-async function archives({ document, Cod2Fs }: GameKeysEnvironment): Promise<readonly Archive[]> {
-  const own = (path: string): string | null => /^main\/([^/]+\.iwd)$/i.exec(path)?.[1] ?? null
-  if (document.body.dataset.storage === "direct") {
-    const handle = await Cod2Fs.getSavedHandle()
-    if (!handle || await Cod2Fs.queryHandlePermission(handle) !== "granted") return []
-    const { files } = await Cod2Fs.inspectInstall(handle)
-    return files.flatMap(({ path, file }) => {
-      const name = own(path)
-      return name === null ? [] : [{ name, open: async () => file }]
-    })
-  }
-  const meta = Cod2Fs.hasOpfs() ? await Cod2Fs.getCacheMeta() : null
-  return (meta?.files ?? []).flatMap(entry => {
-    const name = own(entry.path)
-    return name === null ? [] : [{ name, open: () => Cod2Fs.readCached(entry) }]
-  })
-}
 
 /**
  * The archives in the order the game searches them: the last by name first, and the ones of a language after all others.
@@ -55,9 +28,9 @@ export function searched<Item extends { readonly name: string }>(items: readonly
     .toSorted((left, right) => Number(language(left)) - Number(language(right)) || (upper(left) < upper(right) ? 1 : -1))
 }
 
-async function readKeys(env: GameKeysEnvironment, dialect: ConfigDialect): Promise<ReadonlyMap<number, Uint8Array>> {
+async function readKeys(env: ArchivesEnvironment, dialect: ConfigDialect): Promise<ReadonlyMap<number, Uint8Array>> {
   const found = new Map<string, Uint8Array>()
-  for (const archive of searched(await archives(env), dialect)) {
+  for (const archive of searched(await mainArchives(env), dialect)) {
     if (gameKeyFiles.every(name => found.has(name))) break
     const directory = await IwdDirectory.open(await archive.open())
     for (const name of gameKeyFiles) {
@@ -70,12 +43,12 @@ async function readKeys(env: GameKeysEnvironment, dialect: ConfigDialect): Promi
 
 /** The game's keys, read when Binds first needs them and again for the other edition. */
 export class GameKeys {
-  readonly #env: GameKeysEnvironment
+  readonly #env: ArchivesEnvironment
   readonly #listeners = new Set<() => void>()
   #dialect: ConfigDialect | null = null
   state: GameKeysState = { phase: "looking", keys: nothing }
 
-  constructor(env: GameKeysEnvironment = pageEnv) {
+  constructor(env: ArchivesEnvironment = pageEnv) {
     this.#env = env
   }
 

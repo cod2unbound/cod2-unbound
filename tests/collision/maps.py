@@ -39,7 +39,7 @@ def main():
     parser.add_argument('--queries', type=int, default=120000)
     parser.add_argument('--sanitize', action='store_true')
     args = parser.parse_args()
-    archives = reversed(require_archives(args.data / 'main'))
+    archives = list(reversed(require_archives(args.data / 'main')))
     out = args.output.resolve()
     if out.is_relative_to(ROOT):
         parser.error('Keep maps and captures outside the repository')

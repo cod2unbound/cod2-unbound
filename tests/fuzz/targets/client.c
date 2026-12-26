@@ -183,6 +183,14 @@ const char str_002157b8[] = "";
 /* No ban list on disk. */
 int FS_ReadFile(const char *qpath, void **buffer) { (void)qpath; if (buffer) *buffer = NULL; return -1; }
 void FS_FreeFile(void *buffer) { (void)buffer; }
+/* The ban list has a second way in; there is no list here either. */
+int fs_loadStack;
+char fs_gamedir[256];
+FUZZ_DVAR(fs_homepath);
+void FS_BuildOSPath(const char *base, const char *game, const char *qpath, char *ospath) { (void)base; (void)game; (void)qpath; ospath[0] = '\0'; }
+FILE *FS_FileOpen(const char *path, const char *mode) { (void)path; (void)mode; return NULL; }
+int FS_FileClose(FILE *stream) { (void)stream; return 0; }
+void *Hunk_AllocateTempMemoryInternal(int size) { (void)size; abort(); }
 
 /* For the challenge request and the key server's reply. Challenge numbers come from a fixed
    sequence, so an input always meets the same server, and no name is ever looked up. */
@@ -207,6 +215,7 @@ const netadr_t *SV_MasterAddress(void)
 #endif
 qboolean Sys_StringToAdr(const char *s, netadr_t *a) { (void)s; (void)a; return 0; }
 Bool Dvar_GetBool(const char *name) { (void)name; return 0; }
+int Dvar_GetInt(const char *name) { (void)name; return 0; }
 const dvar_t *Dvar_RegisterString(const char *name, const char *value, int flags)
 {
     static dvar_t var;

@@ -70,6 +70,8 @@ def configure(tree, build, evidence, side):
         # sources with the client: its units are compared under its own name.
         if 'CMakeFiles/cod2_demofacts.dir/' in entry['command']:
             mode = 'demofacts'
+        if 'CMakeFiles/cod2_mapplan.dir/' in entry['command']:
+            mode = 'mapplan'
         path = ('@build/' + str(source.relative_to(build)) if source.is_relative_to(build)
                 else str(source.relative_to(tree)))
         key = mode + ':' + path

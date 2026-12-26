@@ -25,6 +25,9 @@ public sealed partial class LibraryPage
         Recording.HighContrast = () => shell.IsHighContrast;
         Recording.Watch = time => openRecording is { } file ? shell.RunAsync(() => WatchAsync(file.Name, time)) : Task.CompletedTask;
         Recording.Back = LeaveRecording;
+        Recording.ReadPlaces = stop => openRecording is { } file
+            ? session.RecordingReader.ReadPlacesAsync(files.Existing(MediaKind.Demo, file.Name), stop) : Task.FromResult<RecordingAnswer?>(null);
+        Recording.ReadPlan = session.ReadMapPlanAsync;
         Recording.ShowMenu = anchor =>
         {
             if (OpenRow() is { } row)
@@ -65,6 +68,7 @@ public sealed partial class LibraryPage
     {
         reading?.Cancel();
         reading = null;
+        Recording.StopReading();
     }
 
     /// <summary>After the game the page is as it was, with the keyboard on what was used to watch.</summary>

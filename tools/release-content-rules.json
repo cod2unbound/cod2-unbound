@@ -109,7 +109,8 @@
   "sample_personal_paths": {
     "cod2launcher": ["/users/player/", "/users/player"],
     "cod2.js": ["/home/web_user/", "/home/web_user"],
-    "demofacts.js": ["/home/web_user/", "/home/web_user"]
+    "demofacts.js": ["/home/web_user/", "/home/web_user"],
+    "mapplan.js": ["/home/web_user/", "/home/web_user"]
   },
   "media_files": [
     "\\.(?:png|apng|jpe?g|webp|gif|svg|ico|cur|icns|avif|heic|jxl|bmp|tiff?|tga|dds|iwi)$",

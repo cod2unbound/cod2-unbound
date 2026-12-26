@@ -21,7 +21,7 @@ entry = next(r for r in json.loads(a.compile_db.read_text()) if r['file'].endswi
 command = entry.get('arguments') or shlex.split(entry['command'])
 old_root = entry['file'][:-len('/' + source)]
 flags = [arg.replace(old_root, str(ROOT)) for arg in command[:command.index('-o')] if arg not in ('-c', '-DNDEBUG')]
-flags += ['-UNDEBUG', '-I' + str(out), '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']
+flags += ['-UNDEBUG', '-I' + str(out), '-I' + str((ROOT / source).parent), '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']
 text = subprocess.check_output(['git', 'show', a.baseline + ':' + source], cwd=ROOT).decode() if a.baseline else (ROOT / source).read_text()
 # Preprocess before extraction so alternate platforms and disabled debug code
 # cannot contribute dependencies or change brace matching.

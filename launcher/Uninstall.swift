@@ -291,7 +291,7 @@ struct UninstallSizes: Equatable, Sendable {
             let game = kept(home)
             let total = measure(home, except: game)
             sizes.hosting = measure(home.appendingPathComponent("hosting"), except: game)
-            let own = ["shaders", "shaders-previous", "logs", "steam", "tmp", "map-artwork-v1", "directory"]
+            let own = ["shaders", "shaders-previous", "logs", "steam", "tmp", "map-artwork-v1", "map-plans-v1", "directory"]
             sizes.rest = downloads + own.reduce(0) { $0 + measure(home.appendingPathComponent($1), except: game) }
             // A mod keeps its own demos and screenshots, beside main.
             for name in (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? [] where name != "hosting" && !own.contains(name) {

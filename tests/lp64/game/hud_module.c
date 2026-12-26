@@ -30,6 +30,7 @@ static char outputString[2048];
 static float outputFloat, outputVector[3];
 
 int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
+void I_strncat(char *dest, int size, const char *src) { strlcat(dest, src, (size_t)size); }
 float Scr_GetFloat(unsigned int index) { assert(index < 5); return floats[index]; }
 int Scr_GetInt(unsigned int index) { assert(index < 5); return ints[index]; }
 const char *Scr_GetString(unsigned int index) { assert(index < 5); return hudStrings[index]; }

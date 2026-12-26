@@ -29,7 +29,7 @@ import Foundation
         fixtures = URL(fileURLWithPath: CommandLine.arguments[1])
         scratch = URL(fileURLWithPath: CommandLine.arguments[2])
         try answers(); try pages(); try numbers(); try saved(); try names()
-        try await programs(); try await rows(); try await openPage()
+        try await programs(); try await rows(); try await openPage(); mapClock(); try await mapPage(); try await mapPlans()
         if CommandLine.arguments.count > 4 {
             try await real(URL(fileURLWithPath: CommandLine.arguments[3]), folder: URL(fileURLWithPath: CommandLine.arguments[4]))
         } else { print("SKIP: the real program on real recordings (COD2_DEMOFACTS and COD2_RECORDINGS not set)") }
@@ -294,6 +294,115 @@ import Foundation
         let damaged = RecordingsModel(tool: tool, cacheURL: cache, weapons: weapons)
         damaged.update([]); await damaged.rowsFinished()
         check(damaged.headers.isEmpty, "a damaged memory starts again")
+    }
+
+    // MARK: The match from above
+
+    static func mapClock() {
+        let clock = MapClock(start: 1000, end: 9000, time: 2000)
+        var steps = 0; clock.moved = { steps += 1 }
+        clock.step(1); check(clock.time == 2000 && steps == 0, "a clock that stands still doesn't move")
+        clock.play(); clock.step(5); clock.step(5.125)
+        check(clock.playing && clock.exact == 2125 && clock.time == 2000, "it moves with the pictures, the lists behind it follow later (\(clock.exact), \(clock.time))")
+        clock.step(5.375); check(clock.time == 2375, "four times a second (\(clock.time))")
+        clock.step(65); check(clock.exact == 2625, "a minute behind another window is no minute of the match (\(clock.exact))")
+        clock.change(speed: 1); clock.step(65.125); check(clock.speed == 2 && clock.exact == 2875, "twice as fast")
+        for _ in 0..<9 { clock.change(speed: 1) }
+        check(clock.speed == 8, "8× is the fastest")
+        for _ in 0..<9 { clock.change(speed: -1) }
+        check(clock.speed == 0.5, "½× the slowest")
+        clock.seek(99_000); check(clock.time == 9000, "no further than the end")
+        clock.toggle(); check(clock.time == 9000 && !clock.playing, "pausing keeps the moment")
+        clock.toggle(); check(clock.time == 1000 && clock.playing, "playing from the end starts again")
+        clock.set(speed: 8); clock.step(100); for index in 1...9 { clock.step(100 + Double(index) * 0.2) }
+        check(!clock.playing && clock.time == 9000, "it stops at the end by itself")
+    }
+
+    static func mapPage() async throws {
+        let folder = scratch.appendingPathComponent("map"), url = folder.appendingPathComponent("match.dm_1"), broken = folder.appendingPathComponent("broken")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("one".utf8).write(to: url)
+        let tool = try script("facts-and-places", """
+        [ "$1" = --places ] || exec /bin/cat '\(fixtures.path)/made-up-map.json'
+        [ -e '\(broken.path)' ] && exit 1
+        exec /bin/cat '\(fixtures.path)/made-up-map.places.json'
+        """)
+        let plan = MapPlan(try answer("made-up-map.plan.json"))
+        let model = RecordingsModel(tool: tool, cacheURL: nil, weapons: weapons)
+        var asked: [String] = []
+        model.planOf = { asked.append($0); return $0 == "mp_old_mill" ? plan : nil }
+        model.open(url); await model.pageFinished()
+        check(model.page?.map == nil, "nobody asked for the map yet")
+        try Data().write(to: broken)
+        model.showMap()
+        guard let map = model.page?.map else { check(false, "the map opens"); return }
+        check(model.page?.side == .map && map.state == .reading, "the map opens before it is read")
+        await map.finished()
+        check(map.state == .failed && map.plans.isEmpty, "places that can't be read are said to be so")
+        try FileManager.default.removeItem(at: broken)
+        model.loadMap(); await map.finished()
+        check(map.state == .ready && asked == ["mp_old_mill", "mp_second_mill"], "Try Again reads them (\(map.state), \(asked))")
+        check(map.part == 0 && map.plan == plan && plan != nil && !map.hasNoPicture, "each map has its own picture")
+        map.follow(1); let first = map.followed
+        check(first != nil, "Down follows the first of the list")
+        map.follow(-1); check(map.followed == nil, "before the first nobody is followed")
+        map.followed = first; map.toggle(hidden: first!)
+        check(map.followed == nil && map.hidden == [first!], "a hidden player isn't followed")
+        map.followed = first; check(map.hidden.isEmpty, "a followed one isn't hidden")
+        model.page?.round = .init(part: 1, number: 2); model.showMap()
+        let second = map.facts.parts[1].rounds[1]
+        check(map.clock.time == second.start && map.part == 1 && map.round == 2 && map.hasNoPicture, "the map opens at the chosen round, and a map without a picture says so")
+        map.clock.seek(second.start + 700); model.showMap()
+        check(map.clock.time == second.start + 700, "a moment in that round stays")
+        map.previousRound(); check(map.round == 1 || map.clock.time == second.start, "Previous Round goes back")
+        map.clock.play(); map.showHeat(true)
+        check(!map.clock.playing && map.heat == .init(), "a heat map stands still")
+        model.showMap(following: .init(part: 0, id: 0))
+        check(map.heat == nil && map.followed == 0 && map.part == 0, "Show on the Map goes to the player's map")
+        map.clock.play(); model.close()
+        check(!map.clock.playing && model.page == nil, "leaving the page stops the clock")
+    }
+
+    static func mapPlans() async throws {
+        let game = scratch.appendingPathComponent("game"), main = game.appendingPathComponent("main"), starts = scratch.appendingPathComponent("plan-starts")
+        let cache = scratch.appendingPathComponent("plan-home/" + MapPlans.folder)
+        try FileManager.default.createDirectory(at: main, withIntermediateDirectories: true)
+        for name in ["iw_01.iwd", "iw_15.iwd", "localized_english_iw11.iwd", "localized_french_iw11.iwd", "notes.txt", ".hidden.iwd"] { try Data(name.utf8).write(to: main.appendingPathComponent(name)) }
+        let tool = try script("plan", """
+        printf '%s\\n' "$*" >> '\(starts.path)'
+        case "$1" in *nothing*) exit 1;; *broken*) printf '{"format":1'; exit 0;; esac
+        exec /bin/cat '\(fixtures.path)/made-up-map.plan.json'
+        """)
+        func lines() -> [String] { ((try? String(contentsOf: starts, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
+        let sent = scratch.appendingPathComponent("sent.iwd")
+        let plans = MapPlans(tool: tool, cache: cache, downloads: { [sent] })
+        check(plans.archives(game.path).map(\.lastPathComponent) == ["iw_15.iwd", "iw_01.iwd", "localized_english_iw11.iwd", "sent.iwd"], "the game's archives come first, in its order")
+        let one = await plans.plan("MP_Mill", dataPath: game.path)
+        check(one != nil && lines().first?.hasPrefix("maps/mp/mp_mill.d3dbsp /") == true, "a map is drawn from the game's files")
+        let again = await plans.plan("mp_mill", dataPath: game.path)
+        check(again == one && lines().count == 1, "and only once")
+        let kept = try FileManager.default.contentsOfDirectory(at: cache, includingPropertiesForKeys: nil)
+        let rights = try FileManager.default.attributesOfItem(atPath: kept[0].path)[.posixPermissions] as? Int
+        check(kept.count == 1 && rights == 0o600, "kept privately in the launcher's own folder")
+        check(try FileManager.default.contentsOfDirectory(atPath: main.path).count == 6, "nothing is written into the game's folder")
+        try Data("damaged".utf8).write(to: kept[0])
+        let repaired = await plans.plan("mp_mill", dataPath: game.path)
+        check(repaired == one && lines().count == 2, "a damaged one is drawn again")
+        try Data("another".utf8).write(to: main.appendingPathComponent("iw_01.iwd"))
+        _ = await plans.plan("mp_mill", dataPath: game.path)
+        check(lines().count == 3, "other game files, another drawing")
+        for name in ["mp_nothing", "mp_broken", "../mp_mill", "mp mill", "", String(repeating: "m", count: 80)] {
+            let none = await plans.plan(name, dataPath: game.path)
+            check(none == nil, "no picture for \(name)")
+        }
+        check(lines().count == 5, "a name that is none never reaches the program (\(lines().count))")
+        let nowhere = await plans.plan("mp_mill", dataPath: "")
+        check(nowhere == nil, "without a game there is no picture")
+        for index in 0..<60 { try Data("{}".utf8).write(to: cache.appendingPathComponent("old-\(index).json")) }
+        try Data("third".utf8).write(to: main.appendingPathComponent("iw_01.iwd"))
+        _ = await plans.plan("mp_mill", dataPath: game.path)
+        let left = try FileManager.default.contentsOfDirectory(atPath: cache.path).count
+        check(left == MapPlans.mostKept, "only the newest are kept (\(left))")
     }
 
     // MARK: The open page

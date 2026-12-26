@@ -5,14 +5,19 @@ import json
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--compile-db', type=Path, required=True)
-p.add_argument('--fixture-dir', type=Path, required=True)
+p.add_argument('--fixture-dir', type=Path, help='objects of an earlier stop_gametype_vm.py run; built here without it')
 p.add_argument('--output', type=Path, required=True)
 a = p.parse_args()
 a.output.mkdir(parents=True, exist_ok=False)
+if not a.fixture_dir:
+    a.fixture_dir = a.output / 'fixture'
+    subprocess.run([sys.executable, '-B', str(ROOT / 'tests/cod2x/stop_gametype_vm.py'), '--ubsan',
+                    '--compile-db', str(a.compile_db), '--output', str(a.fixture_dir)], check=True, stdout=subprocess.DEVNULL)
 rows = json.loads(a.compile_db.read_text())
 row = next(r for r in rows if r['file'].endswith('/scr_variable.c') and 'cod2_macos.dir/' in str(r))
 argv = row.get('arguments') or shlex.split(row['command'])

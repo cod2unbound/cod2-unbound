@@ -43,6 +43,7 @@ static void G_InitDbgPrint(const char *fmt, ...) { (void)fmt; }
 static void Swap_Init(void) {}
 int Sys_DiffSeed(int seed) { assert(seed == 37); return seed; }
 static void Rand_Init(int seed) { assert(seed == 37); }
+void Com_CrtSrand(unsigned int seed) { assert(seed == 37); }
 static void G_SetupWeaponDef(void) { Record(SETUP); }
 static void G_RegisterDvars_impl(void) { Record(REGISTER); }
 static void BG_RegisterDvars(void) { Record(BG_REGISTER); }

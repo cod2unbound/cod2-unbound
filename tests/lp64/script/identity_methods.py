@@ -72,11 +72,16 @@ def main():
             generated += ''.join(function(client, n) for n in ('SV_Cod2xTempBanned', 'SV_Cod2xAdmitConnect'))
             server = active('src/PC/server_mp/cod2x_server.c')
             generated += ''.join(function(server, n) for n in ('SV_Cod2xIsStyleCode', 'SV_Cod2xStripTextCodes'))
+        if '-DCOD2_CODX=1' in flags:
+            runtime = active('src/PC/qcommon/cod2x_runtime.c')
+            for name in ('Cod2x_HostRevision', 'Cod2x_HostRelease'):
+                generated += function(runtime, name).replace(name, 'Configured' + name)
         for name in ('SV_CloseDownload', 'SV_AuthorizeRequest',
                      'SV_AuthorizeIpPacket', 'SV_GetChallenge', 'SV_UserinfoChanged',
                      'SV_FreeClient', 'SV_DropClient', 'SV_DirectConnect', 'SV_FreeClientScriptPers', 'SV_FreeClients'):
             generated += function(client, name)
         discovery = active('src/PC/server_mp/sv_main_mp.c')
+        generated += re.search(r'^enum \{ SV_MAX_CHALLENGE[^\n]*', discovery, re.M)[0] + '\n'
         for name in ('SVC_Info', 'SVC_Status', 'SVC_GameCompleteStatus'):
             generated += function(discovery, name)
         (out / 'host_protocol_source.h').write_text(generated)
@@ -141,7 +146,8 @@ void GScr_Cod2xDropCallbacks(void) {}
         command = [*flags, '-DCOD2X_SCRIPT_IDENTITY_FIXTURE=1', '-Wl,-dead_strip',
                    str(ROOT / 'tests/lp64/game/script_api.c'),
                    str(ROOT / 'src/PC/universal/q_shared.c'),
-                   str(ROOT / 'src/PC/universal/com_random.c'), '-o', str(exe)]
+                   str(ROOT / 'src/PC/universal/com_random.c'),
+                   str(ROOT / 'src/PC/qcommon/net_hardening.c'), '-o', str(exe)]
         if args.nat_only:
             command.insert(1, '-DCOD2X_NAT_IDENTITY_FIXTURE=1')
         result = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)

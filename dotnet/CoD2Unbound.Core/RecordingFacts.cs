@@ -179,6 +179,8 @@ public interface IRecordingReader
 {
     bool Available { get; }
     Task<RecordingAnswer?> ReadAsync(string recording, bool header, CancellationToken cancellationToken);
+    /// <summary>Where everyone was.</summary>
+    Task<RecordingAnswer?> ReadPlacesAsync(string recording, CancellationToken cancellationToken);
 }
 
 public enum RecordingState
@@ -247,3 +249,9 @@ internal sealed record RecordingEnvelope
 [JsonSerializable(typeof(RecordingEnvelope))]
 [JsonSerializable(typeof(RecordingHeaderRecord))]
 internal sealed partial class RecordingJson : JsonSerializerContext;
+
+// Apart from the one above: both answers have parts and kills of their own.
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, RespectNullableAnnotations = true)]
+[JsonSerializable(typeof(PlacesAnswer))]
+[JsonSerializable(typeof(PlanAnswer))]
+internal sealed partial class RecordingMapJson : JsonSerializerContext;

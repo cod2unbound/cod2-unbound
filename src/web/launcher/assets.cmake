@@ -56,8 +56,9 @@ foreach(asset ${launcher_files} ConfigCatalog.json ConfigRulesets.json ConfigOpt
   file(SHA256 "${CMAKE_BINARY_DIR}/${asset}" asset_hash)
   string(APPEND launcher_hashes "${asset_hash}")
 endforeach()
-# The reader of recordings is made by the build itself, so what it is made from stands for it.
-foreach(source cmake/demofacts.cmake tools/demofacts/demofacts.c tools/demofacts/engine_parts.c
+# The two programs of the Library are made by the build itself, so what they are made from stands for them.
+foreach(source cmake/demofacts.cmake tools/demofacts/demofacts.c tools/demofacts/confined.c tools/demofacts/engine_parts.c
+               cmake/mapplan.cmake tools/mapplan/mapplan.c tools/mapplan/map_plan.c tools/mapplan/archive.c
                src/PC/qcommon/demo_facts.c src/PC/qcommon/demo_facts.h src/PC/qcommon/msg_mp.c src/PC/qcommon/huffman.c)
   file(SHA256 "${CMAKE_SOURCE_DIR}/${source}" source_hash)
   string(APPEND launcher_hashes "${source_hash}")

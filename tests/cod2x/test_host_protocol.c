@@ -367,7 +367,8 @@ static void challenge_forwarding(void)
     Verify(strstr(packet,"PB \"00112233445566778899aabbccddeeff\"") != NULL, "real getchallenge forwards digest");
     Verify(svs.authorizeAddress.port == (unsigned short)((20700 >> 8) | (20700 << 8)), "CoD2x host authorization port");
 #else
-    Verify(strstr(packet,"PB ") == NULL, "stock getchallenge request unchanged");
+    /* As Mac 1.3: the key server tells two players behind one address apart by it. */
+    Verify(strstr(packet,"PB \"00112233445566778899aabbccddeeff\"") != NULL, "stock getchallenge forwards digest");
 #endif
 #if defined(COD2_CODX) && COD2_CODX && WS69_HAS_CHALLENGE_METADATA
     /* CoD2x forwards the supplied hash as sent, and nothing without one. */

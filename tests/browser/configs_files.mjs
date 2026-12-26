@@ -29,6 +29,7 @@ export class PrivateFolder {
     this.children.delete(name);
   }
   async *entries() { yield* [...this.children]; }
+  async *values() { yield* [...this.children.values()]; }
 }
 
 class PrivateFile {
