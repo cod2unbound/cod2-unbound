@@ -702,7 +702,7 @@ private struct HostingRunning: View {
             FormGroup {
                 let address = hosting.localAddress(server)
                 FormWideRow("On your network") {
-                    HostingJoinCopies(hosting: hosting, address: address, place: "on your network")
+                    HostingJoinCopies(hosting: hosting, address: address, place: .network)
                 } detail: {
                     VStack(alignment: .leading, spacing: 3) {
                         HostingJoinAddress(address: address)
@@ -736,7 +736,7 @@ private struct HostingRunning: View {
         if server.reach == .listed {
             let lookup = hosting.lookups[server.id] ?? HostingLookup()
             FormWideRow("Over the internet") {
-                if let address = lookup.address { HostingJoinCopies(hosting: hosting, address: address, place: "on the internet") }
+                if let address = lookup.address { HostingJoinCopies(hosting: hosting, address: address, place: .internet) }
             } detail: {
                 VStack(alignment: .leading, spacing: 5) {
                     if let address = lookup.address { HostingJoinAddress(address: address) }
@@ -899,12 +899,11 @@ private struct HostingLookupLabel: View {
 private struct HostingJoinCopies: View {
     var hosting: HostingModel
     var address: String
-    /// Where the address holds, for VoiceOver.
-    var place: String
+    var place: HostingPlace
     var body: some View {
         HStack(spacing: 8) {
-            if let code = JoinCode.code(for: address) { HostingCopyButton(hosting: hosting, title: "Copy Code", text: code, spoken: "Copy the join code \(place)") }
-            HostingCopyButton(hosting: hosting, title: "Copy Address", text: address, spoken: "Copy the address \(place)")
+            if let code = JoinCode.code(for: address) { HostingCopyButton(hosting: hosting, title: "Copy Code", text: code, spoken: place.copyCode(code)) }
+            HostingCopyButton(hosting: hosting, title: "Copy Address", text: address, spoken: place.copyAddress(address))
         }
     }
 }

@@ -206,7 +206,8 @@ enum PublicListParity {
                     "state": found.state.rawValue, "address": found.address as Any? ?? NSNull(), "title": found.title(time: "20:14"),
                     "detail": found.detail(port: look.port).replacingOccurrences(of: "this Mac", with: "this computer")]
         }, "answers": answers.map { ["packet": $0, "address": WireParser.ownAddress(WireParser.marker + Data($0.utf8)) as Any? ?? NSNull()] },
-           "network": [HostingLookup.networkTitle, HostingLookup.networkDetail]]
+           "network": [HostingLookup.networkTitle, HostingLookup.networkDetail],
+           "copies": HostingPlace.allCases.flatMap { [$0.copyCode("7K2F-9QXM"), $0.copyAddress("203.0.113.24:28960")] }]
     }
 }
 
