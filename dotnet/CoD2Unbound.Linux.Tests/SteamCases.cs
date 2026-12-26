@@ -82,7 +82,23 @@ internal static class SteamCases
         File.Delete(french);
         Archive(french);
         var files = await LinuxSteamFiles.LoadAsync(games, state, default);
+        var game = new LinuxGameFiles();
+        string first = Path.Join(folder, GameArchives.Required[0]);
+        Check(GameArchives.Survey(game, folder).IsComplete, "Initial survey found every stock archive");
+        File.Move(first, first + ".moved");
+        var snapshot = GameFilesCheck.Full(game, folder, new(), TimeProvider.System);
+        var reviewed = LinuxSteamFiles.Review(snapshot, language);
+        Check(reviewed.ValidatedRoot is null && reviewed.HasLocalizedArchive &&
+            reviewed.Archives.Missing.Single() == GameArchives.Required[0],
+            "A stock archive lost between survey and full verification prevents completion");
+        File.Move(first + ".moved", first);
+
         Check((await files.CheckAsync(folder, language, default)).ValidatedRoot == folder, "Valid archive set");
+        File.Move(french, french + ".moved");
+        await Refused(() => files.CompleteAsync(folder, default).AsTask());
+        Check(Directory.Exists(marker), "A language archive lost after verification keeps the marker");
+        File.Move(french + ".moved", french);
+        Check((await files.CheckAsync(folder, language, default)).ValidatedRoot == folder, "Repaired archive set");
         Directory.Move(folder, folder + "-saved");
         Directory.CreateDirectory(marker);
         await Refused(() => files.CompleteAsync(folder, default).AsTask());

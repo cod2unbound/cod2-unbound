@@ -125,12 +125,24 @@ internal sealed class LinuxSteamFiles : ISteamDownloadFiles
         using var cancel = token.Register(control.Cancel);
         var result = GameFilesCheck.Full(game, folder, control, TimeProvider.System);
         token.ThrowIfCancellationRequested();
+        if (!HasUnfinishedMarker(folder)) throw Changed();
+        var check = Review(result, language);
+        if (check.ValidatedRoot is not null) verified = result;
+        return check;
+    }
+
+    // The initial survey is only an early exit. A stock archive can disappear before
+    // Full takes its own snapshot, and Full verifies only the files in that snapshot.
+    internal static SteamFolderCheck Review(GameFilesResult result, SteamLanguage language)
+    {
         if (!result.Damaged.IsEmpty)
             throw new IOException("Some downloaded archives are damaged. Resume the download to check them again.");
-        bool localized = result.Files.Any(file => file.Name.StartsWith($"main/localized_{language}_iw",
+        var names = result.Files.Select(file => file.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missing = GameArchives.Required.Where(name => !names.Contains(name)).ToArray();
+        var survey = new GameArchiveSurvey(GameArchives.Required.Length - missing.Length, [.. missing]);
+        bool localized = names.Any(name => name.StartsWith($"main/localized_{language}_iw",
             StringComparison.OrdinalIgnoreCase));
-        if (localized && HasUnfinishedMarker(folder)) verified = result;
-        return new(verified?.Folder, survey, localized, result.Files.Sum(file => file.Bytes));
+        return new(survey.IsComplete && localized ? result.Folder : null, survey, localized, result.Files.Sum(file => file.Bytes));
     }
 
     public async ValueTask CompleteAsync(string folder, CancellationToken cancellationToken)
@@ -147,10 +159,22 @@ internal sealed class LinuxSteamFiles : ISteamDownloadFiles
         const uint noReplace = 1;
         string retired = $".cod2-completed-{Guid.NewGuid():N}";
         if (RenameAt(root, Marker, root, retired, noReplace) != 0) throw Changed();
-        using var moved = LinuxGameFiles.OpenChildDirectory(root, retired);
-        if (!Owns(folder, root, moved) ||
-            SetupDiscovery.Inspect(game, folder, LinuxGameDiscovery.SteamDownloadUnfinished).State != SetupDataState.Found)
-            throw Changed();
+        try
+        {
+            using var current = LinuxGameFiles.OpenDirectory(folder);
+            using var moved = LinuxGameFiles.OpenChildDirectory(current, retired);
+            if (!Owns(folder, current, moved) || !result.StandsFor(folder, GameFilesCheck.Files(game, folder)) ||
+                SetupDiscovery.Inspect(game, folder, LinuxGameDiscovery.SteamDownloadUnfinished).State != SetupDataState.Found)
+                throw Changed();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Keep a changed install resumable without replacing a newly created marker.
+            using var retained = LinuxGameFiles.OpenChildDirectory(root, retired);
+            if (!Owns(folder, root, retained) || RenameAt(root, retired, root, Marker, noReplace) != 0)
+                throw new IOException("The download changed and its unfinished marker couldn’t be restored.", error);
+            throw;
+        }
         owner = null;
         await state.DeleteAsync(Receipt, CancellationToken.None);
     }
