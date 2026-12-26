@@ -10,7 +10,7 @@ using Microsoft.Win32.SafeHandles;
 namespace CoD2Unbound.Linux;
 
 internal sealed class LinuxProcessSupervisor(IEnumerable<GameBinary> binaries, string logs,
-    Func<ProcessStartInfo, ILinuxChild>? spawn = null) : IProcessSupervisor
+    Func<ProcessStartInfo, ILinuxChild>? spawn = null, string? configRoot = null) : IProcessSupervisor
 {
     internal LinuxGameRecovery? Recovery { get; private set; }
     internal ImmutableArray<GameBinary> Binaries { get; } = [.. binaries];
@@ -62,6 +62,11 @@ internal sealed class LinuxProcessSupervisor(IEnumerable<GameBinary> binaries, s
                 info.Environment.Remove(name);
             else
                 info.Environment[name] = value;
+
+        if (binary.Role == EngineRole.Client && configRoot is not null)
+            info.Environment[LinuxPrivateStore.ConfigVariable] = configRoot;
+        else
+            info.Environment.Remove(LinuxPrivateStore.ConfigVariable);
 
         var files = new LinuxLaunchFiles();
         LinuxGameProcess process;

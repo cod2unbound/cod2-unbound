@@ -35,6 +35,7 @@ if (args is ["--check-portal", var portalRoot])
 if (args.Length != 0)
     throw new ArgumentException("Expected no arguments, --check-display DRIVER LOGICAL PIXELS, --check-client/--check-server EDITION BINARY DATA, --check-join EDITION CLIENT SERVER DATA, --check-portal ROOT, or --check-recording PATH MAP.");
 
+await InstallationCases.RunAsync();
 GameDiscoveryCases.Run();
 await SettingsFolderCases.RunAsync();
 GameProcessCases.Run();

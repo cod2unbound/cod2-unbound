@@ -153,6 +153,18 @@ internal sealed class LinuxGameFiles : IGameFiles, IGameFileSource
 
     Stream IGameFileSource.Open(string root, string relativePath) => OpenGameFile(root, relativePath);
 
+    internal static bool HasPrivateFile(string root, string name, long size)
+    {
+        try
+        {
+            using var parent = OpenDirectory(root);
+            using var file = Child(parent, name, directory: false);
+            var stat = Inspect(file);
+            return (stat.Mode & FileType) == Regular && (stat.Mode & 0x3f) == 0 && stat.Size == size;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     internal static FileStream Open(string root, string relative) => OpenExact(root, RelativeNames(relative));
 
     private static FileStream OpenExact(string root, string[] names)

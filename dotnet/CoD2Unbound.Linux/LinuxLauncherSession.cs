@@ -45,7 +45,8 @@ internal sealed partial class LinuxLauncherSession
         this.usage = usage;
         storage = new(paths.Config);
         Check = new(files, paths.State, TimeProvider.System, post);
-        Processes = new(binaries, Path.Join(paths.State.Root, "logs"));
+        Processes = new(binaries, Path.Join(paths.State.Root, "logs"),
+            configRoot: (credentials as LinuxPrivateStore)?.Root);
         Configs = new(Home, Running, () => Settings);
         Media = new(Home);
         Library = new(Media);
