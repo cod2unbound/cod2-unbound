@@ -256,7 +256,7 @@ public sealed partial class RecordingView : UserControl
                 people.Add(new TeamRow(team.Name ?? "", part.HasScoreboard));
                 people.AddRange(team.Players.Select(player => new PlayerRow(player, part.HasScoreboard)));
             }
-            people.Add(new NoteRow(part.HasScoreboard ? RecordingPage.ScoreboardNote : RecordingPage.NoScoreboardNote));
+            people.Add(new NoteRow(RecordingPage.PlayersNote(part)));
         }
         Players.ItemsSource = people;
         Players.Visibility = IsVisible(players);
@@ -389,7 +389,7 @@ public sealed partial class RecordingView : UserControl
         if (!row.Scores)
             return;
         Put(grid, 1, Cell(PlayerRow.Number(row.Player.Score), alignment: HorizontalAlignment.Right));
-        Put(grid, 2, Quiet(Cell(PlayerRow.Number(row.Player.Deaths), alignment: HorizontalAlignment.Right)));
+        Put(grid, 2, Quiet(Cell(PlayerRow.Number(row.Player.Statistics.Deaths), alignment: HorizontalAlignment.Right)));
     }
 
     private TextBlock Cell(string text, string? style = null, VerticalAlignment vertical = VerticalAlignment.Center,
@@ -564,9 +564,5 @@ internal sealed class PlayerRow(RecordingPage.Player player, bool scores) : Reco
     internal RecordingPage.Player Player { get; } = player;
     internal bool Scores { get; } = scores;
     internal static string Number(int? value) => value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "–";
-    public override string ToString() => string.Join(", ", new[]
-    {
-        RecordingText.Plain(Player.Name), Player.MadeRecording ? MadeRecording : "",
-        Scores && Player.Score is { } score && Player.Deaths is { } deaths ? $"score {Number(score)}, {Number(deaths)} death{(deaths == 1 ? "" : "s")}" : ""
-    }.Where(words => words.Length > 0));
+    public override string ToString() => RecordingPage.Spoken(Player);
 }

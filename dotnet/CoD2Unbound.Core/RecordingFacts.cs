@@ -108,6 +108,12 @@ public sealed record RecordingFacts
         public required long Until { get; init; }
         public int? Allies { get; init; }
         public int? Axis { get; init; }
+        public string? Winner { get; init; }
+        public string? How { get; init; }
+        /// <summary>False: the recording began inside the round.</summary>
+        public bool? StartSeen { get; init; }
+        /// <summary>Who was on a side from its start until it was decided.</summary>
+        public int[]? Played { get; init; }
     }
     public sealed record Kill
     {
@@ -120,7 +126,10 @@ public sealed record RecordingFacts
         public string? WeaponName { get; init; }
         public string? Way { get; init; }
         public required bool WithBomb { get; init; }
+        public bool? TeamKill { get; init; }
     }
+    /// <summary>What a player fired and threw in one round, or outside of one.</summary>
+    public sealed record FiredRow { public required int Player { get; init; } public required long Shots { get; init; } public required long Grenades { get; init; } }
     public sealed record ScoreRow { public required int Player { get; init; } public string? Team { get; init; } public required int Score { get; init; } public required int Deaths { get; init; } }
     public sealed record LastScoreboard { public required ScoreRow[] Rows { get; init; } }
     public sealed record Part
@@ -135,6 +144,7 @@ public sealed record RecordingFacts
         public required Kill[] Kills { get; init; }
         public required long[][] KillCams { get; init; }
         public LastScoreboard? Scoreboard { get; init; }
+        public FiredRow[]? Fired { get; init; }
     }
 
     public required string Edition { get; init; }
@@ -148,7 +158,8 @@ public sealed record RecordingFacts
     internal bool Plausible => Fits(Length) && Whole(Players) && Parts.Length > 0 && Whole(Parts) && Parts.All(part =>
         Fits(part.Start) && Fits(part.End) && part.Start <= part.End && Whole(part.Rounds) && Whole(part.Kills) &&
         (part.Scoreboard is null || Whole(part.Scoreboard.Rows)) &&
-        part.Rounds.All(round => Fits(round.Start) && Fits(round.Until) && Fits(round.End ?? round.Start)) && part.Kills.All(kill => Fits(kill.Time)));
+        part.Rounds.All(round => Fits(round.Start) && Fits(round.Until) && Fits(round.End ?? round.Start)) && part.Kills.All(kill => Fits(kill.Time)) &&
+        (part.Fired is null || (Whole(part.Fired) && part.Fired.All(entry => Fits(entry.Shots) && Fits(entry.Grenades)))));
 
     private static bool Fits(long time) => time is >= 0 and <= 1_209_600_000;
     private static bool Whole<T>(T?[] list) where T : class => Array.TrueForAll(list, item => item is not null);

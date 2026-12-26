@@ -35,9 +35,18 @@ internal static partial class Program
                 Equal(row.String("shown"), WeaponNames.Shown(row.String("file")!));
             var words = fixture.GetProperty("words");
             Sequence([words.String("stopsEarly"), words.String("tooLong"), words.String("cannotBeRead"), words.String("otherVersion"),
-                    words.String("killCams"), words.String("nobodyKilled"), words.String("scoreboard"), words.String("noScoreboard")],
+                    words.String("killCams"), words.String("nobodyKilled"), words.String("noScoreboard"), words.String("roundsNote")],
                 [RecordingPage.StopsEarly("13:44"), RecordingPage.TooLong("13:44"), RecordingPage.CannotBeRead, RecordingPage.OtherVersion("1.0"),
-                    RecordingPage.KillCamNote, RecordingPage.NobodyKilled, RecordingPage.ScoreboardNote, RecordingPage.NoScoreboardNote]);
+                    RecordingPage.KillCamNote, RecordingPage.NobodyKilled, RecordingPage.NoScoreboardNote, RecordingPage.RoundsNote]);
+            var save = fixture.GetProperty("save");
+            var kinds = save.GetProperty("kinds").EnumerateArray().ToArray();
+            Sequence([save.String("title"), save.String("message"), save.String("note"), kinds[0].String("name"), kinds[1].String("detail"), kinds[1].String("name")],
+                [RecordingExport.SheetTitle, RecordingExport.SheetMessage("Toujane · Search & Destroy"), RecordingExport.Note, RecordingExport.FileName("toujane.sd_1110.dm_1", json: false),
+                    RecordingExport.JsonDetail, RecordingExport.FileName("toujane.sd_1110.dm_1", json: true)]);
+            // Numbers is a program of the Mac.
+            Equal(kinds[0].String("detail")!.Replace("Numbers, ", ""), RecordingExport.TableDetail);
+            foreach (var row in save.GetProperty("cells").EnumerateArray())
+                Equal(row.String("cell"), RecordingExport.Cell(row.String("text")!));
         });
         Check("a recording is watched from a time after its name and from nowhere else", () =>
         {
@@ -93,15 +102,33 @@ internal static partial class Program
         {
             Equal((want.String("map"), want.GetProperty("scoreboard").GetBoolean()), (part.MapName, part.HasScoreboard));
             Sequence(want.GetProperty("rounds").EnumerateArray().Select(round => (round.Int("number"), round.String("score")!, round.String("length")!,
-                    round.String("spoken")!, (long)round.Int("start"), round.String("title")!)),
-                part.Rounds.Select(round => (round.Id.Number, round.Score, round.Length, round.Spoken, round.Start, page.KillsTitle(round.Id))));
+                    round.String("spoken")!, (long)round.Int("start"), round.String("title")!, round.String("why")!, round.String("ended")!)),
+                part.Rounds.Select(round => (round.Id.Number, round.Score, round.Length, round.Spoken, round.Start, page.KillsTitle(round.Id), round.Why, round.Ended)));
             Sequence(want.GetProperty("kills").EnumerateArray().Select(kill => (kill.String("time")!, kill.NullableInt("round"), kill.OptionalString("player"),
                     kill.String("weapon")!, kill.GetProperty("weaponMissing").GetBoolean(), kill.OptionalString("killed"), kill.String("spoken")!)),
                 part.Kills.Select(kill => (kill.Time, kill.Round, kill.Player, kill.Weapon, kill.WeaponMissing, kill.Killed, kill.Spoken)));
             Sequence(want.GetProperty("kills").EnumerateArray().Select(kill => (long)kill.Int("start")), part.Kills.Select(kill => kill.Start));
-            Sequence(want.GetProperty("teams").EnumerateArray().SelectMany(team => team.GetProperty("players").EnumerateArray().Select(player =>
-                    (team.OptionalString("name"), player.String("name")!, player.GetProperty("madeRecording").GetBoolean(), player.NullableInt("score"), player.NullableInt("deaths")))),
-                part.Teams.SelectMany(team => team.Players.Select(player => (team.Name, player.Name, player.MadeRecording, player.Score, player.Deaths))));
+            Equal(want.String("note"), RecordingPage.PlayersNote(part));
+            var columns = RecordingPage.Columns(part);
+            Sequence(want.GetProperty("columns").EnumerateArray().Select(column => (column[0].GetString()!, column[1].GetString()!)), columns.Select(column => (column.Title, column.Short)));
+            var teams = want.GetProperty("teams").EnumerateArray().ToArray();
+            Sequence(teams.Select(team => (team.OptionalString("name"), team.GetProperty("players").GetArrayLength())), part.Teams.Select(team => (team.Name, team.Players.Length)));
+            foreach (var (one, player) in teams.SelectMany(team => team.GetProperty("players").EnumerateArray()).Zip(part.Teams.SelectMany(team => team.Players)))
+            {
+                Equal((one.String("name"), one.GetProperty("madeRecording").GetBoolean(), one.String("about"), one.String("spoken")),
+                    (player.Name, player.MadeRecording, RecordingPage.About(player), RecordingPage.Spoken(player)));
+                Sequence(one.GetProperty("row").EnumerateArray().Select(value => value.ValueKind == JsonValueKind.Null ? (int?)null : value.GetInt32()), columns.Select(column => column.Value(player)));
+                Sequence(one.GetProperty("figures").EnumerateArray().Select(figure => (figure[0].GetString()!, figure[1].GetString()!)), RecordingPage.Figures(player));
+                Sequence(one.Strings("rounds"), player.Statistics.Rounds.Select(round => round.Spoken));
+                Sequence(one.GetProperty("weapons").EnumerateArray().Select(weapon => new RecordingStatistics.Weapon(weapon.String("name")!, weapon.Int("kills"))), player.Statistics.Weapons);
+                Equal((one.String("weaponsNote"), one.String("shotsTitle"), one.String("shotsNote")),
+                    (RecordingPage.WeaponsNote(player), RecordingPage.ShotsTitle(player), RecordingPage.ShotsNote(player, part)));
+            }
+        }
+        if (row.TryGetProperty("saved", out var saved))
+        {
+            Equal(saved.String("table"), RecordingExport.Table(page));
+            Equal(saved.String("json"), RecordingExport.Json(reading, page, "round \"one\".dm_1"));
         }
     }
 
