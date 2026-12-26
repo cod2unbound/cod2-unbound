@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 using static CoD2Unbound.Windows.Views.PagePresentation;
@@ -63,6 +64,17 @@ public sealed partial class HostingPage
         internal StackPanel Content { get; } = new() { Spacing = 14 };
         /// What gets the keyboard when the form takes the place of another page.
         internal Control Main => !IsNew && start.IsEnabled ? start : name;
+        private bool keptForStart;
+
+        /// With a mod, Start is ready once the files are read. Until then the name has the keyboard for it.
+        internal void HasKeyboard() => keptForStart = !IsNew && !start.IsEnabled;
+
+        private void GiveKeyboardToStart()
+        {
+            if (keptForStart && start.IsEnabled && name.Text == server.Name && ReferenceEquals(FocusManager.GetFocusedElement(page.XamlRoot), name))
+                _ = start.Focus(FocusState.Programmatic);
+            keptForStart = false;
+        }
 
         internal HostForm(HostingPage page, HostedServer server, bool isNew, bool editingRunning)
         {

@@ -143,8 +143,10 @@ public sealed partial class HostingPage : Page
         string? used = KeyboardIn(Details);
         var main = BuildDetails();
         KeepKeyboard(Details, used, main);
-        if (dashboard is not null)
-            await UpdateRunStateAsync();
+        if (used is not null)
+            form?.HasKeyboard();
+        // The rows beside it too: a server that was stopped still said Running there.
+        await UpdateRunStateAsync();
     }
 
     /// What has the keyboard in this part of the page, by its name; null when the keyboard is elsewhere.
