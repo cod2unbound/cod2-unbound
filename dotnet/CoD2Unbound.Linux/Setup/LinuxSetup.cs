@@ -102,6 +102,16 @@ internal sealed class LinuxGameFiles : IGameFiles, IGameFileSource
         return Child(folder, GameName(folder, "main"), directory: true);
     }
 
+    // Resolve only the two well-known directory names. Profile entries keep
+    // their original spelling when the selected config is opened for review.
+    internal static string InstalledPlayers(string root)
+    {
+        using var folder = OpenDirectory(root);
+        string name = GameName(folder, "main");
+        using var main = Child(folder, name, directory: true);
+        return Path.Join(root, name, GameName(main, "players"));
+    }
+
     private static FileStream OpenGameFile(string root, string relative)
     {
         string[] names = RelativeNames(relative);

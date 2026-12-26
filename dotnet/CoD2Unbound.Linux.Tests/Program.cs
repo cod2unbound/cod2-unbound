@@ -63,3 +63,4 @@ DisplayCases.Run();
 await QuitCases.RunAsync();
 await PlayerCardCases.RunAsync();
 await DataRepairCases.RunAsync();
+await InstalledProfileCases.RunAsync();
