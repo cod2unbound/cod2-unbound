@@ -133,7 +133,7 @@ static void Play(void)
             continue;
         }
         client->ps.commandTime = svs.time;
-        client->ps.pm_flags = 0x00800000; /* playing, so others can watch */
+        client->ps.pm_flags = 0x03800000; /* playing, so others can watch; and what lets a watcher switch, to be taken away */
         client->ps.origin[0] = Place(i, frame);
         client->ps.weapon = 7 + i;
         client->ps.stats[0] = i == VICTIM && frame >= KILLED ? 0 : 100;

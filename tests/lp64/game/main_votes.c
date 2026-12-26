@@ -215,6 +215,9 @@ static void VoteExpiry(void)
     BeginVote(); level.time = 2000; level.numVotingClients = 8;
     level.voteYes = 4; level.voteNo = 1;
     CheckVote(); Result(1);
+    BeginVote(); level.time = 2000; level.numVotingClients = 8;
+    level.voteYes = 4; level.voteNo = 2;
+    CheckVote(); Result(1); /* Two are silent, not four: who said no has voted. */
     BeginVote(); level.time = 2001; level.voteYes = 2;
     abstain.current.value = 0.50001f;
     CheckVote(); Result(0); /* Ceil the float product before adding no votes. */
