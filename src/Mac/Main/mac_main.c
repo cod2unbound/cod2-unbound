@@ -602,14 +602,16 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
 #if COD2_WINDOWS_NATIVE && !defined(DEDICATED) && !COD2_CODX
     /* Windows 1.3 (0x466270): a second copy on the same files ends without a word, and after an unclean
        end the game offers its safe mode. CoD2x leaves both out. A folder whose state can't be read is no
-       reason not to play, and a run without anyone to answer (COD2_CRASH_NOPOPUP) goes on as "No" does. */
+       reason not to play. A start from the launcher, whose Home says it already, and a run without
+       anyone to answer (COD2_CRASH_NOPOPUP) go on as "No" does. */
     {
+        const char *question = getenv("COD2_UNBOUND_SAFE_MODE_QUESTION");
         int state = Win_BeginSession();
         if (state == WIN_SESSION_BUSY) {
             fprintf(stdout, "CoD2 Unbound: another copy of the game already uses this folder.\n");
             return 0;
         }
-        if (state == WIN_SESSION_UNCLEAN && !getenv("COD2_CRASH_NOPOPUP")) {
+        if (state == WIN_SESSION_UNCLEAN && !getenv("COD2_CRASH_NOPOPUP") && !(question && !strcmp(question, "0"))) {
             const char *title = Win_LocalizeRef("WIN_IMPROPER_QUIT_TITLE");
             const char *body = Win_LocalizeRef("WIN_IMPROPER_QUIT_BODY");
             int answer = MessageBoxA(NULL, body, title, 0x50033); /* the original's, topmost, foreground */
