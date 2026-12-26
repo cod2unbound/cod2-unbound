@@ -15,9 +15,10 @@ from tools.game_data import require_archives
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('suite', type=Path, help='Linux x86-64 self-contained test executable')
-    parser.add_argument('kind', choices=['client', 'server'])
+    parser.add_argument('kind', choices=['client', 'server', 'join'])
     parser.add_argument('edition', choices=['plain', 'codx'])
     parser.add_argument('engine', type=Path)
+    parser.add_argument('--server', type=Path, help='matching dedicated executable for the join check')
     parser.add_argument('--data', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
@@ -25,7 +26,12 @@ def main():
     out = args.output.resolve()
     if sys.platform != 'linux' or {dev.name for dev in Path('/sys/class/net').iterdir()} != {'lo'}:
         parser.error('run in an isolated Linux environment with only the loopback interface')
-    if not all(path.is_file() and os.access(path, os.X_OK) for path in (suite, engine)):
+    if (args.kind == 'join') != (args.server is not None):
+        parser.error('specify --server only for a join check')
+    engines = [engine]
+    if args.server is not None:
+        engines.append(args.server.resolve())
+    if not all(path.is_file() and os.access(path, os.X_OK) for path in (suite, *engines)):
         parser.error('both the test suite and the engine must be executable files')
     if out.exists() or args.output.is_symlink() or data in out.parents:
         parser.error('choose a new output directory outside the game folder')
@@ -38,7 +44,7 @@ def main():
     if not env.get('WAYLAND_DISPLAY'):
         env['XDG_RUNTIME_DIR'] = tempfile.mkdtemp(dir=out)
     print(f'Private launcher test results in {out}', flush=True)
-    result = subprocess.run([suite, '--check-' + args.kind, args.edition, engine, data],
+    result = subprocess.run([suite, '--check-' + args.kind, args.edition, *engines, data],
                             cwd=out, env=env, stdin=subprocess.DEVNULL)
     return result.returncode
 

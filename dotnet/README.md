@@ -48,6 +48,8 @@ The SDK container runs on x86-64 or ARM64. The game target is x86-64.
 The default checks use temporary folders, synthetic archives and test
 processes. They cover discovery, setup and saved choices, private settings,
 loadout recovery, desktop links, media, hosting and game launch reservations.
+The browser and update tests use in-memory replies. The report tests inspect
+the local ZIP and check that private information stays out.
 They do not require a graphical desktop or a game installation.
 
 The optional client and server exercises require a disposable Linux home,
@@ -56,10 +58,16 @@ environment described in [the Linux checks](../docs/linux.md). Run each
 in a fresh home. Place the Linux `demofacts` helper beside the test executable
 for the recording check. Keep game data and recordings outside the build.
 
+The join check starts a local dedicated server, adds it to Favorites and
+opens a desktop link. The launcher must wait for confirmation before starting
+the client. The check polls the hosted player list twice and verifies that
+both processes stop. Use the same edition for the two executables.
+
 ```sh
 suite=/absolute/CoD2Unbound.Linux.Tests
 python3 -B tests/linux/launcher.py "$suite" client plain /absolute/client --data /absolute/game --output /absolute/first
 python3 -B tests/linux/launcher.py "$suite" server codx /absolute/server --data /absolute/game --output /absolute/second
+python3 -B tests/linux/launcher.py "$suite" join plain /absolute/client --server /absolute/server --data /absolute/game --output /absolute/third
 "$suite" --check-recording /absolute/recording.dm_1 mp_toujane
 ```
 
