@@ -12,6 +12,7 @@ namespace CoD2Unbound.Linux;
 internal sealed class LinuxProcessSupervisor(IEnumerable<GameBinary> binaries, string logs,
     Func<ProcessStartInfo, ILinuxChild>? spawn = null) : IProcessSupervisor
 {
+    internal LinuxGameRecovery? Recovery { get; private set; }
     internal ImmutableArray<GameBinary> Binaries { get; } = [.. binaries];
 
     internal static EngineProcessStart Dedicated(GameBinary binary, string home, string data, int port, bool listed,
@@ -71,7 +72,9 @@ internal sealed class LinuxProcessSupervisor(IEnumerable<GameBinary> binaries, s
             var filter = new GameSessionLog(start.LogSecrets, start.HomeDirectory);
             cancellationToken.ThrowIfCancellationRequested();
             var child = spawn is null ? LinuxChild.Start(info) : spawn(info);
-            process = new LinuxGameProcess(child, files, filter);
+            var recovery = binary.Role == EngineRole.Client ? new LinuxGameRecovery(child.Identity) : null;
+            process = new LinuxGameProcess(child, files, filter, recovery);
+            if (recovery is not null) Recovery = recovery;
         }
         catch (Exception error) when (error is Win32Exception or InvalidOperationException)
         {
@@ -233,6 +236,7 @@ internal sealed class LinuxGameProcess : IEngineProcess
     private readonly ILinuxChild child;
     private readonly LinuxLaunchFiles files;
     private readonly GameSessionLog filter;
+    private readonly LinuxGameRecovery? recovery;
     private readonly SemaphoreSlim commands = new(1, 1);
     private readonly object sink = new();
     public int Id => Identity.Id;
@@ -240,18 +244,20 @@ internal sealed class LinuxGameProcess : IEngineProcess
     internal string LogPath => files.LogPath;
     public Task<int> Exited { get; }
 
-    internal LinuxGameProcess(ILinuxChild child, LinuxLaunchFiles files, GameSessionLog filter)
+    internal LinuxGameProcess(ILinuxChild child, LinuxLaunchFiles files, GameSessionLog filter,
+        LinuxGameRecovery? recovery = null)
     {
         this.child = child;
         this.files = files;
         this.filter = filter;
+        this.recovery = recovery;
         Exited = ObserveAsync();
     }
 
     private async Task<int> ObserveAsync()
     {
         using var stop = new CancellationTokenSource();
-        var drains = Task.WhenAll(DrainAsync(child.Output, stop.Token), DrainAsync(child.Error, stop.Token));
+        var drains = Task.WhenAll(DrainAsync(child.Output, stop.Token), DrainAsync(child.Error, stop.Token, isError: true));
         try
         {
             int code = await child.Exited.ConfigureAwait(false);
@@ -269,7 +275,7 @@ internal sealed class LinuxGameProcess : IEngineProcess
         }
     }
 
-    private async Task DrainAsync(Stream source, CancellationToken token)
+    private async Task DrainAsync(Stream source, CancellationToken token, bool isError = false)
     {
         // Merge whole lines only. Interleaving chunks could split a value that the filter must redact.
         byte[] buffer = new byte[4096], line = new byte[16385];
@@ -283,7 +289,7 @@ internal sealed class LinuxGameProcess : IEngineProcess
                 {
                     if (buffer[i] == 10)
                     {
-                        WriteLine(line.AsSpan(0, length));
+                        WriteLine(line.AsSpan(0, length), isError);
                         length = 0;
                     }
                     else if (length < line.Length)
@@ -293,15 +299,16 @@ internal sealed class LinuxGameProcess : IEngineProcess
         }
         catch (Exception error) when (error is IOException or OperationCanceledException or ObjectDisposedException) { }
         if (length != 0 && !token.IsCancellationRequested)
-            WriteLine(line.AsSpan(0, length));
+            WriteLine(line.AsSpan(0, length), isError);
     }
 
-    private void WriteLine(ReadOnlySpan<byte> line)
+    private void WriteLine(ReadOnlySpan<byte> line, bool isError)
     {
         lock (sink)
         {
             filter.Append(line);
             var result = filter.Append("\n"u8);
+            if (isError) recovery?.ObserveError(result.AsSpan());
             try { files.Log.Write(result.AsSpan()); }
             catch (Exception error) when (error is IOException or ObjectDisposedException) { } // Keep draining on a full disk.
         }

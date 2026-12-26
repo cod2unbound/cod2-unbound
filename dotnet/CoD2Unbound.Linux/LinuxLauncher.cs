@@ -57,8 +57,9 @@ internal sealed class LinuxLauncher : IAsyncDisposable
         var mode = settings.Engine == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
         var active = await ConfigProfileStore.ReadActiveForDisplayAsync(Session.Folders.Data, token, mode);
         var matches = await Task.Run(() => LinuxLibrarySession.ReadMatches(Session.Home, settings.MatchSummariesEnabled), token);
-        return Home.Read(settings, Session.Processes.Binaries, Game, Servers.Library, Session.Setup.Data.State,
+        var state = Home.Read(settings, Session.Processes.Binaries, Game, Servers.Library, Session.Setup.Data.State,
             Session.Setup.HasStoredKey, Session.Check.Damaged, matches, active, Updates.HomeNotice([]));
+        return Session.Processes.Recovery?.OnHome(Game, state) ?? state;
     }
 
     internal LinuxProblemReport ProblemReport(string? adapter = null) =>
