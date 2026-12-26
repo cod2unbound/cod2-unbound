@@ -211,17 +211,11 @@ public sealed partial class HostingPage : Page
         var stop = Action("Stop Server", () => ToggleAsync(server), "R");
         stop.Style = StyleFor("NegativeButton");
         AutomationProperties.SetName(stop, "Stop server");
-        var actions = Buttons(Action("Edit…", () =>
-        {
-            Details.Children.Clear();
-            dashboard = null;
-            ShowForm(configured, isNew: false, editingRunning: true);
-            return Task.CompletedTask;
-        }, "E"), nextMap, join, stop);
+        var actions = Buttons(Action("Edit…", Edit, "E"), nextMap, join, stop);
         Details.Children.Add(RunningHeader(server.Name, phaseText, actions));
         Details.Children.Add(actionFeedback);
 
-        dashboard = new Dashboard(this, server, join);
+        dashboard = new Dashboard(this, server, join, Edit);
         Details.Children.Add(dashboard.Stats);
         if (hosting.RunningCustomLine(configured) is { } custom)
         {
@@ -241,6 +235,14 @@ public sealed partial class HostingPage : Page
         }
         Details.Children.Add(dashboard.Content);
         await UpdateRunStateAsync();
+
+        Task Edit()
+        {
+            Details.Children.Clear();
+            dashboard = null;
+            ShowForm(configured, isNew: false, editingRunning: true);
+            return Task.CompletedTask;
+        }
     }
 
     private static Grid RunningHeader(string name, TextBlock phase, StackPanel actions)

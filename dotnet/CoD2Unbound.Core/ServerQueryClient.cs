@@ -49,6 +49,29 @@ public sealed class ServerQueryClient(IUdpTransport transport, TimeProvider? tim
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(2048)];
     }
 
+    /// <summary>This computer's address on the internet as the CoD2x list sees it: the question a public CoD2x server
+    /// asks it.</summary>
+    public async Task<string?> OwnAddressAsync(UdpEndpoint? list = null, CancellationToken cancellationToken = default)
+    {
+        var replies = await ExchangeAsync(list ?? Masters[1], "getIp", 1500, 1, cancellationToken);
+        return replies.Packets.Select(packet => HostedLookup.OwnAddress(packet.AsSpan())).FirstOrDefault(address => address is not null);
+    }
+
+    /// <summary>The lists a public server of this edition reports to. The original game knows Activision's alone.</summary>
+    public static ImmutableArray<UdpEndpoint> Lists(GameEdition edition) => edition == GameEdition.Cod2x ? Masters : [Masters[0]];
+
+    /// <summary>Everything in those lists now, and whether one of them came whole: only then a missing server is missing.</summary>
+    public async Task<(ImmutableArray<string> Addresses, bool Answered)> ListedAsync(GameEdition edition,
+        ImmutableArray<UdpEndpoint>? lists = null, CancellationToken cancellationToken = default)
+    {
+        int[] protocols = edition == GameEdition.Cod2x ? [118, 120] : [118];
+        var answers = await Task.WhenAll((lists ?? Lists(edition)).Select(list => Task.WhenAll(protocols.Select(protocol =>
+            ExchangeAsync(list, FormattableString.Invariant($"getservers {protocol} full empty"), 1500, 64, cancellationToken,
+                packet => TimeSpan.FromMilliseconds(WireParser.MasterEnds(packet.AsSpan()) ? 250 : 500))))));
+        return ([.. answers.SelectMany(list => list).SelectMany(reply => reply.Packets).SelectMany(packet => WireParser.Master(packet.AsSpan())).Distinct()],
+            answers.Any(list => list.All(reply => reply.Packets.Any(packet => WireParser.MasterEnds(packet.AsSpan())))));
+    }
+
     public async Task<GameServer?> ServerAsync(string address, CancellationToken cancellationToken = default)
     {
         LaunchLink link;

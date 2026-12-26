@@ -17,6 +17,7 @@ internal sealed partial class WindowsHosting
     private readonly SemaphoreSlim writes = new(1);
     internal bool LoopbackOnly { get; }
     internal ZpamDownload Zpam { get; }
+    internal HostedPublicList PublicList { get; }
     internal ImmutableDictionary<string, HostedRunState> Running { get; private set; } =
         ImmutableDictionary.Create<string, HostedRunState>(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HostedServer> activeSettings = new(StringComparer.OrdinalIgnoreCase);
@@ -32,6 +33,7 @@ internal sealed partial class WindowsHosting
         var endpoint = loopbackOnly ? IPAddress.Loopback : IPAddress.Any;
         files = new(root, loopbackOnly);
         Zpam = new(files, files);
+        PublicList = new(new ServerQueryClient(new WindowsUdpTransport(loopbackOnly)), TimeProvider.System);
         session = new HostingSession(processes, files, gameFiles, new WindowsUdpTransport(loopbackOnly: true),
             TimeProvider.System, port => Available(endpoint, port), endpoint.ToString());
     }
@@ -104,7 +106,10 @@ internal sealed partial class WindowsHosting
         {
             var state = await session.StartAsync(server, binary, data, root);
             if (IsActive(state))
+            {
                 activeSettings.TryAdd(server.Id, server);
+                PublicList.Started(server);
+            }
         }
         await RefreshAsync();
     }
@@ -133,7 +138,10 @@ internal sealed partial class WindowsHosting
     {
         Running = await session.SnapshotAsync();
         foreach (string id in activeSettings.Keys.Where(id => !IsActive(id)).ToArray())
+        {
             activeSettings.Remove(id);
+            PublicList.Forget(id);
+        }
     }
 
     internal Task<bool> NextMapAsync(string id) => session.NextMapAsync(id);
@@ -181,8 +189,32 @@ internal sealed partial class WindowsHosting
         return (HostedJoinAddresses.From(server, addresses, LoopbackOnly), wifi);
     }
 
-    /// <summary>The address a running server's own menu copies, or null when only this PC can use it.</summary>
-    internal string? SharedAddress(HostedServer server) => JoinAddresses(ActiveSettings(server)).Addresses.Network.FirstOrDefault();
+    /// Whether a running server is in the public list, and what the list last said of it.
+    internal (bool Public, HostedLookup Lookup) Listing(HostedServer server)
+    {
+#if UPDATE_FIXTURES
+        if (LoopbackOnly && Environment.GetEnvironmentVariable("COD2_UNBOUND_TEST_HOSTING_BOARD") is { Length: > 0 } board)
+        {
+            var time = new DateTimeOffset(DateTime.Today.AddHours(20).AddMinutes(14));
+            const string address = "203.0.113.24:28960";
+            HostedLookup? shown = board switch
+            {
+                "looking" => new(Address: address),
+                "seen" => new(HostedLookupState.Seen, time, address),
+                "unseen" => new(HostedLookupState.NotSeen, time, address),
+                "silent" => new(HostedLookupState.NoAnswer, time),
+                _ => null
+            };
+            if (shown is not null)
+                return (true, shown);
+        }
+#endif
+        return (server.Reach == HostedReach.Listed, PublicList.For(server.Id) ?? new());
+    }
+
+    /// <summary>The address a running server's own menu copies: on the internet while the list says one, else on this
+    /// network, or null when only this PC can use it.</summary>
+    internal string? SharedAddress(HostedServer server) => PublicList.For(server.Id)?.Address ?? JoinAddresses(ActiveSettings(server)).Addresses.Network.FirstOrDefault();
 
     private static bool Available(IPAddress address, int port)
     {
