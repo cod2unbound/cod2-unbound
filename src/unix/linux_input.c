@@ -105,6 +105,10 @@ extern int Linux_PollInputEvent(LinuxInputEvent *event);
 #include "platform/macos_input_policy.h"
 #if COD2_LINUX_D3D9
 extern void LinuxRawMouse_Motion(int dx, int dy);
+extern void LinuxInput_ClearQueuedKeys(void);
+extern dvar_t *in_nograb;
+extern SDL_Window *sdl_gl_window;
+static int linuxFocused;
 #else
 #include "platform/macos_text.h"
 #endif
@@ -223,7 +227,7 @@ static void MacInput_MeasureRaw(int registered)
 /* SDL commits UTF-8. Each game language expects its own byte encoding.
  * Replace one unrepresentable scalar with one question mark, including
  * four-byte characters, then continue with the rest of the commit. */
-static int LinuxInput_Text(const char *text, int eventTime)
+static int LinuxInput_Encode(const char *text, size_t left, char *bytes, size_t room)
 {
     const char *encoding = "CP1252";
     switch (loc_language ? loc_language->current.integer : 0) {
@@ -238,13 +242,11 @@ static int LinuxInput_Text(const char *text, int eventTime)
     SDL_iconv_t converter = SDL_iconv_open(encoding, "UTF-8");
     if (converter == (SDL_iconv_t)-1)
         converter = NULL;
-    char bytes[SDL_TEXTINPUTEVENT_TEXT_SIZE * 2], *out = bytes;
-    size_t left = strlen(text), room = sizeof(bytes);
-    int count = 0;
+    char *out = bytes;
     while (left && room) {
         if (converter) {
             size_t result = SDL_iconv(converter, &text, &left, &out, &room);
-            if (result != SDL_ICONV_EILSEQ || !left || !room)
+            if ((result != SDL_ICONV_EILSEQ && result != SDL_ICONV_EINVAL) || !left || !room)
                 break;
         }
         *out++ = (unsigned char)*text < 128 ? *text : '?';
@@ -256,14 +258,42 @@ static int LinuxInput_Text(const char *text, int eventTime)
     }
     if (converter)
         SDL_iconv_close(converter);
+    /* Field_CharEvent interprets control bytes as editing commands, including
+     * 0x16 for paste. Never dispatch those from pasted or committed text. */
+    int count = 0;
     for (const char *p = bytes; p < out; ++p) {
         unsigned char ch = *p;
-        if (ch >= 0x20 && ch != 0x7f) {
-            Sys_QueEvent(eventTime, SE_CHAR, ch, 0, 0, NULL);
-            ++count;
-        }
+        if (ch >= 0x20 && ch != 0x7f)
+            bytes[count++] = *p;
     }
     return count;
+}
+
+static int LinuxInput_Text(const char *text, int eventTime)
+{
+    char bytes[SDL_TEXTINPUTEVENT_TEXT_SIZE * 2];
+    int count = LinuxInput_Encode(text, strlen(text), bytes, sizeof(bytes));
+    for (int i = 0; i < count; ++i)
+        Sys_QueEvent(eventTime, SE_CHAR, (unsigned char)bytes[i], 0, 0, NULL);
+    return count;
+}
+
+char *Sys_GetClipboardData(void)
+{
+    extern void *Z_MallocInternal(int size);
+    char *text = SDL_GetClipboardText();
+    if (!text)
+        return NULL;
+    /* Game fields hold 255 bytes. Let iconv stop at a character boundary. */
+    char bytes[255];
+    int count = LinuxInput_Encode(text, strcspn(text, "\n\r\b"), bytes, sizeof(bytes));
+    SDL_free(text);
+    char *result = Z_MallocInternal(count + 1);
+    if (result) {
+        memcpy(result, bytes, count);
+        result[count] = 0;
+    }
+    return result;
 }
 #else
 char *Sys_GetClipboardData(void)
@@ -462,6 +492,20 @@ int SDL_PumpInputEvents(void)
 #if COD2_HOSTED
         WebInput_TrackChatKey(&ev);
 #endif
+#if COD2_LINUX_D3D9
+        /* Window, keyboard, text and mouse events share the SDL2 windowID
+         * prefix. A recreated window can leave events for its predecessor. */
+        int keyboard = ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP || ev.type == SDL_TEXTINPUT;
+        int mouse = ev.type >= SDL_MOUSEMOTION && ev.type <= SDL_MOUSEWHEEL;
+        if (keyboard || mouse || ev.type == SDL_WINDOWEVENT) {
+            if (!sdl_gl_window || (ev.window.windowID && ev.window.windowID != SDL_GetWindowID(sdl_gl_window)))
+                continue;
+            if ((keyboard || mouse) && !linuxFocused)
+                continue;
+            if (mouse && (!in_mouse || !in_mouse->current.enabled))
+                continue;
+        }
+#endif
         switch (ev.type) {
 #if COD2_HOSTED
 #include "linux_input/07.inc"
@@ -474,6 +518,15 @@ int SDL_PumpInputEvents(void)
             if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                 extern void Key_ClearStates(void);
                 extern void MacDisplay_FocusChanged(int focused);
+#if COD2_LINUX_D3D9
+                linuxFocused = 0;
+                LinuxInput_ClearQueuedKeys();
+                /* Loss can arrive between two motions in one pump. Release
+                 * immediately even if the previous frame requested capture. */
+                SDL_SetRelativeMouseMode(SDL_FALSE);
+                SDL_ShowCursor(SDL_ENABLE);
+                mac_relative = mac_use_raw = 0;
+#endif
                 Key_ClearStates();
                 mac_wheel_remainder = 0;
                 MacRawMouse_SetActive(0);
@@ -486,6 +539,9 @@ int SDL_PumpInputEvents(void)
 #endif
             } else if (ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
                 extern void MacDisplay_FocusChanged(int focused);
+#if COD2_LINUX_D3D9
+                linuxFocused = 1;
+#endif
 #if COD2_WINDOWS_NATIVE
                 { extern void Key_ClearStates(void); Key_ClearStates(); }
 #endif
@@ -652,6 +708,16 @@ int SDL_PumpInputEvents(void)
             if ((ev.key.keysym.mod & KMOD_CTRL) && !(ev.key.keysym.mod & KMOD_ALT) &&
                 ev.key.keysym.sym >= SDLK_a && ev.key.keysym.sym <= SDLK_z)
                 control = ev.key.keysym.sym - SDLK_a + 1;
+#if COD2_LINUX_D3D9
+            /* Keep editing shortcuts on non-Latin layouts, without treating
+             * AltGr composition as Ctrl+letter. */
+            else if ((ev.key.keysym.mod & KMOD_CTRL) && !(ev.key.keysym.mod & KMOD_ALT) &&
+                     ev.key.keysym.sym >= 128 && ev.key.keysym.scancode >= SDL_SCANCODE_A &&
+                     ev.key.keysym.scancode <= SDL_SCANCODE_Z)
+                control = ev.key.keysym.scancode - SDL_SCANCODE_A + 1;
+            if (ev.key.keysym.mod & KMOD_MODE)
+                control = 0;
+#endif
 #endif
             if (control) {
 #if NATIVE_SDL_INPUT
@@ -785,6 +851,9 @@ void IN_Frame(void)
     extern int MacDisplay_WindowVisible(void);
     int focused = sdl_gl_window && (SDL_GetWindowFlags(sdl_gl_window) & SDL_WINDOW_INPUT_FOCUS) &&
         MacDisplay_WindowVisible();
+#if COD2_LINUX_D3D9
+    linuxFocused = focused;
+#endif
 #if COD2_WINDOWS_NATIVE
     { extern int Dvar_GetInt(const char *); Win_WindowActivity(focused, sdl_gl_window && Dvar_GetInt("r_autopriority")); }
 #endif
@@ -799,7 +868,11 @@ void IN_Frame(void)
      * CoD2x has its own windowed desktop-pointer policy. */
     int fullscreen = MacDisplay_IsFullscreen();
     int mouseCatchers = client ? client->keyCatchers : 0;
-#if defined(__APPLE__) && COD2_X64
+#if COD2_LINUX_D3D9
+    extern const dvar_t *cl_bypassMouseInput;
+    if (cl_bypassMouseInput && cl_bypassMouseInput->current.enabled)
+        mouseCatchers &= ~8;
+#elif defined(__APPLE__) && COD2_X64
     extern const dvar_t *cl_bypassMouseInput;
     mouseCatchers = MacInput_CatchersForMouse(mouseCatchers,
         cl_bypassMouseInput && cl_bypassMouseInput->current.enabled);
@@ -812,6 +885,11 @@ void IN_Frame(void)
             0
 #endif
         );
+#if COD2_LINUX_CLIENT
+    int noGrab = in_nograb && in_nograb->current.enabled;
+    if (noGrab)
+        wantRelative = 0;
+#endif
 #if COD2_WINDOWS_NATIVE
 #if COD2_CODX
     extern clientConnection_t clientConnections[1];
@@ -852,8 +930,15 @@ void IN_Frame(void)
     {
         /* The game draws its own cursor in menus, so the system pointer stays
          * hidden while the window has focus and returns when it loses focus. */
+#if COD2_LINUX_D3D9
+        int cursorHidden = SDL_ShowCursor(SDL_QUERY) == SDL_DISABLE;
+#else
         static int cursorHidden = -1;
+#endif
         int hideCursor = focused;
+#if COD2_LINUX_CLIENT
+        hideCursor = focused && !noGrab && in_mouse && in_mouse->current.enabled;
+#endif
 #if COD2_WINDOWS_NATIVE
         hideCursor = win_cursor_mode || mac_relative;
 #if COD2_CODX

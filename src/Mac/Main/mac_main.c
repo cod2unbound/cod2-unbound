@@ -290,7 +290,24 @@ void Sys_Print(const char *msg)
     Conbuf_AppendText(msg);
 }
 
-#if !defined(__APPLE__) || !defined(COD2_X64) || defined(DEDICATED)
+#if COD2_LINUX_D3D9
+/* A press queued earlier in the same SDL pump has not reached Key_ClearStates
+ * yet. Drop those edges on focus loss without disturbing console or network events. */
+void LinuxInput_ClearQueuedKeys(void)
+{
+    int keep = eventTail;
+    for (int i = eventTail; i < eventHead; ++i) {
+        sysEvent_t *event = &eventQue[i & 0xFF];
+        if (event->evType == SE_KEY || event->evType == SE_CHAR) {
+            if (event->evPtr)
+                Z_FreeInternal(event->evPtr);
+        } else {
+            eventQue[keep++ & 0xFF] = *event;
+        }
+    }
+    eventHead = keep;
+}
+#elif !defined(__APPLE__) || !defined(COD2_X64) || defined(DEDICATED)
 char *Sys_GetClipboardData(void)
 {
 #if COD2_RECONCILED
