@@ -54,6 +54,7 @@ HomeCases.Run();
 await SettingsSessionCases.RunAsync();
 await FileDialogCases.RunAsync();
 ShortcutCases.Run();
+JumpCases.Run();
 BindingCases.Run();
 await HostingProfileCases.RunAsync();
 await SteamCases.RunAsync();

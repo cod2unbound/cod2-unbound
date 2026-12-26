@@ -75,6 +75,11 @@ internal static class SessionCases
             Check(desktop.Search("localhost", library, [], [], _ => false).Single().Group == JumpGroup.Servers &&
                 desktop.Search("", library, [], [], command => command == ShellCommand.Launch).Single().Keys == "Ctrl+Enter",
                 "Jump to saved server and available command");
+            library = library with { Recent = ["invalid address", .. Enumerable.Range(1, 10).Select(n => $"localhost:{28960 + n}")] };
+            var suggestions = desktop.Search(" ", library, [], [], _ => true);
+            Check(suggestions.Length == 9 && suggestions.Take(3).Select(item => item.Id).SequenceEqual(library.Recent.Skip(1).Take(3))
+                && suggestions.Skip(3).All(item => item.Group == JumpGroup.Actions), "Recent servers before commands");
+            Check(desktop.Search("localhost", library, [], [], _ => false).Length == 6, "Limit server results");
             Check(await desktop.RunAsync(async () =>
             {
                 Check(desktop.Busy && !await desktop.RunAsync(() => Task.CompletedTask), "Ignore repeated action");

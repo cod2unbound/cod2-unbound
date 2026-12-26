@@ -151,17 +151,32 @@ internal sealed class LinuxDesktop(LinuxLauncherSession app)
         Func<ShellCommand, bool> enabled)
     {
         if (!app.Ready || Review is not null) return [];
-        return JumpIndex.Search(Entries(), query);
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            var recent = library.Recent.Where(Valid).Distinct().Take(3)
+                .Select(address => JumpIndex.Server(ServerBrowser.SavedServer(library, address)));
+            return [.. recent, .. Actions().Take(6)];
+        }
+        return [.. JumpIndex.Search(Entries(), query).GroupBy(target => target.Group)
+            .SelectMany(group => group.Take(group.Key == JumpGroup.Actions ? 5 : 6))];
+
+        static bool Valid(string address) => !string.IsNullOrWhiteSpace(address) && ServerBrowser.TryAddress(address) is not null;
 
         IEnumerable<JumpTarget> Entries()
         {
-            foreach (var server in library.Cache.Concat(library.Favorites.Concat(library.Recent)
+            foreach (var server in library.Cache.Where(item => Valid(item.Address))
+                .Concat(library.Favorites.Concat(library.Recent).Where(Valid)
                 .Select(address => ServerBrowser.SavedServer(library, address))).DistinctBy(server => server.Address))
                 yield return JumpIndex.Server(server);
             foreach (var profile in profiles)
                 yield return JumpIndex.Loadout(profile);
             foreach (var entry in settingsAndBindings)
                 if (entry.Enabled) yield return entry;
+            foreach (var item in Actions()) yield return item;
+        }
+
+        IEnumerable<JumpTarget> Actions()
+        {
             foreach (var item in LauncherShortcuts.All)
                 if (item.Command != ShellCommand.Jump && enabled(item.Command))
                     yield return new(JumpGroup.Actions, item.Command.ToString(), item.Title, Keys: item.Keys);
