@@ -1,0 +1,172 @@
+using CoD2Unbound.Core;
+using System.Collections.Immutable;
+
+namespace CoD2Unbound.Linux;
+
+internal enum LinuxPage { Setup, Home, Servers, Library, Configs, Settings }
+
+// Dispatch on the window thread. A desktop link opens a review, and never presses Join,
+// imports a loadout or runs a recording on behalf of the player.
+internal sealed class LinuxDesktop(LinuxLauncherSession app)
+{
+    private readonly Queue<LinuxActivation> pending = new();
+    private readonly LauncherCommandGate commands = new();
+    private LinuxPage page = LinuxPage.Home;
+    private long arrivals;
+    private bool closing;
+
+    internal LinuxPage Page => app.Ready ? page : LinuxPage.Setup;
+    internal bool Busy => commands.IsBusy;
+    internal LinuxActivation? Review { get; private set; }
+    internal ConfigImportSession? Import { get; private set; }
+    internal bool SidebarVisible { get; private set; } = true;
+    internal event Action? RaiseWindow;
+    internal event Action? Changed;
+    internal event Action<string>? Notice;
+
+    internal void Receive(LinuxActivation? request)
+    {
+        ++arrivals;
+        RaiseWindow?.Invoke();
+        switch (request)
+        {
+            case null: return;
+            case LinuxActivation.Invalid error: Notice?.Invoke(error.Message); return;
+            case LinuxActivation.Demo when !app.Ready:
+                Notice?.Invoke("Finish setup, then open the recording again.");
+                return;
+        }
+        pending.Enqueue(request);
+        Changed?.Invoke();
+    }
+
+    internal bool Navigate(LinuxPage next)
+    {
+        if (!app.Ready || Busy || Review is not null || closing || next == LinuxPage.Setup)
+            return false;
+        page = next;
+        Changed?.Invoke();
+        return true;
+    }
+
+    internal void ToggleSidebar()
+    {
+        if (Page == LinuxPage.Setup) return;
+        SidebarVisible = !SidebarVisible;
+        Changed?.Invoke();
+    }
+
+    // Call after setup, after a command settles and when the previous review closes.
+    internal async Task<bool> OpenNextAsync(CancellationToken token = default)
+    {
+        if (!app.Ready || Review is not null || pending.Count == 0 ||
+            !await commands.EnterAsync(() => closing, waitForBusyCommand: false))
+            return false;
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var item = pending.Peek();
+            switch (item)
+            {
+                case LinuxActivation.Connect:
+                    page = LinuxPage.Servers;
+                    break;
+                case LinuxActivation.Demo:
+                    page = LinuxPage.Library;
+                    break;
+                case LinuxActivation.Setup:
+                    page = LinuxPage.Configs;
+                    break;
+                case LinuxActivation.Config config:
+                    var edition = app.Settings.Engine == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
+                    string name = Path.GetFileNameWithoutExtension(config.Path);
+                    try
+                    {
+                        Import = await LinuxConfigImportFiles.ReviewAsync(
+                            new ConfigImportInput.File(new Uri(config.Path)), edition, name, token);
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or
+                        ConfigImportException or ConfigImportSessionException or ArgumentException or FormatException)
+                    {
+                        pending.Dequeue();
+                        Notice?.Invoke("Couldn’t open this config. Choose a readable local .cfg file.");
+                        return false;
+                    }
+                    page = LinuxPage.Configs;
+                    break;
+            }
+            Review = pending.Dequeue();
+            return true;
+        }
+        finally
+        {
+            commands.Leave();
+            Changed?.Invoke();
+        }
+    }
+
+    internal void CloseReview()
+    {
+        if (Busy || Review is null) return;
+        Review = null;
+        Import = null;
+        Changed?.Invoke();
+    }
+
+    internal async Task<bool> RunAsync(Func<Task> work)
+    {
+        if (!await commands.EnterAsync(() => closing, waitForBusyCommand: false)) return false;
+        try
+        {
+            Changed?.Invoke();
+            await work();
+            return true;
+        }
+        finally
+        {
+            commands.Leave();
+            Changed?.Invoke();
+        }
+    }
+
+    // A second activation during a close prompt keeps the window alive to handle it.
+    internal async Task<bool> RequestCloseAsync(Func<Task<bool>> confirm)
+    {
+        long before = arrivals;
+        if (!await commands.EnterAsync(() => closing, waitForBusyCommand: false)) return false;
+        try
+        {
+            closing = await confirm() && before == arrivals;
+            return closing;
+        }
+        finally
+        {
+            commands.Leave();
+            if (!closing) Changed?.Invoke();
+        }
+    }
+
+    internal ImmutableArray<JumpTarget> Search(string query, LauncherLibrary library,
+        IEnumerable<ConfigProfile> profiles, IEnumerable<JumpTarget> settingsAndBindings,
+        Func<ShellCommand, bool> enabled)
+    {
+        if (!app.Ready || Review is not null) return [];
+        return JumpIndex.Search(Entries(), query);
+
+        IEnumerable<JumpTarget> Entries()
+        {
+            foreach (var server in library.Cache.Concat(library.Favorites.Concat(library.Recent)
+                .Select(address => ServerBrowser.SavedServer(library, address))).DistinctBy(server => server.Address))
+                yield return JumpIndex.Server(server);
+            foreach (var profile in profiles)
+                yield return JumpIndex.Loadout(profile);
+            foreach (var entry in settingsAndBindings)
+                if (entry.Enabled) yield return entry;
+            foreach (var item in LauncherShortcuts.All)
+                if (item.Command != ShellCommand.Jump && enabled(item.Command))
+                    yield return new(JumpGroup.Actions, item.Command.ToString(), item.Title, Keys: item.Keys);
+            foreach (var item in JumpIndex.GameActions(app.Game.State.Running, app.Game.State.Quitting))
+                if (item.Enabled && enabled(Enum.Parse<ShellCommand>(item.Id))) yield return item;
+        }
+    }
+}
