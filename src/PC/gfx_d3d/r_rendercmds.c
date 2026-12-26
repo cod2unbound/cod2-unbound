@@ -780,7 +780,7 @@ static void R_EndFrame_impl(void)
         return;
     }
 
-#if !defined(COD2_X64) || !(defined(__APPLE__) || COD2_WINDOWS_NATIVE)
+#if !defined(COD2_X64) || !(defined(__APPLE__) || COD2_WINDOWS_NATIVE || COD2_LINUX_D3D9)
     RB_AdaptiveGpuSyncTarget();
 #endif
     R_UnlockSkinnedCache();

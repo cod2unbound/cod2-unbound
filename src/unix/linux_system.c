@@ -3,6 +3,7 @@
 #include "platform/macos_system.h"
 
 #include <dlfcn.h>
+#include <errno.h>
 #include <execinfo.h>
 #include <limits.h>
 #include <pthread.h>
@@ -42,6 +43,72 @@ uint64_t MacSystem_Nanoseconds(void)
     return (uint64_t)now.tv_sec * 1000000000u + (uint64_t)now.tv_nsec;
 }
 
+#if COD2_LINUX_CLIENT
+/* Learn how late absolute sleeps actually wake on this thread. An
+ * occasional preemption must not turn later frames into busy loops. */
+static void Linux_WaitUntil(uint64_t deadline, int pumpEvents)
+{
+    enum { pollNs = 500000 };
+    static _Thread_local uint64_t previousLate, margin;
+    static _Thread_local uint64_t frameDeadline, frameTail;
+    pthread_once(&observerOnce, MacSystem_InitObserver);
+    uint64_t now = MacSystem_Nanoseconds();
+    if (deadline <= now)
+        return;
+
+    /* Keep one budget across event pumps. On a coarse scheduler even an
+     * intermediate 500 us sleep can overshoot the final frame deadline.
+     * Always sleep for at least the first half of the available wait. */
+    if (pumpEvents && frameDeadline != deadline) {
+        frameDeadline = deadline;
+        frameTail = (deadline - now) / 2;
+    }
+    uint64_t limit = pumpEvents ? frameTail : pollNs / 4;
+    uint64_t reserve = margin < limit ? margin : limit;
+    uint64_t wake = deadline - now > reserve ? deadline - reserve : now;
+    if (pumpEvents && deadline > now + pollNs) {
+        /* Return to the event loop every slice, even in a long spin tail. */
+        if (wake > now + pollNs)
+            wake = now + pollNs;
+        deadline = wake > now ? wake : now + pollNs;
+    }
+    if (observeWait)
+        observeWait(now, deadline, 0);
+    uint64_t end = now;
+    if (wake > now) {
+        struct timespec until = { (time_t)(wake / 1000000000u), (long)(wake % 1000000000u) };
+        int result;
+        do {
+            result = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, NULL);
+        } while (result == EINTR);
+        end = MacSystem_Nanoseconds();
+        if (!result) {
+            uint64_t late = end > wake ? end - wake : 0;
+            /* Require two observations before increasing the estimate,
+             * so one preemption does not make subsequent frames spin. */
+            uint64_t sustained = late < previousLate ? late : previousLate;
+            previousLate = late;
+            margin = sustained >= margin ? sustained : (7 * margin + sustained) / 8;
+        }
+    }
+    while (end < deadline) {
+        __builtin_ia32_pause();
+        end = MacSystem_Nanoseconds();
+    }
+    if (observeWait)
+        observeWait(now, deadline, end);
+}
+
+void LinuxSystem_WaitForFrame(uint64_t deadline)
+{
+    Linux_WaitUntil(deadline, 1);
+}
+
+void MacSystem_WaitUntil(uint64_t deadline)
+{
+    Linux_WaitUntil(deadline, 0);
+}
+#else
 void MacSystem_WaitUntil(uint64_t deadline)
 {
     pthread_once(&observerOnce, MacSystem_InitObserver);
@@ -59,6 +126,7 @@ void MacSystem_WaitUntil(uint64_t deadline)
     if (observeWait)
         observeWait(now, deadline, MacSystem_Nanoseconds());
 }
+#endif
 
 static void MacSystem_InitHome(void)
 {
