@@ -30,7 +30,8 @@ Source layout:
   window, with Setup in its place until setup is done. Config Studio's document,
   profile, history, import, rules, binding, directory and match-summary models supply
   Configs through the shared session and store.
-- `RecordingFacts.swift`, `RecordingModel.swift`, `RecordingView.swift`: the page of one
+- `RecordingFacts.swift`, `RecordingStatistics.swift` (each player's numbers and the file they are
+  saved in), `RecordingModel.swift`, `RecordingView.swift`: the page of one
   recording in Library › Demos, and the facts in the list's rows. The launcher never opens a
   recording itself: it runs `demofacts` (`tools/demofacts`, in the game app's Helpers), reads
   its answer, and ends it when it takes too long. Names in the answer come from strangers and

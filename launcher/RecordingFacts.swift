@@ -372,6 +372,10 @@ struct RecordingPage: Equatable, Sendable {
             var part = part; part.kills = part.kills.filter { $0.round == round.number }; return part
         }
     }
+    func player(_ choice: (part: Int, id: Int)?) -> (part: Part, player: Player)? {
+        guard let choice, let part = parts.first(where: { $0.id == choice.part }) else { return nil }
+        return part.teams.flatMap(\.players).first { $0.id == choice.id }.map { (part, $0) }
+    }
     func players(in round: Round.ID?) -> [Part] { parts.filter { round == nil || $0.id == round?.part } }
     /// “Round 7 · 8 kills”; without rounds “13 kills”, or “Kills” when there are none.
     func killsTitle(_ round: Round.ID?) -> String {

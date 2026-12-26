@@ -21,6 +21,8 @@ struct RecordingFile: Equatable, Sendable {
 @MainActor final class RecordingsModel: ObservableObject {
     /// What stands on the right of the page.
     enum Side: Hashable { case kills, players }
+    /// A player on one map of the recording.
+    struct PlayerChoice: Hashable { var part: Int, id: Int }
     /// The open page.
     struct Page: Equatable {
         var file: RecordingFile
@@ -29,7 +31,9 @@ struct RecordingFile: Equatable, Sendable {
         /// nil is All rounds.
         var round: RecordingPage.Round.ID?
         var kill: RecordingPage.Kill.ID?
-        var side = Side.kills
+        var side = Side.kills { didSet { player = nil } }
+        /// The player whose numbers are open; nil is the table of all.
+        var player: PlayerChoice?
         /// The list the arrow keys work in when the page opens again: the kills, or as always the first.
         var keysInKills = false
     }
@@ -39,6 +43,8 @@ struct RecordingFile: Equatable, Sendable {
     /// By file name. A file that isn't here reads as it always did: map from its name, “Recorded match”.
     @Published private(set) var headers: [String: RecordingHeader] = [:]
     @Published var page: Page?
+    /// The Save Statistics sheet of the open page.
+    @Published var savesStatistics = false
     /// Called when rows learned something new, so their pictures can be loaded.
     var headersChanged: () -> Void = {}
 
@@ -110,6 +116,7 @@ struct RecordingFile: Equatable, Sendable {
     func close() {
         pageRead?.cancel(); pageRead = nil
         if page != nil { page = nil }
+        savesStatistics = false
     }
     /// Back to the list, by the player.
     func leave() { cameBack = page != nil; close() }
