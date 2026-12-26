@@ -1,7 +1,7 @@
 # CoD2 Unbound launcher core
 
 The solution contains a platform-neutral class library and a headless parity test
-executable. The Windows launcher and a future Linux launcher can reference
+executable. The Windows launcher and Linux platform library reference
 `CoD2Unbound.Core` directly.
 
 ## Build and test
@@ -37,6 +37,31 @@ and a failing exit status. [Ed25519 API proposal](https://github.com/dotnet/runt
 deterministic compilation. The catalogue reader uses source-generated JSON metadata.
 The existing bundled settings and commands catalogue is embedded directly from
 `launcher/Resources/ConfigCatalog.json`.
+
+## Linux platform checks
+
+The container command also runs `CoD2Unbound.Linux.Tests` as an ordinary
+user. This suite is separate from the portable solution because the folder
+and process adapters use Linux file descriptors, file locks and `/proc`.
+The SDK container runs on x86-64 or ARM64. The game target is x86-64.
+
+The default checks use temporary folders, synthetic archives and test
+processes. They cover discovery, setup and saved choices, private settings,
+loadout recovery, desktop links, media, hosting and game launch reservations.
+They do not require a graphical desktop or a game installation.
+
+The optional client and server exercises require a disposable Linux home,
+a clean read-only game folder, an isolated loopback network and the test
+environment described in [the Linux checks](../docs/linux.md). Run each
+in a fresh home. Place the Linux `demofacts` helper beside the test executable
+for the recording check. Keep game data and recordings outside the build.
+
+```sh
+suite=/absolute/CoD2Unbound.Linux.Tests
+python3 -B tests/linux/launcher.py "$suite" client plain /absolute/client --data /absolute/game --output /absolute/first
+python3 -B tests/linux/launcher.py "$suite" server codx /absolute/server --data /absolute/game --output /absolute/second
+"$suite" --check-recording /absolute/recording.dm_1 mp_toujane
+```
 
 ## Toolchain checked on 2026-11-21
 

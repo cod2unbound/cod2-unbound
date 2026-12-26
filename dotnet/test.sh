@@ -20,4 +20,7 @@ exec docker run --rm --pull=never --network none --cpus 4 --user 1654:1654 \
         dotnet restore CoD2Unbound.sln --locked-mode --source /feed --artifacts-path /tmp/artifacts -p:NuGetAudit=false -m:4
         dotnet build CoD2Unbound.sln --no-restore --artifacts-path /tmp/artifacts -c Release -m:4
         dotnet /tmp/artifacts/bin/CoD2Unbound.Core.Tests/release/CoD2Unbound.Core.Tests.dll
+        dotnet restore CoD2Unbound.Linux.Tests --locked-mode --source /feed --artifacts-path /tmp/artifacts -p:NuGetAudit=false -m:4
+        dotnet build CoD2Unbound.Linux.Tests --no-restore --artifacts-path /tmp/artifacts -c Release -m:4
+        dotnet /tmp/artifacts/bin/CoD2Unbound.Linux.Tests/release/CoD2Unbound.Linux.Tests.dll
     '

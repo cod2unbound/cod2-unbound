@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Run the launcher process checks on a private, loopback-only Linux desktop."""
+
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from client import environment
+from tools.game_data import require_archives
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('suite', type=Path, help='Linux x86-64 self-contained test executable')
+    parser.add_argument('kind', choices=['client', 'server'])
+    parser.add_argument('edition', choices=['plain', 'codx'])
+    parser.add_argument('engine', type=Path)
+    parser.add_argument('--data', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    suite, engine, data = args.suite.resolve(), args.engine.resolve(), args.data.resolve()
+    out = args.output.resolve()
+    if sys.platform != 'linux' or {dev.name for dev in Path('/sys/class/net').iterdir()} != {'lo'}:
+        parser.error('run in an isolated Linux environment with only the loopback interface')
+    if not all(path.is_file() and os.access(path, os.X_OK) for path in (suite, engine)):
+        parser.error('both the test suite and the engine must be executable files')
+    if out.exists() or args.output.is_symlink() or data in out.parents:
+        parser.error('choose a new output directory outside the game folder')
+    require_archives(data / 'main', 'iw_00.iwd')
+    os.umask(0o077)
+    out.mkdir(mode=0o700, parents=True)
+    env = environment(out, data)
+    env.update(XDG_STATE_HOME=str(out / 'home/.local/state'), DOTNET_EnableDiagnostics='0')
+    # Preserve the private compositor's runtime directory when using Wayland.
+    if not env.get('WAYLAND_DISPLAY'):
+        env['XDG_RUNTIME_DIR'] = tempfile.mkdtemp(dir=out)
+    print(f'Private launcher test results in {out}', flush=True)
+    result = subprocess.run([suite, '--check-' + args.kind, args.edition, engine, data],
+                            cwd=out, env=env, stdin=subprocess.DEVNULL)
+    return result.returncode
+
+
+if __name__ == '__main__':
+    sys.exit(main())
