@@ -60,3 +60,4 @@ await SteamCases.RunAsync();
 await DirectoryCases.RunAsync();
 GameRecoveryCases.Run();
 DisplayCases.Run();
+await QuitCases.RunAsync();
