@@ -34,6 +34,9 @@ export interface MatchSummary {
   readonly hitchCount: number | null
   readonly hitchesOmitted: number | null
   readonly hitches: readonly MatchHitch[] | null
+  /** How often the game looked whether its page was in view, and how often it was not. Null when it does not say. */
+  readonly windowSamples: number | null
+  readonly windowHiddenSamples: number | null
 }
 
 const recordLimit = 200
@@ -105,6 +108,7 @@ function matchFrom(line: string): MatchSummary | null {
     pingAverageMS: measured("pingAverageMS"), pingMaximumMS: measured("pingMaximumMS"), pingSamples: needed(count("pingSamples")),
     packetsReceived: needed(count("packetsReceived")), packetsLost: needed(count("packetsLost")), packetLossPercent: measured("packetLossPercent"),
     snapshotsReceived: needed(count("snapshotsReceived")), hitchCount: count("hitchCount"), hitchesOmitted: count("hitchesOmitted"), hitches,
+    windowSamples: count("windowSamples"), windowHiddenSamples: count("windowHiddenSamples"),
   }
   return whole && isPlausible(match) ? match : null
 }
@@ -161,6 +165,20 @@ export function matchConnection({ packetsReceived, packetLossPercent }: MatchSum
 
 const freezeLength = (milliseconds: number): string => `${(milliseconds / 1000).toFixed(2)} s`
 const timeOf = ({ atMS }: MatchHitch): string => `${Math.floor(atMS / 60_000)}:${String(Math.floor(atMS / 1000) % 60).padStart(2, "0")}`
+
+const slowFrameMS = 25
+const enoughSeconds = 120
+
+/** Whether a whole match was slow on this computer. The half-way frame decides, so neither the first seconds after
+ * loading nor a few freezes count. A match in a tab that was out of view says nothing, and neither does a short one,
+ * or one that was as fast as the player's own limit allows. */
+export function ranSlowly(match: MatchSummary): boolean {
+  const { capFPS, durationSeconds, frameTimeP50MS, windowSamples, windowHiddenSamples } = match
+  if (frameTimeP50MS === null || durationSeconds < enoughSeconds) return false
+  if (!windowSamples || windowHiddenSamples === null || windowHiddenSamples * 20 > windowSamples) return false
+  const wanted = capFPS > 0 ? 1000 / capFPS : 0
+  return frameTimeP50MS >= slowFrameMS && frameTimeP50MS > wanted * 1.5
+}
 
 /** What a match says about pictures that stood still. Null when none did for a tenth of a second. */
 export function freezeSummary(match: MatchSummary): string | null {

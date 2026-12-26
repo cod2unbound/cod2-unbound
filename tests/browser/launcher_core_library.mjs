@@ -118,6 +118,26 @@ check('Recordings, pictures and configs keep to their lists and names', () => {
   for (const name of ['.hidden', 'path/elsewhere', 'final round', 'NUL', '']) assert.equal(media.renamedMedia('first.dm_1', name).name, null);
   assert.equal(media.renamedMedia('old.cfg', 'config_mp').problem, 'Choose a name that isn’t used by the launcher.');
 });
+check('A match counts as slow only when all of it was, in view, and not by the player\u2019s own limit', async () => {
+  const slow = {schemaVersion: 1, endedAt: '2026-11-10T21:14:00Z', endReason: 'map', map: 'mp_toujane', mode: 'tdm', durationSeconds: 900, serverAddress: '',
+    ruleHints: {}, frameCount: 27_000, frameTimeP50MS: 33, frameTimeP99MS: 60, frameTimeMaxMS: 80, capSampleFrames: 27_000, framesUnderCap: 900, capFPS: 125,
+    pingSamples: 0, snapshotsReceived: 1, packetsReceived: 0, packetsLost: 0, windowSamples: 844, windowHiddenSamples: 0};
+  const without = ({windowSamples: _, windowHiddenSamples: __, ...rest}) => rest;
+  const cases = [
+    [slow, true], [{...slow, frameTimeP50MS: 25}, true], [{...slow, windowHiddenSamples: 42}, true], [{...slow, capFPS: 0, capSampleFrames: 0, framesUnderCap: null}, true],
+    // Fast but for its first seconds and some freezes.
+    [{...slow, frameTimeP50MS: 8, frameTimeP99MS: 400, frameTimeMaxMS: 9000}, false], [{...slow, frameTimeP50MS: 24}, false],
+    // Left in a tab out of view, or a summary that doesn't say.
+    [{...slow, windowHiddenSamples: 43}, false], [{...slow, windowHiddenSamples: 844}, false], [without(slow), false],
+    // Short, limited by the player, or without a single frame.
+    [{...slow, durationSeconds: 119}, false], [{...slow, capFPS: 30}, false],
+    [{...slow, frameCount: 0, frameTimeP50MS: null, frameTimeP99MS: null, frameTimeMaxMS: null, capSampleFrames: 0, framesUnderCap: null}, false],
+  ];
+  for (const [row, expected] of cases) {
+    const [match] = await matches.readMatches(new Blob([JSON.stringify(row) + '\n']));
+    assert.equal(matches.ranSlowly(match), expected, JSON.stringify(row));
+  }
+});
 check('Match summaries are read from the end and only when they can be true', async () => {
   const plain = {schemaVersion: 1, endedAt: '2026-11-10T21:14:00Z', endReason: '', map: 'mp_toujane', mode: 'tdm', durationSeconds: 90, serverAddress: '',
     ruleHints: {}, frameCount: 0, capSampleFrames: 0, capFPS: 0, pingSamples: 1, snapshotsReceived: 1, pingAverageMS: 38, pingMaximumMS: 38,

@@ -2,3 +2,5 @@
  * GameLaunch.settings takes no other. */
 export const renderScales: readonly number[] = [100, 85, 75, 67, 50]
 export const scaleName = (scale: number): string => (scale === 100 ? "Full" : `${scale}%`)
+/** The one offered after a match that ran slowly. */
+export const slowScale = 75
