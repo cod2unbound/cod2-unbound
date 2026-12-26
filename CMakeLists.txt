@@ -288,6 +288,8 @@ add_custom_command(TARGET cod2 POST_BUILD
 # export-begin: app
 include(cmake/demofacts.cmake)
 cod2_add_web_demofacts()
+include(cmake/mapplan.cmake)
+cod2_add_web_mapplan()
 include(src/web/launcher/assets.cmake)
 # export-else
 #| add_custom_command(TARGET cod2 POST_BUILD

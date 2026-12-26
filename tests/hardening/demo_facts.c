@@ -18,6 +18,7 @@
 
 #include <assert.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <signal.h>
 
 #include "made_recording.h"

@@ -11,26 +11,13 @@
  * up before the first byte is read, writes only to the standard output, and ends after DEADLINE_SECONDS at the
  * latest. Names in the JSON are the stranger's text: show them as plain text, never log them. Chat is not in it. */
 #include "PC/qcommon/demo_facts.h"
+#include "confined.h"
 
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#if defined(_WIN32)
-#include <windows.h>
-#include <fcntl.h>
-#include <io.h>
-#include <shellapi.h>
-#else
-#include <fcntl.h>
-#include <sys/resource.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
-#if defined(__APPLE__)
-#include <sandbox.h>
-#endif
 
 #define FORMAT 1
 #define DEADLINE_SECONDS 20
@@ -343,124 +330,6 @@ static int ReadFile_(void *context, void *buffer, int length)
     return (int)fread(buffer, 1, (size_t)length, (FILE *)context);
 }
 
-#if defined(_WIN32)
-/* The path as the system holds it, whatever the code page. Only a file on a disk. */
-static FILE *OpenRecording(int argument)
-{
-    FILE *file = NULL;
-    HANDLE handle;
-    int count, descriptor;
-    wchar_t **words = CommandLineToArgvW(GetCommandLineW(), &count);
-
-    if (!words || argument >= count)
-        return NULL;
-    handle = CreateFileW(words[argument], GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    LocalFree(words);
-    if (handle == INVALID_HANDLE_VALUE)
-        return NULL;
-    if (GetFileType(handle) == FILE_TYPE_DISK && (descriptor = _open_osfhandle((intptr_t)handle, _O_RDONLY)) >= 0)
-        return _fdopen(descriptor, "rb");
-    CloseHandle(handle);
-    return file;
-}
-
-/* No child process, no more memory than this, and gone when the caller's handle is. */
-static int GiveUpRights(void)
-{
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
-    HANDLE job = CreateJobObjectW(NULL, NULL);
-
-    if (!job)
-        return 0;
-    memset(&limits, 0, sizeof(limits));
-    limits.BasicLimitInformation.LimitFlags =
-        JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
-    limits.BasicLimitInformation.ActiveProcessLimit = 1;
-    limits.ProcessMemoryLimit = MOST_MEMORY;
-    return SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) &&
-           AssignProcessToJobObject(job, GetCurrentProcess());
-}
-#else
-static FILE *OpenRecording(const char *path)
-{
-#if defined(__EMSCRIPTEN__)
-    static char readAhead[256 * 1024];
-#endif
-    struct stat info;
-    FILE *file;
-    int descriptor = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC); /* a pipe with nobody behind it must not wait */
-
-    if (descriptor < 0)
-        return NULL;
-    if (fstat(descriptor, &info) || !S_ISREG(info.st_mode)) {
-        close(descriptor);
-        return NULL;
-    }
-    file = fdopen(descriptor, "rb");
-#if defined(__EMSCRIPTEN__)
-    /* Every read goes out to the browser there, and one takes most of a millisecond whatever its size. The room is
-     * our own because this C library takes no other size without it. */
-    if (file)
-        setvbuf(file, readAhead, _IOFBF, sizeof(readAhead));
-#endif
-    return file;
-}
-
-#if defined(__EMSCRIPTEN__)
-/* A page's worker holds the recording and nothing else of the player's: there are no other files, and the browser
- * gives it no processes. The memory's limit is set when the program is linked, and the page ends a worker that takes
- * too long. */
-static int GiveUpRights(void)
-{
-    return 1;
-}
-#else
-static int Limit(int what, rlim_t most)
-{
-    struct rlimit limit;
-
-    if (getrlimit(what, &limit))
-        return 0;
-    if (limit.rlim_max == RLIM_INFINITY || limit.rlim_max > most)
-        limit.rlim_max = most;
-    limit.rlim_cur = limit.rlim_max;
-    return !setrlimit(what, &limit);
-}
-
-/* The recording and the standard output are open; from here on nothing else can be. */
-static int GiveUpRights(void)
-{
-#if defined(__linux__)
-    /* On top of what is taken at the start: a translation layer for another processor alone takes half a gigabyte. */
-    unsigned long long pages = 0;
-    rlim_t inUse;
-    FILE *statm = fopen("/proc/self/statm", "r");
-
-    if (!statm || fscanf(statm, "%llu", &pages) != 1 || pages > (1ull << 36))
-        pages = 0;
-    if (statm)
-        fclose(statm);
-    inUse = (rlim_t)pages * (rlim_t)sysconf(_SC_PAGESIZE);
-#endif
-    int done = Limit(RLIMIT_CORE, 0) && Limit(RLIMIT_CPU, DEADLINE_SECONDS + 5) && Limit(RLIMIT_FSIZE, MOST_OUTPUT) &&
-               Limit(RLIMIT_NOFILE, 0);
-#if defined(__linux__)
-    done = done && Limit(RLIMIT_AS, inUse + MOST_MEMORY);
-#endif
-#if defined(__APPLE__)
-    char *error = NULL;
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    /* The named profile for this, "pure-computation", ends the process on macOS 27; this one says the same. */
-    done = done && !sandbox_init("(version 1)(deny default)", 0, &error);
-#pragma clang diagnostic pop
-#endif
-    return done;
-}
-#endif
-#endif
-
 int main(int argc, char **argv)
 {
     int header = argc == 3 && !strcmp(argv[1], "--header");
@@ -474,17 +343,13 @@ int main(int argc, char **argv)
         fputs("usage: demofacts [--header | --index] <recording>\n", stderr);
         return 2;
     }
-#if defined(_WIN32)
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
-    file = OpenRecording(argc - 1);
-#else
-    file = OpenRecording(argv[argc - 1]);
-#endif
+    Confined_Begin();
+    file = Confined_Open(argc - 1, argv);
     if (!file) {
         fputs("demofacts: the recording cannot be opened\n", stderr);
         return 2;
     }
-    if (!GiveUpRights()) {
+    if (!Confined_GiveUpRights(MOST_MEMORY, MOST_OUTPUT, DEADLINE_SECONDS)) {
         fputs("demofacts: the system refused the limits\n", stderr);
         return 2;
     }
@@ -508,10 +373,7 @@ int main(int argc, char **argv)
         fputs("demofacts: no memory\n", stderr);
         return 2;
     }
-#if defined(_WIN32)
-    _setmode(_fileno(stdout), _O_BINARY);
-#endif
-    if (fwrite(out, 1, outSize, stdout) != outSize || fflush(stdout))
+    if (!Confined_Write(out, outSize))
         return 2;
     free(out);
     return readable ? 0 : 1;

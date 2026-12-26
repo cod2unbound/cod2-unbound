@@ -30,6 +30,9 @@ TESTS = ['net_hardening', 'bsp', 'mover', 'packet', 'download', 'download_block'
          'max_clients', 'file_copy', 'fx_nesting', 'map_tables', 'server_numbers',
          'far_cells', 'csv_text', 'server_twice', 'files',
          'scheduling', 'display_mode', 'demo_facts', 'archive']
+# export-begin: app
+TESTS.append('map_plan')
+# export-end
 FORMAT_BASELINE = '7cac1520'
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -435,9 +438,24 @@ if selected('demo_facts'):
     else:
         seeds = sorted(str(p) for p in args.recordings.rglob('*.dm_1')) if args.recordings else []
         # The wire format is unaligned by design, and `-1 << bits` is the engine's sign extension.
-        results.append(compile_and_run('demo_facts', '', ['src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c'],
+        results.append(compile_and_run('demo_facts', '', ['src/PC/qcommon/msg_mp.c', 'src/PC/qcommon/huffman.c',
+                                                         'tools/demofacts/confined.c'],
                                        [str(args.changed_files), str(os.cpu_count() or 1), *seeds],
                                        ['-UDEDICATED', '-O1', '-fno-sanitize=alignment,shift-base']))
+
+# export-begin: app
+if selected('map_plan') and not args.baseline:
+    with tempfile.TemporaryDirectory(prefix='cod2-hardening-plans-') as folder:
+        for number, iwd in enumerate(archives):
+            with zipfile.ZipFile(iwd) as archive:
+                for name in archive.namelist():
+                    if re.fullmatch(r'maps/mp/\w+\.d3dbsp', name):
+                        (Path(folder) / f'{number}-{Path(name).name}').write_bytes(archive.read(name))
+        seeds = sorted(str(p) for p in Path(folder).iterdir())
+        results.append(compile_and_run('map_plan', '', ['tools/demofacts/confined.c'],
+                                       [str(args.changed_files), str(os.cpu_count() or 1), *seeds],
+                                       ['-O1', '-I' + str(ROOT)], ['-lz']))
+# export-end
 
 if selected('format_text'):
     if args.baseline:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The Mac app carries demofacts, the program that reads recordings for the launcher: copied, signed under a
-name of its own without entitlements, and listed among the files a release must hold."""
+"""The Mac app carries demofacts and mapplan, the programs that read recordings and maps for the launcher: copied,
+signed under a name of their own without entitlements, and listed among the files a release must hold."""
 import json
 import pathlib
 import platform
@@ -27,22 +27,27 @@ class RecordingReaderInApp(unittest.TestCase):
                        input=source, text=True, check=True)
         return path
 
-    def package(self, reader):
-        app, manifest = self.scratch / "Test.app", self.scratch / "components.json"
+    def package(self, reader, option="--demofacts"):
+        app, manifest = self.scratch / f"Test{option}.app", self.scratch / "components.json"
         result = subprocess.run([sys.executable, "-B", str(ROOT / "tools/cod2x/make_macos_app.py"), str(self.engine), str(app), "--engine-only",
-                                 "--demofacts", str(reader), "--component-manifest", str(manifest)], capture_output=True, text=True, cwd=ROOT)
+                                 option, str(reader), "--component-manifest", str(manifest)], capture_output=True, text=True, cwd=ROOT)
         return app, manifest, result
 
     def test_copied_signed_and_expected(self):
-        app, manifest, result = self.package(self.program("demofacts", 'int puts(const char *); int main(void) { return puts("read") < 0; }'))
+        for name in ("demofacts", "mapplan"):
+            with self.subTest(name):
+                self.copied_signed_and_expected(name)
+
+    def copied_signed_and_expected(self, name):
+        app, manifest, result = self.package(self.program(name, 'int puts(const char *); int main(void) { return puts("read") < 0; }'), "--" + name)
         self.assertEqual(result.returncode, 0, result.stderr)
-        reader = app / "Contents/Helpers/demofacts"
+        reader = app / "Contents/Helpers" / name
         self.assertEqual(subprocess.check_output([str(reader)], text=True), "read\n")
-        self.assertIn("Contents/Helpers/demofacts", json.loads(manifest.read_text())["files"])
-        self.assertNotIn("Unexpected component: 'Contents/Helpers/demofacts'", result.stdout)
+        self.assertIn(f"Contents/Helpers/{name}", json.loads(manifest.read_text())["files"])
+        self.assertNotIn(f"Unexpected component: 'Contents/Helpers/{name}'", result.stdout)
         subprocess.run(["codesign", "--verify", "--strict", str(reader)], check=True)
         signature = subprocess.run(["codesign", "-dv", str(reader)], capture_output=True, text=True, check=True).stderr
-        self.assertIn("Identifier=com.cod2unbound.app.demofacts\n", signature)
+        self.assertIn(f"Identifier=com.cod2unbound.app.{name}\n", signature)
         held = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(reader)], capture_output=True, check=True).stdout
         self.assertTrue(not held or plistlib.loads(held) == {}, held)
 
@@ -56,8 +61,9 @@ class RecordingReaderInApp(unittest.TestCase):
 
     def test_the_source_build_brings_it(self):
         script = (ROOT / "scripts/macos-common.sh").read_text()
-        self.assertIn(" cod2_demofacts ", script)
-        self.assertIn('--demofacts "$build/client/demofacts"', script)
+        for name in ("demofacts", "mapplan"):
+            self.assertIn(f" cod2_{name} ", script)
+            self.assertIn(f'--{name} "$build/client/{name}"', script)
 
 
 if __name__ == "__main__":

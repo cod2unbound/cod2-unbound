@@ -3,7 +3,7 @@
 # Included by the native builds and the browser's; one program reads recordings of both editions.
 function(cod2_add_demofacts)
   add_executable(cod2_demofacts
-    tools/demofacts/demofacts.c tools/demofacts/engine_parts.c
+    tools/demofacts/demofacts.c tools/demofacts/confined.c tools/demofacts/engine_parts.c
     src/PC/qcommon/demo_facts.c src/PC/qcommon/msg_mp.c src/PC/qcommon/huffman.c)
   set_target_properties(cod2_demofacts PROPERTIES OUTPUT_NAME demofacts C_STANDARD 11
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
