@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text;
 using System.Text.RegularExpressions;
 using CoD2Unbound.Core;
+using Microsoft.Win32.SafeHandles;
 
 namespace CoD2Unbound.Linux;
 
@@ -196,7 +197,7 @@ public sealed partial class LinuxGameDiscovery(string home, IEnumerable<string> 
         try
         {
             string root = LinuxGameFiles.NormalizeFolder(folder);
-            if (LinuxGameFiles.IsDirectory(Path.Join(root, ".DepotDownloader")))
+            if (ToolDownloadUnfinished(root))
                 return true;
             DirectoryInfo? common = Directory.GetParent(root);
             if (common is not { Name: "common", Parent: { Name: "steamapps" or "SteamApps" } apps })
@@ -206,6 +207,48 @@ public sealed partial class LinuxGameDiscovery(string home, IEnumerable<string> 
                 && SetupDiscovery.SteamDownloadPending(manifest);
         }
         catch (Exception error) when (Unavailable(error)) { return false; }
+    }
+
+    // External downloads can leave their notes behind after success. Use Core's
+    // decoder, but pin the notes directory and reject links just as for archives.
+    private static bool ToolDownloadUnfinished(string root)
+    {
+        SafeFileHandle notes;
+        try { notes = LinuxGameFiles.OpenDirectory(root, SteamToolNotes.Folder); }
+        catch (FileNotFoundException) { return false; }
+        // A linked or unreadable marker in a real installation is not proof of completion.
+        catch (Exception error) when (Unavailable(error)) { return LinuxGameFiles.IsDirectory(root); }
+
+        using (notes)
+        {
+            try
+            {
+                using var input = LinuxGameFiles.Open(notes, "depot.config");
+                long length = input.Length;
+                if (length is <= 0 or > 16 * 1024)
+                    return true;
+                byte[] record = new byte[length];
+                input.ReadExactly(record);
+                var manifests = new List<string>();
+                foreach (string entry in Directory.EnumerateFileSystemEntries(LinuxGameFiles.Descriptor(notes)))
+                {
+                    string name = Path.GetFileName(entry);
+                    // LinuxSteamFiles retires an owned marker only after full archive verification.
+                    if (name.StartsWith(".owner-", StringComparison.Ordinal))
+                        return true;
+                    if (!name.EndsWith(".manifest", StringComparison.Ordinal))
+                        continue;
+                    using var manifest = LinuxGameFiles.Open(notes, name);
+                    manifests.Add(name);
+                }
+                if (input.Length != length || !SteamToolNotes.RecordFinished(record, manifests))
+                    return true;
+                var game = new LinuxGameFiles();
+                return !GameArchives.Survey(game, root).IsComplete ||
+                    !game.List(root).Any(file => file.Name.StartsWith("main/localized_", StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception error) when (Unavailable(error)) { return true; }
+        }
     }
 
     // Core accepts one field per line. Steam also writes compact KeyValues records.

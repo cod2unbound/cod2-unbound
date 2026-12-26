@@ -1,5 +1,6 @@
 using CoD2Unbound.Core;
 using System.IO.Compression;
+using System.Text.Json;
 
 namespace CoD2Unbound.Linux.Tests;
 
@@ -12,6 +13,7 @@ internal static class GameDiscoveryCases
         {
             CheckTree(temp.FullName);
             CheckLibraries(Folder(temp.FullName, "libraries"));
+            CheckToolNotes(Folder(temp.FullName, "notes"));
             CheckCase(Folder(temp.FullName, "case"));
         }
         finally { temp.Delete(recursive: true); }
@@ -142,6 +144,61 @@ internal static class GameDiscoveryCases
         Directory.Move(Path.Join(card, "SteamApps"), Path.Join(card, "moved"));
         Directory.CreateSymbolicLink(Path.Join(card, "SteamApps"), Path.Join(card, "moved"));
         Check(!Discover().Contains(third), "No linked component below a Steam library");
+    }
+
+    private static void CheckToolNotes(string root)
+    {
+        using var fixture = JsonDocument.Parse(File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "setup.json")));
+        string game = Install(root, "steamapps/common/CoD2");
+        string localized = Path.Join(game, "main/Localized_English_iw00.IWD");
+        File.WriteAllBytes(localized, []);
+        string notes = Folder(game, SteamToolNotes.Folder);
+        string record = Path.Join(notes, "depot.config");
+        bool Pending() => LinuxGameDiscovery.SteamDownloadUnfinished(game);
+
+        void WriteNotes(JsonElement row)
+        {
+            foreach (string file in Directory.GetFiles(notes))
+                File.Delete(file);
+            foreach (var entry in row.GetProperty("names").EnumerateArray())
+                File.WriteAllBytes(Path.Join(notes, Path.GetFileName(entry.GetString()!)), []);
+            File.WriteAllBytes(record, row.GetProperty("record").GetBytesFromBase64());
+        }
+
+        // Run the same records as Core against actual Linux directory entries.
+        var records = fixture.RootElement.GetProperty("steamNotes");
+        foreach (var row in records.EnumerateArray())
+        {
+            WriteNotes(row);
+            Check(Pending() != row.GetProperty("finished").GetBoolean(), $"Steam notes: {row.GetProperty("name")}");
+        }
+
+        WriteNotes(records.EnumerateArray().First(row => row.GetProperty("finished").GetBoolean()));
+        Check(SetupDiscovery.Inspect(new LinuxGameFiles(), game, LinuxGameDiscovery.SteamDownloadUnfinished).State ==
+            SetupDataState.Found, "A complete external download can be selected");
+
+        string app = Path.Join(root, "steamapps/appmanifest_2630.acf");
+        File.WriteAllText(app, """ "appid" "2630" "installdir" "CoD2" "StateFlags" "1026" """);
+        Check(Pending(), "A matching pending Steam download still wins");
+        File.Delete(app);
+        string owner = Path.Join(notes, ".owner-" + Guid.NewGuid().ToString("N"));
+        File.WriteAllBytes(owner, []);
+        Check(Pending(), "An owned download needs full verification");
+        File.Delete(owner);
+        foreach (string path in new[] { localized, Path.Join(game, GameArchives.Required[0]),
+            Directory.EnumerateFiles(notes, "*.manifest").First(), record })
+        {
+            File.Move(path, path + ".saved");
+            Check(Pending(), "A required file is missing");
+            File.CreateSymbolicLink(path, path + ".saved");
+            Check(Pending(), "A link cannot supply a required file");
+            File.Delete(path);
+            File.Move(path + ".saved", path);
+        }
+        Check(!Pending(), "Restored files complete the download");
+        Directory.Move(notes, notes + ".saved");
+        Directory.CreateSymbolicLink(notes, notes + ".saved");
+        Check(Pending(), "A linked notes directory cannot establish completion");
     }
 
     private static void CheckCase(string home)
