@@ -109,7 +109,7 @@ internal sealed class LinuxSettingsFolder(string root, bool allowNestedWrites = 
 
     private static void CheckSize(string name, long length)
     {
-        int limit = name == ConfigStudioSession.ArchivePath ? 16 * 1024 * 1024 : 1024 * 1024;
+        int limit = name is ConfigStudioSession.ArchivePath or LauncherLibrary.FileName ? 16 * 1024 * 1024 : 1024 * 1024;
         if (length > limit)
             throw new IOException("A launcher settings file is too large.");
     }

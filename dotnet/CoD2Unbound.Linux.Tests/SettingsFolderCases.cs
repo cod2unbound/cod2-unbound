@@ -81,6 +81,9 @@ internal static class SettingsFolderCases
 
             var large = ImmutableArray.CreateRange(new byte[1024 * 1024 + 1]);
             await Refused(() => config.WriteAsync(name, large, default));
+            await config.WriteAsync(LauncherLibrary.FileName, large, default);
+            Check((await config.ReadAsync(LauncherLibrary.FileName, default))?.Length == large.Length,
+                "saved library size allowance");
             await paths.Data.WriteAsync(ConfigStudioSession.ArchivePath, large, default);
             Check((await paths.Data.ReadAsync(ConfigStudioSession.ArchivePath, default))?.Length == large.Length,
                 "studio archive size allowance");

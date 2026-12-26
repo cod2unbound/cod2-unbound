@@ -28,3 +28,4 @@ ActivationCases.Run();
 await SessionCases.RunAsync();
 await LibraryCases.RunAsync();
 await InstanceCases.RunAsync();
+await ServerBrowserCases.RunAsync();
