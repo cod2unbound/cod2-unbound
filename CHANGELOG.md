@@ -42,10 +42,35 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 - Home no longer says that the game stopped when only a map of your server was
   damaged.
 
-### For Mac and Windows
+### In the launchers for Mac and Windows
 
-These fixes are in the source code but in no Mac or Windows program yet. They
-come with the next Mac and Windows release.
+- Report a Problem is a short form now, and you need no GitHub account. You see
+  everything that becomes public before it is sent. CD keys, passwords and
+  addresses are blanked first.
+- The launcher asks before you join, not the game after it has loaded: when a
+  server needs PunkBuster, a password or a CD key that isn't stored yet. The Mac
+  launcher had no such question for PunkBuster and the CD key.
+- When the game closes a few seconds after a join, Join Again is one button away.
+- When the game can't start because one of its files is missing, the launcher
+  names the file.
+- Binds shows the keys the game sets by itself, so a new loadout is no longer
+  empty there.
+- Hosting says before the start when an Original 1.3 server has more map and mod
+  files than its players can be told about, and offers CoD2x instead.
+- A game folder inside the launcher's own folder is refused, with the reason. One
+  that is already in use there keeps working. Uninstalling leaves any other
+  copy of the game where it is and names its folder.
+- In the update window, the buttons and the notes stay in view on a small screen.
+- Notices about a running game go away when the game closes.
+- Beside a CD key stands what was checked: that it looks right. Whether it may
+  play online is decided when you join a server.
+- When two games ran and the second one crashed, the crash is noticed as well.
+- On the Mac, the launcher shows its window again after it was forced to quit
+  during a game.
+- On Windows, Updates says that the launcher is up to date only after a check. It
+  also said so after a new start, when an update had been found before.
+
+### In the game for Mac and Windows
 
 - In the CoD2x edition, a map that loads slowly from a slow disk is no longer
   taken for a freeze. The game could offer to close itself in the middle of a
