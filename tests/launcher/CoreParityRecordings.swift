@@ -83,7 +83,7 @@ enum RecordingsParity {
         ["name": player.name, "madeRecording": player.madeRecording, "about": RecordingPage.about(player), "spoken": RecordingPage.spoken(player, in: part),
          "row": RecordingPage.columns(part).map { $0.value(player) as Any? ?? NSNull() },
          "figures": RecordingPage.figures(player).map { [$0.title, $0.value] },
-         "rounds": player.statistics.rounds.map { ["kills": $0.kills, "grenades": $0.grenadeKills, "word": $0.word, "spoken": $0.spoken] as [String: Any] },
+         "rounds": player.statistics.rounds.map(\.spoken),
          "weapons": player.statistics.weapons.map { ["name": $0.name, "kills": $0.kills] as [String: Any] },
          "weaponsNote": RecordingPage.weaponsNote(player), "shotsTitle": RecordingPage.shotsTitle(player), "shotsNote": RecordingPage.shotsNote(player, in: part)]
     }
