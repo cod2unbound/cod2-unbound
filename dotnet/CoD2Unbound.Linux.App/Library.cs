@@ -1,0 +1,284 @@
+using CoD2Unbound.Core;
+
+namespace CoD2Unbound.Linux;
+
+internal sealed partial class Window
+{
+    bool libraryMatches;
+    RecordingPage.RoundId? libraryRound;
+    string librarySearch = "", libraryRename = "";
+    int libraryPage, libraryEventPage, libraryEventKind;
+    MatchLibrary? libraryHistory;
+
+    nint LibraryPage()
+    {
+        var media = launcher.Library;
+        if (launcher.Desktop.Review is LinuxActivation.Demo demo)
+            return Stack(Text("Library", "title"), Card(Text("Open recording", "heading"),
+                Text(Path.GetFileName(demo.Path), "code"),
+                Text("Add this recording to your demos and review it here. Playback starts only when you choose Watch."),
+                Row(Button("Cancel", () => { CloseReview(); return Task.CompletedTask; }),
+                    Button("Add to Library", async () =>
+                    {
+                        string path = await app.Media.StageOpenedDemoAsync(demo.Path);
+                        CloseReview();
+                        await LibraryTabAsync(MediaKind.Demo);
+                        if (media.Search.Length > 0) await media.FilterAsync("");
+                        librarySearch = "";
+                        await LibraryOpenAsync(Path.GetFileName(path));
+                    }, "primary"))));
+
+        nint Tab(string name, MediaKind? kind) => Button(name, () => LibraryTabAsync(kind),
+            (libraryMatches ? kind is null : kind == media.Kind) ? "selected" : "quiet");
+        List<nint> body = [Row(Text("Library", "title"), Space(),
+            Button("Open Recording…", async () =>
+            {
+                if (await dialogs.OpenFileAsync("Open a recording", [".dm_1"]) is { } path)
+                    launcher.Desktop.Receive(LinuxActivation.Parse([path]));
+            })),
+            Row(Tab("Matches", null), Tab("Demos", MediaKind.Demo), Tab("Screenshots", MediaKind.Screenshot), Space(),
+                Button("Refresh", () => LibraryTabAsync(libraryMatches ? null : media.Kind), "quiet"))];
+
+        if (libraryMatches && libraryHistory is { } history)
+        {
+            body.Add(LibraryMatches(history));
+            return Stack([.. body]);
+        }
+
+        bool demos = media.Kind == MediaKind.Demo;
+        body.Add(Row(Entry(librarySearch, demos ? "Search demos" : "Search screenshots", value => librarySearch = value),
+            Button("Search", async () => { libraryPage = 0; await media.FilterAsync(librarySearch); }),
+            Button("Clear", async () => { libraryPage = 0; librarySearch = ""; await media.FilterAsync(""); }, "quiet"),
+            Button("Open Folder", () => dialogs.ShowFolderAsync(app.Media.Folder(media.Kind)))));
+        if (media.CanUndo)
+            body.Add(Row(Text("Moved to Trash."), Button("Undo", async () =>
+            {
+                await media.UndoAsync();
+                librarySearch = media.Search;
+                if (media.Selected is { } restored) await LibraryOpenAsync(restored.Name);
+            })));
+        if (media.Selected is { } selected)
+            body.Add(LibrarySelected(selected, demos));
+        if (media.Rows.IsEmpty)
+            body.Add(Card(Text(media.Unavailable ? "This folder couldn’t be read." :
+                media.Search.Length > 0 ? "No files match your search." :
+                demos ? "Record a match in the game or open a .dm_1 file." : "Take a screenshot in the game to see it here.", "muted")));
+        else
+        {
+            body.Add(LibraryPages(media.Rows.Length, false));
+            List<nint> rows = [];
+            foreach (var item in media.Rows.Skip(libraryPage * 10).Take(10))
+                rows.Add(Row(Stack(Text(demos ? item.DemoDetail : item.ScreenshotTitle, "heading"),
+                        Text(item.Name, "code"), Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "muted")),
+                    Space(), Button(demos ? "Details" : "View", () => LibraryOpenAsync(item.Name),
+                        media.Selected == item ? "selected" : "button")));
+            body.Add(Card([.. rows]));
+        }
+        return Stack([.. body]);
+    }
+
+    async Task LibraryInitialAsync()
+    {
+        try
+        {
+            if (libraryMatches) await RefreshLibraryMatchesAsync();
+            else await launcher.Library.RefreshAsync(launcher.Library.Kind);
+        }
+        catch (Exception) { Notice("Couldn’t load your recordings."); Invalidate(); }
+    }
+
+    async Task LibraryTabAsync(MediaKind? kind)
+    {
+        libraryPage = 0;
+        var media = launcher.Library;
+        media.Select(null);
+        if (kind is null)
+        {
+            libraryMatches = true;
+            await RefreshLibraryMatchesAsync();
+            return;
+        }
+        libraryMatches = false;
+        libraryHistory = null;
+        await media.RefreshAsync(kind.Value);
+        librarySearch = media.Search;
+    }
+
+    nint LibraryPages(int count, bool events)
+    {
+        int page = Math.Clamp(events ? libraryEventPage : libraryPage, 0, Math.Max(0, (count - 1) / 10));
+        Task Move(int to)
+        {
+            if (events) libraryEventPage = to;
+            else libraryPage = to;
+            return Task.CompletedTask;
+        }
+        _ = Move(page);
+        return Row(Text($"{page * 10 + 1}–{Math.Min(count, page * 10 + 10)} of {count}", "muted"), Space(),
+            Button("Previous", () => Move(page - 1), "quiet", page > 0),
+            Button("Next", () => Move(page + 1), "quiet", (page + 1) * 10 < count));
+    }
+
+    // Also called from Privacy when recording changes or the history is cleared.
+    async Task RefreshLibraryMatchesAsync()
+    {
+        libraryHistory = null;
+        if (!libraryMatches) return;
+        libraryPage = 0;
+        bool enabled = app.Settings.MatchSummariesEnabled;
+        libraryHistory = await Task.Run(() => LinuxLibrarySession.ReadMatches(app.Home, enabled));
+    }
+
+    nint LibraryMatches(MatchLibrary history)
+    {
+        if (history.State == MatchLibraryState.Unavailable)
+            return Card(Text("Matches unavailable", "heading"),
+                Text("Your match summaries couldn’t be read. Check your game home and try again.", "warning"),
+                Row(Button("Try Again", RefreshLibraryMatchesAsync)));
+        if (history.State == MatchLibraryState.Off)
+            return Card(Text("Match summaries are off", "heading"),
+                Text("Turn them on to see how each match ran. They stay on this computer.", "muted"),
+                Row(Button("Turn On in Settings…", () => HomeSettings(3))));
+        if (history.State == MatchLibraryState.Empty)
+            return Card(Text("No matches yet", "heading"),
+                Text("After your first match, Check-up can show you how it ran.", "muted"),
+                Row(Button("Find a Server", () => HomeNavigate(LinuxPage.Servers))));
+
+        bool off = history.State == MatchLibraryState.OffWithHistory;
+        List<nint> rows = [Row(
+            Text($"Kept on this computer · the last {MatchSummaries.RecordLimit} matches", "muted"), Space(),
+            Button(off ? "Turn On in Settings…" : "Privacy settings…", () => HomeSettings(3), "quiet"),
+            Button("Delete Summaries…", DeleteMatchSummariesAsync, "quiet", history.CanDelete(launcher.Game.Running)))];
+        if (off) rows.Add(Text("Match summaries are off. Your previous matches are still here.", "muted"));
+        rows.Add(LibraryPages(history.Matches.Length, false));
+        var now = DateTimeOffset.UtcNow;
+        foreach (var match in history.Matches.Skip(libraryPage * 10).Take(10))
+        {
+            string duration = MatchFacts.Duration(match.DurationSeconds);
+            string stamp = MatchFacts.Date(match.EndedAt) is { } date
+                ? $"{MatchFacts.Played(date, now, TimeZoneInfo.Local, true)}  ·  {duration}" : duration;
+            var connection = MatchFacts.Connection(match.PacketsReceived > 0 ? 1 : 0, match.PacketLossPercent);
+            string ping = match.PingAverageMS is { } ms ? $"{ms:F0} ms" : "Not measured";
+            rows.Add(Separator());
+            rows.Add(Row(
+                Stack(Text($"{MapCatalog.DisplayName(match.Map)}  ·  {GameModes.Long(match.Mode)}", "heading"),
+                    Text(stamp, "muted")), Space(),
+                Stack(Text("Ping", "muted"), Text(ping, "code")),
+                Stack(Text("Connection", "muted"), Text(MatchFacts.ConnectionText(connection), connection switch
+                {
+                    MatchConnection.Steady => "success", MatchConnection.Dips => "warning", _ => "muted"
+                })),
+                Button("Check-up", () => OpenCheckupForMatchAsync(match))));
+        }
+        return Card([.. rows]);
+    }
+
+    async Task LibraryOpenAsync(string name)
+    {
+        var media = launcher.Library;
+        media.Select(name);
+        if (media.Selected is not { } selected) { Notice("This file is no longer available."); return; }
+        libraryPage = media.Rows.IndexOf(selected) / 10;
+        libraryRename = Path.GetFileNameWithoutExtension(name);
+        libraryRound = null;
+        libraryEventKind = libraryEventPage = 0;
+        if (media.Kind == MediaKind.Demo) await media.OpenRecordingAsync();
+        else await PreviewImageAsync(name);
+    }
+
+    nint LibrarySelected(LinuxMediaRow item, bool demos)
+    {
+        var media = launcher.Library;
+        List<nint> details = [
+            Row(Text(item.Name, "heading"), Space(),
+                Button("Close", () => { media.Select(null); return Task.CompletedTask; }, "quiet")),
+            Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "muted"),
+            Row(demos ? Button(media.Recording?.State == RecordingState.CannotBeRead ? "Try to Watch" : "Watch", () => LibraryWatchAsync(null), "primary", media.CanWatch)
+                      : Button("Preview", () => PreviewImageAsync(item.Name), "primary"),
+                Button("Copy File", () => CopyMediaFileAsync(item.Name)),
+                Button("Show in Folder", () => dialogs.ShowInFolderAsync(app.Media.Existing(media.Kind, item.Name))),
+                Button("Move to Trash", async () =>
+                {
+                    if (await AskAsync("Move to Trash?", item.Name, "Move to Trash")) await media.RecycleSelectedAsync();
+                }, "danger", !launcher.Game.Running))];
+        if (!demos)
+        {
+            int index = media.Rows.IndexOf(item);
+            details.Add(Row(Button("Copy Image", () => CopyScreenshotAsync(item.Name)),
+                Button("Previous Image", () => LibraryOpenAsync(media.Rows[index - 1].Name), "quiet", index > 0),
+                Button("Next Image", () => LibraryOpenAsync(media.Rows[index + 1].Name), "quiet", index + 1 < media.Rows.Length)));
+            return Card([.. details]);
+        }
+        details.Add(Row(Entry(libraryRename, "Recording name", value => libraryRename = value),
+            Button("Rename", async () =>
+            {
+                await media.RenameSelectedAsync(libraryRename);
+                librarySearch = media.Search;
+                if (media.Selected is { } renamed) libraryRename = Path.GetFileNameWithoutExtension(renamed.Name);
+            }, "button", !launcher.Game.Running)));
+        if (media.Recording?.Notice is { } problem) details.Add(Text(problem, "warning"));
+        if (media.Recording?.Page is { } page)
+        {
+            details.Add(Text(page.Title, "heading"));
+            details.Add(Text(RecordingText.Plain(page.Server)));
+            details.Add(Text(page.Facts, "muted"));
+            if (libraryRound is { } selected && !page.Parts.Any(p => p.Rounds.Any(r => r.Id == selected)))
+                libraryRound = null;
+            details.Add(Select(["Rounds", page.KillsTitle(libraryRound), "Scoreboard"], libraryEventKind,
+                index => { libraryEventKind = index; libraryEventPage = 0; return Task.CompletedTask; }));
+            if (libraryEventKind == 0)
+            {
+                var rounds = page.Parts.SelectMany(part => part.Rounds.Select(round => (part.MapName, Round: round))).ToArray();
+                if (rounds.Length > 0) details.Add(LibraryPages(rounds.Length, true));
+                else details.Add(Text("No rounds recorded.", "muted"));
+                foreach (var (map, round) in rounds.Skip(libraryEventPage * 10).Take(10))
+                {
+                    details.Add(Row(Text($"{map}  ·  {round.Spoken}"), Space(),
+                        Button("Show Kills", () =>
+                        {
+                            libraryRound = round.Id;
+                            libraryEventKind = 1;
+                            libraryEventPage = 0;
+                            return Task.CompletedTask;
+                        }, libraryRound == round.Id ? "selected" : "quiet"),
+                        Button("Watch Here", () => LibraryWatchAsync(round.Start), "quiet", media.CanWatch)));
+                }
+                return Card([.. details]);
+            }
+            if (libraryRound is { } filter)
+                details.Add(Row(Text($"Round {filter.Number}"), Space(), Button("All Rounds", () =>
+                {
+                    libraryRound = null;
+                    libraryEventPage = 0;
+                    return Task.CompletedTask;
+                })));
+            if (libraryEventKind == 1 && page.HasKillCams) details.Add(Text(RecordingPage.KillCamNote, "muted"));
+            if (libraryEventKind == 2 && page.PlayersIn(libraryRound).Any(part => part.HasScoreboard))
+                details.Add(Text(RecordingPage.ScoreboardNote, "muted"));
+            IEnumerable<(string Label, long? Start)> events = libraryEventKind == 1
+                ? from groupInMap in page.KillsIn(libraryRound) from kill in groupInMap.Kills
+                  select ($"{groupInMap.Part.MapName}  ·  {kill.Spoken}", (long?)kill.Start)
+                : from part in page.PlayersIn(libraryRound) from team in part.Teams from player in team.Players
+                  let recorder = player.MadeRecording ? " (recorder)" : ""
+                  let scores = player.Score is null && player.Deaths is null ? "" :
+                      $"  ·  Score {player.Score?.ToString() ?? "–"}  ·  Deaths {player.Deaths?.ToString() ?? "–"}"
+                  select ($"{part.MapName}  ·  {team.Name}  ·  {player.Name}{recorder}{scores}", (long?)null);
+            int count = events.Count();
+            if (count == 0) details.Add(Text(libraryEventKind switch
+            {
+                1 => libraryRound is null ? RecordingPage.NobodyKilled : "No kills in this round.", _ => RecordingPage.NoScoreboardNote
+            }, "muted"));
+            else details.Add(LibraryPages(count, true));
+            foreach (var (label, start) in events.Skip(libraryEventPage * 10).Take(10))
+                details.Add(start is null ? Text(label) : Row(Text(label), Space(),
+                    Button("Watch Here", () => LibraryWatchAsync(start), "quiet", media.CanWatch)));
+        }
+        return Card([.. details]);
+    }
+
+    async Task LibraryWatchAsync(long? milliseconds)
+    {
+        if (!await LeaveOptionsAsync()) return;
+        await RunGameStartAsync(() => launcher.WatchAsync(milliseconds), recording: true);
+    }
+}

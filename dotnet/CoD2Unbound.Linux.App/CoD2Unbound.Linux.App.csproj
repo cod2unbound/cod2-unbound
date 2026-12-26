@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Version>0.7.0</Version>
+    <LinuxNotices Condition="'$(LinuxNotices)' == ''">Credits</LinuxNotices>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../CoD2Unbound.Linux/CoD2Unbound.Linux.csproj" />
+    <Content Include="../CoD2Unbound.Windows/Assets/*" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(LinuxNotices)/*.txt" LogicalName="Credits.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

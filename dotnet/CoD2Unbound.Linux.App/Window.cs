@@ -1,0 +1,198 @@
+using CoD2Unbound.Core;
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
+using static Gtk;
+
+namespace CoD2Unbound.Linux;
+
+internal sealed partial class Window
+{
+    readonly LinuxLauncher launcher;
+    readonly LinuxLauncherSession app;
+    readonly LinuxFileDialogs dialogs = new();
+    readonly GtkContext ui;
+    LinuxHomeState? home;
+    LinuxDisplay? display;
+    nint win, area, content, svg;
+    bool working, queued, closed, quitting, endReview;
+    string notice="";
+    LinuxPage? nextPage;
+    string Asset(string name) => Path.Combine(AppContext.BaseDirectory, "Assets", name);
+
+    Window(LinuxLauncher host,GtkContext context,ImmutableArray<LinuxDisplay> panels)
+    {
+        launcher=host;
+        displayInventory=panels;
+        var panel=LinuxDisplays.Selected(panels);
+        display=panel;
+        app=host.Session;
+        ui=context;
+        ConfigureTheme();
+        win=gtk_window_new(0);
+        gtk_window_set_title(win,"CoD2 Unbound");
+        InstallCommands();
+        gtk_window_set_default_size(win,Math.Min(1280,panel?.Desktop.Width??1280),Math.Min(800,panel?.Desktop.Height??800));
+        gtk_window_set_position(win,1);
+        On(win,"delete-event",(CloseCallback)((_,_,_)=>{Queue(CloseAsync);return 1;}),true);
+        area=gtk_overlay_new();
+        gtk_container_add(win,area);
+        var art=gtk_drawing_area_new();
+        On(art,"draw",(DrawCallback)Draw,true);
+        gtk_container_add(area,art);
+        launcher.Desktop.Notice+=Notice;
+        launcher.Library.Changed+=()=>{if(launcher.Desktop.Page==LinuxPage.Library)Invalidate();};
+        app.Check.Changed+=()=>{if(app.Ready && launcher.Desktop.Page==LinuxPage.Settings && !app.Check.IsChecking)Invalidate();};
+        launcher.Desktop.RaiseWindow+=()=>gtk_window_present(win);
+        On(win,"destroy",(Click)((_,_)=>gtk_main_quit()),true);
+        Source pulse=_=>{
+            if(!closed && !working && app.Ready) PollUpdates();
+            bool hosting = HostingDashboardVisible && launcher.Desktop.Page == LinuxPage.Servers &&
+                launcher.Servers.Scope == ServerScope.Hosting && !jumpOpen && launcher.Desktop.Review == null;
+            if(!closed && !working && app.Ready && (launcher.Game.Running || hosting) &&
+                !inputs.Contains(gtk_window_get_focus(win)))
+                Queue(async ()=>{
+                    if (launcher.Game.Running) await launcher.ReconcileAsync();
+                    if (hosting) await PollHosting();
+                },clear:false);
+            return closed?0:1;
+        };
+        permanent.Add(pulse);
+        g_timeout_add(3000,Marshal.GetFunctionPointerForDelegate(pulse),0);
+    }
+
+    Task CloseAsync()
+    {
+        quitting=true;
+        return Task.CompletedTask;
+    }
+    Task<LinuxQuitAnswer> AskQuitAsync(LinuxQuitQuestion question)
+    {
+        var dialog=gtk_dialog_new();
+        gtk_window_set_transient_for(dialog,win);
+        gtk_window_set_modal(dialog,true);
+        gtk_window_set_title(dialog,question.Title);
+        gtk_container_add(gtk_dialog_get_content_area(dialog),Card(Text(question.Title,"heading"),Text(question.Message)));
+        gtk_dialog_add_button(dialog,"Cancel",-6);
+        if(question.Secondary!=null)gtk_dialog_add_button(dialog,question.Secondary,2);
+        Widget(gtk_dialog_add_button(dialog,question.Primary,1),"primary");
+        gtk_dialog_set_default_response(dialog,-6);
+        gtk_widget_show_all(dialog);
+        int answer=gtk_dialog_run(dialog);
+        gtk_widget_destroy(dialog);
+        return Task.FromResult(answer switch{1=>LinuxQuitAnswer.Primary,2=>LinuxQuitAnswer.Secondary,_=>LinuxQuitAnswer.Cancel});
+    }
+    void CloseReview()=>endReview=true;
+    void Notice(string text)=>notice=text;
+    void Navigate(LinuxPage page)=>nextPage=page;
+    void Invalidate()
+    {
+        if(queued||closed)return;
+        queued=true;
+        ui.Post(_=>{ queued=false; if(!working&&!closed)Queue(()=>Task.CompletedTask,false); },null);
+    }
+    void Queue(Func<Task> work,bool clear=true)
+    {
+        if(working||closed)return;
+        working=true;
+        ui.Post(async _=>{
+            try
+            {
+                if(clear)notice="";
+                if(content!=0)gtk_widget_set_sensitive(content,false);
+                await launcher.Desktop.RunAsync(work);
+                if(quitting)
+                {
+                    quitting=false;
+                    if(await LeavePlayerAsync() && await LeaveOptionsAsync() && await LeaveAdvancedBindsAsync() &&
+                        await LeaveHostingAsync() && await LinuxQuit.RequestAsync(launcher,AskQuitAsync))
+                    {
+                        closed=true;
+                        await StopUpdatesAsync();
+                        StopSteamWatch();
+                        ServerStopRefresh();
+                        CancelDirectory();
+                        gtk_widget_destroy(win);
+                        return;
+                    }
+                }
+                if(endReview){endReview=false;launcher.Desktop.CloseReview();}
+                if(nextPage is {} target)
+                {
+                    nextPage=null;
+                    if(await LeavePlayerAsync() && (target==LinuxPage.Configs || await LeaveAdvancedBindsAsync()))launcher.Desktop.Navigate(target);
+                }
+                if(!PlayerOpen)await launcher.Desktop.OpenNextAsync();
+                if(!PlayerOpen && launcher.Desktop.Page==LinuxPage.Settings && app.Settings.LastSettingsPane==1)
+                    await RefreshDisplayPaneAsync();
+                if(launcher.Desktop.Page==LinuxPage.Library && lastPage!=LinuxPage.Library)
+                    await LibraryInitialAsync();
+                if(launcher.Desktop.Page==LinuxPage.Home)home=await launcher.ReadHomeAsync();
+            }
+            catch(Exception e)
+            {
+                Console.Error.WriteLine("Launcher action failed (" + e.GetType().Name + ").");
+                Notice("This action couldn’t finish. Check your choices and try again.");
+            }
+            finally
+            {
+                working=false;
+                if(!closed)Render();
+            }
+        },null);
+    }
+    async Task LaunchAsync()
+    {
+        if(launcher.Game.ActiveGame is {} running)
+        {
+            if(await AskAsync("Close the game?","Your current game will end.","Close Game"))
+                await launcher.CloseGameAsync(running);
+            return;
+        }
+        if(!await LeaveOptionsAsync())return;
+        await RunGameStartAsync(() => launcher.LaunchAsync());
+    }
+    nint PageButton(LinuxPage target) => Button(target.ToString(),()=>{Navigate(target);return Task.CompletedTask;},
+        !PlayerOpen&&launcher.Desktop.Page==target?"selected":"quiet");
+
+    void Render()
+    {
+        var old=shown;
+        ApplyAppearance(app.Settings.Appearance);
+        inputs.Clear();
+        searchBox=jumpBox=0;
+        shown=[];
+        if(content!=0)gtk_widget_destroy(content);
+        GC.KeepAlive(old);
+        var page=launcher.Desktop.Page;
+        nint banner=string.IsNullOrEmpty(notice)?gtk_box_new(0,0):Text(notice,"warning");
+        if(page==LinuxPage.Setup)content=SetupPage(banner);
+        else
+        {
+            var nav=Widget(Box(true,8,Text("UNBOUND","brand"),Text("MULTIPLAYER","eyebrow"),
+                Separator(),PageButton(LinuxPage.Home),PageButton(LinuxPage.Servers),PageButton(LinuxPage.Library),
+                PageButton(LinuxPage.Configs),Button("Jump to…",()=>Execute(ShellCommand.Jump),"quiet"),Space(),PlayerButton(),PageButton(LinuxPage.Settings),Button("Quit",CloseAsync,"quiet")),"sidebar");
+            gtk_widget_set_size_request(nav,188,-1);
+            nint Body()
+            {
+                if(launcher.Desktop.Review is LinuxActivation.Setup or LinuxActivation.Connect) return ReviewPanel();
+                nint body=PlayerOpen?PlayerPanel(0):page switch
+                {
+                    LinuxPage.Home=>HomePage(),LinuxPage.Servers=>ServersPage(),LinuxPage.Library=>LibraryPage(),
+                    LinuxPage.Configs=>ConfigsPage(),_=>SettingsPage()
+                };
+                return EnableFileDrop(body);
+            }
+            nint main=Scroll(Widget(Stack(banner,Panel(Body)),"page"));
+            if(launcher.Desktop.SidebarVisible)content=Box(false,0,nav,main);
+            else
+            {
+                gtk_widget_destroy(nav);
+                content=Box(false,0,Button("☰",()=>Execute(ShellCommand.ToggleSidebar),"quiet"),main);
+            }
+        }
+        gtk_overlay_add_overlay(area,content);
+        gtk_widget_show_all(win);
+        WindowState();
+        if(page==LinuxPage.Setup){gtk_widget_grab_default(setupDefault);gtk_window_set_focus(win,setupFocus);}
+    }
+}

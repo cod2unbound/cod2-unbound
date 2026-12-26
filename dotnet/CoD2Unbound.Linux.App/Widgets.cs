@@ -1,0 +1,128 @@
+using CoD2Unbound.Core;
+using System.Runtime.InteropServices;
+using static Gtk;
+
+namespace CoD2Unbound.Linux;
+
+internal sealed class GtkContext : SynchronizationContext
+{
+    static readonly Source idle = Dispatch;
+    static int Dispatch(nint data)
+    {
+        var handle = GCHandle.FromIntPtr(data);
+        var callback = (Action)handle.Target!;
+        handle.Free();
+        callback();
+        return 0;
+    }
+    public override void Post(SendOrPostCallback callback, object? state) =>
+        g_idle_add(Marshal.GetFunctionPointerForDelegate(idle), GCHandle.ToIntPtr(GCHandle.Alloc((Action)(() => callback(state)))));
+}
+
+internal sealed partial class Window
+{
+    private readonly List<Delegate> permanent = [];
+    private List<Delegate> shown = [];
+    private void On(nint target,string signal,Delegate handler,bool keep=false)
+    {
+        (keep?permanent:shown).Add(handler);
+        g_signal_connect_data(target,signal,Marshal.GetFunctionPointerForDelegate(handler),0,0,0);
+    }
+    static nint Widget(nint widget, string style)
+    {
+        gtk_widget_set_name(widget,style);
+        return widget;
+    }
+    static nint Box(bool vertical,int gap,params nint[] children)
+    {
+        var box=gtk_box_new(vertical?1:0,gap);
+        gtk_widget_set_vexpand(box,false);
+        gtk_widget_set_hexpand(box,false);
+        foreach (var child in children)
+        {
+            bool expand=(vertical?gtk_widget_get_vexpand(child):gtk_widget_get_hexpand(child))!=0;
+            gtk_box_pack_start(box,child,expand,true,0);
+        }
+        return box;
+    }
+    static nint Stack(params nint[] children)=>Box(true,12,children);
+    static nint Row(params nint[] children)=>Box(false,10,children);
+    static nint Card(params nint[] children)=>Widget(Box(true,10,children),"card");
+    static nint Space()
+    {
+        var spacer=gtk_box_new(0,0);
+        gtk_widget_set_hexpand(spacer,true);
+        gtk_widget_set_vexpand(spacer,true);
+        return spacer;
+    }
+    static nint Separator()=>gtk_separator_new(0);
+    static nint Scroll(nint child)
+    {
+        nint scroller=gtk_scrolled_window_new(0,0);
+        gtk_scrolled_window_set_policy(scroller,2,1);
+        gtk_widget_set_hexpand(scroller,true);
+        gtk_widget_set_vexpand(scroller,true);
+        gtk_container_add(scroller,child);
+        return scroller;
+    }
+    static nint Text(string value,string style="body")
+    {
+        nint widget=Widget(gtk_label_new(value),style);
+        gtk_label_set_line_wrap(widget,style is not ("eyebrow" or "brand"));
+        gtk_label_set_line_wrap_mode(widget,2);
+        gtk_label_set_max_width_chars(widget,86);
+        gtk_label_set_xalign(widget,0);
+        return widget;
+    }
+    nint Button(string label,Func<Task> click,string style="button",bool enabled=true)
+    {
+        nint widget=Widget(gtk_button_new_with_label(label),style);
+        gtk_widget_set_valign(widget,3);
+        gtk_widget_set_sensitive(widget,enabled);
+        On(widget,"clicked",(Click)((_,_)=>Queue(click)));
+        return widget;
+    }
+    nint Entry(string initial,string placeholder,Action<string> change,bool secret=false)
+    {
+        nint widget=gtk_entry_new();
+        inputs.Add(widget);
+        if(placeholder.StartsWith("Search ",StringComparison.Ordinal))searchBox=widget;
+        gtk_entry_set_placeholder_text(widget,placeholder);
+        gtk_entry_set_visibility(widget,!secret);
+        gtk_entry_set_text(widget,initial);
+        gtk_widget_set_hexpand(widget,true);
+        On(widget,"changed",(Click)((w,_)=>change(Marshal.PtrToStringUTF8(gtk_entry_get_text(w))??"")));
+        return widget;
+    }
+    nint Toggle(string label,bool value,Func<bool,Task> change)
+    {
+        nint widget=gtk_check_button_new_with_label(label);
+        gtk_toggle_button_set_active(widget,value);
+        On(widget,"toggled",(Click)((w,_)=>{bool active=gtk_toggle_button_get_active(w)!=0; Queue(()=>change(active));}));
+        return widget;
+    }
+    nint Select(string[] labels,int index,Func<int,Task> change)
+    {
+        nint widget=gtk_combo_box_text_new();
+        foreach(var label in labels)gtk_combo_box_text_append_text(widget,label);
+        gtk_combo_box_set_active(widget,index);
+        On(widget,"changed",(Click)((w,_)=>{int active=gtk_combo_box_get_active(w);if(active>=0)Queue(()=>change(active));}));
+        return widget;
+    }
+    Task<bool> AskAsync(string title,string message,string accept)
+    {
+        var dialog=gtk_dialog_new();
+        gtk_window_set_transient_for(dialog,win);
+        gtk_window_set_modal(dialog,true);
+        gtk_window_set_title(dialog,title);
+        var body=gtk_dialog_get_content_area(dialog);
+        gtk_container_add(body,Card(Text(title,"heading"),Text(message)));
+        gtk_dialog_add_button(dialog,"Cancel",-6);
+        Widget(gtk_dialog_add_button(dialog,accept,-3),"primary");
+        gtk_dialog_set_default_response(dialog,-6);
+        gtk_widget_show_all(dialog);
+        bool result=gtk_dialog_run(dialog)==-3;
+        gtk_widget_destroy(dialog);
+        return Task.FromResult(result);
+    }
+}

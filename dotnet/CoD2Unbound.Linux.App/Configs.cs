@@ -1,0 +1,271 @@
+using CoD2Unbound.Core;
+using System.Globalization;
+
+namespace CoD2Unbound.Linux;
+
+internal sealed partial class Window
+{
+    readonly Lazy<ConfigCatalog> configCatalog = new(ConfigCatalog.LoadBundled);
+    ConfigStudioSession? configStudio;
+    ConfigStudioModel? configModel;
+    string configName = "", configGroup = "", configQuery = "", configSearch = "";
+    int configTab, configOffset, configImportOffset;
+
+    ConfigStudioSession OpenStudio()
+    {
+        if (failedSetting != null && configStudio != null) return configStudio;
+        var dialect = app.Settings.Engine == GameEdition.Original ? ConfigDialect.Stock : ConfigDialect.Cod2x;
+        if (configStudio is null || configStudio.Dialect != dialect)
+        {
+            configStudio = app.Configs.Open(app.Settings.Engine);
+            configModel = null;
+            configOffset = 0;
+            InvalidateCheckupMatches();
+            checkupRules = null;
+        }
+        configStudio.Refresh();
+        return configStudio;
+    }
+
+    nint ConfigsPage()
+    {
+        if (configTab == DirectoryTab && launcher.Desktop.Review is null)
+            return DirectoryPanel();
+        try
+        {
+            var studio = OpenStudio();
+            if (failedSetting is { } failed) return SettingRecovery(studio, failed);
+            if (launcher.Desktop.Review is LinuxActivation.Config && launcher.Desktop.Import is { } review)
+                return ConfigReview(studio, review);
+            if (installedProfiles is { } profiles)
+                return InstalledProfilesPage(studio, profiles);
+            return ConfigLoadouts(studio);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return Card(Text("Configs", "title"), Text("Couldn’t read this loadout. Check folder access and try again.", "warning"),
+                launcher.Desktop.Review is LinuxActivation.Config ? Button("Cancel", ConfigCloseReview)
+                    : Button("Retry", () => Task.CompletedTask));
+        }
+    }
+
+    Task ConfigCloseReview()
+    {
+        configImportOffset = 0;
+        CloseReview();
+        return Task.CompletedTask;
+    }
+
+    nint ConfigLoadouts(ConfigStudioSession studio)
+    {
+        var state = studio.State;
+        var current = state.Current;
+        bool edit = !state.ReadOnly;
+        List<nint> body = [Row(Text("Configs", "title"), Space(),
+            Button("Player Setups", OpenDirectoryAsync),
+            Button("Import Profile…", PickInstalledAsync, enabled: edit),
+            Button("Import Config…", async () =>
+            {
+                if (await dialogs.OpenFileAsync("Import a config", [".cfg"]) is { } path)
+                    launcher.Desktop.Receive(LinuxActivation.Parse([path]));
+            }))];
+        if (!edit) body.Add(Text(ConfigProfileException.ReadOnlyWhilePlaying, "warning"));
+        if (state.ReadProblem is { } issue) body.Add(ReadRecovery(studio, issue));
+        if (lastImport is { } undo && undo.Dialect == studio.Dialect) body.Add(UndoImportPanel(studio, undo));
+        if (app.Configs.NeedsLoadoutChoice) body.Add(Text("Choose a loadout for your next game.", "warning"));
+        if (!state.Profiles.IsEmpty)
+        {
+            string[] labels = [.. state.Profiles.Select(p => p.DisplayName + (p.IsActive ? "  ·  Active" : ""))];
+            int selected = current is null ? -1 : Array.FindIndex(state.Profiles.ToArray(), p => p.Id == current.Profile.Id);
+            body.Add(Row(Text("LOADOUT", "eyebrow"), Select(labels, selected, async index =>
+            {
+                if (!await LeaveAdvancedBindsAsync()) return;
+                studio.Focus(state.Profiles[index].Id);
+                configOffset = 0;
+            }), Space(), Button("Use for Next Game", () =>
+            {
+                app.Configs.Select(studio, current!.Profile.Id);
+                return Task.CompletedTask;
+            }, "primary", edit && current is not null && !current.Profile.IsActive),
+                Button("Refresh", () => configTab == 5 ? ReadCheckupAsync(OpenStudio()) : Task.CompletedTask, "quiet")));
+        }
+        else body.Add(Text("Create a loadout or import a local config to get started.", "muted"));
+
+        Task NameAction(string action)
+        {
+            string name = configName.Trim();
+            var others = state.Profiles.Where(p => action != "Rename" || p.Id != current?.Profile.Id);
+            if (LoadoutName.Problem(name, others.Select(p => p.DisplayName), studio.IsReadOnly) is { } problem)
+            {
+                Notice(problem);
+                return Task.CompletedTask;
+            }
+            if (action == "Rename" && current is not null)
+                studio.Mutate(current.Profile.Id, store => store.Update(current.Profile.Id, current.Document, current.Version,
+                    current.Metadata with { DisplayName = name }, "Renamed loadout"));
+            else
+            {
+                string id = LoadoutName.Identifier(name, state.Profiles.Select(p => p.Id));
+                if (action == "Duplicate") studio.Duplicate(id, name);
+                else studio.Create(id, name);
+                studio.Focus(id);
+            }
+            configName = "";
+            configOffset = 0;
+            return Task.CompletedTask;
+        }
+        body.Add(Row(Entry(configName, "Loadout name", value => configName = value),
+            Button("New", () => NameAction("New"), "button", edit),
+            Button("Duplicate", () => NameAction("Duplicate"), "button", edit && current is not null),
+            Button("Rename", () => NameAction("Rename"), "button", edit && current is not null),
+            Button("Move to Trash", async () =>
+            {
+                if (current is not null && await AskAsync("Move this loadout to Trash?", current.Profile.DisplayName, "Move to Trash"))
+                    studio.Trash(current.Profile.Id, app.Configs.Profiles);
+            }, "danger", ConfigStudioModel.DeleteBlock(state, current?.Profile.Id) is null)));
+
+        nint Tab(string title, int index) => Button(title, async () =>
+        {
+            if (index != 4 && !await LeaveAdvancedBindsAsync()) return;
+            if (index is 4 or 2) await ReadBindingsAsync(studio.Dialect);
+            if (index == 5) await ReadCheckupAsync(OpenStudio());
+            if (index == 6) await PrepareExportAsync(OpenStudio());
+            configTab = index;
+            configOffset = 0;
+        }, configTab == index ? "selected" : "quiet");
+        body.Add(Row(Tab("Guided", 0), Tab("Expert", 1), Tab("Binds", 4), Tab("Check-up", 5), Tab("History", 2), Tab("Trash", 3), Tab("Share", 6), Tab("Check a Config", 7)));
+        if (configTab == 3)
+        {
+            var removed = app.Configs.Profiles.Trashed().ToArray();
+            if (removed.Length == 0) body.Add(Text("No deleted loadouts.", "muted"));
+            else body.Add(ConfigPages(removed.Length));
+            foreach (var item in removed.Skip(configOffset).Take(8))
+                body.Add(Row(Text(item.Id), Space(), Button("Restore", () =>
+                {
+                    studio.RestoreTrash(item.Id, item.Handle, app.Configs.Profiles);
+                    configTab = configOffset = 0;
+                    return Task.CompletedTask;
+                }, "button", edit)));
+        }
+        else if (configTab == 7) body.Add(CheckerPage(studio));
+        else if (current is not null)
+            body.Add(configTab switch
+            {
+                2 => HistoryPanel(studio, current),
+                6 => ExportPage(studio, current),
+                4 => BindingsPage(studio, current),
+                5 => CheckupPage(studio, current),
+                _ => ConfigSettings(studio, current)
+            });
+        return Stack([.. body]);
+    }
+
+    nint ConfigPages(int count, bool import = false)
+    {
+        int offset = Math.Clamp(import ? configImportOffset : configOffset, 0, Math.Max(0, (count - 1) / 8 * 8));
+        Task Move(int to)
+        {
+            if (import) configImportOffset = to;
+            else configOffset = to;
+            return Task.CompletedTask;
+        }
+        _ = Move(offset);
+        return Row(Text($"{offset + 1}–{Math.Min(count, offset + 8)} of {count}", "muted"), Space(),
+            Button("Previous", () => Move(offset - 8), "quiet", offset > 0),
+            Button("Next", () => Move(offset + 8), "quiet", offset + 8 < count));
+    }
+
+    bool Supported(ConfigSettingSpec spec) => (display!=null && spec.Name=="r_mode") || spec.Type is "int" or "bool" or "float" || spec.Type == "enum" && !spec.Choices.IsEmpty;
+
+    nint ConfigSettings(ConfigStudioSession studio, ConfigProfileRead current)
+    {
+        var catalog = configCatalog.Value;
+        var model = configModel ??= new(catalog, studio.Dialect == ConfigDialect.Stock ? ConfigCatalogMode.Stock : ConfigCatalogMode.Cod2x,
+            CultureInfo.CurrentCulture);
+        bool guided = configTab == 0;
+        var groups = catalog.Groups.Where(group => model.Specs.Any(spec => spec.Setting.Group == group.Id && Supported(spec)
+            && (!guided || spec.Setting.Guided && !spec.LauncherOwned))).ToArray();
+        if (groups.Length == 0) return Text("No settings available.");
+        if (!groups.Any(group => group.Id == configGroup))
+            configGroup = groups.FirstOrDefault(group => model.Guided(group.Id).Any(spec => spec.Name == "sensitivity"))?.Id ?? groups[0].Id;
+        List<nint> rows = [Select([.. groups.Select(group => group.Title)], Array.FindIndex(groups, group => group.Id == configGroup), index =>
+        {
+            configGroup = groups[index].Id;
+            expertFilter = ConfigExpertFilter.Group;
+            configOffset = 0;
+            configSearch = configQuery = "";
+            return Task.CompletedTask;
+        })];
+        firstNote = 0;
+        if (!guided) rows.Add(ExpertTools(studio, current));
+        var comparison = !guided && expertComparison != null ? studio.ReadProfile(expertComparison) : null;
+        if (!guided)
+            rows.Add(Row(Entry(configQuery, "Search all settings", value => configQuery = value), Button("Search", () =>
+            {
+                configSearch = configQuery;
+                configOffset = 0;
+                return Task.CompletedTask;
+            })));
+        var specs = (guided ? model.Guided(configGroup).AsEnumerable() :
+            model.Expert(configGroup, expertFilter, configSearch, current.Document, current.Metadata)
+                .SelectMany(group => group.Rows)).Where(Supported).ToArray();
+        if (specs.Length == 0) rows.Add(Text("No matching settings.", "muted"));
+        if (specs.Length > 0) rows.Add(ConfigPages(specs.Length));
+        foreach (var spec in specs.Skip(configOffset).Take(8))
+        {
+            var setting = ConfigStudioModel.State(spec, current.Document, current.Metadata);
+            Task Save(string value)
+            {
+                if (model.TakeTheirsBlock(spec, studio.State, expertRules.Value, checkupRules ?? [], "the selected rules") is { } reason) Notice(reason);
+                else
+                {
+                    var document = current.Document.SetSetting(spec.Name, value);
+                    if (!document.Serialized.AsSpan().SequenceEqual(current.Version.Config.AsSpan()))
+                        SaveSetting(studio, current, document, spec.Title);
+                }
+                return Task.CompletedTask;
+            }
+            rows.Add(Text(guided ? spec.Title : $"{spec.Title}  ·  {spec.Name}", "heading"));
+            rows.Add(Text(spec.Setting.Summary, "muted"));
+            if (guided && spec.Name == "sensitivity")
+            {
+                rows.Add(SpeedPanel(studio, model, current, spec));
+                continue;
+            }
+            if (model.TakeTheirsBlock(spec, studio.State, expertRules.Value, checkupRules ?? [], "the selected rules") is { } block) rows.Add(Text(block, "muted"));
+            else if (spec.Name == "r_mode" && display is { } screen)
+            {
+                var resolutions=screen.Choices;
+                rows.Add(Select([..resolutions.Select(resolution=>LauncherText.Resolution(resolution.ToString()))],
+                    Array.FindIndex(resolutions.ToArray(),resolution=>resolution.ToString()==setting.Value),
+                    index=>Save(resolutions[index].ToString())));
+            }
+            else if (spec.Type == "bool")
+                rows.Add(Toggle("Enabled", ConfigValues.Integer(setting.Value ?? "0") is not (null or 0), on => Save(on ? "1" : "0")));
+            else if (spec.Type == "enum")
+            {
+                var choices = spec.Choices.ToArray();
+                rows.Add(Select(choices, Array.FindIndex(choices, choice => ConfigValues.Same(spec, setting.Value ?? "", choice)),
+                    index => Save(choices[index])));
+            }
+            else
+            {
+                string number = ConfigValues.Number(setting.Value ?? "", spec.Type) is { } old ? ConfigValues.Format(old, spec.Type == "int") : "";
+                rows.Add(Row(Entry(number, spec.Unit ?? "Value", value => number = value), Button("Save", () =>
+                {
+                    if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ||
+                        !double.IsFinite(value) || spec.Type == "int" && (value != Math.Truncate(value) || value is < int.MinValue or > int.MaxValue) ||
+                        value < spec.Minimum || value > spec.Maximum || spec.Type == "float" && !float.IsFinite((float)value))
+                    {
+                        Notice($"Enter a valid {spec.Type} value for {spec.Title}.");
+                        return Task.CompletedTask;
+                    }
+                    return Save(ConfigValues.Clamped(value, spec));
+                }, "button")));
+            }
+            if (!guided && !spec.LauncherOwned) rows.Add(ExpertActions(studio, model, current, setting, comparison));
+        }
+        return Card([.. rows]);
+    }
+
+}
