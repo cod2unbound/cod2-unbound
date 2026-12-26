@@ -13,7 +13,8 @@ internal sealed record LinuxMediaRow(MediaFile File, MediaFacts Facts, Recording
         : Facts.Map is { } map ? $"{MapCatalog.DisplayName(map)} · Recorded match" : "Recorded match";
 }
 
-internal sealed record LinuxRecordingDetails(RecordingState State, RecordingPage? Page = null, string Version = "")
+internal sealed record LinuxRecordingDetails(RecordingState State, RecordingPage? Page = null, string Version = "",
+    RecordingReading? Reading = null)
 {
     internal string? Notice => State switch
     {
@@ -211,7 +212,7 @@ internal sealed class LinuxLibrarySession : IDisposable
             {
                 var result = RecordingReading.From(answer);
                 var page = result.Facts is { } facts ? new RecordingPage(facts, result.State != RecordingState.TooLong) : null;
-                return new LinuxRecordingDetails(result.State, page, result.Version);
+                return new LinuxRecordingDetails(result.State, page, result.Version, result);
             }, stop.Token);
             if (!stop.IsCancellationRequested)
                 Recording = details;

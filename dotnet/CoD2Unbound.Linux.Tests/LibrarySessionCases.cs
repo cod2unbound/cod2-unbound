@@ -50,6 +50,9 @@ internal static class LibrarySessionCases
             await session.OpenRecordingAsync();
             Check(session.Recording is { State: RecordingState.Facts, Page: { HasRounds: true, KillCount: 0 } } &&
                 session.Recording.Page.Parts[0].Rounds[0].Start == 200, "recording facts and seek time");
+            Check(session.Recording is { Reading: { } reading, Page: { } page } &&
+                RecordingExport.Json(reading, page, "Café.dm_1").Contains("mp_toujane", StringComparison.Ordinal),
+                "statistics export uses the opened recording");
             await session.RefreshAsync(MediaKind.Demo);
             await session.HeadersReady;
             Check(reader.Headers == 3 && session.Recording?.Page is not null, "search does not evict headers or change selection");
@@ -57,7 +60,7 @@ internal static class LibrarySessionCases
 
             reader.Wait = true;
             Task delayed = session.OpenRecordingAsync();
-            Check(session.Recording?.State == RecordingState.Loading, "pending recording");
+            Check(session.Recording is { State: RecordingState.Loading, Reading: null }, "no stale export while reading");
             session.Select(null);
             await delayed;
             Check(reader.Stopped && session.Recording is null, "leaving details cancels the read");

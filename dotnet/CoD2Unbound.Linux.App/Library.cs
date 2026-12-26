@@ -217,23 +217,35 @@ internal sealed partial class Window
                 if (media.Selected is { } renamed) libraryRename = Path.GetFileNameWithoutExtension(renamed.Name);
             }, "button", !launcher.Game.Running)));
         if (media.Recording?.Notice is { } problem) details.Add(Text(problem, "warning"));
-        if (media.Recording?.Page is { } page)
+        if (media.Recording is { Page: { } page } recording)
         {
-            details.Add(Text(page.Title, "heading"));
-            details.Add(Text(RecordingText.Plain(page.Server)));
+            details.Add(Row(Text(page.Title, "heading"), Space(),
+                Button("Save Statistics…", () => SaveStatisticsAsync(item.Name, recording), "button",
+                    recording.Reading?.Facts is not null)));
+            if (page.Server.Length > 0) details.Add(RecordingName(page.Server));
             details.Add(Text(page.Facts, "muted"));
-            if (libraryRound is { } selected && !page.Parts.Any(p => p.Rounds.Any(r => r.Id == selected)))
-                libraryRound = null;
-            details.Add(Select(["Rounds", page.KillsTitle(libraryRound), "Scoreboard"], libraryEventKind,
-                index => { libraryEventKind = index; libraryEventPage = 0; return Task.CompletedTask; }));
+            var chosen = libraryRound is { } selected
+                ? page.Parts.SelectMany(part => part.Rounds).FirstOrDefault(round => round.Id == selected) : null;
+            libraryRound = chosen?.Id;
+            int first = page.HasRounds ? 0 : 1;
+            libraryEventKind = Math.Max(first, libraryEventKind);
+            string[] sections = ["Rounds", page.KillsTitle(libraryRound), "Players"];
+            details.Add(Select(sections[first..], libraryEventKind - first, index =>
+            {
+                libraryEventKind = index + first;
+                libraryEventPage = 0;
+                return Task.CompletedTask;
+            }));
             if (libraryEventKind == 0)
             {
                 var rounds = page.Parts.SelectMany(part => part.Rounds.Select(round => (part.MapName, Round: round))).ToArray();
-                if (rounds.Length > 0) details.Add(LibraryPages(rounds.Length, true));
-                else details.Add(Text("No rounds recorded.", "muted"));
+                details.Add(LibraryPages(rounds.Length, true));
                 foreach (var (map, round) in rounds.Skip(libraryEventPage * 10).Take(10))
                 {
-                    details.Add(Row(Text($"{map}  ·  {round.Spoken}"), Space(),
+                    string why = round.Why.Length > 0 ? $"  ·  {round.Why}" : "";
+                    var summary = Text($"{map}  ·  Round {round.Id.Number}  ·  {round.Score}{why}  ·  {round.Length}");
+                    RecordingAccessible(summary, round.Spoken);
+                    details.Add(Row(summary, Space(),
                         Button("Show Kills", () =>
                         {
                             libraryRound = round.Id;
@@ -245,33 +257,30 @@ internal sealed partial class Window
                 }
                 return Card([.. details]);
             }
-            if (libraryRound is { } filter)
-                details.Add(Row(Text($"Round {filter.Number}"), Space(), Button("All Rounds", () =>
+            if (chosen is not null)
+            {
+                string ended = libraryEventKind == 1 && chosen.Ended.Length > 0 ? $"  ·  {chosen.Ended}" : "";
+                details.Add(Row(Text($"Round {chosen.Id.Number}{ended}"), Space(), Button("All Rounds", () =>
                 {
                     libraryRound = null;
                     libraryEventPage = 0;
                     return Task.CompletedTask;
                 })));
-            if (libraryEventKind == 1 && page.HasKillCams) details.Add(Text(RecordingPage.KillCamNote, "muted"));
-            if (libraryEventKind == 2 && page.PlayersIn(libraryRound).Any(part => part.HasScoreboard))
-                details.Add(Text(RecordingPage.ScoreboardNote, "muted"));
-            IEnumerable<(string Label, long? Start)> events = libraryEventKind == 1
-                ? from groupInMap in page.KillsIn(libraryRound) from kill in groupInMap.Kills
-                  select ($"{groupInMap.Part.MapName}  ·  {kill.Spoken}", (long?)kill.Start)
-                : from part in page.PlayersIn(libraryRound) from team in part.Teams from player in team.Players
-                  let recorder = player.MadeRecording ? " (recorder)" : ""
-                  let scores = player.Score is null && player.Deaths is null ? "" :
-                      $"  ·  Score {player.Score?.ToString() ?? "–"}  ·  Deaths {player.Deaths?.ToString() ?? "–"}"
-                  select ($"{part.MapName}  ·  {team.Name}  ·  {player.Name}{recorder}{scores}", (long?)null);
-            int count = events.Count();
-            if (count == 0) details.Add(Text(libraryEventKind switch
+            }
+            if (libraryEventKind == 2)
+                RecordingPlayers(details, page);
+            else
             {
-                1 => libraryRound is null ? RecordingPage.NobodyKilled : "No kills in this round.", _ => RecordingPage.NoScoreboardNote
-            }, "muted"));
-            else details.Add(LibraryPages(count, true));
-            foreach (var (label, start) in events.Skip(libraryEventPage * 10).Take(10))
-                details.Add(start is null ? Text(label) : Row(Text(label), Space(),
-                    Button("Watch Here", () => LibraryWatchAsync(start), "quiet", media.CanWatch)));
+                if (page.HasKillCams) details.Add(Text(RecordingPage.KillCamNote, "muted"));
+                var events = from groupInMap in page.KillsIn(libraryRound) from kill in groupInMap.Kills
+                             select (groupInMap.Part.MapName, Kill: kill);
+                int count = events.Count();
+                if (count == 0) details.Add(Text(libraryRound is null ? RecordingPage.NobodyKilled : "No kills in this round.", "muted"));
+                else details.Add(LibraryPages(count, true));
+                foreach (var (map, kill) in events.Skip(libraryEventPage * 10).Take(10))
+                    details.Add(Row(Text($"{map}  ·  {kill.Spoken}"), Space(),
+                        Button("Watch Here", () => LibraryWatchAsync(kill.Start), "quiet", media.CanWatch)));
+            }
         }
         return Card([.. details]);
     }
