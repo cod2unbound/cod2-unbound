@@ -98,6 +98,7 @@ internal static partial class Program
             var install = flow.Updates.InstallAsync(flow.Installer, action, Observe, id => hosting.StopAsync(id));
             try
             {
+                SpinWait.SpinUntil(() => flow.Updates.State.Phase == UpdatePhase.StoppingServers, TimeSpan.FromSeconds(10));
                 Equal(UpdatePhase.StoppingServers, flow.Updates.State.Phase);
                 Equal("Stopping your servers…", flow.Updates.State.Message);
                 Equal(false, install.IsCompleted);
@@ -192,6 +193,43 @@ internal static partial class Program
             Equal(0, flow.Stopped.Count);
         });
 
+        Check("The servers are looked at and stopped on the caller's thread, also after a slow release list", () =>
+        {
+            var thread = new CallerThread();
+            var before = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(thread);
+            try
+            {
+                using var fixture = Fixtures("settings");
+                var row = fixture.RootElement.GetProperty("release")[1];
+                var releases = new TestReleases([.. System.Text.Encoding.UTF8.GetBytes(row.GetProperty("json").GetString()!)]) { Slow = true };
+                var updates = new LauncherUpdates(releases, TimeProvider.System, "0.0.1",
+                    (item, assets) => ReleasePackage.Offer(item, MacArchive(item), assets), TimeZoneInfo.Utc);
+                Equal(UpdatePhase.Offered, thread.Run(updates.CheckAsync(new())).State.Phase);
+                int own = Environment.CurrentManagedThreadId;
+                var servers = ImmutableArray.Create(HostedUpdateTest.First);
+                var looked = new List<int>();
+                (LauncherActivity Activity, ImmutableArray<UpdateHostedServer> Servers) Observe()
+                {
+                    looked.Add(Environment.CurrentManagedThreadId);
+                    return (new(false, !servers.IsEmpty), servers);
+                }
+                var installer = new TestInstaller(new(false, false));
+                var state = thread.Run(updates.InstallAsync(installer, updates.GetInstallAction(new(false, true), servers), Observe, id =>
+                {
+                    looked.Add(Environment.CurrentManagedThreadId);
+                    servers = [];
+                    return Task.CompletedTask;
+                }));
+                Equal((UpdatePhase.Installing, 1), (state.Phase, installer.Downloads));
+                Sequence([own, own, own], looked);
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(before);
+            }
+        });
+
         Check("A confirmation cannot stop servers after its offer disappears", () =>
         {
             var flow = new HostedUpdateTest();
@@ -218,6 +256,20 @@ internal static partial class Program
         });
     }
 
+    /// <summary>A thread that takes work back, as the launcher's window does.</summary>
+    private sealed class CallerThread : SynchronizationContext
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback Work, object? State)> queue = [];
+        public override void Post(SendOrPostCallback d, object? state) => queue.Add((d, state));
+        internal T Run<T>(Task<T> task)
+        {
+            while (!task.IsCompleted)
+                if (queue.TryTake(out var item, TimeSpan.FromMilliseconds(5)))
+                    item.Work(item.State);
+            return task.GetAwaiter().GetResult();
+        }
+    }
+
     private sealed class HostedUpdateTest
     {
         internal static UpdateHostedServer First { get; } = new("one", "Juniper Rifles", 1);
@@ -233,8 +285,9 @@ internal static partial class Program
 
         internal HostedUpdateTest()
         {
-            using var http = new UpdateHttp(Reply(System.Net.HttpStatusCode.OK, UpdateRelease(GitHubRoot, GitHubNotes)),
-                Reply(System.Net.HttpStatusCode.NotFound));
+            // The check, then Install and Try Again, which each ask for the list before a server is stopped.
+            var list = Reply(System.Net.HttpStatusCode.OK, UpdateRelease(GitHubRoot, GitHubNotes));
+            var http = new UpdateHttp(list, Reply(System.Net.HttpStatusCode.NotFound), list, list);
             Updates = CreateUpdater(http.Download);
             Equal(UpdatePhase.Offered, Updates.CheckAsync(new()).GetAwaiter().GetResult().State.Phase);
             Installer.BeforeDownload = () => Equal(true, Servers.IsEmpty);

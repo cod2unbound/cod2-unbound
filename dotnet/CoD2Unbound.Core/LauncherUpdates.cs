@@ -283,8 +283,8 @@ public sealed class LauncherUpdates(ILauncherReleaseSource source, TimeProvider 
                 return State;
             }
             adapter.CheckInstallLocation();
-            // Before a server is stopped for it.
-            if (await ListedNowAsync(before, offer, cancellationToken).ConfigureAwait(false) is not { } current)
+            // Before a server is stopped for it, and back on the caller's thread, where the servers are looked at.
+            if (await ListedNowAsync(before, offer, cancellationToken) is not { } current)
                 return State;
             if (current != offer)
                 (before, offer) = (State, current);

@@ -371,11 +371,13 @@ internal static partial class Program
     {
         public ImmutableArray<byte>? Release { get; set; } = release;
         public int Asked { get; private set; }
-        public ValueTask<ReleaseFeed> ReleasesAsync(TimeZoneInfo timeZone, CancellationToken cancellationToken)
+        public bool Slow { get; init; }
+        public async ValueTask<ReleaseFeed> ReleasesAsync(TimeZoneInfo timeZone, CancellationToken cancellationToken)
         {
             Asked++;
-            return ValueTask.FromResult(ReleaseNotes.Parse((Release ?? throw new HttpRequestException("offline")).AsSpan(),
-                timeZone: timeZone, fileName: MacArchive));
+            if (Slow)
+                await Task.Delay(20, cancellationToken).ConfigureAwait(false);
+            return ReleaseNotes.Parse((Release ?? throw new HttpRequestException("offline")).AsSpan(), timeZone: timeZone, fileName: MacArchive);
         }
         public ValueTask<ImmutableArray<byte>?> NewsAsync(CancellationToken cancellationToken) => ValueTask.FromResult<ImmutableArray<byte>?>(null);
     }
