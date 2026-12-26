@@ -420,17 +420,10 @@ public sealed partial class RecordingView : UserControl
         SetColumns(grid, PlayerColumns(columns.Length));
         var name = PlayerName(row.Player.Name);
         name.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        if (row.Player.MadeRecording)
-        {
-            var made = new Run { Text = "  made this recording", FontWeight = Microsoft.UI.Text.FontWeights.Normal };
-            if (!contrast)
-                made.Foreground = ThemeBrush("tertiary", ActualTheme, false);
-            name.Inlines.Add(made);
-        }
         var who = Columns(12, GridLength.Auto, new(1, GridUnitType.Star));
         if (TeamMark(row.Player.Team) is { } mark)
             Put(who, 0, mark);
-        Put(who, 1, name);
+        Put(who, 1, row.Player.MadeRecording ? WithMaker(name) : name);
         Put(grid, 0, who);
         for (int column = 0; column < columns.Length; column++)
         {
@@ -445,6 +438,35 @@ public sealed partial class RecordingView : UserControl
         if (!contrast)
             opens.Foreground = ThemeBrush("tertiary", ActualTheme, false);
         Put(grid, columns.Length + 1, opens);
+    }
+
+    /// <summary>The words go beside the name when there is room, else a shorter word goes below it, never a cut one.</summary>
+    private Grid WithMaker(TextBlock name)
+    {
+        var words = Cell("made this recording");
+        if (!contrast)
+            words.Foreground = ThemeBrush("tertiary", ActualTheme, false);
+        var both = Columns(8, GridLength.Auto, new(1, GridUnitType.Star));
+        both.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        both.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        both.VerticalAlignment = VerticalAlignment.Center;
+        var endless = new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        name.Measure(endless);
+        words.Measure(endless);
+        double whole = Math.Ceiling(name.DesiredSize.Width + words.DesiredSize.Width) + 8;
+        Put(both, 0, name);
+        Put(both, 1, words);
+        both.SizeChanged += (_, args) =>
+        {
+            bool beside = args.NewSize.Width >= whole;
+            words.Text = beside ? "made this recording" : "recorded";
+            words.FontSize = beside ? name.FontSize : 12;
+            Grid.SetColumnSpan(name, beside ? 1 : 2);
+            Grid.SetRow(words, beside ? 0 : 1);
+            Grid.SetColumn(words, beside ? 1 : 0);
+            Grid.SetColumnSpan(words, beside ? 1 : 2);
+        };
+        return both;
     }
 
     private TextBlock Cell(string text, string? style = null, VerticalAlignment vertical = VerticalAlignment.Center,
