@@ -37,6 +37,8 @@ internal sealed class LinuxCredits(Func<string, Stream?> resource)
             "Decodes MP3 audio.", ["minimp3"]),
         new(".NET", "Microsoft and contributors", "MIT and third-party notices",
             "The launcher runtime.", ["dotnet", "dotnet-third-party"]),
+        new("Bouncy Castle", "Legion of the Bouncy Castle", "MIT",
+            "Verifies signed player setups.", ["bouncycastle"]),
         new("Big Shoulders Stencil Display", "The Big Shoulders Project authors", "OFL-1.1",
             "Display typeface.", ["big-shoulders"]),
         new("Fluent UI System Icons", "Microsoft", "MIT",

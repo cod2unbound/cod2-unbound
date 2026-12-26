@@ -11,6 +11,7 @@ internal sealed class LinuxLauncher : IAsyncDisposable
         new(ConfigCatalog.LoadBundled(), ConfigRules.LoadBundled(), TimeProvider.System));
     private (GameProcessIdentity Id, GameEdition Edition)? started;
 
+    internal string Version => version;
     internal LinuxLauncherSession Session { get; }
     internal LinuxDesktop Desktop { get; }
     internal LinuxHome Home { get; }

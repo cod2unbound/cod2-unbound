@@ -17,7 +17,9 @@ internal sealed class LinuxHostingFiles(string root) : IHostingFiles, IZpamPacka
 
     internal HostingContentStore ContentStore { get; } = new(
         (path, create) => create ? LinuxGameFiles.CreatePrivateDirectory(path) : LinuxGameFiles.OpenDirectory(path),
-        path => LinuxGameFiles.Open(Path.GetDirectoryName(path)!, Path.GetFileName(path)));
+        path => ConfigImportLoader.IsCredentialFile(path)
+            ? throw new IOException("Choose a mod folder without credential files.")
+            : LinuxGameFiles.Open(Path.GetDirectoryName(path)!, Path.GetFileName(path)));
 
     private void CheckHome(string home, string id)
     {

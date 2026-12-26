@@ -7,6 +7,7 @@ namespace CoD2Unbound.Linux;
 
 internal sealed class LinuxHosting
 {
+    internal bool LoopbackOnly { get; }
     internal string Root { get; }
     internal LinuxHostingFiles Files { get; }
     internal LinuxHostedDashboard Dashboard { get; } = new();
@@ -15,6 +16,7 @@ internal sealed class LinuxHosting
 
     internal LinuxHosting(string home, LinuxProcessSupervisor supervisor, bool loopbackOnly)
     {
+        LoopbackOnly = loopbackOnly;
         Root = Path.Join(home, "hosting");
         Files = new(Root);
         var address = loopbackOnly ? IPAddress.Loopback : IPAddress.Any;
