@@ -161,7 +161,7 @@ if(COD2_MAC_D3D9)
   if(COD2_VKD3D_PREFIX)
     set(COD2_D3D9_VKD3D_DIR "${COD2_VKD3D_PREFIX}")
   endif()
-  target_sources(cod2_macos PRIVATE src/platform/mac_d3d9.c src/platform/mac_d3d9_view.m src/PC/gfx_d3d/rb_fxlayer.c src/PC/gfx_d3d/rb_scenetarget.c)
+  target_sources(cod2_macos PRIVATE src/platform/mac_d3d9.c src/platform/mac_d3d9_view.m src/PC/gfx_d3d/rb_fxlayer.c src/PC/gfx_d3d/rb_scenetarget.c src/PC/gfx_d3d/rb_prepare.c)
   set_property(SOURCE src/platform/mac_d3d9_view.m APPEND PROPERTY COMPILE_OPTIONS -fobjc-arc)
   target_compile_definitions(cod2_macos PRIVATE COD2_WIN32_D3D9=1 COD2_MAC_D3D9=1)
   set_property(SOURCE src/platform/mac_d3d9.c APPEND PROPERTY INCLUDE_DIRECTORIES

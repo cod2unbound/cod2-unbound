@@ -43,6 +43,8 @@ for part in command:
         skip = True
     elif part not in ('-c', '-MD', '-MMD', '-DNDEBUG', entry['file']):
         flags.append(part.replace(old_root, str(ROOT)))
+# Only the Mac's Metal renderer knows the graphics card's time for a frame.
+card_time = '-DCOD2_MAC_D3D9=1' in flags
 exe = output / 'summary'
 if args.verify_production:
     for path in ['src/PC/client_mp/cl_main_mp.c', 'src/PC/client_mp/cl_parse_mp.c',
@@ -208,6 +210,7 @@ for case in ['metrics', 'lifecycle', 'unmeasured', 'overflow', 'retention', 'pri
         assert (row['pingAverageMS'], row['pingMaximumMS'], row['pingSamples']) == (40, 50, 3)
         assert (row['packetsReceived'], row['packetsLost'], row['packetLossPercent']) == (3, 2, 40)
         assert row['snapshotsReceived'] == 4
+        assert [hitch.get('gpuMS', 'absent') for hitch in row['hitches']] == [12.5 if card_time else 'absent']
     elif case == 'lifecycle':
         assert len(records) == 2, 'Intermission/map/disconnect duplicated a match or demo recorded one'
         assert [row['endReason'] for row in records] == ['intermission', 'map']
@@ -220,6 +223,7 @@ for case in ['metrics', 'lifecycle', 'unmeasured', 'overflow', 'retention', 'pri
         row = records[0]
         assert row['frameTimeP50MS'] == 3 and row['frameTimeP99MS'] == row['frameTimeMaxMS'] == 20000
         assert row['frameTimeHistogramLimitMS'] == 10000
+        assert [hitch.get('gpuMS', 'absent') for hitch in row['hitches']] == [None if card_time else 'absent']
     else:
         assert len(records) == 200 and all(row['durationSeconds'] == .003 for row in records)
     assert not list((home / 'main/stats').glob('*.tmp')), 'Temporary retention file left behind'

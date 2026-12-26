@@ -22,7 +22,14 @@ The existing `main/stats/matches.jsonl` record also stores `hitchCount`,
 | `videoRestart` | An accepted `vid_restart`, including teardown/recreation |
 | `draw` | Native indexed draw preparation and submission, including driver waits |
 
-The timings are CPU wall time, not GPU execution time. Categories can overlap
+On the Mac's Metal renderer a hitch also has `gpuMS`, and the stderr line
+`gpu=…ms`: how long the graphics card worked during that frame, taken from the
+command buffers that finished in it. Work that overlaps on the card counts once,
+so it is never more than the time that passed. A long frame with a small `gpuMS`
+did not wait for the card. When no command buffer finished, the card's time is
+not known, and the record says so (`null`, `gpu=unknown`) instead of 0.
+
+The renderer entries are CPU wall time, not GPU execution time. Categories can overlap
 (for example a texture upload inside a draw, or allocations inside a restart),
 so do not add them. The draw category includes first-use driver work that may be
 deferred beyond program upload. An unexplained remainder can still be gameplay,

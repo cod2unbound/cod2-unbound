@@ -167,6 +167,20 @@ void *Win_D3D9_Direct3DCreate9(void)
     return d3d9metal_Direct3DCreate9(32);
 }
 
+/* Draws between the two calls make their shaders and pipelines and draw nothing (rb_prepare.c). */
+void MacD3D9_PrepareDraws(void *device, int on, unsigned waitMS)
+{
+    d3d9metal_prepare_draws(device, on, waitMS);
+}
+
+/* The graphics card's time for the work that finished since the last call, in milliseconds;
+ * -1 when nothing finished, which says nothing about the card. For the record of slow frames. */
+double MacD3D9_TakeGpuMS(void)
+{
+    uint64_t busy = 0;
+    return d3d9metal_take_gpu_time(&busy) ? (double)busy / 1e6 : -1.0;
+}
+
 /* The window the device presents to, in the mode the game asked for. It is the
  * client's ordinary window (SDL's, and with it SDL's input, the monitor choice,
  * vid_xpos and vid_ypos, r_borderless) with a Metal layer and no OpenGL context.

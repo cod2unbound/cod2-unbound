@@ -88,6 +88,10 @@ void CL_ClearState(void) { memset(&active, 0, sizeof(active)); }
 void CL_ClearMutedList(void) {}
 #if defined(COD2_X64) && COD2_IS_PATCH_13
 int MacDisplay_WindowState(void) { return 3; } /* Visible, focused test window. */
+#if COD2_MAC_D3D9
+static double gpuMS = 12.5; /* The graphics card's time for the frame; -1 is not known. */
+double MacD3D9_TakeGpuMS(void) { return gpuMS; }
+#endif
 int CL_ClearStaticDownload(void) { return 0; }
 #endif
 void SND_DisconnectListener(void) {}
@@ -201,7 +205,11 @@ int main(int argc, char **argv)
         connection.demoplaying = 1;
         begin(); frame(3, 3, 333); CL_Disconnect();
     } else if (!strcmp(argv[1], "overflow")) {
-        begin(); frame(3, 3, 333); frame(20000, 3, 333);
+        begin(); frame(3, 3, 333);
+#if COD2_MAC_D3D9
+        gpuMS = -1;
+#endif
+        frame(20000, 3, 333);
         CL_Disconnect();
     } else if (!strcmp(argv[1], "unmeasured")) {
         connection.state = CA_ACTIVE;

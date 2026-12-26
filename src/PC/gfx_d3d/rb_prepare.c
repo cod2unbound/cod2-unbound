@@ -1,0 +1,228 @@
+/* Shaders and pipelines made while a map loads (COD2_MAC_D3D9 builds).
+ *
+ * The graphics driver makes the program for a combination of shaders, blending
+ * and target the first time something is drawn with it, and that takes 20 to 100
+ * milliseconds: the first shot, the first look through a scope or the first
+ * grenade on a map stood still for that long. Everything that can be drawn is
+ * known when a map has loaded, because its materials are loaded: the map's own,
+ * the models', the effects' and the HUD's.
+ *
+ * So at the end of loading, where the game touches every image once for the same
+ * reason (rb_imagetouch.c), each material is taken through the game's own draw
+ * code once for each way the scene draws it, with drawing turned off in the
+ * graphics layer (d3d9metal_prepare_draws). The layer sees the state the real
+ * draw will have and makes what it needs, on several threads. Nothing is drawn,
+ * so no picture changes. Loading waits for that at most PREPARE_WAIT_MS; the rest is
+ * finished in the background, and a draw that needs one of the rest gets it first.
+ *
+ * What a player meets first is asked for first: effects and the view weapon,
+ * then the HUD's pictures (scopes, the hurt view), models, the map, and last the
+ * passes that share most of their programs. */
+#if COD2_MAC_D3D9
+#include "common_types.h"
+#include "imports.h"
+#include <stdint.h>
+#include <string.h>
+
+extern void RB_BeginSurface(const Material *material, MaterialTechniqueType techType, int lmapIndex);
+extern void RB_EndSurface(void);
+extern void RB_DrawTechnique(MaterialVertexDeclType vertDeclType, const GfxDrawPrimArgs *args);
+extern int RB_SetIndexData(const r_index_t *indices, int indexCount);
+extern void RB_ChangeStreamSource(int streamIndex, IDirect3DVertexBuffer9 *vb, int vertexOffset, int vertexStride);
+extern void RB_SetRenderTarget(GfxRenderTargetId newTargetId);
+extern void RB_PrepareSceneTarget(int scene); /* rb_backend.c */
+extern void MacD3D9_PrepareDraws(void *device, int on, unsigned waitMS); /* mac_d3d9.c */
+extern int R_UseZFeather(void);
+
+extern r_backEndGlobals_t backEnd;
+extern r_global_permanent_t rgp;
+extern r_globals_t rg;
+extern GfxBackEndData *backEndData;
+extern DxGlobals dx;
+extern materialCommands_t tess;
+extern const dvar_t *r_rendererInUse;
+extern const dvar_t *r_fullbright;
+
+enum { PREPARE_WAIT_MS = 400, NO_LIGHTMAP = 0x1f, MAX_MATERIALS = 1024, ARG_CODE_SAMPLER = 3 };
+
+static unsigned char worldLightmap[MAX_MATERIALS]; /* 1 + the lightmap of a surface with this material */
+
+static int StateMapFits(const Material *material, const MaterialStateMap *map)
+{
+    if (!map)
+        return 0;
+    for (int set = 0; set < 11; ++set) {
+        const MaterialStateMapRuleSet *rules = map->ruleSet[set];
+        int rule;
+        for (rule = 0; rule < rules->ruleCount; ++rule) {
+            const MaterialStateMapRule *r = &rules->rules[rule];
+            if ((material->stateBits[0] & r->stateBitsMask[0]) == r->stateBitsValue[0] &&
+                (material->stateBits[1] & r->stateBitsMask[1]) == r->stateBitsValue[1])
+                break;
+        }
+        if (rule == rules->ruleCount)
+            return 0;
+    }
+    return 1;
+}
+
+static int SamplerFits(const MaterialShaderArgument *arg, int lightmap)
+{
+    const GfxWorld *world = rgp.world;
+    if (arg->type != ARG_CODE_SAMPLER)
+        return 1;
+    switch (arg->u.codeSampler) {
+    case TEXTURE_SRC_CODE_LIGHTMAP_0:
+    case TEXTURE_SRC_CODE_LIGHTMAP_1:
+    case TEXTURE_SRC_CODE_LIGHTMAP_2:
+    case TEXTURE_SRC_CODE_LIGHTMAP_3:
+        return world && lightmap != NO_LIGHTMAP && lightmap < world->lightmapCount;
+    case TEXTURE_SRC_CODE_SKY:
+        return world && world->skyImage;
+    case TEXTURE_SRC_CODE_OUTDOOR:
+        return world && world->outdoorImage;
+    default:
+        return 1;
+    }
+}
+
+/* Whether the game could draw the material this way. The draw code ends the game over
+ * a material that does not fit its technique, and here every pair is tried. */
+static int Drawable(const Material *material, const MaterialTechnique *technique, int lightmap)
+{
+    int dx7 = r_rendererInUse->current.integer == 2;
+    for (int pass = 0; pass < technique->passCount; ++pass) {
+        if (dx7) {
+            const MaterialPassDx7 *p = &technique->passArray.dx7[pass];
+            if (!StateMapFits(material, p->stateMap) || !SamplerFits(&p->samplers[0], lightmap) ||
+                !SamplerFits(&p->samplers[1], lightmap))
+                return 0;
+        } else {
+            const MaterialPassDx9 *p = &technique->passArray.dx9[pass];
+            if (!StateMapFits(material, p->stateMap) || !p->vertexShader || !p->pixelShader)
+                return 0;
+            for (int arg = 0; arg < p->pixelArgCount; ++arg)
+                if (!SamplerFits(&p->pixelArgs[arg], lightmap))
+                    return 0;
+        }
+    }
+    return technique->passCount != 0;
+}
+
+static void Prepare(const Material *material, int techType, MaterialVertexDeclType decl, int lightmap)
+{
+    static const r_index_t indices[3] = { 0, 0, 0 };
+    int dx7 = r_rendererInUse->current.integer == 2;
+    IDirect3DVertexBuffer9 *vb;
+    GfxDrawPrimArgs args;
+    int stride;
+
+    if (!material || !material->techniqueSet)
+        return;
+    const MaterialTechnique *technique = material->techniqueSet->techniques[techType];
+    if (!technique || !Drawable(material, technique, lightmap))
+        return;
+    /* The buffers and strides RB_EndSurface and rb_tess.c draw each layout from. */
+    if (decl == VERTDECL_WORLD) {
+        vb = rgp.world ? rgp.world->vd.worldVb : NULL;
+        stride = dx7 ? 0x20 : 0x44;
+    } else if (decl == VERTDECL_STATICMODELCACHE) {
+        vb = dx.smodelCacheVb;
+        stride = dx7 ? 0x18 : 0x40;
+    } else {
+        vb = dx.dynamicVertexBuffer ? (IDirect3DVertexBuffer9 *)dx.dynamicVertexBuffer->buffer : NULL;
+        stride = dx7 ? 0x24 : 0x40;
+    }
+    if (!vb)
+        return;
+    RB_BeginSurface(material, (MaterialTechniqueType)techType, lightmap);
+    memset(&args, 0, sizeof args);
+    args.vertexCount = 3;
+    args.primCount = 1;
+    args.u.buf.baseIndex = RB_SetIndexData(indices, 3);
+    RB_ChangeStreamSource(0, vb, 0, stride);
+    RB_DrawTechnique(decl, &args);
+}
+
+static void PrepareAll(int techType, MaterialVertexDeclType decl)
+{
+    for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i)
+        Prepare(rgp.sortedMaterials[i], techType, decl, NO_LIGHTMAP);
+}
+
+static void PrepareWorld(int techType)
+{
+    for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i)
+        if (worldLightmap[i])
+            Prepare(rgp.sortedMaterials[i], techType, VERTDECL_WORLD, worldLightmap[i] - 1);
+}
+
+void RB_PreparePipelines(void)
+{
+    const GfxWorld *world = rgp.world;
+    int dx7 = r_rendererInUse->current.integer == 2;
+    int feather = !dx7 && R_UseZFeather();
+    GfxFog fog = backEndData->fogSettings;
+    GfxRenderTargetId postSun = backEnd.resolvedPostSunTarget, scene = backEnd.resolvedSceneTarget;
+    GfxEntity *entity = backEnd.currentEntity;
+    GfxEntityLighting *lighting = backEnd.currentEntityLighting;
+    Bool flat = backEnd.projection2D;
+
+    if (!world || r_fullbright->current.enabled)
+        return;
+    if (tess.indexCount || tess.optimizedIndexCount)
+        RB_EndSurface();
+
+    memset(worldLightmap, 0, sizeof worldLightmap);
+    for (int i = 0; i < world->surfaceCount; ++i) {
+        const Material *material = world->surfaces[i].material;
+        if (material && material->info.sortedIndex < MAX_MATERIALS && !worldLightmap[material->info.sortedIndex])
+            worldLightmap[material->info.sortedIndex] = (unsigned char)(1 + (world->surfaces[i].lightmapIndex & 0x1f));
+    }
+
+    /* The frame the first scene will be drawn in: its fog, and pictures of the scene to read. */
+    if (rg.fogIndex && rg.fogSettings[rg.fogIndex].registered)
+        backEndData->fogSettings = rg.fogSettings[rg.fogIndex];
+    int fogged = backEndData->fogSettings.techniqueOffset;
+    backEnd.resolvedPostSunTarget = R_RENDERTARGET_RESOLVED_POST_SUN;
+    backEnd.resolvedSceneTarget = R_RENDERTARGET_RESOLVED_SCENE;
+    backEnd.currentEntity = &backEnd.worldEntity;
+    backEnd.currentEntityLighting = NULL;
+
+    MacD3D9_PrepareDraws(dx.device, 1, 0);
+
+    /* The HUD's pictures go onto the back buffer, in two dimensions. */
+    backEnd.projection2D = 1;
+    PrepareAll(TECHNIQUE_UNLIT, VERTDECL_GENERIC);
+
+    backEnd.projection2D = 0;
+    RB_PrepareSceneTarget(1);
+    PrepareAll((feather ? TECHNIQUE_EMISSIVE_FEATHERED : TECHNIQUE_EMISSIVE) + fogged, VERTDECL_GENERIC);
+    PrepareAll(TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_GENERIC);
+    PrepareWorld(TECHNIQUE_LIGHTMAP + fogged);
+    PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL + fogged, VERTDECL_GENERIC);
+    PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL_CACHED + fogged, VERTDECL_STATICMODELCACHE);
+    PrepareWorld(TECHNIQUE_SKY);
+    if (!dx7) {
+        if (feather) {
+            RB_SetRenderTarget(R_RENDERTARGET_FLOAT_Z);
+            PrepareWorld(TECHNIQUE_BUILD_FLOAT_Z);
+            PrepareAll(TECHNIQUE_BUILD_FLOAT_Z, VERTDECL_GENERIC);
+        }
+        RB_SetRenderTarget(R_RENDERTARGET_FRAME_BUFFER);
+        PrepareWorld(TECHNIQUE_POINTLIGHT + fogged);
+        PrepareAll(TECHNIQUE_POINTLIGHT + fogged, VERTDECL_GENERIC);
+    }
+
+    RB_PrepareSceneTarget(0);
+    MacD3D9_PrepareDraws(dx.device, 0, PREPARE_WAIT_MS);
+
+    backEndData->fogSettings = fog;
+    backEnd.resolvedPostSunTarget = postSun;
+    backEnd.resolvedSceneTarget = scene;
+    backEnd.currentEntity = entity;
+    backEnd.currentEntityLighting = lighting;
+    backEnd.projection2D = flat;
+    tess.material = NULL;
+}
+#endif
