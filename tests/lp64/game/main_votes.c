@@ -17,8 +17,8 @@ static dvar_t maxclients, abstain;
 const dvar_t *g_maxclients = &maxclients;
 const dvar_t *g_voteAbstainWeight = &abstain;
 const dvar_t *g_banIPs;
-static int commandCount, messageCount, configCount, queueCount, logCount;
-static int queueAllowed, exitMode, sortCount;
+static int commandCount, messageCount, configCount, logCount;
+static int exitMode, sortCount;
 static int (*rankCompare)(const void *, const void *);
 static char command[128], message[128];
 
@@ -76,12 +76,6 @@ void Cbuf_ExecuteText(int mode, const char *text)
     ++commandCount;
     snprintf(command, sizeof(command), "%s", text);
 }
-qboolean GScr_Cod2xQueueExitLevel(void)
-{
-    BeforeExitMutation();
-    ++queueCount;
-    return queueAllowed;
-}
 void SV_GameSendServerCommand(int client, svscmd_type type, const char *text)
 {
     assert(client == -1 && type == 0);
@@ -129,8 +123,7 @@ static void Reset(void)
     level.time = 1000;
     maxclients.current.integer = 4;
     abstain.current.value = 0.5f;
-    commandCount = messageCount = configCount = queueCount = logCount = sortCount = 0;
-    queueAllowed = 1;
+    commandCount = messageCount = configCount = logCount = sortCount = 0;
     exitMode = 0;
     rankCompare = NULL;
     command[0] = message[0] = 0;
@@ -270,22 +263,7 @@ static void ExitComplete(void)
         assert(clients[i].sess.deaths == 90 + i);
         assert(clients[i].sess.connected == (i == 2 ? CON_DISCONNECTED : i < 4 ? CON_CONNECTING : CON_CONNECTED));
     }
-#if defined(COD2_CODX) && COD2_CODX
-    assert(queueCount == 1 && commandCount == 0);
-#else
-    assert(queueCount == 0 && commandCount == 1);
-#endif
-}
-static void ExitRejected(void)
-{
-#if defined(COD2_CODX) && COD2_CODX
-    ExitSetup(); queueAllowed = 0; ExitLevel();
-    BeforeExitMutation();
-    assert(logCount == 0 && queueCount == 1 && commandCount == 0);
-    assert(clients[3].sess.connected == CON_CONNECTED && clients[3].sess.score == 73);
-#else
-    ExitComplete();
-#endif
+    assert(commandCount == 1);
 }
 int main(int argc, char **argv)
 {
@@ -300,7 +278,6 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "vote-rollover-schedule-early")) VoteRolloverSchedule(1);
     else if (!strcmp(argv[1], "vote-rollover-schedule-expiry")) VoteRolloverSchedule(0);
     else if (!strcmp(argv[1], "exit-level")) ExitComplete();
-    else if (!strcmp(argv[1], "exit-rejected")) ExitRejected();
 #if MAIN_VOTES_ALLOCATOR
     else if (!strcmp(argv[1], "allocator")) Allocator();
 #endif

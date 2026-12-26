@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CASES = ['rank-counts', 'rank-comparator', 'vote-execute', 'vote-early',
          'vote-expiry', 'vote-rollover-pending', 'vote-rollover-expired',
          'vote-rollover-schedule-early', 'vote-rollover-schedule-expiry',
-         'exit-level', 'exit-rejected']
+         'exit-level']
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--compile-db', type=Path, required=True)
 p.add_argument('--output', type=Path, required=True)
@@ -26,7 +26,7 @@ command = entry.get('arguments') or shlex.split(entry['command'])
 old_root = entry['file'][:-len('/' + source)]
 flags = [arg.replace(old_root, str(ROOT)) for arg in command[:command.index('-o')]
          if arg not in ('-c', '-DNDEBUG')]
-flags += ['-UNDEBUG', '-I' + str(out), '-ffunction-sections', '-fdata-sections',
+flags += ['-UNDEBUG', '-I' + str(out), '-I' + str((ROOT / source).parent), '-ffunction-sections', '-fdata-sections',
           '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']
 production = out / 'g_main_mp.c'
 production_text = subprocess.check_output(['git', 'show', a.baseline + ':' + source], cwd=ROOT) if a.baseline else (ROOT / source).read_bytes()

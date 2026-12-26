@@ -6,6 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The recording player's own camera is not under test. */
+void CG_DemoCameraApply(void) { abort(); }
+int CG_DemoCameraDetached(void) { return 0; }
+
 cg_t cgArray[1];
 unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));
 static centity_t entities[1024];
@@ -176,7 +180,7 @@ static void Reset(void)
 static void Weapon(void)
 {
     Reset();
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 12.0f, 23.0f, 94.0f);
     Vector(cg->refdef.viewaxis[0], 0.0f, 1.0f, 0.0f);
     Vector(cg->refdef.viewaxis[1], -1.0f, 0.0f, 0.0f);
@@ -188,7 +192,7 @@ static void Weapon(void)
 
     Reset();
     cg->predictedPlayerState.viewangles[1] = 90.0f;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 7.0f, 22.0f, 94.0f);
     Vector(cg->refdef.viewaxis[0], -1.0f, 0.0f, 0.0f);
     Vector(cg->refdef.viewaxis[1], 0.0f, -1.0f, 0.0f);
@@ -196,7 +200,7 @@ static void Weapon(void)
 
     Reset();
     bones[1].transWeight = 0.25f;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.viewaxis[0], 0.75f, 0.25f, 0.0f);
     Vector(cg->refdef.viewaxis[1], -0.25f, 0.75f, 0.0f);
     Vector(cg->refdefViewAngles, 0.0f, 18.4349488f, 0.0f);
@@ -205,14 +209,14 @@ static void Weapon(void)
     camera_bone = 0;
     bones[0] = (DObjAnimMat){ .quat = { 0.0f, 0.0f, 0.0f, 1.0f },
                              .trans = { 7.0f, 8.0f, 9.0f }, .transWeight = 2.0f };
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 17.0f, 28.0f, 99.0f);
     Vector(cg->refdef.viewaxis[0], 1.0f, 0.0f, 0.0f);
 
     Reset();
     bones[1].quat[0] = 1.0f;
     bones[1].quat[2] = 0.0f;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.viewaxis[0], 1.0f, 0.0f, 0.0f);
     Vector(cg->refdef.viewaxis[1], 0.0f, 0.0f, 1.0f);
     Vector(cg->refdef.viewaxis[2], 0.0f, -1.0f, 0.0f);
@@ -220,7 +224,7 @@ static void Weapon(void)
     Reset();
     bones[1].quat[1] = 1.0f;
     bones[1].quat[2] = 0.0f;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.viewaxis[0], 0.0f, 0.0f, -1.0f);
     Vector(cg->refdef.viewaxis[1], 0.0f, 1.0f, 0.0f);
     Vector(cg->refdef.viewaxis[2], 1.0f, 0.0f, 0.0f);
@@ -233,7 +237,7 @@ static void Locked(void)
             Reset();
             cg->predictedPlayerState.eFlags = flags;
             cg->predictedPlayerState.viewlocked = mode;
-            CG_CalcViewValues();
+            CG_CalcViewValues(0);
             Vector(cg->refdef.vieworg, 100.0f, 200.0f, 300.0f);
             Vector(cg->refdefViewAngles, mode == 2 ? 2.0f : 0.0f,
                    mode == 2 ? -3.0f : 0.0f, 0.0f);
@@ -245,7 +249,7 @@ static void Locked(void)
     Reset();
     cg->predictedPlayerState.eFlags = 0x100;
     available_turret = 0;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 10.0f, 20.0f, 30.0f);
 }
 
@@ -255,7 +259,7 @@ static void Missing(void)
     cg->predictedPlayerState.eFlags = 0x100;
     available_player_tag = 0;
     if (!setjmp(drop_return)) {
-        CG_CalcViewValues();
+        CG_CalcViewValues(0);
         fprintf(stderr, "missing tag_player did not raise ERR_DROP\n");
         abort();
     }
@@ -275,21 +279,21 @@ static void Gates(void)
         case 4: cg->predictedPlayerState.pm_type = 4; break;
         case 5: cg->predictedPlayerState.pm_type = 5; break;
         }
-        CG_CalcViewValues();
+        CG_CalcViewValues(0);
         Vector(cg->refdef.vieworg, 10.0f, 20.0f, gate == 5 ? 30.0f : 90.0f);
         Vector(cg->refdef.viewaxis[0], 1.0f, 0.0f, 0.0f);
     }
     Reset();
     cg->cubemapShot = 1;
     cg->cubemapSize = 256;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 10.0f, 20.0f, 90.0f);
     Vector(cg->refdef.viewaxis[0], 0.0f, 0.0f, 1.0f);
 
     Reset();
     next_snapshot.ps.pm_type = 5;
     camera_bone = -1;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 10.0f, 20.0f, 30.0f);
 }
 
@@ -297,7 +301,7 @@ static void Pipeline(void)
 {
     Reset();
     shake = perturb = 1;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 10.0f, 22.0f, 96.0f);
     Vector(cg->viewModelOrigin, 10.0f, 20.0f, 92.0f);
     Vector(cg->viewModelAngles, 0.0f, 90.0f, 0.0f);
@@ -307,7 +311,7 @@ static void Pipeline(void)
     cg->predictedPlayerState.eFlags = 0x200;
     cg->predictedPlayerState.viewlocked = 2;
     shake = perturb = 1;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 103.0f, 200.0f, 302.0f);
     Vector(cg->viewModelOrigin, 100.0f, 200.0f, 302.0f);
     Vector(cg->viewModelAngles, 2.0f, 87.0f, 0.0f);
@@ -317,7 +321,7 @@ static void Normal(void)
 {
     Reset();
     camera_bone = -1;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 10.0f, 20.0f, 90.0f);
     Near(cg->refdef.fov_x, 90.0f);
     Near(cg->refdef.fov_y, 73.739792f);
@@ -330,7 +334,7 @@ static void Orbit(void)
     cg->renderingThirdPerson = 1;
     cg->predictedPlayerState.eFlags = 0x100;
     cg->predictedPlayerState.viewlocked = 2;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, 60.0f, 200.0f, 368.0f);
     Vector(cg->viewModelOrigin, 60.0f, 200.0f, 368.0f);
     assert(random_index == 0);
@@ -342,7 +346,7 @@ static void Orbit(void)
     cg->predictedPlayerState.viewangles[0] = 30.0f;
     cg->predictedPlayerState.viewangles[1] = 60.0f;
     orbit_angle.current.value = 20.0f;
-    CG_CalcViewValues();
+    CG_CalcViewValues(0);
     Vector(cg->refdef.vieworg, -19.5976849f, -4.8354063f, 108.3527618f);
     Vector(cg->refdefViewAngles, 18.0f, 40.0f, 0.0f);
 #endif
@@ -359,7 +363,7 @@ static void ThirdPersonTrace(void)
                 blocked_trace = blocked;
                 cg->refdef.vieworg[0] = 10; cg->refdef.vieworg[1] = 20; cg->refdef.vieworg[2] = 30;
                 cg->refdefViewAngles[0] = 60;
-                CG_OffsetThirdPersonView();
+                CG_OffsetThirdPersonView(cg->predictedPlayerState.viewHeightCurrent, cg->predictedPlayerState.clientNum, 0);
 #if defined(COD2_CODX) && COD2_CODX
                 if (mode) {
                     assert(trace_calls == 0);
@@ -386,7 +390,7 @@ static void ThirdPersonTrace(void)
 #if defined(COD2_CODX) && COD2_CODX
     Reset(); camera_revision = 3;
     cg->refdef.vieworg[2] = 30; cg->refdefViewAngles[0] = 5;
-    CG_OffsetThirdPersonView();
+    CG_OffsetThirdPersonView(cg->predictedPlayerState.viewHeightCurrent, cg->predictedPlayerState.clientNum, 0);
     printf("revision3 third-person pitch: %.9g (upstream5.64531326)\n", cg->refdefViewAngles[0]);
     fflush(stdout);
     assert(cg->refdefViewAngles[0] == 5.645313262939453125f);

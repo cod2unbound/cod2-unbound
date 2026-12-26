@@ -6,6 +6,8 @@
 #include <string.h>
 #include "ownerdraw-source.h"
 
+int CG_DemoCameraDetached(void) { return 0; } /* a detached camera of the recording player hides these */
+
 cg_t cgArray[1];
 unsigned char cgsArray[sizeof(cgs_t)] __attribute__((aligned(16)));
 static centity_t entities[1024];
