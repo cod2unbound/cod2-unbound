@@ -27,7 +27,7 @@ compile -Wno-unused-function -Wno-unused-but-set-variable -Wno-typedef-redefinit
 "$test_work/input"
 compile -fobjc-arc -Isrc tests/cod2x/test_url_native.m src/platform/cod2x_native_macos.m \
     src/platform/cod2x_native_shaders.m src/PC/qcommon/cod2x_url.c \
-    -framework AppKit -framework Foundation -o "$test_work/url_native"
+    -framework AppKit -framework Foundation -lz -o "$test_work/url_native"
 "$test_work/url_native"
 mkdir -p "$test_work/game/main" "$test_work/reports"
 index=0

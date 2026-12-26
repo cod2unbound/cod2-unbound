@@ -296,7 +296,7 @@ private struct UpdatePillToolbar: ViewModifier {
         let state = model.updateState
         let shown: Bool = switch state {
         case .ready, .installing: true
-        case .failed: model.updateOffer != nil
+        case .failed: model.updateOffer != nil || model.updateFailedStage == .install
         default: model.updatedNotice != nil
         }
         if shown { toolbar(content, state: state) } else { content }

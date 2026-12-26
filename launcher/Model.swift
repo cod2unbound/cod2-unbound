@@ -295,6 +295,8 @@ struct MediaEntry: Identifiable {
     @Published var releaseURL: URL?
     /// The newer release Install and Relaunch installs, when it carries this Mac's archive and SHA256SUMS.
     @Published var updateOffer: AppUpdate.Offer?
+    /// How Install asks for the release list, for tests to replace: no network there.
+    var updateList: AppUpdate.FeedFetch = AppUpdate.fetchFeed
     @Published var installingUpdate = false
     /// The check or install in flight (Cancel stops a download), and the daily automatic check.
     var updateTask: Task<Void, Never>?
@@ -559,6 +561,7 @@ struct MediaEntry: Identifiable {
             dataError = Self.steamUnfinishedMessage
         }
         confirmedDataPath = dataPath
+        restoreFoundUpdate()
         refreshSteamUnfinished()
         refreshCoD2xFiles()
         keyVerified = KeyStore.hasValidKey(at: preferences)

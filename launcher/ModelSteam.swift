@@ -190,7 +190,7 @@ struct SteamWork {
         while !FileManager.default.fileExists(atPath: probe.path), probe.path != "/" { probe.deleteLastPathComponent() }
         let values = try? probe.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         steam.freeBytes = snapshot ? 212_000_000_000 : values?.volumeAvailableCapacityForImportantUsage
-        steam.installedBytes = !snapshot && Self.steamDownloadUnfinished(steam.folder)
+        steam.installedBytes = !snapshot && Self.holdsSteamNotes(steam.folder)
             ? SteamArchiveUsage(folder: steam.folder) : SteamArchiveUsage()
     }
     func pickSteamFolder() {
@@ -416,7 +416,7 @@ struct SteamWork {
             guard let self, self.steamWork.generation == generation else { return }
             self.steamWork.task = nil
             if ended, let valid {
-                if Self.steamDownloadUnfinished(folder) {
+                if Self.holdsSteamNotes(folder) {
                     try? FileManager.default.removeItem(at: URL(fileURLWithPath: folder).appendingPathComponent(".DepotDownloader"))
                 }
                 guard LauncherFindData(folder) == valid else {
@@ -461,8 +461,13 @@ struct SteamWork {
         let main = ((try? FileManager.default.contentsOfDirectory(atPath: valid + "/main")) ?? []).map { $0.lowercased() }
         return main.contains { $0.hasPrefix("localized_") && $0.hasSuffix(".iwd") } ? valid : nil
     }
+    /// The download tool's own folder is in it, finished or not.
+    nonisolated static func holdsSteamNotes(_ folder: String) -> Bool {
+        FileManager.default.fileExists(atPath: URL(fileURLWithPath: folder).appendingPathComponent(".DepotDownloader").path)
+    }
     /// A folder a Steam download was started into and never finished: its archives exist at full size
-    /// whether or not anything is in them, so the game data step must not take it as it is.
+    /// whether or not anything is in them, so the game data step must not take it as it is. The tool's own
+    /// record says when it finished, so a folder somebody filled with the tool by hand is taken.
     nonisolated static func steamDownloadUnfinished(_ folder: String) -> Bool {
         LauncherSteamDownloadUnfinished(folder)
     }

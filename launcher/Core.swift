@@ -767,6 +767,10 @@ enum UpdateWords {
         }
         return "Your \(names.count) servers didn’t stop in time, \(after) them in Servers › Hosting first."
     }
+    /// Install asked for the list again, and the version is gone from it.
+    static func withdrawn(_ version: String) -> String {
+        "Version \(version) is no longer offered, so nothing was installed. Your current version keeps working."
+    }
     static let whatsNew = "What’s New"
     static let dismiss = "Dismiss"
     static let details = "Details"
@@ -839,11 +843,14 @@ enum AppUpdate {
         case gameRunning, serversRunning, notWritable, readOnly, download, mismatch, notThisApp, signature, developer, install
         /// Servers the player agreed to stop were still running when the wait ran out (their names).
         case serversDidNotStop([String])
+        /// The release list no longer has the version the player chose to install.
+        case withdrawn(String)
         var errorDescription: String? {
             switch self {
             case .gameRunning: "Quit the game before installing the update."
             case .serversRunning: "Stop your servers in Servers › Hosting before installing the update. Restarting would disconnect everyone on them."
             case .serversDidNotStop(let names): UpdateWords.didNotStop(names)
+            case .withdrawn(let version): UpdateWords.withdrawn(version)
             case .notWritable: "CoD2 Unbound can’t replace itself in this folder, so the Releases page opened instead."
             case .readOnly: "CoD2 Unbound can’t replace itself where it’s running from, so the Releases page opened instead. Move the app to your Applications folder to update it here next time."
             case .download: "Couldn’t download the update. Check your connection and try again."
@@ -1642,6 +1649,27 @@ enum ServerSort: String {
     }
 }
 
+/// The newer release the last check found, kept so that the next opening offers it again without asking. Only the
+/// list's own facts are kept: what can be installed is worked out again from them, and Install asks for the list
+/// before anything is fetched, so a release taken back since is never installed. The Windows core keeps the same.
+struct FoundUpdate: Codable, Equatable, Sendable {
+    var version: String
+    var link: String?
+    var listedByGitHub = true
+    /// Its file for this Mac and its checksums.
+    var assets: [ReleaseAsset] = []
+    var notes: [ReleaseNoteItem] = []
+
+    /// nil when the list has nothing newer than `current`.
+    init?(_ feed: ReleaseNotes.Feed, newerThan current: String) {
+        guard let latest = feed.latestVersion, ReleaseNotes.isNewer(latest, than: current) else { return nil }
+        version = latest; link = feed.latestURL?.absoluteString; listedByGitHub = feed.listedByGitHub; notes = feed.latestNotes
+        assets = feed.latestAssets.filter { [AppUpdate.archiveName(latest), "SHA256SUMS"].contains($0.name) }
+    }
+    var offer: AppUpdate.Offer? { AppUpdate.offer(version: version, assets: assets, listedByGitHub: listedByGitHub) }
+    var page: URL { ReleaseNotes.releaseLink(link).flatMap(URL.init(string:)) ?? AppUpdate.releases }
+}
+
 struct LauncherLibrary: Codable {
     var favorites: Set<String> = []
     var recent: [String] = []
@@ -1654,6 +1682,7 @@ struct LauncherLibrary: Codable {
     /// The project’s news file as last fetched (NewsFeed), and its “what comes next” line.
     var news: [Dispatch] = []
     var newsNext: Dispatch? = nil
+    var foundUpdate: FoundUpdate? = nil
     /// ship-home-library: when each recent server was last joined (Home's “Played yesterday at 21:14”).
     var played: [String: Date] = [:]
     // Keep the last name when a completed refresh drops an unanswered recent server from the public cache.
@@ -1670,6 +1699,7 @@ struct LauncherLibrary: Codable {
         dispatchesCheckedAt = try c.decodeIfPresent(Date.self, forKey: .dispatchesCheckedAt)
         news = Array(((try? c.decodeIfPresent([Dispatch].self, forKey: .news)) ?? []).prefix(5))
         newsNext = (try? c.decodeIfPresent(Dispatch.self, forKey: .newsNext)) ?? nil
+        foundUpdate = (try? c.decodeIfPresent(FoundUpdate.self, forKey: .foundUpdate)) ?? nil
         // Older libraries have no dates; a damaged entry loses only the dates, never the library.
         let recent = recent
         played = ((try? c.decodeIfPresent([String: Date].self, forKey: .played)) ?? [:]).filter { recent.contains($0.key) }

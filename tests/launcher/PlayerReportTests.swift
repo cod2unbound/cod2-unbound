@@ -59,7 +59,7 @@ import Foundation
         let report = typed.cleaned().report, filled = fields(report)
         check(filled.keys.allSatisfy { $0 == "template" || form.contains("    id: \($0)\n") }, "GitHub's own form has these fields")
         check(filled["version"] == "0.6.1 (513) for Mac" && filled["macos"] == "27.0" && filled["model"] == "MacBook Pro, Apple M4 Pro" && filled["expected"] == "The map stops loading."
-              && filled["steps"]?.hasSuffix("I joined [address omitted] from Favorites.") == true && report.githubForm().whole, "and gets what was typed, blanked")
+              && filled["steps"]?.contains("Graphics: Metal, original shaders\nPicture: 2560 x 1600, Full Screen") == true && filled["steps"]?.hasSuffix("I joined [address omitted] from Favorites.") == true && report.githubForm().whole, "and gets what was typed, blanked")
         var long = report; long.what = String(repeating: "я", count: 2000)
         check(!long.githubForm().whole && fields(long)["expected"] == nil && fields(long)["version"] != nil, "a text too long for an address is left out and said so")
         var bare = report; bare.facts = [:]

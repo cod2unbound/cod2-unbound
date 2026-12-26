@@ -112,6 +112,7 @@ internal static partial class Program
             {
                 using var http = new UpdateHttp(Reply(HttpStatusCode.InternalServerError),
                     Reply(HttpStatusCode.OK, UpdateRelease(MirrorRoot, MirrorNotes)), Reply(HttpStatusCode.NotFound),
+                    Reply(HttpStatusCode.InternalServerError), Reply(HttpStatusCode.OK, UpdateRelease(MirrorRoot, MirrorNotes)),
                     Reply(HttpStatusCode.OK, SetupSums), Reply(HttpStatusCode.OK, SetupBytes));
                 var updates = CreateUpdater(http.Download);
                 Equal(UpdatePhase.Offered, updates.CheckAsync(new()).GetAwaiter().GetResult().State.Phase);
@@ -121,7 +122,9 @@ internal static partial class Program
                 Equal(valid ? UpdatePhase.Installing : UpdatePhase.Idle, state.Phase);
                 Equal(valid ? UpdateIssue.None : UpdateIssue.Refused, state.Issue);
                 Equal<UpdateFailureStage?>(valid ? null : UpdateFailureStage.Install, state.FailedStage);
-                http.AssertRequests(GitHubReleases, MirrorReleases, GitHubNews, MirrorRoot + SumsName, MirrorRoot + SetupName);
+                // Install asks for the list again before it fetches anything.
+                http.AssertRequests(GitHubReleases, MirrorReleases, GitHubNews, GitHubReleases, MirrorReleases,
+                    MirrorRoot + SumsName, MirrorRoot + SetupName);
             }
         });
     }
