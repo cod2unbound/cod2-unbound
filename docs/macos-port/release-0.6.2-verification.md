@@ -122,6 +122,17 @@ checksum was in the list. The installed program was looked at in dark: Connect t
 with a right and a wrong code, a recording's players, the hosting page and About.
 DirectX 7 was not started from this package.
 
+## After it was public
+
+**The update.** Three copies of the released 0.6.1 for the Mac updated themselves to 0.6.2
+from the internet, with 0.6.1's code: once with everything reachable, once without GitHub,
+and once without GitHub's files. Signature and Apple's check were right each time.
+
+**The live browser version.** Two browsers on one Mac used the public site. In both
+editions one hosted a match and the other joined it. With nothing but the join code the
+second one was told that the server answered, and was in the match seven seconds after
+Join. One public server was joined in each edition; both stayed connected.
+
 ## Automated checks
 
 All of these ran on 26 December on the release's source, without a failure:
