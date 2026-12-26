@@ -136,7 +136,8 @@ if(COD2_LINUX_CLIENT)
   target_include_directories(cod2_linux PRIVATE
     ${COD2_SRC_DIR}/PC/speex ${COD2_SRC_DIR} ${COD2_SRC_DIR}/headers ${CMAKE_SOURCE_DIR})
   target_compile_definitions(cod2_linux PRIVATE ${COD2_LINUX_DEFINITIONS}
-    COD2_WIN32_D3D9=1 COD2_LINUX_D3D9=1 COD2_LINUX_CLIENT=1)
+    COD2_WIN32_D3D9=1 COD2_LINUX_D3D9=1 COD2_LINUX_CLIENT=1
+    COD2_FEATURE_GAMEPAD=1 COD2_FEATURE_RUMBLE=0)
   target_compile_features(cod2_linux PRIVATE cxx_std_17)
   target_compile_options(cod2_linux PRIVATE -g -ffunction-sections -fdata-sections
     "$<$<COMPILE_LANGUAGE:C>:${COD2_LINUX_C_OPTIONS}>")
