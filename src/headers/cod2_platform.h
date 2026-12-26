@@ -41,6 +41,14 @@
 #define COD2_HOSTED 0
 #endif
 
+/* The original Linux and Windows hosts promote the stored vote weight
+ * before multiplying. The Mac rounds the product to single precision. */
+#if COD2_X64 && (COD2_WINDOWS_NATIVE || (defined(__linux__) && !COD2_HOSTED))
+#define COD2_DOUBLE_VOTE_WEIGHT 1
+#else
+#define COD2_DOUBLE_VOTE_WEIGHT 0
+#endif
+
 /* COD2_FREEZE_WATCH: a thread of the CoD2x edition's game on Mac and Windows reports a main thread that
  * stands still. Work that takes long on purpose tells it that it goes on, with Sys_LoadingProgress. */
 #if COD2_X64 && COD2_CODX && !defined(DEDICATED) && (defined(__APPLE__) || COD2_WINDOWS_NATIVE)

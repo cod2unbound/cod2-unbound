@@ -181,12 +181,12 @@ artifacts are uploaded by CI.
 
 The three original programs sometimes give different answers. These are the
 reference observations recorded in [the platform comparison](https://github.com/cod2unbound/cod2-unbound/issues/878).
-The choices below are proposals for the port. They change no gameplay.
+The vote rule follows each original host. The other rows describe the proposed reference for comparisons.
 
-| Case | What to compare | Proposed behavior |
+| Case | What to compare | Port behavior |
 | --- | --- | --- |
 | Shotgun impact on scenery | The Linux server can emit event 0xb5. Windows and Mac use 0xb6 or 0xb7. The port sends the latter pair and its client accepts all three. | Keep the Windows and Mac choice on every host. Check that the client still shows impacts from either server. |
-| Vote at the deadline | With seven voters, two yes, none against and five abstaining, set `g_voteAbstainWeight` to 0.2. The Mac and port count one against and pass the vote. Windows and Linux count two and fail it. | Keep Mac single precision on all hosts so moving a match does not change the result. Confirm this choice before changing the voting rules. |
+| Vote at the deadline | With seven voters, two yes, none against and five abstaining, set `g_voteAbstainWeight` to 0.2. Mac hosts count one against and pass the vote. Windows and Linux count two and fail it. | Use double precision on native Linux and Windows and single precision on Mac. The browser keeps single precision. |
 | Scoreboard ties | With the same score **and deaths** for connected players, the comparator returns zero. The Windows game uses its own sort. The port uses the host C library, which need not preserve equal rows in the same order. | Keep the host sort. Compare every row by client slot as well as checking order. Report a permutation only within a tied group separately from changed scores, deaths or missing players. |
 | Scoreboard keypad | The Windows client also accepts keypad Page Up and Page Down while showing scores. No original Linux client exists. | Retain the Windows behavior there. Use the Mac wheel and Page Up/Down behavior as the Linux reference. Test this on the client, outside server comparisons. |
 

@@ -242,6 +242,17 @@ The shared `va()` limit and its error behavior remain in place.
 | Icons in the world in a smaller view | [`rb_backend.c`](../../src/PC/gfx_d3d/rb_backend.c), `RB_SetViewportCmd` | A viewport command marks the state as 3D and leaves the matrices as they are. The client sends one before its icons whenever its view is smaller than the display. After glow or the sun's glare, head icons and objective markers are then drawn with the flat matrices and don't appear. | Loads the view's matrices with the mark in every build of the port, the browser's included. | `tests/browser/flat_to_world.c`: fails before and passes after in both editions. Seen in a browser on a recording at 1280 x 657 (no icons before the fix) and 1280 x 656 (icons). On the Mac with Direct3D 9 at `cg_viewsize` 99 and at odd sizes, both editions: no icons before, all of them after. DirectX 7 always showed them. The legacy builds are unchanged. |
 | Far distance at the fog's start | [`rb_fog.c`](../../src/PC/gfx_d3d/rb_fog.c), `RB_SetIteratorFog` | `r_zfar`, a cheat-protected setting, replaces the far end of the map's fog. Set to exactly the fog's near distance it makes the range zero and the fog constants infinite. | The fog then keeps the map's own far end; the setting still limits the view distance. Every other value works as before. | `fog_mapping` test: fails before and passes after. On Burgundy with fog from 500 to 3,000 and `r_zfar 500` the whole world was drawn in the fog's colour on Metal and OpenGL; it is drawn normally after the change. |
 
+## Votes at the deadline
+
+Native Linux and Windows hosts match their original servers by multiplying
+the abstention count by the stored weight in double precision before
+rounding up. Mac hosts and the browser keep the single-precision product.
+This matters with five abstentions and a weight of 0.2. Two yes votes and
+no votes against then fail on Linux and Windows and pass on Mac. The default
+weight of 0.5 and votes decided early are unaffected. See the
+[server comparison](parity.md#comparing-with-the-original-linux-13-server)
+and the vote expiry case in `tests/lp64/game/main_votes.c`.
+
 ## Recording playback controls
 
 | Entry | Source and functions | Original behavior | CoD2 Unbound and player impact | Evidence |

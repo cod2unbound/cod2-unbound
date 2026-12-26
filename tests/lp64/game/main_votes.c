@@ -210,12 +210,20 @@ static void VoteEarly(void)
 static void VoteExpiry(void)
 {
     /* Five abstentions times the stored 0.2f round to 1 in single precision.
-       Promoting the weight before multiplication gives just over 1, so a
-       server using double precision would fail this vote instead. */
+       Promoting the weight before multiplication gives just over 1, so
+       Linux and Windows fail this vote, while the Mac passes it. */
     BeginVote(); level.time = 2000; level.numVotingClients = 7;
     level.voteYes = 2; abstain.current.value = 0.2f;
     assert(5.0 * abstain.current.value > 1.0);
-    CheckVote(); Result(1);
+    CheckVote();
+#if (defined(__linux__) || defined(_WIN32)) && !defined(__EMSCRIPTEN__)
+    Result(0);
+#else
+    Result(1);
+#endif
+    BeginVote(); level.time = 2000; level.numVotingClients = 8;
+    level.voteYes = 3; abstain.current.value = 0.2f;
+    CheckVote(); Result(1); /* Three yes beats either rounded value. */
     BeginVote(); level.time = 2000; level.numVotingClients = 8;
     level.voteYes = 3; level.voteNo = 1;
     CheckVote(); Result(0); /* Strict >: three yes versus one no + ceil(4/2). */

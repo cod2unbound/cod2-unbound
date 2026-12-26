@@ -153,7 +153,11 @@ static gclient_t native_clients[64];
 extern unsigned char g_clients[];
 #endif
 
+#if COD2_DOUBLE_VOTE_WEIGHT
+#include <math.h>
+#else
 extern float ceilf(float x);
+#endif
 extern void Com_ServerDObjCreate(DObjModel_s *, int, struct XAnimTree_s *, int);
 extern void *Hunk_AllocLowInternal(int size);
 extern void SV_Trace(trace_t *results, const vec_t *start, const vec_t *mins, const vec_t *maxs, const vec_t *end, int passEntityNum, int contentmask, qboolean locational, unsigned char *priorityMap, qboolean staticmodels);
@@ -1229,7 +1233,13 @@ void CheckVote(void)
         } else {
             return;
         }
+#if COD2_DOUBLE_VOTE_WEIGHT
+    } else if (level.voteYes > level.voteNo +
+               ceil((level.numVotingClients - (level.voteYes + level.voteNo)) *
+                    (double)g_voteAbstainWeight->current.value)) {
+#else
     } else if (level.voteYes > (int)((double)level.voteNo + ceilf((float)(level.numVotingClients - (level.voteYes + level.voteNo)) * g_voteAbstainWeight->current.value))) {
+#endif
         SV_GameSendServerCommand(-1, SV_CMD_CAN_IGNORE, va("%c \"GAME_VOTEPASSED\"", 101));
 #if defined(COD2_X64)
         level.voteExecuteTime = (int)((unsigned int)level.time + 3000u);
