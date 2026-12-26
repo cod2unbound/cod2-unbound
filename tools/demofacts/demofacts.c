@@ -143,7 +143,7 @@ static const char *const ends[] = { "null", "\"eliminated\"", "\"time\"", "\"exp
 
 static void PutRounds(const demoFacts_t *facts, int part)
 {
-    int i, number = 0;
+    int i, k, number = 0;
 
     Print(",\"rounds\":[");
     for (i = 0; i < facts->roundCount; ++i) {
@@ -159,7 +159,10 @@ static void PutRounds(const demoFacts_t *facts, int part)
         PutKeyNumber("allies", round->allies);
         Print(",");
         PutKeyNumber("axis", round->axis);
-        Print("}");
+        Print(",\"played\":[");
+        for (k = 0; k < round->playedCount; ++k)
+            Print("%s%d", k ? "," : "", round->played[k]);
+        Print("]}");
         ++number;
     }
     Print("]");

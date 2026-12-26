@@ -28,7 +28,8 @@ enum {
     DEMO_MAX_KILL_CAMS = 20000,
     DEMO_MAX_FIRED = 30000,
     DEMO_MAX_MESSAGES = 2000000,
-    DEMO_SCORE_ROWS = 64
+    DEMO_SCORE_ROWS = 64,
+    DEMO_ROUND_PLAYERS = 64
 };
 
 typedef enum {
@@ -108,6 +109,9 @@ typedef struct {
     demoTeam_t winner;    /* DEMO_TEAM_NONE: a draw, or not ended */
     demoRoundEnd_t how;
     int allies, axis;     /* the score after it, -1 when not recorded */
+    /* Who was on a side from its start until it was decided. Nobody when either is not in the recording. */
+    short played[DEMO_ROUND_PLAYERS];
+    int playedCount;
 } demoRound_t;
 
 typedef struct {

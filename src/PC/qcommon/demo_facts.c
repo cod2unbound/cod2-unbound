@@ -46,7 +46,9 @@ enum {
      * which can lie up to a second behind the world it shows. */
     SAME_DEATH_MSEC = 500, KILL_CAM_LAG_MSEC = 1500, DEATHS_KEPT = 32,
     /* A server sends 20 or 30 snapshots a second; a silence this long is not a recording of a game. */
-    LONGEST_SILENCE_MSEC = 3600 * 1000
+    LONGEST_SILENCE_MSEC = 3600 * 1000,
+    /* Who joins a side later than this into a round waits for the next one. */
+    ROUND_JOIN_MSEC = 15 * 1000
 };
 
 typedef struct {
@@ -115,6 +117,7 @@ typedef struct {
     int allies, axis, knownAllies, knownAxis; /* the team scores; -1 not known */
     int restarted;                            /* in the commands of this snapshot */
     int exploded;
+    short stretchFirst[CLIENTS], stretchLast[CLIENTS]; /* the players on a side near its start and last, plus one */
 
     demoEvents_t events[CLIENTS], viewEvents;
     demoHeld_t held;                          /* by the player the view belongs to */
@@ -308,6 +311,22 @@ static void Demo_BeginStretch(demoReader_t *r, int startSeen)
     r->stretch.until = r->time;
     r->stretchDecided = r->stretchBomb = r->stretchEvents = 0;
     r->stretchTimedOut = r->stretchDrawn = r->stretchStarting = 0;
+    memset(r->stretchFirst, 0, sizeof(r->stretchFirst));
+    memset(r->stretchLast, 0, sizeof(r->stretchLast));
+}
+
+static void Demo_Sides(demoReader_t *r)
+{
+    int i;
+
+    if (r->stretch.end >= 0)
+        return;
+    for (i = 0; i < CLIENTS; ++i) {
+        int side = r->slotTeam[i] == DEMO_TEAM_AXIS || r->slotTeam[i] == DEMO_TEAM_ALLIES;
+        r->stretchLast[i] = side ? (short)(r->slotPlayer[i] + 1) : 0;
+        if (r->stretchLast[i] && r->time - r->stretch.start <= ROUND_JOIN_MSEC)
+            r->stretchFirst[i] = r->stretchLast[i];
+    }
 }
 
 /* A restart is not always a round (the start of the match, a warm-up, half-time, a timeout): a stretch counts
@@ -315,6 +334,7 @@ static void Demo_BeginStretch(demoReader_t *r, int startSeen)
 static void Demo_EndStretch(demoReader_t *r, int restart)
 {
     demoRound_t *round;
+    int i;
 
     if (Demo_ModeWithoutRounds(r->part->mode))
         return;
@@ -334,6 +354,10 @@ static void Demo_EndStretch(demoReader_t *r, int restart)
             r->stretch.how = DEMO_END_NOT_RECORDED;
         }
     }
+    if (r->stretch.startSeen && r->stretch.end >= 0)
+        for (i = 0; i < CLIENTS; ++i)
+            if (r->stretchFirst[i] && r->stretchFirst[i] == r->stretchLast[i])
+                r->stretch.played[r->stretch.playedCount++] = (short)(r->stretchFirst[i] - 1);
     round = DEMO_ADD(r, rounds, roundCount, 0, DEMO_MAX_ROUNDS);
     if (round)
         *round = r->stretch;
@@ -627,10 +651,12 @@ static void Demo_Roster(demoReader_t *r, const demoSnapshot_t *snap)
             return;
         r->facts.players[r->slotPlayer[slot]].team = r->slotTeam[slot];
     }
-    if (!r->inKillCam)
+    if (!r->inKillCam) {
         for (i = 0; i < CLIENTS; ++i)
             if (!present[i])
                 r->slotPlayer[i] = -1;
+        Demo_Sides(r);
+    }
     if (r->part->recorder < 0 && r->recorderSlot >= 0)
         r->part->recorder = r->slotPlayer[r->recorderSlot];
 }

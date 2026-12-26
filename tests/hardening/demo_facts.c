@@ -88,6 +88,10 @@ static void test_facts(void)
     check_round(&facts->rounds[2], AT(25), AT(26), AT(28), DEMO_TEAM_NONE, DEMO_END_ELIMINATED, 0, 2);
     check_round(&facts->rounds[3], AT(28), -1, AT(29) + 1, DEMO_TEAM_NONE, DEMO_END_NOT_RECORDED, -1, -1);
 
+    /* Who was in it from the start: Ann, Ben and Cas. The last round has no end. */
+    assert(facts->rounds[0].playedCount == 3 && facts->rounds[0].played[2] == 2 && facts->rounds[2].playedCount == 3);
+    assert(!facts->rounds[3].playedCount && strstr(text, "\"axis\":0,\"played\":[0,1,2]}"));
+
     assert(facts->killCount == 8);
     check_kill(&facts->kills[0], AT(4), -1, 2, 0, 1, DEMO_WAY_NOT_RECORDED, 0);
     check_kill(&facts->kills[1], AT(9), 0, 1, 0, 2, DEMO_WAY_NOT_RECORDED, 0);
@@ -260,6 +264,38 @@ static void make_shots(void)
     restart(1, 0);
     append(&made, end, sizeof(end));
     shot = made;
+}
+
+/* Who counts as having played a round: Ann leaves for the spectators, Cas joins too late, and in the round
+ * after it all three are there. A recording that begins inside a round can't say it. */
+static void test_played(void)
+{
+    demoFacts_t *facts;
+
+    begin_shots();
+    crew[2].team = TEAM_SPECTATOR;
+    quiet(1);
+    with_command("H 1");        /* decided, but its start was not seen */
+    restart(1, 0);
+    tick(ROUND_JOIN_MSEC + 1);
+    crew[2].team = TEAM_AXIS;
+    tick(50);
+    crew[0].team = TEAM_SPECTATOR;
+    tick(50);
+    with_command("H 2");
+    crew[0].team = TEAM_ALLIES;
+    quiet(1);
+    restart(2, 0);
+    quiet(1);
+    with_command("G 1");
+    restart(2, 1);
+    facts = read_all(made.data, made.size);
+    assert(facts->roundCount == 3 && !facts->rounds[0].playedCount && !facts->rounds[0].startSeen);
+    assert(facts->rounds[1].playedCount == 1 && facts->rounds[1].played[0] == 1);
+    assert(facts->rounds[2].playedCount == 3);
+    json(facts, 0, 0);
+    DemoFacts_Close(facts);
+    free(made.data);
 }
 
 static void check_fired(const demoFired_t *fired, int round, int player, int shots, int grenades)
@@ -567,6 +603,9 @@ static void check_lists(const demoFacts_t *facts, int64_t most)
         const demoRound_t *round = &facts->rounds[i];
         assert(round->start >= 0 && round->until >= round->start && (round->end < 0 || (round->end >= round->start && round->end <= round->until)));
         assert(round->part >= 0 && round->part < facts->partCount && (unsigned)round->winner <= DEMO_TEAM_ALLIES);
+        assert(round->playedCount >= 0 && round->playedCount <= DEMO_ROUND_PLAYERS && (round->playedCount == 0 || round->end >= 0));
+        for (int k = 0; k < round->playedCount; ++k)
+            assert(round->played[k] >= 0 && round->played[k] < facts->playerCount);
     }
     for (i = 0; i < facts->bombCount; ++i)
         assert(facts->bombs[i].part < facts->partCount && facts->bombs[i].round < facts->roundCount);
@@ -734,6 +773,7 @@ int main(int argc, char **argv)
     make_shots();
     test_shots();
     test_shots_limit();
+    test_played();
     memset(&made, 0, sizeof(made));
     memset(&view, 0, sizeof(view));
     memset(shown, 0, sizeof(shown));
