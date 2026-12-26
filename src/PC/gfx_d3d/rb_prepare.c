@@ -62,6 +62,10 @@ static int fogged;   /* what the fog adds to a technique */
 static int depthWriters; /* only what writes depth: the pass that draws nothing else */
 static unsigned char worldLightmap[MAX_MATERIALS]; /* 1 + the lightmap of a surface with this material */
 static unsigned char worldNoLightmap[MAX_MATERIALS]; /* a surface with this material has none */
+/* Materials of one technique set and one state need the same programs, whatever their
+ * pictures: the first of them stands for all (alike), once in each walk of the list. */
+static unsigned short alike[MAX_MATERIALS];
+static unsigned walked[MAX_MATERIALS], walk;
 
 static int StateMapFits(const Material *material, const MaterialStateMap *map)
 {
@@ -128,7 +132,8 @@ static int Drawable(const Material *material, const MaterialTechnique *technique
     return technique->passCount != 0;
 }
 
-static void Prepare(const Material *material, int techType, MaterialVertexDeclType decl, int lightmap)
+/* Returns 1 when the material can be drawn this way. */
+static int Prepare(const Material *material, int techType, MaterialVertexDeclType decl, int lightmap)
 {
     static const r_index_t indices[3] = { 0, 0, 0 };
     int dx7 = r_rendererInUse->current.integer == 2;
@@ -137,10 +142,10 @@ static void Prepare(const Material *material, int techType, MaterialVertexDeclTy
     int stride;
 
     if (!material || !material->techniqueSet || (depthWriters && !(material->stateBits[1] & STATE1_DEPTH_WRITE)))
-        return;
+        return 0;
     const MaterialTechnique *technique = material->techniqueSet->techniques[techType];
     if (!technique || !Drawable(material, technique, decl, lightmap))
-        return;
+        return 0;
     /* The buffers and strides RB_EndSurface and rb_tess.c draw each layout from. */
     if (decl == VERTDECL_WORLD) {
         vb = rgp.world ? rgp.world->vd.worldVb : NULL;
@@ -156,7 +161,7 @@ static void Prepare(const Material *material, int techType, MaterialVertexDeclTy
         stride = dx7 ? 0x24 : 0x40;
     }
     if (!vb)
-        return;
+        return 0;
     RB_BeginSurface(material, (MaterialTechniqueType)techType, lightmap);
     memset(&args, 0, sizeof args);
     args.vertexCount = 3;
@@ -164,19 +169,44 @@ static void Prepare(const Material *material, int techType, MaterialVertexDeclTy
     args.u.buf.baseIndex = RB_SetIndexData(indices, 3);
     RB_ChangeStreamSource(0, vb, 0, stride);
     RB_DrawTechnique(decl, &args);
+    return 1;
+}
+
+static void FindAlike(void)
+{
+    for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i) {
+        const Material *a = rgp.sortedMaterials[i];
+        int j;
+        for (j = 0; j < i; ++j) {
+            const Material *b = rgp.sortedMaterials[j];
+            if (alike[j] == j && a->techniqueSet == b->techniqueSet && a->stateBits[0] == b->stateBits[0] &&
+                a->stateBits[1] == b->stateBits[1])
+                break;
+        }
+        alike[i] = (unsigned short)j;
+    }
+}
+
+/* Material `i` of the list, unless one like it was drawn in this walk. */
+static void PrepareOnce(int i, int techType, MaterialVertexDeclType decl, int lightmap)
+{
+    if (walked[alike[i]] != walk && Prepare(rgp.sortedMaterials[i], techType, decl, lightmap))
+        walked[alike[i]] = walk;
 }
 
 static void PrepareAll(int techType, MaterialVertexDeclType decl)
 {
+    ++walk;
     for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i)
-        Prepare(rgp.sortedMaterials[i], techType, decl, NO_LIGHTMAP);
+        PrepareOnce(i, techType, decl, NO_LIGHTMAP);
 }
 
 static void PrepareWorld(int techType)
 {
+    ++walk;
     for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i)
         if (worldLightmap[i] || worldNoLightmap[i])
-            Prepare(rgp.sortedMaterials[i], techType, VERTDECL_WORLD, worldLightmap[i] ? worldLightmap[i] - 1 : NO_LIGHTMAP);
+            PrepareOnce(i, techType, VERTDECL_WORLD, worldLightmap[i] ? worldLightmap[i] - 1 : NO_LIGHTMAP);
 }
 
 /* Models, and the map's surfaces without a lightmap, which are lit as models are
@@ -184,30 +214,34 @@ static void PrepareWorld(int techType)
 static void PrepareLit(void)
 {
     PrepareAll(TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_GENERIC);
+    ++walk;
     for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i)
         if (worldNoLightmap[i])
-            Prepare(rgp.sortedMaterials[i], TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_WORLD, NO_LIGHTMAP);
+            PrepareOnce(i, TECHNIQUE_LIGHTPROBE + fogged, VERTDECL_WORLD, NO_LIGHTMAP);
     PrepareAll(TECHNIQUE_LIGHTPROBE_SMODEL + fogged, VERTDECL_GENERIC);
 }
 
 /* Marks (bullet holes, burns) lie on the map's surfaces and are drawn as those are. */
 static void PrepareMarks(int techType)
 {
+    ++walk;
     for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i)
         if (!worldLightmap[i] && (rgp.sortedMaterials[i]->stateBits[1] & STATE1_DECAL))
-            Prepare(rgp.sortedMaterials[i], techType, VERTDECL_WORLD, rgp.world->lightmapCount ? 0 : NO_LIGHTMAP);
+            PrepareOnce(i, techType, VERTDECL_WORLD, rgp.world->lightmapCount ? 0 : NO_LIGHTMAP);
 }
 
 /* The effects the layer can hold (rb_backend.c: RB_SurfInFxLayer). */
 static void PrepareLayerEffects(void)
 {
-    for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i) {
-        const Material *material = rgp.sortedMaterials[i];
-        if (material->info.sortKey >= SORT_KEY_EFFECTS &&
-            RB_FxLayer_Holds((unsigned)material->stateBits[0], (unsigned)material->stateBits[1])) {
-            Prepare(material, emissive, VERTDECL_GENERIC, NO_LIGHTMAP);
-            if (r_rendererInUse->current.integer != 2)
-                Prepare(material, emissive, VERTDECL_POS_TEX, NO_LIGHTMAP);
+    static const MaterialVertexDeclType layouts[] = { VERTDECL_GENERIC, VERTDECL_POS_TEX };
+    int dx7 = r_rendererInUse->current.integer == 2;
+    for (int layout = 0; layout < (dx7 ? 1 : 2); ++layout) {
+        ++walk;
+        for (int i = 0; i < rgp.materialCount && i < MAX_MATERIALS; ++i) {
+            const Material *material = rgp.sortedMaterials[i];
+            if (material->info.sortKey >= SORT_KEY_EFFECTS &&
+                RB_FxLayer_Holds((unsigned)material->stateBits[0], (unsigned)material->stateBits[1]))
+                PrepareOnce(i, emissive, layouts[layout], NO_LIGHTMAP);
         }
     }
 }
@@ -295,6 +329,7 @@ void RB_PreparePipelines(void)
     if (tess.indexCount || tess.optimizedIndexCount)
         RB_EndSurface();
 
+    FindAlike();
     memset(worldLightmap, 0, sizeof worldLightmap);
     memset(worldNoLightmap, 0, sizeof worldNoLightmap);
     for (int i = 0; i < world->surfaceCount; ++i) {
