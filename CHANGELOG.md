@@ -51,6 +51,8 @@ player's numbers in a recording. For Mac, Windows and the browser.
 - On Windows, a file moved to the Recycle Bin stays where it is when the bin's
   size was changed while the launcher was open. Windows could ask about deleting
   it for good.
+- On Windows, a server you host starts again after the launcher crashed while it was
+  running.
 - On Windows, the launcher also refuses an update that was changed in the empty
   bytes behind its signature. No part of the program could differ that way.
 - With VoiceOver, pressing a recording in Library › Demos opens its page.
