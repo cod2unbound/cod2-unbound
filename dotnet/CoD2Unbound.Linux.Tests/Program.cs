@@ -33,3 +33,4 @@ await ReportCases.RunAsync();
 UpdateCases.Run();
 ConnectionReviewCases.Run();
 await LibrarySessionCases.RunAsync();
+HomeCases.Run();
