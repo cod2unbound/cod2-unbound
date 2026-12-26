@@ -19,7 +19,8 @@ internal sealed class LinuxLauncherSession
 
     internal SetupSession Setup { get; private set; } = null!;
     internal ImmutableArray<GameInstallation> Copies { get; private set; } = [];
-    internal GameSettings Settings { get; private set; } = new();
+    internal LinuxSettingsSession Preferences { get; private set; } = null!;
+    internal GameSettings Settings => Preferences.Working;
     internal LinuxProcessSupervisor Processes { get; }
     internal LinuxConfigStudio Configs { get; }
     internal GameLifecycle Game { get; }
@@ -65,7 +66,7 @@ internal sealed class LinuxLauncherSession
 
     internal async Task InitializeAsync(bool hasStoredKey, CancellationToken token = default)
     {
-        Settings = await storage.ReadAsync(token);
+        Preferences = new(await storage.ReadAsync(token), storage, paths.Data, () => Setup.DataPath, Processes.Binaries);
         completed = await paths.Config.ReadAsync(SetupSession.CompletionFile, token) is not null;
         var path = await paths.Config.ReadAsync(SetupSession.DataPathFile, token);
         string remembered = path.HasValue ? Encoding.UTF8.GetString(path.Value.AsSpan()).TrimEnd('\r', '\n') : "";
@@ -138,11 +139,7 @@ internal sealed class LinuxLauncherSession
         return true;
     }
 
-    internal async ValueTask SaveAsync(GameSettings settings)
-    {
-        await storage.WriteAsync(settings);
-        Settings = settings;
-    }
+    internal ValueTask SaveAsync(GameSettings settings) => Preferences.SaveAsync(settings);
 
     internal async Task<bool> FinishAsync(CancellationToken token = default)
     {

@@ -34,3 +34,4 @@ UpdateCases.Run();
 ConnectionReviewCases.Run();
 await LibrarySessionCases.RunAsync();
 HomeCases.Run();
+await SettingsSessionCases.RunAsync();
