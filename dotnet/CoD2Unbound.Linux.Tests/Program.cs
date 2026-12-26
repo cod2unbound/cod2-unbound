@@ -65,3 +65,4 @@ await PlayerCardCases.RunAsync();
 await DataRepairCases.RunAsync();
 await InstalledProfileCases.RunAsync();
 await ServerDownloadsCases.RunAsync();
+await MatchHistoryCases.RunAsync();
