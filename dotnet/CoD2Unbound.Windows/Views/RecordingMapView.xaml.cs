@@ -114,6 +114,10 @@ public sealed partial class RecordingMapView : UserControl
                     clock.Seek(first);
                 ShowState(failed: false);
                 Redraw(contrast);
+                // Who opened the map and waited gets its keys now; who went elsewhere stays there.
+                UpdateLayout();
+                if (XamlRoot is { } root && ReferenceEquals(FocusManager.GetFocusedElement(root), MapSide))
+                    _ = FocusMap();
             }
             for (int part = 0; part < recording.Parts.Length; part++)
             {
@@ -403,7 +407,7 @@ public sealed partial class RecordingMapView : UserControl
     // What the player does
 
     /// <summary>The map takes the keyboard, once it is there.</summary>
-    internal bool FocusMap() => Ready ? Surface.Focus(FocusState.Programmatic) : Side.Focus(FocusState.Programmatic);
+    internal bool FocusMap() => (Ready ? Surface : (Control)MapSide).Focus(FocusState.Programmatic);
 
     private void OnSized(object sender, SizeChangedEventArgs args)
     {
