@@ -55,13 +55,18 @@ public sealed partial class RecordingView
 
     private void OnPlayerRoomSized(object sender, SizeChangedEventArgs args)
     {
-        if (args.PreviousSize.Width != args.NewSize.Width && OpenPlayer() is { } open && built != Fitting(open.Player))
-            FillPlayer(open.Part, open.Player);
+        if (args.PreviousSize.Width == args.NewSize.Width || OpenPlayer() is not { } open || built == Fitting(open.Player))
+            return;
+        bool focused = allPlayers is { FocusState: not FocusState.Unfocused };
+        FillPlayer(open.Part, open.Player);
+        if (focused)
+            _ = allPlayers?.Focus(FocusState.Programmatic);
     }
 
     private (int Figures, int Rounds, bool Compact) Fitting(RecordingPage.Player shown)
     {
-        double room = Math.Max(0, PlayerRoom.ActualWidth - 32);
+        // Not yet laid out when it opens: the list it replaces has the same place.
+        double room = Math.Max(0, (PlayerRoom.ActualWidth > 0 ? PlayerRoom.ActualWidth : Players.ActualWidth) - 32);
         int Across(double width, int count) => Math.Clamp((int)((room + 4) / (width * TextScale + 4)), 1, Math.Max(1, count));
         // A match can have thirty rounds, which take a second line.
         return (Across(compact ? 78 : 104, RecordingPage.Figures(shown).Length), Across(46, shown.Statistics.Rounds.Length), compact);
@@ -91,7 +96,7 @@ public sealed partial class RecordingView
         if (TeamMark(shown.Team) is { } mark)
             Put(top, 1, mark);
         // A very long name leaves the button in its place.
-        name.MaxWidth = Math.Max(120, PlayerRoom.ActualWidth * 0.55);
+        name.MaxWidth = Math.Max(120, (PlayerRoom.ActualWidth > 0 ? PlayerRoom.ActualWidth : Players.ActualWidth) * 0.55);
         Put(top, 2, name);
         Put(top, 3, about);
         PlayerBody.Children.Add(top);
