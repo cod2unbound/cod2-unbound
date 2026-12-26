@@ -2180,13 +2180,13 @@
 
       ],
       "facts" : {
-        "_zpam" : "4.09",
+        "_zpam" : "4.99",
         "fs_game" : "zpam",
         "g_competitive" : "1",
         "protocol" : "120"
       },
       "fields" : {
-        "_zpam" : "4.09",
+        "_zpam" : "4.99",
         "fs_game" : "zpam",
         "g_competitive" : "1",
         "protocol" : "120"
@@ -2219,7 +2219,7 @@
           "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
           "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
           "This zPAM version has no cited policy.",
-          "Advertised: _zpam \"4.09\", fs_game \"zpam\", g_competitive \"1\", protocol \"120\""
+          "Advertised: _zpam \"4.99\", fs_game \"zpam\", g_competitive \"1\", protocol \"120\""
         ],
         "fixes" : [
 
@@ -2278,6 +2278,122 @@
           "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
           "The zPAM identities contradict each other.",
           "Advertised: _zpam \"3.36\", fs_game \"zpam408\", protocol \"120\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
+    },
+    {
+      "age" : 1,
+      "conflicts" : [
+
+      ],
+      "details" : [
+
+      ],
+      "facts" : {
+        "_zpam" : "4.12",
+        "fs_game" : "zpam413",
+        "g_competitive" : "1",
+        "protocol" : "120"
+      },
+      "fields" : {
+        "_zpam" : "4.12",
+        "fs_game" : "zpam413",
+        "g_competitive" : "1",
+        "protocol" : "120"
+      },
+      "fixes" : {
+
+      },
+      "ids" : [
+
+      ],
+      "input" : "c2V0YSBjb21fbWF4ZnBzICIzMzMiCnNldGEgcmF0ZSAiMjUwMDAiCnNldGEgc25hcHMgIjQwIgpzZXRhIGNsX21heHBhY2tldHMgIjEyNSIKc2V0YSBzY19lbmFibGUgIjAiCnNldGEgZnhfc29ydCAiMSIKc2V0YSBtc3NfcTNmcyAiMSIKc2V0YSBtX2ZpbHRlciAiMCIKc2V0YSBjbF9tb3VzZUFjY2VsICIwIgpzZXRhIHJfcGljbWlwICIxIgpzZXRhIHJfcGljbWlwX21hbnVhbCAiMSIK",
+      "limitations" : [
+        "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+        "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+        "The zPAM identities contradict each other."
+      ],
+      "locks" : [
+
+      ],
+      "mode" : "cod2x",
+      "name" : "contradictory zpam4",
+      "requireFresh" : true,
+      "status" : "unknown",
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "The zPAM identities contradict each other.",
+          "Advertised: _zpam \"4.12\", fs_game \"zpam413\", g_competitive \"1\", protocol \"120\""
+        ],
+        "fixes" : [
+
+        ],
+        "kind" : "unknown",
+        "message" : "League and competitive servers often limit your frame rate cap and connection settings. If you keep a loadout for those servers, choose it for this game.",
+        "serverSets" : null,
+        "title" : "We don’t know this server’s rules",
+        "values" : ""
+      }
+    },
+    {
+      "age" : 1,
+      "conflicts" : [
+
+      ],
+      "details" : [
+
+      ],
+      "facts" : {
+        "fs_game" : "zpam413",
+        "protocol" : "118"
+      },
+      "fields" : {
+        "fs_game" : "zpam413",
+        "protocol" : "118"
+      },
+      "fixes" : {
+
+      },
+      "ids" : [
+
+      ],
+      "input" : "c2V0YSBjb21fbWF4ZnBzICIzMzMiCnNldGEgcmF0ZSAiMjUwMDAiCnNldGEgc25hcHMgIjQwIgpzZXRhIGNsX21heHBhY2tldHMgIjEyNSIKc2V0YSBzY19lbmFibGUgIjAiCnNldGEgZnhfc29ydCAiMSIKc2V0YSBtc3NfcTNmcyAiMSIKc2V0YSBtX2ZpbHRlciAiMCIKc2V0YSBjbF9tb3VzZUFjY2VsICIwIgpzZXRhIHJfcGljbWlwICIxIgpzZXRhIHJfcGljbWlwX21hbnVhbCAiMSIK",
+      "limitations" : [
+        "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+        "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+        "zPAM 4.13 requires CoD2x competitive rules, including pub."
+      ],
+      "locks" : [
+
+      ],
+      "mode" : "stock",
+      "name" : "zpam4 on Original",
+      "requireFresh" : true,
+      "status" : "unknown",
+      "summary" : "We cannot verify this server's rules against this loadout.",
+      "words" : {
+        "changes" : [
+
+        ],
+        "exact" : [
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "zPAM 4.13 requires CoD2x competitive rules, including pub.",
+          "Advertised: fs_game \"zpam413\", protocol \"118\""
         ],
         "fixes" : [
 
@@ -3158,7 +3274,7 @@
           "status" : "ok"
         },
         {
-          "reason" : "Matches the cited setting rules. zPAM 4.08 sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered.",
+          "reason" : "Matches the cited setting rules. zPAM sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered.",
           "setting" : "mss_q3fs",
           "status" : "ok"
         },
@@ -3227,7 +3343,7 @@
           "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps."
         ],
         "exact" : [
-          "Rules: CoD2x / zPAM 4.08 (zpam-4.08)",
+          "Rules: CoD2x / zPAM 4.08 to 4.13 (zpam-4.08)",
           "cg_errordecay \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L65, checked 20 MAY 2026.",
           "cg_hintfadetime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L66, checked 20 MAY 2026.",
           "cg_hudcompassmaxrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L70, checked 20 MAY 2026.",
@@ -3275,7 +3391,7 @@
           "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L13, checked 20 MAY 2026.",
           "m_enable \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_streamer.gsc#L781, checked 20 MAY 2026.",
           "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
-          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. zPAM 4.08 sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L64, checked 20 MAY 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. zPAM sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L64, checked 20 MAY 2026.",
           "r_drawsun \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L48, checked 20 MAY 2026.",
           "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
           "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
@@ -3295,7 +3411,769 @@
         "title" : "Your “Fixture” loadout needs one change here",
         "values" : "Frame rate cap 250 fps"
       }
+    },
+    {
+      "age" : 1,
+      "conflicts" : [
+
+      ],
+      "details" : [
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_errordecay",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hintfadetime",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompassmaxrange",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompassminradius",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompassminrange",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompasssoundpingfadetime",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompassspringypointers",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageiconheight",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageiconinscope",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageiconoffset",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageicontime",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageiconwidth",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadeiconheight",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadeiconinscope",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadeiconoffset",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadeiconwidth",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadepointerheight",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadepointerpivot",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadepointerwidth",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudobjectivemaxrange",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudobjectiveminalpha",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudobjectiveminheight",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_tracerchance",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_tracerlength",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_tracerspeed",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_tracerwidth",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_viewsize",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_weaponcycledelay",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_allowdownload",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_avidemo",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_bypassmouseinput",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_demoautorecordname",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_demoautorecorduploadurl",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_forceavidemo",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_freelook",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_maxpackets",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0).",
+          "setting" : "cl_mouseaccel",
+          "status" : "ok"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_pitchspeed",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_wwwdownload",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_yawspeed",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play.",
+          "setting" : "com_maxfps",
+          "status" : "violation"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "fixedtime",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "friction",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "fx_sort",
+          "status" : "ok"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "g_competitive",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "m_enable",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off.",
+          "setting" : "m_filter",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. zPAM sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered.",
+          "setting" : "mss_q3fs",
+          "status" : "ok"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "r_drawsun",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3).",
+          "setting" : "r_picmip",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured.",
+          "setting" : "r_picmip_manual",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "rate",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "sc_enable",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "snaps",
+          "status" : "ok"
+        }
+      ],
+      "facts" : {
+        "fs_game" : "zpam413",
+        "g_competitive" : "1",
+        "protocol" : "120"
+      },
+      "fields" : {
+        "fs_game" : "zpam413",
+        "g_competitive" : "1",
+        "protocol" : "120"
+      },
+      "fixes" : {
+        "com_maxfps" : "250"
+      },
+      "ids" : [
+        "zpam-4.08"
+      ],
+      "input" : "c2V0YSBjb21fbWF4ZnBzICIzMzMiCnNldGEgcmF0ZSAiMjUwMDAiCnNldGEgc25hcHMgIjQwIgpzZXRhIGNsX21heHBhY2tldHMgIjEyNSIKc2V0YSBzY19lbmFibGUgIjAiCnNldGEgZnhfc29ydCAiMSIKc2V0YSBtc3NfcTNmcyAiMSIKc2V0YSBtX2ZpbHRlciAiMCIKc2V0YSBjbF9tb3VzZUFjY2VsICIwIgpzZXRhIHJfcGljbWlwICIxIgpzZXRhIHJfcGljbWlwX21hbnVhbCAiMSIK",
+      "limitations" : [
+        "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+        "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip."
+      ],
+      "locks" : [
+
+      ],
+      "mode" : "cod2x",
+      "name" : "zpam4, a later version",
+      "requireFresh" : true,
+      "status" : "needsChanges",
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps."
+        ],
+        "exact" : [
+          "Rules: CoD2x / zPAM 4.08 to 4.13 (zpam-4.08)",
+          "cg_errordecay \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L65, checked 20 MAY 2026.",
+          "cg_hintfadetime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L66, checked 20 MAY 2026.",
+          "cg_hudcompassmaxrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L70, checked 20 MAY 2026.",
+          "cg_hudcompassminradius \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L71, checked 20 MAY 2026.",
+          "cg_hudcompassminrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L72, checked 20 MAY 2026.",
+          "cg_hudcompasssoundpingfadetime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L74, checked 20 MAY 2026.",
+          "cg_hudcompassspringypointers \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L73, checked 20 MAY 2026.",
+          "cg_huddamageiconheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L78, checked 20 MAY 2026.",
+          "cg_huddamageiconinscope \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L44, checked 20 MAY 2026.",
+          "cg_huddamageiconoffset \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L79, checked 20 MAY 2026.",
+          "cg_huddamageicontime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L80, checked 20 MAY 2026.",
+          "cg_huddamageiconwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L81, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L85, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconinscope \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L45, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconoffset \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L86, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L87, checked 20 MAY 2026.",
+          "cg_hudgrenadepointerheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L88, checked 20 MAY 2026.",
+          "cg_hudgrenadepointerpivot \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L92, checked 20 MAY 2026.",
+          "cg_hudgrenadepointerwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L93, checked 20 MAY 2026.",
+          "cg_hudobjectivemaxrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L94, checked 20 MAY 2026.",
+          "cg_hudobjectiveminalpha \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L95, checked 20 MAY 2026.",
+          "cg_hudobjectiveminheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L96, checked 20 MAY 2026.",
+          "cg_tracerchance \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L38, checked 20 MAY 2026.",
+          "cg_tracerlength \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L40, checked 20 MAY 2026.",
+          "cg_tracerspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L41, checked 20 MAY 2026.",
+          "cg_tracerwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L39, checked 20 MAY 2026.",
+          "cg_viewsize \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L53, checked 20 MAY 2026.",
+          "cg_weaponcycledelay \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_fast_reload.gsc#L105, checked 20 MAY 2026.",
+          "cl_allowdownload \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_force_download.gsc#L9, checked 20 MAY 2026.",
+          "cl_avidemo \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L54, checked 20 MAY 2026.",
+          "cl_bypassmouseinput \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_streamer.gsc#L877, checked 20 MAY 2026.",
+          "cl_demoautorecordname \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_record.gsc#L371, checked 20 MAY 2026.",
+          "cl_demoautorecorduploadurl \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_record.gsc#L368, checked 20 MAY 2026.",
+          "cl_forceavidemo \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L55, checked 20 MAY 2026.",
+          "cl_freelook \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L56, checked 20 MAY 2026.",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "cl_pitchspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L57, checked 20 MAY 2026.",
+          "cl_wwwdownload \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_force_download.gsc#L74, checked 20 MAY 2026.",
+          "cl_yawspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L58, checked 20 MAY 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fixedtime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L62, checked 20 MAY 2026.",
+          "friction \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L63, checked 20 MAY 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L13, checked 20 MAY 2026.",
+          "m_enable \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_streamer.gsc#L781, checked 20 MAY 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. zPAM sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L64, checked 20 MAY 2026.",
+          "r_drawsun \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L48, checked 20 MAY 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: fs_game \"zpam413\", g_competitive \"1\", protocol \"120\""
+        ],
+        "fixes" : [
+          "Frame rate cap 250 fps instead of 333 fps"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your automatic demo name, automatic demo upload address and 41 other settings when you join.",
+        "title" : "Your “Fixture” loadout needs one change here",
+        "values" : "Frame rate cap 250 fps"
+      }
+    },
+    {
+      "age" : 1,
+      "conflicts" : [
+
+      ],
+      "details" : [
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_errordecay",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hintfadetime",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompassmaxrange",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompassminradius",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompassminrange",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompasssoundpingfadetime",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudcompassspringypointers",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageiconheight",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageiconinscope",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageiconoffset",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageicontime",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_huddamageiconwidth",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadeiconheight",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadeiconinscope",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadeiconoffset",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadeiconwidth",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadepointerheight",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadepointerpivot",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudgrenadepointerwidth",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudobjectivemaxrange",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudobjectiveminalpha",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_hudobjectiveminheight",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_tracerchance",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_tracerlength",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_tracerspeed",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_tracerwidth",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_viewsize",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cg_weaponcycledelay",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_allowdownload",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_avidemo",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_bypassmouseinput",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_demoautorecordname",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_demoautorecorduploadurl",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_forceavidemo",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_freelook",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_maxpackets",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0).",
+          "setting" : "cl_mouseaccel",
+          "status" : "ok"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_pitchspeed",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_wwwdownload",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "cl_yawspeed",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play.",
+          "setting" : "com_maxfps",
+          "status" : "violation"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "fixedtime",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "friction",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "fx_sort",
+          "status" : "ok"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "g_competitive",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "m_enable",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off.",
+          "setting" : "m_filter",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. zPAM sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered.",
+          "setting" : "mss_q3fs",
+          "status" : "ok"
+        },
+        {
+          "reason" : "No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered.",
+          "setting" : "r_drawsun",
+          "status" : "unknown"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3).",
+          "setting" : "r_picmip",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured.",
+          "setting" : "r_picmip_manual",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "rate",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "sc_enable",
+          "status" : "ok"
+        },
+        {
+          "reason" : "Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered.",
+          "setting" : "snaps",
+          "status" : "ok"
+        }
+      ],
+      "facts" : {
+        "_zpam" : "4.10",
+        "fs_game" : "zpam",
+        "g_competitive" : "1",
+        "protocol" : "120"
+      },
+      "fields" : {
+        "_zpam" : "4.10",
+        "fs_game" : "zpam",
+        "g_competitive" : "1",
+        "protocol" : "120"
+      },
+      "fixes" : {
+        "com_maxfps" : "250"
+      },
+      "ids" : [
+        "zpam-4.08"
+      ],
+      "input" : "c2V0YSBjb21fbWF4ZnBzICIzMzMiCnNldGEgcmF0ZSAiMjUwMDAiCnNldGEgc25hcHMgIjQwIgpzZXRhIGNsX21heHBhY2tldHMgIjEyNSIKc2V0YSBzY19lbmFibGUgIjAiCnNldGEgZnhfc29ydCAiMSIKc2V0YSBtc3NfcTNmcyAiMSIKc2V0YSBtX2ZpbHRlciAiMCIKc2V0YSBjbF9tb3VzZUFjY2VsICIwIgpzZXRhIHJfcGljbWlwICIxIgpzZXRhIHJfcGljbWlwX21hbnVhbCAiMSIK",
+      "limitations" : [
+        "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+        "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip."
+      ],
+      "locks" : [
+
+      ],
+      "mode" : "cod2x",
+      "name" : "zpam4, a later version in its own folder",
+      "requireFresh" : true,
+      "status" : "needsChanges",
+      "summary" : "Review the listed differences before joining.",
+      "words" : {
+        "changes" : [
+          "Frame rate cap is 333 fps in this loadout. This server allows 125–250 fps."
+        ],
+        "exact" : [
+          "Rules: CoD2x / zPAM 4.08 to 4.13 (zpam-4.08)",
+          "cg_errordecay \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L65, checked 20 MAY 2026.",
+          "cg_hintfadetime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L66, checked 20 MAY 2026.",
+          "cg_hudcompassmaxrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L70, checked 20 MAY 2026.",
+          "cg_hudcompassminradius \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L71, checked 20 MAY 2026.",
+          "cg_hudcompassminrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L72, checked 20 MAY 2026.",
+          "cg_hudcompasssoundpingfadetime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L74, checked 20 MAY 2026.",
+          "cg_hudcompassspringypointers \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L73, checked 20 MAY 2026.",
+          "cg_huddamageiconheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L78, checked 20 MAY 2026.",
+          "cg_huddamageiconinscope \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L44, checked 20 MAY 2026.",
+          "cg_huddamageiconoffset \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L79, checked 20 MAY 2026.",
+          "cg_huddamageicontime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L80, checked 20 MAY 2026.",
+          "cg_huddamageiconwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L81, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L85, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconinscope \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L45, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconoffset \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L86, checked 20 MAY 2026.",
+          "cg_hudgrenadeiconwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L87, checked 20 MAY 2026.",
+          "cg_hudgrenadepointerheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L88, checked 20 MAY 2026.",
+          "cg_hudgrenadepointerpivot \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L92, checked 20 MAY 2026.",
+          "cg_hudgrenadepointerwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L93, checked 20 MAY 2026.",
+          "cg_hudobjectivemaxrange \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L94, checked 20 MAY 2026.",
+          "cg_hudobjectiveminalpha \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L95, checked 20 MAY 2026.",
+          "cg_hudobjectiveminheight \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L96, checked 20 MAY 2026.",
+          "cg_tracerchance \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L38, checked 20 MAY 2026.",
+          "cg_tracerlength \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L40, checked 20 MAY 2026.",
+          "cg_tracerspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L41, checked 20 MAY 2026.",
+          "cg_tracerwidth \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L39, checked 20 MAY 2026.",
+          "cg_viewsize \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L53, checked 20 MAY 2026.",
+          "cg_weaponcycledelay \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_fast_reload.gsc#L105, checked 20 MAY 2026.",
+          "cl_allowdownload \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_force_download.gsc#L9, checked 20 MAY 2026.",
+          "cl_avidemo \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L54, checked 20 MAY 2026.",
+          "cl_bypassmouseinput \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_streamer.gsc#L877, checked 20 MAY 2026.",
+          "cl_demoautorecordname \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_record.gsc#L371, checked 20 MAY 2026.",
+          "cl_demoautorecorduploadurl \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_record.gsc#L368, checked 20 MAY 2026.",
+          "cl_forceavidemo \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L55, checked 20 MAY 2026.",
+          "cl_freelook \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L56, checked 20 MAY 2026.",
+          "cl_maxpackets \"125\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you send to 125 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L74-L77, checked 07 APR 2026.",
+          "cl_mouseaccel \"0\" · ok: Matches the cited setting rules. Mouse acceleration: use a value in the supported CoD2x range (0.0–100.0). Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "cl_pitchspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L57, checked 20 MAY 2026.",
+          "cl_wwwdownload \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_force_download.gsc#L74, checked 20 MAY 2026.",
+          "cl_yawspeed \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L58, checked 20 MAY 2026.",
+          "com_maxfps \"333\" · violation: 333 fps is unavailable here. Frame caps outside 125–250 reset to 250 during CoD2x competitive play. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L57-L61, checked 07 APR 2026.",
+          "fixedtime \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L62, checked 20 MAY 2026.",
+          "friction \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L63, checked 20 MAY 2026.",
+          "fx_sort \"1\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Sort visual effects to 1 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L86-L91, checked 07 APR 2026.",
+          "g_competitive \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L13, checked 20 MAY 2026.",
+          "m_enable \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_streamer.gsc#L781, checked 20 MAY 2026.",
+          "m_filter \"0\" · ok: Matches the cited setting rules. Choose whether to smooth mouse movement: On or Off. Source: git:048ff5e:src/PC/client_mp/cl_main_mp.c, checked 09 OCT 2026.",
+          "mss_q3fs \"1\" · ok · set by the server: Matches the cited setting rules. zPAM sets Sound file system = 1 when you join. The server controls this setting. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L64, checked 20 MAY 2026.",
+          "r_drawsun \"not set\" · unknown · set by the server: No direct value is available. Runtime or script state is not assessed. The server controls this value; no temporary override is offered. Source: https://github.com/eyza-cod2/zpam3/blob/1cfd9fb873206c35054e880ccb1d9eedaf1ec52c/source/maps/mp/gametypes/_cvar_forces.gsc#L48, checked 20 MAY 2026.",
+          "r_picmip \"1\" · ok: Matches the cited setting rules. Texture detail: use a value in the supported CoD2x range (0–3). Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "r_picmip_manual \"1\" · ok: Matches the cited setting rules. Manual texture mode is a registered player choice; frame-time and memory effects are not measured. Source: git:048ff5e:src/PC/gfx_d3d/r_dvars.c, checked 09 OCT 2026.",
+          "rate \"25000\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Connection speed to 25000 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L64-L67, checked 07 APR 2026.",
+          "sc_enable \"0\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Shadows to 0 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L79-L84, checked 07 APR 2026.",
+          "snaps \"40\" · ok · set by the server: Matches the cited setting rules. CoD2x requires Updates you receive to 40 during competitive play. The server controls this value; no temporary override is offered. Source: https://github.com/callofduty2x/CoD2x/blob/d8c54695a5239ac99d1dfe96212b809b1a54bfee/src/mss32/competitive.cpp#L69-L72, checked 07 APR 2026.",
+          "Only the cited, listed config rules are checked; full match, league and live compatibility are not certified.",
+          "Frame pacing, mouse polling and packet loss: Not measured. Server status ping is a query round trip.",
+          "Advertised: _zpam \"4.10\", fs_game \"zpam\", g_competitive \"1\", protocol \"120\""
+        ],
+        "fixes" : [
+          "Frame rate cap 250 fps instead of 333 fps"
+        ],
+        "kind" : "needsChange",
+        "message" : null,
+        "serverSets" : "The server sets your automatic demo name, automatic demo upload address and 41 other settings when you join.",
+        "title" : "Your “Fixture” loadout needs one change here",
+        "values" : "Frame rate cap 250 fps"
+      }
     }
   ],
-  "swiftRevision" : "fb64f1856017757d6abaf004cd343957a617c6a5"
+  "swiftRevision" : "7c504bfd54762f0e0e1ed3fdb54682fc25419fd6"
 }

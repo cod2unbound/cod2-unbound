@@ -15,7 +15,8 @@ public sealed record ConfigRuleConstraint(ConfigConstraintKind Kind, double? Min
     ImmutableArray<string>? ForbiddenValues, string? ResetValue, bool? Integer);
 public sealed record ConfigSettingRule(string Id, string Setting, ConfigRuleConstraint Constraint, bool ServerOwned, bool Advisory,
     string Reason, ImmutableArray<ConfigRuleSource> Sources);
-public sealed record ConfigRuleset(string Id, string Title, string Version, ConfigCatalogMode Mode, string? BaseID, string Scope,
+/// <param name="AlsoVersions">Later versions whose rules were compared and are the same.</param>
+public sealed record ConfigRuleset(string Id, string Title, string Version, ImmutableArray<string>? AlsoVersions, ConfigCatalogMode Mode, string? BaseID, string Scope,
     ImmutableArray<ConfigSettingRule> Rules, ImmutableArray<ConfigRuleSource> Sources);
 public sealed record ConfigRuleConflict(string Id, string Setting, ImmutableArray<string> RulesetIDs, string Reason,
     ImmutableArray<ConfigRuleSource> Sources);

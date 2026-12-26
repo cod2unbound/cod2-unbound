@@ -172,7 +172,7 @@ function identifyRules(facts: ReadonlyMap<string, string>, rules: ConfigRules): 
   const competitive = facts.get("g_competitive")
   if (competitive !== undefined && competitive !== "0" && competitive !== "1") return none("The competitive flag is unknown.")
   if (facts.has("zpam_version") || facts.has("_pam")) return none("An unverified mod identity key was advertised.")
-  const folderVersion = mod === "zpam336" ? "3.36" : mod === "zpam408" ? "4.08" : undefined
+  const folderVersion = mod === undefined ? undefined : rules.zpam({ folder: mod })?.version
   if (version !== undefined && folderVersion !== undefined && version !== folderVersion) return none("The zPAM identities contradict each other.")
 
   let basis: string
@@ -180,13 +180,12 @@ function identifyRules(facts: ReadonlyMap<string, string>, rules: ConfigRules): 
   if (zpam !== undefined) {
     if (mod !== undefined && mod !== "" && mod !== "zpam" && folderVersion === undefined)
       return none("The zPAM version does not identify this mod folder.")
-    if (zpam === "3.36") {
-      if (cod2x || competitive === "1") return none("The zPAM 3.36 rules are checked only for Original 1.3 players.")
-      basis = "zpam-3.36"
-    } else if (zpam === "4.08") {
-      if (!cod2x || competitive === "0") return none("zPAM 4.08 requires CoD2x competitive rules, including pub.")
-      basis = "zpam-4.08"
-    } else return none("This zPAM version has no cited policy.")
+    const policy = rules.zpam({ version: zpam })?.ruleset
+    if (!policy) return none("This zPAM version has no cited policy.")
+    if (policy.mode === "stock") {
+      if (cod2x || competitive === "1") return none(`The zPAM ${zpam} rules are checked only for Original 1.3 players.`)
+    } else if (!cod2x || competitive === "0") return none(`zPAM ${zpam} requires CoD2x competitive rules, including pub.`)
+    basis = policy.id
   } else {
     if (mod) return none("This mod has no verified policy mapping.")
     if (cod2x && competitive === undefined) return none("CoD2x status does not advertise whether competitive rules apply.")

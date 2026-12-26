@@ -39,12 +39,16 @@ enum ReadyParity {
             ("missing value", base, [], "seta com_maxfps 250\n", [], .cod2x, 2, true),
         ]
         for (name, fields) in [("no protocol", [:]), ("no competitive flag", ["protocol":"120", "fs_game":""]),
-            ("unknown mod", ["protocol":"118", "fs_game":"pam"]), ("unknown zpam", ["protocol":"120", "fs_game":"zpam", "_zpam":"4.09", "g_competitive":"1"]),
+            ("unknown mod", ["protocol":"118", "fs_game":"pam"]), ("unknown zpam", ["protocol":"120", "fs_game":"zpam", "_zpam":"4.99", "g_competitive":"1"]),
             ("contradictory mod", ["protocol":"120", "fs_game":"zpam408", "_zpam":"3.36"]),
+            ("contradictory zpam4", ["protocol":"120", "fs_game":"zpam413", "_zpam":"4.12", "g_competitive":"1"]),
+            ("zpam4 on Original", ["protocol":"118", "fs_game":"zpam413"]),
             ("extra league", ["protocol":"118", "fs_game":"", "sv_ruleset":"invented"]),
             ("invalid rate", base.merging(["sv_maxRate":"NaN"]) { _, new in new }),
             ("stock", ["protocol":"118", "fs_game":""]), ("zpam3", ["protocol":"118", "fs_game":"zpam336"]),
-            ("zpam4", ["protocol":"120", "fs_game":"zpam408", "g_competitive":"1"])] {
+            ("zpam4", ["protocol":"120", "fs_game":"zpam408", "g_competitive":"1"]),
+            ("zpam4, a later version", ["protocol":"120", "fs_game":"zpam413", "g_competitive":"1"]),
+            ("zpam4, a later version in its own folder", ["protocol":"120", "fs_game":"zpam", "_zpam":"4.10", "g_competitive":"1"])] {
             cases.append((name, fields, [], text, [], fields["protocol"] == "118" ? .stock : .cod2x, 1, true))
         }
         return cases.map { name, fields, conflicts, text, locks, mode, age, requireFresh in
