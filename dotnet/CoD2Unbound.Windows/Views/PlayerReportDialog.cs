@@ -220,7 +220,8 @@ internal sealed class PlayerReportDialog : ContentDialog
 
     private static ScrollViewer Scroll(UIElement content) => new()
     {
-        Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        FocusVisualMargin = new Thickness(-8, -4, -4, -4) // beside the words and the check boxes, not through them
     };
 
     /// The form is taller than a low window: it scrolls there, with the buttons in view.
