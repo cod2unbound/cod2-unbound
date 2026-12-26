@@ -37,6 +37,15 @@ password or a CD key that isn't stored. The questions were seen in the Windows a
 and in the browser version, and on the Mac in pictures of the views and in tests. A server that had switched PunkBuster on since the list was read sent the
 player away, and the browser version said why.
 
+## Joining public servers
+
+On 26 December the Mac app joined two public servers that were empty, from its own
+server list and with a real CD key. An Original 1.3 server let the player in 6
+seconds after Join, and a CoD2x server, found with the search, after 11. Both games
+stayed for 50 seconds, showed the server's rules and the scoreboard, and closed
+without an error. Home then showed the server, the map and the ping. Nothing was
+played. The list had about 470 servers after 11 seconds.
+
 ## Report a problem
 
 The form was filled in, sent and refused in each way the service can refuse,
