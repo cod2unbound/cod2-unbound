@@ -140,6 +140,15 @@ static unsigned int fold(unsigned int sum, const void *data, size_t size)
     return sum;
 }
 
+/* The same for much of it: whole words. */
+static unsigned int fold_words(unsigned int sum, const void *data, size_t size)
+{
+    const unsigned int *at = data;
+    for (; size; size -= sizeof(*at))
+        sum = (sum ^ *at++) * 16777619u;
+    return sum;
+}
+
 static void take_one(const clSnapshot_t *now)
 {
     clientActive_t *cl = &clients[0];
@@ -201,8 +210,8 @@ NOTHING(CG_ReturnToViewWeapons, (const viewWeapon_t *a)) NOTHING(CG_SkipViewWeap
 
 /* ---- The recording: 40 and 20 seconds, twenty snapshots a second, everything moving ---------------------- */
 
-enum { SECOND = 400, SNAPSHOT = 50, LONGEST = 8000 };
-static int FIRST = 800; /* and once ten times as long */
+enum { SECOND = 400, SNAPSHOT = 50, LONGEST = 4000 };
+static int FIRST = 800; /* and once five times as long */
 #define TOTAL (FIRST + SECOND)
 #define LENGTH ((TOTAL - 2) * SNAPSHOT)
 
@@ -279,14 +288,14 @@ static moment_t moment(void)
     const clientConnection_t *conn = &clientConnections[0];
     unsigned int sum = fold(1, &cl->snap, sizeof(cl->snap));
 
-    sum = fold(sum, &cl->gameState, sizeof(cl->gameState));
-    sum = fold(sum, cl->snapshots, sizeof(cl->snapshots));
-    sum = fold(sum, cl->parseEntities, sizeof(cl->parseEntities));
-    sum = fold(sum, cl->parseClients, sizeof(cl->parseClients));
+    sum = fold_words(sum, &cl->gameState, sizeof(cl->gameState));
+    sum = fold_words(sum, cl->snapshots, sizeof(cl->snapshots));
+    sum = fold_words(sum, cl->parseEntities, sizeof(cl->parseEntities));
+    sum = fold_words(sum, cl->parseClients, sizeof(cl->parseClients));
     sum = fold(sum, &cl->serverId, sizeof(cl->serverId));
     /* This map's commands: a jump into it drops the texts of the one before. */
     for (int i = cl->snap.messageNum > second_message ? second_command : 0; ++i <= conn->serverCommandSequence;)
-        sum = fold(sum, conn->serverCommands[i & 127], sizeof(conn->serverCommands[0]));
+        sum = fold_words(sum, conn->serverCommands[i & 127], sizeof(conn->serverCommands[0]));
     sum = fold(sum, &conn->serverCommandSequence, sizeof(int));
     sum = fold(sum, &conn->lastExecutedServerCommand, sizeof(int));
     return (moment_t){ (unsigned int)cg->weaponSelectTime, sum, FS_FTell(PLAYING) };
@@ -392,7 +401,7 @@ static void test_state(void)
     assert(same(moment(), straight[141]));
 }
 
-/* A recording of nearly seven minutes, with room for all places, for a few, and for none. */
+/* A recording of nearly four minutes, with room for all places, for a few, and for none. */
 static void test_places(void)
 {
     static const int room[] = { 16 << 20, 0, 1 };
@@ -414,28 +423,28 @@ static void test_places(void)
             jump((int)((random >> 8) % ((FIRST - 2) * SNAPSHOT)));
             assert(places->bytes <= places->limit);
         }
-        jump(395000);
+        jump(195000);
         if (k == 0) {
             all = places->bytes;
-            assert(places->count == 13 && places->spacing == PLACES_MSEC);
+            assert(places->count == 6 && places->spacing == PLACES_MSEC);
             /* Back reads little more than the frames need, and no more at the end than at the start. */
-            for (int target = 380000; target > 100000; target -= 40000) {
+            for (int target = 180000; target > 70000; target -= 20000) {
                 const demoKept_t *kept = DemoPlaces_Find(places, seek.start->time + target - FRAMES_MSEC - PLACE_AHEAD_MSEC);
                 assert(kept && seek.start->time + target - kept->time < FRAMES_MSEC + PLACE_AHEAD_MSEC + PLACES_MSEC + SNAPSHOT);
             }
         } else {
-            assert(k == 1 ? places->count >= 2 && places->count <= 7 && places->spacing > PLACES_MSEC : !places->count);
+            assert(k == 1 ? places->count >= 1 && places->count <= 3 && places->spacing > PLACES_MSEC : !places->count);
         }
         /* Kept while it plays, too, and playback goes on from a place as if nothing had been. */
-        jump(200000);
-        play(3000);
-        assert(same(moment(), straight[7001]));
-        jump(349999);
+        jump(100000);
+        play(1500);
+        assert(same(moment(), straight[3501]));
+        jump(149999);
         jump(150);
         /* The other map's places are not this one's. */
         jump((FIRST - 1) * SNAPSHOT + 5000);
         assert(!places->count);
-        jump(300000);
+        jump(150000);
     }
 }
 

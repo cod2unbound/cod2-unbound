@@ -135,6 +135,7 @@ static struct {
     demoPlace_t *start;
     demoPlaces_t places; /* of this map, after the start */
     demoPlace_t *place;  /* the one being kept or read */
+    int refused;         /* the time of the last that found no room; trying costs as much as keeping */
     int newGame;
 
     demoDvar_t *dvars;
@@ -144,6 +145,7 @@ static struct {
     int part, target; /* server time of that map */
     int from, to, slice;
     int ambient;
+    int returned; /* to a place, and the game module has not taken a snapshot since */
     char music[64]; /* what the recording plays at this moment */
 } seek;
 
@@ -541,7 +543,6 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
     *cgs = place->cgs;
     cg->snap = cg->nextSnap = NULL;
     cg->latestSnapshotNum = 0;
-    cgs->processedSnapshotNum = place->serverMessageSequence;
     memset(cg->iEntityLastType, 0, sizeof(cg->iEntityLastType));
     memset(cg->pEntityLastXModel, 0, sizeof(cg->pEntityLastXModel));
     memset(cg_entities, 0, 1024 * sizeof(*cg_entities));
@@ -587,12 +588,15 @@ static void CL_DemoKeepAnother(void)
     }
     if (time - seek.start->time < seek.places.spacing || !DemoPlaces_Wanted(&seek.places, time))
         return;
+    if (seek.refused && time >= seek.refused && time - seek.refused < seek.places.spacing)
+        return;
     if (*last == 'x' || *last == 'y') /* a long config string has come in part */
         return;
     if (!seek.place)
         seek.place = calloc(1, sizeof(*seek.place));
     length = CL_DemoDvarsNow(NULL);
     settings = seek.place ? malloc(length + 1) : NULL;
+    seek.refused = time;
     if (!settings)
         return;
     CL_DemoDvarsNow(settings);
@@ -601,7 +605,8 @@ static void CL_DemoKeepAnother(void)
     memcpy(seek.place->cg.activeSnapshots, seek.start->cg.activeSnapshots, sizeof(seek.place->cg.activeSnapshots));
     memcpy(seek.place->cg.iEntityLastType, seek.start->cg.iEntityLastType, sizeof(seek.place->cg.iEntityLastType));
     memcpy(seek.place->cg.pEntityLastXModel, seek.start->cg.pEntityLastXModel, sizeof(seek.place->cg.pEntityLastXModel));
-    DemoPlaces_Keep(&seek.places, time, seek.place, seek.start, sizeof(*seek.place), settings, length);
+    seek.refused = DemoPlaces_Keep(&seek.places, time, seek.place, seek.start, sizeof(*seek.place), settings, length)
+                       ? 0 : time;
     free(settings);
 }
 
@@ -612,9 +617,12 @@ static void CL_DemoGoBack(const demoKept_t *kept)
     if (kept) {
         DemoPlaces_Read(kept, seek.place, seek.start, sizeof(*seek.place));
         CL_DemoReturnToPlace(seek.place);
+        seek.returned = 1;
         CL_DemoSetDvars((const char *)kept->data + kept->difference, (const char *)kept->data + kept->bytes);
     } else {
         CL_DemoReturnToPlace(seek.start);
+        cgs->processedSnapshotNum = seek.start->serverMessageSequence;
+        seek.returned = 0;
     }
     clientConnections[0].state = CA_PRIMED;
 }
@@ -624,7 +632,7 @@ static void CL_DemoForgetPlaces(void)
     if (seek.start)
         seek.start->valid = 0;
     DemoPlaces_Clear(&seek.places);
-    seek.places.limit = 0;
+    seek.places.limit = seek.refused = 0;
 }
 
 /* The game module was started: by a new game state, or again in the middle by a change of the display. */
@@ -632,6 +640,7 @@ void CL_DemoNewGame(void)
 {
     CL_DemoForgetPlaces();
     seek.newGame = clientConnections[0].demoplaying;
+    seek.returned = 0;
 }
 
 void CL_DemoMessageRead(void)
@@ -654,6 +663,14 @@ void CL_DemoMessageRead(void)
 void CL_DemoSeekAmbient(void)
 {
     seek.ambient = 1;
+}
+
+int CL_DemoSeekReturned(void)
+{
+    const int returned = seek.returned;
+
+    seek.returned = 0;
+    return returned;
 }
 
 void CL_DemoSeekMusic(const char *alias)

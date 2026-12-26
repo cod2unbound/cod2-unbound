@@ -20,6 +20,7 @@ typedef struct {
     int from, to, now;
 } demoSeekState_t;
 
+#if COD2_RECONCILED && !defined(DEDICATED)
 /* Where the recording has set the loudness of everything and of each kind of sound, and the echo; not how far a
  * fade has come. */
 typedef struct {
@@ -40,7 +41,6 @@ typedef struct {
     float time;
 } viewWeapon_t;
 
-#if COD2_RECONCILED && !defined(DEDICATED)
 void SND_KeepLevels(sndLevels_t *levels);
 void SND_ReturnToLevels(const sndLevels_t *levels); /* at once */
 void CG_KeepViewWeapons(viewWeapon_t *to);
@@ -81,6 +81,7 @@ void CL_DemoRememberDvar(const char *name); /* before the recording changes a se
 void CL_DemoDvarChanged(const char *name);  /* after it */
 const char *CL_DemoSavedValue(const char *name, const char *now); /* for the player's file */
 void CL_DemoSeekAmbient(void);
+int CL_DemoSeekReturned(void); /* 1, once: this first snapshot follows a place that has its own loudness */
 void CL_DemoSeekMusic(const char *alias);
 #else
 #define cl_demoSeekStage DEMO_SEEK_NONE
@@ -100,6 +101,7 @@ static inline void CL_DemoRememberDvar(const char *name) { (void)name; }
 static inline void CL_DemoDvarChanged(const char *name) { (void)name; }
 static inline const char *CL_DemoSavedValue(const char *name, const char *now) { (void)name; return now; }
 static inline void CL_DemoSeekAmbient(void) {}
+static inline int CL_DemoSeekReturned(void) { return 0; }
 static inline void CL_DemoSeekMusic(const char *alias) { (void)alias; }
 #endif
 
