@@ -655,4 +655,64 @@ invalid:
     errno = EACCES;
     return NULL;
 }
+
+#ifndef DEDICATED
+/* The original's __CoD2MP_s file: it holds the number of the game that uses this folder and goes when
+ * the game ends properly. Here a lock on it says whether that game still runs, so a number that Windows
+ * has given to another program since cannot be mistaken for it. */
+static HANDLE session = INVALID_HANDLE_VALUE;
+
+int Win_BeginSession(void)
+{
+    wchar_t *path = userRoot ? Join(userRoot, L".running") : NULL;
+    if (!path) return WIN_SESSION_UNKNOWN;
+    /* A virus scanner may hold the file for a moment, and a deleted one can linger while it is looked at. */
+    for (int attempt = 0; attempt < 10; ++attempt) {
+        session = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | DELETE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_ALWAYS,
+            FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+        if (session != INVALID_HANDLE_VALUE) break;
+        Sleep(50);
+    }
+    free(path);
+    BY_HANDLE_FILE_INFORMATION file;
+    if (session == INVALID_HANDLE_VALUE) return WIN_SESSION_UNKNOWN;
+    if (!GetFileInformationByHandle(session, &file) ||
+        (file.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY))) {
+        CloseHandle(session);
+        session = INVALID_HANDLE_VALUE;
+        return WIN_SESSION_UNKNOWN;
+    }
+    /* Far behind the contents, so that a program that reads the file is never in the way. */
+    OVERLAPPED range = {0};
+    range.OffsetHigh = 1;
+    if (!LockFileEx(session, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, &range)) {
+        DWORD error = GetLastError();
+        CloseHandle(session);
+        session = INVALID_HANDLE_VALUE;
+        return error == ERROR_LOCK_VIOLATION || error == ERROR_IO_PENDING ? WIN_SESSION_BUSY : WIN_SESSION_UNKNOWN;
+    }
+    return file.nFileSizeLow || file.nFileSizeHigh ? WIN_SESSION_UNCLEAN : WIN_SESSION_CLEAN;
+}
+
+void Win_MarkSession(void)
+{
+    DWORD number = GetCurrentProcessId(), written;
+    if (session == INVALID_HANDLE_VALUE) return;
+    SetFilePointer(session, 0, NULL, FILE_BEGIN);
+    if (WriteFile(session, &number, sizeof(number), &written, NULL)) SetEndOfFile(session);
+}
+
+void Win_EndSession(void)
+{
+    FILE_DISPOSITION_INFO gone = { TRUE };
+    if (session == INVALID_HANDLE_VALUE) return;
+    /* Empty first: where the file cannot be deleted, an empty one says the same. */
+    SetFilePointer(session, 0, NULL, FILE_BEGIN);
+    SetEndOfFile(session);
+    SetFileInformationByHandle(session, FileDispositionInfo, &gone, sizeof(gone));
+    CloseHandle(session);
+    session = INVALID_HANDLE_VALUE;
+}
+#endif
 #endif

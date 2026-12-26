@@ -11,6 +11,9 @@ public enum WindowsRenderMode { Direct3D9, DirectX7 }
 public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntroFilms)
 {
     public const string ServerJoinVariable = "COD2_UNBOUND_JOIN";
+    /// <summary>Original 1.3 asks about safe mode after an unclean end. Home itself says when a game ended that
+    /// way, so a start from the launcher goes straight into the game.</summary>
+    public const string SafeModeQuestionVariable = "COD2_UNBOUND_SAFE_MODE_QUESTION";
     private const string DedicatedPrefix = "+set dedicated 2 ";
     private const string ConfigureKeepVariable = "COD2_UNBOUND_CONFIGURE_KEEP";
 
@@ -62,6 +65,7 @@ public sealed record WindowsLaunchPlan(EngineProcessStart Start, bool PlaysIntro
         {
             EnvironmentChanges = CrashConsent(request.Edition == GameEdition.Cod2x && request.Settings.SendCoD2xReports)
                 .Add(ServerJoinVariable, join)
+                .Add(SafeModeQuestionVariable, "0")
                 .Add(ConfigureKeepVariable, keep.Length == 0 ? null : keep)
         };
         return new(start, plan.PlaysIntroFilms);

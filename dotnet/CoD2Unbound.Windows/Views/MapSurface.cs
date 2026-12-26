@@ -52,8 +52,8 @@ internal sealed partial class MapSurface : UserControl
     {
         IsTabStop = true;
         UseSystemFocusVisuals = true;
-        room.Children.Add(ground);
-        room.Children.Add(heatPicture);
+        // A canvas leaves the pictures whole: another panel would cut them to its own size before they are made to fit.
+        room.Children.Add(new Canvas { Children = { ground, heatPicture } });
         room.Children.Add(marks);
         foreach (var picture in new[] { ground, heatPicture })
         {

@@ -145,6 +145,14 @@ struct HostingLookup: Equatable, Sendable {
     static let networkDetail = "This server isn’t in the public list, so there is nothing to look up. To let friends in over the internet, choose The Internet under Who can join."
 }
 
+/// Where an address of a server holds, and what VoiceOver calls the buttons that copy it and its code.
+enum HostingPlace: CaseIterable {
+    case internet, network
+    private var name: String { self == .internet ? "the internet" : "your network" }
+    func copyCode(_ code: String) -> String { "Copy the join code for \(name), \(code)" }
+    func copyAddress(_ address: String) -> String { "Copy the address on \(name), \(address)" }
+}
+
 /// The stock game types, and zPAM's match formats as its server.cfg names them.
 enum HostingCatalog {
     static let gameTypes: [(id: String, title: String)] = [("tdm", "Team Deathmatch"), ("dm", "Deathmatch"), ("sd", "Search & Destroy"),
