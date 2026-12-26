@@ -81,7 +81,8 @@ opened the new version.
 0.5.2 was offered the released, signed Setup of 0.5.3 by a list on the same computer. It
 downloaded and checked it, closed, and 0.5.3 opened, also when an object was held on
 purpose while it closed. A Setup without a signature was refused, and the launcher
-stayed open and said so. The signed Setup of 0.6.1 itself has not been through this yet.
+stayed open and said so. The signed Setup of 0.6.1 went the same way afterwards, see
+[The finished packages](#the-finished-packages).
 
 A crash at the very end, seen once in a test on 23 December, did not come back and
 could not be made to happen.
@@ -149,6 +150,40 @@ between 39 and 42 in Brave. On a fast chip and in Firefox nothing changed.
 **What the page may reach.** The game page reaches only its own site and its relays.
 Joins, a hosted match with a second player and a custom map ran under that rule in
 both editions.
+
+## The finished packages
+
+These checks ran on 26 December with the files that are published, built from the
+commit of the tag.
+
+**Mac.** The disk image and the zip hold the same app, signed and accepted by Apple.
+Both servers and four games, the two editions with Metal and OpenGL, started from the
+disk image. The update code of the released 0.5.3 installed the zip over 0.5.3 and
+refused a damaged copy.
+
+**Windows.** All 344 signatures were valid and time-stamped. After a fresh install both
+editions loaded a map with Direct3D 9 and with DirectX 7, and the uninstaller left
+nothing. Over the released 0.5.3, 16 of 16 player files and the stored key record stayed
+as they were, and Setup did not ask its questions again.
+
+**The Windows update, from the button.** A launcher of this source that called itself
+0.6.0 took the signed Setup from a list on the same computer: four of four times 0.6.1
+opened by itself after about half a minute, once with an object held on purpose. The
+released 0.5.3 was replaced while it ran and its file was held. Its own button could not
+be tried before the release.
+
+**A changed Setup.** With the published checksums it was refused, whether a byte in the
+middle or the last one was changed, and the installed version stayed open. With a
+checksum list changed to match, a byte in the middle was still refused by the signature.
+The last byte was not: it is filler behind the end of the signature that Windows leaves
+out, and no byte of the program differs. 0.5.3 checks it the same way.
+
+**Bans, kicks, a full disk, recordings** and the launcher's points above were seen again
+in the installed Windows program. The slow disk was not: it needs a test program.
+
+**Browser.** The finished pages ran on this Mac against stand-ins. In both editions one
+page hosted a match and another joined it. Its line was cut for ten seconds, and the
+same player was back in the match less than two seconds after the line was.
 
 ## Automated checks
 
