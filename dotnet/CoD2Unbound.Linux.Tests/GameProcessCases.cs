@@ -44,6 +44,12 @@ internal static class GameProcessCases
         var loadout = LinuxGameSession.ClientPlan(request with { Loadout = values }, client);
         Check(loadout.Start.EnvironmentChanges["COD2_UNBOUND_CONFIGURE_KEEP"] == "r_mode", "Only explicit graphics settings are protected");
         var original = client with { Edition = GameEdition.Original };
+        var watch = LinuxGameSession.ClientPlan(request with
+        {
+            Edition = original.Edition, Demo = "round.dm_1", DemoTime = 12000
+        }, original);
+        Check(watch.Start.EngineArguments.TakeLast(3).SequenceEqual(["+demo", "round.dm_1", "12000"]) &&
+            watch.Start.EnvironmentChanges[CrashReporting.ConsentVariable] is null, "Recording edition and round offset");
         var publicPlan = LinuxGameSession.ClientPlan(request with { Edition = original.Edition, Link = LaunchLink.Direct("127.0.0.1") }, original);
         Check(publicPlan.Start.EngineArguments.TakeLast(2).SequenceEqual(["+connect", "127.0.0.1"]) &&
             publicPlan.Start.EnvironmentChanges[CrashReporting.ConsentVariable] is null, "Original public join");

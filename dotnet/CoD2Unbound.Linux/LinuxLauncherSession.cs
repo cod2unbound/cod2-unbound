@@ -184,12 +184,16 @@ internal sealed class LinuxLauncherSession
     }
 
     internal async Task<GameStartState> StartAsync(LaunchLink? link = null, string? demo = null,
-        CancellationToken token = default)
+        CancellationToken token = default, GameEdition? edition = null, long? demoTime = null)
     {
         if (!Ready) return GameStartState.NeedsSetup;
         if (OwnFolder(Setup.DataPath) || !LinuxGameFiles.IsDirectory(Setup.DataPath))
             return GameStartState.MissingData;
-        var request = new ClientLaunchRequest(Settings.Engine, Settings, Setup.DataPath, Home) { Link = link, Demo = demo };
+        // An opened server link or recording can request a different edition for just this launch.
+        var request = new ClientLaunchRequest(edition ?? Settings.Engine, Settings, Setup.DataPath, Home)
+        {
+            Link = link, Demo = demo, DemoTime = demoTime
+        };
         var start = await Game.StartAsync(request, true, token);
         Check.SetGameRuns(Game.State.Running);
         return start;
