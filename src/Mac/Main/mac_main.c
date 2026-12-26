@@ -377,7 +377,7 @@ void Sys_Init(void)
 #endif
 }
 
-#if COD2_FREEZE_WATCH
+#if defined(COD2_CODX) && COD2_CODX && COD2_FREEZE_WATCH
 extern Bool Sys_IsMainThread(void);
 /* The threads that stream sound read files as well: their reads say nothing about the main thread. */
 void Sys_LoadingProgress(void)
