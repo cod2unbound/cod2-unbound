@@ -762,6 +762,10 @@ static void PassBegin(Saved *saved)
     SetState(RS_STENCILFAIL, OP_KEEP);
     SetState(RS_STENCILZFAIL, OP_KEEP);
     SetState(RS_STENCILPASS, OP_KEEP);
+    /* Nothing here uses the second texture stage. Left as the last draw had it, it would ask
+     * for another vertex program, made in the middle of play. */
+    CALL(SetStageFn, device, DEV_SetTextureStageState)(device, 1, 1, 1);
+    CALL(SetStageFn, device, DEV_SetTextureStageState)(device, 1, 4, 1);
 }
 
 /* Sampler `unit` reads `texture`, clamped, with this filter (1 point, 2 linear). */
