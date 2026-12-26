@@ -191,6 +191,8 @@ struct FormRow<Trailing: View>: View {
     var monospacedTitle = false
     /// The title is a file's place, in the address colour.
     var pathTitle = false
+    /// The detail is a file's name.
+    var monospacedDetail = false
     /// Taller than the standard 44/52 when a control must keep the group's corner radius from the edges.
     var minHeight: CGFloat?
     /// A bar under the detail while the row's work runs, 0 to 1.
@@ -198,9 +200,9 @@ struct FormRow<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
     @Environment(\.palette) private var palette
     @Environment(\.formContext) private var context
-    init(_ title: String, detail: String? = nil, symbol: String? = nil, monospacedTitle: Bool = false, pathTitle: Bool = false, minHeight: CGFloat? = nil,
+    init(_ title: String, detail: String? = nil, symbol: String? = nil, monospacedTitle: Bool = false, pathTitle: Bool = false, monospacedDetail: Bool = false, minHeight: CGFloat? = nil,
          progress: Double? = nil, @ViewBuilder trailing: () -> Trailing) {
-        self.title = title; self.detail = detail; self.symbol = symbol; self.monospacedTitle = monospacedTitle; self.pathTitle = pathTitle; self.minHeight = minHeight; self.progress = progress
+        self.title = title; self.detail = detail; self.symbol = symbol; self.monospacedTitle = monospacedTitle; self.pathTitle = pathTitle; self.monospacedDetail = monospacedDetail; self.minHeight = minHeight; self.progress = progress
         self.trailing = trailing()
     }
     var body: some View {
@@ -215,7 +217,7 @@ struct FormRow<Trailing: View>: View {
                 Text(title).font(pathTitle ? .typewriter(13) : monospacedTitle ? .typewriter(14) : .system(size: 14)).foregroundStyle(pathTitle ? palette.address : palette.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
-                    Text(detail).font(.system(size: 12)).foregroundStyle(palette.tertiary).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
+                    Text(detail).font(monospacedDetail ? .typewriter(12) : .system(size: 12)).foregroundStyle(palette.tertiary).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
                 }
                 if let progress {
                     ProgressView(value: min(1, max(0, progress))).progressViewStyle(.linear).tint(palette.accent).padding(.top, 3)

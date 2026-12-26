@@ -167,7 +167,9 @@ public sealed partial class LibraryPage
         if ((args.Key, control, shift, alt) is (VirtualKey.Escape, false, false, false) or (VirtualKey.Left, false, false, true))
         {
             args.Handled = true;
-            LeaveRecording();
+            // From one player to all of them first.
+            if (!Recording.ClosePlayer())
+                LeaveRecording();
             return;
         }
         Func<Task>? action = (args.Key, control, shift, alt) switch
@@ -181,6 +183,13 @@ public sealed partial class LibraryPage
             return;
         args.Handled = true;
         await shell.RunAsync(action);
+    }
+
+    private async Task SaveStatisticsAsync(MediaRow row)
+    {
+        if (Recording.Statistics is not { } open)
+            return;
+        await new RecordingSaveDialog(open.Reading, open.Page, row.Name, shell.AppWindow.Id) { XamlRoot = XamlRoot, RequestedTheme = shell.DialogTheme }.ShowSheetAsync();
     }
 
     // The rows

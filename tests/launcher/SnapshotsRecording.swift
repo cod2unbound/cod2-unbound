@@ -7,12 +7,15 @@ import SwiftUI
 extension Snapshots {
     static let recordingScreens = ["library-recording", "library-recording-all", "library-recording-players", "library-recording-noscore", "library-recording-reading",
                                    "library-recording-cut", "library-recording-toolong", "library-recording-unread", "library-recording-version", "library-recording-norounds",
-                                   "library-recording-nokills", "library-recording-maps", "library-recording-maps-players", "library-recording-names"]
+                                   "library-recording-nokills", "library-recording-maps", "library-recording-maps-players", "library-recording-names",
+                                   "library-recording-one", "library-recording-other", "library-recording-one-norounds", "library-recording-save", "library-recording-save-json"]
     static let recordingLabels: [String: [String]] = [
-        "library-recording": ["Back to Demos", "Toujane · Search & Destroy", "More actions", "Watch", "Round 7, Allies 4, Axis 3, 2 minutes 22 seconds", "Watch from round 7",
+        "library-recording": ["Back to Demos", "Toujane · Search & Destroy", "More actions", "Watch", "Round 7, Allies 4, Axis 3, bomb exploded, 2 minutes 22 seconds", "Watch from round 7",
                               "12 minutes 20 seconds, vargr killed kestrel, M1 Garand", "Watch from 12:20", "Kills", "Players"],
-        "library-recording-players": ["Sgt. Morrow, made this recording, score 21, 9 deaths"],
-        "library-recording-noscore": ["Sgt. Morrow, made this recording"],
+        "library-recording-players": ["Sgt. Morrow, made this recording, score 21, 11 kills, 1 death, 2 head shots, 3 first kills, 0 rounds with 3 or more kills"],
+        "library-recording-noscore": ["Sgt. Morrow, made this recording, 11 kills, 1 death, 2 head shots, 3 first kills, 0 rounds with 3 or more kills"],
+        "library-recording-one": ["Back to all players", "Round 7, 1 kill, died", "MP40, 3 kills"],
+        "library-recording-save": ["Kind of file", "Save…", "Cancel"],
         "library-recording-reading": ["Reading the recording…"],
         "library-recording-unread": ["Try to Watch", "old_match.dm_1"],
         "library-recording-norounds": ["13 kills"],
@@ -43,7 +46,7 @@ extension Snapshots {
         guard Snapshots.recordingScreens.contains(screen) else { return false }
         model.page = .library; model.libraryTab = .demos
         let state = String(screen.dropFirst("library-recording".count).drop { $0 == "-" })
-        let name = state == "unread" ? unread : ["norounds", "nokills"].contains(state) ? deathmatch : file
+        let name = state == "unread" ? unread : ["norounds", "nokills", "one-norounds"].contains(state) ? deathmatch : file
         let bytes = [("cut", 5_900_000), ("norounds", 1_100_000), ("nokills", 400_000)].first { $0.0 == state }?.1 ?? 9_200_000
         model.media.insert(entry(model, name, day: 10, 21, 14, bytes: bytes), at: 0)
         model.recordings.preview(headers: [:])
@@ -66,6 +69,13 @@ extension Snapshots {
         case "nokills": open(freeForAll(kills: false), round: nil)
         case "maps": open(twoMaps(), round: nil)
         case "maps-players": open(twoMaps(), round: nil, side: .players)
+        case "one": open(match(), round: nil, side: .players); model.recordings.page?.player = .init(part: 0, id: 0)
+        case "other": open(match(), round: nil, side: .players); model.recordings.page?.player = .init(part: 0, id: 1)
+        case "one-norounds": open(freeForAll(kills: true), round: nil, side: .players); model.recordings.page?.player = .init(part: 0, id: 2)
+        case "save", "save-json":
+            open(match(), round: nil)
+            model.recordings.statisticsKind = state == "save" ? .table : .json
+            model.recordings.savesStatistics = true
         case "names": open(match(hostile: true), kill: "12:20")
         default: open(match(), kill: "12:20")
         }
@@ -100,15 +110,19 @@ extension Snapshots {
         return table.prefix(count).enumerated().map { index, row in
             let begin = time, end = begin + row.2 * 1000, last = index == count - 1 && cut != nil
             time = end + 6000
-            return ["number": index + 1, "start": begin, "end": last ? NSNull() : end, "until": last ? begin + (cut ?? 0) : time, "allies": last ? NSNull() : row.0, "axis": last ? NSNull() : row.1]
+            let axis = row.1 > (index == 0 ? 0 : table[index - 1].1), how = [6: "exploded", 12: "defused"][index] ?? "eliminated"
+            return ["winner": last ? NSNull() : axis ? "axis" : "allies", "how": last ? NSNull() : how, "startSeen": true, "played": last ? [] : Array(0..<10),
+                    "number": index + 1, "start": begin, "end": last ? NSNull() : end, "until": last ? begin + (cut ?? 0) : time, "allies": last ? NSNull() : row.0, "axis": last ? NSNull() : row.1]
         }
     }
     private static let seventh = [("11:09", "Mako", "m1garand_mp", "Aurora"), ("11:26", "Tamsin", "Head shot", "rook"), ("11:41", "kestrel", "kar98k_mp", "Mako"), ("11:58", "Sgt. Morrow", "thompson_mp", "PIKE"),
                                   ("12:20", "vargr", "m1garand_mp", "kestrel"), ("12:33", "nyx", "Melee", "PIKE"), ("12:38", "IRON-LARKS.Quartermaster of the North", "frag_grenade_american_mp", "Sgt. Morrow"),
                                   ("12:44", "", "bomb", "vargr")]
+    /// All of the recorder's own, and what the server sent of one other.
+    private static let fired: [[String: Any]] = [["round": 1, "player": 0, "shots": 148, "grenades": 9], ["round": 5, "player": 1, "shots": 52, "grenades": 1]]
     private static func part(_ map: String, _ mode: String, _ start: Int, _ end: Int, rounds: [[String: Any]], kills: [[String: Any]], board: Any, killCams: Bool = false) -> [String: Any] {
         ["map": map, "mode": mode, "server": "^4Northern^7 Lights | Public", "start": start, "end": end, "recorder": 0, "rounds": rounds, "kills": kills,
-         "killCams": killCams ? [[start, start + 1]] : [], "scoreboard": board]
+         "killCams": killCams ? [[start, start + 1]] : [], "scoreboard": board, "fired": fired]
     }
     private static func read(_ stopped: String, edition: String = "original", length: Int, players: [[String: Any]], parts: [[String: Any]]) -> RecordingReading {
         let answer: [String: Any] = ["format": 1, "readable": true, "stopped": stopped, "edition": edition, "version": edition == "cod2x" ? "1.4.6.8" : "1.3", "length": length, "players": players, "parts": parts]
@@ -198,6 +212,12 @@ extension Snapshots {
         await settle()
         check(element("AXButton", "12 minutes 20 seconds, vargr killed kestrel, M1 Garand") != nil, "VoiceOver reads a kill as a sentence")
         check(element("AXButton", "Watch from 12:20") != nil && element("AXButton", "Watch from round 7") != nil, "each row says where it watches from")
+        model.recordings.page?.side = .players; await settle()
+        guard let player = element("AXButton", "Sgt. Morrow, made this recording, score 21"), AccessibilityTree.press(player) else { print("FAIL: VoiceOver finds no player"); return false }
+        await settle()
+        check(model.recordings.page?.player == .init(part: 0, id: 0) && element("AXButton", "Back to all players") != nil, "a player's row opens the player")
+        await key(53, "\u{1b}")
+        check(model.recordings.page != nil && model.recordings.page?.player == nil && element("AXButton", "vargr, score 18") != nil, "Escape goes from one player to all of them")
         model.libraryTab = .screenshots; await settle(500)
         check(model.recordings.page == nil, "another tab leaves the page")
         if passed { print("PASS: the recording page answers Return, Escape, Command-[ and the arrow keys, and reads whole sentences") }

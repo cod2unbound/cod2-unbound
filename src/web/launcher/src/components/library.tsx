@@ -14,7 +14,7 @@ import type { LibraryProps } from "@/components/library-door"
 import { DropToAdd } from "@/components/library-drop"
 import { FileName, listHead, listRow, MapScene, RecordedName, usePicture } from "@/components/library-parts"
 import { RecordingView } from "@/components/library-recording"
-import { RenameSheet, ScreenshotSheet } from "@/components/library-sheets"
+import { RenameSheet, ScreenshotSheet, StatisticsSheet } from "@/components/library-sheets"
 import { Banner, Empty, Group, Row, Status } from "@/components/parts"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -106,6 +106,7 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
   const shown = tabs.includes(tab) ? tab : "demos"
   const confirm = useConfirm()
   const [renaming, setRenaming] = useState<LibraryItem | null>(null)
+  const [savesStatistics, setSavesStatistics] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null)
   const [quiet, setQuiet] = useState(false)
@@ -124,6 +125,7 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
   // What was said, and what was chosen, belongs to the place it was about.
   useEffect(() => {
     setChosen(null)
+    setSavesStatistics(false)
     library.moved(recording)
   }, [shown, recording])
 
@@ -236,7 +238,7 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
           known={known ?? null}
           header={known ? library.header(known) : null}
           notes={notes}
-          menu={known && <DemoMenu item={known} actions={actions} />}
+          menu={known && <DemoMenu item={known} actions={actions} onSaveStatistics={state.recording?.saved ? () => setSavesStatistics(true) : undefined} />}
           onWatch={time => { if (known) void actions.watch(known, time) }}
           onRetry={() => void library.openRecording(recording)}
         />
@@ -291,6 +293,9 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
             return problem
           }}
         />
+      )}
+      {savesStatistics && recording !== null && state.recording?.saved && (
+        <StatisticsSheet recording={recording} title={state.recording.page?.title ?? ""} saved={state.recording.saved} onClose={() => setSavesStatistics(false)} />
       )}
       {viewed >= 0 && (
         <ScreenshotSheet
@@ -452,7 +457,13 @@ function placeOf({ mapHint }: LibraryItem, header: RecordingHeader | null): stri
 }
 
 /** The menu of a recording, in its row and on its page. */
-function DemoMenu({ item, actions, inRow = false }: { item: LibraryItem; actions: Actions; inRow?: boolean }) {
+function DemoMenu({ item, actions, inRow = false, onSaveStatistics }: {
+  item: LibraryItem
+  actions: Actions
+  inRow?: boolean
+  /** Only on the page of a recording that could be read. */
+  onSaveStatistics?: (() => void) | undefined
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -467,6 +478,7 @@ function DemoMenu({ item, actions, inRow = false }: { item: LibraryItem; actions
         <DropdownMenuItem onClick={() => void actions.watch(item)}>Watch</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => save([item])}>Save to Computer…</DropdownMenuItem>
+        {onSaveStatistics && <DropdownMenuItem onClick={onSaveStatistics}>Save Statistics…</DropdownMenuItem>}
         <DropdownMenuItem onClick={() => actions.rename(item)}>Rename…</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => void actions.remove([item])}>Delete…</DropdownMenuItem>

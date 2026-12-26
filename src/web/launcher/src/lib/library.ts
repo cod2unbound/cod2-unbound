@@ -5,6 +5,8 @@ import type { MatchSummary } from "../core/matches.ts"
 import { readRecording } from "../core/recording-facts.ts"
 import type { RecordingAnswer, RecordingHeader, RecordingReading } from "../core/recording-facts.ts"
 import { cleanName } from "../core/recording-text.ts"
+import { exportText } from "../core/recording-export.ts"
+import type { ExportKind } from "../core/recording-export.ts"
 import { recordingPage } from "../core/recording-page.ts"
 import type { RecordingPage, WeaponNames } from "../core/recording-page.ts"
 import { RecordingRows } from "../core/recording-rows.ts"
@@ -47,6 +49,8 @@ export interface OpenRecording {
   readonly file: File
   readonly reading: OpenReading
   readonly page: RecordingPage | null
+  /** The page's numbers as a file. Null when there is nothing to save. */
+  readonly saved: ((kind: ExportKind) => string) | null
 }
 
 /** What came of something the player asked for. It stays until it is closed or the next thing is asked for. */
@@ -203,22 +207,23 @@ export class Library {
     const { recording } = this.state
     if (recording && same(recording.file, file) && recording.reading.state !== "notLoaded") return
     if (recording?.reading.state === "notLoaded") this.#pageReader = this.#options.newReader()
-    const loading: OpenRecording = { file, reading: { state: "loading", version: "" }, page: null }
+    const loading: OpenRecording = { file, reading: { state: "loading", version: "" }, page: null, saved: null }
     this.#set({ recording: loading })
     const read = await this.#read(file)
     if (this.state.recording === loading) this.#set({ recording: { file, ...read } })
   }
 
-  async #read(file: File): Promise<Pick<OpenRecording, "reading" | "page">> {
+  async #read(file: File): Promise<Omit<OpenRecording, "file">> {
     let answer: RecordingAnswer | null
     try {
       answer = await this.#pageReader.read(file)
     } catch (error) {
       if (!(error instanceof ReaderUnavailable)) throw error
-      return { reading: { state: error.reason, version: "" }, page: null }
+      return { reading: { state: error.reason, version: "" }, page: null, saved: null }
     }
     const { state, version, facts } = readRecording(answer)
-    return { reading: { state, version }, page: facts && recordingPage(facts, this.#options.weapons, state !== "tooLong") }
+    const page = facts && recordingPage(facts, this.#options.weapons, state !== "tooLong")
+    return { reading: { state, version }, page, saved: page && (kind => exportText(kind, { state, facts }, page, file.name)) }
   }
 
   closeRecording(): void {
