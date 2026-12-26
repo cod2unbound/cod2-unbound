@@ -12,3 +12,4 @@ GameDiscoveryCases.Run();
 await SettingsFolderCases.RunAsync();
 GameProcessCases.Run();
 await SetupCases.RunAsync();
+await HostingFilesCases.RunAsync();
