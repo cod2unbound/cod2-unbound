@@ -26,7 +26,7 @@ internal sealed partial class Window
                 Space(), Text("Players"), Choice([.. slots.Select(n => n.ToString(CultureInfo.InvariantCulture))],
                     Array.IndexOf(slots, hosted.Players), i => hosted with { Players = slots[i] })),
             Text(local ? "Only this computer can join." : hosted.Reach == HostedReach.Listed
-                ? "The server is listed publicly. Let the server’s UDP port through your router and firewall."
+                ? "The server asks to appear in the public list. Let the server’s UDP port through your router and firewall."
                 : "People on the same network can join. The server stays off the public list.", "muted"),
             Row(Text("UDP port"), Entry(hostingPort, "28960", value => { hostingPort = value; EditHosted(hosted); }),
                 Text("Password to join"), Entry(hosted.JoinPassword, "Open to all",

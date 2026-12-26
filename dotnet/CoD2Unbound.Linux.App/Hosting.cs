@@ -31,7 +31,7 @@ internal sealed partial class Window
         foreach (var id in hostingRuns.Keys.ToArray())
             if (!snapshot.TryGetValue(id, out var state) ||
                 state.Phase is not (HostedPhase.Starting or HostedPhase.Running or HostedPhase.Stopping))
-                hostingRuns.Remove(id);
+                ForgetHostedRun(id);
         if (hostingLogRun is not null && HostingDashboardVisible && dashboard.View(hosted).Run == hostingLogRun)
             hostingLog = await Task.Run(() => HostedLogTail(HostingFolder));
     }

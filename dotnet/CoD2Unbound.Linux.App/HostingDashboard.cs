@@ -19,6 +19,12 @@ internal sealed partial class Window
         var view = dashboard.View(saved);
         var summary = HostingCustom.RunningLine(saved, view.State.Content ?? HostedContent.None);
         var display = saved with { AdminPassword = "", JoinPassword = "", DownloadAddress = "" };
+        ForgetHostedRun(saved.Id);
+        if (!launcher.Hosting.LoopbackOnly)
+        {
+            hostingPublicList ??= new(launcher.Servers.Query, TimeProvider.System);
+            hostingPublicList.Started(display);
+        }
         hostingRuns[saved.Id] = new(view.Run, display, saved.AdminPassword.Length != 0, summary);
     }
 
@@ -34,7 +40,7 @@ internal sealed partial class Window
         var settings = run.Settings;
         bool admin = run.HasAdmin && view.CanAdvance;
         var reach = launcher.Hosting.LoopbackOnly ? "This computer" :
-            settings.Reach == HostedReach.Listed ? "Public listing" : "My network";
+            settings.Reach == HostedReach.Listed ? "The Internet" : "My network";
         var edition = view.Engine == GameEdition.Original ? "Original 1.3" : "CoD2x";
         List<nint> info =
         [
@@ -71,8 +77,13 @@ internal sealed partial class Window
                 Button("Kick…", () => KickHostedAsync(view, settings, player), "danger", admin)));
         info.Add(Separator());
         info.Add(Row(Button("Copy Local Address", () => ServerCopyAsync(view.Address), "quiet"),
-            Button("Network Addresses", () =>
+            Button(hostingAddresses?.Run == view.Run ? "Hide Network Addresses" : "Network Addresses", () =>
             {
+                if (launcher.Hosting.LoopbackOnly || hostingAddresses?.Run == view.Run)
+                {
+                    hostingAddresses = null;
+                    return Task.CompletedTask;
+                }
                 var addresses = NetworkInterface.GetAllNetworkInterfaces()
                     .Where(network => network.OperationalStatus == OperationalStatus.Up)
                     .SelectMany(network => network.GetIPProperties().UnicastAddresses)
@@ -85,14 +96,21 @@ internal sealed partial class Window
                 hostingLogRun = hostingLogRun == view.Run ? null : view.Run;
                 return PollHosting();
             }, "quiet")));
-        if (hostingAddresses is { } shown && shown.Run == view.Run && shown.Value.ThisPc == view.Address)
+        string? local = null;
+        if (!launcher.Hosting.LoopbackOnly && view.State.Phase == HostedPhase.Running)
         {
-            if (shown.Value.Network.IsEmpty) info.Add(Text("No local network address is available.", "muted"));
-            foreach (string endpoint in shown.Value.Network)
-                info.Add(Row(Text(endpoint, "code"), Space(), Button("Copy Address", () => ServerCopyAsync(endpoint)),
-                    Button("Copy Join Link", () => CopyHostedLink(endpoint, view.Engine))));
-            if (!shown.Value.InLocalList)
-                info.Add(Text("Use a direct address. This port is outside the game’s local search range.", "muted"));
+            info.Add(Text("A join code is a short form of the server address. Anyone with the code can read the address. It contains no password.", "muted"));
+            if (hostingAddresses is { } shown && shown.Run == view.Run && shown.Value.ThisPc == view.Address)
+            {
+                info.Add(Text("On your network", "heading"));
+                if (shown.Value.Network.IsEmpty) info.Add(Text("No local network address is available.", "muted"));
+                local = shown.Value.Network.FirstOrDefault();
+                foreach (string endpoint in shown.Value.Network)
+                    info.Add(HostingAddress(endpoint, view.Engine));
+                if (!shown.Value.InLocalList)
+                    info.Add(Text("Use a direct address or join code. This port is outside the game’s local search range.", "muted"));
+            }
+            HostingListing(info, profiles, view, settings, local);
         }
         if (hostingLogRun == view.Run)
             info.Add(Text(hostingLog.Length > 0 ? hostingLog : "Waiting for the server log…", "code"));

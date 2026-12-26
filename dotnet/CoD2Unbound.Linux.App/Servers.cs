@@ -191,31 +191,42 @@ internal sealed partial class Window
     private nint ServerConnectCard(bool busy)
     {
         string input = serverSelection ?? "";
+        if (input == serverCodeAddress) input = JoinCode.For(input) ?? input;
         const string hint = "Links are hidden because they may include a password. Only Join uses the password.";
-        var destination = Text(hint, "muted");
+        static string Preview(string value)
+        {
+            // Decoding is local. Checking the server or joining still requires
+            // an explicit action and must pass ServerAllowed below.
+            var entry = ServerConnectEntry.Parse(value, "");
+            if (entry.IsJoinCode)
+                return entry.Address is { } address ? CodeAnswer(address, true) : ConnectWords(entry.InvalidWords);
+            return entry.Edition is { } edition && entry.Address is { } endpoint
+                ? $"{endpoint} · {ServerEdition(edition)}" : hint;
+        }
+        var destination = Text(Preview(input), "muted");
         var password = gtk_entry_new();
         bool hidden = false;
         nint addressEntry = 0;
-        addressEntry = Entry(input, "Host name, IP address or server link", value =>
+        addressEntry = Entry(input, "Address or join code", value =>
         {
             // Editing a pasted link must not expose its password or send one to another endpoint.
             input = value;
             hidden = value.Length != 0 && (hidden || value.Contains("://", StringComparison.Ordinal));
             gtk_entry_set_visibility(addressEntry, !hidden);
             gtk_entry_set_text(password, "");
-            gtk_label_set_text(destination, hidden && ServerLink.Parse(value.Trim()) is { } link
-                ? $"{link.Target.Address} · {ServerEdition(link.Edition)}" : hint);
+            gtk_label_set_text(destination, Preview(value));
         });
         inputs.Add(password);
         gtk_entry_set_placeholder_text(password, "Optional password");
         gtk_entry_set_visibility(password, false);
-        Task WithAddress(Func<ServerAddress, GameEdition?, Task> work, bool join = false)
+        Task WithAddress(Func<ServerAddress, ServerConnectEntry, Task> work, bool join = false)
         {
             string secret = join ? Marshal.PtrToStringUTF8(gtk_entry_get_text(password)) ?? "" : "";
             var entry = ServerConnectEntry.Parse(input, secret);
             if (entry.Target is not { } target || target.Password?.Length > 127)
             {
                 Notice(entry.PasswordProblem ?? (entry.Target?.Password?.Length > 127 ? "The password can contain up to 127 characters." :
+                    entry.InvalidAddress ? ConnectWords(entry.InvalidWords) :
                     "Enter a host name or IP address, with an optional port from 1 to 65535, or a valid join link."));
                 return Task.CompletedTask;
             }
@@ -225,11 +236,13 @@ internal sealed partial class Window
                 return Task.CompletedTask;
             }
             serverSelection = target.Address;
+            serverCodeAddress = entry.IsJoinCode ? target.Address : null;
             serverReadiness = null;
-            return work(target, entry.Edition);
+            return work(target, entry);
         }
-        Task Join() => WithAddress((target, edition) =>
-            ReviewServerAsync(target, edition is null ? UsageJoin.TypedAddress : UsageJoin.Link, edition), join: true);
+        Task Join() => WithAddress((target, entry) =>
+            ReviewServerAsync(target, entry.Edition is null ? UsageJoin.TypedAddress : UsageJoin.Link,
+                entry.Edition, entry.IsJoinCode), join: true);
         if (!busy)
         {
             On(addressEntry, "activate", (Click)((_, _) => Queue(Join)));
@@ -237,15 +250,17 @@ internal sealed partial class Window
         }
         var card = new List<nint>
         {
-            Text("Connect to Address", "heading"), destination, Row(addressEntry, password),
+            Text("Connect to Address", "heading"),
+            Text("Accepts a join code, an address, a name with a port, or a cod2x:// or cod2:// link.", "muted"),
+            destination, Row(addressEntry, password),
             Row(Button("Join…", Join, "primary", !busy),
-                Button("Check server", () => WithAddress((target, _) =>
+                Button("Check server", () => WithAddress((target, entry) =>
                 {
-                    ServerBeginRefresh([target.Address]);
+                    ServerBeginRefresh([target.Address], entry.IsJoinCode);
                     return Task.CompletedTask;
                 }), enabled: !busy),
                 Button("Add to Favorites", () => WithAddress((target, _) => launcher.Servers.AddFavoriteAsync(target.Address))),
-                Space(), Button("Cancel", () => { serverConnect = false; return Task.CompletedTask; }, "quiet"))
+                Space(), Button("Cancel", () => { serverConnect = false; serverCodeAddress = null; return Task.CompletedTask; }, "quiet"))
         };
         var recent = launcher.Servers.Library.Recent.Where(ServerAllowed).Take(4).ToArray();
         if (recent.Length > 0) card.Add(Text("RECENT ADDRESSES", "eyebrow"));
@@ -377,7 +392,7 @@ internal sealed partial class Window
             .Where(ServerAllowed).Select(LaunchLink.CanonicalAddress).Distinct(StringComparer.Ordinal)]);
     }
 
-    private void ServerBeginRefresh(string[]? addresses)
+    private void ServerBeginRefresh(string[]? addresses, bool fromCode = false)
     {
         if (serverPolling is not null || launcher.Servers.Refreshing) return;
         if (addresses is { Length: 0 })
@@ -388,11 +403,11 @@ internal sealed partial class Window
         serverReadiness = null;
         serverStatus = addresses is null ? "Asking master servers and saved servers…" : "Checking servers…";
         serverPolling = new();
-        _ = ServerPollAsync(addresses, serverPolling);
+        _ = ServerPollAsync(addresses, serverPolling, fromCode);
     }
 
     // Let the button callback finish first so Stop and navigation remain available.
-    private async Task ServerPollAsync(string[]? addresses, CancellationTokenSource request)
+    private async Task ServerPollAsync(string[]? addresses, CancellationTokenSource request, bool fromCode)
     {
         try
         {
@@ -429,9 +444,12 @@ internal sealed partial class Window
                     if (ServerAllowed(address) && await launcher.Servers.RefreshServerAsync(address, request.Token) is not null)
                         answered++;
                 }
-                serverStatus = addresses.Length == 1
-                    ? answered == 0 ? "No reply. Check the address and port. You can still try to join." : "Server answered."
-                    : $"{answered} of {addresses.Length} servers answered.";
+                if (fromCode && addresses.Length == 1)
+                    serverStatus = (answered == 0 ? "" : "Server answered. ") + CodeAnswer(addresses[0], answered != 0);
+                else
+                    serverStatus = addresses.Length == 1
+                        ? answered == 0 ? "No reply. Check the address and port. You can still try to join." : "Server answered."
+                        : $"{answered} of {addresses.Length} servers answered.";
             }
         }
         catch (OperationCanceledException) { serverStatus = "Refresh stopped."; }

@@ -12,10 +12,22 @@ internal sealed partial class Window
         ReviewServerAsync(new(address, null),
             launcher.Servers.Scope == ServerScope.Favorites ? UsageJoin.Favorite : UsageJoin.List, requested);
 
+    // Retain only the resolved address for a code across GTK rebuilds. In
+    // particular, never keep the raw entry or a pasted link in this field.
+    private string? serverCodeAddress;
+
+    private static string ConnectWords((string Line, string? Meaning) words) =>
+        words.Meaning is null ? words.Line : $"{words.Line} {words.Meaning}";
+
+    private static string CodeAnswer(string address, bool answered) =>
+        answered ? $"This code stands for {address}." :
+        ConnectWords(new ServerConnectEntry(address, null, null, false, null, IsJoinCode: true).SilentWords);
+
     // Called by the explicit Review button. Receiving a link never starts a query.
     private Task JoinAsync(ServerLink link) => ReviewServerAsync(link.Target, UsageJoin.Link, link.Edition);
 
-    private async Task ReviewServerAsync(ServerAddress target, UsageJoin source, GameEdition? requested)
+    private async Task ReviewServerAsync(ServerAddress target, UsageJoin source, GameEdition? requested,
+        bool fromCode = false)
     {
         if (!ServerAllowed(target.Address))
         {
@@ -73,7 +85,7 @@ internal sealed partial class Window
 
             var ready = context.Running is null ? launcher.CheckServer(edition) : null;
             if (!ConfirmServerJoin(review, edition, ready, target.Password is not null || saved is not null ||
-                server?.PasswordRequired == true)) return;
+                server?.PasswordRequired == true, fromCode)) return;
             try { Notice(await launcher.JoinAsync(review, ready) ?? "Connecting…"); }
             catch (Exception error) when (GameStartFailure(error))
             {
@@ -142,7 +154,8 @@ internal sealed partial class Window
         foreach (var fix in words.Fixes) yield return Text(fix, "muted");
     }
 
-    private bool ConfirmServerJoin(LinuxConnectionReview review, GameEdition edition, ServerReadySession? ready, bool password)
+    private bool ConfirmServerJoin(LinuxConnectionReview review, GameEdition edition, ServerReadySession? ready, bool password,
+        bool fromCode)
     {
         var mode = edition == GameEdition.Cod2x ? ConfigCatalogMode.Cod2x : ConfigCatalogMode.Stock;
         ready?.Evaluate(review.Address, review.Observation, mode);
@@ -153,6 +166,9 @@ internal sealed partial class Window
         {
             List<nint> body = [Text(ServerShort(review.Name, 48), "heading"),
                 Text($"{review.Address} · {ServerEdition(edition)}", "code")];
+            if (fromCode)
+                body.Add(Text(CodeAnswer(review.Address, review.Observation is not null),
+                    review.Observation is null ? "warning" : "muted"));
             if (review.Observation is { } server)
             {
                 body.Add(Text($"{MapCatalog.DisplayName(server.Map)} · {GameModes.Long(server.GameType)} · " +
@@ -161,7 +177,7 @@ internal sealed partial class Window
                 if (ServerFacts.From(server).Occupancy == ServerOccupancy.Full)
                     body.Add(Text("The server is full. The game will still try to connect.", "warning"));
             }
-            else body.Add(Text("No reply. Check the address and port before trying to join.", "warning"));
+            else if (!fromCode) body.Add(Text("No reply. Check the address and port before trying to join.", "warning"));
             if (password) body.Add(Text("A server password will be sent to this address.", "warning"));
 
             List<(string, int)> options = [];
