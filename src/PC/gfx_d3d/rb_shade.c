@@ -83,7 +83,7 @@ static inline char *RB_TessBase(void)
     return (char *)imp_tess;
 }
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
 /* A batch can contain both skinned vertices and vertices from other producers. */
 static byte rbNativeVertexColors[sizeof(((materialCommands_t *)0)->verts.dx9.generic) / sizeof(GfxVertex)];
 static int rbNativeVertexColorEnd;
@@ -276,7 +276,7 @@ static void RB_X64TraceSampler(const char *stage, const Material *material, int 
 
 void RB_BeginSurface(const Material *material, MaterialTechniqueType techType, int lmapIndex)
 {
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     RB_ClearNativeVertexColors();
 #endif
 #if (defined(COD2_X64) && COD2_APPLE_SDK) || COD2_HOSTED
@@ -910,7 +910,7 @@ static void RB_CopyVerticesWithColorConvert(const byte *src, byte *dst,
         for (j = 0; j < colorOfs; j += 4)
             *(int *)(dst + j) = *(const int *)(src + j);
 
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
         if (i < rbNativeVertexColorEnd && rbNativeVertexColors[i]) {
             memcpy(&convertedColor, src + colorOfs, sizeof(convertedColor));
         } else
@@ -2573,7 +2573,7 @@ void RB_EndSurface(void)
     tess = RB_TessBase();
     ((materialCommands_t *)tess)->indexCount = 0;
     ((materialCommands_t *)tess)->vertexCount = 0;
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     RB_ClearNativeVertexColors();
 #endif
 #if defined(COD2_X64)
@@ -2585,7 +2585,7 @@ cleanup:
     ((materialCommands_t *)tess)->optimizedIndexCount = 0;
     ((materialCommands_t *)tess)->indexCount = 0;
     ((materialCommands_t *)tess)->vertexCount = 0;
-#if COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9
+#if COD2_LINUX_D3D9 || (COD2_WINDOWS_NATIVE && COD2_WIN32_D3D9)
     RB_ClearNativeVertexColors();
 #endif
 }
