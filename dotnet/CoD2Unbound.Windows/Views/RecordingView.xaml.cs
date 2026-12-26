@@ -22,7 +22,7 @@ public sealed partial class RecordingView : UserControl
     private RecordingPage.RoundId? round;
     private RecordingHeader? known;
     private Control? watchedFrom;
-    private bool contrast, canWatch = true, compact, stacked, reasons;
+    private bool contrast, canWatch = true, compact, stacked, reasons, wholeWords;
     private const double RoundsRoom = 170;
 
     public RecordingView()
@@ -174,7 +174,12 @@ public sealed partial class RecordingView : UserControl
         bool wasCompact = compact;
         stacked = page.HasRounds && width < 640 * TextScale;
         double rounds = width < 900 ? 250 : 320;
-        compact = width - (page.HasRounds && !stacked ? rounds * TextScale : 0) < 640 * TextScale;
+        double side = width - (page.HasRounds && !stacked ? rounds * TextScale : 0);
+        compact = side < 640 * TextScale;
+        // Without a weapon the column says so in full, as long as the names beside it keep some room.
+        bool hadWholeWords = wholeWords;
+        wholeWords = page.Parts.Any(part => part.Kills.Any(kill => kill.WeaponMissing)) &&
+            side - 92 - KillColumns().Where(column => column.IsAbsolute).Sum(column => column.Value) >= MissingWeapon * TextScale + 168 * TextScale;
         // A narrow list has no room for why a round ended; the words beside the open round say it.
         bool hadReasons = reasons;
         reasons = stacked || width >= 900;
@@ -191,9 +196,10 @@ public sealed partial class RecordingView : UserControl
         RightAlign(RoundsHeading, 2);
         ((TextBlock)RoundsHeading.Children[1]).HorizontalAlignment = HorizontalAlignment.Center;
         Headings(KillsHeading, KillColumns(), "Time", "Player", "Weapon", "Killed");
+        FitWeapon(KillsHeading);
         FitHeight();
         // Rows that are drawn already have the old widths.
-        if (wasCompact != compact && Kills.ItemsSource is not null && !FitPlayer())
+        if ((wasCompact != compact || hadWholeWords != wholeWords) && Kills.ItemsSource is not null && !FitPlayer())
             FillSide();
         if (hadReasons != reasons && Rounds.ItemsSource is not null)
             FillRounds();
@@ -202,6 +208,10 @@ public sealed partial class RecordingView : UserControl
     private GridLength[] RoundColumns() => [new(1, GridUnitType.Star), new(90 * TextScale), new(56 * TextScale)];
     private GridLength[] KillColumns() => [new((page!.Length.Length > 5 ? 60 : 44) * TextScale), new(1, GridUnitType.Star),
         new(compact ? 1.7 : 1.4, GridUnitType.Star), new(1, GridUnitType.Star), compact ? new(40) : new(112 * TextScale + 36)];
+
+    /// <summary>The width of “Head shot · Weapon not recorded”.</summary>
+    private const double MissingWeapon = 216;
+    private void FitWeapon(Grid grid) => grid.ColumnDefinitions[2].MinWidth = wholeWords ? MissingWeapon * TextScale : 0;
 
     private void Headings(Grid grid, GridLength[] widths, params string[] labels)
     {
@@ -368,6 +378,7 @@ public sealed partial class RecordingView : UserControl
     private void ShowKill(Grid grid, KillRow row, bool chosen)
     {
         SetColumns(grid, KillColumns());
+        FitWeapon(grid);
         var kill = row.Kill;
         var killer = PlayerName(kill.Player);
         killer.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
@@ -382,6 +393,8 @@ public sealed partial class RecordingView : UserControl
             if (!contrast)
                 missing.Foreground = ThemeBrush("tertiary", ActualTheme, false);
             weapon.Inlines.Add(missing);
+            // Too narrow for one line: the words go on in the next.
+            weapon.TextWrapping = TextWrapping.WrapWholeWords;
         }
         Put(grid, 2, weapon);
         Put(grid, 3, PlayerName(kill.Killed));
