@@ -328,7 +328,7 @@ static void PackNumber(int number)
  * direction as a byte. The first one counts from the start of the map and from nothing. */
 static int PutTrack(const demoFacts_t *facts, int first, int64_t start)
 {
-    const demoPlace_t *places = facts->places;
+    const demoSpot_t *places = facts->places;
     int at = first, time = (int)start, i;
     short from[3] = { 0, 0, 0 };
 

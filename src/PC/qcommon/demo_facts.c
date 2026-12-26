@@ -924,7 +924,7 @@ static void Demo_Shots(demoReader_t *r, const demoSnapshot_t *snap)
 
 static void Demo_AddPlace(demoReader_t *r, int who, demoTeam_t team, const short *at, float yaw, int flight)
 {
-    demoPlace_t *place;
+    demoSpot_t *place;
 
     if (r->time > INT_MAX || !(yaw > -100000.0f && yaw < 100000.0f))
         return;
@@ -1482,7 +1482,7 @@ static int Demo_KillOrder(const void *a, const void *b)
 /* Each player's places together, one map after the other, a side at a time; the flights after them. */
 static int Demo_PlaceOrder(const void *a, const void *b)
 {
-    const demoPlace_t *x = (const demoPlace_t *)a, *y = (const demoPlace_t *)b;
+    const demoSpot_t *x = (const demoSpot_t *)a, *y = (const demoSpot_t *)b;
 
     if (x->part != y->part)
         return x->part < y->part ? -1 : 1;

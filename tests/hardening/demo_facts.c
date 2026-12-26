@@ -436,7 +436,7 @@ static void make_places(void)
     placed = made;
 }
 
-static void check_place(const demoPlace_t *place, int time, int who, demoTeam_t team, int x, int y, int z, int yaw)
+static void check_place(const demoSpot_t *place, int time, int who, demoTeam_t team, int x, int y, int z, int yaw)
 {
     assert(place->part == 0 && place->time == time && place->who == who && place->team == team);
     assert(place->at[0] == x && place->at[1] == y && place->at[2] == z && place->yaw == yaw);
@@ -446,7 +446,7 @@ static void test_places(void)
 {
     demoFacts_t *facts = read_all(placed.data, placed.size), *with;
     char *without = strdup(json(facts, 0, 0));
-    const demoPlace_t *flight;
+    const demoSpot_t *flight;
     const char *text;
     int i, last = 0;
 
@@ -910,7 +910,7 @@ static void check_lists(const demoFacts_t *facts, int64_t most)
     }
     assert(facts->flightCount >= 0 && facts->flightCount <= DEMO_MAX_FLIGHTS);
     for (i = 0; i < facts->placeCount; ++i) {
-        const demoPlace_t *place = &facts->places[i];
+        const demoSpot_t *place = &facts->places[i];
         assert(place->part < facts->partCount && place->who < (place->flight ? facts->flightCount : facts->playerCount));
         assert(place->time >= facts->parts[place->part].start && place->time <= facts->parts[place->part].end);
         assert(place->team <= DEMO_TEAM_ALLIES && (!i || Demo_PlaceOrder(&place[-1], place) <= 0));

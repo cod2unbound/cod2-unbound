@@ -148,7 +148,7 @@ typedef struct {
     unsigned char part, team; /* the side at that moment */
     unsigned char yaw;        /* where the player looks: 256 steps, 0 is east, 64 is north */
     unsigned char flight;     /* a grenade or a rocket */
-} demoPlace_t;
+} demoSpot_t;
 
 /* From when to when a player was in the match on one side, seen or not. Spectators are not in it. */
 typedef struct {
@@ -199,7 +199,7 @@ typedef struct {
     demoKillCam_t *killCams;
     demoFired_t *fired;
     demoIndex_t *index;
-    demoPlace_t *places;
+    demoSpot_t *places;
     demoObjective_t *objectives;
     demoStay_t *stays;
     int partCount, playerCount, roundCount, killCount, bombCount, killCamCount, firedCount, indexCount;
