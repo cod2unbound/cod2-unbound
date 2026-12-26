@@ -1,6 +1,12 @@
 {
   "items": [
     {
+      "date": "2026-12-26",
+      "title": "Report a problem without a GitHub account",
+      "summary": "The launcher says before you join when a server needs PunkBuster, and a kick on your server meets only the player you mean. In the browser, a short break in your connection no longer ends your match.",
+      "open": "updates"
+    },
+    {
       "date": "2026-12-25",
       "title": "Call of Duty 2 in your browser",
       "summary": "Play on the same servers, host a match and watch your recordings in a tab, with nothing to install. You need your own copy of Call of Duty 2.",
