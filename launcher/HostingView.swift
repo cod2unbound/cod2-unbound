@@ -84,8 +84,8 @@ struct HostingView: View {
                 }
                 .contextMenu {
                     // A server that isn't running answers nobody, so there is nothing to pass on.
-                    Button("Copy Join Code") { if let code = hosting.joinCode(server) { hosting.copy(code) } }.disabled(!running || hosting.joinCode(server) == nil)
-                    Button("Copy Address") { hosting.copy(hosting.joinAddress(server)) }.disabled(!running)
+                    Button("Copy Join Code") { if let code = hosting.joinCode(server) { hosting.copy(code); model.flash("Join code copied: \(code)") } }.disabled(!running || hosting.joinCode(server) == nil)
+                    Button("Copy Address") { let address = hosting.joinAddress(server); hosting.copy(address); model.flash("Address copied: \(address)") }.disabled(!running)
                     Divider()
                     Button("Export for Another Machine…") { hosting.exporting = server }
                     Button("Show Its Folder in Finder") { NSWorkspace.shared.activateFileViewerSelecting([hosting.home(server.id)]) }
@@ -636,7 +636,14 @@ private struct HostingRunning: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if columns == 1 { ScrollView { page } } else { page }
+        Group { if columns == 1 { ScrollView { page } } else { page } }
+            // Only while this page is open, and only for a public server.
+            .task(id: Following(server: server.id, phase: hosting.phase(server.id), looks: hosting.looks)) { await hosting.followPublicList(server) }
+    }
+    private struct Following: Equatable {
+        var server: String
+        var phase: HostingModel.Phase
+        var looks: Int
     }
     private var page: some View {
         let status = hosting.statuses[server.id], players = status?.players ?? []
@@ -699,9 +706,7 @@ private struct HostingRunning: View {
                         }
                     }
                 }
-                FormWideRow("Over the internet", detail: "Your router has to pass UDP port \(String(server.port)) to this Mac. CoD2 Unbound can’t check that from here.") {
-                    Button("How To") { NSWorkspace.shared.open(HostingCatalog.portGuide) }.glassAction().controlSize(.large).help("Opens the server guide on GitHub")
-                }
+                internet
                 FormWideRow("Invite link", detail: "Opens CoD2 Unbound on a friend’s Mac on your network. The password is not in the link.") {
                     HostingCopyButton(hosting: hosting, title: "Copy Link", text: (try? LaunchLink.direct(address))?.url)
                 }
@@ -719,6 +724,52 @@ private struct HostingRunning: View {
             playerRows(players, shown: shown)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+    /// What the public list says of a public server, with its code once the internet address is known.
+    @ViewBuilder private var internet: some View {
+        if server.reach == .listed {
+            let lookup = hosting.lookups[server.id] ?? HostingLookup()
+            FormWideRow("Over the internet") {
+                if let address = lookup.address { HostingJoinCopies(hosting: hosting, address: address, place: "on the internet") }
+            } detail: {
+                VStack(alignment: .leading, spacing: 5) {
+                    if let address = lookup.address { HostingJoinAddress(address: address) }
+                    HStack(spacing: 8) {
+                        HostingLookupLabel(lookup: lookup)
+                        Spacer(minLength: 0)
+                        if lookup.state != .looking {
+                            Button("Look Again") { hosting.lookAgain(server) }.glassAction().controlSize(.large).fixedSize()
+                                .help("Asks the public list now. While this page is open it is asked every three minutes.")
+                        }
+                    }
+                    Text(lookup.detail(port: server.port))
+                    if lookup.state == .notSeen { steps }
+                }
+            }
+        } else {
+            FormWideRow(HostingLookup.networkTitle, detail: HostingLookup.networkDetail) {
+                Button("Edit…") { hosting.editing = server.id }.glassAction().controlSize(.large).fixedSize()
+                    .accessibilityLabel("Edit who can join").help("Change its settings. They apply the next time it starts.")
+            }
+        }
+    }
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(HostingLookup.steps(port: server.port, local: hosting.ownAddress()).enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text("\(index + 1).").monospacedDigit()
+                    if index == 0 {
+                        Text(Self.linked(step)).tint(palette.link).help("How To opens the server guide on GitHub")
+                    } else { Text(step) }
+                }
+            }
+        }
+        .padding(.leading, 4)
+    }
+    private static func linked(_ step: String) -> AttributedString {
+        var link = AttributedString("How To")
+        link.link = HostingCatalog.portGuide
+        return AttributedString(step + " ") + link
     }
     private var log: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -815,10 +866,28 @@ private struct HostingJoinAddress: View {
     @Environment(\.palette) private var palette
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 11) {
-            if let code = JoinCode.code(for: address) { Text(code).font(.typewriter(14, bold: true)).foregroundStyle(palette.text) }
+            if let code = JoinCode.code(for: address) { Text(code).font(.typewriter(15, bold: true)).foregroundStyle(palette.heading) }
             Text(address).font(.typewriter(12)).foregroundStyle(palette.address)
         }
         .textSelection(.enabled)
+    }
+}
+/// Where the look-up stands: a word with a sign of its own, so its colour is never all that tells.
+private struct HostingLookupLabel: View {
+    var lookup: HostingLookup
+    @Environment(\.palette) private var palette
+    var body: some View {
+        let words = lookup.title(time: lookup.at?.formatted(date: .omitted, time: .shortened) ?? "")
+        switch lookup.state {
+        case .looking:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini).accessibilityHidden(true)
+                Text(words).font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.secondary)
+            }
+        case .seen: StatusLabel(.ready, words)
+        case .notSeen: StatusLabel(.needsChange, words)
+        case .noAnswer: StatusLabel(.notMeasured, words)
+        }
     }
 }
 private struct HostingJoinCopies: View {
@@ -1068,6 +1137,14 @@ extension LauncherModel {
         case "servers-hosting-running":
             hosting.preview(servers: [friends, scrim], selection: "friends", phases: ["friends": .running(since: Date().addingTimeInterval(-41 * 60))],
                             statuses: ["friends": status], logs: ["friends": log])
+        case "servers-hosting-internet-looking", "servers-hosting-internet-seen", "servers-hosting-internet-unseen", "servers-hosting-internet-silent":
+            friends.reach = .listed
+            let time = Calendar.current.date(bySettingHour: 20, minute: 14, second: 0, of: Date()), address = "203.0.113.24:28960"
+            let lookup = screen.hasSuffix("looking") ? HostingLookup(address: address) : screen.hasSuffix("silent") ? HostingLookup(state: .noAnswer, at: time)
+                : HostingLookup(state: screen.hasSuffix("unseen") ? .notSeen : .seen, at: time, address: address)
+            hosting.preview(servers: [friends, scrim], selection: "friends", phases: ["friends": .running(since: Date().addingTimeInterval(-9 * 60))],
+                            statuses: ["friends": lookup.state == .seen ? status : HostedStatus(map: "mp_toujane", gameType: "tdm", maxPlayers: 12, players: [])],
+                            logs: ["friends": log], lookups: ["friends": lookup])
         case "servers-hosting-full", "servers-hosting-players":
             // A full server: the page lists the players it has room for, the dialog all of them.
             var full = status

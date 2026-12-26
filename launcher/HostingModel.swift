@@ -36,6 +36,18 @@ enum ZPAMState: Equatable {
     var onFailure: () -> Void = {}
     /// This Mac's address on its own network, or nil without one; tests and pictures put theirs here.
     var ownAddress: () -> String? = HostingNetwork.localIPv4
+    /// Asks the public list. Without one nothing is asked, as in tests and pictures.
+    struct PublicList {
+        var ownAddress: @MainActor () async -> String?
+        var listed: @MainActor (GameEngine) async -> (addresses: [String], answered: Bool)
+    }
+    var publicList: PublicList?
+    /// What the list last said of each running public server.
+    @Published private(set) var lookups: [String: HostingLookup] = [:]
+    /// Counts the presses of Look Again.
+    @Published private(set) var looks = 0
+    /// The ports that servers here had since the app started: the list keeps an entry for a while.
+    private var usedPorts: [String: Set<Int>] = [:]
     @Published private(set) var servers: [HostedServer] = []
     @Published var selection: String?
     /// A new server that isn't saved yet. Saved servers save as they are edited.
@@ -237,6 +249,7 @@ enum ZPAMState: Equatable {
             sessionLogs[id] = log
             processes[id] = process
             started[id] = server
+            usedPorts[id, default: []].insert(server.port)
             phases[id] = .starting
             statuses[id] = nil
             startPolling()
@@ -289,6 +302,7 @@ enum ZPAMState: Equatable {
         started[id] = nil
         sessionLogs[id] = nil
         statuses[id] = nil
+        lookups[id] = nil
         if editing == id { editing = nil }
         refreshLog(id)
         if case .starting = phase(id), status != 0 || signalled {
@@ -391,8 +405,40 @@ enum ZPAMState: Equatable {
     /// The address people on the same network join with.
     func localAddress(_ server: HostedServer) -> String { "\(ownAddress() ?? "127.0.0.1"):\(asStarted(server).port)" }
 
-    /// What the server's own menu copies.
-    func joinAddress(_ server: HostedServer) -> String { localAddress(server) }
+    // MARK: The public list
+
+    /// The address people on the internet join with, while the list says one.
+    func internetAddress(_ server: HostedServer) -> String? { isRunning(server.id) ? lookups[server.id]?.address : nil }
+    /// Looks for a running public server in the public list, now and then every three minutes, for as long as its page
+    /// is open: the page cancels this when it goes. Nothing is asked for a server that isn't public.
+    func followPublicList(_ server: HostedServer) async {
+        guard let publicList, asStarted(server).reach == .listed, case .running(let since) = phase(server.id) else { return }
+        let server = asStarted(server), id = server.id
+        while !Task.isCancelled {
+            if let last = lookups[id]?.at {
+                let left = HostingLookup.interval - Date().timeIntervalSince(last)
+                if left > 0 { do { try await Task.sleep(for: .seconds(left)) } catch { return } }
+            }
+            let own = await publicList.ownAddress()
+            guard follows(id, since) else { return }
+            // Known before the list is through: friends can have the code already.
+            if let own, lookups[id]?.address == nil { lookups[id] = HostingLookup(at: lookups[id]?.at, address: "\(own):\(server.port)") }
+            let list = own == nil ? ([], false) : await publicList.listed(server.engine)
+            guard follows(id, since) else { return }
+            let others = Set(servers.filter { $0.id != id }.map(\.port)).union(usedPorts.values.joined())
+            lookups[id] = HostingLookup.result(own: own, port: server.port, others: others, listed: list.0, answered: list.1,
+                                               runningFor: Date().timeIntervalSince(since), at: Date())
+        }
+    }
+    /// Whether the page is still open on the same run of the server.
+    private func follows(_ id: String, _ since: Date) -> Bool { !Task.isCancelled && phase(id) == .running(since: since) }
+    func lookAgain(_ server: HostedServer) {
+        lookups[server.id] = HostingLookup(address: lookups[server.id]?.address)
+        looks += 1
+    }
+
+    /// What the server's own menu copies: what the most friends can use.
+    func joinAddress(_ server: HostedServer) -> String { internetAddress(server) ?? localAddress(server) }
     func joinCode(_ server: HostedServer) -> String? { JoinCode.code(for: joinAddress(server)) }
     func copy(_ text: String) {
         NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
@@ -574,13 +620,14 @@ enum ZPAMState: Equatable {
         return target
     }
 
-    #if COD2_LAUNCHER_SNAPSHOTS
-    // MARK: Review harness (preview mode only)
+    #if COD2_LAUNCHER_SNAPSHOTS || COD2_HOSTING_TESTS
+    // MARK: Review harness and tests
 
     func preview(servers: [HostedServer], selection: String?, draft: HostedServer? = nil, editing: String? = nil, phases: [String: Phase] = [:], statuses: [String: HostedStatus] = [:],
                  logs: [String: [String]] = [:], zpam: [ZPAMLine: ZPAMState] = [:], exporting: HostedServer? = nil,
                  showingPlayers: HostedServer? = nil, onWiFi: Bool = false, contents: [String: HostedContent] = [:],
-                 editingFiles: HostedServer? = nil, filesProblem: HostingCustom.Problem? = nil, replacing: Replacement? = nil) {
+                 editingFiles: HostedServer? = nil, filesProblem: HostingCustom.Problem? = nil, replacing: Replacement? = nil, lookups: [String: HostingLookup] = [:]) {
+        self.lookups = lookups
         self.servers = servers; self.selection = selection; self.draft = draft; self.editing = editing; self.phases = phases; self.statuses = statuses; self.logs = logs
         for (line, state) in zpam { self.zpam[line] = state }
         self.exporting = exporting; self.showingPlayers = showingPlayers; self.onWiFi = onWiFi
