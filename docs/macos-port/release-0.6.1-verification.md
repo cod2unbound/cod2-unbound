@@ -52,8 +52,8 @@ played. The list had about 470 servers after 11 seconds.
 The form was filled in, sent and refused in each way the service can refuse,
 against a stand-in, on Windows and in the browser; the text stayed. What the page
 "What becomes public" showed was what was sent. On the Mac this was checked in
-tests and pictures. No report went to the real service from the Mac or Windows app
-in these checks.
+tests and pictures. After the release one report went to the real service from the Mac
+app: it became an issue, and the app showed its link. None went there from Windows.
 
 ## The Windows launcher
 
@@ -185,6 +185,22 @@ in the installed Windows program. The slow disk was not: it needs a test program
 page hosted a match and another joined it. Its line was cut for ten seconds, and the
 same player was back in the match less than two seconds after the line was.
 
+## After the release
+
+On 26 December, with the public files and addresses:
+
+- All files were downloaded from GitHub and from cod2unbound.com and had the published
+  checksums.
+- Three copies of the released 0.5.3 for Mac updated themselves to 0.6.1 with their own
+  code: with everything reachable, with GitHub unreachable, and with only GitHub's
+  files unreachable.
+- At web.cod2unbound.com two browsers were set up. The list had 465 servers. In both
+  editions one hosted a match and the other joined it over the public address, with a
+  real CD key accepted by the game's key service, and one empty public server of each
+  edition let the player in.
+- The Mac app joined a match hosted in a browser and got its mod of 5 MB through the
+  site, byte for byte. It was in the match 24 seconds after Join.
+
 ## Automated checks
 
 Page tests, the tests of both source exports, the relay and policy tests, the engine
@@ -196,8 +212,9 @@ tests were corrected, the engine was right.
 ## Not checked
 
 - Safari, and any phone or tablet.
-- A Mac or Windows player who gets a map from a match hosted in a browser, over the
-  public address.
+- A Windows player who gets files from a match hosted in a browser, over the public
+  address.
+- The update button of the released 0.5.3 on Windows.
 - A Windows PC with a graphics card of its own.
 - How a real mouse feels in this browser version.
 - A screen reader on the browser version.
