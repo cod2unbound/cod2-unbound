@@ -121,6 +121,51 @@ internal static partial class Program
             Equal("one use", ServerConnectEntry.Parse("cod2x://connect%20localhost%20password%20%22one%20use%22", "").Target?.Password);
         });
 
+        Check("every wrong character and every two swapped ones of a join code are caught", () =>
+        {
+            const string letters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+            foreach (string address in new[] { "203.0.113.24:28960", "192.168.1.20:28960", "223.255.255.255:28960", "203.0.113.24:28961", "10.0.0.5:1", "198.51.100.7:65535" })
+            {
+                string code = JoinCode.For(address)!.Replace("-", "", StringComparison.Ordinal);
+                Equal(address.EndsWith(":28960", StringComparison.Ordinal) ? 8 : 12, code.Length);
+                Equal(true, JoinCode.TryRead(code.ToLowerInvariant(), out string? read));
+                Equal(address, read);
+                for (int place = 0; place < code.Length; place++)
+                {
+                    foreach (char letter in letters.Where(letter => letter != code[place]))
+                        Wrong(code[..place] + letter + code[(place + 1)..]);
+                    if (place + 1 < code.Length && code[place] != code[place + 1])
+                        Wrong(code[..place] + code[place + 1] + code[place] + code[(place + 2)..]);
+                }
+            }
+
+            static void Wrong(string text)
+            {
+                Equal(true, JoinCode.TryRead(text, out string? address));
+                Equal(null, address);
+            }
+        });
+
+        Check("Connect to Address takes a join code, and a link never does", () =>
+        {
+            var right = ServerConnectEntry.Parse(" sc07-266z ", "let me in");
+            Equal("203.0.113.24:28960", right.Target?.Address);
+            Equal("let me in", right.Target?.Password);
+            Equal(true, right.IsJoinCode);
+            Equal("Nothing answered at 203.0.113.24:28960.", right.SilentWords.Line);
+            Equal(true, right.SilentWords.Meaning!.StartsWith("The code itself is right.", StringComparison.Ordinal));
+            Equal(true, ServerConnectEntry.Parse("R2M0-256A", "").SilentWords.Meaning!.StartsWith("This code is for people on the host’s own network.", StringComparison.Ordinal));
+            var wrong = ServerConnectEntry.Parse("SC07-26GZ", "");
+            Equal(null, wrong.Target);
+            Equal(true, wrong.InvalidAddress);
+            Equal("This join code can’t be right.", wrong.InvalidWords.Line);
+            var name = ServerConnectEntry.Parse("cod2x://connect/myserver", "");
+            Equal(false, name.IsJoinCode);
+            Equal("myserver:28960", name.Target?.Address);
+            Equal("myserver:28960", ServerConnectEntry.Parse("myserver:28960", "").Target?.Address);
+            Equal(null, ServerConnectEntry.Parse("203.0.113.24", "").SilentWords.Meaning);
+        });
+
         Check("remembered passwords are per canonical endpoint and clearing one leaves other secrets", () =>
         {
             var platform = new MemoryPlatform("C:/fixture");

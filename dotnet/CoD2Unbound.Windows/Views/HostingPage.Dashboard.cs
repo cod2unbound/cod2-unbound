@@ -23,7 +23,7 @@ public sealed partial class HostingPage
         private readonly StackPanel joinRows = new() { Spacing = 1 };
         private readonly ListView playerRows = PlayerList();
         private readonly ObservableCollection<Border> inlineRows = [];
-        private readonly Border emptyPlayers = SettingRow("No players connected", null, grouped: true);
+        private readonly Border emptyPlayers = SettingRow("No one is on the server yet", "Share a code or an address from above.", grouped: true);
         private readonly Border morePlayers;
         private readonly TextBlock morePlayerCount = Body("");
         private readonly Button showAllPlayers = new();
@@ -79,7 +79,9 @@ public sealed partial class HostingPage
             playersTitle.Margin = new Thickness(0, 8, 0, 0);
             var joinPanel = new StackPanel { Spacing = 6, Children =
             {
-                GroupTitle("How to join"), Card(joinRows), playersTitle, full,
+                GroupTitle("How to join"), Card(joinRows),
+                Caption("A join code is the address in a short form. It is made on this PC and holds nothing else. Whoever has a code can read the address from it."),
+                playersTitle, full,
                 Card(new StackPanel { Children = { emptyPlayers, playerRows, morePlayers } })
             } };
             full.Visibility = Visibility.Collapsed;
@@ -193,7 +195,7 @@ public sealed partial class HostingPage
                     page.Action("How To", OpenServerGuide)));
                 joinRows.Children.Add(FormRow("Invite link", Caption(
                     "Opens CoD2 Unbound on a friend’s PC on your network. The password is not in the link."),
-                    page.Action("Copy Link", () => { page.Copy(link); return Task.CompletedTask; })));
+                    page.CopyButton("Copy Link", link)));
             }
             if (wifi)
                 joinRows.Children.Add(FormRow("This PC is on Wi-Fi", Caption("A network cable is steadier for your players."),
@@ -203,12 +205,19 @@ public sealed partial class HostingPage
         private static Task OpenServerGuide() => OpenAsync(
             "https://github.com/cod2unbound/cod2-unbound/blob/main/docs/server.md#letting-players-in-from-the-internet");
 
+        /// The join code first, then the address it stands for. An address that only this PC can use has no code.
         private Border AddressRow(string title, string address)
         {
-            var copy = page.Action("Copy", () => { page.Copy(address); return Task.CompletedTask; });
-            AutomationProperties.SetName(copy, $"Copy {title.ToLowerInvariant()} address {address}");
+            var copy = page.CopyButton("Copy Address", address, $"Copy {title.ToLowerInvariant()} address {address}");
             copy.Style = StyleFor("SmallAction");
-            return new Border { Child = FormRow(title, MonoCaption(address), copy) };
+            if (JoinCode.For(address) is not { } code)
+                return new Border { Child = FormRow(title, MonoCaption(address), copy) };
+            var copyCode = page.CopyButton("Copy Code", code, $"Copy {title.ToLowerInvariant()} join code {code}");
+            copyCode.Style = StyleFor("SmallAction");
+            var text = Buttons(
+                new TextBlock { Text = code, Style = StyleFor("BodyStrongTextBlockStyle"), IsTextSelectionEnabled = true },
+                new TextBlock { Text = address, Style = StyleFor("AddressText"), IsTextSelectionEnabled = true });
+            return new Border { Child = FormRow(title, text, Buttons(copyCode, copy)) };
         }
 
         private void UpdatePlayers(HostedDashboard view)

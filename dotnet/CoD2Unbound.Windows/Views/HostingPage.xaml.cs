@@ -417,6 +417,28 @@ public sealed partial class HostingPage : Page
         Notify("Copied.");
     }
 
+    /// Copies a text and says Copied for a moment, as wide as before.
+    private static Button CopyButton(string title, string value, string? name = null)
+    {
+        var button = new Button { Content = title };
+        AutomationProperties.SetName(button, name ?? title);
+        int copies = 0;
+        button.Click += async (_, _) =>
+        {
+            var data = new DataPackage();
+            data.SetText(value);
+            Clipboard.SetContent(data);
+            int copy = ++copies;
+            button.MinWidth = button.ActualWidth;
+            button.Content = "Copied";
+            Announce(button, "Copied.", "HostingCopy");
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            if (copy == copies)
+                button.Content = title;
+        };
+        return button;
+    }
+
     private Button Action(string title, Func<Task> action, string accessKey = "")
     {
         var button = new Button { Content = title, AccessKey = accessKey };

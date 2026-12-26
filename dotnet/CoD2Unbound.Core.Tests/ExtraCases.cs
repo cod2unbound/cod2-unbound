@@ -106,6 +106,19 @@ internal static partial class Program
                 Equal(row.GetProperty("link").GetString(), ServerAddress.JoinLink(input));
                 Equal(row.GetProperty("problem").GetString(), ServerAddress.PasswordProblem(input));
             });
+        foreach (var row in root.GetProperty("joinCodes").EnumerateArray())
+            Check("Swift join code of an address", () =>
+            {
+                string address = row.GetProperty("address").GetString()!;
+                Equal(row.GetProperty("code").GetString(), JoinCode.For(address));
+                Equal(row.GetProperty("private").GetBoolean(), JoinCode.IsPrivate(address));
+            });
+        foreach (var row in root.GetProperty("joinTyped").EnumerateArray())
+            Check("Swift reading of a typed join code", () =>
+            {
+                Equal(row.GetProperty("code").GetBoolean(), JoinCode.TryRead(row.GetProperty("input").GetString()!, out string? address));
+                Equal(row.GetProperty("address").GetString(), address);
+            });
         Check("Swift library format round-trips, keeps unrelated state and bounds history", () =>
         {
             var row = root.GetProperty("library");

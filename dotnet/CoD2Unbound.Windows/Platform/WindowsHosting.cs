@@ -181,6 +181,9 @@ internal sealed partial class WindowsHosting
         return (HostedJoinAddresses.From(server, addresses, LoopbackOnly), wifi);
     }
 
+    /// <summary>The address a running server's own menu copies, or null when only this PC can use it.</summary>
+    internal string? SharedAddress(HostedServer server) => JoinAddresses(ActiveSettings(server)).Addresses.Network.FirstOrDefault();
+
     private static bool Available(IPAddress address, int port)
     {
         try

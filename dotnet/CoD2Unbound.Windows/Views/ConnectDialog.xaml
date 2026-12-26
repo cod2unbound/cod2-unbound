@@ -7,7 +7,7 @@
                DefaultButton="Primary" IsPrimaryButtonEnabled="False">
     <ScrollViewer MaxHeight="460" VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="12">
-            <TextBox x:Name="AddressBox" PlaceholderText="203.0.113.24:28960"
+            <TextBox x:Name="AddressBox" PlaceholderText="Address or join code"
                      AutomationProperties.Name="Server address" TextChanged="OnAddressChanged" MaxLength="1024" />
             <Grid views:GlyphAlign.IsEnabled="True" x:Name="LookupLine" ColumnSpacing="6" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
@@ -39,7 +39,7 @@
                 </Grid>
             </Border>
             <StackPanel x:Name="RecentAddresses" Spacing="2" />
-            <TextBlock Text="Accepts an address, a name with a port, or a cod2x:// or cod2:// link."
+            <TextBlock Text="Accepts a join code, an address, a name with a port, or a cod2x:// or cod2:// link."
                        Style="{StaticResource CaptionTextBlockStyle}" />
         </StackPanel>
     </ScrollViewer>
