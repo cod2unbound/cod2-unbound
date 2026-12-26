@@ -992,7 +992,7 @@ The third 26 December review, at `3d2c2b6d`, covers three changes that a page's 
 
 The fourth 26 December review, at `c4f71e45`, covers one condition in the reader (issue 1253): the magazine is not compared when the player's event number went back. The page's own copy of the reader shares it with the desktop. The same source as WebAssembly gave the same answers as the Mac's for 14 recordings. The browser's game doesn't use this count, and the other files of this review are unchanged.
 
-The fifth 26 December review, at `812fadf8`, covers the places the reader keeps when it is asked for them (issue 1179). The browser's game never asks, so its reader does what it did; the page's own copy does. The other files of this review are unchanged.
+The fifth 26 December review, at `de369ad8`, covers the places the reader keeps when it is asked for them (issue 1179). The browser's game never asks, so its reader does what it did; the page's own copy does. The other files of this review are unchanged.
 
 ## Browser render scale
 
@@ -1104,8 +1104,8 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "812fadf81bb7ac5d1e08c890c9b02cbb70ba030f",
-  "wasm_reviewed": "812fadf81bb7ac5d1e08c890c9b02cbb70ba030f",
+  "reviewed": "de369ad88324aad9bb936c8433f65324ca55fb72",
+  "wasm_reviewed": "de369ad88324aad9bb936c8433f65324ca55fb72",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
@@ -2268,7 +2268,7 @@ and their reviewed commit.
     {
       "label": "Browser recording player",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "812fadf81bb7ac5d1e08c890c9b02cbb70ba030f",
+      "reviewed": "de369ad88324aad9bb936c8433f65324ca55fb72",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",
