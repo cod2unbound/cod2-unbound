@@ -40,6 +40,8 @@ public sealed partial class HostingPage
         private bool lastWifi;
         private HostedLookup? lastLookup;
         private int inlineLimit = 6;
+        /// Look Again is gone while the list is asked: the button that has the keyboard meanwhile, and the one it goes back to.
+        private (string Now, string Back)? keyboard;
 
         internal Grid Stats { get; } = Columns(14, Fill, Fill, Fill, Fill);
         internal Grid Content { get; } = Columns(20, Fill, Fill);
@@ -206,6 +208,14 @@ public sealed partial class HostingPage
         }
 
         private void UpdateAddresses(HostedJoinAddresses addresses, bool wifi)
+        {
+            string? used = page.KeyboardIn(joinRows);
+            BuildAddresses(addresses, wifi);
+            string? wanted = keyboard is { } lent && lent.Now == used ? lent.Back : used;
+            keyboard = KeepKeyboard(joinRows, wanted) || wanted is null ? null : (page.KeyboardIn(joinRows) ?? "", wanted);
+        }
+
+        private void BuildAddresses(HostedJoinAddresses addresses, bool wifi)
         {
             joinRows.Children.Clear();
             if (addresses.Network.IsEmpty)

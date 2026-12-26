@@ -61,6 +61,8 @@ public sealed partial class HostingPage
         internal bool IsNew { get; }
         internal bool EditingRunning { get; }
         internal StackPanel Content { get; } = new() { Spacing = 14 };
+        /// What gets the keyboard when the form takes the place of another page.
+        internal Control Main => !IsNew && start.IsEnabled ? start : name;
 
         internal HostForm(HostingPage page, HostedServer server, bool isNew, bool editingRunning)
         {

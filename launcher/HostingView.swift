@@ -9,6 +9,11 @@ struct HostingView: View {
     @ObservedObject var hosting: HostingModel
     @Environment(\.palette) private var palette
     @State private var origin = CGPoint.zero
+    /// Start, Stop, Edit and Done replace the page they are on. The keyboard and VoiceOver go to the new page's main
+    /// button then, instead of back to the top of the window; a page that opens another way leaves them where they are.
+    @FocusState private var onMain: Bool
+    @AccessibilityFocusState private var spokenMain: Bool
+    @State private var pressedFor: String?
 
     var body: some View {
         // The reader gives the page the window's size and no minimum of its own, so a wide control
@@ -25,10 +30,23 @@ struct HostingView: View {
         .ignoresSafeArea(.container, edges: .top)
         .background(WindowOriginReader(origin: $origin))
         .modifier(HostingToolbar(model: model, hosting: hosting))
+        .onChange(of: shown) { old, new in
+            guard let id = pressedFor else { return }
+            pressedFor = nil
+            guard old.id == id, new.id == id else { return }
+            Task { onMain = true; spokenMain = true }
+        }
         .sheet(item: $hosting.exporting) { server in HostingExportSheet(hosting: hosting, server: server).sheetShapeAudit() }
         .sheet(item: $hosting.showingPlayers) { server in HostingPlayersSheet(hosting: hosting, server: server).sheetShapeAudit() }
         .sheet(item: $hosting.editingFiles, onDismiss: { hosting.filesProblem = nil }) { server in HostingFilesSheet(hosting: hosting, server: server).sheetShapeAudit() }
     }
+
+    private struct Shown: Equatable { var id: String?; var running: Bool }
+    private var shown: Shown {
+        let id = hosting.showingDraft ? hosting.draft?.id : hosting.selected?.id
+        return Shown(id: id, running: id.map { !hosting.showingDraft && hosting.isRunning($0) && hosting.editing != $0 } ?? false)
+    }
+    private var main: HostingMain { HostingMain(keyboard: $onMain, spoken: $spokenMain) { pressedFor = $0 } }
 
     private var none: some View {
         // An empty state (stencil heading, as Design Rules allow), set larger as the page's only content.
@@ -60,10 +78,10 @@ struct HostingView: View {
             list.frame(width: listWidth)
             Group {
                 if hosting.showingDraft, let draft = hosting.draft {
-                    HostingForm(model: model, hosting: hosting, initial: draft, isNew: true, columns: columns)
+                    HostingForm(model: model, hosting: hosting, initial: draft, isNew: true, main: main, columns: columns)
                 } else if let server = hosting.selected {
-                    if hosting.isRunning(server.id) && hosting.editing != server.id { HostingRunning(model: model, hosting: hosting, server: hosting.asStarted(server), columns: columns) }
-                    else { HostingForm(model: model, hosting: hosting, initial: server, isNew: false, columns: columns) }
+                    if hosting.isRunning(server.id) && hosting.editing != server.id { HostingRunning(model: model, hosting: hosting, server: hosting.asStarted(server), main: main, columns: columns) }
+                    else { HostingForm(model: model, hosting: hosting, initial: server, isNew: false, main: main, columns: columns) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -136,6 +154,17 @@ struct HostingView: View {
     }
 }
 
+/// The button of a server's page that gets the keyboard and VoiceOver when the page takes another one's place.
+private struct HostingMain {
+    var keyboard: FocusState<Bool>.Binding
+    var spoken: AccessibilityFocusState<Bool>.Binding
+    /// A button that replaces the page of this server was pressed.
+    var pressed: (String) -> Void
+}
+private extension View {
+    func mainButton(_ main: HostingMain) -> some View { focused(main.keyboard).accessibilityFocused(main.spoken) }
+}
+
 /// Hosting's toolbar: the same scope switch as the rest of Servers, then Export and New Server.
 private struct HostingToolbar: ViewModifier {
     @ObservedObject var model: LauncherModel
@@ -189,6 +218,7 @@ private struct HostingForm: View {
     /// started or saved; a saved one saves with every edit.
     var initial: HostedServer
     var isNew: Bool
+    var main: HostingMain
     /// Two columns as on the board, or one when the window is too narrow for two.
     var columns = 2
     @Environment(\.palette) private var palette
@@ -223,15 +253,15 @@ private struct HostingForm: View {
                 Spacer(minLength: 12)
                 if columns == 2 { Text(hint(current)).font(StudioTypography.help).foregroundStyle(palette.tertiary).lineLimit(1) }
                 if hosting.isRunning(current.id) {
-                    Button("Done") { hosting.editing = nil }.prominentAction().actionControlSize()
+                    Button("Done") { main.pressed(current.id); hosting.editing = nil }.prominentAction().actionControlSize().mainButton(main)
                 } else {
                     Group {
                         if isNew { Button("Cancel") { hosting.cancelDraft() } } else { Button("Delete Server…") { model.requestDeleteHostedServer(current) } }
                     }
                     .glassAction().actionControlSize()
                     let missing = HostingConfig.modMissing(current, hosting.content(current.id))
-                    Button("Start Server") { if let saved = isNew ? hosting.saveDraft() : current { hosting.start(saved) } }
-                        .prominentAction().actionControlSize().disabled((current.rules == .zpam && !zpamReady(current)) || missing || hosting.copying)
+                    Button("Start Server") { if let saved = isNew ? hosting.saveDraft() : current { main.pressed(saved.id); hosting.start(saved) } }
+                        .prominentAction().actionControlSize().mainButton(main).disabled((current.rules == .zpam && !zpamReady(current)) || missing || hosting.copying)
                         .help(missing ? "Add the mod again in Custom files, or choose None" : current.rules == .zpam && !zpamReady(current) ? "Get zPAM first" : "Starts the server on this Mac")
                 }
             }
@@ -318,7 +348,7 @@ private struct HostingForm: View {
         case .portBusy(let next):
             Banner(.error, title: "The server couldn’t start: port \(String(current.port)) is already in use.",
                    message: "Another server or a running game is using it. The next free port is \(String(next)).") {
-                Button("Use \(String(next)) and Start") { if let saved = hosting.saveDraft() ?? hosting.selected { hosting.start(saved, port: next) } }
+                Button("Use \(String(next)) and Start") { if let saved = hosting.saveDraft() ?? hosting.selected { main.pressed(saved.id); hosting.start(saved, port: next) } }
                     .prominentAction().controlSize(.large)
             }
         default: EmptyView()
@@ -637,6 +667,7 @@ private struct HostingRunning: View {
     @ObservedObject var model: LauncherModel
     @ObservedObject var hosting: HostingModel
     var server: HostedServer
+    var main: HostingMain
     /// Two beside each other, or one that scrolls where the window is too narrow for two.
     var columns = 2
     @Environment(\.palette) private var palette
@@ -754,7 +785,7 @@ private struct HostingRunning: View {
             }
         } else {
             FormWideRow(HostingLookup.networkTitle, detail: HostingLookup.networkDetail) {
-                Button("Edit…") { hosting.editing = server.id }.glassAction().controlSize(.large).fixedSize()
+                Button("Edit…") { edit() }.glassAction().controlSize(.large).fixedSize()
                     .accessibilityLabel("Edit who can join").help("Change its settings. They apply the next time it starts.")
             }
         }
@@ -810,13 +841,15 @@ private struct HostingRunning: View {
             }
         }
     }
+    private func edit() { main.pressed(server.id); hosting.editing = server.id }
     @ViewBuilder private func actions(_ status: HostedStatus?) -> some View {
         Group {
-            Button("Edit…") { hosting.editing = server.id }.glassAction().help("Change its settings. They apply the next time it starts.").fixedSize()
+            // Not Stop Server, though it stands where Start Server was: a second press would end the server.
+            Button("Edit…") { edit() }.glassAction().help("Change its settings. They apply the next time it starts.").fixedSize().mainButton(main)
             Button("Next Map") { hosting.nextMap(server) }.glassAction().disabled(status == nil).fixedSize()
             Button { model.join("127.0.0.1:\(server.port)", password: server.joinPassword.isEmpty ? nil : server.joinPassword) } label: { Label("Join", systemImage: "play.fill") }
                 .prominentAction().disabled(status == nil || !model.canNavigate).fixedSize()
-            Button("Stop Server") { hosting.stop(server) }.destructiveAction().fixedSize()
+            Button("Stop Server") { main.pressed(server.id); hosting.stop(server) }.destructiveAction().fixedSize()
         }
         .controlSize(.large)
     }

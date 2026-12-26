@@ -5,6 +5,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 
 using static CoD2Unbound.Windows.Views.PagePresentation;
@@ -138,6 +140,57 @@ public sealed partial class HostingPage : Page
 
     private async Task ShowServerAsync()
     {
+        string? used = KeyboardIn(Details);
+        var main = BuildDetails();
+        KeepKeyboard(Details, used, main);
+        if (dashboard is not null)
+            await UpdateRunStateAsync();
+    }
+
+    /// What has the keyboard in this part of the page, by its name; null when the keyboard is elsewhere.
+    private string? KeyboardIn(Panel panel)
+    {
+        var focused = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
+        for (var part = focused; part is not null; part = VisualTreeHelper.GetParent(part))
+            if (ReferenceEquals(part, panel))
+                return focused is Button button ? ButtonName(button) : "";
+        return null;
+    }
+
+    private static string ButtonName(Button button) =>
+        AutomationProperties.GetName(button) is { Length: > 0 } name ? name : button.Content as string ?? "";
+
+    /// A part of the page was built again and the button that had the keyboard is gone. The one of the same name gets it,
+    /// or else the main one; left alone, Windows gives it to the navigation at the top of the window.
+    /// Returns whether the same button is there again.
+    private static bool KeepKeyboard(Panel panel, string? used, Control? main = null)
+    {
+        if (used is null)
+            return false;
+        panel.UpdateLayout();
+        var buttons = ButtonsIn(panel).Where(button => button is { IsEnabled: true, Visibility: Visibility.Visible }).ToArray();
+        if (used.Length > 0 && buttons.FirstOrDefault(button => ButtonName(button) == used) is { } same)
+            return same.Focus(FocusState.Programmatic);
+        _ = (main ?? buttons.FirstOrDefault())?.Focus(FocusState.Programmatic);
+        return false;
+    }
+
+    private static IEnumerable<Button> ButtonsIn(DependencyObject parent)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is Button button)
+                yield return button;
+            else
+                foreach (var inner in ButtonsIn(child))
+                    yield return inner;
+        }
+    }
+
+    /// Builds the page of the chosen server and returns its main control, for the keyboard.
+    private Control? BuildDetails()
+    {
         EndForm();
         Details.Children.Clear();
         dashboard = null;
@@ -176,21 +229,21 @@ public sealed partial class HostingPage : Page
                 Margin = new Thickness(12, 106, 12, 0), Spacing = 12,
                 Children = { icon, title, description, emptyActions, note }
             });
-            return;
+            return create;
         }
         Sidebar.Visibility = Visibility.Visible;
         if (server.Id == draft?.Id)
         {
             ShowForm(server, isNew: true);
             exportButton.Visibility = Visibility.Collapsed;
-            return;
+            return form?.Main;
         }
         var state = State(server);
         shownPhase = state.Phase;
         if (!hosting.IsActive(server.Id))
         {
             ShowForm(server, isNew: false);
-            return;
+            return form?.Main;
         }
         var configured = server;
         server = hosting.ActiveSettings(server);
@@ -211,7 +264,8 @@ public sealed partial class HostingPage : Page
         var stop = Action("Stop Server", () => ToggleAsync(server), "R");
         stop.Style = StyleFor("NegativeButton");
         AutomationProperties.SetName(stop, "Stop server");
-        var actions = Buttons(Action("Edit…", Edit, "E"), nextMap, join, stop);
+        var edit = Action("Edit…", Edit, "E");
+        var actions = Buttons(edit, nextMap, join, stop);
         Details.Children.Add(RunningHeader(server.Name, phaseText, actions));
         Details.Children.Add(actionFeedback);
 
@@ -234,7 +288,8 @@ public sealed partial class HostingPage : Page
             Details.Children.Add(row);
         }
         Details.Children.Add(dashboard.Content);
-        await UpdateRunStateAsync();
+        // Not Stop Server, though it stands where Start Server was: a second press would end the server.
+        return edit;
 
         Task Edit()
         {
