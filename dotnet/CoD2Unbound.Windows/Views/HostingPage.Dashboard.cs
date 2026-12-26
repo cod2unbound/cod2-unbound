@@ -195,7 +195,7 @@ public sealed partial class HostingPage
                     page.Action("How To", OpenServerGuide)));
                 joinRows.Children.Add(FormRow("Invite link", Caption(
                     "Opens CoD2 Unbound on a friend’s PC on your network. The password is not in the link."),
-                    page.CopyButton("Copy Link", link)));
+                    CopyButton("Copy Link", link)));
             }
             if (wifi)
                 joinRows.Children.Add(FormRow("This PC is on Wi-Fi", Caption("A network cable is steadier for your players."),
@@ -208,11 +208,11 @@ public sealed partial class HostingPage
         /// The join code first, then the address it stands for. An address that only this PC can use has no code.
         private Border AddressRow(string title, string address)
         {
-            var copy = page.CopyButton("Copy Address", address, $"Copy {title.ToLowerInvariant()} address {address}");
+            var copy = CopyButton("Copy Address", address, $"Copy {title.ToLowerInvariant()} address {address}");
             copy.Style = StyleFor("SmallAction");
             if (JoinCode.For(address) is not { } code)
                 return new Border { Child = FormRow(title, MonoCaption(address), copy) };
-            var copyCode = page.CopyButton("Copy Code", code, $"Copy {title.ToLowerInvariant()} join code {code}");
+            var copyCode = CopyButton("Copy Code", code, $"Copy {title.ToLowerInvariant()} join code {code}");
             copyCode.Style = StyleFor("SmallAction");
             var text = Buttons(
                 new TextBlock { Text = code, Style = StyleFor("BodyStrongTextBlockStyle"), IsTextSelectionEnabled = true },
