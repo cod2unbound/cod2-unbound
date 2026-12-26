@@ -8,7 +8,7 @@ level_locals_t level;
 byte scr_const_ptr[sizeof(scr_const_t)];
 static vec3_t zero;
 byte *vec3_origin_ptr = (byte *)zero;
-static gentity_t entities[3];
+static gentity_t entities[4];
 static gclient_t client;
 static int tagQueries, touchCount = 1, fullItem;
 
@@ -43,7 +43,7 @@ byte *bg_itemlist_ptr;
 
 int main(void)
 {
-    useList_t list[3];
+    useList_t list[4];
     level.gentities = entities;
     entities[0].client = &client;
     entities[1].classname = 1;
@@ -98,5 +98,12 @@ int main(void)
     fullItem = 1;
     assert(Player_GetUseList(&entities[0], list) == 1);
     assert(list[0].ent == &entities[2]);
+    /* Three at the same distance: the sort of Windows 1.3 (0x57ac90, called at 0x52e7cd and 0x52e907) turns
+       0 1 2 into 1 2 0 and that into 2 0 1. */
+    fullItem = 0;
+    entities[3] = entities[2];
+    touchCount = 3;
+    assert(Player_GetUseList(&entities[0], list) == 3);
+    assert(list[0].ent == &entities[3] && list[1].ent == &entities[1] && list[2].ent == &entities[2]);
     puts("production use list: turret content bit, unrelated svFlags, item eligibility and trigger_use hints passed");
 }

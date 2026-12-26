@@ -40,6 +40,8 @@ public sealed partial class HostingPage
         private bool lastWifi;
         private HostedLookup? lastLookup;
         private int inlineLimit = 6;
+        /// Look Again is gone while the list is asked: the button that has the keyboard meanwhile, and the one it goes back to.
+        private (string Now, string Back)? keyboard;
 
         internal Grid Stats { get; } = Columns(14, Fill, Fill, Fill, Fill);
         internal Grid Content { get; } = Columns(20, Fill, Fill);
@@ -207,11 +209,19 @@ public sealed partial class HostingPage
 
         private void UpdateAddresses(HostedJoinAddresses addresses, bool wifi)
         {
+            string? used = page.KeyboardIn(joinRows);
+            BuildAddresses(addresses, wifi);
+            string? wanted = keyboard is { } lent && lent.Now == used ? lent.Back : used;
+            keyboard = KeepKeyboard(joinRows, wanted) || wanted is null ? null : (page.KeyboardIn(joinRows) ?? "", wanted);
+        }
+
+        private void BuildAddresses(HostedJoinAddresses addresses, bool wifi)
+        {
             joinRows.Children.Clear();
             if (addresses.Network.IsEmpty)
-                joinRows.Children.Add(AddressRow("On this PC", addresses.ThisPc));
+                joinRows.Children.Add(AddressRow("On this PC", HostedPlace.ThisComputer, addresses.ThisPc));
             foreach (string address in addresses.Network)
-                joinRows.Children.Add(AddressRow("On your network", address));
+                joinRows.Children.Add(AddressRow("On your network", HostedPlace.Network, address));
             if (!addresses.Network.IsEmpty && !addresses.InLocalList)
                 joinRows.Children.Add(SettingRow("Find the server by address",
                     $"The game’s local list checks ports {HostedServer.DefaultPort}–{server.LastListedPort}.", grouped: true));
@@ -291,7 +301,7 @@ public sealed partial class HostingPage
             FrameworkElement copies = new Grid();
             if (lookup.Address is { } address)
             {
-                (var text, copies) = AddressParts("On the internet", address);
+                (var text, copies) = AddressParts(HostedPlace.Internet, address);
                 detail.Children.Add(text);
             }
             detail.Children.Add(status);
@@ -321,19 +331,19 @@ public sealed partial class HostingPage
         }
 
         /// The join code first, then the address it stands for. An address that only this PC can use has no code.
-        private Border AddressRow(string title, string address)
+        private Border AddressRow(string title, HostedPlace place, string address)
         {
-            var (text, copies) = AddressParts(title, address);
+            var (text, copies) = AddressParts(place, address);
             return new Border { Child = FormRow(title, text, copies) };
         }
 
-        private static (FrameworkElement Text, FrameworkElement Copies) AddressParts(string title, string address)
+        private static (FrameworkElement Text, FrameworkElement Copies) AddressParts(HostedPlace place, string address)
         {
-            var copy = CopyButton("Copy Address", address, $"Copy {title.ToLowerInvariant()} address {address}");
+            var copy = CopyButton("Copy Address", address, place.CopyAddress(address));
             copy.Style = StyleFor("SmallAction");
             if (JoinCode.For(address) is not { } code)
                 return (MonoCaption(address), copy);
-            var copyCode = CopyButton("Copy Code", code, $"Copy {title.ToLowerInvariant()} join code {code}");
+            var copyCode = CopyButton("Copy Code", code, place.CopyCode(code));
             copyCode.Style = StyleFor("SmallAction");
             var text = Buttons(
                 new TextBlock { Text = code, Style = StyleFor("BodyStrongTextBlockStyle"), IsTextSelectionEnabled = true },

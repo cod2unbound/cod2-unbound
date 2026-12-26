@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 using static CoD2Unbound.Windows.Views.PagePresentation;
@@ -61,6 +62,19 @@ public sealed partial class HostingPage
         internal bool IsNew { get; }
         internal bool EditingRunning { get; }
         internal StackPanel Content { get; } = new() { Spacing = 14 };
+        /// What gets the keyboard when the form takes the place of another page.
+        internal Control Main => !IsNew && start.IsEnabled ? start : name;
+        private bool keptForStart;
+
+        /// With a mod, Start is ready once the files are read. Until then the name has the keyboard for it.
+        internal void HasKeyboard() => keptForStart = !IsNew && !start.IsEnabled;
+
+        private void GiveKeyboardToStart()
+        {
+            if (keptForStart && start.IsEnabled && name.Text == server.Name && ReferenceEquals(FocusManager.GetFocusedElement(page.XamlRoot), name))
+                _ = start.Focus(FocusState.Programmatic);
+            keptForStart = false;
+        }
 
         internal HostForm(HostingPage page, HostedServer server, bool isNew, bool editingRunning)
         {
@@ -365,6 +379,7 @@ public sealed partial class HostingPage
             var stock = HostingCatalog.Maps.Where(map => !maps.Contains(map)).ToArray();
             var extra = Presentation.CustomMaps.Where(item => !maps.Contains(item.Map)).ToArray();
             var options = new StackPanel { Spacing = 10 };
+            var scroll = new ScrollViewer { Content = options, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             if (stock.Length > 0)
                 options.Children.Add(ChoiceGrid(stock.Select(map => (map, (string?)null))));
             if (extra.Length > 0)
@@ -378,35 +393,50 @@ public sealed partial class HostingPage
             var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12,
                 Children = { Heading("Add a map"), Caption(count == 0 ? "Every map is in the rotation" : $"{count} not in the rotation") } };
 
+            // A mod can bring hundreds of maps, and all their tiles at once would hold the window for seconds.
+            // The rows below what is seen are made as the list is scrolled, by wheel, keyboard or screen reader.
             Grid ChoiceGrid(IEnumerable<(string Map, string? File)> items)
             {
+                const int Step = 24;
                 var grid = new Grid { ColumnSpacing = 10, RowSpacing = 10 };
                 for (int column = 0; column < 4; column++)
                     grid.ColumnDefinitions.Add(new ColumnDefinition());
-                int index = 0;
-                foreach (var (map, file) in items)
+                var choices = items.ToArray();
+                Add();
+                scroll.ViewChanged += (_, _) =>
                 {
-                    string title = content.MapTitle(map);
-                    var tile = MapTile(map, title, custom: false, second: file);
-                    AutomationProperties.SetName(tile, file is null ? $"Add {title}" : $"Add {title}, {file}");
-                    tile.Click += (_, _) =>
-                    {
-                        picker.Hide();
-                        maps.Add(map);
-                        RenderMaps();
-                        if (mapRows.Children[^1] is Button next && next.IsEnabled)
-                            next.Focus(FocusState.Programmatic);
-                    };
-                    PlaceMap(grid, tile, index++);
-                }
+                    if (scroll.VerticalOffset + 2 * scroll.ViewportHeight > scroll.ExtentHeight)
+                        Add();
+                };
                 return grid;
+
+                void Add()
+                {
+                    foreach (var (map, file) in choices.Skip(grid.Children.Count).Take(Step).ToArray())
+                        PlaceMap(grid, Choice(map, file), grid.Children.Count);
+                }
+            }
+            Button Choice(string map, string? file)
+            {
+                string title = content.MapTitle(map);
+                var tile = MapTile(map, title, custom: false, second: file);
+                AutomationProperties.SetName(tile, file is null ? $"Add {title}" : $"Add {title}, {file}");
+                tile.Click += (_, _) =>
+                {
+                    picker.Hide();
+                    maps.Add(map);
+                    RenderMaps();
+                    if (mapRows.Children[^1] is Button next && next.IsEnabled)
+                        next.Focus(FocusState.Programmatic);
+                };
+                return tile;
             }
             var done = new Button { Content = "Done", HorizontalAlignment = HorizontalAlignment.Right };
             done.Click += (_, _) => { picker.Hide(); anchor.Focus(FocusState.Programmatic); };
             return new StackPanel { Width = 420, Spacing = 10, Children =
             {
                 header,
-                new ScrollViewer { Content = options, MaxHeight = 300, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+                scroll,
                 Caption("Click a map to add it to the end of the rotation."),
                 done
             } };
