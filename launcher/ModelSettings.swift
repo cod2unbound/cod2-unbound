@@ -811,9 +811,12 @@ extension KeyStore {
     func startStoppedServers() {
         guard let notice = updatedNotice else { return }
         updateInstalledOnHome = false
-        for server in notice.stopped { hosting.start(server) }
-        if let failed = notice.stopped.first(where: { !hosting.isRunning($0.id) }) {
-            page = .servers; serverScope = .hosting; hosting.selection = failed.id
+        let starts = notice.stopped.map { hosting.start($0) }
+        Task {
+            for start in starts { await start?.value }
+            if let failed = notice.stopped.first(where: { !hosting.isRunning($0.id) }) {
+                page = .servers; serverScope = .hosting; hosting.selection = failed.id
+            }
         }
     }
     /// When the release list was last fetched (nil before the first check).

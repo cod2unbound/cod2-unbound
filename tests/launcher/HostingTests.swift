@@ -458,18 +458,29 @@ import Network
             try FileManager.default.copyItem(at: stock, to: home.appendingPathComponent("main/zpam412.iwd"))
             try FileManager.default.copyItem(at: pack, to: home.appendingPathComponent("main/by_hand.iwd"))
             try Data("log".utf8).write(to: home.appendingPathComponent("northwind/games_mp.log"))
-            // Removing a mod takes only what was copied, unchooses it, and its game type goes with it.
-            customModel.removeFile(customModel.content(hosted.id).mod("northwind")!, from: customModel.servers[0])
+        }
+        // Removing a mod takes only what was copied, unchooses it, and its game type goes with it.
+        await customModel.removeFile(customModel.content(hosted.id).mod("northwind")!, from: customModel.servers[0])
+        await MainActor.run {
+            let home = customModel.home(hosted.id)
             require(customModel.servers[0].mod == "" && customModel.servers[0].gameType == "tdm", "a removed mod is no longer chosen")
             require(!FileManager.default.fileExists(atPath: home.appendingPathComponent("northwind/z_northwind.iwd").path)
                     && FileManager.default.fileExists(atPath: home.appendingPathComponent("northwind/games_mp.log").path), "only the copied files go")
             require(customModel.content(hosted.id).files.contains { $0.name == "by_hand.iwd" } && !customModel.content(hosted.id).files.contains { $0.name == "zpam412.iwd" },
                     "a hand-placed archive is adopted, zPAM's is not")
-            customModel.removeFile(customModel.content(hosted.id).files.first { $0.name == "old_mill.iwd" }!, from: customModel.servers[0])
+        }
+        await customModel.removeFile(customModel.content(hosted.id).files.first { $0.name == "old_mill.iwd" }!, from: customModel.servers[0])
+        let reread = try await MainActor.run {
+            let home = customModel.home(hosted.id)
             require(customModel.servers[0].maps == ["mp_toujane", "mp_saltmarsh"], "a removed archive's maps leave the rotation: \(customModel.servers[0].maps)")
             // A list read again adopts files put there by hand since.
             try FileManager.default.copyItem(at: mill, to: home.appendingPathComponent("main/later.iwd"))
             let reread = HostingModel(folder: hostingFolder, gameBundle: scratch.appendingPathComponent("Game.app"))
+            require(reread.content(hosted.id).files.map(\.name).sorted() == ["by_hand.iwd", "coastal_pack.iwd"], "what the record lists is there at once")
+            return reread
+        }
+        await reread.refreshContent(hosted.id)
+        await MainActor.run {
             require(reread.content(hosted.id).files.map(\.name).sorted() == ["by_hand.iwd", "coastal_pack.iwd", "later.iwd"], "adopted on load: \(reread.content(hosted.id).files.map(\.name))")
             // A missing mod stops the start with the board's reason, before anything is written.
             var missing = reread.servers[0]; missing.mod = "northwind"; reread.update(missing)
@@ -773,6 +784,12 @@ import Network
             server.port = (40100...40200).first { HostingNetwork.portFree($0) }!
             model.draft = server
             let saved = model.saveDraft()!
+            // Stopped while its archives are still being read: no server comes after all.
+            model.start(saved)
+            require(model.isRunning(saved.id), "a start counts at once")
+            model.stop(saved)
+            await model.refreshContent(saved.id)
+            require(model.phase(saved.id) == .stopped, "a start stopped before the server began doesn't go on")
             model.start(saved)
             func wait(_ what: String, _ done: () -> Bool) async throws {
                 for _ in 0..<120 { if done() { return }; try await Task.sleep(for: .milliseconds(100)) }
@@ -902,7 +919,7 @@ import Network
                 """.utf8).write(to: home.appendingPathComponent("unboundmod/server.cfg"))
                 require(server.mod == "unboundmod" && content.mod("unboundmod")?.gameTypes == ["unbtdm"] && content.mod("unboundmod")?.gameTypeTitle("unbtdm") == "Unbound TDM"
                         && content.mapTitle("mp_unbound_yard") == "Unbound Yard", "\(engine): the fixture's mod, game type and map are read: \(content)")
-                await MainActor.run { model.start(server) }
+                await MainActor.run { _ = model.start(server) }
                 cleanup = { usleep(700_000); _ = HostingNetwork.exchange(port: port, command: "rcon \(server.adminPassword) quit"); usleep(500_000) }
                 var status: HostedStatus?
                 for _ in 0..<80 {

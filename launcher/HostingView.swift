@@ -582,12 +582,8 @@ private struct HostingMapPicker: View {
                 Spacer(minLength: 12)
                 Text(available.isEmpty ? "Every map is in the rotation" : "\(available.count) not in the rotation").font(StudioTypography.help).monospacedDigit().foregroundStyle(palette.tertiary)
             }
-            if !stock.isEmpty { grid(stock.map { ($0, MapCatalog.region($0).map { $0.capitalized } ?? " ") }) }
-            if !extra.isEmpty {
-                Text("From this server’s custom files").font(StudioTypography.help).foregroundStyle(palette.tertiary).padding(.leading, 6).padding(.top, 4)
-                    .accessibilityAddTraits(.isHeader)
-                grid(extra.map { ($0.map, $0.file) })
-            }
+            // A large pack scrolls, so Done stays in reach.
+            if available.count > 24 { ScrollView { grids(stock, extra) }.frame(height: 560) } else { grids(stock, extra) }
             HStack(spacing: 12) {
                 Text("Click a map to add it to the end of the rotation.").font(StudioTypography.help).foregroundStyle(palette.tertiary).padding(.leading, 6)
                 Spacer(minLength: 12)
@@ -596,6 +592,16 @@ private struct HostingMapPicker: View {
         }
         .frame(width: 4 * (Self.tile + 12) + 3 * 4)
         .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 14)
+    }
+    private func grids(_ stock: [String], _ extra: [(map: String, file: String)]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !stock.isEmpty { grid(stock.map { ($0, MapCatalog.region($0).map { $0.capitalized } ?? " ") }) }
+            if !extra.isEmpty {
+                Text("From this server’s custom files").font(StudioTypography.help).foregroundStyle(palette.tertiary).padding(.leading, 6).padding(.top, 4)
+                    .accessibilityAddTraits(.isHeader)
+                grid(extra.map { ($0.map, $0.file) })
+            }
+        }
     }
     /// Tiles with a second line: where a stock map is set, or the file a custom map comes from.
     private func grid(_ items: [(map: String, second: String)]) -> some View {
@@ -909,7 +915,7 @@ private struct HostingFilesSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(HostingCustom.size(file.bytes)).font(.system(size: 12)).monospacedDigit().foregroundStyle(palette.tertiary).fixedSize()
-            Button("Remove") { hosting.removeFile(file, from: server) }.glassAction().controlSize(.regular).fixedSize().disabled(hosting.copying || hosting.isRunning(server.id))
+            Button("Remove") { Task { await hosting.removeFile(file, from: server) } }.glassAction().controlSize(.regular).fixedSize().disabled(hosting.copying || hosting.isRunning(server.id))
                 .accessibilityLabel("Remove \(file.displayName) from this server")
                 .help(hosting.isRunning(server.id) ? "Stop the server to remove its files" : "Removes this server’s copy. Your own file stays where it is.")
         }
