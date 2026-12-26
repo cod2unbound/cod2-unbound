@@ -14,6 +14,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.game_data import require_archives
 
 
+def wait_for_bind(process, log, port):
+    # A second server could win the port after the preflight check.
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f'exit {process.returncode} during startup')
+        startup, complete, _ = log.read_text(errors='replace').partition('--- Common Initialization Complete ---')
+        if complete:
+            sockets = [line for line in startup.splitlines() if 'Opening IP socket:' in line]
+            if sockets != [f'Opening IP socket: 127.0.0.1:{port}'] or 'WARNING: UDP_OpenSocket:' in startup:
+                raise RuntimeError(f'server did not bind 127.0.0.1:{port}, see {log}')
+            return
+        time.sleep(0.1)
+    raise TimeoutError('server did not initialize within 120 seconds')
+
+
 def wait_for_map(process, port, name, hostname):
     deadline = time.monotonic() + 120
     challenge = secrets.token_hex(6).encode()
@@ -54,6 +70,13 @@ def main():
     require_archives(data / 'main', 'iw_00.iwd')
     if any(ch in str(path) for path in (data, out) for ch in '"+;\n\r'):
         parser.error('game paths cannot contain quotes, plus signs, semicolons or newlines')
+    # NET_OpenIP tries the next port when this one is busy. Never send
+    # status requests to a different process listening on the requested port.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.bind(('127.0.0.1', args.port))
+        except OSError as error:
+            parser.error(f'cannot bind 127.0.0.1:{args.port}: {error}')
     out.mkdir(mode=0o700, parents=True)
     home = out / 'home'
     (home / 'main').mkdir(parents=True)
@@ -71,6 +94,7 @@ def main():
             command, cwd=out, env=env, stdin=subprocess.PIPE, stdout=stream,
             stderr=subprocess.STDOUT, text=True) as process:
         try:
+            wait_for_bind(process, log, args.port)
             wait_for_map(process, args.port, 'mp_toujane', hostname)
             process.stdin.write('map mp_carentan\n')
             process.stdin.flush()
