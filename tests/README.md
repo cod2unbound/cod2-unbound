@@ -84,7 +84,7 @@ Loaded or started by the scripts above, and by `core_parity.sh`, which compares 
 Mac's rules with the Windows launcher's when either changes
 ([dotnet/README.md](../dotnet/README.md)).
 
-- `launcher/`: `core_parity.sh`, `artwork_fixtures.py`, `custom_content_fixture.py`, `engine_chains.py`, `engine_keymap.py`, `hosted_update_fixture.py`, `report_service.py`, `snapshot_phases.py`
+- `launcher/`: `core_parity.sh`, `artwork_fixtures.py`, `custom_content_fixture.py`, `engine_chains.py`, `engine_keymap.py`, `hosted_update_fixture.py`, `recording_map_fixture.py`, `report_service.py`, `snapshot_phases.py`
 
 ## The browser version
 
