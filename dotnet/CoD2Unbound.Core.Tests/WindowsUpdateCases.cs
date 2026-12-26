@@ -65,6 +65,22 @@ internal static partial class Program
             }
         });
 
+        Check("The launcher applies its package filter to both release feeds", () =>
+        {
+            string package = $"client-{UpdateVersion}.tar";
+            string list = UpdateRelease(GitHubRoot, GitHubNotes).Replace(SetupName, package);
+            foreach (bool mirror in new[] { false, true })
+            {
+                var reply = Reply(HttpStatusCode.OK, list);
+                using var http = mirror ? new UpdateHttp(Reply(HttpStatusCode.ServiceUnavailable), reply) : new UpdateHttp(reply);
+                var feed = ReleaseNotes.FetchAsync(http.Download, TimeZoneInfo.Utc, default,
+                    version => $"client-{version}.tar").GetAwaiter().GetResult();
+                Equal(UpdateVersion, feed.LatestVersion);
+                Equal(!mirror, feed.ListedByGitHub);
+                Equal<string?>(null, ReleaseNotes.Parse(Encoding.UTF8.GetBytes(list)).LatestVersion);
+            }
+        });
+
         Check("Windows offer requires the exact versioned installer and checksum paths", () =>
         {
             var offer = UpdateOffer();
