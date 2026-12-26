@@ -29,6 +29,13 @@ public sealed partial class RecordingView : UserControl
     {
         InitializeComponent();
         State.Visibility = Visibility.Collapsed;
+        Map.Watch = time => WatchFromAsync(time, Map.WatchButton);
+        Map.Leave = players =>
+        {
+            Side.SelectedItem = players ? PlayersSide : KillsSide;
+            UpdateLayout();
+            FocusContent();
+        };
         ActualThemeChanged += (_, _) => Redraw();
         Loaded += (_, _) => textSettings.TextScaleFactorChanged += OnTextScaleChanged;
         Unloaded += (_, _) => textSettings.TextScaleFactorChanged -= OnTextScaleChanged;
@@ -39,6 +46,10 @@ public sealed partial class RecordingView : UserControl
     internal Action<FrameworkElement>? ShowMenu { get; set; }
     internal Action? Back { get; set; }
     internal Func<bool>? HighContrast { get; set; }
+    /// <summary>What the page's map is made of: where everyone was, and the map's drawing by the name its server gave.</summary>
+    internal Func<CancellationToken, Task<RecordingAnswer?>>? ReadPlaces { get; set; }
+    internal Func<string, CancellationToken, Task<MapPlan?>>? ReadPlan { get; set; }
+    internal void StopReading() => Map.Stop();
 
     internal MediaFile? File { get; private set; }
     internal RecordingState Shown => reading.State;
@@ -53,6 +64,7 @@ public sealed partial class RecordingView : UserControl
         page = what.Facts is { } facts ? new(facts, whole: what.State != RecordingState.TooLong) : null;
         round = null;
         player = null;
+        Map.Close();
         Rename(file);
         _ = pictures.FillAsync(Art, page?.Map ?? header?.Map ?? MediaFacts.MapHint(file.Name) ?? file.Name, squareAsFourByThree: true);
 
@@ -99,7 +111,7 @@ public sealed partial class RecordingView : UserControl
     internal void AllowWatching(bool allowed)
     {
         canWatch = allowed;
-        foreach (var button in new[] { WatchAll, WatchRound })
+        foreach (var button in new[] { WatchAll, WatchRound, Map.WatchButton })
             Allow(button);
         foreach (var row in Kills.Items.OfType<KillRow>())
             if (row.Button is { } button)
@@ -115,6 +127,8 @@ public sealed partial class RecordingView : UserControl
     /// <summary>The first list takes the keyboard, or Watch while there is none.</summary>
     internal void FocusContent()
     {
+        if (ShowsMap && Map.FocusMap())
+            return;
         Control target = page is null ? (Playable ? WatchAll : More) : page.HasRounds ? Rounds : page.KillCount > 0 ? Kills : WatchAll;
         if (!target.Focus(FocusState.Programmatic))
             _ = Trail.Focus(FocusState.Programmatic);
@@ -136,7 +150,7 @@ public sealed partial class RecordingView : UserControl
     {
         double above = Trail.ActualHeight + Trail.Margin.Bottom + Header.ActualHeight + Header.Margin.Bottom +
             (State.Visibility == Visibility.Visible ? State.ActualHeight + State.Margin.Bottom : 0);
-        double needed = page is null ? 0 : above + (stacked ? RoundsRoom * TextScale + 12 : 0) + 230 * TextScale;
+        double needed = page is null ? 0 : ShowsMap ? above + (420 * TextScale) : above + (stacked ? RoundsRoom * TextScale + 12 : 0) + 230 * TextScale;
         Layout.Height = Math.Max(Room.ActualHeight, needed);
     }
 
@@ -159,6 +173,7 @@ public sealed partial class RecordingView : UserControl
         Facts.Visibility = IsVisible(Facts.Inlines.Count > 0 || Facts.Text.Length > 0);
         if (page is null)
             return;
+        Map.Redraw(contrast);
         Arrange(Lists.ActualWidth);
         KillCams.Text = RecordingPage.KillCamNote;
         Nobody.Text = RecordingPage.NobodyKilled;
@@ -178,7 +193,7 @@ public sealed partial class RecordingView : UserControl
         // A narrow list has no room for why a round ended; the words beside the open round say it.
         bool hadReasons = reasons;
         reasons = stacked || width >= 900;
-        RoundsPanel.Visibility = IsVisible(page.HasRounds);
+        RoundsPanel.Visibility = IsVisible(page.HasRounds && !ShowsMap);
         RoundsPanel.Width = stacked ? double.NaN : rounds * TextScale;
         RoundsPanel.MaxHeight = stacked ? RoundsRoom * TextScale : double.PositiveInfinity;
         Grid.SetColumnSpan(RoundsPanel, stacked ? 2 : 1);
@@ -511,9 +526,48 @@ public sealed partial class RecordingView : UserControl
         AutomationProperties.SetName(WatchRound, WatchRoundText.Text);
     }
 
-    private void OnSideChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)     {
+    private void OnSideChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (ShowsMap)
+        {
+            ShowMap(null);
+            return;
+        }
         player = null;
+        Map.Visibility = Visibility.Collapsed;
+        Map.Pause();
+        SidePanel.Visibility = Visibility.Visible;
+        Arrange(Lists.ActualWidth);
         FillSide();
+    }
+
+    private (int Part, int Id)? asked;
+    private bool ShowsMap => page is not null && ReferenceEquals(Side.SelectedItem, MapSide);
+
+    /// <summary>The match from above: at the round chosen in the list, or with one player.</summary>
+    private void ShowMap((int Part, int Id)? following)
+    {
+        if (page is null || reading.Facts is not { } facts || ReadPlaces is not { } places || ReadPlan is not { } plan)
+            return;
+        asked = following ?? asked;
+        if (!ShowsMap)
+        {
+            // Comes back here through the bar's own event.
+            Side.SelectedItem = MapSide;
+            return;
+        }
+        player = null;
+        RoundsPanel.Visibility = SidePanel.Visibility = Visibility.Collapsed;
+        Map.Visibility = Visibility.Visible;
+        Map.Open(facts, page, stopsEarly: reading.State == RecordingState.StopsEarly, contrast, places, plan);
+        if (asked is { } one)
+            Map.Follow(one.Part, one.Id);
+        else if (round is { } chosen)
+            Map.GoToRound(chosen.Part, chosen.Number);
+        asked = null;
+        FitHeight();
+        UpdateLayout();
+        Map.FocusMap();
     }
 
     private void OnKillChosen(object sender, SelectionChangedEventArgs args)

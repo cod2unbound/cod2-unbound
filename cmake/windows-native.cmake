@@ -278,6 +278,13 @@ if(COD2_WIN32_CLIENT)
   set_target_properties(cod2_demofacts PROPERTIES SUFFIX ".exe")
   # export-begin: app
   cod2_win_version(cod2_demofacts demofacts.exe)
+  # The program that draws a map from above, beside it.
+  include(${CMAKE_SOURCE_DIR}/cmake/mapplan.cmake)
+  cod2_add_mapplan(-Wall -ffunction-sections -fdata-sections)
+  target_link_options(cod2_mapplan PRIVATE -static -static-libgcc -Wl,--gc-sections)
+  target_link_libraries(cod2_mapplan PRIVATE shell32)
+  set_target_properties(cod2_mapplan PROPERTIES SUFFIX ".exe")
+  cod2_win_version(cod2_mapplan mapplan.exe)
   # export-end
 endif()
 

@@ -5,10 +5,14 @@ import { recordingAnswerLimits } from "../core/recording-facts.ts"
 // holds the page up, and the worker is ended when it takes too long.
 
 export interface ReaderRequest {
-  readonly file: File
-  /** Only the first message, for a row of the list. */
-  readonly headerOnly: boolean
+  /** The one that reads recordings, or the one that draws a map from above. */
+  readonly program: "demofacts" | "mapplan"
+  /** What the program finds in `readerFolder`, under these names. */
+  readonly files: readonly File[]
+  readonly words: readonly string[]
 }
+
+export const readerFolder = "/files"
 
 /** Why there is no reader: this site has none, or it did not load. Neither says anything about the recording. */
 export type NoReader = "missing" | "notLoaded"
@@ -27,7 +31,11 @@ export type ReaderWorker = Pick<Worker, "postMessage" | "terminate" | "addEventL
 
 const startWorker = (): ReaderWorker => new Worker(new URL("../worker/recording-worker.ts", import.meta.url))
 
-/** One recording at a time. */
+/** Under a name of ours: the player's name for the file never reaches the program. */
+const aboutRecording = (file: File, words: readonly string[]): ReaderRequest =>
+  ({ program: "demofacts", files: [new File([file], "recording.dm_1")], words: [...words, `${readerFolder}/recording.dm_1`] })
+
+/** One question at a time. */
 export class RecordingReader {
   readonly #start: () => ReaderWorker
   readonly #seconds: number
@@ -40,8 +48,23 @@ export class RecordingReader {
     this.#seconds = seconds
   }
 
-  /** Null when there was no answer: the reader took too long, broke down or was stopped. */
+  /** Null when there was no answer: the reader took too long, broke down or was stopped. `headerOnly` is for a row of the list. */
   read(file: File, headerOnly = false): Promise<RecordingAnswer | null> {
+    return this.#ask(aboutRecording(file, headerOnly ? ["--header"] : []))
+  }
+
+  /** Where everyone was. */
+  places(file: File): Promise<RecordingAnswer | null> {
+    return this.#ask(aboutRecording(file, ["--places"]))
+  }
+
+  /** A map from above. The archives come in the order they are searched in. */
+  plan(map: string, archives: readonly File[]): Promise<RecordingAnswer | null> {
+    const files = archives.map((archive, index) => new File([archive], `${index}.iwd`))
+    return this.#ask({ program: "mapplan", files, words: [map, ...files.map(({ name }) => `${readerFolder}/${name}`)] })
+  }
+
+  #ask(request: ReaderRequest): Promise<RecordingAnswer | null> {
     if (this.#unavailable) return Promise.reject(new ReaderUnavailable(this.#unavailable))
     this.close()
     const worker = this.#worker ??= this.#start()
@@ -76,7 +99,6 @@ export class RecordingReader {
         event.preventDefault()
         fail()
       }, { signal: answered.signal })
-      const request: ReaderRequest = { file, headerOnly }
       worker.postMessage(request)
     })
   }

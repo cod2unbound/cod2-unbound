@@ -1,7 +1,9 @@
+import { readerFolder } from "../lib/recording-reader.ts"
 import type { NoReader, ReaderReply, ReaderRequest } from "../lib/recording-reader.ts"
 
-// Runs the program that reads recordings (tools/demofacts, built for the browser as demofacts.js and demofacts.wasm)
-// once for each request. Every run has a memory of its own, so one recording can leave nothing behind for the next.
+// Runs the program that reads recordings (tools/demofacts) or the one that draws a map from above (tools/mapplan), built
+// for the browser as demofacts.js and mapplan.js with their .wasm files, once for each request. Every run has a memory of
+// its own, so one file can leave nothing behind for the next.
 
 interface Program {
   callMain(words: readonly string[]): number
@@ -19,40 +21,42 @@ interface ProgramOptions {
   readonly printErr: (line: string) => void
 }
 
+type Start = (options: ProgramOptions) => Promise<Program>
+
 declare function importScripts(...scripts: readonly string[]): void
-declare const demofacts: (options: ProgramOptions) => Promise<Program>
+declare const demofacts: Start
+declare const mapplan: Start
 
-const program = new URL("demofacts.js", location.href)
-let loaded = false
+const loaded = new Set<ReaderRequest["program"]>()
 
-async function start(options: ProgramOptions): Promise<Program | NoReader> {
+async function start(name: ReaderRequest["program"], options: ProgramOptions): Promise<Program | NoReader> {
+  const script = new URL(`${name}.js`, location.href)
   try {
-    if (!loaded) importScripts(program.href)
-    loaded = true
-    return await demofacts(options)
+    if (!loaded.has(name)) importScripts(script.href)
+    loaded.add(name)
+    return await (name === "demofacts" ? demofacts : mapplan)(options)
   } catch {
-    return whyNot()
+    return whyNot(script)
   }
 }
 
-/** A site without the reader answers that it has no such file. */
-async function whyNot(): Promise<NoReader> {
+/** A site without the program answers that it has no such file. */
+async function whyNot(script: URL): Promise<NoReader> {
   try {
-    const { status } = await fetch(program, { method: "HEAD" })
+    const { status } = await fetch(script, { method: "HEAD" })
     return status === 404 ? "missing" : "notLoaded"
   } catch {
     return "notLoaded"
   }
 }
 
-async function run({ file, headerOnly }: ReaderRequest): Promise<ReaderReply> {
+async function run({ program, files, words }: ReaderRequest): Promise<ReaderReply> {
   const lines: string[] = []
-  const reader = await start({ noInitialRun: true, print: line => lines.push(line), printErr: () => undefined })
-  if (typeof reader === "string") return reader
-  reader.FS.mkdir("/recording")
-  // Under a name of ours: the player's name for the file never reaches the program.
-  reader.FS.mount(reader.WORKERFS, { files: [new File([file], "recording.dm_1")] }, "/recording")
-  const status = reader.callMain([...(headerOnly ? ["--header"] : []), "/recording/recording.dm_1"])
+  const started = await start(program, { noInitialRun: true, print: line => lines.push(line), printErr: () => undefined })
+  if (typeof started === "string") return started
+  started.FS.mkdir(readerFolder)
+  started.FS.mount(started.WORKERFS, { files }, readerFolder)
+  const status = started.callMain(words)
   return { output: new TextEncoder().encode(lines.join("\n")), status }
 }
 

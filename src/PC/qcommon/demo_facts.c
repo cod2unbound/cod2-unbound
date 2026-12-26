@@ -25,7 +25,7 @@ enum {
     SVC_DOWNLOAD = 5, SVC_SNAPSHOT = 6, SVC_EOF = 7,
 
     CONFIG_COUNT = 2048, CONFIG_SERVERINFO = 0, CONFIG_SYSTEMINFO = 1, CONFIG_WEAPONS = 7,
-    CONFIG_SOUNDS = 0x24e,
+    CONFIG_SOUNDS = 0x24e, CONFIG_ICONS = 0x61e, ICONS = 0x7e,
     BIG_CONFIG = 0x2000,
 
     ENTITIES = 1024, END_OF_ENTITIES = ENTITIES - 1, CLIENTS = 64, NO_NUMBER = 0x1869f,
@@ -33,11 +33,13 @@ enum {
 
     ENTITY_OBITUARY = 10 + 0xc6, /* ET_EVENTS + the event */
     ATTACKER_WORLD = 0x3fe,
-    ENTITY_PLAYER = 1,
+    ENTITY_PLAYER = 1, ENTITY_MISSILE = 4, NO_ENTITY = 1023,
     EVENT_FIRED = 0x9e, EVENT_FIRED_LAST = 0xa0, EVENT_THROWN = 0xa6, EVENTS_KEPT = 4,
     HAND_BUSY_FIRST = 12, HAND_THROWS = 15, HAND_BUSY_LAST = 16, /* the weapon states around a throw */
     CLIPS = 128,
     BEAMED = 2, /* this flag of a player turns over at every spawn */
+    DEAD = 0x20000, SPECTATING = 4, /* a flag of a player; the first kind of movement without a body */
+    OBJECTIVES = 16,
     /* No weapon fires faster than this, and after a longer gap a magazine tells nothing. */
     SHORTEST_SHOT_MSEC = 50, LONGEST_GAP_MSEC = 1000,
 
@@ -48,7 +50,11 @@ enum {
     /* A server sends 20 or 30 snapshots a second; a silence this long is not a recording of a game. */
     LONGEST_SILENCE_MSEC = 3600 * 1000,
     /* Who joins a side later than this into a round waits for the next one. */
-    ROUND_JOIN_MSEC = 15 * 1000
+    ROUND_JOIN_MSEC = 15 * 1000,
+
+    PLACE_MSEC = 250, FLIGHT_MSEC = 100,
+    /* A kill has the place at which a player was last seen, if that is not longer ago. */
+    KILL_PLACE_MSEC = 500
 };
 
 typedef struct {
@@ -76,13 +82,26 @@ typedef struct {
     int clips[CLIPS];
 } demoHeld_t;
 
+/* Where a player was last seen alive. */
+typedef struct {
+    int player;
+    int64_t time;
+    short at[3];
+} demoSeenAt_t;
+
+typedef struct {
+    int seen;             /* the snapshot count at which it was last there */
+    int flight;
+    int64_t next;             /* when a place of it is kept again */
+} demoFlight_t;
+
 typedef struct {
     demoFacts_t facts;    /* first: the caller holds this part */
     demoRead_t read;
     void *context;
     int64_t offset, messageOffset;
     int messages;
-    int capacity[8];
+    int capacity[11];
 
     /* The connection, as the client keeps it */
     char *config[CONFIG_COUNT];
@@ -122,6 +141,16 @@ typedef struct {
     demoEvents_t events[CLIENTS], viewEvents;
     demoHeld_t held;                          /* by the player the view belongs to */
     int firedEntry[DEMO_MAX_PLAYERS];         /* the player's last entry in the list, plus one */
+
+    int wantPlaces;
+    int64_t nextPlace;
+    demoSeenAt_t seenAt[CLIENTS];
+    int stays[CLIENTS];                       /* the slot's last entry in the list, plus one */
+    demoFlight_t flights[ENTITIES];
+    struct {
+        int state, icon, entry;               /* the last entry in the list, plus one */
+        float at[3];
+    } objectives[OBJECTIVES];
 
     byte packet[MAX_MSGLEN];
     byte plain[MAX_MSG_DECOMPRESS_BYTES];
@@ -672,6 +701,32 @@ static void Demo_WeaponName(const demoReader_t *r, int number, char *name, size_
             return;
 }
 
+/* A place in whole units. 0 for one that no map can have. */
+static int Demo_Whole(const float *from, short *to)
+{
+    int i;
+
+    for (i = 0; i < 3; ++i) {
+        if (!(from[i] > -32000.0f && from[i] < 32000.0f))
+            return 0;
+        to[i] = (short)from[i];
+    }
+    return 1;
+}
+
+static int Demo_KillPlace(const demoReader_t *r, int slot, int player, short *at)
+{
+    const demoSeenAt_t *last;
+
+    if (!r->wantPlaces || r->inKillCam || player < 0 || (unsigned int)slot >= CLIENTS)
+        return 0;
+    last = &r->seenAt[slot];
+    if (last->player != player + 1 || r->time - last->time > KILL_PLACE_MSEC)
+        return 0;
+    memcpy(at, last->at, sizeof(last->at));
+    return 1;
+}
+
 static void Demo_Kill(demoReader_t *r, const entityState_t *es, int64_t time)
 {
     demoKill_t *kill;
@@ -734,6 +789,8 @@ static void Demo_Kill(demoReader_t *r, const entityState_t *es, int64_t time)
     kill->teamKill = attacker >= 0 && attacker != victim && kill->attackerTeam == kill->victimTeam &&
                      (kill->victimTeam == DEMO_TEAM_AXIS || kill->victimTeam == DEMO_TEAM_ALLIES) &&
                      !Demo_SameText(r->part->mode, "dm");
+    kill->victimPlaced = Demo_KillPlace(r, es->otherEntityNum, victim, kill->victimAt);
+    kill->attackerPlaced = Demo_KillPlace(r, es->attackerEntityNum, attacker, kill->attackerAt);
     r->stretchEvents = 1;
 }
 
@@ -863,6 +920,163 @@ static void Demo_Shots(demoReader_t *r, const demoSnapshot_t *snap)
     }
 }
 
+/* ---- Places -------------------------------------------------------------------------------------------- */
+
+static void Demo_AddPlace(demoReader_t *r, int who, demoTeam_t team, const short *at, float yaw, int flight)
+{
+    demoSpot_t *place;
+
+    if (r->time > INT_MAX || !(yaw > -100000.0f && yaw < 100000.0f))
+        return;
+    place = DEMO_ADD(r, places, placeCount, 8, DEMO_MAX_PLACES);
+    if (!place)
+        return;
+    place->time = (int)r->time;
+    memcpy(place->at, at, sizeof(place->at));
+    place->who = (unsigned short)who;
+    place->part = (unsigned char)(r->facts.partCount - 1);
+    place->team = (unsigned char)team;
+    place->yaw = (unsigned char)((int)(yaw * (256.0f / 360.0f)) & 0xff);
+    place->flight = (unsigned char)flight;
+}
+
+static void Demo_PlayerPlace(demoReader_t *r, int slot, const float *origin, float yaw, int keep)
+{
+    demoSeenAt_t *seen = &r->seenAt[slot];
+    int player = r->slotPlayer[slot];
+    short at[3];
+
+    if (player < 0 || r->slotTeam[slot] == DEMO_TEAM_SPECTATOR || !Demo_Whole(origin, at))
+        return;
+    seen->player = player + 1;
+    seen->time = r->time;
+    memcpy(seen->at, at, sizeof(at));
+    if (keep)
+        Demo_AddPlace(r, player, r->slotTeam[slot], at, yaw, 0);
+}
+
+/* A grenade or a rocket. The server sends where it set off or bounced last, and how fast. */
+static void Demo_Missile(demoReader_t *r, const entityState_t *es)
+{
+    demoFlight_t *flight = &r->flights[es->number];
+    int first = flight->seen != r->snapshotCount - 1;
+    float passed = (float)(r->serverTime - es->pos.trTime) * 0.001f, where[3];
+    short at[3];
+    int i;
+
+    flight->seen = r->snapshotCount;
+    if (first) {
+        if (r->facts.flightCount == DEMO_MAX_FLIGHTS) {
+            Demo_Stop(r, DEMO_STOP_LIMIT);
+            return;
+        }
+        flight->flight = r->facts.flightCount++;
+    } else if (r->time < flight->next) {
+        return;
+    }
+    for (i = 0; i < 3; ++i) {
+        where[i] = es->pos.trBase[i];
+        if ((es->pos.trType == TR_LINEAR || es->pos.trType == TR_GRAVITY) && passed > 0.0f && passed < 60.0f)
+            where[i] += es->pos.trDelta[i] * passed;
+    }
+    if (es->pos.trType == TR_GRAVITY && passed > 0.0f && passed < 60.0f)
+        where[2] -= 400.0f * passed * passed;
+    /* One that lies still, a smoking one for instance, needs few places. */
+    flight->next = r->time + (es->pos.trType == TR_STATIONARY ? 1000 : FLIGHT_MSEC);
+    if (Demo_Whole(where, at))
+        Demo_AddPlace(r, flight->flight, DEMO_TEAM_NONE, at, 0.0f, 1);
+}
+
+static void Demo_Objectives(demoReader_t *r, const playerState_t *ps)
+{
+    int i;
+
+    for (i = 0; i < OBJECTIVES; ++i) {
+        const objective_t *now = &ps->objective[i];
+        int shown = (now->state == OBJST_ACTIVE || now->state == OBJST_CURRENT) && now->entNum == NO_ENTITY &&
+                    now->icon > 0 && now->icon <= ICONS;
+        demoObjective_t *entry;
+        const char *icon;
+
+        if (r->objectives[i].entry)
+            r->facts.objectives[r->objectives[i].entry - 1].end = r->time;
+        if (shown == (r->objectives[i].entry != 0) &&
+            (!shown || (now->icon == r->objectives[i].icon && !memcmp(now->origin, r->objectives[i].at, sizeof(r->objectives[i].at)))))
+            continue;
+        r->objectives[i].entry = 0;
+        if (!shown)
+            continue;
+        entry = DEMO_ADD(r, objectives, objectiveCount, 9, DEMO_MAX_OBJECTIVES);
+        if (!entry)
+            return;
+        if (!Demo_Whole(now->origin, entry->at)) {
+            --r->facts.objectiveCount;
+            continue;
+        }
+        icon = Demo_Config(r, CONFIG_ICONS + now->icon);
+        Demo_Copy(entry->icon, sizeof(entry->icon), icon, strlen(icon));
+        entry->part = r->facts.partCount - 1;
+        entry->start = entry->end = r->time;
+        r->objectives[i].entry = r->facts.objectiveCount;
+        r->objectives[i].icon = now->icon;
+        memcpy(r->objectives[i].at, now->origin, sizeof(r->objectives[i].at));
+    }
+}
+
+static void Demo_Stays(demoReader_t *r)
+{
+    int slot;
+
+    for (slot = 0; slot < CLIENTS; ++slot) {
+        demoStay_t *stay = r->stays[slot] ? &r->facts.stays[r->stays[slot] - 1] : NULL;
+        int player = r->slotPlayer[slot];
+        demoTeam_t team = r->slotTeam[slot];
+
+        if (player < 0 || team == DEMO_TEAM_SPECTATOR) {
+            r->stays[slot] = 0;
+            continue;
+        }
+        if (stay)
+            stay->end = r->time;
+        if (stay && stay->player == player && stay->team == team)
+            continue;
+        stay = DEMO_ADD(r, stays, stayCount, 10, DEMO_MAX_STAYS);
+        if (!stay)
+            return;
+        stay->part = r->facts.partCount - 1;
+        stay->player = player;
+        stay->team = team;
+        stay->start = stay->end = r->time;
+        r->stays[slot] = r->facts.stayCount;
+    }
+}
+
+static void Demo_Places(demoReader_t *r, const demoSnapshot_t *snap)
+{
+    const playerState_t *ps = &snap->ps;
+    int i, keep = r->time >= r->nextPlace;
+
+    if (!r->wantPlaces || r->inKillCam)
+        return;
+    Demo_Stays(r);
+    if (keep)
+        r->nextPlace = r->time - r->time % PLACE_MSEC + PLACE_MSEC;
+    /* The view is the recorder's own, or that of the player whom the recorder watches after a death. */
+    if ((unsigned int)ps->clientNum < CLIENTS && ps->stats[0] > 0 && ps->pm_type < SPECTATING && !(ps->eFlags & DEAD))
+        Demo_PlayerPlace(r, ps->clientNum, ps->origin, ps->viewangles[1], keep);
+    for (i = 0; i < snap->numEntities && r->facts.stop == DEMO_STOP_NONE; ++i) {
+        const entityState_t *es = &r->entities[(snap->firstEntity + (unsigned int)i) & (RING - 1)];
+
+        if ((unsigned int)es->number >= ENTITIES)
+            continue;
+        if (es->eType == ENTITY_MISSILE)
+            Demo_Missile(r, es);
+        else if (es->eType == ENTITY_PLAYER && es->number < CLIENTS && es->number != ps->clientNum && !(es->eFlags & DEAD))
+            Demo_PlayerPlace(r, es->number, es->pos.trBase, es->apos.trBase[1], keep);
+    }
+    Demo_Objectives(r, ps);
+}
+
 static void Demo_KillCam(demoReader_t *r, int active)
 {
     if (active && !r->inKillCam) {
@@ -913,6 +1127,9 @@ static int Demo_UseSnapshot(demoReader_t *r, const demoSnapshot_t *snap, int ser
         shown -= snap->ps.deltaTime;
     Demo_KillCam(r, snap->ps.deltaTime != 0);
     Demo_Roster(r, snap);
+    Demo_Places(r, snap);
+    if (r->facts.stop != DEMO_STOP_NONE)
+        return 0;
     Demo_Obituaries(r, snap, shown);
     Demo_Shots(r, snap);
     return r->facts.stop == DEMO_STOP_NONE;
@@ -1100,6 +1317,11 @@ static int Demo_ReadGameState(demoReader_t *r, msg_t *msg)
     memset(r->events, 0, sizeof(r->events));
     memset(&r->viewEvents, 0, sizeof(r->viewEvents));
     memset(&r->held, 0, sizeof(r->held));
+    memset(r->seenAt, 0, sizeof(r->seenAt));
+    memset(r->flights, 0, sizeof(r->flights));
+    memset(r->stays, 0, sizeof(r->stays));
+    memset(r->objectives, 0, sizeof(r->objectives));
+    r->nextPlace = 0;
     r->snapshotCount = 1; /* so that "the one before" is never 0, the value of a cleared entry */
     r->haveTime = 0;
     /* Configstrings 5 and 6 hold the score of when a player last joined, so they are not used. */
@@ -1206,6 +1428,11 @@ demoFacts_t *DemoFacts_Open(demoRead_t read, void *context)
     return &r->facts;
 }
 
+void DemoFacts_WantPlaces(demoFacts_t *facts)
+{
+    ((demoReader_t *)facts)->wantPlaces = 1;
+}
+
 int DemoFacts_Read(demoFacts_t *facts, int messages)
 {
     demoReader_t *r = (demoReader_t *)facts;
@@ -1252,6 +1479,20 @@ static int Demo_KillOrder(const void *a, const void *b)
     return x->victim < y->victim ? -1 : x->victim > y->victim;
 }
 
+/* Each player's places together, one map after the other, a side at a time; the flights after them. */
+static int Demo_PlaceOrder(const void *a, const void *b)
+{
+    const demoSpot_t *x = (const demoSpot_t *)a, *y = (const demoSpot_t *)b;
+
+    if (x->part != y->part)
+        return x->part < y->part ? -1 : 1;
+    if (x->flight != y->flight)
+        return x->flight ? 1 : -1;
+    if (x->who != y->who)
+        return x->who < y->who ? -1 : 1;
+    return x->time < y->time ? -1 : x->time > y->time;
+}
+
 /* The round a moment lies in; the seconds after its end still belong to it. */
 static int Demo_RoundAt(const demoFacts_t *facts, int part, int64_t time)
 {
@@ -1284,6 +1525,8 @@ void DemoFacts_Finish(demoFacts_t *facts)
     }
     if (facts->killCount)
         qsort(facts->kills, (size_t)facts->killCount, sizeof(*facts->kills), Demo_KillOrder);
+    if (facts->placeCount)
+        qsort(facts->places, (size_t)facts->placeCount, sizeof(*facts->places), Demo_PlaceOrder);
     for (i = 0; i < facts->killCount; ++i)
         facts->kills[i].round = Demo_RoundAt(facts, facts->kills[i].part, facts->kills[i].time);
     for (i = 0; i < facts->bombCount; ++i)
@@ -1309,6 +1552,9 @@ void DemoFacts_Close(demoFacts_t *facts)
     free(facts->killCams);
     free(facts->fired);
     free(facts->index);
+    free(facts->places);
+    free(facts->objectives);
+    free(facts->stays);
     free(r);
 }
 #endif

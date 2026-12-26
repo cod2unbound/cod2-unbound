@@ -73,6 +73,7 @@ internal static partial class Program
             Equal(RecordingState.CannotBeRead, RecordingReading.From(new([.. Encoding.UTF8.GetBytes(whole), .. "x"u8], 0)).State);
             Equal(RecordingState.CannotBeRead, RecordingReading.From(null).State);
         });
+        RecordingMapCases(fixture.GetProperty("map"));
         Check("recording rows are read once, one at a time, and remembered", () => RecordingRowsAsync().GetAwaiter().GetResult());
         if (OperatingSystem.IsWindows())
             Check("the recording reader takes a large answer and ends a program that hangs, floods, crashes or is no longer wanted",
@@ -180,6 +181,7 @@ internal static partial class Program
         internal List<string> Paths { get; } = [];
         internal int MostAtOnce { get; private set; }
         public bool Available { get; set; } = true;
+        public Task<RecordingAnswer?> ReadPlacesAsync(string recording, CancellationToken cancellationToken) => Task.FromResult<RecordingAnswer?>(null);
 
         public async Task<RecordingAnswer?> ReadAsync(string recording, bool header, CancellationToken cancellationToken)
         {

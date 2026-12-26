@@ -52,6 +52,14 @@ internal sealed partial class WindowsLauncherSession
     /// <summary>What each recording says about itself, for Library › Demos, and the program that reads them.</summary>
     internal RecordingHeaders RecordingRows { get; }
     internal IRecordingReader RecordingReader { get; } = RecordingFixture.Reader ?? new WindowsRecordingReader(WindowsRecordingReader.InstalledTool);
+    /// <summary>The maps of recordings from above. Null when the map isn't on this computer or can't be drawn.</summary>
+    internal Task<MapPlan?> ReadMapPlanAsync(string map, CancellationToken cancellationToken)
+    {
+        string data = Setup.DataPath;
+        var plans = new MapPlans(RecordingFixture.Drawer ?? new WindowsRecordingReader(WindowsRecordingReader.InstalledDrawer), Path.Join(HomePath, MapPlans.Folder),
+            () => serverDownloads.List(HomePath, data).OrderByDescending(item => item.Date).Select(item => item.Path));
+        return plans.PlanAsync(map, data, cancellationToken);
+    }
     internal event Action? ClientStarted;
     /// <summary>Settings › Game Data › Game files. Its news comes back through the main window's queue.</summary>
     internal GameFilesChecker GameFiles { get; }

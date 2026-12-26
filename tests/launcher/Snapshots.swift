@@ -382,7 +382,7 @@ final class Watchdog: @unchecked Sendable {
     /// A window-driving check run by `--suite NAME`; snapshots.py runs every suite `--list-suites`
     /// prints, each with a private HOME below its output folder.
     struct Suite: Sendable { let name: String; let run: @MainActor @Sendable (URL) async -> Bool }
-    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions), Suite(name: "join-questions", run: ServersChecks.joinQuestions), Suite(name: "recording-page", run: RecordingChecks.run), Suite(name: "recording-press", run: RecordingChecks.press)] }
+    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions), Suite(name: "join-questions", run: ServersChecks.joinQuestions), Suite(name: "recording-page", run: RecordingChecks.run), Suite(name: "recording-press", run: RecordingChecks.press), Suite(name: "recording-map", run: RecordingChecks.map)] }
 
     /// The screens `--group pages` renders: the page screens and every Home, Servers, Library, Settings and About screen.
     static func inPagesGroup(_ screen: String) -> Bool {

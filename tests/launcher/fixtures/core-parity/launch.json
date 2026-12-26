@@ -1597,5 +1597,5 @@
       "problem" : "This start’s command line is 3,901 characters and Original 1.3 takes 3,899. Shorten or remove lines in Extra launch options in Settings › Advanced."
     }
   ],
-  "swiftRevision" : "a8e76dbd36e6c373c3445fb21da0fc3614ef4a98"
+  "swiftRevision" : "7747ecca724b161830ca2df06423aa26d3ee061f"
 }

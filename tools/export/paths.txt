@@ -58,6 +58,9 @@ tests/launcher/
 tests/packaging/
 tests/matches/
 tools/export/
+tools/mapplan/
+cmake/mapplan.cmake
+tests/hardening/map_plan.c
 tools/config-directory/
 tools/usage/
 tools/macos/

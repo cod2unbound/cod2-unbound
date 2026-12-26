@@ -110,6 +110,11 @@ include(${CMAKE_SOURCE_DIR}/cmake/demofacts.cmake)
 cod2_add_demofacts(-ffunction-sections -fdata-sections -Wno-duplicate-decl-specifier)
 target_compile_definitions(cod2_demofacts PRIVATE ${COD2_LINUX_DEFINITIONS})
 target_link_options(cod2_demofacts PRIVATE -Wl,--gc-sections -Wl,-z,noexecstack -Wl,--defsym,__mh_execute_header=0x1000)
+# export-begin: app
+include(${CMAKE_SOURCE_DIR}/cmake/mapplan.cmake)
+cod2_add_mapplan(-Wall)
+target_link_options(cod2_mapplan PRIVATE -Wl,-z,noexecstack)
+# export-end
 
 # export-begin: codx
 # CoD2x-layer units as one run, for the error and crash reports (cod2x_report.c).

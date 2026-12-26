@@ -4,7 +4,7 @@
  *
  * First a made-up recording, written with the engine's own message code: a warm-up, rounds, kills seen over
  * several snapshots, a repeated command, a kill cam, a bomb, half-time and a map change; and a second one with shots
- * and grenades. Every fact is checked.
+ * and grenades, and a third one with places. Every fact is checked.
  * Then the same file damaged in the ways a file can be. Then random changes to it and to the recordings given,
  * spread over several processes. To reach deep into a long recording quickly, a reader is stopped at many places
  * and copied, and each copy goes on with changed messages: changed as they lie in the file, or unpacked, changed
@@ -17,7 +17,9 @@
 #include "tools/demofacts/engine_parts.c"
 
 #include <assert.h>
+#include <math.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <signal.h>
 
 #include "made_recording.h"
@@ -38,6 +40,29 @@ static demoFacts_t *read_all(const byte *data, size_t size)
     demoFacts_t *facts = DemoFacts_Open(from_memory, &source);
 
     assert(facts);
+    while (DemoFacts_Read(facts, 7))
+        ;
+    DemoFacts_Finish(facts);
+    return facts;
+}
+
+static const char *places_json(const demoFacts_t *facts)
+{
+    outSize = 0;
+    outFailed = 0;
+    PutPlaces(facts, 0);
+    Put("", 1);
+    assert(!outFailed);
+    return out;
+}
+
+static demoFacts_t *read_places(const byte *data, size_t size)
+{
+    file_source_t source = { data, size, 0 };
+    demoFacts_t *facts = DemoFacts_Open(from_memory, &source);
+
+    assert(facts);
+    DemoFacts_WantPlaces(facts);
     while (DemoFacts_Read(facts, 7))
         ;
     DemoFacts_Finish(facts);
@@ -323,6 +348,244 @@ static void test_shots(void)
     DemoFacts_Close(facts);
 }
 
+/* ---- Places ---------------------------------------------------------------------------------------------- */
+
+static blob_t placed; /* the third recording */
+
+static void put(float *to, float x, float y, float z)
+{
+    to[0] = x;
+    to[1] = y;
+    to[2] = z;
+}
+
+static void show_missile(int entity, trType_t kind, float x, float z)
+{
+    entityState_t *es = &shown[shown_count++];
+
+    memset(es, 0, sizeof(*es));
+    es->number = entity;
+    es->eType = ENTITY_MISSILE;
+    es->pos.trType = kind;
+    es->pos.trTime = server_time;
+    put(es->pos.trBase, x, 0, z);
+    put(es->pos.trDelta, 100, 0, kind == TR_GRAVITY ? 400 : 0);
+}
+
+/* Ben (1) records and walks to the east, Ann (0) stands and looks north and goes out of sight, Cas (2) comes later. */
+static void make_places(void)
+{
+    objective_t *site = &view.objective[0], *bomb = &view.objective[3];
+    int i, end[2] = { -1, -1 };
+
+    begin_shots();
+    for (i = 0; i < 16; ++i)
+        view.objective[i].entNum = NO_ENTITY;
+    put(site->origin, 300, -400, 8);
+    site->state = OBJST_CURRENT;
+    site->icon = 1;
+    put(shown[0].pos.trBase, -10.75f, 2000.5f, -3);
+    shown[0].apos.trBase[1] = 90;
+    for (i = 0; i < 20; ++i) {              /* 0 to 950 */
+        put(view.origin, (float)(100 + i * 10), 0, 24);
+        view.viewangles[1] = (float)(-i);
+        shown_count = i < 10;
+        if (i == 15) {
+            show_missile(200, TR_GRAVITY, 500, 60);
+            shown[0].pos.trTime = server_time + 50; /* thrown in this snapshot */
+        }
+        if (i > 15) {
+            shown[0] = shown_before[0];
+            shown_count = 1;
+        }
+        tick(50);
+    }
+    memset(site, 0, sizeof(*site));         /* 1000: planted; the grenade lies still */
+    begin_message();
+    command("e \"\x14MP_EXPLOSIVESPLANTED\"");
+    site->entNum = NO_ENTITY;
+    put(bomb->origin, 305, -390, 8);
+    bomb->state = OBJST_CURRENT;
+    bomb->icon = 2;
+    shown_count = 0;
+    show_missile(200, TR_STATIONARY, 540, 0);
+    snapshot(50);
+    view.stats[0] = 0;                      /* 1050: Ben dies by Cas, who was never seen */
+    show_kill(300, 1, 2, 2);
+    tick(50);
+    shown_count = 1;
+    for (i = 0; i < 9; ++i)                 /* 1100 to 1500, dead, the grenade still lies there */
+        tick(50);
+    shown_count = 0;
+    crew[2].team = TEAM_SPECTATOR;          /* Cas leaves the side while the kill cam runs */
+    view.deltaTime = 1000;                  /* 1550 to 1950: a kill cam, with Cas in the view */
+    view.clientNum = 2;
+    view.stats[0] = 100;
+    put(view.origin, 7000, 7000, 7000);
+    for (i = 0; i < 9; ++i)
+        tick(50);
+    view.deltaTime = 0;                     /* 2000: Ben follows Ann */
+    view.clientNum = 0;
+    put(view.origin, 40, 50, 60);
+    view.viewangles[1] = 725;
+    tick(50);
+    view.stats[0] = 0;
+    show_kill(301, 0, 0, 12 | 0x80);        /* 2050: she dies by her own hand, seen a moment before */
+    tick(50);
+    append(&made, end, sizeof(end));
+    placed = made;
+}
+
+static void check_place(const demoSpot_t *place, int time, int who, demoTeam_t team, int x, int y, int z, int yaw)
+{
+    assert(place->part == 0 && place->time == time && place->who == who && place->team == team);
+    assert(place->at[0] == x && place->at[1] == y && place->at[2] == z && place->yaw == yaw);
+}
+
+static void test_places(void)
+{
+    demoFacts_t *facts = read_all(placed.data, placed.size), *with;
+    char *without = strdup(json(facts, 0, 0));
+    const demoSpot_t *flight;
+    const char *text;
+    int i, last = 0;
+
+    assert(without && !facts->placeCount && !facts->flightCount && !facts->objectiveCount && !facts->kills[0].victimPlaced);
+    DemoFacts_Close(facts);
+    with = read_places(placed.data, placed.size);
+    assert(!strcmp(without, json(with, 0, 0))); /* asking for places changes nothing else */
+    free(without);
+    assert(with->stop == DEMO_STOP_END && with->flightCount == 1);
+    for (i = 0; i < with->placeCount && !with->places[i].flight; ++i)
+        ;
+    assert(i == 8);
+    check_place(&with->places[0], 0, 0, DEMO_TEAM_ALLIES, -10, 2000, -3, 64);
+    check_place(&with->places[1], 250, 0, DEMO_TEAM_ALLIES, -10, 2000, -3, 64);
+    check_place(&with->places[2], 2000, 0, DEMO_TEAM_ALLIES, 40, 50, 60, 3);
+    check_place(&with->places[3], 0, 1, DEMO_TEAM_AXIS, 100, 0, 24, 0);
+    check_place(&with->places[4], 250, 1, DEMO_TEAM_AXIS, 150, 0, 24, 253);
+    check_place(&with->places[5], 500, 1, DEMO_TEAM_AXIS, 200, 0, 24, 249);
+    check_place(&with->places[6], 750, 1, DEMO_TEAM_AXIS, 250, 0, 24, 246);
+    check_place(&with->places[7], 1000, 1, DEMO_TEAM_AXIS, 290, 0, 24, 243);
+    /* At 750 thrown, at 850 and 950 in the air, from 1000 on it lies; that is told at once a second. */
+    flight = &with->places[8];
+    assert(with->placeCount == 8 + 4);
+    check_place(&flight[0], 750, 0, DEMO_TEAM_NONE, 500, 0, 60, 0);
+    check_place(&flight[1], 850, 0, DEMO_TEAM_NONE, 510, 0, 96, 0);
+    check_place(&flight[2], 950, 0, DEMO_TEAM_NONE, 520, 0, 124, 0);
+    last = flight[3].time;
+    check_place(&flight[3], last, 0, DEMO_TEAM_NONE, 540, 0, 0, 0);
+    assert(last >= 1000 && last <= 1100);
+
+    assert(with->killCount == 2 && with->kills[0].victimPlaced && !with->kills[0].attackerPlaced);
+    assert(with->kills[0].victimAt[0] == 290 && with->kills[0].victimAt[2] == 24);
+    assert(with->kills[1].victimPlaced && with->kills[1].attackerPlaced && with->kills[1].attackerAt[1] == 50);
+    assert(with->objectiveCount == 2 && !strcmp(with->objectives[0].icon, "objectiveA") && !strcmp(with->objectives[1].icon, "objective"));
+    assert(with->objectives[0].start == 0 && with->objectives[0].end == 1000 && with->objectives[0].at[1] == -400);
+    assert(with->objectives[1].start == 1000 && with->objectives[1].end == 2050 && with->objectives[1].at[0] == 305);
+
+    assert(with->stayCount == 3 && with->stays[0].player == 0 && with->stays[0].team == DEMO_TEAM_ALLIES);
+    for (i = 0; i < 3; ++i)
+        assert(with->stays[i].player == i && with->stays[i].start == 0 && with->stays[i].end == (i == 2 ? 1500 : 2050));
+
+    text = places_json(with);
+    puts(text);
+    fflush(stdout);
+    /* Ann by hand: 0, -10, 2000, -3, 64; 250, no step, 64; 1750, 50, -1950, 63, 3 */
+    assert(strstr(text, "{\"player\":0,\"team\":\"allies\",\"places\":\"ABOgHwVA9AMAAABArBtkux5+Aw==\"}"));
+    assert(strstr(text, "{\"victim\":[290,0,24],\"attacker\":null}"));
+    assert(strstr(text, "{\"start\":0,\"end\":1000,\"what\":\"siteA\",\"at\":[300,-400,8]}"));
+    assert(strstr(text, "{\"start\":1000,\"end\":2050,\"what\":\"bomb\",\"at\":[305,-390,8]}],\"planted\":[1000],\"killCams\":[[1550,2000]]}"));
+    DemoFacts_Close(with);
+}
+
+/* Places that no map can have, and numbers that are none. The message code of this test cannot write them, so the
+ * reader gets them as a snapshot. */
+static void test_odd_places(void)
+{
+    const float odd[] = { NAN, INFINITY, -INFINITY, 40000, -40000, 3e38f, -3e38f };
+    const int times[] = { 0, 50, INT_MIN, INT_MAX, -1 };
+    file_source_t source;
+    demoSnapshot_t snap;
+    demoReader_t *r;
+    entityState_t *ann, *thrown;
+    int i, k;
+
+    begin_shots();
+    tick(50);
+    source = (file_source_t){ made.data, made.size, 0 };
+    r = (demoReader_t *)DemoFacts_Open(from_memory, &source);
+    assert(r);
+    DemoFacts_WantPlaces(&r->facts);
+    while (DemoFacts_Read(&r->facts, 1))
+        ;
+    r->facts.stop = DEMO_STOP_NONE;
+    assert(r->facts.placeCount == 2);
+    memset(&snap, 0, sizeof(snap));
+    snap.numEntities = 2;
+    snap.ps = view;
+    ann = &r->entities[0];
+    thrown = &r->entities[1];
+    for (i = 0; i < 7; ++i) {
+        for (k = 0; k < 5; ++k) {
+            memset(ann, 0, 2 * sizeof(*ann));
+            ann->eType = ENTITY_PLAYER;
+            ann->pos.trBase[i % 3] = odd[i];
+            thrown->number = 200;
+            thrown->eType = ENTITY_MISSILE;
+            thrown->pos.trType = TR_GRAVITY;
+            thrown->pos.trTime = times[k];
+            put(thrown->pos.trBase, k & 1 ? odd[i] : 0, 0, 0);
+            put(thrown->pos.trDelta, 0, odd[i], 0);
+            memcpy(snap.ps.origin, view.origin, sizeof(view.origin));
+            snap.ps.viewangles[1] = odd[i];
+            snap.ps.objective[i].state = OBJST_CURRENT;
+            snap.ps.objective[i].entNum = NO_ENTITY;
+            snap.ps.objective[i].icon = 1;
+            snap.ps.objective[i].origin[i % 3] = odd[i];
+            r->snapshotCount++;
+            r->time += 300;
+            r->part->end = r->facts.length = r->time;
+            Demo_Places(r, &snap);
+            snap.ps.origin[i % 3] = odd[i];
+            snap.ps.viewangles[1] = 0;
+            r->snapshotCount++;
+            r->time += 300;
+            r->part->end = r->facts.length = r->time;
+            Demo_Places(r, &snap);
+        }
+    }
+    DemoFacts_Finish(&r->facts);
+    assert(!r->facts.objectiveCount && r->facts.placeCount > 2);
+    for (i = 0; i < r->facts.placeCount; ++i) /* those before, a look of 40000 degrees, and a grenade on its place */
+        for (k = 0; k < 3; ++k)
+            assert(r->facts.places[i].at[k] > -32000 && r->facts.places[i].at[k] < 32000);
+    places_json(&r->facts);
+    DemoFacts_Close(&r->facts);
+    free(made.data);
+}
+
+/* More flights than there is room for: it stops there, and what was read stays. */
+static void test_places_limit(void)
+{
+    demoFacts_t *facts;
+    int i;
+
+    begin_shots();
+    for (i = 0; i <= DEMO_MAX_FLIGHTS; ++i) {
+        begin_message();
+        command("n");
+        shown_count = 0;
+        show_missile(200 + i % 2, TR_LINEAR, 1, 2);
+        snapshot(50);
+    }
+    facts = read_places(made.data, made.size);
+    assert(facts->stop == DEMO_STOP_LIMIT && facts->flightCount == DEMO_MAX_FLIGHTS);
+    printf("demo_facts: the fullest list of flights makes %zu bytes of JSON\n", strlen(places_json(facts)));
+    DemoFacts_Close(facts);
+    free(made.data);
+}
+
 /* A new life that began between two snapshots, seen only by the player's event number going back: the round that is
  * missing from the magazine was not fired. A shot whose event is missing after the same gap still counts. */
 static void test_new_life(void)
@@ -519,6 +782,9 @@ static demoReader_t *copy_reader(const demoReader_t *from)
     COPY_LIST(index, 5);
     COPY_LIST(parts, 6);
     COPY_LIST(fired, 7);
+    COPY_LIST(places, 8);
+    COPY_LIST(objectives, 9);
+    COPY_LIST(stays, 10);
     to->part = to->facts.partCount ? &to->facts.parts[to->facts.partCount - 1] : NULL;
     return to;
 }
@@ -545,6 +811,7 @@ static void prepare(seed_t *seed)
     demoFacts_t *facts = DemoFacts_Open(from_memory, &source);
 
     assert(facts && total > 1);
+    DemoFacts_WantPlaces(facts);
     seed->places = total < PLACES ? total : PLACES;
     for (i = 0; i < seed->places; ++i) {
         seed->readers[i] = copy_reader((demoReader_t *)facts);
@@ -641,6 +908,23 @@ static void check_lists(const demoFacts_t *facts, int64_t most)
         assert(fired->shots >= 0 && fired->shots <= most && fired->grenades >= 0 && fired->grenades <= most);
         assert(fired->shots || fired->grenades);
     }
+    assert(facts->flightCount >= 0 && facts->flightCount <= DEMO_MAX_FLIGHTS);
+    for (i = 0; i < facts->placeCount; ++i) {
+        const demoSpot_t *place = &facts->places[i];
+        assert(place->part < facts->partCount && place->who < (place->flight ? facts->flightCount : facts->playerCount));
+        assert(place->time >= facts->parts[place->part].start && place->time <= facts->parts[place->part].end);
+        assert(place->team <= DEMO_TEAM_ALLIES && (!i || Demo_PlaceOrder(&place[-1], place) <= 0));
+    }
+    for (i = 0; i < facts->stayCount; ++i) {
+        const demoStay_t *stay = &facts->stays[i];
+        assert(stay->part >= 0 && stay->part < facts->partCount && stay->player >= 0 && stay->player < facts->playerCount);
+        assert(stay->start >= 0 && stay->start <= stay->end && stay->end <= facts->length && stay->team <= DEMO_TEAM_ALLIES);
+    }
+    for (i = 0; i < facts->objectiveCount; ++i) {
+        const demoObjective_t *objective = &facts->objectives[i];
+        assert(objective->part >= 0 && objective->part < facts->partCount && memchr(objective->icon, 0, sizeof(objective->icon)));
+        assert(objective->start >= 0 && objective->start <= objective->end && objective->end <= facts->length);
+    }
     for (i = 1; i < facts->indexCount; ++i)
         assert(facts->index[i - 1].time <= facts->index[i].time && facts->index[i - 1].offset <= facts->index[i].offset);
 }
@@ -701,6 +985,7 @@ static void one_file(const seed_t *seed, tally_t *tally)
         size -= roll(size < 64 ? (uint32_t)size : 64);
 
     r = copy_reader(seed->readers[place]);
+    r->wantPlaces = roll(4) != 0;
     source.data = copy_of(window, size ? size : 1); /* exact, so that a read past the end is seen */
     source.size = size;
     source.at = 0;
@@ -718,7 +1003,10 @@ static void one_file(const seed_t *seed, tally_t *tally)
     check_lists(&r->facts, (int64_t)(seed->offsets[place] + size));
     tally->stopped[r->facts.stop]++;
     if (!roll(16)) { /* the output, slower than the reading of a window */
-        json(&r->facts, (int)roll(2), (int)roll(2));
+        if (roll(2))
+            json(&r->facts, (int)roll(2), (int)roll(2));
+        else
+            places_json(&r->facts);
         tally->json++;
     }
     DemoFacts_Close(&r->facts);
@@ -727,13 +1015,14 @@ static void one_file(const seed_t *seed, tally_t *tally)
 
 static int random_changes(long files, int processes, int count, char **paths)
 {
-    seed_t *seeds = calloc((size_t)count + 2, sizeof(*seeds));
+    seed_t *seeds = calloc((size_t)count + 3, sizeof(*seeds));
     int pipes[2], i, failed = 0;
     time_t begun = time(NULL);
     tally_t all = { 0 }, part;
 
     assert(seeds && !pipe(pipes));
     seeds[count + 1].file = shot;
+    seeds[count + 2].file = placed;
     seeds[0].file = made;
     for (i = 0; i < count; ++i) {
         FILE *file = fopen(paths[i], "rb");
@@ -744,7 +1033,7 @@ static int random_changes(long files, int processes, int count, char **paths)
             append(&seeds[i + 1].file, buffer, got);
         fclose(file);
     }
-    for (i = 0; i <= count + 1; ++i)
+    for (i = 0; i <= count + 2; ++i)
         prepare(&seeds[i]);
     fflush(stdout);
     for (i = 0; i < processes; ++i) {
@@ -758,7 +1047,7 @@ static int random_changes(long files, int processes, int count, char **paths)
             for (n = 0; n < share; ++n) {
                 /* A reader that hangs on a file is a failure too. */
                 alarm(20);
-                one_file(&seeds[roll((uint32_t)count + 2)], &mine);
+                one_file(&seeds[roll((uint32_t)count + 3)], &mine);
             }
             if (write(pipes[1], &mine, sizeof(mine)) != (ssize_t)sizeof(mine))
                 _exit(3);
@@ -785,7 +1074,7 @@ static int random_changes(long files, int processes, int count, char **paths)
     }
     printf("demo_facts: %ld files (%ld unchanged as a control, %ld messages, %ld also written as JSON) from %d recordings in %d processes, "
            "%.0f s: end marker %ld, cut %ld, damaged %ld, limit %ld, not a recording %ld, other version %ld\n",
-           all.files, all.controls, all.messages, all.json, count + 2, processes, difftime(time(NULL), begun), all.stopped[DEMO_STOP_END],
+           all.files, all.controls, all.messages, all.json, count + 3, processes, difftime(time(NULL), begun), all.stopped[DEMO_STOP_END],
            all.stopped[DEMO_STOP_CUT], all.stopped[DEMO_STOP_DAMAGED], all.stopped[DEMO_STOP_LIMIT],
            all.stopped[DEMO_STOP_NOT_A_DEMO], all.stopped[DEMO_STOP_VERSION]);
     return failed || all.files != files;
@@ -798,6 +1087,10 @@ int main(int argc, char **argv)
     test_shots();
     test_new_life();
     test_shots_limit();
+    make_places();
+    test_places();
+    test_odd_places();
+    test_places_limit();
     test_played();
     memset(&made, 0, sizeof(made));
     memset(&view, 0, sizeof(view));

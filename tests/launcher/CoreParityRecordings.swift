@@ -6,7 +6,7 @@ enum RecordingsParity {
     static func build(root: URL) throws -> [String: Any] {
         let folder = root.appendingPathComponent("tests/launcher/fixtures/recordings")
         let weapons = try WeaponNames(data: Data(contentsOf: root.appendingPathComponent("launcher/Resources/WeaponNames.json")))
-        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".json") && !$0.contains(".header.") && !$0.contains(".index.") }.sorted()
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".json") && !$0.contains(".header.") && !$0.contains(".index.") && !$0.contains(".places.") && !$0.contains(".plan.") }.sorted()
         var pages: [[String: Any]] = []
         for file in files {
             let status: Int32 = file == "state-not-a-recording.json" ? 1 : 0
@@ -33,7 +33,7 @@ enum RecordingsParity {
             let start = plan.arguments.firstIndex(of: "+demo") ?? plan.arguments.count
             return ["time": time as Any? ?? NSNull(), "arguments": Array(plan.arguments[start...])]
         }
-        return ["pages": pages, "headers": rows, "launches": launches,
+        return ["map": try map(folder), "pages": pages, "headers": rows, "launches": launches,
                 "texts": texts.map { ["text": $0, "runs": runs($0)] as [String: Any] },
                 "times": times.map { ["milliseconds": $0, "shown": RecordingText.time($0), "spoken": RecordingText.spokenTime($0)] as [String: Any] },
                 "weapons": weaponFiles.map { ["file": $0, "shown": weapons.shown($0)] },
@@ -43,6 +43,102 @@ enum RecordingsParity {
                 "save": ["title": RecordingExport.sheetTitle, "message": RecordingExport.sheetMessage("Toujane · Search & Destroy"), "note": RecordingExport.note,
                          "kinds": RecordingExport.allCases.map { ["detail": $0.detail, "name": $0.fileName("toujane.sd_1110.dm_1")] },
                          "cells": ["=1+1", " +1", "-x", "@x", "a;=1", "a, -b", "＝1", "x=1", "a\"b", "|=x", ""].map { ["text": $0, "cell": RecordingExport.cell($0)] }] as [String: Any]]
+    }
+
+    /// The match seen from above: the made-up one of recording_map_fixture.py, moment by moment.
+    private static func map(_ folder: URL) throws -> [String: Any] {
+        func or(_ value: Any?) -> Any { value ?? NSNull() }
+        func answer(_ name: String) throws -> RecordingProgram.Answer { .init(output: try Data(contentsOf: folder.appendingPathComponent("made-up-map" + name)), status: 0) }
+        func point(_ point: RecordingPlaces.Point) -> [Int] { [point.x, point.y, point.z] }
+        // Lists of numbers are written as text, so that the file stays short: “x y z ago, x y z ago / x y z ago, …”.
+        func text(_ numbers: [Int]) -> String { numbers.map(String.init).joined(separator: " ") }
+        func way(_ pieces: [[RecordingMoment.Trailed]]) -> String { pieces.map { $0.map { text(point($0.at) + [$0.ago]) }.joined(separator: ", ") }.joined(separator: " / ") }
+        let given = try answer(".places.json"), drawn = try answer(".plan.json")
+        guard let facts = RecordingReading(try answer(".json")).facts, let places = RecordingPlaces.read(given, parts: facts.parts), let plan = MapPlan(drawn) else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+        let names = Dictionary(uniqueKeysWithValues: facts.players.map { ($0.id, RecordingText.runs($0.name).isEmpty ? "Player" : RecordingText.clean($0.name)) })
+        let parts = places.map { part -> [String: Any] in
+            let moment = RecordingMoment(part), words = RecordingMapWords(moment, names: names)
+            var times = Array(stride(from: part.start, to: part.end, by: 1130)) + [part.end]
+            times += part.kills.flatMap { [$0.time - 1, $0.time, $0.time + 1] }
+            let moments = times.map { time -> [String: Any] in
+                let round = moment.round(at: time)
+                return ["time": time, "round": round ?? -1, "spoken": moment.spoken(at: time, round: round.map { $0 + 1 }),
+                        "players": moment.players(at: time).map { mark -> [String] in
+                            let up = mark.at.map(plan.isUpstairs) ?? false
+                            return ["\(mark.player) \(mark.side.rawValue) \(mark.presence.rawValue) \(mark.at.map { text(point($0)) } ?? "–") \(mark.look) \(mark.since) \(up)", mark.word, mark.spoken("Ann", upstairs: up)]
+                        },
+                        "trails": moment.everyone.map { way(moment.trail($0, at: time)) },
+                        "flights": moment.flights(at: time).map { [text(point($0.at)), way($0.way)] },
+                        "marks": moment.marks(at: time).map { $0.what.rawValue + " " + text(point($0.at)) },
+                        "recent": [RecordingPlaces.killLine, RecordingPlaces.feed].map { text(moment.recent(at: time, within: $0).map(\.time)) }]
+            }
+            var heats: [[String: Any]] = []
+            let spans: [(RecordingPlaces.Span?, Int?)] = [(nil, nil)] + part.rounds.prefix(1).map { ($0, 1) }
+            for kind in RecordingHeat.Kind.allCases {
+                for (span, round) in spans {
+                    let some: [(RecordingHeat.Of, String?, RecordingPlaces.Side?)] = [(.everyone, nil, nil), (.side(.allies), nil, .allies), (.side(.axis), nil, .axis), (.player(0), names[0], nil), (.player(1), names[1], nil)]
+                    for (of, player, side) in some {
+                        let heat = RecordingHeat(part, kind, of: of, in: span), rounds = RecordingMapWords.rounds(part.rounds.count, chosen: round)
+                        let words = words.heat(kind, player: player, side: side, rounds: rounds, count: heat.count, placed: heat.points.count), note = self.note(part, names, kind, player, side)
+                        heats.append(["kind": kind.rawValue, "side": or(side?.rawValue), "player": or(player == nil ? nil : player == names[0] ? 0 : 1), "round": or(round),
+                                      "cells": text([heat.left, heat.top, heat.columns, heat.rows]), "strengths": Data(heat.strengths).base64EncodedString(), "points": heat.points.map { text(point($0)) }.joined(separator: ", "), "count": heat.count,
+                                      "words": [words.0, words.1], "note": or(note)])
+                    }
+                }
+            }
+            return ["everyone": moment.everyone, "recorder": or(words.recorder), "foot": [words.foot(narrow: false), words.foot(narrow: true)],
+                    "shares": [RecordingPlaces.Side.allies, .axis, .none].map { side -> [Any] in let share = moment.share(side); return [share.seen, share.all, or(share.percent), share.word] },
+                    "moments": moments, "heats": heats]
+        }
+        let pieces = RecordingSegment.all(facts, shown: Array(facts.parts.indices), stopsEarly: true)
+        let list = String(decoding: given.output, as: UTF8.self), ground = String(decoding: drawn.output, as: UTF8.self)
+        func changed(_ text: String, _ pairs: [(String, String)]) -> [String] {
+            pairs.map { from, to in precondition(text.contains(from), from); return text.replacingOccurrences(of: from, with: to) }
+        }
+        let badPlaces = changed(list, [("\"format\":1", "\"format\":2"), ("\"readable\":true", "\"readable\":false"), ("\"start\":0,\"tracks\"", "\"start\":1,\"tracks\""), ("[210,-90,8]", "[210,-90]"),
+                                       ("[210,-90,8]", "[210,-90,32001]"), ("\"siteB\"", "\"siteC\""), ("\"places\":\"", "\"places\":\"A"), ("\"places\":\"", "\"places\":\"AAAA"), ("\"places\":\"", "\"places\":\"////////"),
+                                       ("\"planted\":[48000]", "\"planted\":[-1]"), ("\"killCams\":[[35500,38000]]", "\"killCams\":[[35500]]"), ("\"stays\":", "\"stay\":")])
+        let badPlans = changed(ground, [("\"format\":1", "\"format\":2"), ("\"width\":24", "\"width\":25"), ("\"width\":24", "\"width\":-24"), ("\"width\":24", "\"width\":4097"), ("\"unit\":64", "\"unit\":0"),
+                                        ("\"left\":-768", "\"left\":-1000001"), ("\"low\":-20", "\"low\":130"), ("\"levels\":31", "\"levels\":30"), ("\"grass\"", "\"lava\""), ("\"ground\":\"", "\"ground\":\"AP8A"),
+                                        ("\"upstairs\":\"", "\"upstairs\":\"A")])
+        for bad in badPlaces { precondition(RecordingPlaces.read(.init(output: Data(bad.utf8), status: 0), parts: facts.parts) == nil, bad) }
+        for bad in badPlans { precondition(MapPlan(.init(output: Data(bad.utf8), status: 0)) == nil, bad) }
+        let segments: [[String: Any]] = pieces.map { ["part": $0.part, "start": $0.start, "end": $0.end, "label": $0.label, "round": or($0.round), "cut": $0.cut] }
+        let ways: [[String: Any]] = [0, 21_000, 22_000, 24_000, 24_001, 43_000, 65_999, 79_000].map { (time: Int) -> [String: Any] in
+            ["time": time, "previous": RecordingSegment.previous(pieces, from: time), "next": or(RecordingSegment.next(pieces, from: time))]
+        }
+        let scores: [[String: Any]] = [(0, 1), (1, 1), (1, 2), (1, 3), (1, 4), (2, 1)].map { (part: Int, round: Int) -> [String: Any] in
+            ["part": part, "round": round, "score": facts.scoreBefore(part: part, round: round)]
+        }
+        let grounds: [[Any]] = [0, 1, 2, 32, 33, 126, 249, 250, 255].map { (value: Int) -> [Any] in
+            let ground = MapPlan.ground(UInt8(value))
+            return [value, or(ground?.kind.rawValue), or(ground?.level)]
+        }
+        // Somebody walks past two others: the names give way, come back later than they left, and keep their side.
+        var before: [Int: Bool] = [:]
+        let named: [String] = stride(from: 0, through: 200, by: 5).map { (step: Int) -> String in
+            let walking = MapNameWish(player: 2, x: Double(step), y: 96, half: 20, rank: step > 150 ? 0 : 2)
+            let wishes: [MapNameWish] = [MapNameWish(player: 0, x: 100, y: 100, half: 30, rank: 1), MapNameWish(player: 1, x: 140, y: 110, half: 12, lines: 2, rank: 3), walking,
+                                         MapNameWish(player: 3, x: 104, y: 128, half: 16, rank: 4)]
+            before = MapNameWish.place(wishes, before: before)
+            let sorted = before.sorted { $0.key < $1.key }
+            return sorted.map { "\($0.key) " + ($0.value ? "above" : "below") }.joined(separator: ", ")
+        }
+        let some = Array(stride(from: 0, to: 256, by: 5)).map { UInt8($0) }
+        let tones: [[String]] = [MapTones.dark, MapTones.light].map { (tones: MapTones) -> [String] in
+            let map: [Int] = [tones.outside, tones.wall] + tones.ground
+            let marks: [Int] = [tones.text, tones.dim, tones.halo, tones.site, tones.allies, tones.axis, tones.none, tones.bomb]
+            let ground: [Int] = some.map { MapTones.ground($0, dark: tones == .dark) }
+            let heat: [Int] = some.flatMap { (strength: UInt8) -> [Int] in let found = tones.heat(strength); return [found.tone, found.cover] }
+            return [text(map), text(marks + tones.heat), text(ground), text(heat)]
+        }
+        let words: [String] = [RecordingMapWords.reading, RecordingMapWords.noPicture, RecordingMapWords.noPlaces, RecordingMapWords.rounds(0, chosen: nil), RecordingMapWords.rounds(1, chosen: nil), RecordingMapWords.rounds(13, chosen: 7)]
+        return ["parts": parts, "badPlaces": badPlaces, "badPlans": badPlans, "segments": segments, "ways": ways, "scores": scores, "grounds": grounds, "names": named, "tones": tones, "words": words]
+    }
+    private static func note(_ part: RecordingPlaces, _ names: [Int: String], _ kind: RecordingHeat.Kind, _ player: String?, _ side: RecordingPlaces.Side?) -> String? {
+        RecordingMapWords(RecordingMoment(part), names: names).heatNote(kind, player: player, side: side)
     }
 
     private static func runs(_ text: String) -> [[String: Any]] { RecordingText.runs(text).map { ["text": $0.text, "code": $0.code] } }
