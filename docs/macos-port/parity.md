@@ -204,8 +204,9 @@ The stored weight is the nearest single-precision value to 0.2. Multiplying
 by five in double precision gives just over one. A single-precision product
 rounds to one before the ceiling. At the default 0.5 both agree.
 `tests/lp64/game/main_votes.py` exercises the production vote at expiry and
-the rank comparator. It substitutes the sort to inspect its arguments, so
-it cannot establish a particular library's tie order.
+the rank comparator. Its `rank-sort` case passes the comparator to the
+host's `qsort` and logs the resulting slot order. Either permutation of
+the two tied players is valid. The other rows must keep their order.
 
 The state hash includes entity type but cannot identify which field changed
 from the checksum alone. It does not record vote messages, scoreboard rows

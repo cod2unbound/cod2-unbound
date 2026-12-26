@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
-CASES = ['rank-counts', 'rank-comparator', 'vote-execute', 'vote-early',
+CASES = ['rank-counts', 'rank-comparator', 'rank-sort', 'vote-execute', 'vote-early',
          'vote-expiry', 'vote-rollover-pending', 'vote-rollover-expired',
          'vote-rollover-schedule-early', 'vote-rollover-schedule-expiry',
          'exit-level', 'exit-no-log']
@@ -41,11 +41,14 @@ if a.case and 'allocator' in a.case:
 production.write_bytes(production_text)
 objects = []
 for path in [production, ROOT / 'tests/lp64/game/main_votes.c']:
-    # GCC's global ASan registration keeps the unrelated entityHandlers
-    # table and its entire callback graph alive through --gc-sections.
     extra = []
-    if path == production and sys.platform == 'linux' and 'clang' not in Path(flags[0]).name:
-        extra = ['--param=asan-globals=0']
+    if path == production:
+        # Only intercept CalculateRanks. The fixture calls libc's own qsort.
+        extra.append('-Dqsort=CaptureRankSort')
+        # GCC's global ASan registration keeps the unrelated entityHandlers
+        # table and its entire callback graph alive through --gc-sections.
+        if sys.platform == 'linux' and 'clang' not in Path(flags[0]).name:
+            extra.append('--param=asan-globals=0')
     obj = out / (path.stem + '.o')
     with (out / (path.stem + '.compile.log')).open('w') as log:
         subprocess.run([*flags, *extra, '-c', str(path), '-o', str(obj)], cwd=ROOT,

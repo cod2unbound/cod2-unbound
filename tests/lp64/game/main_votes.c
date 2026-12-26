@@ -18,7 +18,7 @@ const dvar_t *g_maxclients = &maxclients;
 const dvar_t *g_voteAbstainWeight = &abstain;
 const dvar_t *g_banIPs;
 static int commandCount, messageCount, configCount, logCount;
-static int exitMode, sortCount;
+static int exitMode, sortCount, useLibcSort;
 static int (*rankCompare)(const void *, const void *);
 static char command[128], message[128];
 
@@ -106,13 +106,15 @@ int FS_Write(const void *buffer, int length, fileHandle_t handle)
     ++logCount;
     return length;
 }
-/* qsort is a seam so the exact production static comparator can be exercised. */
-void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
+/* Inspect the unsorted slots and comparator separately from the host sort. */
+void CaptureRankSort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
 {
     assert(base == level.sortedClients && count == (size_t)level.numConnectedClients);
     assert(size == sizeof(int) && level.bUpdateScoresForIntermission == 0);
     rankCompare = compare;
     ++sortCount;
+    if (useLibcSort)
+        qsort(base, count, size, compare);
 }
 static void Reset(void)
 {
@@ -124,7 +126,7 @@ static void Reset(void)
     maxclients.current.integer = 4;
     abstain.current.value = 0.5f;
     commandCount = messageCount = configCount = logCount = sortCount = 0;
-    exitMode = 0;
+    exitMode = useLibcSort = 0;
     rankCompare = NULL;
     command[0] = message[0] = 0;
 }
@@ -171,6 +173,38 @@ static void RankComparator(void)
     assert(rankCompare(&a, &a) == 0);
     clients[0].sess.connected = CON_CONNECTING; Pair(1, -1);
     clients[1].sess.connected = CON_CONNECTING; Pair(1, 1);
+}
+static void RankSort(void)
+{
+    Reset();
+    useLibcSort = 1;
+    for (int i = 0; i < 8; ++i) {
+        clients[i].sess.connected = CON_CONNECTED;
+        clients[i].sess.cs.team = TEAM_FREE;
+        clients[i].sess.score = 10;
+    }
+    clients[0].sess.deaths = 4;
+    clients[1].sess.cs.team = TEAM_SPECTATOR;
+    clients[2].sess.connected = CON_CONNECTING;
+    clients[3].sess.deaths = 2;
+    clients[4].sess.connected = CON_DISCONNECTED;
+    clients[5].sess.cs.team = TEAM_SPECTATOR;
+    clients[5].sess.score = 50;
+    clients[6].sess.deaths = 2;
+    clients[7].sess.score = 11;
+    clients[7].sess.deaths = 8;
+    CalculateRanks();
+    assert(sortCount == 1 && level.bUpdateScoresForIntermission == 1);
+    assert(level.numConnectedClients == 7 && level.numVotingClients == 4);
+    const int *slots = level.sortedClients;
+    printf("libc rank order:");
+    for (int i = 0; i < level.numConnectedClients; ++i)
+        printf(" %d", slots[i]);
+    puts("");
+    assert(slots[0] == 7 && slots[3] == 0);
+    /* Equal scores and deaths give no guarantee of stable order. */
+    assert((slots[1] == 3 && slots[2] == 6) || (slots[1] == 6 && slots[2] == 3));
+    assert(slots[4] == 1 && slots[5] == 5 && slots[6] == 2);
 }
 static void BeginVote(void)
 {
@@ -289,6 +323,7 @@ int main(int argc, char **argv)
     assert(argc == 2);
     if (!strcmp(argv[1], "rank-counts")) RankCounts();
     else if (!strcmp(argv[1], "rank-comparator")) RankComparator();
+    else if (!strcmp(argv[1], "rank-sort")) RankSort();
     else if (!strcmp(argv[1], "vote-execute")) VoteExecute();
     else if (!strcmp(argv[1], "vote-early")) VoteEarly();
     else if (!strcmp(argv[1], "vote-expiry")) VoteExpiry();
