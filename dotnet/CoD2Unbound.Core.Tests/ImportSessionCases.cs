@@ -148,6 +148,20 @@ internal static partial class Program
             Equal(1, store.Store.History.Count);
         });
 
+        Check("Linux import keeps local device settings and accepts the SDL GUI key", () =>
+        {
+            const string text = "seta r_mode 4\nseta in_mouse 1\nbind COMMAND +attack\n";
+            var linux = NewSession(text, ConfigImportPlatform.Windows, ConfigImportPlatform.Linux);
+            Equal(2, linux.Rows.Count(row => row.PlatformNote?.Contains("Linux") == true));
+            Equal(true, linux.Rows[2].CanSelect);
+            var native = NewSession(text, ConfigImportPlatform.Windows);
+            Equal(true, native.Rows[0].PlatformNote?.Contains("Mac") == true);
+            Equal(false, native.Rows[2].CanSelect);
+            var windows = NewSession(text, destination: ConfigImportPlatform.Windows);
+            Equal(true, windows.Rows[0].PlatformNote?.Contains("PC") == true);
+            Equal(false, windows.Rows[2].CanSelect);
+        });
+
         Check("Windows destination keeps device settings machine-owned for any source", () =>
         {
             var session = NewSession("seta sensitivity 6\nseta r_mode 4\nseta in_mouse 1\nbind COMMAND +attack\n",

@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace CoD2Unbound.Core;
 
-public enum ConfigImportPlatform { Native, Windows }
+public enum ConfigImportPlatform { Native, Windows, Linux }
 public enum ConfigImportMode { Review, Everything }
 
 public abstract record ConfigImportTarget
