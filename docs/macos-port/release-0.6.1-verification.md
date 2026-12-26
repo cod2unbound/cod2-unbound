@@ -58,15 +58,30 @@ in these checks.
 ## The Windows launcher
 
 **It could close by itself just after it opened.** 8 of 189 starts did, with several
-launchers side by side. Another program held the file for the list of the taskbar
-button, and the answer was not handled. With the file held on purpose, or refused,
-the repaired launcher stayed open, and none of 156 further starts closed.
+launchers side by side. Windows could not write the file for the list of the taskbar
+button, and that answer was not handled. With the file held on purpose, or refused,
+one launcher alone closed every time before the repair and stayed open after it. None
+of 156 further starts, again side by side, closed.
 
 **It could stay without a window after it was closed.** An object that needed the
 thread of the closed window held the program for good. That was made to happen on
 purpose, also in a copy without this release's other change to the close. The
 program now ends itself five seconds after its window has closed. All 156 closes
-ended without an error, half of them on the way an update takes.
+ended without an error, half of them on the way an update takes, with a stand-in for
+Setup.
+
+**An update could end with the old version.** Windows can hold the launcher's file for
+a moment after the launcher has ended: 41 ms in one of twelve measured closes. Setup
+looked once and gave up. That was seen once, while the test itself kept the file
+held longer. Setup now waits up to five seconds. The Setup of this source, started the
+way the launcher starts it, then replaced a running 0.6.0 and a running 0.5.3 and
+opened the new version.
+
+**From the button to the new version.** A launcher of this source that called itself
+0.5.2 was offered the released, signed Setup of 0.5.3 by a list on the same computer. It
+downloaded and checked it, closed, and 0.5.3 opened, also when an object was held on
+purpose while it closed. A Setup without a signature was refused, and the launcher
+stayed open and said so. The signed Setup of 0.6.1 itself has not been through this yet.
 
 A crash at the very end, seen once in a test on 23 December, did not come back and
 could not be made to happen.
@@ -74,7 +89,9 @@ could not be made to happen.
 **Also seen on Windows:** Join Again, the sheet that names a missing game file, the
 game's own keys in Binds, a refused game folder, the notice about too many custom
 files, the update window at 1280 x 800, "up to date" only after a check, and the
-uninstaller, which left another copy of the game as it was, byte for byte.
+uninstaller, which left another copy of the game as it was, byte for byte. The
+questions before a join, the report form, the update window and the uninstaller were
+also looked at with Windows at 200 percent.
 
 ## The Mac launcher
 
@@ -102,7 +119,7 @@ settings was watched to its end on Windows. 0.5.3 left its values in the player'
 config; this version gave back what was there, in both editions.
 
 **Posters.** In Downtown the same poster was on top at each of seven starts on the
-Mac, with Metal and OpenGL.
+Mac, with Metal and OpenGL, and at each of eight on Windows, in both editions.
 
 ## The browser version
 
