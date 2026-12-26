@@ -204,7 +204,9 @@ const char *DL_FailureReason(void)
 
 int DL_FailureIsLocal(void)
 {
-    return !strcmp(dl_reason, "not enough disk space") || !strcmp(dl_reason, "the file could not be written");
+    return !strcmp(dl_reason, "not enough disk space")           ? DL_NO_ROOM
+           : !strcmp(dl_reason, "the file could not be written") ? DL_NOT_WRITABLE
+                                                                 : 0;
 }
 
 static long long DL_Number(const char *text)
@@ -443,7 +445,7 @@ static size_t DL_StoreBytes(const void *data, size_t bytes)
     }
     errno = 0;
     written = fwrite(data, 1, bytes, dl_fp);
-    if (dl_web && written != bytes && !dl_reason[0])
+    if (written != bytes && !dl_reason[0])
         DL_SetReason(errno == ENOSPC ? "not enough disk space" : "the file could not be written");
     dl_bytesRead += (long long)written;
     (*(LegacyHacks **)imp_legacyHacks)->cl_downloadCount = (int)dl_bytesRead;
@@ -684,11 +686,12 @@ static void DL_Teardown(void)
 #if defined(COD2_X64)
         /* Buffered writes can fail only when close flushes them. Do not let
          * the engine rename an incomplete file after a successful transfer. */
+        errno = 0;
         if (fclose(dl_fp) != 0 && dl_status == DL_STATUS_DONE) {
+            const char *reason = errno == ENOSPC ? "not enough disk space" : "the file could not be written";
             dl_status = DL_STATUS_FAILED;
             Com_Printf("DL_DownloadLoop: could not finish writing '%s'\n", dl_localName);
-            if (dl_web)
-                DL_SetReason("the file could not be written");
+            DL_SetReason(reason);
         }
 #else
         fclose(dl_fp);

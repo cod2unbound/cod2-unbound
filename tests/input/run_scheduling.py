@@ -72,7 +72,7 @@ selections = {
     'src/PC/client_mp/cl_input.c': ['CL_WritePacketDbg', 'CL_WritePacket', 'CL_SendCmdInternal'],
     'src/PC/client_mp/cl_main_mp.c': ['CL_ClearStaticDownload', 'CL_AddReliableCommand_core',
         'CL_BeginDownload', 'CL_DownloadsComplete', 'CL_NextDownload', 'CL_InitDownloads', 'CL_Disconnect'],
-    'src/PC/client_mp/cl_parse_mp.c': ['CL_DownloadBlockNumber', 'CL_RefuseDownload', 'CL_SameWWWRetry',
+    'src/PC/client_mp/cl_parse_mp.c': ['CL_DownloadBlockNumber', 'CL_DiskLacks', 'CL_CannotKeepFile', 'CL_RefuseDownload', 'CL_SameWWWRetry',
         'CL_ReportWWWRetry', 'CL_RetryWWWFromServer', 'CL_ParseDownload', 'CL_ParseWWWDownload', 'CL_WWWDownload'],
 }
 generated = ''

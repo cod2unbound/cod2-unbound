@@ -127,6 +127,19 @@ int main(void)
     assert(!cls.wwwDlInProgress && cls.wwwDlDisconnected && cancels == 1);
     printf("start failure: %s\n", events); assert(!unlink(staged));
 
+    /* No room on this computer: it ends with what to do, and the game server is not asked for the file. */
+    for (int disconnected = 0; disconnected < 2; ++disconnected) {
+        prepare(disconnected); strcpy(cls.servername, "127.0.0.1:28960"); strcpy(cls.downloadList, "@a@b");
+        beginFails = 1; failureLocal = DL_NO_ROOM; failureReason = "not enough disk space";
+        msg_t full = {0}; CL_ParseWWWDownload(&full);
+        assert(!strcmp(events, "wwwdl ack|begin|cancel|error|") && errors == 1 && !cls.downloadList[0] && !wwwRetry.pending);
+        assert(strstr(errorText, "Not enough room for main/map.iwd.")); assert(!unlink(staged));
+        prepare(disconnected); strcpy(cls.servername, "127.0.0.1:28960"); parse();
+        failureLocal = DL_NO_ROOM; failureReason = "not enough disk space"; downloadStatus = DL_STATUS_FAILED; CL_WWWDownload();
+        assert(!strcmp(events, "poll|remove|cancel|error|") && errors == 1 && !queued[0] && !nextDownloads && !cls.wwwDlInProgress);
+        assert(strstr(errorText, "Not enough room for main/map.iwd.") && access(staged, F_OK));
+    }
+
     prepare(0); parse(); motd = 1; downloadStatus = DL_STATUS_DONE; CL_WWWDownload();
     assert(!strcmp(events, "poll|motd-read|motd-set|motd-free|") && !cls.wwwDlInProgress && !nextDownloads);
     events[0] = 0; cls.wwwDlInProgress = 1; downloadStatus = DL_STATUS_FAILED; CL_WWWDownload();

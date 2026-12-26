@@ -47,6 +47,15 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 These fixes are in the source code but in no Mac or Windows program yet. They
 come with the next Mac and Windows release.
 
+- In the CoD2x edition, a map that loads slowly from a slow disk is no longer
+  taken for a freeze. The game could offer to close itself in the middle of a
+  first load. A real freeze is still noticed.
+- When a map or mod from a server does not fit on your disk, the join ends at once
+  and the game says so. It used to fetch the file a second time, slowly, until
+  the disk was full.
+- When a mod has more menus than the game can load, the game says so, also when a
+  server sends the mod. It used to blame the memory or to name a part of the
+  program. The log keeps this line, and any other error that ends the game.
 - Of two posters that hang over each other, the same one is always on top. It
   could change from one start of a map to the next.
 - Watching a recording leaves your own settings alone. A server can change a

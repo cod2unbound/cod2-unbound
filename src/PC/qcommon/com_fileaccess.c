@@ -19,9 +19,22 @@
 #include <sys/stat.h>
 #endif
 
+#if COD2_FREEZE_WATCH
+extern void Sys_LoadingProgress(void);
+#endif
+
 size_t FS_FileRead(void *ptr, size_t size, size_t nitems, FILE *stream)
 {
+#if COD2_FREEZE_WATCH
+    /* Every read of the game ends here. A slow disk can need longer for one map than the freeze watch
+     * waits for a frame; what arrives says that the game goes on. A read that gets nothing says nothing. */
+    size_t got = fread(ptr, size, nitems, stream);
+    if (got)
+        Sys_LoadingProgress();
+    return got;
+#else
     return fread(ptr, size, nitems, stream);
+#endif
 }
 
 size_t FS_FileWrite(const void *ptr, size_t size, size_t nitems, FILE *stream)

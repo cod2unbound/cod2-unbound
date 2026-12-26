@@ -482,6 +482,16 @@ static const char *Com_FatalErrorText(void)
 #define Com_FatalErrorText() com_errorMessage
 #endif
 
+#if defined(COD2_X64)
+/* Sys_Error shows its text and ends the game, but the log file never had it. */
+static void Com_LogFatalError(void)
+{
+    Com_PrintMessage((print_msg_type_t)4, va("********************\nERROR: %s\n********************\n", Com_FatalErrorText()));
+}
+#else
+#define Com_LogFatalError() ((void)0)
+#endif
+
 void Com_Error(errorParm_t code, const char *fmt, ...)
 {
 #if !COD2_APPLE_SDK || !defined(DEDICATED)
@@ -1938,6 +1948,7 @@ static BM_NOINLINE void Com_ErrorCleanup(void)
 
     if ((unsigned int)(errorcode - 1) > 2) {
 
+        Com_LogFatalError();
         Sys_Error("%s", Com_FatalErrorText());
     }
 
@@ -3264,6 +3275,7 @@ void Com_Init(char *commandLine)
     COD2_NATIVE_TRACE_ONLY(
     Com_Printf("[REALERROR] %s\n", com_errorMessage);
     )
+    Com_LogFatalError();
     Sys_Error("Error during initialization:\n%s\n", Com_FatalErrorText());
 }
 

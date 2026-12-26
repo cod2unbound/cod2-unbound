@@ -143,6 +143,8 @@ int DL_BeginDownload(const char *local, const char *remote, int debug)
     return 1;
 }
 const char *DL_FailureReason(void) { return ""; }
+int DL_FailureIsLocal(void) { return 0; }
+int CL_ClearStaticDownload(void) { return 0; }
 void Com_Printf(const char *fmt, ...) { (void)fmt; }
 void Com_DPrintf(const char *fmt, ...) { (void)fmt; }
 void Com_Error(int code, const char *fmt, ...)
