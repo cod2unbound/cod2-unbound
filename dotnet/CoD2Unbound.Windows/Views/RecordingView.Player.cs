@@ -91,14 +91,17 @@ public sealed partial class RecordingView
         about.TextWrapping = TextWrapping.NoWrap;
         about.TextTrimming = TextTrimming.CharacterEllipsis;
         about.VerticalAlignment = VerticalAlignment.Center;
-        var top = Columns(12, GridLength.Auto, GridLength.Auto, GridLength.Auto, new(1, GridUnitType.Star));
+        var top = Columns(12, GridLength.Auto, GridLength.Auto, GridLength.Auto, new(1, GridUnitType.Star), GridLength.Auto);
         Put(top, 0, allPlayers);
         if (TeamMark(shown.Team) is { } mark)
             Put(top, 1, mark);
         // A very long name leaves the button in its place.
-        name.MaxWidth = Math.Max(120, (PlayerRoom.ActualWidth > 0 ? PlayerRoom.ActualWidth : Players.ActualWidth) * 0.55);
+        name.MaxWidth = Math.Max(120, (PlayerRoom.ActualWidth > 0 ? PlayerRoom.ActualWidth : Players.ActualWidth) * 0.4);
         Put(top, 2, name);
         Put(top, 3, about);
+        var showOnMap = new Button { Style = StyleFor("LauncherButton"), Content = "Show on the Map" };
+        showOnMap.Click += (_, _) => ShowMap((part.Id, shown.Id));
+        Put(top, 4, showOnMap);
         PlayerBody.Children.Add(top);
 
         PlayerBody.Children.Add(Rows(RecordingPage.Figures(shown), built.Figures, figure =>
@@ -203,18 +206,24 @@ public sealed partial class RecordingView
     }
 
     /// <summary>A player's team by shape as well as colour; nothing in a mode without teams.</summary>
-    private Shape? TeamMark(string? team)
+    private Shape? TeamMark(string? team) => TeamMark(team, ActualTheme, contrast);
+
+    /// <param name="hollow">For somebody who can't be seen just now.</param>
+    internal static Shape? TeamMark(string? team, ElementTheme theme, bool contrast, bool hollow = false)
     {
         if (team is null)
             return null;
         bool allies = team == "Allies";
-        var ink = ThemeBrush(allies ? "allies" : "axis", ActualTheme, contrast);
+        var ink = ThemeBrush(allies ? "allies" : "axis", theme, contrast);
         Shape mark = allies ? new Ellipse { Width = 10, Height = 10 } : new Rectangle
         {
             Width = 8.6, Height = 8.6, RadiusX = 2, RadiusY = 2, RenderTransformOrigin = new(0.5, 0.5),
             RenderTransform = new Microsoft.UI.Xaml.Media.RotateTransform { Angle = 45 }
         };
-        mark.Fill = ink;
+        if (hollow)
+            (mark.Stroke, mark.StrokeThickness) = (ink, 2);
+        else
+            mark.Fill = ink;
         mark.VerticalAlignment = VerticalAlignment.Center;
         return mark;
     }

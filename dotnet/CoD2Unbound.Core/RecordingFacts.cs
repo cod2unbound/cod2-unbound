@@ -179,6 +179,8 @@ public interface IRecordingReader
 {
     bool Available { get; }
     Task<RecordingAnswer?> ReadAsync(string recording, bool header, CancellationToken cancellationToken);
+    /// <summary>Where everyone was.</summary>
+    Task<RecordingAnswer?> ReadPlacesAsync(string recording, CancellationToken cancellationToken);
 }
 
 public enum RecordingState
@@ -246,4 +248,6 @@ internal sealed record RecordingEnvelope
 [JsonSerializable(typeof(RecordingFacts))]
 [JsonSerializable(typeof(RecordingEnvelope))]
 [JsonSerializable(typeof(RecordingHeaderRecord))]
+[JsonSerializable(typeof(PlacesAnswer))]
+[JsonSerializable(typeof(PlanAnswer))]
 internal sealed partial class RecordingJson : JsonSerializerContext;

@@ -6,29 +6,36 @@ using Microsoft.Win32.SafeHandles;
 
 namespace CoD2Unbound.Windows.Platform;
 
-/// <summary>Starts demofacts.exe, which lies beside the launcher, on one recording. It has no window, gets only its two
+/// <summary>Starts demofacts.exe, which lies beside the launcher, on one recording, or mapplan.exe on one map. The program has no window, gets only its two
 /// pipes, and ends with everything it started when its time is up, its answer grows too large or nobody waits for it.</summary>
-internal sealed class WindowsRecordingReader(string tool, TimeSpan? timeLimit = null) : IRecordingReader
+internal sealed class WindowsRecordingReader(string tool, TimeSpan? timeLimit = null) : IRecordingReader, IMapDrawer
 {
     internal static string InstalledTool => Path.Join(AppContext.BaseDirectory, "demofacts.exe");
+    internal static string InstalledDrawer => Path.Join(AppContext.BaseDirectory, "mapplan.exe");
 
     public bool Available => File.Exists(tool);
 
     public Task<RecordingAnswer?> ReadAsync(string recording, bool header, CancellationToken cancellationToken) =>
-        Task.Factory.StartNew(() => Read(recording, header, cancellationToken), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        AskAsync(header ? ["--header"] : [], [recording], cancellationToken);
 
-    private RecordingAnswer? Read(string recording, bool header, CancellationToken cancellationToken)
+    public Task<RecordingAnswer?> ReadPlacesAsync(string recording, CancellationToken cancellationToken) => AskAsync(["--places"], [recording], cancellationToken);
+
+    public Task<RecordingAnswer?> DrawAsync(string map, IReadOnlyList<string> archives, CancellationToken cancellationToken) => AskAsync([map], archives, cancellationToken);
+
+    private Task<RecordingAnswer?> AskAsync(string[] words, IReadOnlyList<string> paths, CancellationToken cancellationToken) =>
+        Task.Factory.StartNew(() => Read(words, paths, cancellationToken), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    private RecordingAnswer? Read(string[] words, IReadOnlyList<string> paths, CancellationToken cancellationToken)
     {
         using var ending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         ending.CancelAfter(timeLimit ?? RecordingAnswer.TimeLimit);
-        if (cancellationToken.IsCancellationRequested || recording.Contains('"'))
+        if (cancellationToken.IsCancellationRequested || paths.Any(path => path.Contains('"')))
             return null;
         try
         {
             using var job = CreateJob();
             using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
-            string path = "\"" + recording + "\"";
-            var start = new EngineProcessStart(tool, Path.GetDirectoryName(tool)!, "", header ? ["--header", path] : [path], []);
+            var start = new EngineProcessStart(tool, Path.GetDirectoryName(tool)!, "", [.. words, .. paths.Select(path => "\"" + path + "\"")], []);
             using var process = NativeEngineStart.Start(start, pipe, hostedServer: false, out _, job);
             pipe.DisposeLocalCopyOfClientHandle();
             // Ending the job closes the pipe's other end, which ends the reading below.
