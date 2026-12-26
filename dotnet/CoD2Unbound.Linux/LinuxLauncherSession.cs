@@ -23,6 +23,8 @@ internal sealed class LinuxLauncherSession
     internal LinuxProcessSupervisor Processes { get; }
     internal LinuxConfigStudio Configs { get; }
     internal GameLifecycle Game { get; }
+    internal LinuxMediaFiles Media { get; }
+    internal MediaLibrary Library { get; }
     internal GameFilesChecker Check { get; }
     internal string Home => paths.Data.Root;
     internal bool Ready => completed && Setup.Step == SetupStep.Complete;
@@ -42,9 +44,11 @@ internal sealed class LinuxLauncherSession
         Check = new(files, paths.State, TimeProvider.System, post);
         Processes = new(binaries, Path.Join(paths.State.Root, "logs"));
         Configs = new(Home, Running, () => Settings);
+        Media = new(Home);
+        Library = new(Media);
         var host = new LinuxGameSession(Processes, Home,
             () => SaveAsync(Settings with { IntroFilmsPlayed = true }), Configs.Open, () => Settings);
-        Game = new(Processes, host, files, TimeProvider.System, LinuxGameDiscovery.SteamDownloadUnfinished, playback);
+        Game = new(Processes, host, files, TimeProvider.System, LinuxGameDiscovery.SteamDownloadUnfinished, playback ?? Media.Playback);
     }
 
     private bool OwnFolder(string path)

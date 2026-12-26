@@ -10,8 +10,13 @@ if (args is ["--check-server", var variant, var binary, var root])
     await ServerCases.RunAsync(variant, binary, root);
     return;
 }
+if (args is ["--check-recording", var recording, var map])
+{
+    await LibraryCases.CheckRecordingAsync(recording, map);
+    return;
+}
 if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments or --check-client/--check-server EDITION BINARY DATA.");
+    throw new ArgumentException("Expected no arguments --check-client/--check-server EDITION BINARY DATA, or --check-recording PATH MAP.");
 
 GameDiscoveryCases.Run();
 await SettingsFolderCases.RunAsync();
@@ -21,3 +26,4 @@ await HostingFilesCases.RunAsync();
 ConfigCases.Run();
 ActivationCases.Run();
 await SessionCases.RunAsync();
+await LibraryCases.RunAsync();
