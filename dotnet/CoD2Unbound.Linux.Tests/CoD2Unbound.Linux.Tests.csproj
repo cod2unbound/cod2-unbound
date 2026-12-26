@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../CoD2Unbound.Linux/CoD2Unbound.Linux.csproj" />
+    <Content Include="../../tests/launcher/fixtures/core-parity/directory.json" Link="directory.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

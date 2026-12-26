@@ -50,3 +50,4 @@ ShortcutCases.Run();
 BindingCases.Run();
 await HostingProfileCases.RunAsync();
 await SteamCases.RunAsync();
+await DirectoryCases.RunAsync();
