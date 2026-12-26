@@ -32,6 +32,7 @@ internal static partial class Program
         UpdateNewsCases();
         UpdateDownloadCases();
         UpdateTrustCases();
+        SignatureEndCases();
         HostedUpdateCases();
         UpdateNoticeCases();
     }

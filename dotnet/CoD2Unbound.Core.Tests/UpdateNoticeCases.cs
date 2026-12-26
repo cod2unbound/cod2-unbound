@@ -62,6 +62,7 @@ internal static partial class Program
             Equal(buttons.String("details"), UpdateWords.Details);
             Equal(buttons.String("checkNow"), UpdateWords.CheckNow);
             Equal(buttons.String("tryAgain"), UpdateWords.TryAgain);
+            Equal(buttons.String("withdrawn"), UpdateWords.Withdrawn("0.5.3"));
             Equal(reference.String("fileName"), UpdateInstalledRecord.FileName);
             var notice = new UpdateInstalledNotice("0.5.2", "0.5.1");
             Equal(UpdateWords.WhatsNew, notice.WhatsNewTitle);

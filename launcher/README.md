@@ -277,7 +277,8 @@ Settings › Updates › Check for updates automatically on (the default), at mo
 the launcher is open; an automatic check that fails says nothing, and the review harness and the
 lifecycle tests (`COD2_SETUP_NONINTERACTIVE=1`) never make one. From either list it takes only
 releases that carry this Mac's archive: one for the browser version or for Windows only is neither
-offered nor listed in What's New. The check refreshes the release notes
+offered nor listed in What's New. What it found is kept (`FoundUpdate` in `launcher-library.json`), so the
+next opening offers it again without a request, until the installed version has caught up. The check refreshes the release notes
 and What's New, which lists the newest release's Added, Changed and Fixed notes. The same check fetches
 the project's news file, `docs/news.json` on the main branch, from `raw.githubusercontent.com`.
 If that request fails to return 200 or 404, the launcher tries
@@ -291,7 +292,7 @@ any overflow); See All opens `HomeNewsSheet` with every line in full. Home keeps
 every window size: below 980 points of page width What's New leaves the row and becomes a chip.
 Before the first check has answered it holds one built-in line about this version, with no date. When a newer release carries
 `CoD2-Unbound-<version>-macos-arm64.zip` and `SHA256SUMS`, Install Update (only on the player's
-click) downloads both from the URLs in the release list. A failed request for a GitHub file from
+click) asks for the list again, installs nothing when the version is gone from it, and downloads both from the URLs in the release list. A failed request for a GitHub file from
 GitHub's list retries that file once at `https://cod2unbound.com/releases/v<version>/<file>`.
 The launcher stages the files on the app's volume, refuses any size or SHA-256 mismatch,
 unpacks with `ditto` and checks the app inside (bundle identifier, offered version,

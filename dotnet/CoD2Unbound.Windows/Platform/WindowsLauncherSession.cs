@@ -155,6 +155,7 @@ internal sealed partial class WindowsLauncherSession
             : await CreateSetupAsync(remembered, hasKey, SetupComplete ? SetupStep.Complete : SetupStep.Welcome,
                 wizard: !SetupComplete);
         SetupComplete = Setup.Step == SetupStep.Complete;
+        await RestoreFoundUpdateAsync();
         RefreshUpdateOutcome();
         await ReadInstalledRecordAsync();
         await RecordInstalledUpdateAsync();
@@ -529,9 +530,27 @@ internal sealed partial class WindowsLauncherSession
             await UpdateLibraryAsync(library => library with
             {
                 Dispatches = next.Dispatches, DispatchesCheckedAt = next.DispatchesCheckedAt,
-                News = next.News, NewsNext = next.NewsNext, Releases = next.Releases
+                News = next.News, NewsNext = next.NewsNext, Releases = next.Releases, FoundUpdate = next.FoundUpdate
             });
         return check.NotifyVersion;
+    }
+
+    /// After an install that didn't go through: what the list said when it asked.
+    internal async Task KeepUpdateListAsync()
+    {
+        try { await UpdateLibraryAsync(Updates.KeepListed); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// The update an earlier opening found. It was counted as offered then.
+    private async Task RestoreFoundUpdateAsync()
+    {
+        var kept = Updates.RestoreFound(Library);
+        observedUpdate = (Updates.State.Phase, Updates.State.AvailableVersion, null, UpdateIssue.None);
+        if (kept.FoundUpdate is not null || Library.FoundUpdate is null)
+            return;
+        try { await UpdateLibraryAsync(library => library with { FoundUpdate = null }); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     internal void ObserveUpdate(LauncherUpdateState state)

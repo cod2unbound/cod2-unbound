@@ -75,6 +75,32 @@ import Foundation
         model.steam.freeBytes = SteamGame.roomNeeded(.english) - 1_000_000
         require(!model.steamRoomShort && model.setupCanContinue, "Resume credits the space already allocated to game archives")
 
+        // The tool's own record, as it leaves it when somebody ran it by hand: one number for each part it was asked for.
+        let parts = [2631, 2632, 2633, 2634]
+        func notes(_ lists: [UInt64]) throws {
+            try SteamNotesFixture.record(zip(parts, lists).map { ($0, $1) }).write(to: marker.appendingPathComponent("depot.config"))
+        }
+        for part in parts { try Data().write(to: marker.appendingPathComponent("\(part)_\(part * 7).manifest")) }
+        let whole = parts.map { UInt64($0 * 7) }
+        func refused(_ why: String) {
+            require(!model.chooseData(folder) && model.dataIsUnfinishedSteam && LauncherFindData(folder.path) == nil, why)
+        }
+        try ArchiveFixture.folder(folder)
+        try notes([whole[0], whole[1], .max, .max]); refused("whole archives beside a part the tool is still at work on")
+        try notes([whole[0], whole[1], whole[2], 12]); refused("a part whose list of files isn't there")
+        try notes(whole)
+        try files.removeItem(at: main.appendingPathComponent("localized_english_iw00.iwd")); refused("a finished record without a language's archives")
+        try ArchiveFixture.folder(folder)
+        try files.removeItem(at: main.appendingPathComponent(GameArchives.names[7])); refused("a finished record with an archive missing")
+        try ArchiveFixture.folder(folder)
+        require(model.chooseData(folder) && model.dataPath == folder.path && LauncherFindData(nil) == folder.path && !LauncherModel().dataIsUnfinishedSteam,
+                "a finished game with the tool's folder still in it is taken: \(model.dataError)")
+        model.useGameData(folder)
+        require(model.dataChangeError == nil, "Settings takes it as well: \(model.dataChangeError ?? "")")
+        model.dataPath = ""
+        for name in GameArchives.names { try Data(count: 4096).write(to: main.appendingPathComponent(name)) }
+        require(!model.chooseData(folder) && model.dataLook?.damaged.count == 16, "and its archives are looked at like anybody's")
+
         try files.removeItem(at: marker)
         try Data().write(to: marker)
         require(!model.chooseData(folder), "a marker file also keeps the folder from being treated as ready")

@@ -127,6 +127,22 @@ internal static partial class Program
             Equal(new DateTimeOffset(2001, 1, 1, 0, 2, 3, TimeSpan.Zero).AddMilliseconds(500), library.CachedAt);
             Equal("configs", library.NewsNext?.Open);
             Equal("Synthetic", library.Cache.Single().Players.Single().Name);
+            var found = library.FoundUpdate!;
+            Equal(row.GetProperty("found").GetString(), found.Version);
+            Sequence(Texts(row.GetProperty("foundFiles")), found.Assets.Select(asset => asset.Name));
+            Equal((false, "With pictures.", 200L), (found.ListedByGitHub, found.Notes.Single().Detail, found.Assets[0].Size));
+            var again = LauncherLibrary.Read(library.Write().AsMemory()).FoundUpdate!;
+            Equal((found.Version, found.Link, found.ListedByGitHub), (again.Version, again.Link, again.ListedByGitHub));
+            Sequence(found.Assets, again.Assets);
+            Sequence(found.Notes, again.Notes);
+            // A damaged one is dropped alone.
+            string text = System.Text.Encoding.UTF8.GetString(library.Write().AsSpan());
+            foreach (string part in new[] { "\"version\":\"9.0.0\"", "\"name\":\"SHA256SUMS\"", "\"assets\":[" })
+            {
+                Equal(true, text.Contains(part, StringComparison.Ordinal));
+                var damaged = LauncherLibrary.Read(System.Text.Encoding.UTF8.GetBytes(text.Replace(part, "\"gone\":" + (part.EndsWith('[') ? "[" : "0"), StringComparison.Ordinal)));
+                Equal((null, library.Recent.Length), (damaged.FoundUpdate, damaged.Recent.Length));
+            }
             var roundTrip = LauncherLibrary.Read(library.Write().AsMemory());
             Sequence(library.Recent, roundTrip.Recent);
             Equal(library.CachedAt, roundTrip.CachedAt);

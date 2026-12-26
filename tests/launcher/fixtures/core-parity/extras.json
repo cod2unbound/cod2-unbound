@@ -1098,7 +1098,12 @@
     }
   ],
   "library" : {
-    "data" : "eyJjYWNoZSI6W3siYWRkcmVzcyI6InRlc3QuaW52YWxpZDoyODk2MCIsImZpZWxkcyI6eyJtYXBuYW1lIjoibXBfdG91amFuZSIsInByb3RvY29sIjoiMTIwIn0sInBpbmciOjQxLCJwbGF5ZXJzIjpbeyJpZCI6MCwibmFtZSI6IlN5bnRoZXRpYyIsInBpbmciOjgsInNjb3JlIjotNH1dfV0sImNhY2hlZEF0IjoxMjMuNSwiZGlzcGF0Y2hlcyI6W10sImZhdm9yaXRlcyI6WyJ0ZXN0LmludmFsaWQ6Mjg5NjAiXSwibmV3cyI6W10sIm5ld3NOZXh0Ijp7Im9wZW4iOiJjb25maWdzIiwic3RhbXAiOiJORVhUIiwic3VtbWFyeSI6IiIsInRpdGxlIjoiTmV3cyJ9LCJwbGF5ZWQiOnsicmVtb3ZlZC5pbnZhbGlkIjo0NTYsInRlc3QuaW52YWxpZDoyODk2MCI6MjM0LjV9LCJyZWNlbnQiOlsidGVzdC5pbnZhbGlkOjI4OTYwIiwib3RoZXIuaW52YWxpZDoyODk2MCJdLCJyZWNlbnRTZXJ2ZXJOYW1lcyI6e30sInNpbGVudEFkZHJlc3NlcyI6W119",
+    "data" : "eyJjYWNoZSI6W3siYWRkcmVzcyI6InRlc3QuaW52YWxpZDoyODk2MCIsImZpZWxkcyI6eyJtYXBuYW1lIjoibXBfdG91amFuZSIsInByb3RvY29sIjoiMTIwIn0sInBpbmciOjQxLCJwbGF5ZXJzIjpbeyJpZCI6MCwibmFtZSI6IlN5bnRoZXRpYyIsInBpbmciOjgsInNjb3JlIjotNH1dfV0sImNhY2hlZEF0IjoxMjMuNSwiZGlzcGF0Y2hlcyI6W10sImZhdm9yaXRlcyI6WyJ0ZXN0LmludmFsaWQ6Mjg5NjAiXSwiZm91bmRVcGRhdGUiOnsiYXNzZXRzIjpbeyJuYW1lIjoiQ29EMi1VbmJvdW5kLTkuMC4wLW1hY29zLWFybTY0LnppcCIsInNpemUiOjIwMCwidXJsIjoiaHR0cHM6XC9cL2dpdGh1Yi5jb21cL2NvZDJ1bmJvdW5kXC9jb2QyLXVuYm91bmRcL3JlbGVhc2VzXC9kb3dubG9hZFwvdjkuMC4wXC9Db0QyLVVuYm91bmQtOS4wLjAtbWFjb3MtYXJtNjQuemlwIn0seyJuYW1lIjoiU0hBMjU2U1VNUyIsInNpemUiOjIwMSwidXJsIjoiaHR0cHM6XC9cL2dpdGh1Yi5jb21cL2NvZDJ1bmJvdW5kXC9jb2QyLXVuYm91bmRcL3JlbGVhc2VzXC9kb3dubG9hZFwvdjkuMC4wXC9TSEEyNTZTVU1TIn1dLCJsaW5rIjoiaHR0cHM6XC9cL2dpdGh1Yi5jb21cL2NvZDJ1bmJvdW5kXC9jb2QyLXVuYm91bmRcL3JlbGVhc2VzXC90YWdcL3Y5LjAuMCIsImxpc3RlZEJ5R2l0SHViIjpmYWxzZSwibm90ZXMiOlt7ImRldGFpbCI6IldpdGggcGljdHVyZXMuIiwidGFnIjoiTmV3IiwidGl0bGUiOiJBIGxvbmdlciBsaXN0IG9mIG1hcHMifV0sInZlcnNpb24iOiI5LjAuMCJ9LCJuZXdzIjpbXSwibmV3c05leHQiOnsib3BlbiI6ImNvbmZpZ3MiLCJzdGFtcCI6Ik5FWFQiLCJzdW1tYXJ5IjoiIiwidGl0bGUiOiJOZXdzIn0sInBsYXllZCI6eyJyZW1vdmVkLmludmFsaWQiOjQ1NiwidGVzdC5pbnZhbGlkOjI4OTYwIjoyMzQuNX0sInJlY2VudCI6WyJ0ZXN0LmludmFsaWQ6Mjg5NjAiLCJvdGhlci5pbnZhbGlkOjI4OTYwIl0sInJlY2VudFNlcnZlck5hbWVzIjp7fSwic2lsZW50QWRkcmVzc2VzIjpbXX0=",
+    "found" : "9.0.0",
+    "foundFiles" : [
+      "CoD2-Unbound-9.0.0-macos-arm64.zip",
+      "SHA256SUMS"
+    ],
     "played" : [
       "test.invalid:28960"
     ]
@@ -1189,7 +1194,7 @@
     "restored" : "TWFpbg0KLy8gcmV0YWluZWQgc2VsZWN0aW9uDQo=",
     "temporary" : "T3RoZXI="
   },
-  "swiftRevision" : "a1dbfacc6c25d63a86445903afe1e37e17879829",
+  "swiftRevision" : "a8e76dbd36e6c373c3445fb21da0fc3614ef4a98",
   "values" : [
     {
       "choices" : [

@@ -4,7 +4,11 @@ All notable changes to CoD2 Unbound are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 0.3.6 the app
 was called CoD2 Silicon, and the entries from before then still use that name.
 
-## [Unreleased]
+## [0.6.2] - 2026-12-26
+
+A join code for your friends, a look at whether your public server is seen, and every
+player's numbers in a recording. For Mac, Windows and the browser.
+[What was tested and what was not](docs/macos-port/release-0.6.2-verification.md)
 
 ### New
 
@@ -30,6 +34,28 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 
 ### Fixed
 
+- A complete game that still holds the Steam download tool's folder is taken as your
+  game folder on Mac and Windows. An unfinished download is still refused.
+- An update that was found is offered again when you open the launcher later the
+  same day, and Install says so when that version is no longer offered.
+- Hosting adds a mod with tens of thousands of entries in a moment, without
+  holding the window. On the Mac, Add Map scrolls when a pack has many maps.
+- Report a Problem calls the size of the game's picture “Picture” instead of
+  “Window”.
+- On Windows, Clear Recent has a row of its own. It lay on the last server of a
+  long list.
+- On Windows, the server list stands still while servers answer, also with large
+  text.
+- On Windows, when the uninstaller couldn't move some of your files to the Recycle
+  Bin, it opens their folder after its last message, not over it.
+- On Windows, a file moved to the Recycle Bin stays where it is when the bin's
+  size was changed while the launcher was open. Windows could ask about deleting
+  it for good.
+- On Windows, a server you host starts again after the launcher crashed while it was
+  running.
+- On Windows, the launcher also refuses an update that was changed in the empty
+  bytes behind its signature. No part of the program could differ that way.
+- With VoiceOver, pressing a recording in Library › Demos opens its page.
 - Recordings: when the player you follow is not on the next map, you see the
   recording player until they are, and a line says so.
 - Recordings: a teammate's icon no longer fills the picture when the free camera

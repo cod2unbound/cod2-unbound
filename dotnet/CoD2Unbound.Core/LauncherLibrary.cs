@@ -4,6 +4,17 @@ using System.Text.Json.Serialization;
 
 namespace CoD2Unbound.Core;
 
+/// <summary>The newer release the last check found, kept so that the next opening offers it again without asking. Only
+/// the list's own facts are kept: what can be installed is worked out again from them, and Install asks for the list
+/// before anything is fetched, so a release taken back since is never installed. The Mac launcher keeps the same.</summary>
+public sealed record FoundUpdate(string Version, string? Link, bool ListedByGitHub, ImmutableArray<ReleaseAsset> Assets,
+    ImmutableArray<ReleaseNoteItem> Notes)
+{
+    internal bool IsWhole => Version is not null && !Assets.IsDefault && !Notes.IsDefault &&
+        Assets.All(asset => asset is { Name: not null, Url: not null }) &&
+        Notes.All(note => note is { Title: not null, Tag: not null, Detail: not null });
+}
+
 public sealed record LauncherLibrary
 {
     public const string FileName = "launcher-library.json";
@@ -20,6 +31,7 @@ public sealed record LauncherLibrary
     public NewsDispatch? NewsNext { get; init; }
     public ImmutableArray<ReleaseDetails> Releases { get; init; } = [];
     public ImmutableArray<string> NotifiedUpdates { get; init; } = [];
+    public FoundUpdate? FoundUpdate { get; init; }
     public ImmutableDictionary<string, DateTimeOffset> Played { get; init; } = ImmutableDictionary<string, DateTimeOffset>.Empty;
     public ImmutableDictionary<string, string> RecentServerNames { get; init; } = ImmutableDictionary<string, string>.Empty;
 
@@ -98,6 +110,8 @@ public sealed record LauncherLibrary
             NotifiedUpdates = TryRead(() => ReadValue(root, "notifiedUpdates", LibraryJson.Default.ImmutableArrayString,
                 ImmutableArray<string>.Empty).Where(UpdateNotification.IsVersion).Distinct(StringComparer.Ordinal).ToImmutableArray(),
                 ImmutableArray<string>.Empty),
+            FoundUpdate = TryRead(() => ReadValue(root, "foundUpdate", LibraryJson.Default.FoundUpdate, (FoundUpdate?)null) is
+                { IsWhole: true } found ? found : null, null),
             Played = played,
             RecentServerNames = TryRead(() => ReadValue(root, "recentServerNames", LibraryJson.Default.DictionaryStringString,
                 new Dictionary<string, string>()).Where(pair => !string.IsNullOrWhiteSpace(pair.Value) && recent.Contains(pair.Key))
@@ -111,7 +125,7 @@ public sealed record LauncherLibrary
         [.. Dispatches.Take(5).Select(LibraryDispatch.From)], Number(DispatchesCheckedAt),
         [.. News.Take(12).Select(LibraryDispatch.From)], NewsNext is { } next ? LibraryDispatch.From(next) : null,
         Played.ToDictionary(pair => pair.Key, pair => Number(pair.Value)!.Value, StringComparer.Ordinal), Releases, NotifiedUpdates,
-        RecentServerNames.ToDictionary(StringComparer.Ordinal)),
+        RecentServerNames.ToDictionary(StringComparer.Ordinal), FoundUpdate),
         LibraryJson.Default.LibraryState)];
 
     public static async ValueTask<LauncherLibrary> LoadAsync(ISettingsFolder files, CancellationToken cancellationToken = default)
@@ -198,7 +212,7 @@ internal sealed record LibraryState(ImmutableArray<string> Favorites, ImmutableA
     ImmutableArray<LibraryServer> Cache, double? CachedAt, ImmutableArray<string> SilentAddresses, ImmutableArray<LibraryDispatch> Dispatches,
     double? DispatchesCheckedAt, ImmutableArray<LibraryDispatch> News, LibraryDispatch? NewsNext,
     Dictionary<string, double> Played, ImmutableArray<ReleaseDetails> Releases, ImmutableArray<string> NotifiedUpdates,
-    Dictionary<string, string> RecentServerNames);
+    Dictionary<string, string> RecentServerNames, FoundUpdate? FoundUpdate);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

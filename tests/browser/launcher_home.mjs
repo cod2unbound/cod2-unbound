@@ -285,7 +285,7 @@ test('a report names the browser and never the player', () => {
   assert.deepEqual(displaySize({screen, devicePixelRatio: 2, navigator: {userAgent: agents['Chrome 156']}}), {width: 2880, height: 1800});
   assert.deepEqual(Object.values(agents).map(userAgent => systemName({userAgent})), ['macOS', 'Windows', 'Linux', 'macOS']);
   const facts = {version: '0.6.0', editions: ['CoD2x 1.4.6.8', 'Original 1.3'], browser: 'Chrome 156', system: 'macOS', graphics: 'Direct3D 9', window: '1440 × 900'};
-  assert.deepEqual(reportLines(facts), ['CoD2 Unbound 0.6.0, in the browser', 'CoD2x 1.4.6.8 · Original 1.3', 'Chrome 156 · macOS', 'Graphics: Direct3D 9 · Window: 1440 × 900']);
+  assert.deepEqual(reportLines(facts), ['CoD2 Unbound 0.6.0, in the browser', 'CoD2x 1.4.6.8 · Original 1.3', 'Chrome 156 · macOS', 'Graphics: Direct3D 9 · Picture: 1440 × 900']);
   const address = new URL(issueAddress(facts));
   assert.equal(address.origin + address.pathname, 'https://github.com/cod2unbound/cod2-unbound/issues/new');
   assert.deepEqual([...address.searchParams.keys()].toSorted(), ['browser', 'game_versions', 'graphics_display', 'system', 'template', 'version']);

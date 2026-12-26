@@ -137,7 +137,7 @@ export const requestSchema = reportSchema.extend({
 })
 
 export const factNames: Readonly<Record<ReportFactName, string>> = {
-  app: "CoD2 Unbound", games: "Game versions", browser: "Browser", system: "System", graphics: "Graphics", window: "Window",
+  app: "CoD2 Unbound", games: "Game versions", browser: "Browser", system: "System", graphics: "Graphics", window: "Picture",
 }
 
 export interface PublicIssue {

@@ -56,7 +56,8 @@ static NSString *LauncherDataInPrefix(NSString *prefix)
             int root = open(folder.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
             if (root < 0) continue;
             struct stat marker;
-            BOOL complete = fstatat(root, ".DepotDownloader", &marker, AT_SYMLINK_NOFOLLOW) != 0 && errno == ENOENT;
+            BOOL complete = fstatat(root, ".DepotDownloader", &marker, AT_SYMLINK_NOFOLLOW) != 0 ? errno == ENOENT
+                : Cod2xSteamNotesFinished(root) && Cod2xHasLanguageArchive(root);
             for (int index = 0; complete && index < 16; ++index) {
                 char path[16];
                 snprintf(path, sizeof(path), "main/iw_%02d.iwd", index);
@@ -113,6 +114,7 @@ NSString *LauncherFindUnfinishedData(void)
     return nil;
 }
 BOOL LauncherSteamDownloadUnfinished(NSString *folder) { return Cod2xSteamDownloadUnfinished(folder); }
+BOOL LauncherSteamRecordFinished(NSData *record, NSArray<NSString *> *names) { return Cod2xSteamRecordFinished(record, names); }
 NSString *LauncherSteamDataArchives(NSString *folder) { return Cod2xDataArchivesInFolder(folder); }
 BOOL LauncherKeyValid(NSString *key) { return Cod2xKeyValid(key); }
 BOOL LauncherPrepareShaders(NSString *data, NSString *selected)

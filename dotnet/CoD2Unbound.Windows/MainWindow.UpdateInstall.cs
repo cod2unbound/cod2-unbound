@@ -71,6 +71,8 @@ public sealed partial class MainWindow
         session.NoteServersStoppedForUpdate(action.Servers.Select(server => server.Id));
         var result = await session.Updates.InstallAsync(UpdateFixture.Adapter(session.UpdateInstaller), action, ObserveInstall,
             UpdateFixture.StopServer(session.Hosting.StopAsync), token);
+        if (result.Phase != UpdatePhase.Installing)
+            await session.KeepUpdateListAsync();
         // Servers the update stopped stay stopped: show it where Hosting is open.
         if (result.Phase != UpdatePhase.Installing && !action.Servers.IsEmpty && ContentFrame.Content is ServersPage servers)
             await servers.UpdateHostingStateAsync();

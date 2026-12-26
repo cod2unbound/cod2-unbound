@@ -35,6 +35,7 @@ final class QuietApplication: NSApplication {
         try await setupImport()
         if let standIn = ProcessInfo.processInfo.environment["COD2_TEST_UPDATE_FEED"],
            let fixture = ProcessInfo.processInfo.environment["COD2_TEST_HOSTING_GAME_BUNDLE"] {
+            try await foundUpdateAcrossOpenings()
             try await updateWithHostedServer(feed: URL(string: standIn)!, game: URL(fileURLWithPath: fixture))
         }
         try await homeIdle()
@@ -752,6 +753,74 @@ final class QuietApplication: NSApplication {
         return compatible && cleared && missing
     }
 
+    /// A list with one release for this Mac, as GitHub gives it.
+    private static func releaseList(_ version: String) -> Data {
+        let files = [AppUpdate.archiveName(version), "SHA256SUMS"].map { #"{"name":"\#($0)","size":9,"browser_download_url":"\#(AppUpdate.downloads)v\#(version)/\#($0)"}"# }
+        return Data(##"[{"tag_name":"v\##(version)","body":"Maps.\n### New\n- A longer list of maps.","html_url":"https://github.com/cod2unbound/cod2-unbound/releases/tag/v\##(version)","assets":[\##(files.joined(separator: ","))]}]"##.utf8)
+    }
+    private static func answering(_ list: Data) -> AppUpdate.FeedFetch {
+        { request in
+            (request.url == ReleaseNotes.url ? list : Data("{}".utf8),
+             HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+    }
+    @MainActor private static func foundUpdateAcrossOpenings() async throws {
+        let first = LauncherModel()
+        var notices: [String] = []
+        first.onUpdateReady = { version, _ in notices.append(version) }
+        first.checkUpdates(automatic: true, using: answering(releaseList("9.0.0")))
+        await first.updateTask?.value
+        precondition(first.updateOffer?.version == "9.0.0" && notices == ["9.0.0"], "the first opening finds 9.0.0")
+        let checked = first.lastUpdateCheck
+
+        let second = LauncherModel()
+        precondition(second.updateState == .ready(version: "9.0.0", installable: true) && second.updateOffer == first.updateOffer
+                     && second.updateNotes == first.updateNotes && !second.updateNotes.isEmpty && second.releaseURL == first.releaseURL,
+                     "the next opening must offer it again: \(second.updateState)")
+        precondition(second.updateTask == nil && abs(second.lastUpdateCheck!.timeIntervalSince(checked!)) < 0.001, "without asking for the list")
+        print("PASS: a found update is offered again by the next opening, which asks nobody")
+        second.onUpdateReady = { version, _ in notices.append(version) }
+        second.checkUpdates(automatic: true, using: answering(releaseList("9.0.0")))
+        await second.updateTask?.value
+        precondition(notices == ["9.0.0"], "the notice for one version comes once: \(notices)")
+
+        // Install asks first. A list that can't be had, and one without the version, install nothing.
+        let unwanted: AppUpdate.AssetFetch = { _, _ in fatalError("nothing may be downloaded") }
+        second.updateList = { _ in throw URLError(.notConnectedToInternet) }
+        second.requestUpdateInstallation(fetch: unwanted)
+        await second.updateTask?.value
+        precondition(second.updateError && second.updateFailedStage == .install && second.updateOffer?.version == "9.0.0"
+                     && second.updateMessage == AppUpdate.message(AppUpdate.Failure.download), second.updateMessage)
+        second.updateList = answering(Data("[]".utf8))
+        second.requestUpdateInstallation(fetch: unwanted)
+        await second.updateTask?.value
+        precondition(second.updateError && second.updateFailedStage == .install && second.updateOffer == nil && second.library.foundUpdate == nil
+                     && second.updateMessage == "Version 9.0.0 is no longer offered, so nothing was installed. Your current version keeps working.",
+                     second.updateMessage)
+        let third = LauncherModel()
+        precondition(third.updateState == .notChecked && third.updateOffer == nil, "a release that was taken back is forgotten: \(third.updateState)")
+        print("PASS: Install asks for the list first: nothing is fetched without it or for a release that was taken back")
+
+        // A newer one since: that is the one Install fetches.
+        third.checkUpdates(automatic: false, using: answering(releaseList("9.0.0")))
+        await third.updateTask?.value
+        third.updateList = answering(releaseList("9.0.1"))
+        third.requestUpdateInstallation(fetch: { _, request in
+            precondition(request.url!.absoluteString.contains("9.0.1"), "Install must fetch what the list offers now: \(request.url!)")
+            throw URLError(.cannotConnectToHost)
+        })
+        await third.updateTask?.value
+        precondition(third.updateError && third.updateOffer?.version == "9.0.1" && third.library.foundUpdate?.version == "9.0.1")
+        // The installed version has caught up.
+        third.library.foundUpdate?.version = third.version
+        third.saveLibrary()
+        let caughtUp = LauncherModel()
+        precondition(caughtUp.updateState == .notChecked && caughtUp.library.foundUpdate == nil && caughtUp.updateOffer == nil, "\(caughtUp.updateState)")
+        let stored = try String(contentsOf: caughtUp.home.appendingPathComponent("launcher-library.json"), encoding: .utf8)
+        precondition(!stored.contains("foundUpdate"), "and nothing of it stays on the disk")
+        print("PASS: Install takes the newest release listed, and an update is forgotten once it is installed")
+    }
+
     @MainActor private static func updateWithHostedServer(feed: URL, game: URL) async throws {
         precondition(feed.scheme == "http" && feed.host == "127.0.0.1")
         let model = LauncherModel()
@@ -798,6 +867,9 @@ final class QuietApplication: NSApplication {
             return try await AppUpdate.fetchFeed(URLRequest(url: feed.appendingPathComponent(path)))
         })
         await model.updateTask?.value
+        model.updateList = { request in
+            try await AppUpdate.fetchFeed(URLRequest(url: feed.appendingPathComponent(request.url == ReleaseNotes.url ? "releases.json" : "none")))
+        }
         precondition(model.updateOffer?.version == "9.0.0", "the loopback feed must offer an installable update")
         let port = saved.port
         let asset: AppUpdate.AssetFetch = { session, _ in
@@ -848,7 +920,9 @@ final class QuietApplication: NSApplication {
         guard let last = model.confirmation else { fatalError("Install Update did not ask") }
         last.action()
         model.confirmation = nil
-        precondition(model.installingUpdate && model.updateMessage == "Stopping your servers…")
+        precondition(model.installingUpdate && model.updateMessage == "Checking for updates…")
+        for _ in 0..<200 where model.updateMessage != "Stopping your servers…" { try await Task.sleep(for: .milliseconds(10)) }
+        precondition(model.installingUpdate && model.updateMessage == "Stopping your servers…", model.updateMessage)
         await model.updateTask?.value
         precondition(model.updateError && !model.installingUpdate && model.updateFailedStage == .install
                      && model.updateMessage == AppUpdate.message(AppUpdate.Failure.serversDidNotStop(["Birch Holdouts"]))

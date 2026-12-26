@@ -27,6 +27,11 @@ enum SetupParity {
                     "accepted": GameDataFolder.rememberedCopy(folder.path, setupComplete: complete) != nil || LauncherFindData(folder.path) != nil])
             }
         }
+        let steamNotes: [[String: Any]] = SteamNotesFixture.cases.map { row in
+            let finished = LauncherSteamRecordFinished(row.record, row.names)
+            precondition(finished == row.finished, "Steam notes: \(row.name)")
+            return ["name": row.name, "record": row.record.base64EncodedString(), "names": row.names, "finished": finished]
+        }
         let keys = ["", "0000-0000 0000-0000 86d3", "000000000000000086D0", "000000000000000086D3\n",
                     "000000000000000086D30", "000000000000000086G3", "é😀 1234-ABcz", "000000000000000086D3\u{0}", "ß"]
         let keyCases: [[String: Any]] = keys.map { input in
@@ -82,7 +87,7 @@ enum SetupParity {
             return ["language": language.rawValue, "ids": depots.map(\.id),
                     "total": progress.total, "room": SteamGame.roomNeeded(language), "amounts": amounts]
         }
-        return ["cases": cases, "rememberedSteam": rememberedSteam, "keys": keyCases, "preferences": preferences,
+        return ["cases": cases, "rememberedSteam": rememberedSteam, "steamNotes": steamNotes, "keys": keyCases, "preferences": preferences,
                 "windows": windows, "steam": languages]
     }
 }

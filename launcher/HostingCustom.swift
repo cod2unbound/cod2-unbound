@@ -222,6 +222,11 @@ enum HostingCustom {
         }
     }
 
+    /// The most maps, the most game types of a mod, the most map lists (`mp/*.arena`) and the most named maps taken from one
+    /// archive, in the archive's own order, and the most text read from it for their names. A pack of some hundred maps
+    /// stays far below. What lies beyond is copied and sent to players like the rest; the launcher only doesn't list it.
+    static let contentLimit = 1_024, textLimit = 2 * 1024 * 1024
+
     /// Map names (`mp_old_mill`) from an archive's entries.
     static func maps(_ entries: [String]) -> [String] {
         var seen = Set<String>(), found: [String] = []
@@ -232,10 +237,11 @@ enum HostingCustom {
             let name = String(lower.dropFirst(8).dropLast(7))
             guard HostingConfig.validMap(name), seen.insert(name).inserted else { continue }
             found.append(name)
+            if found.count == contentLimit { break }
         }
         return found.sorted()
     }
-    /// A mod's own game types from its archives' entries: scripts in maps/mp/gametypes, without the
+    /// A mod's own game types from an archive's entries: scripts in maps/mp/gametypes, without the
     /// helpers (a leading underscore) and without the stock five, which every server has.
     static func gameTypes(_ entries: [String]) -> [String] {
         var seen = Set<String>(), found: [String] = []
@@ -246,6 +252,7 @@ enum HostingCustom {
             guard !name.hasPrefix("_"), !name.contains("/"), HostingConfig.validMap(name),
                   !HostingCatalog.gameTypes.contains(where: { $0.id == name }), seen.insert(name).inserted else { continue }
             found.append(name)
+            if found.count == contentLimit { break }
         }
         return found.sorted()
     }
@@ -275,18 +282,25 @@ enum HostingCustom {
             if !current.isEmpty { result.append(current) }
             return result
         }
-        for type in gameTypes {
-            if let data = archive.read("maps/mp/gametypes/\(type).txt", from: file, limit: 1023), let first = tokens(data).first, let name = readable(first) { names[type] = name }
+        var text = 0
+        for type in gameTypes where text < textLimit {
+            guard let data = archive.read("maps/mp/gametypes/\(type).txt", from: file, limit: 1023) else { continue }
+            text += data.count
+            if let first = tokens(data).first, let name = readable(first) { names[type] = name }
         }
-        for entry in archive.names where entry.lowercased().hasPrefix("mp/") && entry.lowercased().hasSuffix(".arena") {
-            guard let data = archive.read(entry, from: file) else { continue }
+        var lists = Set<String>(), named = 0
+        for entry in archive.names where lists.count < contentLimit && text < textLimit && named < contentLimit {
+            let lower = entry.lowercased()
+            guard lower.hasPrefix("mp/"), lower.hasSuffix(".arena"), lists.insert(lower).inserted, let data = archive.read(entry, from: file) else { continue }
+            text += data.count
             var map: String?
             let words = tokens(data)
-            for (index, word) in words.enumerated() where index + 1 < words.count {
+            for (index, word) in words.enumerated() where index + 1 < words.count && named < contentLimit {
                 if word.lowercased() == "map" { map = words[index + 1].lowercased() }
                 if word.lowercased() == "longname", let map, let name = readable(words[index + 1]) {
                     // “Beltot, France”: the place is the name players know; the country stays out.
                     names[map] = name.split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? name
+                    named += 1
                 }
             }
         }
@@ -387,7 +401,7 @@ enum HostingCustom {
     /// A mod folder's files, one at a time in the order a walk finds them, and what they add up to.
     private struct ModScan {
         let name: String
-        var copied: [String] = [], archives: [String] = [], bytes: Int64 = 0, archiveBytes: Int64 = 0, entries: [String] = [], named: [(String, IWDDirectory)] = []
+        var copied: [String] = [], archives: [String] = [], bytes: Int64 = 0, archiveBytes: Int64 = 0, maps = Set<String>(), types = Set<String>(), named: [(String, IWDDirectory)] = []
         init(_ name: String) throws {
             guard HostingCustom.validModFolder(name) else { throw Problem.badFolder(name) }
             self.name = name
@@ -399,15 +413,16 @@ enum HostingCustom {
             if !relative.contains("/"), relative.lowercased().hasSuffix(".iwd") {
                 guard HostingCustom.validArchiveName(relative, folder: name) else { throw Problem.badName(relative) }
                 guard let directory = archive() else { throw Problem.notArchive(relative) }
-                archives.append(relative); archiveBytes += size; entries += directory.names; named.append((relative, directory))
+                archives.append(relative); archiveBytes += size; named.append((relative, directory))
+                maps.formUnion(HostingCustom.maps(directory.names)); types.formUnion(HostingCustom.gameTypes(directory.names))
             }
         }
         func finish(title: String, names read: (String, IWDDirectory, [String]) -> [String: String]) throws -> HostedFile {
             guard !archives.isEmpty else { throw Problem.noArchives(name) }
-            let types = HostingCustom.gameTypes(entries)
+            let types = types.sorted()
             // The game reads archives in name order, later ones winning: so do the names.
             let titles = named.sorted { $0.0 < $1.0 }.reduce(into: [String: String]()) { result, item in result.merge(read(item.0, item.1, types)) { _, later in later } }
-            return HostedFile(kind: .mod, name: name, copied: copied.sorted(), maps: HostingCustom.maps(entries), gameTypes: types,
+            return HostedFile(kind: .mod, name: name, copied: copied.sorted(), maps: maps.sorted(), gameTypes: types,
                               title: title, names: titles, archives: archives.sorted(), bytes: bytes, archiveBytes: archiveBytes)
         }
     }
@@ -479,8 +494,9 @@ enum HostingCustom {
             return file.kind == .map ? OwnFiles.isDirectory(target.deletingLastPathComponent()) && OwnFiles.isFile(target)
                 : OwnFiles.isDirectory(target) && file.archives.contains { OwnFiles.isFile(target.appendingPathComponent($0)) }
         }
-        // A mod's archives can change by hand too: read them again, keeping what was copied.
-        for index in record.files.indices where record.files[index].kind == .mod {
+        // A mod's archives can change by hand too: read them again, keeping what was copied. So is a map archive that 0.6.1
+        // recorded with more maps than are taken now.
+        for index in record.files.indices where record.files[index].kind == .mod || record.files[index].maps.count > contentLimit {
             let file = record.files[index]
             if var fresh = try? inspect(destination(file, home: home)) { fresh.copied = file.copied; record.files[index] = fresh }
         }

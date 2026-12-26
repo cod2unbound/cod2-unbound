@@ -15,8 +15,9 @@ evidence is in the [port reports](macos-port/README.md).
 - 0.6.0 was a release for the browser only. Since 0.6.1 the Mac, Windows and
   browser versions come out together again.
 
-The [0.6.0](macos-port/release-0.6.0-verification.md) and
-[0.6.1](macos-port/release-0.6.1-verification.md) verifications say what was
+The [0.6.0](macos-port/release-0.6.0-verification.md),
+[0.6.1](macos-port/release-0.6.1-verification.md) and
+[0.6.2](macos-port/release-0.6.2-verification.md) verifications say what was
 tested and what was not.
 
 ## 0.5 — Windows (released 0.5.0)
