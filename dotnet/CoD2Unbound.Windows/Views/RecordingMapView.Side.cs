@@ -103,7 +103,7 @@ public sealed partial class RecordingMapView
         var inside = Columns(8, new(12), new(1, GridUnitType.Star), GridLength.Auto);
         var sign = new ContentControl { IsTabStop = false, VerticalAlignment = VerticalAlignment.Center };
         Put(inside, 0, sign);
-        Put(inside, 1, Name(name, strong: true, 13));
+        Put(inside, 1, NameText(name, strong: true, 13));
         var word = Caption("");
         word.TextWrapping = TextWrapping.NoWrap;
         word.VerticalAlignment = VerticalAlignment.Center;
@@ -173,7 +173,7 @@ public sealed partial class RecordingMapView
                 var inside = Columns(8, new(12), new(1, GridUnitType.Star));
                 if (Mark(side) is { } sign)
                     Put(inside, 0, sign);
-                Put(inside, 1, Name(name, strong: true, 13));
+                Put(inside, 1, NameText(name, strong: true, 13));
                 AddChoice(new(Player: player), inside, RecordingText.Plain(name));
             }
         }

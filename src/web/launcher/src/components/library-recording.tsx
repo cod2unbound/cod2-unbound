@@ -192,7 +192,7 @@ function Lists({ page, recording, side, onSide, onWatch, onMap }: {
   const [round, setRound] = useState<RoundChoice>(null)
   const { facts, map, reading } = recording
   // The moment stays when the player looks at the lists and comes back.
-  const [clock] = useState(() => new MapClock(facts?.parts[0]?.start ?? 0, facts?.parts.at(-1)?.end ?? 0, facts?.parts.find(part => part.rounds.length > 0)?.rounds[0]?.start))
+  const [clock] = useState(() => new MapClock(facts?.parts[0]?.start ?? 0, facts?.parts.at(-1)?.end ?? 0, facts?.parts[0]?.rounds[0]?.start))
   const [followed, setFollowed] = useState<number | null>(null)
   const [opened, setOpened] = useState<PlayerChoice>(null)
   const hasRounds = page.parts.some(part => part.rounds.length > 0)

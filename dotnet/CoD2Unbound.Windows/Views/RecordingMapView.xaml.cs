@@ -76,7 +76,7 @@ public sealed partial class RecordingMapView : UserControl
             names = recording.Players.DistinctBy(player => player.Id)
                 .ToDictionary(player => player.Id, player => RecordingText.Runs(player.Name).IsEmpty ? "Player" : RecordingText.Clean(player.Name));
             var all = recording.Parts;
-            clock = new(all[0].Start, all[^1].End, all.FirstOrDefault(part => part.Rounds.Length > 0)?.Rounds[0].Start);
+            clock = new(all[0].Start, all[^1].End, all[0].Rounds is [var first, ..] ? first.Start : null);
             clock.Moved += Surface.Follow;
             clock.Told += Tell;
         }
@@ -370,12 +370,12 @@ public sealed partial class RecordingMapView : UserControl
                 if (kill.Attacker is { } attacker && Mark(places.SideOf(attacker, kill.Time)) is { } killer)
                     line.Children.Add(killer);
                 if (said.Player is { } name)
-                    line.Children.Add(Name(name, strong: true, 12));
+                    line.Children.Add(NameText(name, strong: true, 12));
                 line.Children.Add(Caption(said.Weapon));
                 if (Mark(places.SideOf(kill.Victim, kill.Time)) is { } victim)
                     line.Children.Add(victim);
                 if (said.Killed is { } killed)
-                    line.Children.Add(Name(killed, strong: false, 12));
+                    line.Children.Add(NameText(killed, strong: false, 12));
                 Feed.Children.Add(line);
             }
         }
@@ -386,7 +386,7 @@ public sealed partial class RecordingMapView : UserControl
     private Microsoft.UI.Xaml.Shapes.Shape? Mark(PlaceSide side, bool hollow = false) => RecordingView.TeamMark(RecordingMapWords.SideName(side), ActualTheme, contrast, hollow);
 
     /// <summary>A name in the game's colours, one line.</summary>
-    private TextBlock Name(string name, bool strong, double size)
+    private TextBlock NameText(string name, bool strong, double size)
     {
         var text = new TextBlock
         {

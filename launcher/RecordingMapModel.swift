@@ -87,7 +87,7 @@ import Foundation
         var cut = false
         if case .stopsEarly = reading { cut = true }
         segments = RecordingSegment.all(facts, shown: content.parts.map(\.id), stopsEarly: cut)
-        clock = MapClock(start: facts.parts.first?.start ?? 0, end: facts.parts.last?.end ?? 0, time: facts.parts.first { !$0.rounds.isEmpty }?.rounds.first?.start)
+        clock = MapClock(start: facts.parts.first?.start ?? 0, end: facts.parts.last?.end ?? 0, time: facts.parts.first?.rounds.first?.start)
         names = Dictionary(facts.players.map { ($0.id, RecordingText.runs($0.name).isEmpty ? "Player" : RecordingText.clean($0.name)) }) { first, _ in first }
         plain = names.mapValues { RecordingText.plain($0) }
     }

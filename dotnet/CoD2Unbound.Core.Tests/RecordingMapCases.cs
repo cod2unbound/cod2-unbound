@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using CoD2Unbound.Core;
@@ -13,7 +14,7 @@ internal static partial class Program
         static RecordingAnswer Text(string? text) => new(Encoding.UTF8.GetBytes(text!), 0);
         static string Numbers(params IEnumerable<object> values) => string.Join(' ', values);
         static string At(MapPoint point) => $"{point.X} {point.Y} {point.Z}";
-        static string Way(IEnumerable<IEnumerable<Trailed>> pieces) => string.Join(" / ", pieces.Select(piece => string.Join(", ", piece.Select(place => $"{At(place.At)} {place.Ago}"))));
+        static string Way(IEnumerable<ImmutableArray<Trailed>> pieces) => string.Join(" / ", pieces.Select(piece => string.Join(", ", piece.Select(place => $"{At(place.At)} {place.Ago}"))));
         static string Lower<T>(T value) where T : struct, Enum => char.ToLowerInvariant(value.ToString()[0]) + value.ToString()[1..];
         static string?[] Texts(JsonElement list) => [.. list.EnumerateArray().Select(value => value.ValueKind == JsonValueKind.Null ? null : value.ToString())];
 

@@ -302,11 +302,11 @@ import Foundation
         let clock = MapClock(start: 1000, end: 9000, time: 2000)
         var steps = 0; clock.moved = { steps += 1 }
         clock.step(1); check(clock.time == 2000 && steps == 0, "a clock that stands still doesn't move")
-        clock.play(); clock.step(5); clock.step(5.1)
-        check(clock.playing && Int(clock.exact) == 2100 && clock.time == 2000, "it moves with the pictures, the lists behind it follow later (\(clock.exact), \(clock.time))")
-        clock.step(5.3); check(clock.time == 2300, "four times a second (\(clock.time))")
-        clock.step(65); check(Int(clock.exact) == 2550, "a minute behind another window is no minute of the match (\(clock.exact))")
-        clock.change(speed: 1); clock.step(65.1); check(clock.speed == 2 && Int(clock.exact) == 2750, "twice as fast")
+        clock.play(); clock.step(5); clock.step(5.125)
+        check(clock.playing && clock.exact == 2125 && clock.time == 2000, "it moves with the pictures, the lists behind it follow later (\(clock.exact), \(clock.time))")
+        clock.step(5.375); check(clock.time == 2375, "four times a second (\(clock.time))")
+        clock.step(65); check(clock.exact == 2625, "a minute behind another window is no minute of the match (\(clock.exact))")
+        clock.change(speed: 1); clock.step(65.125); check(clock.speed == 2 && clock.exact == 2875, "twice as fast")
         for _ in 0..<9 { clock.change(speed: 1) }
         check(clock.speed == 8, "8× is the fastest")
         for _ in 0..<9 { clock.change(speed: -1) }

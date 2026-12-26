@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using CoD2Unbound.Core;
@@ -472,7 +473,7 @@ internal sealed partial class MapSurface : UserControl
             }
             Dot(Layer.Kills, fallen, 11, tones.Halo, -1, 0.75);
             Cross(Layer.Kills, fallen, 5, tones.Side(SideOf(kill.Victim)), 2.4);
-            var name = Name(now, kill.Victim, "", null, FontWeights.Normal, tones.Dim, tones);
+            var name = NameOf(now, kill.Victim, "", null, FontWeights.Normal, tones.Dim, tones);
             wishes.Add((new(kill.Victim, fallen.X, fallen.Y, name.Width / 2, 1, 4), name));
         }
         foreach (var flight in moment.Flights(time))
@@ -505,7 +506,7 @@ internal sealed partial class MapSurface : UserControl
             var sprite = Put(Layer.Players, ("player", mark.Side, seen, followed, recorder, now.Dark), () => Player(mark.Side, seen, followed, recorder, tones), x, y, cover);
             if (sprite.Turn is { } turn)
                 turn.Angle = -mark.Look * 360.0 / 4096;
-            var name = Name(now, mark.Player, upper == above ? "" : above ? " ↑" : " ↓", seen ? null : RecordingMapWords.PresenceWord(mark),
+            var name = NameOf(now, mark.Player, upper == above ? "" : above ? " ↑" : " ↓", seen ? null : RecordingMapWords.PresenceWord(mark),
                 followed || recorder ? FontWeights.Bold : FontWeights.SemiBold, seen ? tones.Text : tones.Dim, tones);
             wishes.Add((new(mark.Player, x, y, name.Width / 2, seen ? 1 : 2, followed || mark.Player == pointed ? 0 : recorder ? 1 : seen ? 2 : 3), name));
         }
@@ -520,16 +521,16 @@ internal sealed partial class MapSurface : UserControl
     }
 
     /// <summary>The older a step, the fainter.</summary>
-    private void DrawTrail(IEnumerable<IReadOnlyList<Trailed>> pieces, int tone, double cover)
+    private void DrawTrail(IEnumerable<ImmutableArray<Trailed>> pieces, int tone, double cover)
     {
         foreach (var piece in pieces)
-            for (int index = 0; index + 1 < piece.Count;)
+            for (int index = 0; index + 1 < piece.Length;)
             {
                 static int Step(Trailed place) => (int)Math.Min(TrailSteps - 1, place.Ago * TrailSteps / RecordingPlaces.TrailLength);
                 int first = index, step = Step(piece[index + 1]);
                 do
                     index++;
-                while (index + 1 < piece.Count && Step(piece[index + 1]) == step);
+                while (index + 1 < piece.Length && Step(piece[index + 1]) == step);
                 Line(Layer.Trails, piece.Skip(first).Take(index - first + 1).Select(place => Place(place.At)), tone, 3, cover * (0.12 + (0.6 * (1 - ((step + 0.5) / TrailSteps)))));
             }
     }
@@ -566,7 +567,7 @@ internal sealed partial class MapSurface : UserControl
     }
 
     /// <summary>A name with its edge, and under it when the player was seen last. Its first line stands on the sprite's place.</summary>
-    private Sprite Name(MapScene now, int player, string floor, string? word, FontWeight weight, int tone, MapTones tones)
+    private Sprite NameOf(MapScene now, int player, string floor, string? word, FontWeight weight, int tone, MapTones tones)
     {
         string name = RecordingText.Plain(now.Names.GetValueOrDefault(player, "Player"));
         var letters = new System.Globalization.StringInfo(name);
