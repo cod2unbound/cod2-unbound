@@ -64,6 +64,9 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 - Notices about a running game go away when the game closes.
 - Beside a CD key stands what was checked: that it looks right. Whether it may
   play online is decided when you join a server.
+- The note beside the CD key says that every server you join gets a hash of your
+  key, as in the original game. It named only CoD2x servers, and so did Settings ›
+  Privacy on Windows. What the game sends has not changed.
 - When two games ran and the second one crashed, the crash is noticed as well.
 - On the Mac, the launcher shows its window again after it was forced to quit
   during a game.
