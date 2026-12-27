@@ -184,6 +184,12 @@ void CL_SetADS(int ads) { assert(!ads); }
 void CG_SafeDObjFree(int entity) { (void)entity; ++freed; }
 void CG_InitLocalEntities(void) {}
 void CG_InitMarkPolys(void) {}
+void CG_ImpactMark(MaterialHandle material, const vec_t *origin, const vec_t *dir, float orientation, const vec_t *color, float radius)
+{
+    (void)material, (void)origin, (void)dir, (void)orientation, (void)color, (void)radius;
+}
+static FxHelper *effects = &(FxHelper){ 0 };
+void *imp_theFxHelper = &effects;
 void CG_ResetLowHealthOverlay(void) {}
 void CG_StepHealthDisplay(void) { ++healthSteps; }
 void CG_ParseCodinfo(void) { ++codinfos; }

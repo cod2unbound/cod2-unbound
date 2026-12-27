@@ -1776,11 +1776,15 @@ async def run(args, *, stop=None):
                                    heartbeat=20)
         if not ws.can_prepare(request).protocol:
             raise web.HTTPBadRequest(text='Addressed game transport required')
+        # The page times its first question from the moment the connection is open, so the public
+        # lists are read before that. Otherwise their answer counts as the server's.
+        await directory.refresh()
+        if request.transport is None:  # The page left while it waited.
+            return ws
         await ws.prepare(request)
         # A launcher or Original client can share this relay without requesting identity.
         if identity and ws.ws_protocol.startswith('cod2x.local.'):
             await ws.send_str(identity.decode('ascii'))
-        await directory.refresh()
         person = people[peer_address(request)]
         person.routes += 1
         try:

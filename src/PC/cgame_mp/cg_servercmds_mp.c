@@ -850,6 +850,7 @@ void CG_MapRestart(qboolean savepersist)
 
     CG_InitLocalEntities();
     CG_InitMarkPolys();
+    CL_DemoMarksGone();
     FX_FreeActive();
 
     cgs->voteTime = 0;

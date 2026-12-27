@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "imports.h"
 #if COD2_RECONCILED
 #include "PC/EffectsCore/fx_memory.h"
@@ -468,6 +469,9 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
 #endif
         prim = fx->mPrimitives[i];
         factor = 0.0f;
+        /* While a jump is far from its target an effect leaves only its marks, itself or through one it starts. */
+        if (cl_demoSeekStage == DEMO_SEEK_QUIET && prim->mType != 6 && prim->mType != 8)
+            continue;
 
         if (prim->mSpawnRange.mMin != 0.0f) {
 
@@ -496,7 +500,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
         }
 
 #if COD2_RECONCILED
-        if (prim->mSpawnFlags & 0x400) {
+        if ((prim->mSpawnFlags & 0x400) && cl_demoSeekStage != DEMO_SEEK_QUIET) {
 #else
         if (prim->mSpawnFlags & 4) {
 #endif
@@ -537,7 +541,7 @@ void FxScheduler_PlayEffect(const FxScheduler *_this, const EffectTemplate *fx, 
                 delay = (int)fdelay;
             }
 
-            if (delay > 0) {
+            if (delay > 0 && cl_demoSeekStage != DEMO_SEEK_QUIET) {
 
 #if COD2_RECONCILED
                 ScheduledEffect *sfx = (ScheduledEffect *)FX_MEMORY_ALLOC(ScheduledEffect, sizeof(ScheduledEffect));

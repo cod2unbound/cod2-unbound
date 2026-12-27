@@ -54,6 +54,8 @@ extern void CG_InitLocalEntities(void);
 extern void CG_ResetLowHealthOverlay(void);
 extern void CG_StepHealthDisplay(void);
 extern void CG_InitMarkPolys(void);
+extern void CG_ImpactMark(MaterialHandle material, const vec_t *origin, const vec_t *dir, float orientation,
+                          const vec_t *color, float radius);
 extern void CG_ParseCodinfo(void);
 extern void CG_ParseFog(void);
 extern void CG_PlaySmokeGrenadesAtTime(int gametime);
@@ -85,7 +87,9 @@ enum {
     FACTS_WAIT_MSEC = COD2_HOSTED ? 100 : 5000,  /* the longest a jump waits; reading goes on in the frames after it */
     PLACES_MSEC = 30000,     /* between two kept places: reading that much takes an old computer 0.02 s */
     PLACE_AHEAD_MSEC = 1000, /* a place lies so far before the frames begin: two snapshots at the least */
-    PLACES_BYTES = (COD2_HOSTED ? 24 : 64) << 20, /* all of them, with the first and the one being read */
+    PLACES_BYTES = (COD2_HOSTED ? 24 : 64) << 20, /* all of them, with the first, the one being read and the marks */
+    MARKS_SHOWN = 1024,      /* the game keeps no more */
+    MOST_MARKS = 1 << 15,    /* noted for one map; then the older half goes */
     ROUND_START_MSEC = 3000, /* later than this in a round, "previous" means its own start */
     MOST_DVARS = 4096
 };
@@ -125,6 +129,15 @@ typedef struct {
     char *changed; /* as the file would have it now; NULL: not noted. Anything else is the player's own change */
 } demoDvar_t;
 
+/* What CG_ImpactMark was given. A radius of 0: a new round took all marks away. */
+typedef struct {
+    int time; /* of the snapshot */
+    MaterialHandle material;
+    vec3_t origin, dir;
+    vec4_t color;
+    float orientation, radius;
+} demoMark_t;
+
 static struct {
     char name[256]; /* the file; the connection keeps a shorter one */
     demoFacts_t *facts;
@@ -138,6 +151,11 @@ static struct {
     demoPlace_t *place;  /* the one being kept or read */
     int refused;         /* the time of the last that found no room; trying costs as much as keeping */
     int newGame;
+
+    demoMark_t *marks; /* of this map, in the order they came, each once */
+    int markCount, markCapacity;
+    int marksFrom; /* those of earlier snapshots are here already */
+    int marksAgain; /* they are being made from here */
 
     demoDvar_t *dvars;
     int dvarCount, dvarCapacity;
@@ -474,6 +492,68 @@ static void CL_DemoSetDvars(const char *from, const char *end)
     }
 }
 
+/* ---- Bullet holes and other marks --------------------------------------------------------------------- */
+
+static void CL_DemoNoteMark(const demoMark_t *mark)
+{
+    if (!clientConnections[0].demoplaying || clientConnections[0].isTimeDemo || !cg->snap ||
+        cg->snap->serverTime < seek.marksFrom)
+        return;
+    if (seek.markCount == MOST_MARKS) {
+        seek.markCount /= 2;
+        memmove(seek.marks, seek.marks + seek.markCount, seek.markCount * sizeof(*seek.marks));
+    } else if (seek.markCount == seek.markCapacity) {
+        const int capacity = seek.markCapacity ? 2 * seek.markCapacity : MARKS_SHOWN;
+        demoMark_t *const marks = realloc(seek.marks, capacity * sizeof(*marks));
+        if (!marks)
+            return;
+        seek.marks = marks;
+        seek.markCapacity = capacity;
+    }
+    seek.marks[seek.markCount] = *mark;
+    seek.marks[seek.markCount++].time = cg->snap->serverTime;
+}
+
+int CL_DemoMark(MaterialHandle material, const vec_t *origin, const vec_t *dir, float orientation, const vec_t *color,
+                float radius)
+{
+    if (seek.marksAgain)
+        return 0;
+    if (radius > 0)
+        CL_DemoNoteMark(&(demoMark_t){
+            .material = material,
+            .origin = { origin[0], origin[1], origin[2] },
+            .dir = { dir[0], dir[1], dir[2] },
+            .color = { color[0], color[1], color[2], color[3] },
+            .orientation = orientation,
+            .radius = radius,
+        });
+    return cl_demoSeekStage == DEMO_SEEK_QUIET;
+}
+
+void CL_DemoMarksGone(void)
+{
+    CL_DemoNoteMark(&(demoMark_t){ 0 });
+}
+
+/* Those the game would have at this moment. */
+static void CL_DemoMakeMarks(void)
+{
+    int first, last = 0;
+
+    while (last < seek.markCount && seek.marks[last].time <= cg->snap->serverTime)
+        ++last;
+    for (first = last; first && last - first < MARKS_SHOWN && seek.marks[first - 1].radius > 0;)
+        --first;
+    CG_InitMarkPolys();
+    seek.marksAgain = 1;
+    for (; first < last; ++first) {
+        const demoMark_t *const mark = &seek.marks[first];
+        CG_ImpactMark(mark->material, mark->origin, mark->dir, mark->orientation, mark->color, mark->radius);
+    }
+    seek.marksAgain = 0;
+}
+
 /* ---- Places to go back to ---------------------------------------------------------------------------- */
 
 static void CL_DemoKeepPlace(demoPlace_t *place)
@@ -513,6 +593,8 @@ static void CL_DemoReturnToPlace(const demoPlace_t *place)
     const int otherInfo = strcmp(cl->gameState.stringData + cl->gameState.stringOffsets[1],
                                  place->gameState.stringData + place->gameState.stringOffsets[1]);
 
+    if (cg->snap && cg->snap->serverTime >= seek.marksFrom)
+        seek.marksFrom = cg->snap->serverTime + 1;
     SND_StopSounds((snd_stopsounds_arg_t)0);
     SND_ReturnToLevels(&place->levels);
     FX_FreeActive();
@@ -583,7 +665,8 @@ static void CL_DemoKeepAnother(void)
     if (!seek.start || !seek.start->valid || conn->state != CA_ACTIVE || conn->isTimeDemo || !cg->snap)
         return;
     if (!seek.places.limit) {
-        seek.places.limit = PLACES_BYTES - 2 * (int)sizeof(demoPlace_t) - (int)sizeof(seek);
+        seek.places.limit = PLACES_BYTES - 2 * (int)sizeof(demoPlace_t) - (int)sizeof(seek) -
+                             MOST_MARKS * (int)sizeof(demoMark_t);
         seek.places.spacing = PLACES_MSEC;
         seek.start->time = time;
     }
@@ -634,6 +717,7 @@ static void CL_DemoForgetPlaces(void)
         seek.start->valid = 0;
     DemoPlaces_Clear(&seek.places);
     seek.places.limit = seek.refused = 0;
+    seek.markCount = seek.marksFrom = 0;
 }
 
 /* The game module was started: by a new game state, or again in the middle by a change of the display. */
@@ -686,6 +770,8 @@ static void CL_DemoSeekEnd(void)
     const int ambient = seek.ambient;
     const snd_alias_t *music = seek.music[0] ? CL_PickSoundAlias(seek.music) : NULL;
 
+    if (cl_demoSeekStage == DEMO_SEEK_QUIET && seek.skipped) /* given up on the way */
+        CL_DemoMakeMarks();
     cl_demoSeekStage = DEMO_SEEK_NONE;
     cl_demoControl.seeking = 0;
     cl_demoControl.targetTime = cl->serverTime;
@@ -796,6 +882,8 @@ static int CL_DemoSeekQuietly(int until)
         cg->time = cg->bgs.time = cl->snap.serverTime;
         cg->demoType = DEMO_TYPE_CLIENT;
         cl->serverTime = cl->oldServerTime = cg->time;
+        /* Many a mark is made only when it is near enough to be seen. */
+        memcpy((*(FxHelper **)imp_theFxHelper)->mCamera.vieworg, cl->snap.ps.origin, sizeof(vec3_t));
         cl_demoSeekStepping = 1;
         *(void **)imp_bgs = &cg->bgs;
         CG_ProcessSnapshots();
@@ -882,7 +970,8 @@ void CL_DemoSeekFrame(void)
         int time;
         if (cl_demoSeekStage == DEMO_SEEK_QUIET && now >= seek.target - EFFECTS_MSEC) {
             cl_demoSeekStage = DEMO_SEEK_EFFECTS;
-            if (seek.skipped && cg->snap) { /* smoke outlives the seconds that follow */
+            if (seek.skipped && cg->snap) { /* marks and smoke outlive the seconds that follow */
+                CL_DemoMakeMarks();
                 *(void **)imp_bgs = &cg->bgs;
                 CG_PlaySmokeGrenadesAtTime(cg->time);
                 CG_ResetLowHealthOverlay();
@@ -1054,6 +1143,7 @@ static void CL_DemoSeekGiveUp(void)
     CL_DemoForgetPlaces();
     free(seek.start);
     free(seek.place);
+    free(seek.marks);
     memset(&seek, 0, sizeof(seek));
     seek.dvars = dvars;
     seek.dvarCount = count;

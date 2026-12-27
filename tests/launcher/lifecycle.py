@@ -61,6 +61,7 @@ with log.open('w') as stream:
         child=int(re.search(r'fixture ready (\d+)',output_text()).group(1))
         assert placed.read_bytes() == kept and not (game/'iw_CoD2x_01.iwd').exists(), 'CoD2x starts with the kept archive in the app home only'
         assert (apphome/'fixture-reports-consent.txt').read_text() == 'unset', 'CoD2x reports are off until turned on'
+        assert (apphome/'fixture-safe-mode-question.txt').read_text() == '0', 'Home says when a game ended badly, so the game asks nothing'
         wait(lambda: (apphome/'fixture-arguments.json').is_file())
         arguments = json.loads((apphome/'fixture-arguments.json').read_text())
         assert 'sensitivity' not in arguments and 'com_maxfps' not in arguments
@@ -115,7 +116,7 @@ with log.open('w') as stream:
         launcher.terminate(); launcher.wait(timeout=5)
         settings = json.loads((apphome/'launcher-settings.json').read_text()); settings['engine'] = 'original'; settings['sendCoD2xReports'] = True
         (apphome/'launcher-settings.json').write_text(json.dumps(settings))
-        (apphome/'fixture-arguments.json').unlink(); exitfile.unlink()
+        (apphome/'fixture-arguments.json').unlink(); (apphome/'fixture-safe-mode-question.txt').unlink(); exitfile.unlink()
         loadout = apphome/f'main/players/{active}/config_mp.cfg'
         loadout.write_text(loadout.read_text() + 'seta cl_maxpackets "125"\n')
         launcher = subprocess.Popen([str(app/'Contents/MacOS/CoD2Launcher'), 'cod2x://connect%20localhost%3A28964%20password%20%22s3cret%2Bx%22'], stdout=stream, stderr=stream, env=env, cwd=out)
@@ -124,6 +125,7 @@ with log.open('w') as stream:
         stock = int(re.findall(r'fixture ready (\d+)', output_text())[-1])
         assert not placed.exists() and (apphome/'cod2x/iw_CoD2x_01.iwd').read_bytes() == kept, 'Original 1.3 starts without the CoD2x archive'
         assert (apphome/'fixture-reports-consent.txt').read_text() == 'unset', 'only a CoD2x game gets the CoD2x report switch'
+        assert (apphome/'fixture-safe-mode-question.txt').read_text() == '0', 'Original 1.3 leaves out its safe mode question'
         assert subprocess.check_output(['ps', '-o', 'comm=', '-p', str(stock)], text=True).strip().endswith('/MacOS/cod2_macos_stock')
         arguments = json.loads((apphome/'fixture-arguments.json').read_text())
         assert '+connect' not in arguments and not any('s3cret' in a or 'password' in a.lower() for a in arguments), arguments

@@ -214,7 +214,7 @@ public sealed partial class ServersPage : Page
     private void OnBrowserSizeChanged(object sender, SizeChangedEventArgs args)
     {
         DetailArtwork.Height = DetailPlate.Height = args.NewSize.Height < 830 ? 106 : 150;
-        Details.Width = LargeText && args.NewSize.Width < 1020 ? 295 : 352;
+        Details.Width = args.NewSize.Width < (LargeText ? 1020 : 850) ? 295 : 352;
     }
 
     private void OnToolbarSizeChanged(object sender, SizeChangedEventArgs args) => UpdateToolbarOverflow(args.NewSize.Width);

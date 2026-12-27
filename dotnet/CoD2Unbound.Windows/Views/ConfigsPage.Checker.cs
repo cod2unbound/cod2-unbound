@@ -276,7 +276,7 @@ public sealed partial class ConfigsPage
         intro.TextAlignment = TextAlignment.Center;
         var drop = CheckCard(target);
         drop.MinHeight = 420;
-        drop.SizeChanged += (_, args) => actions.Orientation = args.NewSize.Width < 424 ? Orientation.Vertical : Orientation.Horizontal;
+        drop.SizeChanged += (_, args) => actions.Orientation = args.NewSize.Width < 480 ? Orientation.Vertical : Orientation.Horizontal;
         drop.AllowDrop = true;
         drop.DragOver += (_, args) =>
         {
