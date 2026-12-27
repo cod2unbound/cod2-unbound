@@ -79,18 +79,18 @@ internal static class LibraryCases
             Check(playback.Clear() && File.Exists(original), "playback cleanup");
             var recording = library.List(MediaKind.Demo, "harbor").Single();
             files.Rename(MediaKind.Demo, recording, "Harbor.dm_1");
-            string token = files.Recycle(MediaKind.Demo, "Harbor.dm_1");
+            var item = files.Recycle(MediaKind.Demo, library.List(MediaKind.Demo, "harbor").Single());
             Check(library.List(MediaKind.Demo, "harbor").IsEmpty, "removed recording hidden");
             string collision = Path.Join(demos, "harbor.dm_1");
             File.WriteAllText(collision, "other");
             await Refused(() =>
             {
-                files.Restore(MediaKind.Demo, "Harbor.dm_1", token);
+                files.Restore(item);
                 return Task.CompletedTask;
             });
             Check(File.ReadAllText(collision) == "other", "restore collision preserved");
             File.Delete(collision);
-            files.Restore(MediaKind.Demo, "Harbor.dm_1", token);
+            files.Restore(item);
             using (var demo = files.OpenDemo("Harbor.dm_1"))
                 Check(demo.Length == 9, "restore original");
             await ReaderCases(root, files.Existing(MediaKind.Demo, "Harbor.dm_1"), link);

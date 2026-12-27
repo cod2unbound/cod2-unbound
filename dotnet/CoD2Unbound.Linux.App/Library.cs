@@ -1,10 +1,11 @@
 using CoD2Unbound.Core;
+using static Gtk;
 
 namespace CoD2Unbound.Linux;
 
 internal sealed partial class Window
 {
-    bool libraryMatches;
+    bool libraryMatches, libraryTrash;
     RecordingPage.RoundId? libraryRound;
     string librarySearch = "", libraryRename = "";
     int libraryPage, libraryEventPage, libraryEventKind;
@@ -33,15 +34,22 @@ internal sealed partial class Window
             return LibraryMap(page, facts, recording.State == RecordingState.StopsEarly);
 
         nint Tab(string name, MediaKind? kind) => Button(name, () => LibraryTabAsync(kind),
-            (libraryMatches ? kind is null : kind == media.Kind) ? "selected" : "quiet");
+            !libraryTrash && (libraryMatches ? kind is null : kind == media.Kind) ? "selected" : "quiet");
         List<nint> body = [Row(Text("Library", "title"), Space(),
             Button("Open Recording…", async () =>
             {
                 if (await dialogs.OpenFileAsync("Open a recording", [".dm_1"]) is { } path)
                     launcher.Desktop.Receive(LinuxActivation.Parse([path]));
             })),
-            Row(Tab("Matches", null), Tab("Demos", MediaKind.Demo), Tab("Screenshots", MediaKind.Screenshot), Space(),
-                Button("Refresh", () => LibraryTabAsync(libraryMatches ? null : media.Kind), "quiet"))];
+            Row(Tab("Matches", null), Tab("Demos", MediaKind.Demo), Tab("Screenshots", MediaKind.Screenshot),
+                Button("Trash", OpenLibraryTrashAsync, libraryTrash ? "selected" : "quiet"), Space(),
+                Button("Refresh", () => libraryTrash ? OpenLibraryTrashAsync() : LibraryTabAsync(libraryMatches ? null : media.Kind), "quiet"))];
+
+        if (libraryTrash)
+        {
+            body.Add(LibraryTrashPanel());
+            return Stack([.. body]);
+        }
 
         if (libraryMatches && libraryHistory is { } history)
         {
@@ -55,12 +63,8 @@ internal sealed partial class Window
             Button("Clear", async () => { libraryPage = 0; librarySearch = ""; await media.FilterAsync(""); }, "quiet"),
             Button("Open Folder", () => dialogs.ShowFolderAsync(app.Media.Folder(media.Kind)))));
         if (media.CanUndo)
-            body.Add(Row(Text("Moved to Trash."), Button("Undo", async () =>
-            {
-                await media.UndoAsync();
-                librarySearch = media.Search;
-                if (media.Selected is { } restored) await LibraryOpenAsync(restored.Name);
-            })));
+            body.Add(Row(Text("Moved to Trash."), Button("Undo", () => RestoreMediaAsync(null),
+                enabled: !launcher.Game.Running)));
         if (media.Selected is { } selected)
             body.Add(LibrarySelected(selected, demos));
         if (media.Rows.IsEmpty)
@@ -84,9 +88,10 @@ internal sealed partial class Window
             {
                 var info = Stack(Text(demos ? item.DemoDetail : item.ScreenshotTitle, "heading"),
                     Text(item.Name, "code"), Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "muted"));
-                rows.Add(Row(demos ? info : Row(ScreenshotThumbnail(item.Name), info), Space(),
-                    Button(demos ? "Details" : "View", () => LibraryOpenAsync(item.Name),
-                        media.Selected == item ? "selected" : "button")));
+                nint open = Button(demos ? "Details" : "View", () => LibraryOpenAsync(item.Name),
+                    media.Selected == item ? "selected" : "button");
+                rows.Add(demos ? Row(info, Space(), Button("Preview", () => DemoPreviewAsync(item), "quiet"), open)
+                    : Row(ScreenshotThumbnail(item.Name), info, Space(), open));
             }
             body.Add(Card([.. rows]));
         }
@@ -97,7 +102,8 @@ internal sealed partial class Window
     {
         try
         {
-            if (libraryMatches) await RefreshLibraryMatchesAsync();
+            if (libraryTrash) await OpenLibraryTrashAsync();
+            else if (libraryMatches) await RefreshLibraryMatchesAsync();
             else await launcher.Library.RefreshAsync(launcher.Library.Kind);
         }
         catch (Exception) { Notice("Couldn’t load your recordings."); Invalidate(); }
@@ -105,6 +111,7 @@ internal sealed partial class Window
 
     async Task LibraryTabAsync(MediaKind? kind)
     {
+        libraryTrash = false;
         libraryPage = 0;
         var media = launcher.Library;
         media.Select(null);
@@ -118,6 +125,125 @@ internal sealed partial class Window
         libraryHistory = null;
         await media.RefreshAsync(kind.Value);
         librarySearch = media.Search;
+    }
+
+    async Task OpenLibraryTrashAsync()
+    {
+        var media = launcher.Library;
+        media.Select(null);
+        libraryMatches = false;
+        libraryHistory = null;
+        libraryPage = 0;
+        libraryTrash = true;
+        try { await media.ReviewTrashAsync(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Notice("Couldn’t read Library Trash. Check the game home and refresh.");
+        }
+    }
+
+    nint LibraryTrashPanel()
+    {
+        var media = launcher.Library;
+        bool idle = !launcher.Game.Running;
+        List<nint> body = [Text("Library Trash", "heading"),
+            Text("Recordings and screenshots stay here until you restore or delete them.", "muted")];
+        if (!idle) body.Add(Text("Close the game before restoring or deleting files.", "warning"));
+        if (media.Trash.IsEmpty) body.Add(Text("No files to restore.", "muted"));
+        else body.Add(LibraryPages(media.Trash.Length, false));
+        foreach (var item in media.Trash.Skip(libraryPage * 10).Take(10))
+        {
+            var facts = MediaFacts.From(item.File, TimeZoneInfo.Local);
+            string label = $"{item.Kind}  ·  {facts.ReadableStamp}  ·  {facts.Size}";
+            body.Add(Row(Stack(Text(item.File.Name, "code"), Text(label, "muted")), Space(),
+                Button("Restore", () => RestoreMediaAsync(item), enabled: idle),
+                Button("Delete Permanently…", async () =>
+                {
+                    if (!await AskAsync($"Delete “{item.File.Name}” permanently?",
+                        $"{label}. This can’t be undone.", "Delete Permanently")) return;
+                    try
+                    {
+                        if (await media.DeleteAsync(item, confirmed: true)) Notice("File deleted.");
+                    }
+                    catch (LinuxTrash.RecoveryRequired error) { Notice(error.Message); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        Notice("Couldn’t delete this file. Close the game and refresh Trash before trying again.");
+                    }
+                }, "danger", idle)));
+        }
+        return Card([.. body]);
+    }
+
+    async Task RestoreMediaAsync(LinuxTrashedMedia? item)
+    {
+        var media = launcher.Library;
+        try
+        {
+            if (item is null) await media.UndoAsync();
+            else await media.RestoreAsync(item);
+        }
+        catch (MediaNameInUseException)
+        {
+            Notice("A file with this name already exists. The original stays in Library Trash.");
+            return;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Notice("Couldn’t restore this file. Close the game and refresh Trash before trying again.");
+            return;
+        }
+        libraryTrash = false;
+        librarySearch = media.Search;
+        Notice("File restored.");
+        if (media.Selected is { } restored) await LibraryOpenAsync(restored.Name);
+    }
+
+    async Task DemoPreviewAsync(LinuxMediaRow row)
+    {
+        var media = launcher.Library;
+        using var stop = new CancellationTokenSource();
+        nint dialog = gtk_dialog_new();
+        bool watch;
+        try
+        {
+            gtk_window_set_title(dialog, "Demo Preview");
+            gtk_window_set_transient_for(dialog, win);
+            gtk_window_set_modal(dialog, true);
+            var length = Text("Reading length…");
+            string? map = row.Header?.Map ?? row.Facts.Map;
+            bool playable = !launcher.Game.Running &&
+                (media.Selected?.File != row.File || media.CanWatch);
+            List<nint> details = [Text(row.Name, "heading"),
+                Text(string.IsNullOrEmpty(map) ? "Unknown map" : MapCatalog.DisplayName(map)), length,
+                Text($"{row.Facts.ReadableStamp}  ·  {row.Facts.Size}", "muted")];
+            if (!playable) details.Add(Text(launcher.Game.Running ? "Close the game to watch a recording." :
+                "This game version can’t play this recording.", "warning"));
+            gtk_container_add(gtk_dialog_get_content_area(dialog), Card([.. details]));
+            gtk_dialog_add_button(dialog, "Done", -7);
+            gtk_widget_set_sensitive(gtk_dialog_add_button(dialog, "Watch", -3), playable);
+            gtk_dialog_set_default_response(dialog, -7);
+            gtk_widget_show_all(dialog);
+            async Task ReadLengthAsync()
+            {
+                try
+                {
+                    var duration = await media.PreviewDurationAsync(row.File, stop.Token);
+                    if (!stop.IsCancellationRequested)
+                        gtk_label_set_text(length, duration is { } value
+                            ? $"Length · {MatchFacts.Duration(value.TotalSeconds)}" : "Length unknown");
+                }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            }
+            var read = ReadLengthAsync();
+            watch = gtk_dialog_run(dialog) == -3 && playable;
+            stop.Cancel();
+            await read;
+        }
+        finally { gtk_widget_destroy(dialog); }
+        if (!watch) return;
+        await LibraryOpenAsync(row.Name);
+        if (media.Selected?.File == row.File && media.CanWatch) await LibraryWatchAsync(null);
     }
 
     nint LibraryPages(int count, bool events)
@@ -215,7 +341,13 @@ internal sealed partial class Window
                 Button("Show in Folder", () => dialogs.ShowInFolderAsync(app.Media.Existing(media.Kind, item.Name))),
                 Button("Move to Trash", async () =>
                 {
-                    if (await AskAsync("Move to Trash?", item.Name, "Move to Trash")) await media.RecycleSelectedAsync();
+                    if (!await AskAsync("Move to Trash?", $"You can restore “{item.Name}” from Trash in the Library.",
+                        "Move to Trash")) return;
+                    try { await media.RecycleSelectedAsync(); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        Notice("Couldn’t move this file. Close the game and refresh the Library before trying again.");
+                    }
                 }, "danger", !launcher.Game.Running))];
         if (!demos)
         {
@@ -228,9 +360,22 @@ internal sealed partial class Window
         details.Add(Row(Entry(libraryRename, "Recording name", value => libraryRename = value),
             Button("Rename", async () =>
             {
-                await media.RenameSelectedAsync(libraryRename);
-                librarySearch = media.Search;
-                if (media.Selected is { } renamed) libraryRename = Path.GetFileNameWithoutExtension(renamed.Name);
+                if (MediaLibrary.Rename(item.File, libraryRename).Problem is { } renameProblem)
+                {
+                    Notice(renameProblem);
+                    return;
+                }
+                try
+                {
+                    await media.RenameSelectedAsync(libraryRename);
+                    librarySearch = media.Search;
+                    if (media.Selected is { } renamed) libraryRename = Path.GetFileNameWithoutExtension(renamed.Name);
+                }
+                catch (MediaNameInUseException) { Notice("A recording already has that name. Choose another."); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    Notice("Couldn’t rename this recording. Close the game and refresh the Library before trying again.");
+                }
             }, "button", !launcher.Game.Running)));
         if (media.Recording?.Notice is { } problem) details.Add(Text(problem, "warning"));
         if (media.Recording is { Page: { } page } recording)

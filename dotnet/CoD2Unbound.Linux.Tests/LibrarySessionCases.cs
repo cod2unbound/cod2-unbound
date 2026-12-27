@@ -66,6 +66,19 @@ internal static class LibrarySessionCases
             Check(reader.Stopped && session.Recording is null, "leaving details cancels the read");
             reader.Wait = false;
             await session.FilterAsync("");
+            var broken = session.Rows.Single(row => row.Name == "broken.dm_1");
+            Check(await session.PreviewDurationAsync(broken.File, default) is null && session.Selected is null,
+                "quick preview handles unreadable files without changing selection");
+            using (var cancel = new CancellationTokenSource())
+            {
+                cancel.Cancel();
+                try
+                {
+                    await session.PreviewDurationAsync(broken.File, cancel.Token);
+                    throw new InvalidOperationException("Cancelled demo preview read the file.");
+                }
+                catch (OperationCanceledException) { }
+            }
             session.Select("broken.dm_1");
             await session.OpenRecordingAsync();
             Check(session.Recording?.Notice == RecordingPage.CannotBeRead && session.CanWatch, "unreadable details");
@@ -97,9 +110,122 @@ internal static class LibrarySessionCases
             Check(pixel == 5 && codec == 942, "Core TGA and host image decoder");
             CheckScreenshotBounds();
             CheckMatches(home);
+            await CheckTrashAsync(Path.Join(home, "private-bin"));
         }
         finally { sandbox.Delete(recursive: true); }
         Console.WriteLine("PASS Linux Library ordering, search, headers, recording details, watch, gallery and match history");
+    }
+
+    private static async Task CheckTrashAsync(string home)
+    {
+        bool running = false, external = false;
+        LinuxLibrarySession Start()
+        {
+            var files = new LinuxMediaFiles(home);
+            return new(files, new(files), new LinuxSettingsFolder(Path.Join(home, "state")),
+                () => running, new Reader(), busy: () => external);
+        }
+        static async Task Refused(Func<Task> work)
+        {
+            try { await work(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return; }
+            throw new InvalidOperationException("Accepted a stale or unsafe media change.");
+        }
+
+        string bin = Path.Join(home, ".media-trash");
+        string demos = Directory.CreateDirectory(Path.Join(home, "main/demos")).FullName;
+        string demo = Path.Join(demos, "local.dm_1");
+        string shots = Directory.CreateDirectory(Path.Join(home, "main/screenshots")).FullName;
+        string shot = Path.Join(shots, "shot.png");
+        File.WriteAllText(demo, "old");
+        File.WriteAllText(shot, "pic");
+        using (var session = Start())
+        {
+            await session.RefreshAsync(MediaKind.Demo);
+            await session.HeadersReady;
+            session.Select("local.dm_1");
+            var stamp = File.GetLastWriteTimeUtc(demo);
+            File.Move(demo, Path.Join(home, "old"));
+            File.WriteAllText(demo, "new");
+            File.SetLastWriteTimeUtc(demo, stamp);
+            await Refused(() => session.RenameSelectedAsync("renamed"));
+            await Refused(session.RecycleSelectedAsync);
+            Check(File.ReadAllText(demo) == "new", "replacement with the same size and timestamp stays in place");
+            await session.RefreshAsync(MediaKind.Demo);
+            await session.HeadersReady;
+            Task wait;
+            await using (await LinuxGameSession.OpenLeaseAsync(home, ".launcher-start.lock", default))
+            {
+                wait = session.RecycleSelectedAsync();
+                Check(!wait.IsCompleted, "wait for launch reservation");
+                running = true;
+            }
+            await Refused(() => wait);
+            running = false;
+            external = true;
+            await Refused(() => session.RenameSelectedAsync("renamed"));
+            external = false;
+            await session.RecycleSelectedAsync();
+            await session.HeadersReady;
+            await session.RefreshAsync(MediaKind.Screenshot);
+            session.Select("shot.png");
+            await session.RecycleSelectedAsync();
+            Check(!File.Exists(shot) && !File.Exists(demo), "both kinds moved into Trash");
+        }
+
+        using (var session = Start())
+        {
+            await session.ReviewTrashAsync();
+            Check(session.Trash.Length == 2 && !session.CanUndo, "Trash survives a restart and a change of tab");
+            var row = session.Trash.Single(item => item.Kind == MediaKind.Demo);
+            await session.ReviewTrashAsync();
+            await Refused(() => session.DeleteAsync(row, confirmed: true));
+            row = session.Trash.Single(item => item.Kind == MediaKind.Demo);
+            var image = session.Trash.Single(item => item.Kind == MediaKind.Screenshot);
+            string collision = Path.Join(demos, "LOCAL.dm_1");
+            File.WriteAllText(collision, "other");
+            await Refused(() => session.RestoreAsync(row));
+            Check(File.ReadAllText(collision) == "other" && !File.Exists(demo), "case-insensitive restore collision");
+            File.Move(collision, Path.Join(home, "other"));
+            running = true;
+            await Refused(() => session.RestoreAsync(row));
+            await Refused(() => session.DeleteAsync(image, confirmed: true));
+            running = false;
+            Check(!await session.DeleteAsync(image, confirmed: false), "cancel leaves the reviewed file alone");
+            await session.RestoreAsync(row);
+            await session.HeadersReady;
+            Check(File.ReadAllText(demo) == "new" && session.Selected?.Name == "local.dm_1", "restored original recording");
+            Check(await session.DeleteAsync(image, confirmed: true) && session.Trash.IsEmpty, "delete one confirmed file");
+            Check(!Directory.EnumerateDirectories(Path.Join(bin, "Demo")).Any() &&
+                !Directory.EnumerateDirectories(Path.Join(bin, "Screenshot")).Any(), "empty receipts cleaned up");
+            await session.RecycleSelectedAsync();
+            await session.HeadersReady;
+            await session.ReviewTrashAsync();
+            row = session.Trash.Single();
+            string held = Path.Join(bin, "Demo", row.Token, row.File.Name);
+            File.Move(held, Path.Join(home, "preserved"));
+            File.WriteAllText(held, "bad");
+            await Refused(() => session.DeleteAsync(row, confirmed: true));
+            await Refused(() => session.RestoreAsync(row));
+            Check(File.ReadAllText(held) == "bad", "replaced entry stays untouched");
+        }
+        using (var session = Start())
+        {
+            string receipts = Path.Join(bin, "Demo");
+            Directory.CreateSymbolicLink(Path.Join(receipts, Guid.NewGuid().ToString("N")), demos);
+            string legacy = Path.Join(receipts, Guid.NewGuid().ToString("N"));
+            using (LinuxGameFiles.CreatePrivateDirectory(legacy)) { }
+            File.CreateSymbolicLink(Path.Join(legacy, "unsafe.dm_1"), Path.Join(home, "preserved"));
+            await session.ReviewTrashAsync();
+            Check(session.Trash.IsEmpty, "replaced receipt and links ignored after restarting");
+            File.Delete(Path.Join(legacy, "unsafe.dm_1"));
+            File.WriteAllText(Path.Join(legacy, "old.dm_1"), "old");
+            await session.ReviewTrashAsync();
+            await session.RestoreAsync(session.Trash.Single());
+            await session.HeadersReady;
+            Check(File.ReadAllText(Path.Join(demos, "old.dm_1")) == "old", "legacy receipt recovered");
+        }
+        Console.WriteLine("PASS Linux demo preview, persistent Library Trash, launch guard, stale files, restore and confirmed deletion");
     }
 
     private static void CheckScreenshotBounds()

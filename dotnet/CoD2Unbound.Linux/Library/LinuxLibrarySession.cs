@@ -32,21 +32,24 @@ internal sealed partial class LinuxLibrarySession : IDisposable
     private readonly LinuxMediaFiles files;
     private readonly MediaLibrary library;
     private readonly Func<bool> gameRunning;
+    private readonly Func<bool>? busy;
     private readonly IRecordingReader reader;
     private readonly RecordingHeaders headers;
     private readonly CancellationTokenSource lifetime = new();
     private readonly TimeZoneInfo zone;
     private CancellationTokenSource? reading;
-    private (string Name, string Token)? recycled;
+    private LinuxTrashedMedia? recycled;
+    internal ImmutableArray<LinuxTrashedMedia> Trash { get; private set; } = [];
     private int revision;
 
     internal LinuxLibrarySession(LinuxMediaFiles files, MediaLibrary library, ISettingsFolder records, Func<bool> gameRunning,
         IRecordingReader? reader = null, TimeZoneInfo? timeZone = null,
-        Func<string>? dataPath = null, string? home = null, IMapDrawer? drawer = null)
+        Func<string>? dataPath = null, string? home = null, IMapDrawer? drawer = null, Func<bool>? busy = null)
     {
         this.files = files;
         this.library = library;
         this.gameRunning = gameRunning;
+        this.busy = busy;
         this.dataPath = dataPath;
         this.home = home;
         this.drawer = drawer ?? new LinuxRecordingReader(LinuxRecordingReader.InstalledDrawer);
@@ -191,15 +194,19 @@ internal sealed partial class LinuxLibrarySession : IDisposable
     private LinuxMediaRow SelectedDemo() => Kind == MediaKind.Demo && Selected is { } row
         ? row : throw new InvalidOperationException("Choose a recording.");
 
-    internal Task<TimeSpan?> PreviewDurationAsync(CancellationToken token = default)
+    internal Task<TimeSpan?> PreviewDurationAsync(CancellationToken token = default) =>
+        PreviewDurationAsync(SelectedDemo().File, token);
+
+    internal Task<TimeSpan?> PreviewDurationAsync(MediaFile file, CancellationToken token) => Task.Run(() =>
     {
-        string name = SelectedDemo().Name;
-        return Task.Run(() =>
+        try
         {
-            using var input = files.OpenDemo(name);
+            using var input = files.OpenDemo(file.Name);
+            if (input.Length != file.Bytes || File.GetLastWriteTimeUtc(input.SafeFileHandle) != file.Modified) return null;
             return DemoRecording.ReadDuration(input, token);
-        }, token);
-    }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }, token);
 
     internal async Task OpenRecordingAsync(CancellationToken token = default)
     {
@@ -289,6 +296,20 @@ internal sealed partial class LinuxLibrarySession : IDisposable
         return (edition.Value, Path.GetFileNameWithoutExtension(path));
     }
 
+    private async Task ChangeAsync(Action change)
+    {
+        await using var launch = await files.ReserveAsync();
+        if (lifetime.IsCancellationRequested || gameRunning() || busy?.Invoke() == true)
+            throw new IOException("Close the game before changing files in the Library.");
+        change();
+    }
+
+    private void CheckSelected(LinuxMediaRow row)
+    {
+        if (!ReferenceEquals(Selected?.File, row.File))
+            throw new IOException("The Library selection changed.");
+    }
+
     internal async Task RenameSelectedAsync(string stem)
     {
         var row = SelectedDemo();
@@ -296,7 +317,11 @@ internal sealed partial class LinuxLibrarySession : IDisposable
         if (name is null)
             throw new IOException(problem);
         bool reopen = Recording is not null;
-        files.Rename(Kind, row.File, name);
+        await ChangeAsync(() =>
+        {
+            CheckSelected(row);
+            files.Rename(Kind, row.File, name);
+        });
         await LoadAsync(Kind, "", refreshHeaders: true, default);
         Select(name);
         if (reopen && Recording is null && Selected is not null)
@@ -307,18 +332,52 @@ internal sealed partial class LinuxLibrarySession : IDisposable
     {
         if (Selected is not { } row)
             throw new InvalidOperationException("Choose a recording or screenshot.");
-        recycled = (row.Name, files.Recycle(Kind, row.Name));
+        await ChangeAsync(() =>
+        {
+            CheckSelected(row);
+            recycled = files.Recycle(Kind, row.File);
+            Trash = [];
+        });
         await RefreshAsync(Kind);
     }
 
-    internal async Task UndoAsync()
+    internal async Task ReviewTrashAsync()
     {
-        if (recycled is not { } item)
-            return;
-        files.Restore(Kind, item.Name, item.Token);
-        recycled = null;
-        await LoadAsync(Kind, "", refreshHeaders: true, default);
-        Select(item.Name);
+        Trash = [];
+        Trash = await Task.Run(files.ListTrash);
+    }
+
+    internal Task UndoAsync() => recycled is { } item ? RestoreAsync(item) : Task.CompletedTask;
+
+    internal async Task RestoreAsync(LinuxTrashedMedia item)
+    {
+        await ChangeAsync(() =>
+        {
+            if (!ReferenceEquals(recycled, item) && !Trash.Any(entry => ReferenceEquals(entry, item)))
+                throw new IOException("Review Trash again.");
+            files.Restore(item);
+            Forget(item);
+        });
+        await LoadAsync(item.Kind, "", refreshHeaders: true, default);
+        Select(item.File.Name);
+    }
+
+    internal async Task<bool> DeleteAsync(LinuxTrashedMedia item, bool confirmed)
+    {
+        if (!confirmed) return false;
+        await ChangeAsync(() =>
+        {
+            if (!Trash.Any(entry => ReferenceEquals(entry, item))) throw new IOException("Review Trash again.");
+            files.DeleteReviewed(item);
+            Forget(item);
+        });
+        return true;
+    }
+
+    private void Forget(LinuxTrashedMedia item)
+    {
+        if (recycled?.Token == item.Token && recycled.Kind == item.Kind) recycled = null;
+        Trash = Trash.RemoveAll(row => row.Token == item.Token && row.Kind == item.Kind);
     }
 
     public void Dispose()

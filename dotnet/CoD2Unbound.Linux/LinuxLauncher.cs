@@ -33,7 +33,8 @@ internal sealed class LinuxLauncher : IAsyncDisposable
         Servers = servers;
         Updates = updates;
         Library = new(session.Media, session.Library, session.Folders.State, () => Game.Running,
-            dataPath: () => session.Setup.DataPath, home: session.Home);
+            dataPath: () => session.Setup.DataPath, home: session.Home,
+            busy: () => !session.Processes.FindRunning(EngineRole.Client, default).IsEmpty);
     }
 
     internal static async Task<LinuxLauncher> OpenAsync(LinuxLauncherSession session, string version,

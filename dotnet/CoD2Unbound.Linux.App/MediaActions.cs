@@ -9,7 +9,7 @@ internal sealed partial class Window
     bool LibraryKey(string key, uint state)
     {
         var media = launcher.Library;
-        if (libraryMatches || media.Rows.IsEmpty) return false;
+        if (libraryMatches || libraryTrash || media.Rows.IsEmpty) return false;
         uint modifiers = state & 13;
         if (modifiers == 4 && key is "C" or "c" && media.Selected is { } copy)
         {
