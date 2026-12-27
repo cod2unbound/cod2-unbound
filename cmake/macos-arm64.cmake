@@ -162,7 +162,7 @@ if(COD2_MAC_D3D9)
     set(COD2_D3D9_VKD3D_DIR "${COD2_VKD3D_PREFIX}")
   endif()
   target_sources(cod2_macos PRIVATE src/platform/mac_d3d9.c src/platform/mac_d3d9_view.m
-    src/platform/d3d9_shader_readback.c src/PC/gfx_d3d/rb_fxlayer.c src/PC/gfx_d3d/rb_scenetarget.c)
+    src/platform/d3d9_shader_readback.c src/PC/gfx_d3d/rb_fxlayer.c src/PC/gfx_d3d/rb_scenetarget.c src/PC/gfx_d3d/rb_prepare.c)
   set_property(SOURCE src/platform/mac_d3d9_view.m APPEND PROPERTY COMPILE_OPTIONS -fobjc-arc)
   target_compile_definitions(cod2_macos PRIVATE COD2_WIN32_D3D9=1 COD2_MAC_D3D9=1)
   set_property(SOURCE src/platform/mac_d3d9.c APPEND PROPERTY INCLUDE_DIRECTORIES
@@ -259,6 +259,10 @@ set_source_files_properties(src/PC/qcommon/crash_handler.c PROPERTIES
 # The reader of recordings, a program of its own.
 include(${CMAKE_SOURCE_DIR}/cmake/demofacts.cmake)
 cod2_add_demofacts(-Wno-typedef-redefinition -Wno-duplicate-decl-specifier)
+# export-begin: app
+include(${CMAKE_SOURCE_DIR}/cmake/mapplan.cmake)
+cod2_add_mapplan(-Wall)
+# export-end
 
 # export-begin: codx
 # The CoD2x units link as one run, so a fault can be placed in or out of them.

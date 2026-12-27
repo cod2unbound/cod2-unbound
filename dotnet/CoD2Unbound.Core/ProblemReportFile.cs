@@ -70,9 +70,12 @@ public static class ProblemReportBuilder
         // The logs there are now; a game or server that is running keeps writing its own.
         var gameLogs = SessionLogs(home, "launcher/logs", "logs/game/").ToArray();
         string[] updateLogs = home.Files("launcher/logs/updates", name => name.EndsWith(".log", StringComparison.OrdinalIgnoreCase));
+        // What the game kept of the minute before an error, a crash or a freeze (src/PC/qcommon/last_minute.c).
+        var lastMinutes = home.Files("launcher/logs", name => name.StartsWith("last-minute-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".log", StringComparison.OrdinalIgnoreCase))
+            .Select(name => new Log("logs/last-minute/" + name, "launcher/logs/" + name)).ToArray();
         string[] crashes = home.Files("", WindowsCrashReport.IsReportName);
         // A log written without the launcher's filter can still hold a password that only the console saw.
-        foreach (string file in gameLogs.Concat(servers.SelectMany(server => SessionLogs(home, $"hosting/servers/{server.Id}/logs", ""))).Select(log => log.File)
+        foreach (string file in gameLogs.Concat(lastMinutes).Concat(servers.SelectMany(server => SessionLogs(home, $"hosting/servers/{server.Id}/logs", ""))).Select(log => log.File)
             .Concat(updateLogs.Select(name => "launcher/logs/updates/" + name)).Concat(crashes))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -97,6 +100,7 @@ public static class ProblemReportBuilder
                 folders[server.Id] = folder;
                 logs.AddRange(SessionLogs(home, $"hosting/servers/{server.Id}/logs", $"logs/servers/{folder}/"));
             }
+            logs.AddRange(lastMinutes);
             logs.AddRange(updateLogs.Select(name => new Log("logs/updates/" + name, "launcher/logs/updates/" + name)));
 
             progress?.Invoke(1);

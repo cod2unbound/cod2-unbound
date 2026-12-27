@@ -47,6 +47,9 @@ typedef struct {
     FrameActivity renderer;
     int window;        /* MatchSummary_Window when the frame ended; -1 not known */
     unsigned memoryMB; /* MatchSummary_MemoryMB then; 0 not known */
+#if COD2_MAC_D3D9
+    double gpuMS;      /* MatchSummary_GpuMS for the frame; -1 not known */
+#endif
 } MatchHitch;
 
 enum { MATCH_HISTOGRAM_LIMIT = 10000, MATCH_RECORD_LIMIT = 200, MATCH_LINE_LIMIT = 8192 };
@@ -74,9 +77,7 @@ static uint64_t MatchSummary_Milliseconds(void)
     return (uint64_t)now.tv_sec * 1000 + (uint64_t)now.tv_nsec / 1000000;
 }
 
-/* Bit 0: the game's window is on screen; bit 1: it has the keyboard. -1 where the
- * platform does not say. */
-static int MatchSummary_Window(void)
+int MatchSummary_Window(void)
 {
 #if defined(__APPLE__)
     extern int MacDisplay_WindowState(void);
@@ -102,6 +103,16 @@ static unsigned MatchSummary_MemoryMB(void)
     return 0;
 #endif
 }
+
+#if COD2_MAC_D3D9
+/* How long the graphics card worked during the preceding frame, in milliseconds: the work
+ * that finished since the last call. -1 when none did, which is not the same as no work. */
+static double MatchSummary_GpuMS(void)
+{
+    extern double MacD3D9_TakeGpuMS(void);
+    return MacD3D9_TakeGpuMS();
+}
+#endif
 
 void MatchSummary_Init(void)
 {
@@ -144,6 +155,9 @@ void MatchSummary_Frame(int rawMsec, int frameBudgetMsec, int capFPS)
         activity.count[i] = __atomic_exchange_n(&frameActivity.count[i], 0, __ATOMIC_RELAXED);
         activity.usec[i] = __atomic_exchange_n(&frameActivity.usec[i], 0, __ATOMIC_RELAXED);
     }
+#if COD2_MAC_D3D9
+    double gpuMS = MatchSummary_GpuMS();
+#endif
     if (!match.active || clc->state != CA_ACTIVE || clc->demoplaying || rawMsec < 0)
         return;
     ++match.frames;
@@ -181,12 +195,22 @@ void MatchSummary_Frame(int rawMsec, int frameBudgetMsec, int capFPS)
             fprintf(stderr, " window=%s%s", window & 1 ? "shown" : "hidden", window & 2 ? "" : ",inactive");
         if (memoryMB)
             fprintf(stderr, " memoryMB=%u", memoryMB);
+#if COD2_MAC_D3D9
+        if (gpuMS >= 0)
+            fprintf(stderr, " gpu=%.1fms", gpuMS);
+        else
+            fputs(" gpu=unknown", stderr);
+#endif
         fputc('\n', stderr);
 #endif
         if (memoryMB > match.memoryPeakMB)
             match.memoryPeakMB = memoryMB;
         if (match.hitchCount < MATCH_HITCH_LIMIT)
             match.hitches[match.hitchCount] = (MatchHitch){at, match.frames, rawMsec, activity, window, memoryMB};
+#if COD2_MAC_D3D9
+        if (match.hitchCount < MATCH_HITCH_LIMIT)
+            match.hitches[match.hitchCount].gpuMS = gpuMS;
+#endif
         ++match.hitchCount;
     }
     ++match.histogram[rawMsec < MATCH_HISTOGRAM_LIMIT ? rawMsec : MATCH_HISTOGRAM_LIMIT];
@@ -356,6 +380,12 @@ static void MatchSummary_Record(FILE *file, const char *reason)
                     hitch->window & 2 ? "true" : "false");
         if (hitch->memoryMB)
             fprintf(file, ",\"memoryMB\":%u", hitch->memoryMB);
+#if COD2_MAC_D3D9
+        if (hitch->gpuMS >= 0)
+            fprintf(file, ",\"gpuMS\":%.1f", hitch->gpuMS);
+        else
+            fputs(",\"gpuMS\":null", file);
+#endif
         fputc('}', file);
     }
     fputs("]}\n", file);

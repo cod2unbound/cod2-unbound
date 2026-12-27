@@ -9,8 +9,9 @@ needs neither Node nor these packages: CMake copies `dist/` beside the game.
 Configs loads when it is opened: its own script, then `ConfigCatalog.json`,
 `ConfigRulesets.json` and `ConfigOptimizer.json` from `launcher/Resources`, the lists every launcher uses.
 The Library loads the same way. A worker, `home-recording-worker.js`, runs the
-reader of recordings (`tools/demofacts`). The build makes `demofacts.js` and
-`demofacts.wasm` from it (`cmake/demofacts.cmake`).
+reader of recordings (`tools/demofacts`) and the program that draws a map from above
+(`tools/mapplan`). The build makes `demofacts.js`, `demofacts.wasm`, `mapplan.js` and
+`mapplan.wasm` from them (`cmake/demofacts.cmake`, `cmake/mapplan.cmake`).
 The build and `tools/web/pair_site.py` take every `home*` file that `dist/`
 holds. A new list also belongs in `assets.cmake` and in `HOME` in that script.
 
@@ -266,6 +267,8 @@ The game page loads `home-game-record.js` when the launcher started the game. A
 worker writes what the game says to `home/logs/game.log`, one file of at most
 4 MB that begins anew with each game, with keys, passwords and addresses
 blanked. A game that crashes leaves a short report beside it; five are kept.
+The game's own record of its last minute (`src/PC/qcommon/last_minute.c`) goes
+beside them at an error and after a crash, five as well.
 **Save Problem Report…** packs these with the settings into one file for the
 player to hand on. Nothing sends it.
 

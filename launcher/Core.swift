@@ -378,6 +378,9 @@ struct GameLaunchPlan {
     let playsIntroFilms: Bool
     /// The environment variable that carries `configureKeep` to the engine.
     static let configureKeepVariable = "COD2_UNBOUND_CONFIGURE_KEEP"
+    /// Original 1.3 asks about safe mode after an unclean end. Home itself says when a game ended that
+    /// way, so a start from the launcher goes straight into the game.
+    static let safeModeQuestionVariable = "COD2_UNBOUND_SAFE_MODE_QUESTION"
     /// What the original 1.3's first recommended settings set: configure_mp.cfg and the CPU and GPU
     /// columns of configure_mp.csv (the same list as the Windows launcher's).
     static let configureGraphicsDvars = ["fx_sort",

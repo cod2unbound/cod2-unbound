@@ -206,6 +206,9 @@ extern void Scr_Abort(void);
 extern void Scr_ParseGameTypeList(void);
 extern void FX_FreeSystem(void);
 extern int FX_InitSystem(int dummy);
+#if COD2_RECONCILED && !defined(DEDICATED)
+extern void Material_LoadForServer(Bool forServer);
+#endif
 extern void FX_CreateDefaultEffect(void);
 extern void FS_Shutdown(int closemfp);
 extern void FS_ClearIwdReferences(void);
@@ -1147,6 +1150,9 @@ void SV_SpawnServer(const char *server)
         extern void DBG_Hunk_PrintUsage(const char *);
         DBG_Hunk_PrintUsage("SV: before CM_LoadMap");
     }
+#if COD2_RECONCILED && !defined(DEDICATED)
+    Material_LoadForServer(1);
+#endif
     Com_LoadBsp(filename);
     CM_LoadMap(filename, &checksum);
     Com_UnloadBsp();
@@ -1296,6 +1302,9 @@ void SV_SpawnServer(const char *server)
     SV_Heartbeat_f();
 
     Com_Printf("-----------------------------------\n");
+#if COD2_RECONCILED && !defined(DEDICATED)
+    Material_LoadForServer(0);
+#endif
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
     SV_Cod2xServerSpawned();
 #endif

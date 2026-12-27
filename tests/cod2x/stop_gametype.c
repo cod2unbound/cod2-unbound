@@ -144,6 +144,7 @@ void Com_LoadBsp(const char *path) { (void)path; }
 void CM_LoadMap(const char *path, int *checksum) { (void)path; *checksum = 1; }
 void Com_UnloadBsp(void) {}
 void CM_LinkWorld(void) {}
+void Material_LoadForServer(Bool forServer) {}
 void Com_LoadSoundAliases(const char *path, const char *name, snd_alias_system_t type) { (void)path; (void)name; (void)type; }
 void Com_AbortDObj(void) {}
 void DObjAbort(void) {}

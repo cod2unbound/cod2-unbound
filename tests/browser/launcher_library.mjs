@@ -9,6 +9,9 @@ const lib = name => import(new URL('../../src/web/launcher/src/lib/' + name + '.
 const {ProfileFiles} = await lib('configs-files');
 const {Library, stamp, totalSize} = await lib('library');
 const {ReaderUnavailable, RecordingReader} = await lib('recording-reader');
+const {MapPlans, planCache} = await lib('map-plans');
+const {MapClock} = await lib('map-clock');
+const {readPlan} = await core('recording-places');
 const {isLibraryHash} = await lib('library-door');
 const {libraryRoute, recordingHash, tabHash} = await lib('library-route');
 const {settleJoin} = await lib('join-choice');
@@ -153,6 +156,102 @@ test('a reader that is not there is not taken for a damaged recording', async ()
   assert.equal(library.state.recording.reading.state, 'facts');
 });
 
+test('the match from above is read when it is asked for, once, and its maps are drawn one after the other', async () => {
+  const facts = sample('made-up-map.json'), places = sample('made-up-map.places.json'), plan = readPlan({output: sample('made-up-map.plan.json'), status: 0});
+  const {files} = await home({'main/demos/a.dm_1': facts, 'main/demos/b.dm_1': facts});
+  const asked = [], drawn = [];
+  let answers = [];
+  const library = new Library({files, weapons, newReader: () => ({
+    async read(file) { return {output: new Uint8Array(await file.arrayBuffer()), status: 0}; },
+    async places(file) { asked.push(file.name); return answers.shift() ?? null; },
+    close() {},
+  }), planOf: async map => { drawn.push(map); return map === 'mp_toujane' ? plan : null; }});
+  await library.load();
+  await library.openRecording('a.dm_1');
+  assert.deepEqual([asked, library.state.recording.map], [[], null], 'the page and the list ask for no places');
+  await library.openMap();
+  assert.equal(library.state.recording.map.state, 'failed');
+  answers = [{output: places, status: 0}];
+  await library.openMap();
+  const {map, facts: read} = library.state.recording;
+  assert.equal(map.state, 'ready');
+  assert.deepEqual([map.parts.length, map.plans.size, drawn], [read.parts.length, read.parts.length, read.parts.map(part => part.map)]);
+  await library.openMap();
+  assert.equal(asked.length, 2, 'once it is there it stays');
+  // Another recording was opened meanwhile: the answer about the first one goes nowhere.
+  answers = [{output: places, status: 0}];
+  await library.openRecording('b.dm_1');
+  const reading = library.openMap();
+  await library.openRecording('a.dm_1');
+  await reading;
+  assert.equal(library.state.recording.map, null);
+});
+
+test('a map is drawn from the player\'s own files once, and again when they change', async () => {
+  const answer = {output: sample('made-up-map.plan.json'), status: 0};
+  const page = browser();
+  const kept = new Map();
+  const caches = {open: async name => {
+    assert.equal(name, planCache);
+    return {match: async key => kept.get(key)?.clone(), put: async (key, response) => { kept.set(key, response); }, keys: async () => [...kept.keys()], delete: async key => kept.delete(key)};
+  }};
+  const archive = (path, text = 'x') => ({path, size: text.length, file: new File([text], path.split('/').at(-1), {lastModified: 5})});
+  let own = ['main/iw_07.iwd', 'main/iw_15.iwd', 'main/localized_english_iw01.iwd', 'main/localized_german_iw01.iwd', 'other/z.iwd'].map(path => archive(path));
+  const main = await (await page.root.getDirectoryHandle('home', {create: true})).getDirectoryHandle('main', {create: true});
+  const sent = await (await main.getFileHandle('server_map.iwd', {create: true})).createWritable();
+  await sent.write(text('sent'));
+  await sent.close();
+  const env = {document: {body: {dataset: {}}}, caches, Cod2Fs: {hasOpfs: () => true, getCacheMeta: async () => ({files: own}), readCached: async entry => entry.file,
+    opfsHomeDir: () => page.root.getDirectoryHandle('home')}};
+  const asked = [];
+  const plans = result => new MapPlans({plan: async (map, archives) => { asked.push([map, archives.map(({name}) => name)]); return result; }}, env);
+  const first = plans(answer);
+  const [one, other] = await Promise.all([first.of('mp_Toujane'), first.of('mp_toujane')]);
+  assert.ok(one && one === other);
+  assert.deepEqual(asked, [['maps/mp/mp_toujane.d3dbsp', ['iw_15.iwd', 'iw_07.iwd', 'localized_english_iw01.iwd', 'server_map.iwd']]]);
+  assert.ok(await plans(null).of('mp_toujane'), 'kept for the next visit');
+  assert.equal(asked.length, 1);
+  own = [...own, archive('main/zz_more.iwd')];
+  assert.ok(await plans(answer).of('mp_toujane'));
+  assert.equal(asked.length, 2);
+  const none = plans({output: text(''), status: 1});
+  assert.deepEqual([await none.of('mp_nowhere'), await none.of('mp_nowhere')], [null, null]);
+  assert.equal(asked.length, 4, 'one that is not there is looked for again');
+  for (const name of ['../mp_toujane', 'a b', '', 'x'.repeat(80)]) assert.equal(await none.of(name), null);
+  assert.equal(asked.length, 4);
+  env.Cod2Fs.getCacheMeta = async () => { throw Error('no storage'); };
+  assert.equal(await plans(answer).of('mp_toujane'), null);
+});
+
+test('the clock of the map runs only while it plays, and goes on where it was', () => {
+  let next = null, now = 0;
+  const step = by => { const run = next; next = null; now += by; run(now); };
+  const clock = new MapClock(1000, 11000, 0, {requestAnimationFrame: run => { next = run; return 1; }, cancelAnimationFrame: () => { next = null; }});
+  const drawn = [], told = [];
+  clock.onFrame(time => drawn.push(time));
+  const quiet = clock.subscribe(() => told.push(clock.state.time));
+  assert.deepEqual([clock.time, next], [1000, null]);
+  clock.play();
+  step(16); step(16); step(16);
+  assert.equal(clock.time, 1032, 'the first picture only says when it was');
+  step(60000);
+  assert.equal(clock.time, 1282, 'a tab that was not seen does not jump ahead');
+  clock.setSpeed(8);
+  step(100);
+  assert.equal(clock.time, 2082);
+  assert.ok(told.length < drawn.length, 'the lists follow in steps');
+  clock.pause();
+  assert.equal(next, null);
+  quiet();
+  clock.seek(99999);
+  assert.equal(clock.time, 11000);
+  clock.play();
+  assert.equal(clock.time, 1000, 'from the start again after the end');
+  clock.seek(10990);
+  step(16); step(16);
+  assert.deepEqual([clock.time, clock.state.isPlaying, next], [11000, false, null]);
+});
+
 // A worker that answers with what `reply` returns, or stays silent.
 class FakeWorker extends EventTarget {
   static started = [];
@@ -177,7 +276,12 @@ test('the reader answers one file after the other, and is ended when it hangs or
   const well = workers(() => answer);
   assert.equal(await well.read(file, true), answer);
   assert.equal(await well.read(file), answer);
-  assert.deepEqual(FakeWorker.started.map(worker => worker.asked.map(({headerOnly}) => headerOnly)), [[true, false]]);
+  assert.equal(await well.places(file), answer);
+  assert.equal(await well.plan('maps/mp/mp_toujane.d3dbsp', [new File(['x'], 'iw_15.iwd'), new File(['x'], 'my map.iwd')]), answer);
+  assert.deepEqual(FakeWorker.started.map(worker => worker.asked.map(({program, files, words}) => [program, files.map(({name}) => name), words])), [[
+    ['demofacts', ['recording.dm_1'], ['--header', '/files/recording.dm_1']], ['demofacts', ['recording.dm_1'], ['/files/recording.dm_1']],
+    ['demofacts', ['recording.dm_1'], ['--places', '/files/recording.dm_1']], ['mapplan', ['0.iwd', '1.iwd'], ['maps/mp/mp_toujane.d3dbsp', '/files/0.iwd', '/files/1.iwd']],
+  ]]);
 
   let calls = 0;
   const hanging = workers(() => calls++ === 0 ? undefined : answer, 0.02);

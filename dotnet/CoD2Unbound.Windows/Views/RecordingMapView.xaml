@@ -1,0 +1,138 @@
+<UserControl x:Class="CoD2Unbound.Windows.Views.RecordingMapView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:CoD2Unbound.Windows.Views" KeyDown="OnKeyDown">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" SizeChanged="OnSized">
+        <Border Style="{StaticResource GroupCard}" AutomationProperties.Name="Map">
+            <Grid RowDefinitions="*,Auto">
+                <Grid x:Name="Stage">
+                    <views:MapSurface x:Name="Surface" />
+                    <Grid x:Name="Over" Margin="10" ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8" VerticalAlignment="Top">
+                        <Border Style="{StaticResource ToolbarSurface}">
+                            <SelectorBar x:Name="What" SelectionChanged="OnWhatChanged" VerticalAlignment="Center" AutomationProperties.Name="What the map shows">
+                                <SelectorBarItem x:Name="MatchItem" Text="Match" />
+                                <SelectorBarItem x:Name="HeatItem" Text="Heat Map" />
+                            </SelectorBar>
+                        </Border>
+                        <Border x:Name="NowPlate" Grid.Column="1" Style="{StaticResource ToolbarSurface}" Padding="14,0,14,0">
+                            <TextBlock x:Name="Now" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                        </Border>
+                        <ComboBox x:Name="HeatRounds" Grid.Column="1" SelectionChanged="OnHeatRoundsChanged" VerticalAlignment="Center" Visibility="Collapsed"
+                                  AutomationProperties.Name="Rounds" />
+                        <Border x:Name="FloorPlate" Grid.Column="3" HorizontalAlignment="Right" Style="{StaticResource ToolbarSurface}" Visibility="Collapsed">
+                            <SelectorBar x:Name="Floor" SelectionChanged="OnFloorChanged" VerticalAlignment="Center" AutomationProperties.Name="Floor">
+                                <SelectorBarItem x:Name="GroundItem" Text="Ground" />
+                                <SelectorBarItem x:Name="UpstairsItem" Text="Upstairs" />
+                            </SelectorBar>
+                        </Border>
+                    </Grid>
+                    <StackPanel x:Name="Feed" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,0,0,12" Spacing="3" IsHitTestVisible="False" />
+                    <Border x:Name="NotePlate" Style="{StaticResource GroupCard}" HorizontalAlignment="Center" VerticalAlignment="Bottom" MaxWidth="430"
+                            Margin="64,0,64,14" Padding="14,10,14,10" IsHitTestVisible="False" Visibility="Collapsed">
+                        <TextBlock x:Name="Note" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    </Border>
+                    <Border x:Name="Sizes" Style="{StaticResource GroupCard}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" Padding="2"
+                            AutomationProperties.Name="Size of the map">
+                        <StackPanel>
+                            <Button Style="{StaticResource QuietButton}" Click="OnLarger" Padding="9,8,9,8" AutomationProperties.Name="Larger" ToolTipService.ToolTip="Larger">
+                                <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemLarger}" FontSize="13" />
+                            </Button>
+                            <Button Style="{StaticResource QuietButton}" Click="OnSmaller" Padding="9,8,9,8" AutomationProperties.Name="Smaller" ToolTipService.ToolTip="Smaller">
+                                <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemSmaller}" FontSize="13" />
+                            </Button>
+                            <Button Style="{StaticResource QuietButton}" Click="OnWhole" Padding="9,8,9,8" AutomationProperties.Name="Whole map" ToolTipService.ToolTip="Whole Map (0)">
+                                <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemWhole}" FontSize="13" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <!-- While the program reads, and when it couldn't. -->
+                <StackPanel x:Name="Wait" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ProgressRing x:Name="WaitRing" Width="20" Height="20" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock x:Name="WaitText" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <InfoBar x:Name="Failed" IsOpen="False" IsClosable="False" Severity="Informational" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+                    <InfoBar.ActionButton>
+                        <Button Content="Try Again" Click="OnTryAgain" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+                <Grid x:Name="Controls" Grid.Row="1" RowDefinitions="Auto,Auto" RowSpacing="2" Padding="16,6,16,8"
+                      BorderBrush="{ThemeResource separator}" BorderThickness="0,1,0,0">
+                    <views:MapTimeLine x:Name="Line" />
+                    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
+                        <TextBlock x:Name="Clock" VerticalAlignment="Center" TextWrapping="NoWrap" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Center" AutomationProperties.Name="Playing">
+                            <Button x:Name="PreviousRound" Style="{StaticResource QuietButton}" Click="OnPreviousRound" AutomationProperties.Name="Previous round"
+                                    ToolTipService.ToolTip="Previous Round (Shift+Left)">
+                                <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemPrevious}" FontSize="13" />
+                            </Button>
+                            <Button Style="{StaticResource QuietButton}" Click="OnBack" AutomationProperties.Name="5 seconds back" ToolTipService.ToolTip="5 Seconds Back (Left)">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemRewind}" FontSize="13" />
+                                    <TextBlock Text="5 s" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="PlayButton" Style="{StaticResource LauncherButton}" Click="OnPlay" Padding="12,8,12,8">
+                                <FontIcon x:Name="PlaySymbol" FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemPlay}" FontSize="16" />
+                            </Button>
+                            <Button Style="{StaticResource QuietButton}" Click="OnForward" AutomationProperties.Name="5 seconds forward" ToolTipService.ToolTip="5 Seconds Forward (Right)">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="5 s" />
+                                    <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemForward}" FontSize="13" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="NextRound" Style="{StaticResource QuietButton}" Click="OnNextRound" AutomationProperties.Name="Next round"
+                                    ToolTipService.ToolTip="Next Round (Shift+Right)">
+                                <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemNext}" FontSize="13" />
+                            </Button>
+                        </StackPanel>
+                        <StackPanel x:Name="Actions" Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                            <ComboBox x:Name="Speed" SelectionChanged="OnSpeedChanged" VerticalAlignment="Center" AutomationProperties.Name="Speed" />
+                            <Button x:Name="KeysButton" Style="{StaticResource QuietButton}" VerticalAlignment="Center" AutomationProperties.Name="Keys" ToolTipService.ToolTip="Keys">
+                                <FontIcon FontFamily="{StaticResource SystemIcons}" Glyph="{StaticResource SystemKeyboard}" FontSize="16" />
+                                <Button.Flyout>
+                                    <Flyout Placement="Top">
+                                        <StackPanel x:Name="KeyList" Spacing="8" />
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                            <Button x:Name="WatchHere" Style="{StaticResource LauncherButton}" Content="Watch From Here" Click="OnWatchHere" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+                <Grid x:Name="Legend" Grid.Row="1" RowDefinitions="Auto,Auto" RowSpacing="6" Padding="16,16,16,16" Visibility="Collapsed"
+                      BorderBrush="{ThemeResource separator}" BorderThickness="0,1,0,0">
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="10">
+                        <TextBlock Text="Less" Style="{StaticResource SecondaryText}" />
+                        <Rectangle x:Name="Ramp" Grid.Column="1" Width="120" Height="10" RadiusX="5" RadiusY="5" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="More" Style="{StaticResource SecondaryText}" />
+                        <TextBlock x:Name="HeatShows" Grid.Column="3" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+                    </Grid>
+                    <TextBlock x:Name="HeatLacks" Grid.Row="1" Style="{StaticResource SecondaryCaption}" />
+                </Grid>
+            </Grid>
+        </Border>
+        <Border x:Name="SidePanel" Grid.Column="1" Style="{StaticResource GroupCard}" Padding="0,4,0,8" AutomationProperties.Name="Players on the map">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <SelectorBar x:Name="Side" SelectionChanged="OnSideChanged" Margin="4,0,4,0" AutomationProperties.Name="Show">
+                    <SelectorBarItem x:Name="KillsSide" Text="Kills" />
+                    <SelectorBarItem x:Name="PlayersSide" Text="Players" />
+                    <SelectorBarItem x:Name="MapSide" Text="Map" />
+                </SelectorBar>
+                <StackPanel x:Name="HeatKinds" Grid.Row="1" Margin="12,6,12,0" Visibility="Collapsed">
+                    <TextBlock Text="Show" Style="{StaticResource SecondaryCaption}" />
+                    <SelectorBar x:Name="Kind" SelectionChanged="OnKindChanged" Margin="-10,0,0,0" AutomationProperties.Name="What to add up">
+                        <SelectorBarItem x:Name="PlacesKind" Text="Places" />
+                        <SelectorBarItem x:Name="KillsKind" Text="Kills" />
+                        <SelectorBarItem x:Name="DeathsKind" Text="Deaths" />
+                    </SelectorBar>
+                    <TextBlock Text="Of" Style="{StaticResource SecondaryCaption}" Margin="0,8,0,4" />
+                </StackPanel>
+                <ScrollViewer Grid.Row="2" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" PreviewKeyDown="OnListKeyDown">
+                    <StackPanel x:Name="People" Padding="6,4,6,8" />
+                </ScrollViewer>
+                <TextBlock x:Name="Foot" Grid.Row="3" Style="{StaticResource SecondaryCaption}" Margin="16,8,16,4" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

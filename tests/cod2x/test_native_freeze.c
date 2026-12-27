@@ -12,6 +12,10 @@
 #include <time.h>
 #include <unistd.h>
 
+/* The record of the last minute has a test of its own (tests/matches/last_minute.py). */
+void LastMinute_Crash(void) {}
+void LastMinute_Freeze(void) {}
+
 static dvar_t freeze, home;
 const dvar_t *Dvar_RegisterBool(const char *name, unsigned char value, unsigned short flags)
 {

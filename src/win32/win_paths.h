@@ -16,6 +16,13 @@ wchar_t *Win_ExtendedPath(const wchar_t *path);
 char *Win_UTF8(const wchar_t *path);
 wchar_t *Win_UTF16(const char *path);
 const char *Win_ExecutablePath(void);
+#if COD2_WINDOWS_NATIVE && !defined(DEDICATED)
+/* Whether another copy of the game uses the writable folder, and whether the last one ended properly. */
+enum { WIN_SESSION_CLEAN, WIN_SESSION_UNCLEAN, WIN_SESSION_BUSY, WIN_SESSION_UNKNOWN };
+int Win_BeginSession(void);
+void Win_MarkSession(void);
+void Win_EndSession(void);
+#endif
 const char *Win_ExecutableDirectory(void);
 
 int Win_ReadCDKey(char key[21]);

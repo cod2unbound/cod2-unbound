@@ -15,7 +15,7 @@ import { keyDecided, keyLooksRight } from "@/lib/key-words.ts"
 import { maskKey } from "@/lib/key.ts"
 import { deleteSummaries, matchSummaries } from "@/lib/last-match.ts"
 import type { Question } from "@/lib/setup.ts"
-import { crashesKept } from "@/lib/session-log.ts"
+import { reportsKept } from "@/lib/session-log.ts"
 import { privacyAddress } from "@/lib/sites.ts"
 import { useStore } from "@/lib/use-store"
 import { savingWords } from "@/lib/storage-words.ts"
@@ -107,7 +107,7 @@ export function Privacy({ launcher }: { launcher: Launcher }) {
       {problem && <p role="alert" className="t-help m-0 px-1.5 text-negative">{problem}</p>}
       <Section
         title="In this browser"
-        foot={`This page keeps the log of the last game, up to 4 MB, and the last ${crashesKept} crash reports. Passwords and CD keys are removed. Find the log in Advanced › Logs.`}
+        foot={`This page keeps the log of the last game, up to 4 MB, what led up to the game’s last ${reportsKept} errors or crashes, and the last ${reportsKept} crash reports. Passwords and CD keys are removed. Find the log in Advanced › Logs.`}
       >
         {features.matchSummaries && (
           <Group>

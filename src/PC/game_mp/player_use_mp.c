@@ -2,6 +2,9 @@
 #include "imports.h"
 #include "bytematch.h"
 #include <stdlib.h>
+#if COD2_SYSTEM_SDK
+#include "PC/universal/win_sort.h"
+#endif
 extern level_locals_t level;
 
 extern int Scr_IsSystemActive(int sys);
@@ -331,8 +334,9 @@ static int BM_REGPARM(0) Player_GetUseList(gentity_t *ent, useList_t *useList)
 
 sort_and_validate:
 
-#if COD2_RECONCILED
-    qsort(useList, useCount, sizeof(useList_t), compare_use);
+#if COD2_SYSTEM_SDK
+    /* Scores closer than one point count as equal: the original's own sort decides what is used. */
+    Com_SortLikeWindows(useList, useCount, sizeof(useList_t), compare_use);
 #else
     qsort(useList, useCount - ignoredFullItems, sizeof(useList_t), compare_use);
 #endif
@@ -360,7 +364,11 @@ sort_and_validate:
             }
         }
 
+#if COD2_SYSTEM_SDK
+        Com_SortLikeWindows(useList, useCount - ignoredFullItems, sizeof(useList_t), compare_use);
+#else
         qsort(useList, useCount - ignoredFullItems, sizeof(useList_t), compare_use);
+#endif
         useCount -= ignoredFullItems;
         useCount -= invalidUseCount;
     } else {

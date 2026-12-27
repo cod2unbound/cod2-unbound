@@ -598,7 +598,7 @@ struct PrivacyPane: View {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("The launcher keeps up to 10 local game session logs, up to 20 MiB in total. Passwords and CD keys are removed. Find them in Advanced › Logs.")
+                    Text("The launcher keeps up to 10 local game session logs, up to 20 MiB in total, and what led up to the game’s last 5 errors, crashes or freezes. Passwords and CD keys are removed. Find them in Advanced › Logs.")
                     Text(summaryCount)
                     SettingsFeedbackLine(model: model, pane: .privacy).padding(.horizontal, -6)
                 }

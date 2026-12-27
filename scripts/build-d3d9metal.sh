@@ -9,7 +9,8 @@
 # Since 0.5.2 it also carries the library's own fixes for texture staging memory,
 # whole-level uploads, depth-only targets and depth at a render scale below 100%,
 # and it logs a failed frame with the driver's full text and whose work failed.
-# The tag cod2-unbound-0.5.2-pin-2 keeps the commit.
+# Since 0.6.3 it can build the shaders and pipelines of draws ahead of time, and it tells
+# how long the graphics card worked. The fork's branch cod2-unbound keeps the commit.
 #
 # mtld3d is written in Rust, so this needs cargo 1.99 or later (`brew install rust`, or
 # rustup). cargo fetches the crates the library uses and checks each against the
@@ -19,9 +20,9 @@ cache=${1:?usage: build-d3d9metal.sh build-directory}
 mkdir -p "$cache"
 cache=$(cd "$cache" && pwd -P)
 prefix="$cache/install"
-commit=be5350c44a6a036cbfa76ca8554507ed2c5372a7
+commit=afaa906fdb9ca9b23408afea0db6371f1cd386d9
 archive="mtld3d-$commit.tar.gz"
-checksum=6c9de44ba7eaf89acff15d9407d8a0c4d7f681c10bb973cc7cd5bd3e6b0ec759
+checksum=aae6e3f096526e8638cb23a71b8e0f785468bf79ccf1fdb242b37da93234938c
 if [[ $(/usr/bin/uname -s) != Darwin || $(/usr/bin/uname -m) != arm64 ]]; then
     printf 'libd3d9metal is built for Apple silicon Macs only.\n' >&2
     exit 1

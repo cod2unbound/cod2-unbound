@@ -63,11 +63,13 @@ struct RecordingPageView: View {
         GeometryReader { geometry in
             let lead = max(24, 264 - origin.x)
             let width = geometry.size.width - lead - 24
+            // The map needs the height of a small window more than the page's picture does.
+            let short = recordings.page?.side == .map && width < 900
             if let page = recordings.page {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 10) {
                         back
-                        header(page)
+                        if short { shortHeader(page) } else { header(page) }
                     }
                     LibraryBanner(model: model)
                     banner(page)
@@ -91,12 +93,14 @@ struct RecordingPageView: View {
         .sheet(isPresented: $recordings.savesStatistics) { RecordingSaveSheet(model: model, recordings: recordings).sheetShapeAudit() }
         .onAppear(perform: focusFirstList)
         .onChange(of: hasList) { _, _ in focusFirstList() }
+        .onChange(of: recordings.page?.side) { old, new in if old == .map || new == .map { focusFirstList() } }
         // Not when only its window went: the page is left when the launcher shows something else.
         .onDisappear { if model.page != .library || model.libraryTab != .demos || model.onboard { recordings.close() } }
     }
 
     private var hasList: Bool { recordings.page?.content.map { page in page.hasRounds || page.parts.contains { !$0.kills.isEmpty } } ?? false }
     private func focusFirstList() {
+        if recordings.page?.side == .map { focus = .map; return }
         focus = !hasList ? .page : recordings.page?.content?.hasRounds == true && recordings.page?.keysInKills != true ? .rounds : .kills
     }
     private func watch(_ url: URL, at time: Int? = nil, in list: RecordingList? = nil) {
@@ -127,6 +131,15 @@ struct RecordingPageView: View {
 
     private var entry: MediaEntry? {
         recordings.page.flatMap { page in model.media.first { $0.url.path == page.file.url.path } }
+    }
+    private func shortHeader(_ page: RecordingsModel.Page) -> some View {
+        HStack(spacing: 20) {
+            Text(page.content?.title ?? "").font(.system(size: 22, weight: .bold)).foregroundStyle(palette.heading).lineLimit(1).accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            more
+            watch(page)
+        }
+        .padding(.leading, 14).padding(.trailing, 4)
     }
     private func header(_ page: RecordingsModel.Page) -> some View {
         let file = page.file.key.name
@@ -210,7 +223,18 @@ struct RecordingPageView: View {
 
     // MARK: Lists
 
-    private func lists(_ page: RecordingsModel.Page, _ content: RecordingPage, width: CGFloat) -> some View {
+    /// Kills, Players or Map.
+    private func chooser(_ page: RecordingsModel.Page) -> some View {
+        ScopeSwitch("Show", selection: Binding { page.side } set: { side in
+            if side == .map { recordings.showMap() } else { recordings.page?.map?.clock.pause(); recordings.page?.side = side }
+        }, options: [(.kills, "Kills"), (.players, "Players"), (.map, "Map")])
+    }
+    @ViewBuilder private func lists(_ page: RecordingsModel.Page, _ content: RecordingPage, width: CGFloat) -> some View {
+        if page.side == .map, let map = page.map {
+            RecordingMapView(map: map, clock: map.clock, compact: width < 900, focus: $focus, chooser: AnyView(chooser(page))) { recordings.loadMap() } watch: { watch(page.file.url, at: $0, in: .map) }
+        } else { tables(page, content, width: width) }
+    }
+    private func tables(_ page: RecordingsModel.Page, _ content: RecordingPage, width: CGFloat) -> some View {
         let compact = width < 900
         let roundsWidth: CGFloat = content.hasRounds ? (compact ? 270 : 330) : 0
         return HStack(alignment: .top, spacing: 16) {
@@ -226,13 +250,13 @@ struct RecordingPageView: View {
                         Text(ended).font(.system(size: 13)).foregroundStyle(palette.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 12)
-                    ScopeSwitch("Show", selection: Binding { page.side } set: { recordings.page?.side = $0 }, options: [(.kills, "Kills"), (.players, "Players")])
+                    chooser(page)
                 }
                 .padding(.leading, 10).padding(.trailing, 6).padding(.bottom, 12)
                 if page.side == .players {
                     let inner = width - (content.hasRounds ? roundsWidth + 16 : 0) - 40, severalMaps = content.parts.count > 1
                     if let choice = page.player, let open = content.player((choice.part, choice.id)) {
-                        OnePlayer(part: open.part, player: open.player, mapName: severalMaps ? open.part.mapName : nil, width: inner, compact: compact) { recordings.page?.player = nil }
+                        OnePlayer(part: open.part, player: open.player, mapName: severalMaps ? open.part.mapName : nil, width: inner, compact: compact) { recordings.page?.player = nil } showOnMap: { recordings.showMap(following: choice) }
                     } else {
                         PlayersList(parts: content.players(in: page.round), severalMaps: severalMaps, compact: compact) { recordings.page?.player = $0 }
                     }
@@ -248,10 +272,10 @@ struct RecordingPageView: View {
     }
 }
 
-/// The page's lists, for the keyboard: Left and Right go from one to the other.
-private enum RecordingList: Hashable { case rounds, kills, page }
+/// The page's lists, for the keyboard: Left and Right go from one to the other. The map has keys of its own.
+enum RecordingList: Hashable { case rounds, kills, page, map }
 
-private extension View {
+extension View {
     /// The boards' `.panel` with its own list in it: the rows scroll under its edge.
     func recordingPanel(_ name: String) -> some View { modifier(RecordingPanel(name: name)) }
     /// A row of the page's lists: 36 points, the launcher's selection, thicker while the list has the focus.
@@ -458,7 +482,8 @@ private struct KillsList: View {
             HStack(spacing: 12) {
                 Text(kill.time).monospacedDigit().foregroundStyle(palette.secondary).fixedSize().frame(width: columns.time, alignment: .leading)
                 name(kill.player).fontWeight(.semibold).frame(width: columns.player, alignment: .leading)
-                Text(weapon(kill)).lineLimit(1).truncationMode(.tail).frame(width: columns.weapon, alignment: .leading)
+                // Without a weapon the words are longer than the column: they go on in a second line of the row.
+                Text(weapon(kill)).lineLimit(kill.weaponMissing ? 2 : 1).truncationMode(.tail).frame(width: columns.weapon, alignment: .leading)
                 name(kill.killed).frame(width: columns.killed, alignment: .leading)
             }
             .accessibilityElement(children: .ignore)
@@ -495,14 +520,18 @@ private struct KillsList: View {
 }
 
 /// A player's team by shape as well as colour; nothing in a mode without teams.
-private struct TeamMark: View {
+struct TeamMark: View {
     var team: String?
+    /// For somebody who can't be seen just now.
+    var hollow = false
     @Environment(\.palette) private var palette
     var body: some View {
-        if team == "Allies" { Circle().fill(palette.allies).frame(width: 10, height: 10).accessibilityHidden(true) }
-        else if team != nil {
-            RoundedRectangle(cornerRadius: 2).fill(palette.axis).frame(width: 8.6, height: 8.6).rotationEffect(.degrees(45)).frame(width: 10, height: 10).accessibilityHidden(true)
-        }
+        if team == "Allies" { mark(Circle(), palette.allies, 10) }
+        else if team != nil { mark(RoundedRectangle(cornerRadius: 2), palette.axis, 8.6).rotationEffect(.degrees(45)) }
+    }
+    private func mark<S: InsettableShape>(_ shape: S, _ tone: Color, _ size: CGFloat) -> some View {
+        Group { if hollow { shape.strokeBorder(tone, lineWidth: 2) } else { shape.fill(tone) } }
+            .frame(width: size, height: size).frame(width: 10, height: 10).accessibilityHidden(true)
     }
 }
 
@@ -588,6 +617,7 @@ private struct OnePlayer: View {
     var width: CGFloat
     var compact: Bool
     var back: () -> Void
+    var showOnMap: () -> Void
     @Environment(\.palette) private var palette
     var body: some View {
         ScrollView {
@@ -597,6 +627,8 @@ private struct OnePlayer: View {
                     TeamMark(team: player.team).padding(.leading, 6)
                     RecordingName(name: player.name, plain: palette.heading).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
                     Text([RecordingPage.about(player), mapName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: 13)).foregroundStyle(palette.secondary).fixedSize()
+                    Spacer(minLength: 0)
+                    Button("Show on the Map", action: showOnMap).glassAction().controlSize(.large).fixedSize()
                 }
                 HStack(alignment: .top, spacing: 6) {
                     ForEach(RecordingPage.figures(player), id: \.title) { figure in

@@ -8905,6 +8905,13 @@
   },
   {
     "file": "src/PC/client_mp/cl_demo_seek.c",
+    "text": "const char *name = from + 1, *value = name + strlen(name) + 1;",
+    "count": 1,
+    "classification": "safe",
+    "reason": "Steps through the settings a place was kept with: one byte that says whether the recording set it, the name, its zero byte, the value. CL_DemoDvarsNow wrote them in that order and counted every byte."
+  },
+  {
+    "file": "src/PC/client_mp/cl_demo_seek.c",
     "text": "time = CL_DemoTime(facts->parts[part].end - 1);",
     "count": 1,
     "classification": "safe",

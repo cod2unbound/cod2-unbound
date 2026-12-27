@@ -80,6 +80,7 @@ struct XModel *CL_RegisterModel(const char *name) { (void)name; abort(); }
 struct EffectTemplate *FX_RegisterEffect(const char *name) { (void)name; abort(); }
 void CG_InitLocalEntities(void) { abort(); }
 void CG_InitMarkPolys(void) { abort(); }
+void CL_DemoMarksGone(void) { abort(); }
 void FX_FreeActive(void) { abort(); }
 void SND_StopSounds(snd_stopsounds_arg_t mode) { (void)mode; abort(); }
 void CG_StartAmbient(void) { abort(); }

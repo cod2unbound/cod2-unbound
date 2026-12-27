@@ -187,7 +187,7 @@ The vote rule follows each original host. The other rows describe the proposed r
 | --- | --- | --- |
 | Shotgun impact on scenery | The Linux server can emit event 0xb5. Windows and Mac use 0xb6 or 0xb7. The port sends the latter pair and its client accepts all three. | Keep the Windows and Mac choice on every host. Check that the client still shows impacts from either server. |
 | Vote at the deadline | With seven voters, two yes, none against and five abstaining, set `g_voteAbstainWeight` to 0.2. Mac hosts count one against and pass the vote. Windows and Linux count two and fail it. | Use double precision on native Linux and Windows and single precision on Mac. The browser keeps single precision. |
-| Scoreboard ties | Connected players outside the spectator team tie if both score and deaths match. Connected spectators sort by slot. The Windows game uses its own sort. The port uses the host C library, which need not preserve equal rows in the same order. | Keep the host sort. Compare every row by client slot as well as checking order. Report a permutation only within a tied group separately from changed scores, deaths or missing players. |
+| Scoreboard ties | Connected players outside the spectator team tie if both score and deaths match. Connected spectators sort by slot. Since 0.6.3 the port uses the original Windows sort for tied players. | Match the Windows order, including tied rows. A host library can place equal players in a different order. |
 | Scoreboard keypad | The Windows Direct3D 9 client also accepts keypad Page Up and Page Down while showing scores. The Windows OpenGL client uses the Mac rules. No original Linux client exists. | Retain the Windows behavior there. Use the Mac wheel and Page Up/Down behavior as the Linux reference. Test this on the client, outside server comparisons. |
 
 For a shotgun test, compare the same shot against the same surface.
@@ -205,8 +205,9 @@ by five in double precision gives just over one. A single-precision product
 rounds to one before the ceiling. At the default 0.5 both agree.
 `tests/lp64/game/main_votes.py` exercises the production vote at expiry and
 the rank comparator. Its `rank-sort` case passes the comparator to the
-host's `qsort` and logs the resulting slot order. Either permutation of
-the two tied players is valid. The other rows must keep their order.
+host's `qsort` and logs the resulting slot order. This comparison permits either order for
+equal players. The separate `tests/lp64/game/tie_order.py` test checks
+the actual game's order against the original Windows sort.
 
 The state hash includes entity type but cannot identify which field changed
 from the checksum alone. It does not record vote messages, scoreboard rows

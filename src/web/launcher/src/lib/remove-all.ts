@@ -1,6 +1,7 @@
 import { mediaFolders } from "../core/media.ts"
 import { recordsFolder } from "./configs-door.ts"
 import { pageEnv } from "./env.ts"
+import { planCache } from "./map-plans.ts"
 
 // Settings › Advanced › Remove Everything. A list by name of all that this site keeps in the browser: what is not on the
 // list is not touched, so a new store has to be added here. The CD key goes only when the player says so.
@@ -181,6 +182,7 @@ export async function removeEverything(
       { name: "your game files", run: () => folder(installFolder) },
       { name: "your game files", run: () => folder(hostedFolder) },
       { name: "your game files", run: async () => env.caches?.delete(hostedCache) },
+      { name: "the maps drawn for your recordings", run: async () => env.caches?.delete(planCache) },
       { name: "loadouts, recordings, screenshots and server downloads", run: () => folder(homeFolder) },
       { name: "the maps and mods of your servers", run: () => folder(serverFolder) },
       { name: "Player Setups and what you shared", run: () => folder(recordsFolder) },

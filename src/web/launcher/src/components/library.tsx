@@ -33,6 +33,7 @@ import type { LibraryItem } from "@/lib/library"
 import { takeSent } from "@/lib/library-door"
 import { libraryRoute, recordingHash, tabHash } from "@/lib/library-route"
 import type { LibraryTab } from "@/lib/library-route"
+import { MapPlans } from "@/lib/map-plans"
 import { RecordingReader } from "@/lib/recording-reader"
 import { saveEach } from "@/lib/save-files"
 import { useStore } from "@/lib/use-store"
@@ -41,7 +42,8 @@ import { wordsOf } from "@/lib/storage-words.ts"
 /* The Library: the matches, recordings and screenshots that the game saved in this browser. */
 
 const files = new ProfileFiles()
-const library = new Library({ files, newReader: () => new RecordingReader(), weapons: weaponNames(weaponList), storage: navigator.storage })
+const plans = new MapPlans(new RecordingReader())
+const library = new Library({ files, newReader: () => new RecordingReader(), planOf: map => plans.of(map), weapons: weaponNames(weaponList), storage: navigator.storage })
 
 const headings: Record<LibraryTab, { readonly title: string; readonly sub: string }> = {
   matches: { title: "Matches", sub: "How your recent matches ran: ping and connection." },
@@ -241,6 +243,7 @@ export function LibraryPage({ launcher, onWatch }: LibraryProps) {
           menu={known && <DemoMenu item={known} actions={actions} onSaveStatistics={state.recording?.saved ? () => setSavesStatistics(true) : undefined} />}
           onWatch={time => { if (known) void actions.watch(known, time) }}
           onRetry={() => void library.openRecording(recording)}
+          onMap={() => void library.openMap()}
         />
       ) : (
         <main className="flex min-h-0 flex-1 flex-col px-6">

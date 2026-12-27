@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 extern BuiltinFunction Scr_GetFunction(const char **pName, int *type);
 extern void GScr_EndXboxLiveLobby(void);
@@ -103,6 +104,9 @@ _Static_assert(__builtin_offsetof(scr_const_t, trigger_use) == 0x56, "trigger_us
 _Static_assert(__builtin_offsetof(scr_const_t, trigger_use_touch) == 0x58, "trigger_use_touch");
 _Static_assert(__builtin_offsetof(scr_const_t, trigger_damage) == 0x5a, "trigger_damage");
 _Static_assert(__builtin_offsetof(scr_const_t, none) == 0x74, "none");
+
+int I_stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
+BuiltinFunction GScr_Cod2xGetFunction(const char **pName, int *type) { (void)pName; (void)type; return NULL; } /* tests/cod2x has its own */
 
 /* The builtin names of the Mac table at _functions, in order. */
 static const char *const builtinNames[] = {

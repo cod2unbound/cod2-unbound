@@ -69,7 +69,7 @@ internal static partial class Program
         Check("The problem report says what Windows has where the platforms differ", () =>
         {
             var goesIn = ProblemReportWords.InRows(windows, "CoD2 Unbound 0.5.2", "Windows 11 24H2");
-            Equal("The game’s last 10 sessions, your hosted servers’ last sessions, crash reports and the launcher’s update logs.", goesIn[0].Detail);
+            Equal("The game’s last 10 sessions, what led up to its last 5 errors, crashes or freezes, your hosted servers’ last sessions, crash reports and the launcher’s update logs.", goesIn[0].Detail);
             Equal("Direct3D 9 or DirectX 7, your graphics adapters and display, and the game’s last graphics start record.", goesIn[2].Detail);
             Equal("CoD2 Unbound 0.5.2, both game versions and your Windows version.", goesIn[4].Detail);
             Equal("Your Windows user name in folder paths, and your name in the game, are blanked.", ProblemReportWords.OutRows(windows)[2].Detail);

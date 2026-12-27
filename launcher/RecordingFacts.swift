@@ -185,11 +185,20 @@ enum RecordingProgram {
     /// Runs the program on one recording. Cancelling the task ends it at once. nil when it did not end by
     /// itself within the limits.
     static func read(_ recording: URL, header: Bool, tool: URL, limits: Limits = Limits()) async -> Answer? {
+        await ask(tool, (header ? ["--header"] : []) + [recording.path], limits: limits, quiet: header)
+    }
+    /// Where everyone was.
+    static func places(_ recording: URL, tool: URL, limits: Limits = Limits()) async -> Answer? {
+        await ask(tool, ["--places", recording.path], limits: limits)
+    }
+
+    /// Runs one of the launcher's small programs: this one, or the one that draws a map from above (MapPlans.swift).
+    static func ask(_ tool: URL, _ words: [String], limits: Limits = Limits(), quiet: Bool = false) async -> Answer? {
         let stop = StopFlag()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                DispatchQueue.global(qos: header ? .utility : .userInitiated).async {
-                    continuation.resume(returning: run(tool, (header ? ["--header"] : []) + [recording.path], limits: limits, stop: stop))
+                DispatchQueue.global(qos: quiet ? .utility : .userInitiated).async {
+                    continuation.resume(returning: run(tool, words, limits: limits, stop: stop))
                 }
             }
         } onCancel: { stop.set() }

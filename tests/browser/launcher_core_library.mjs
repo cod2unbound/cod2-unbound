@@ -12,6 +12,8 @@ const {readRecording, readRecordingHeader} = await core('recording-facts');
 const {killsTitle, recordingPage, recordingWords, weaponName, weaponNames} = await core('recording-page');
 const numbers = await core('recording-statistics');
 const {exportName, exportText, exportWords, tableCell} = await core('recording-export');
+const places = await core('recording-places');
+const map = await core('recording-map');
 const {RecordingRows, watchArguments} = await core('recording-rows');
 const matches = await core('matches');
 
@@ -80,6 +82,75 @@ record('recordings', 'save', () => assert.deepEqual({title: exportWords.title, m
   cells: recordings.save.cells.map(({text: cell}) => ({text: cell, cell: tableCell(cell)}))}, recordings.save));
 record('recordings', 'words', () => assert.deepEqual({...recordingWords, stopsEarly: recordingWords.stopsEarly('13:44'),
   tooLong: recordingWords.tooLong('13:44'), otherVersion: recordingWords.otherVersion('1.0')}, recordings.words));
+
+// The match seen from above: the made-up one of tests/launcher/recording_map_fixture.py.
+const above = name => ({output: sample('made-up-map' + name), status: 0});
+const listed = readRecording(above('.json')).facts;
+const placed = places.readPlaces(above('.places.json'), listed.parts);
+const plan = places.readPlan(above('.plan.json'));
+const listedNames = new Map(listed.players.map(({id, name}) => [id, words.nameRuns(name).length === 0 ? 'Player' : words.cleanName(name)]));
+const way = pieces => pieces.map(piece => piece.map(({at, ago}) => [...at, ago].join(' ')).join(', ')).join(' / ');
+record('recordings', 'map', () => {
+  const expected = recordings.map;
+  assert.equal(placed.length, expected.parts.length);
+  for (const [number, part] of placed.entries()) {
+    const wanted = expected.parts[number], index = new places.PlaceIndex(part), facts = map.mapFacts(index, listedNames);
+    assert.deepEqual([index.everyone, facts.recorder, [false, true].map(narrow => map.footWord(facts, narrow))], [wanted.everyone, wanted.recorder, wanted.foot]);
+    assert.deepEqual(['allies', 'axis', 'none'].map(side => {
+      const share = index.share(side);
+      return [share.seen, share.all, places.percent(share), map.shareWord(share)];
+    }), wanted.shares);
+    for (const moment of wanted.moments) {
+      const {time} = moment, marks = index.players(time), round = index.roundAt(time);
+      assert.deepEqual({
+        time, round, spoken: map.spokenMoment(part, marks, time, round < 0 ? null : round + 1),
+        players: marks.map(mark => {
+          const up = mark.at !== null && places.isUpstairs(plan, mark.at);
+          return [[mark.player, mark.side, mark.presence, ...mark.at ?? ['–'], mark.look, mark.since, up].join(' '), map.presenceWord(mark), map.spokenPresence('Ann', mark, up)];
+        }),
+        trails: index.everyone.map(player => way(index.trail(player, time))),
+        flights: index.flights(time).map(({at, way: gone}) => [at.join(' '), way(gone)]),
+        marks: index.marks(time).map(({what, at}) => [what, ...at].join(' ')),
+        recent: [places.placeRules.killLine, places.placeRules.feed].map(within => index.recent(time, within).map(kill => kill.time).join(' ')),
+      }, moment);
+    }
+    for (const row of wanted.heats) {
+      const of = row.player !== null ? {player: row.player} : row.side !== null ? {side: row.side} : null;
+      const heat = places.heatMap(part, row.kind, of, row.round === null ? part : part.rounds[0]);
+      const about = {kind: row.kind, player: row.player === null ? null : listedNames.get(row.player), side: row.side, rounds: map.roundsWord(part.rounds.length, row.round)};
+      assert.deepEqual({
+        kind: row.kind, side: row.side, player: row.player, round: row.round, cells: [heat.left, heat.top, heat.columns, heat.rows].join(' '),
+        strengths: Buffer.from(heat.strengths).toString('base64'), points: heat.points.map(at => at.join(' ')).join(', '), count: heat.count,
+        words: map.heatWords(about, heat, facts), note: map.heatNote(about, facts),
+      }, row);
+    }
+  }
+  for (const bad of expected.badPlaces) assert.equal(places.readPlaces({output: text(bad), status: 0}, listed.parts), null, bad.slice(0, 200));
+  for (const bad of expected.badPlans) assert.equal(places.readPlan({output: text(bad), status: 0}), null, bad.slice(0, 200));
+  assert.deepEqual([places.readPlaces(null, listed.parts), places.readPlan(null), places.readPlan({...above('.plan.json'), status: 1})], [null, null, null]);
+  const pieces = map.segments(listed, [0, 1], true);
+  assert.deepEqual(pieces.map(({isCut, ...piece}) => ({...piece, cut: isCut})), expected.segments);
+  assert.deepEqual(expected.ways.map(({time}) => ({time, previous: map.previousRound(pieces, time), next: map.nextRound(pieces, time)})), expected.ways);
+  assert.deepEqual(expected.scores.map(({part, round}) => ({part, round, score: map.scoreBefore(listed, part, round)})), expected.scores);
+  assert.deepEqual(expected.grounds.map(([value]) => {
+    const ground = places.groundAt(value);
+    return [value, ground?.kind ?? null, ground?.level ?? null];
+  }), expected.grounds);
+  let before = new Map();
+  assert.deepEqual(Array.from({length: 41}, (_, index) => {
+    const x = index * 5;
+    before = map.placeNames([{player: 0, x: 100, y: 100, half: 30, lines: 1, rank: 1}, {player: 1, x: 140, y: 110, half: 12, lines: 2, rank: 3},
+      {player: 2, x, y: 96, half: 20, lines: 1, rank: x > 150 ? 0 : 2}, {player: 3, x: 104, y: 128, half: 16, lines: 1, rank: 4}], before);
+    return [...before].toSorted(([one], [other]) => one - other).map(([player, isAbove]) => `${player} ${isAbove ? 'above' : 'below'}`).join(', ');
+  }), expected.names);
+  assert.deepEqual(['dark', 'light'].map(theme => {
+    const tones = map.mapTones[theme], some = Array.from({length: 52}, (_, number) => number * 5);
+    return [[tones.outside, tones.wall, ...places.groundKinds.map(kind => tones.ground[kind])],
+      [tones.text, tones.dim, tones.halo, tones.site, tones.allies, tones.axis, tones.none, tones.bomb, ...tones.heat],
+      some.map(value => map.groundTone(value, theme)), some.flatMap(value => Object.values(map.heatTone(value, theme)))].map(list => list.join(' '));
+  }), expected.tones);
+  assert.deepEqual([map.mapWords.reading, map.mapWords.noPicture, map.mapWords.noPlaces, map.roundsWord(0, null), map.roundsWord(1, null), map.roundsWord(13, 7)], expected.words);
+});
 
 check('An answer with holes is no answer, and a name cannot start a command', () => {
   const whole = sample('cod2x-sd.json').toString();

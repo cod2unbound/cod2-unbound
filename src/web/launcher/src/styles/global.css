@@ -415,6 +415,30 @@
   @apply text-tertiary text-caption font-semibold;
 }
 
+/* The time line of a recording: the browser's own slider, for the pointer, the keyboard and screen readers, under a drawn
+   one. Its knob is as wide as the drawn one, so both stand at the same place. */
+@utility time-line {
+  appearance: none;
+  opacity: 0;
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 0.875rem;
+    height: 2.5rem;
+  }
+  &::-moz-range-thumb {
+    width: 0.875rem;
+    height: 2.5rem;
+    border: 0;
+  }
+}
+/* From little to much in a heat map, the colors of lib/map-drawing.ts (mapTones in core/recording-map.ts). */
+@utility heat-ramp {
+  background: linear-gradient(90deg, #6b5327, #a37c37, #e2bd72, #fff1cf);
+  [data-theme="light"] & {
+    background: linear-gradient(90deg, #c9b98a, #a3873f, #6b4a12, #33230a);
+  }
+}
+
 /* Glass: the chrome material (top bar, chips, menus, setup panels). A backdrop blur has no single utility. */
 @utility glass {
   @apply bg-glass border border-glass-stroke backdrop-blur-glass backdrop-saturate-170;

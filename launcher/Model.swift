@@ -463,6 +463,13 @@ struct MediaEntry: Identifiable {
         hosting = HostingModel(folder: home.appendingPathComponent("hosting"),
                                gameBundle: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CoD2 Game.app"))
         if !snapshot {
+            let home = home, plans = MapPlans(tool: MapPlans.tool(in: gameApp), cache: home.appendingPathComponent(MapPlans.folder, isDirectory: true))
+            recordings.planOf = { [weak self] map in
+                guard let data = self?.dataPath else { return nil }
+                var plans = plans
+                plans.downloads = { ServerDownloads.list(home: home, dataPath: data).sorted { $0.date > $1.date }.map(\.url) }
+                return await plans.plan(map, dataPath: data)
+            }
             hosting.publicList = .init(ownAddress: { await ServerQueries.ownAddress() },
                                        listed: { await ServerQueries.listed(in: ServerQueries.lists($0), engine: $0) })
         }
@@ -580,7 +587,7 @@ struct MediaEntry: Identifiable {
         // Show the detected folder before asking for a key, so it can be reviewed or changed.
         step = 0
     }
-    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.2" }
+    var releaseVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.6.3" }
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CoD2BuildVersion") as? String ?? releaseVersion }
     /// This build's crash report receiver (a Sentry DSN written at build time); without one nothing is ever sent
     /// and Settings doesn't offer it. The review harness shows the switch with a placeholder that is never used.
@@ -995,6 +1002,7 @@ struct MediaEntry: Identifiable {
             if configLaunch?.profileID != nil { environment["COD2_PROFILE_CHOSEN"] = "1" } else { environment.removeValue(forKey: "COD2_PROFILE_CHOSEN") }
             // The graphics settings the loadout sets survive the original's first recommended settings.
             environment[GameLaunchPlan.configureKeepVariable] = plan.configureKeep
+            environment[GameLaunchPlan.safeModeQuestionVariable] = "0"
             // CoD2x's own reports go to CoD2x only with the player's agreement (Settings › Privacy), and only from CoD2x.
             CrashReporting.applyConsent(to: &environment, engine: gameEngine, cod2xReports: settings.sendCoD2xReports)
             process.environment = environment

@@ -26,7 +26,7 @@ Until 0.3.6 the app was called CoD2 Silicon.
 to Applications, open it, and point it at your Call of Duty 2 folder. Setup
 does the rest. A Windows 1.3 install's folder works as it is.
 
-**To play on Windows:** download `CoD2-Unbound-0.6.2-windows-x64-setup.exe`
+**To play on Windows:** download `CoD2-Unbound-0.6.3-windows-x64-setup.exe`
 from the same places, run it, and point Setup at your Call of Duty 2 folder.
 
 **To play in a browser:** open [web.cod2unbound.com](https://web.cod2unbound.com)
@@ -35,9 +35,9 @@ in Chrome, Brave or Firefox on a computer, and choose your Call of Duty 2 folder
 
 ## Status
 
-The current version is `0.6.2`, on Mac, on Windows and in the browser.
+The current version is `0.6.3`, on Mac, on Windows and in the browser.
 
-Version `0.6.2` is playable on original 1.3 and CoD2x 1.4 servers, with a
+Version `0.6.3` is playable on original 1.3 and CoD2x 1.4 servers, with a
 native launcher, server browser and Config Studio, on Mac and on Windows. Movement, firing, grenades, mounted
 turrets, HTTP mod downloads and round restarts have been tested, and every
 menu is opened by an automated sweep. The picture is compared with the
@@ -65,7 +65,7 @@ have it installed nowhere, setup can download it for you. See
 ### Prebuilt app
 
 1. Open [GitHub Releases](https://github.com/cod2unbound/cod2-unbound/releases).
-2. Download `CoD2-Unbound-0.6.2-macos-arm64.dmg`. To check it first, download
+2. Download `CoD2-Unbound-0.6.3-macos-arm64.dmg`. To check it first, download
    `SHA256SUMS` into the same folder and run:
 
    ```sh
@@ -144,7 +144,8 @@ What is different in a browser:
 - After a game in the browser, your CD key can stay "in use" for the installed
   game for up to about a quarter of an hour.
 
-What was tested, and what was not: [0.6.2](docs/macos-port/release-0.6.2-verification.md),
+What was tested, and what was not: [0.6.3](docs/macos-port/release-0.6.3-verification.md),
+[0.6.2](docs/macos-port/release-0.6.2-verification.md),
 [0.6.1](docs/macos-port/release-0.6.1-verification.md)
 and [0.6.0](docs/macos-port/release-0.6.0-verification.md).
 
@@ -232,7 +233,8 @@ Mac and open Check-up for that match. Check-up shows freezes over 0.1 s,
 the longest and the recorded times; older summaries still show the worst frame.
 Each game session also keeps a private, filtered output log under `logs` beside
 `main`: the last 10 sessions, at most 4 MiB each and 20 MiB total. Passwords and
-CD keys are filtered before writing. **Settings → Advanced → Logs → Show in
+CD keys are filtered before writing. Beside them the game keeps what led up to
+its last 5 errors, crashes or freezes. **Settings → Advanced → Logs → Show in
 Finder** selects the latest session. These logs are never sent automatically.
 A demo opens with its rounds, kills and last scoreboard, and you watch from any
 of them; in the game, a bar lets you pause, go back or forward, follow another
@@ -304,10 +306,17 @@ it offers GitHub's own form with what you wrote, for people with an account.
 
 - **Save Problem Report…** (in **Settings → About**, the **Help** menu and
   wherever a problem is already on screen) saves one ZIP where you choose:
-  the logs of the game's last 10 sessions and of servers you host, crash and
-  freeze reports, the launcher's settings, each loadout's config, graphics
-  and version details, and which game archives are there. Attach it to the
-  issue, or give it to whoever is helping you. The app sends it nowhere.
+  the logs of the game's last 10 sessions and of servers you host, what led up
+  to the game's last 5 errors, crashes or freezes, crash and freeze reports,
+  the launcher's settings, each loadout's config, graphics and version
+  details, and which game archives are there. Attach it to the issue, or give
+  it to whoever is helping you. The app sends it nowhere.
+- What led up to an error is a small text file (`last-minute-1.log` to
+  `last-minute-5.log`) with the game's last minute: map loads, how many
+  players came and went, slow frames, downloads, and how the connection did.
+  It holds fixed words and numbers only: no names, chat, servers or settings.
+  The game writes one when a connection or a script ends with an error, when
+  it crashes and when it hangs. Dedicated servers write none.
 - The report never holds your CD key. Passwords, your name in the game, your
   account name in folder paths and the addresses in logs are blanked, and
   `about-this-report.txt` inside says how much was. The names and chat of
@@ -506,6 +515,9 @@ new performance claims for every release. Verified development results include:
 - 0.6.2 adds join codes, says whether a public server you host is in the public list,
   and shows the numbers of every player in a recording.
   [What was tested for 0.6.2](docs/macos-port/release-0.6.2-verification.md)
+- 0.6.3 shows a recorded match from above, with heat maps, goes back in a recording
+  quickly, and draws walls and posters that lie on each other as the original does.
+  [What was tested for 0.6.3](docs/macos-port/release-0.6.3-verification.md)
 - 0.4.9 finds complete game copies in the standard CrossOver and Wine folders.
   [What's new in 0.4.9](CHANGELOG.md#049---2026-12-11)
 - 0.4.0 moves the game from OpenGL to Metal and adds a render scale.

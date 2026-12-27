@@ -105,7 +105,7 @@ python3 -B "$root/tests/launcher/custom_content_fixture.py" --synthetic "$scratc
     "$root/launcher/ConfigImportCatalogAdapter.swift" "$root/launcher/ConfigClean.swift" "$root/launcher/WindowsProfiles.swift" \
     "$root/launcher/ConfigImportSession.swift" "$root/launcher/ConfigProfiles.swift" "$root/launcher/ConfigHistory.swift" \
     "$root/launcher/ConfigStudioSession.swift" "$root/launcher/ConfigShare.swift" \
-    "$root/launcher/Core.swift" "$root/launcher/MatchSummaries.swift" "$root/launcher/Presentation.swift" "$root/launcher/RecordingFacts.swift" "$root/launcher/RecordingStatistics.swift" "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" "$root/launcher/GameFilesCheck.swift" "$root/launcher/ProblemReport.swift" \
+    "$root/launcher/Core.swift" "$root/launcher/MatchSummaries.swift" "$root/launcher/Presentation.swift" "$root/launcher/RecordingFacts.swift" "$root/launcher/RecordingStatistics.swift" "$root/launcher/RecordingPlaces.swift" "$root/launcher/RecordingMap.swift" "$root/launcher/Hosting.swift" "$root/launcher/HostingCustom.swift" "$root/launcher/GameFilesCheck.swift" "$root/launcher/ProblemReport.swift" \
     "$root/tests/launcher/CoreParity.swift" "$root/tests/launcher/CoreParityConfig.swift" "$root/tests/launcher/CoreParityWire.swift" \
     "$root/tests/launcher/CoreParityLaunch.swift" "$root/tests/launcher/CoreParitySettings.swift" \
     "$root/tests/launcher/CoreParityDirectory.swift" "$root/tests/launcher/DirectoryFixture.swift" \

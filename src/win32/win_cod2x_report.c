@@ -33,6 +33,7 @@
 #include "PC/qcommon/cod2x.h"
 #include "PC/qcommon/cod2x_features.h"
 #include "PC/qcommon/crash_handler.h"
+#include "PC/qcommon/last_minute.h"
 #include "win32/win_paths.h"
 #include "win32/win_cod2x.h"
 
@@ -2017,6 +2018,7 @@ void Win_Cod2xFreezeReport(const char *reason, DWORD frozenMs)
     if (Win_Cod2xHasCrashed() || reported >= 3 || InterlockedCompareExchange(&reporting, 1, 0) != 0)
         return;
     ++reported;
+    LastMinute_Freeze();
     GetLocalTime(&now);
     Win_Cod2xDiagnosticPath(path, sizeof(path), "freeze", &now, ".txt");
     Win_Cod2xDiagnosticPath(pending, sizeof(pending), "freeze", &now, WR_PENDING_SUFFIX);

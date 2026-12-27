@@ -382,7 +382,7 @@ final class Watchdog: @unchecked Sendable {
     /// A window-driving check run by `--suite NAME`; snapshots.py runs every suite `--list-suites`
     /// prints, each with a private HOME below its output folder.
     struct Suite: Sendable { let name: String; let run: @MainActor @Sendable (URL) async -> Bool }
-    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions), Suite(name: "join-questions", run: ServersChecks.joinQuestions), Suite(name: "recording-page", run: RecordingChecks.run), Suite(name: "recording-press", run: RecordingChecks.press)] }
+    static var suites: [Suite] { shellSuites + [Suite(name: "page-actions", run: PagesPreview.actions), Suite(name: "join-questions", run: ServersChecks.joinQuestions), Suite(name: "recording-page", run: RecordingChecks.run), Suite(name: "recording-press", run: RecordingChecks.press), Suite(name: "recording-map", run: RecordingChecks.map)] }
 
     /// The screens `--group pages` renders: the page screens and every Home, Servers, Library, Settings and About screen.
     static func inPagesGroup(_ screen: String) -> Bool {
@@ -837,7 +837,8 @@ final class Watchdog: @unchecked Sendable {
                     out.append("\(describe(item)) in \(describe(container)): radius \(fmt(inner)) is not concentric (\(fmt(outer)) − \(fmt(a)) = \(fmt(outer - a)))")
                 }
             }
-            if !inCorner, abs(top - bottom) <= tolerance {
+            // In the middle of a page, far from its top and bottom, a shape stands in no row.
+            if !inCorner, abs(top - bottom) <= tolerance, k.height <= 4 * f.height {
                 for (side, inset) in [("leading", leading), ("trailing", trailing)] where inset < 2 * top && abs(inset - top) > tolerance {
                     out.append("\(describe(item)) in \(describe(container)): \(side) inset \(fmt(inset)) but vertical inset \(fmt(top))")
                 }

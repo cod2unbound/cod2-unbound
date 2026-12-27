@@ -1,9 +1,11 @@
 void MatchSummary_Frame(int rawMsec, int frameBudgetMsec, int capFPS);
+void LastMinute_Frame(int now, int rawMsec);
 #define main original_main
 #include "timing.c"
 #undef main
 
 static int matchFrames;
+void LastMinute_Frame(int now, int rawMsec) { assert(now == clockMsec && rawMsec == now - com_lastFrameTime); }
 void MatchSummary_Frame(int rawMsec, int frameBudgetMsec, int capFPS)
 {
     static const struct { int rawMsec, budgetMsec, capFPS; } samples[] = {

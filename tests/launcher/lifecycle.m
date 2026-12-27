@@ -77,6 +77,9 @@ int main(int argc, char **argv)
         /* Whether the launcher let CoD2x's own crash reports go to CoD2x (Settings › Privacy). */
         const char *consent = getenv("COD2_UNBOUND_COD2X_REPORTS");
         [(consent ? @(consent) : @"unset") writeToFile:[home stringByAppendingPathComponent:@"fixture-reports-consent.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        /* Whether the launcher left out Original 1.3's safe mode question, which Home answers itself. */
+        const char *question = getenv("COD2_UNBOUND_SAFE_MODE_QUESTION");
+        [(question ? @(question) : @"unset") writeToFile:[home stringByAppendingPathComponent:@"fixture-safe-mode-question.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
         [@"Synthetic crash report\n" writeToFile:[home stringByAppendingPathComponent:@"cod2_crash_fixture.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
         for (;;) {
             if ([NSFileManager.defaultManager fileExistsAtPath:[home stringByAppendingPathComponent:@"exit-fixture"]]) {

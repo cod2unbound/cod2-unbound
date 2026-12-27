@@ -98,7 +98,7 @@ export interface RecordingReading {
 }
 
 /** A field that is missing or of another kind makes the whole answer none. */
-class Unexpected extends Error {}
+export class Unexpected extends Error {}
 
 function fields(value: JsonValue | undefined): JsonObject {
   if (!isObject(value)) throw new Unexpected()
@@ -106,7 +106,7 @@ function fields(value: JsonValue | undefined): JsonObject {
 }
 
 /** The readers of one object: a needed field throws, an optional one may be null or missing. */
-function reader(value: JsonValue | undefined) {
+export function reader(value: JsonValue | undefined) {
   const object = fields(value)
   const text = (name: string): string | null => {
     const found = member(object, name) ?? null
@@ -152,6 +152,16 @@ function reader(value: JsonValue | undefined) {
       const found = member(object, name)
       if (!Array.isArray(found)) throw new Unexpected()
       return found
+    },
+    /** Three whole numbers a map can have, or null. */
+    point: (name: string): readonly [number, number, number] | null => {
+      const found = member(object, name) ?? null
+      if (found === null) return null
+      if (!Array.isArray(found) || found.length !== 3) throw new Unexpected()
+      const [x, y, z] = found
+      if (typeof x !== "number" || typeof y !== "number" || typeof z !== "number") throw new Unexpected()
+      if (![x, y, z].every(value => Number.isInteger(value) && Math.abs(value) <= 32000)) throw new Unexpected()
+      return [x, y, z]
     },
     has: (name: string): boolean => (member(object, name) ?? null) !== null,
   }
@@ -209,7 +219,7 @@ function factsFrom(value: JsonValue): RecordingFacts {
 }
 
 /** Runs a reader on an answer of format 1 that fits how the program ended. */
-function answered<Result>(answer: RecordingAnswer | null, read: (value: JsonValue, stopped: string, readable: boolean) => Result | null): Result | null {
+export function answered<Result>(answer: RecordingAnswer | null, read: (value: JsonValue, stopped: string, readable: boolean) => Result | null): Result | null {
   if (answer === null || (answer.status !== 0 && answer.status !== 1)) return null
   try {
     const value = parseJson(answer.output)

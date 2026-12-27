@@ -27,6 +27,10 @@ enum {
     DEMO_MAX_BOMB_EVENTS = 2000,
     DEMO_MAX_KILL_CAMS = 20000,
     DEMO_MAX_FIRED = 30000,
+    DEMO_MAX_PLACES = 1 << 21,
+    DEMO_MAX_FLIGHTS = 20000,
+    DEMO_MAX_OBJECTIVES = 20000,
+    DEMO_MAX_STAYS = 20000,
     DEMO_MAX_MESSAGES = 2000000,
     DEMO_SCORE_ROWS = 64,
     DEMO_ROUND_PLAYERS = 64
@@ -83,6 +87,9 @@ typedef struct {
     int withBomb;         /* in the snapshot in which the bomb went off */
     int fromKillCam;      /* seen only in a kill cam: the recorder was watching one when it happened */
     int teamKill;         /* by a player of the victim's own team, in a mode with teams */
+    /* Where both were, when the server had just sent them; only with DemoFacts_WantPlaces. */
+    int victimPlaced, attackerPlaced;
+    short victimAt[3], attackerAt[3];
 } demoKill_t;
 
 /* What one player fired and threw between two restarts; nothing is listed for a player who did neither.
@@ -132,6 +139,32 @@ typedef struct {
     int64_t start, end;
 } demoKillCam_t;
 
+/* Where a living player was, about four times a second for as long as the server sent that player, or where a grenade was
+ * in the air. A gap means that nothing was sent; a kill cam shows the past and is left out. In whole units of the game. */
+typedef struct {
+    int time;
+    short at[3];
+    unsigned short who;       /* the player, or the number of the flight */
+    unsigned char part, team; /* the side at that moment */
+    unsigned char yaw;        /* where the player looks: 256 steps, 0 is east, 64 is north */
+    unsigned char flight;     /* a grenade or a rocket */
+} demoSpot_t;
+
+/* From when to when a player was in the match on one side, seen or not. Spectators are not in it. */
+typedef struct {
+    int part, player;
+    demoTeam_t team;
+    int64_t start, end;
+} demoStay_t;
+
+/* What the server marks on the compass, such as a bomb site or the planted bomb. */
+typedef struct {
+    int part;
+    int64_t start, end;
+    char icon[32];
+    short at[3];
+} demoObjective_t;
+
 /* One map. */
 typedef struct {
     char map[64], mode[32], server[256];
@@ -166,13 +199,18 @@ typedef struct {
     demoKillCam_t *killCams;
     demoFired_t *fired;
     demoIndex_t *index;
+    demoSpot_t *places;
+    demoObjective_t *objectives;
+    demoStay_t *stays;
     int partCount, playerCount, roundCount, killCount, bombCount, killCamCount, firedCount, indexCount;
+    int placeCount, flightCount, objectiveCount, stayCount;
 } demoFacts_t;
 
 /* Fills `buffer` with up to `length` bytes and returns how many; fewer means the end. */
 typedef int (*demoRead_t)(void *context, void *buffer, int length);
 
 demoFacts_t *DemoFacts_Open(demoRead_t read, void *context); /* NULL: no memory */
+void DemoFacts_WantPlaces(demoFacts_t *facts);               /* before the first message; without it there are none */
 int DemoFacts_Read(demoFacts_t *facts, int messages);        /* 0 when the reading has ended */
 void DemoFacts_Finish(demoFacts_t *facts);
 void DemoFacts_Close(demoFacts_t *facts);

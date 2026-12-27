@@ -7,9 +7,9 @@
 extern MaterialHandle Material_Register(const char *name, int imageTrack);
 extern MaterialHandle Material_Duplicate(MaterialHandle source, const char *name);
 static r_globals_t globals;
-static r_global_permanent_t registry;
+r_global_permanent_t rgp;
 void *imp_rg = &globals;
-void *imp_rgp = &registry;
+void *imp_rgp = &rgp;
 refimport_t ri;
 
 static void *allocate(int size) { return calloc(1, size); }
@@ -32,17 +32,17 @@ static void check_missing_image_name(void)
     fallback.info.sortKey = 3;
     gradient.info.name = "ui/gradient";
     gradient.info.sortKey = 27;
-    registry.defaultMaterial = &fallback;
+    rgp.defaultMaterial = &fallback;
 
     /* Loading the extensionless asset here would insert an extra sort entry. */
     MaterialHandle missing = Material_Register("ui/gradient.tga", 7);
-    assert(registry.materialCount == 1);
+    assert(rgp.materialCount == 1);
     assert(missing->info.sortKey == fallback.info.sortKey);
     assert(!strcmp(missing->info.name, "ui/gradient.tga"));
     assert(Material_Register("ui/gradient.tga", 7) == missing);
     assert(Material_Register("ui/gradient", 7) == &gradient);
-    assert(registry.materialCount == 2);
-    assert(registry.sortedMaterials[0] == missing && registry.sortedMaterials[1] == &gradient);
+    assert(rgp.materialCount == 2);
+    assert(rgp.sortedMaterials[0] == missing && rgp.sortedMaterials[1] == &gradient);
     free((void *)missing);
 }
 
@@ -55,12 +55,12 @@ static void check_level_briefing(void)
     const char *registered = entry->info.name;
     source.info.name = "loadscreen_map";
     source.info.sortKey = 12;
-    registry.materialLoaded = 0;
+    rgp.materialLoaded = 0;
     assert(Material_Duplicate(&source, "$levelbriefing") == handle);
     assert(entry->info.name == registered && !strcmp(registered, "$levelbriefing"));
-    assert(entry->info.sortKey == 12 && registry.materialLoaded);
+    assert(entry->info.sortKey == 12 && rgp.materialLoaded);
     assert(Material_Duplicate(&source, "$levelbriefing") == handle);
-    assert(registry.materialCount == 1 && globals.materialHashTable[7] == entry);
+    assert(rgp.materialCount == 1 && globals.materialHashTable[7] == entry);
     free((void *)handle);
 }
 
@@ -68,7 +68,7 @@ int main(void)
 {
     ri.Hunk_AllocInternal = allocate;
     check_level_briefing();
-    memset(&registry, 0, sizeof registry);
+    memset(&rgp, 0, sizeof rgp);
     memset(&globals, 0, sizeof globals);
     check_missing_image_name();
     return 0;

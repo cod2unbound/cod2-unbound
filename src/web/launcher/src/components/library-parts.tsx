@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import type * as React from "react"
 
 import { GameName, Scene } from "@/components/parts"
+import type { Side } from "@/core/recording-places"
 import { nameRuns } from "@/core/recording-text"
 import { scene } from "@/lib/names"
 
@@ -28,6 +29,18 @@ export function RecordedName({ name, className }: { name: string; className?: st
       <GameName runs={nameRuns(name).map(({ text, code }) => ({ text, colour: code }))} />
     </bdi>
   )
+}
+
+const sideMarks: Readonly<Record<Side, { readonly filled: string; readonly hollow: string }>> = {
+  allies: { filled: "rounded-full bg-allies", hollow: "rounded-full border-allies" },
+  axis: { filled: "scale-86 rotate-45 rounded-xs bg-axis", hollow: "scale-86 rotate-45 rounded-xs border-axis" },
+  none: { filled: "rounded-full bg-chip-icon", hollow: "rounded-full border-chip-icon" },
+}
+
+/** A side by shape as well as color. Hollow is somebody whose place isn't known just now. */
+export function SideMark({ side, isHollow = false, className }: { side: Side; isHollow?: boolean; className?: string }) {
+  const { filled, hollow } = sideMarks[side]
+  return <span aria-hidden className={cn("size-2.5 shrink-0", isHollow ? cn("border-2", hollow) : filled, className)} />
 }
 
 /** A name in the page's own color. */

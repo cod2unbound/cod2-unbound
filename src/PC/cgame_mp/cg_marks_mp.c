@@ -148,7 +148,7 @@ void CG_ImpactMark(MaterialHandle markMaterial, const vec_t *origin, const vec_t
 
     if (((cg_t *)cg)->nomarks != 0)
         return;
-    if (cl_demoSeekStage == DEMO_SEEK_QUIET)
+    if (CL_DemoMark(markMaterial, origin, dir, orientation, color, radius))
         return;
 
     Vec3NormalizeTo(dir, axisDir);

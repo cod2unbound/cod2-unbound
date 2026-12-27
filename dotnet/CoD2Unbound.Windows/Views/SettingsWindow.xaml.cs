@@ -106,13 +106,13 @@ public sealed partial class SettingsWindow : Window
             ApplyCaptionTheme(AppWindow.TitleBar, SettingsRoot.ActualTheme, systemTheme.HighContrast);
     }
 
-    // Centred over the launcher window the first time, 900 wide and 700 high until the pane is measured.
+    // Centred over the launcher window the first time, 900 wide, where the screen has that, and 700 high until the pane is measured.
     private void Place()
     {
         var owner = shell.AppWindow;
         var work = DisplayArea.GetFromWindowId(owner.Id, DisplayAreaFallback.Primary).WorkArea;
         double scale = WindowScale(owner);
-        int width = (int)Math.Ceiling(PaneWidth * scale), height = Math.Min((int)Math.Ceiling(700 * scale), work.Height);
+        int width = Math.Min((int)Math.Ceiling(PaneWidth * scale), work.Width), height = Math.Min((int)Math.Ceiling(700 * scale), work.Height);
         int x = owner.Position.X + (owner.Size.Width - width) / 2;
         int y = owner.Position.Y + Math.Max(0, (owner.Size.Height - height) / 3);
         x = Math.Clamp(x, work.X, Math.Max(work.X, work.X + work.Width - width));

@@ -17,6 +17,7 @@ src/web/launcher/
 src/web/RELEASE_VERSION
 tools/web/pair_site.py
 tests/browser/pair_site.py
+tests/README.md
 tests/browser/core_cases.mjs
 tests/browser/core_files.mjs
 tests/browser/configs_files.mjs
@@ -48,6 +49,7 @@ src/platform/cod2x_native_setup.h
 src/platform/cod2x_native_shaders.*
 src/platform/macos_shader_choice.h
 src/PC/gfx_d3d/rb_fxlayer.c
+src/PC/gfx_d3d/rb_prepare.c
 src/PC/gfx_d3d/rb_scenetarget.c
 src/win32/win_launcher_crash.*
 src/win32/win_launcher_join.*
@@ -62,6 +64,9 @@ tests/linux/portal.sh
 tests/packaging/
 tests/matches/
 tools/export/
+tools/mapplan/
+cmake/mapplan.cmake
+tests/hardening/map_plan.c
 tools/config-directory/
 tools/usage/
 tools/macos/

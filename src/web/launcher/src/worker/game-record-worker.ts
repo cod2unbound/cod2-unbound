@@ -1,6 +1,6 @@
 import { utf8Bytes } from "../core/bytes.ts"
 import { filterLogLine } from "../core/log-filter.ts"
-import { crashesKept, crashFiles, logFolder, logName, SessionLog } from "../lib/session-log.ts"
+import { crashFiles, lastMinuteFiles, logFolder, logName, reportsKept, SessionLog } from "../lib/session-log.ts"
 
 // Writes the record of a game beside the player's saved files while the game runs. A worker can append at once, so the
 // last lines are there even when the page breaks down.
@@ -8,6 +8,7 @@ import { crashesKept, crashFiles, logFolder, logName, SessionLog } from "../lib/
 export type RecordRequest =
   | { readonly lines: readonly string[] }
   | { readonly crash: { readonly name: string; readonly text: string } }
+  | { readonly minute: { readonly name: string; readonly text: string } }
   | { readonly close: true }
 
 async function folder(): Promise<FileSystemDirectoryHandle> {
@@ -36,13 +37,13 @@ async function begin(): Promise<{ readonly place: FileSystemDirectoryHandle; rea
   return { place, access, log: new SessionLog(bytes => access.write(bytes)) }
 }
 
-async function keepCrash(place: FileSystemDirectoryHandle, name: string, text: string): Promise<void> {
+async function keep(place: FileSystemDirectoryHandle, name: string, text: string, files: RegExp): Promise<void> {
   const access = await open(place, name)
   access.write(utf8Bytes(text.split("\n").map(line => filterLogLine(line)).join("\n")))
   access.close()
   const names: string[] = []
-  for await (const kept of place.keys()) if (crashFiles.test(kept)) names.push(kept)
-  for (const old of names.toSorted().slice(0, -crashesKept)) await place.removeEntry(old)
+  for await (const kept of place.keys()) if (files.test(kept)) names.push(kept)
+  for (const old of names.toSorted().slice(0, -reportsKept)) await place.removeEntry(old)
 }
 
 const session = begin()
@@ -53,7 +54,9 @@ async function answer(request: RecordRequest): Promise<void> {
     for (const line of request.lines) log.add(line)
     access.flush()
   } else if ("crash" in request) {
-    await keepCrash(place, request.crash.name, request.crash.text)
+    await keep(place, request.crash.name, request.crash.text, crashFiles)
+  } else if ("minute" in request) {
+    await keep(place, request.minute.name, request.minute.text, lastMinuteFiles)
   } else {
     access.close()
   }

@@ -12,6 +12,7 @@
 #include "common/01.inc"
 #endif
 #include "imports.h"
+#include "last_minute.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
 #include "pb_public.h"
@@ -515,6 +516,9 @@ void Com_Error(errorParm_t code, const char *fmt, ...)
     vsnprintf(com_errorMessage, sizeof(com_errorMessage), fmt, argptr);
     va_end(argptr);
     com_errorMessage[4095] = '\0';
+#if COD2_RECONCILED && !defined(DEDICATED)
+    LastMinute_Error(code, com_errorMessage);
+#endif
 
     if (code == 4 || code == 6) {
 
@@ -2379,6 +2383,9 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
     MatchSummary_Frame(rawMsec, minMsec, matchFrameCap);
 #elif COD2_HOSTED
 #include "common/10.inc"
+#endif
+#if COD2_RECONCILED && !defined(DEDICATED)
+    LastMinute_Frame(com_frameTime, rawMsec);
 #endif
     Cbuf_Execute();
     com_lastFrameTime = com_frameTime;

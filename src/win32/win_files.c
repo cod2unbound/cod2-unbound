@@ -239,6 +239,66 @@ int Win_MakeWritable(const char *path)
     return ok;
 }
 
+static wchar_t *recordPaths[8];
+static int recordPathCount;
+
+int Win_PrepareRecords(const char *parent, const char *folder, const char *const *names, int count)
+{
+    if (count > (int)(sizeof(recordPaths) / sizeof(recordPaths[0])) ||
+        (parent && Win_Mkdir(parent) && errno != EEXIST) || (Win_Mkdir(folder) && errno != EEXIST))
+        return 0;
+    wchar_t *root = Win_OSPath(folder, 1);
+    if (!root) return 0;
+    for (int i = 0; i < count; ++i) {
+        wchar_t *name = Win_UTF16(names[i]);
+        size_t size = wcslen(root) + (name ? wcslen(name) : 0) + 2;
+        wchar_t *path = name ? malloc(size * sizeof(*path)) : NULL;
+        if (path) swprintf(path, size, L"%ls\\%ls", root, name);
+        free(name);
+        if (!path || !SafeFile(path)) {
+            free(path);
+            break;
+        }
+        recordPaths[recordPathCount++] = path;
+    }
+    free(root);
+    return recordPathCount > 0;
+}
+
+/* One that is not there, or the one written longest ago. */
+int Win_OldestRecord(void)
+{
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    FILETIME oldest = {0};
+    int found = 0;
+    for (int i = 0; i < recordPathCount; ++i) {
+        if (!GetFileAttributesExW(recordPaths[i], GetFileExInfoStandard, &data)) return i;
+        if (!i || CompareFileTime(&data.ftLastWriteTime, &oldest) < 0) {
+            oldest = data.ftLastWriteTime;
+            found = i;
+        }
+    }
+    return found;
+}
+
+void *Win_OpenRecord(int index)
+{
+    HANDLE file = CreateFileW(recordPaths[index], GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, NULL);
+    return file == INVALID_HANDLE_VALUE ? NULL : file;
+}
+
+void Win_WriteRecord(void *file, const char *data, int length)
+{
+    DWORD written;
+    WriteFile(file, data, (DWORD)length, &written, NULL);
+}
+
+void Win_CloseRecord(void *file)
+{
+    CloseHandle(file);
+}
+
 static HANDLE OpenHistoryFile(const char *path, DWORD access, DWORD share, DWORD disposition)
 {
     wchar_t *name = Win_OSPath(path, !!(access & GENERIC_WRITE));

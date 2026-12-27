@@ -25,6 +25,8 @@ internal static partial class Program
                 Equal(row.String("address"), HostedLookup.OwnAddress([.. WireParser.Marker, .. Encoding.UTF8.GetBytes(row.String("packet")!)])));
         Check("a server on the network only says so on both", () =>
             Sequence(Texts(root.GetProperty("network")), [HostedLookup.NetworkTitle, HostedLookup.NetworkDetail]));
+        Check("the copy buttons have the same names on both", () => Sequence(Texts(root.GetProperty("copies")),
+            new[] { HostedPlace.Internet, HostedPlace.Network }.SelectMany(place => new[] { place.CopyCode("7K2F-9QXM"), place.CopyAddress("203.0.113.24:28960") })));
         Check("the public list is asked only for a running public server whose page is open", () =>
         {
             var udp = new ListUdp();

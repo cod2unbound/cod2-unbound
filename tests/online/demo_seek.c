@@ -2,6 +2,7 @@
  * module sees it, what is put back, and where every jump ends. The engine around it is a model that fails the
  * test when the end marker or a message past the last good one is read. */
 #undef NDEBUG
+#include "PC/client_mp/cl_demo_places.c"
 #include "PC/client_mp/cl_demo_seek.c"
 #include <assert.h>
 #include <stdarg.h>
@@ -38,6 +39,8 @@ static int maps, processed, stepped, quietSteps, healthSteps, fogs, codinfos, am
 static int lastTaken, printed, disconnectAt, headsRead;
 static char lastLine[256], dvarValue[64];
 static snapshot_t module_snap;
+static float loudness; /* this and the weapon in hand are numbers that follow the recording */
+static int weapon;
 
 static int part_of(int message) { return message >= FIRST_PART; }
 static int time_of(int message)
@@ -87,6 +90,12 @@ static void take(void)
         CL_DemoDvarChanged("cg_objectiveText");
     }
     lastTaken = clients[0].snap.messageNum;
+    cg->weaponSelect = weapon = lastTaken;
+    loudness = 1.0f / lastTaken;
+    if (lastTaken == 300)
+        CL_DemoSeekMusic("made up");
+    if (lastTaken == 1000)
+        CL_DemoSeekMusic("");
 }
 
 void CG_ProcessSnapshots(void)
@@ -175,6 +184,12 @@ void CL_SetADS(int ads) { assert(!ads); }
 void CG_SafeDObjFree(int entity) { (void)entity; ++freed; }
 void CG_InitLocalEntities(void) {}
 void CG_InitMarkPolys(void) {}
+void CG_ImpactMark(MaterialHandle material, const vec_t *origin, const vec_t *dir, float orientation, const vec_t *color, float radius)
+{
+    (void)material, (void)origin, (void)dir, (void)orientation, (void)color, (void)radius;
+}
+static FxHelper *effects = &(FxHelper){ 0 };
+void *imp_theFxHelper = &effects;
 void CG_ResetLowHealthOverlay(void) {}
 void CG_StepHealthDisplay(void) { ++healthSteps; }
 void CG_ParseCodinfo(void) { ++codinfos; }
@@ -186,10 +201,18 @@ void Con_ClearNotify(void) {}
 void Con_ClearSubtitles(void) {}
 void CL_UpdateColor(void) { ++colours; }
 void FX_FreeActive(void) {}
-void SND_FadeAllSounds(float volume, int time) { assert(volume == 1.0f && !time); }
+static int shadowsAfresh;
+void R_ResetShadowCookies(void) { ++shadowsAfresh; }
 void SND_StopSounds(snd_stopsounds_arg_t which) { (void)which; ++stops; }
-void SND_DeactivateChannelVolumes(int priority, int msec) { (void)priority, (void)msec; }
-void SND_DeactivateEnvironmentEffects(int priority, int msec) { (void)priority, (void)msec; }
+void SND_KeepLevels(sndLevels_t *levels) { memset(levels, 0, sizeof(*levels)); levels->all = loudness; }
+void SND_ReturnToLevels(const sndLevels_t *levels) { loudness = levels->all; }
+void CG_KeepViewWeapons(viewWeapon_t *to) { memset(to, 0, VIEW_WEAPONS * sizeof(*to)); to[1].last = (short)weapon; }
+void CG_ReturnToViewWeapons(const viewWeapon_t *from) { weapon = from[1].last; }
+void CG_SkipViewWeapons(playerState_t *ps, int msec) { assert(ps == &cg->nextSnap->ps && msec >= 0 && msec <= 2 * SNAP_MSEC); }
+void CL_SystemInfoChanged(void) {}
+#if defined(COD2_CODX) && COD2_CODX
+int Cod2x_SetClientDvar(const char *name, const char *value) { (void)name, (void)value; return 0; }
+#endif
 void SND_PlayMusicAlias(const snd_alias_t *alias, snd_alias_system_t system) { (void)system; assert(alias == &looping); ++musics; }
 void XAnimClearTree(XAnimTree *tree) { (void)tree; }
 void CG_StopAllRumbles(void) {}
@@ -238,6 +261,7 @@ static void at(int time)
     assert(cl->serverTime == server && cl->oldServerTime == server && cg->time == server);
     assert(cl->snap.serverTime > server && cl->snap.serverTime - SNAP_MSEC <= server);
     assert(lastTaken == cl->snap.messageNum && part_of(lastTaken) == second);
+    assert(weapon == lastTaken && cg->weaponSelect == lastTaken && loudness == 1.0f / lastTaken);
     assert(cl_demoControl.targetTime == server && cl_demoControl.clockStarted && !cl_demoControl.pendingSteps);
     assert(cl->oldFrameServerTime == cl->snap.serverTime && !cl->newSnapshots);
     assert(cl_demoSeekStage == DEMO_SEEK_NONE && !cl_demoControl.seeking && CL_DemoPosition() == time);
@@ -245,9 +269,12 @@ static void at(int time)
 
 static void jump(int time, int lands)
 {
+    const int before = shadowsAfresh;
+
     assert(CL_DemoSeek(time));
     frames();
     at(lands);
+    assert(shadowsAfresh == before + 1);
 }
 
 static void begin(int messages, demoStop_t stop)
@@ -339,15 +366,48 @@ int main(void)
     jump(100, 100);
     assert(!cl_demoControl.ended && !CL_DemoHoldAtEnd());
 
-    /* Music that loops starts once at the end, and none that was stopped on the way. */
+    /* Music that loops starts once at the end, and none that was stopped on the way; it plays from 14950 to 49950. */
     musics = 0;
-    CL_DemoSeek(9000);
-    CL_DemoSeekFrame();
+    jump(9000, 9000);
     assert(!musics);
-    CL_DemoSeek(9500);
-    CL_DemoSeekMusic("made up");
-    frames();
+    CL_DemoSeek(20000);
+    CL_DemoSeekFrame();
     assert(musics == 1);
+    jump(21000, 21000); /* on from there: it plays all the time */
+    assert(musics == 2);
+    jump(55000, 55000);
+    assert(musics == 2);
+    jump(40000, 40000);
+    assert(musics == 3);
+
+    /* Places kept on the way, here every second: back reads the snapshots of one second and then the frames, with
+     * the setting, the music, the loudness and the weapon of that moment. Without room for one it is the start. */
+    for (int room = 1; room >= 0; --room) {
+        begin(MESSAGES, DEMO_STOP_END);
+        jump(100, 100);
+        assert(seek.places.spacing == PLACES_MSEC && seek.places.limit > 16 << 20);
+        seek.places.spacing = 1000;
+        seek.places.limit = room ? seek.places.limit : 1;
+        jump(59000, 59000);
+        assert(room ? seek.places.count > 50 : !seek.places.count);
+        for (int time = 58000; time > 40000; time -= 700) {
+            processed = 0;
+            strcpy(dvarValue, "changed by the server");
+            musics = 0;
+            jump(time, time);
+            assert(room ? processed <= 1000 / SNAP_MSEC * 2 + 2 : processed > 150);
+            assert(!strcmp(dvarValue, "changed by the server") && musics == (time < 49950));
+        }
+        jump(4000, 4000);
+        assert(!strcmp(dvarValue, "mine"));
+        jump(59500, 59500);
+        jump(70000, 70000); /* the other map has none of them */
+        assert(!seek.places.count);
+        jump(50000, 50000);
+        assert(maps && !strcmp(dvarValue, "changed by the server"));
+    }
+    begin(MESSAGES, DEMO_STOP_END);
+    CL_DemoControlStart();
 
     /* Rounds. */
     facts.roundCount = 3;

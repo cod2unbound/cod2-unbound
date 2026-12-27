@@ -22,12 +22,25 @@ The existing `main/stats/matches.jsonl` record also stores `hitchCount`,
 | `videoRestart` | An accepted `vid_restart`, including teardown/recreation |
 | `draw` | Native indexed draw preparation and submission, including driver waits |
 
-The timings are CPU wall time, not GPU execution time. Categories can overlap
+On the Mac's Metal renderer a hitch also has `gpuMS`, and the stderr line
+`gpu=…ms`: how long the graphics card worked during that frame, taken from the
+command buffers that finished in it. Work that overlaps on the card counts once,
+so it is never more than the time that passed. A long frame with a small `gpuMS`
+did not wait for the card. When no command buffer finished, the card's time is
+not known, and the record says so (`null`, `gpu=unknown`) instead of 0.
+
+The renderer entries are CPU wall time, not GPU execution time. Categories can overlap
 (for example a texture upload inside a draw, or allocations inside a restart),
 so do not add them. The draw category includes first-use driver work that may be
 deferred beyond program upload. An unexplained remainder can still be gameplay,
 network, filesystem, OS scheduling, or renderer work outside these call sites.
-No shader warm-up or other speculative hitch fix is applied.
+
+The Mac's Metal renderer makes the shaders and pipelines a map will need while the
+map loads (`src/PC/gfx_d3d/rb_prepare.c`): every loaded material goes once through
+the game's own draw code for each way the scene draws it, with drawing turned off
+in the graphics layer. Loading waits for them at most 0.4 seconds; the rest is made
+in the background, and a draw that needs one of the rest gets it first. The other
+renderers apply no shader warm-up.
 
 The match record retains up to the first eight hitches, fewer if escaped server
 metadata needs the existing 8192-byte line budget. `hitchesOmitted` makes that

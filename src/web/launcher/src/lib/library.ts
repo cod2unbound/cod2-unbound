@@ -3,12 +3,14 @@ import { mapInName, mediaFolders, isMedia, mediaSize, renamedMedia, watchedCopy 
 import { readMatches } from "../core/matches.ts"
 import type { MatchSummary } from "../core/matches.ts"
 import { readRecording } from "../core/recording-facts.ts"
-import type { RecordingAnswer, RecordingHeader, RecordingReading } from "../core/recording-facts.ts"
+import type { RecordingAnswer, RecordingFacts, RecordingHeader, RecordingReading } from "../core/recording-facts.ts"
 import { cleanName } from "../core/recording-text.ts"
 import { exportText } from "../core/recording-export.ts"
 import type { ExportKind } from "../core/recording-export.ts"
 import { recordingPage } from "../core/recording-page.ts"
 import type { RecordingPage, WeaponNames } from "../core/recording-page.ts"
+import { readPlaces } from "../core/recording-places.ts"
+import type { MapPlan, PartPlaces } from "../core/recording-places.ts"
 import { RecordingRows } from "../core/recording-rows.ts"
 import type { RecordingFile } from "../core/recording-rows.ts"
 import type { SavedFiles } from "../core/saved-files.ts"
@@ -30,6 +32,7 @@ export interface LibraryFiles extends SavedFiles {
 
 export interface LibraryReader {
   read(file: File, headerOnly?: boolean): Promise<RecordingAnswer | null>
+  places(file: File): Promise<RecordingAnswer | null>
   close(): void
 }
 
@@ -45,10 +48,21 @@ export interface LibraryItem {
 /** loading, missing and notLoaded are about the reader; the others are what it said about the file. */
 export type OpenReading = { readonly state: "loading" | NoReader; readonly version: "" } | Pick<RecordingReading, "state" | "version">
 
+/** The match from above: read when the player first asks for it. A map without a plan has no picture. */
+export type OpenMap = { readonly state: "reading" | "failed" } | {
+  readonly state: "ready"
+  readonly parts: readonly PartPlaces[]
+  /** By part. Missing while a map is still being drawn. */
+  readonly plans: ReadonlyMap<number, MapPlan | null>
+}
+
 export interface OpenRecording {
   readonly file: File
   readonly reading: OpenReading
   readonly page: RecordingPage | null
+  /** What the page was made from. */
+  readonly facts: RecordingFacts | null
+  readonly map: OpenMap | null
   /** The page's numbers as a file. Null when there is nothing to save. */
   readonly saved: ((kind: ExportKind) => string) | null
 }
@@ -76,10 +90,13 @@ export interface LibraryOptions {
   readonly files: LibraryFiles
   /** A reader for the rows of the list, and one for the page of a recording, so neither waits for the other. */
   readonly newReader: () => LibraryReader
+  /** Draws a map from above, by the name its server gave. */
+  readonly planOf?: (map: string) => Promise<MapPlan | null>
   readonly weapons: WeaponNames
   readonly storage?: Pick<StorageManager, "estimate">
 }
 
+const nothing = { page: null, facts: null, map: null, saved: null }
 const historyFolder = "main/stats"
 const historyFile = "matches.jsonl"
 
@@ -207,7 +224,7 @@ export class Library {
     const { recording } = this.state
     if (recording && same(recording.file, file) && recording.reading.state !== "notLoaded") return
     if (recording?.reading.state === "notLoaded") this.#pageReader = this.#options.newReader()
-    const loading: OpenRecording = { file, reading: { state: "loading", version: "" }, page: null, saved: null }
+    const loading: OpenRecording = { file, reading: { state: "loading", version: "" }, ...nothing }
     this.#set({ recording: loading })
     const read = await this.#read(file)
     if (this.state.recording === loading) this.#set({ recording: { file, ...read } })
@@ -219,16 +236,42 @@ export class Library {
       answer = await this.#pageReader.read(file)
     } catch (error) {
       if (!(error instanceof ReaderUnavailable)) throw error
-      return { reading: { state: error.reason, version: "" }, page: null, saved: null }
+      return { reading: { state: error.reason, version: "" }, ...nothing }
     }
     const { state, version, facts } = readRecording(answer)
     const page = facts && recordingPage(facts, this.#options.weapons, state !== "tooLong")
-    return { reading: { state, version }, page, saved: page && (kind => exportText(kind, { state, facts }, page, file.name)) }
+    return { reading: { state, version }, page, facts, map: null, saved: page && (kind => exportText(kind, { state, facts }, page, file.name)) }
+  }
+
+  /** Reads where everyone was, once for the open recording, and draws its maps. */
+  async openMap(): Promise<void> {
+    const { recording } = this.state
+    if (!recording?.facts || (recording.map !== null && recording.map.state !== "failed")) return
+    const { file, facts } = recording
+    const isOpen = (): boolean => this.state.recording?.file === file
+    const show = (map: OpenMap): void => {
+      if (this.state.recording && isOpen()) this.#set({ recording: { ...this.state.recording, map } })
+    }
+    show({ state: "reading" })
+    const parts = await this.#pageReader.places(file).then(answer => readPlaces(answer, facts.parts), () => null)
+    if (!isOpen()) return
+    if (parts === null) {
+      show({ state: "failed" })
+      return
+    }
+    const plans = new Map<number, MapPlan | null>()
+    show({ state: "ready", parts, plans: new Map(plans) })
+    for (const [part, { map }] of facts.parts.entries()) {
+      const plan = await this.#options.planOf?.(map).catch(() => null) ?? null
+      if (!isOpen()) return
+      plans.set(part, plan)
+      show({ state: "ready", parts, plans: new Map(plans) })
+    }
   }
 
   closeRecording(): void {
     if (!this.state.recording) return
-    if (this.state.recording.reading.state === "loading") this.#pageReader.close()
+    if (this.state.recording.reading.state === "loading" || this.state.recording.map?.state === "reading") this.#pageReader.close()
     this.#set({ recording: null })
   }
 

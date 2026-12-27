@@ -98,6 +98,7 @@ for name in ['CG_AreHudMenusHidden_inl', 'CG_FadeHudMenu_inl', 'CG_FadeDurationM
 if re.search(r'\bCG_DrawPlayerCompassPointers\([^;{]*\)\s*\{', owner):
     code += function(owner, 'CG_DrawPlayerCompassPointers')
 code += function(owner, 'CG_CopyColor')
+code += function(owner, 'CG_IsPlayerHudOwnerDraw')
 code += function(owner, 'CG_OwnerDraw')
 (output / 'ownerdraw-source.h').write_text(code)
 
@@ -122,7 +123,7 @@ flags = [flag for flag in flags if flag != '-DNDEBUG']
 sanitize = ['-UNDEBUG', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
             '-fno-omit-frame-pointer', '-ffunction-sections', '-fdata-sections']
 executable = output / 'ownerdraw'
-subprocess.run([*flags, *sanitize, '-I' + str(output), str(ROOT / 'tests/hud/ownerdraw.c'),
+subprocess.run([*flags, *sanitize, '-I' + str(output), '-iquote', str(ROOT / 'src/PC/cgame_mp'), str(ROOT / 'tests/hud/ownerdraw.c'),
                 '-Wl,-dead_strip', '-o', str(executable)], cwd=ROOT, check=True)
 environment = {**os.environ, 'UBSAN_OPTIONS': 'halt_on_error=1'}
 results, logs = [], []

@@ -7,7 +7,12 @@
 #include <stdlib.h>
 
 /* No jump in a recording runs here. */
-int cl_demoSeekStage;
+/* No recording plays here. */
+int CL_DemoMark(MaterialHandle material, const vec_t *origin, const vec_t *dir, float orientation, const vec_t *color, float radius)
+{
+    (void)material, (void)origin, (void)dir, (void)orientation, (void)color, (void)radius;
+    return 0;
+}
 
 cg_t cgArray[1];
 MarkPoly cg_markPolys[1024];

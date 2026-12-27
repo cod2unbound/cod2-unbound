@@ -10,6 +10,7 @@ static char *Cmd_Argv(int i) { return (char *)tokens[i]; }
 static void FS_Printf(int file,const char *format,...) { (void)file;va_list ap;va_start(ap,format);int n=vsnprintf(config+configLength,sizeof config-configLength,format,ap);va_end(ap);assert(n>=0&&(size_t)n<sizeof config-configLength);configLength+=n; }
 
 
+const char *CL_DemoSavedValue(const char *name, const char *now) { (void)name; return now; } /* no recording plays */
 #include "registrations_source.h"
 static void persistence(void) {
  init_rune_locale();

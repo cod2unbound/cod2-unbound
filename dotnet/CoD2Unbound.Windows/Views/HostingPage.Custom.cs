@@ -109,6 +109,7 @@ public sealed partial class HostingPage
             contentLoaded = true;
             RenderCustom();
             RenderMaps();
+            GiveKeyboardToStart();
 #if UPDATE_FIXTURES
             await page.FixtureFormReadyAsync(this);
 #endif

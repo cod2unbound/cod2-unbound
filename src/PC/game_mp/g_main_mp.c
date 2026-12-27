@@ -5,6 +5,9 @@
 #include "common_types.h"
 #include "imports.h"
 #include "g_cod2x_playerinfo.h"
+#if COD2_SYSTEM_SDK
+#include "PC/universal/win_sort.h"
+#endif
 #if COD2_APPLE_SDK
 #include "platform/macos_system.h"
 #include <sys/mman.h>
@@ -493,8 +496,9 @@ void CalculateRanks(void)
         }
     }
 
-#if defined(COD2_X64)
-    qsort(level.sortedClients, level.numConnectedClients, sizeof(int), SortRanks);
+#if COD2_SYSTEM_SDK
+    /* Players with equal score and deaths stand in the order the original's own sort gives them. */
+    Com_SortLikeWindows(level.sortedClients, level.numConnectedClients, sizeof(int), (int (*)(const void *, const void *))SortRanks);
 #else
     qsort(level.sortedClients, level.numConnectedClients, sizeof(int), (int (*)(const void *, const void *))SortRanks);
 #endif
