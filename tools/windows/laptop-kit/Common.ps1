@@ -106,28 +106,20 @@ function Assert-KitPlainFixturePath([string]$Path) {
     }
 }
 
-# The launcher refuses a game folder longer than 160 UTF-8 bytes, the most the game can open. A made-up folder
-# inside a deep launcher home passes that, so it goes under a short folder of the kit profile instead, named
-# from the home so each home keeps its own. -InHome keeps it in the home, for the length checks themselves.
-function Get-KitLauncherFixtureRoots([string]$HomePath) {
-    $inHome = Join-Path $HomePath 'kit-game-folders'
-    $roots = @($inHome)
-    if ($KitProfile) {
-        $digest = [Security.Cryptography.SHA256]::Create()
-        try { $bytes = $digest.ComputeHash([Text.Encoding]::UTF8.GetBytes($HomePath.TrimEnd('\').ToLowerInvariant())) }
-        finally { $digest.Dispose() }
-        $roots += Join-Path $KitProfile ('gf\' + (-join ($bytes[0..3] | ForEach-Object { $_.ToString('x2') })))
-    }
-    $roots
+# Setup refuses a game inside the launcher's own folder, and one longer than 160 UTF-8 bytes, the most the game can
+# open. So a made-up folder never lies in the launcher home: it goes under a short folder of the kit profile, named
+# from the home so each home keeps its own.
+function Get-KitLauncherFixtureRoot([string]$HomePath) {
+    $digest = [Security.Cryptography.SHA256]::Create()
+    try { $bytes = $digest.ComputeHash([Text.Encoding]::UTF8.GetBytes($HomePath.TrimEnd('\').ToLowerInvariant())) }
+    finally { $digest.Dispose() }
+    Join-Path $KitProfile ('gf\' + (-join ($bytes[0..3] | ForEach-Object { $_.ToString('x2') })))
 }
 
-function Initialize-KitLauncherPictureData([string]$HomePath, [string]$State = 'yours-config', [switch]$GameArchives,
-    [switch]$InHome) {
+function Initialize-KitLauncherPictureData([string]$HomePath, [string]$State = 'yours-config', [switch]$GameArchives) {
     Assert-KitPlainFixturePath $HomePath
     $root = if ($GameArchives) { Join-Path $KitProfile 'launcher-picture-archives' } else {
-        $roots = @(Get-KitLauncherFixtureRoots $HomePath)
-        $fits = [Text.Encoding]::UTF8.GetByteCount((Get-KitSetupGamePath $roots[0])) -le 160
-        if ($InHome -or $fits -or $roots.Count -eq 1) { $roots[0] } else { $roots[1] }
+        Get-KitLauncherFixtureRoot $HomePath
     }
     $folder = Get-KitSetupGamePath $root
     $stamp = Join-Path $root 'kit-fixture.txt'
@@ -187,12 +179,10 @@ function Assert-KitLauncherPictureData([string]$HomePath, [string]$PreviewRoot) 
         Assert-KitPlainFixturePath $selected
         # Setup writes the folder followed by a line break when it finishes (SetupSession in the core).
         $folder = [IO.File]::ReadAllText($selected).TrimEnd([char[]]"`r`n")
-        $setupRoots = @(Get-KitLauncherFixtureRoots $HomePath)
-        $roots = $setupRoots
+        $roots = @(Get-KitLauncherFixtureRoot $HomePath)
         if ($PreviewRoot) {
-            if (!($setupRoots | Where-Object { $_ -ieq $PreviewRoot })) { throw $reason }
-            $roots = @($PreviewRoot)
-        } elseif ($KitProfile) {
+            if ($PreviewRoot -ine $roots[0]) { throw $reason }
+        } else {
             $roots += Join-Path $KitProfile 'launcher-picture-archives'
         }
         $root = $roots | Where-Object { (Get-KitSetupGamePath $_) -ieq $folder } | Select-Object -First 1
