@@ -203,7 +203,7 @@ NOTHING(CG_SafeDObjFree, (int a)) NOTHING(CG_InitLocalEntities, (void)) NOTHING(
 NOTHING(CG_ResetLowHealthOverlay, (void)) NOTHING(CG_StepHealthDisplay, (void)) NOTHING(CG_ParseCodinfo, (void))
 NOTHING(CG_ParseFog, (void)) NOTHING(CG_PlaySmokeGrenadesAtTime, (int a)) NOTHING(CG_StartAmbient, (void))
 NOTHING(Com_ClientDObjClearAllSkel, (void)) NOTHING(Con_ClearNotify, (void)) NOTHING(Con_ClearSubtitles, (void))
-NOTHING(FX_FreeActive, (void)) NOTHING(SND_KeepLevels, (sndLevels_t *a)) NOTHING(XAnimClearTree, (XAnimTree *a))
+NOTHING(FX_FreeActive, (void)) NOTHING(R_ResetShadowCookies, (void)) NOTHING(SND_KeepLevels, (sndLevels_t *a)) NOTHING(XAnimClearTree, (XAnimTree *a))
 NOTHING(SND_StopSounds, (snd_stopsounds_arg_t a)) NOTHING(SND_ReturnToLevels, (const sndLevels_t *a))
 NOTHING(CG_StopAllRumbles, (void)) NOTHING(CG_KeepViewWeapons, (viewWeapon_t *a))
 NOTHING(CG_ReturnToViewWeapons, (const viewWeapon_t *a)) NOTHING(CG_SkipViewWeapons, (playerState_t *a, int b))

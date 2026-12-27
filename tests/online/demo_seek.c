@@ -195,6 +195,8 @@ void Con_ClearNotify(void) {}
 void Con_ClearSubtitles(void) {}
 void CL_UpdateColor(void) { ++colours; }
 void FX_FreeActive(void) {}
+static int shadowsAfresh;
+void R_ResetShadowCookies(void) { ++shadowsAfresh; }
 void SND_StopSounds(snd_stopsounds_arg_t which) { (void)which; ++stops; }
 void SND_KeepLevels(sndLevels_t *levels) { memset(levels, 0, sizeof(*levels)); levels->all = loudness; }
 void SND_ReturnToLevels(const sndLevels_t *levels) { loudness = levels->all; }
@@ -261,9 +263,12 @@ static void at(int time)
 
 static void jump(int time, int lands)
 {
+    const int before = shadowsAfresh;
+
     assert(CL_DemoSeek(time));
     frames();
     at(lands);
+    assert(shadowsAfresh == before + 1);
 }
 
 static void begin(int messages, demoStop_t stop)

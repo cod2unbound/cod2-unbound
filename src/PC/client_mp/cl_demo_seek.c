@@ -62,6 +62,7 @@ extern void Com_ClientDObjClearAllSkel(void);
 extern void Con_ClearNotify(void);
 extern void Con_ClearSubtitles(void);
 extern void FX_FreeActive(void);
+extern void R_ResetShadowCookies(void);
 extern void SND_StopSounds(snd_stopsounds_arg_t which);
 extern void SND_PlayMusicAlias(const snd_alias_t *pAlias, snd_alias_system_t system);
 extern void XAnimClearTree(XAnimTree *tree);
@@ -700,6 +701,9 @@ static void CL_DemoSeekEnd(void)
 #if COD2_FEATURE_RUMBLE
     CG_StopAllRumbles();
 #endif
+    /* How far shadows reach moves with the time between two drawn frames. The jump is none of that time: a long one
+     * would leave no player a shadow. */
+    R_ResetShadowCookies();
     seek.ambient = 0;
     if (ambient)
         CG_StartAmbient();
