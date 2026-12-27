@@ -19,6 +19,11 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 - The Linux Library can replay a match on the map, follow a player, show
   heat maps and open the recording in the game at the selected time.
   Saved problem reports can include up to five recent game diagnostics.
+- Linux setup can review an existing profile and open Servers when you
+  finish. Server selection now follows the visible list. Hosting can export
+  a draft configuration before saving it or starting a server.
+- The Linux launcher adds more Jump actions, a screenshot viewer with
+  zoom and image copying, and a local preview for written problem reports.
 
 ### Changed
 

@@ -22,6 +22,22 @@ or newer. Files built on other distributions may differ. The launcher includes
 the .NET runtime. CoD2x checks machine information, which can be incomplete
 in a virtual machine.
 
+## Set up and join a game
+
+The archive and AppImage offer **Install in Steam** if the game is missing.
+Steam handles the installation. **Watch Steam Library** checks for a finished
+copy. To reuse settings, choose **Choose Profile** during setup and review
+the proposed changes. The original profile stays in its folder.
+
+Choose **Find a Server** on the last setup screen or open **Servers**.
+Choose **Refresh**, then **Filters** to select a version. **Details** shows
+the selected server. **Refresh This Server** checks it again. **Join** asks
+for a missing multiplayer key and reviews the connection before starting
+the game. Keep your key out of chat, screenshots and reports.
+
+**Ctrl+K** searches actions, servers and loadouts. In **Library → Screenshots**,
+open **View** to zoom, step between images or copy the picture with **Ctrl+C**.
+
 ## Optional desktop integration
 
 Run `./install-desktop.sh` from the extracted archive to register an application
@@ -90,6 +106,19 @@ configuration directory. The state directory contains logs. To upgrade an
 archive, quit the game, launcher and hosted servers and extract the replacement
 into a new directory. You can reuse the same data and settings.
 
+## Report a problem
+
+In **Settings → About**, choose **Report a Problem** to draft a description.
+Choose the details to include, preview the text and copy it if needed.
+**Clear Draft** discards the preview. The launcher sends nothing automatically.
+**Review Problem Report** prepares a separate diagnostics ZIP.
+
+When you save a local problem report, the ZIP can include up to five
+short records of the moments before a game error, crash or freeze. They
+describe connection quality, loading and frame timing. The launcher skips
+unrecognized records and keeps the ZIP on your computer. Review it before
+sharing it.
+
 ## Notices
 
 See LICENSE and `lib/cod2-unbound/notices` for component notices. The MIT
@@ -97,10 +126,3 @@ license covers the project's original contributions. Upstream opencod2
 has no declared license. Call of Duty is a trademark of Activision. This
 independent project is unaffiliated with Activision, Infinity Ward or Aspyr.
 Retail game files are not included.
-
-
-When you save a local problem report, the ZIP can include up to five
-short records of the moments before a game error, crash or freeze. They
-describe connection quality, loading and frame timing. The launcher skips
-unrecognized records and keeps the ZIP on your computer. Review it before
-sharing it.
