@@ -74,9 +74,74 @@ internal static class ReportCases
             }
             catch (OperationCanceledException) { }
             Check(Directory.EnumerateFiles(sandbox.FullName).Single() == target, "cancellation and failure cleanup");
+            await LastMinuteAsync(sandbox.FullName, now);
         }
         finally { sandbox.Delete(recursive: true); }
         Console.WriteLine("PASS Linux local problem report facts, preview, ZIP privacy and exclusive saving");
+    }
+
+    [DllImport("libc", EntryPoint = "link")]
+    private static extern int HardLink(string source, string destination);
+
+    private static async Task LastMinuteAsync(string sandbox, DateTimeOffset now)
+    {
+        const string header = "The last minute of the game, form 1\nedition original\nstarted 2026-12-19 14:02:00 UTC\n";
+        const string error = header + "state active since 0.042\nlast frame 5.000\n" +
+            "0.001 state loading\n0.002 map load\n0.003 download web\n0.004 download end bytes=5 of=5\n" +
+            "0.042 state active load=40\n1.000 slow-frames count=1 longest=100 window=shown\n" +
+            "2.000 players joined=1 left=0 now=1\n" +
+            "5.000 connection seconds=4.958 snapshots=90 rate=18.2 late=2 dropped=0 clock=-5 ping=20 players=1\n" +
+            "5.000 error drop reason=server-silent\n";
+        string crash = header.Replace("original", "cod2x", StringComparison.Ordinal) + "crash\n";
+        string freeze = header + "last frame 1.000\n1.000 state playing-recording\nfreeze\n";
+        Check(LinuxLastMinute.MatchesForm(freeze), "freeze without state summary");
+        string full = header + string.Concat(Enumerable.Repeat("0.001 map load\n", 256));
+        Check(LinuxLastMinute.MatchesForm(full + "crash\n") &&
+            !LinuxLastMinute.MatchesForm(full + "0.002 map load\ncrash\n"), "native ring capacity");
+        foreach (string malformed in new[]
+        {
+            crash[..^1], crash.Replace("12-19", "02-31"), crash.Replace("form 1", "form 2"),
+            error.Replace("server-silent", "fixture-only"), error.Replace("ping=20", "ping=20 fixture-only"),
+            error.Replace("since 0.042", "since 0.04"), error.Replace("clock=-5", "clock=2147483648"),
+            error.Replace("load=40", "load=+40"), error.Replace("players=1", "players=1/fixture-only"),
+            error.Replace("last frame", "last frame 1.000\nlast frame"), error.Replace("window=shown", "window=hidden\0"),
+            header + "0.000 map load\n", header + "0.000 error server reason=other\nfixture-only\n"
+        })
+            Check(!LinuxLastMinute.MatchesForm(malformed), "strict last-minute form");
+
+        string home = Path.Join(sandbox, "fixture-only"), logs = Path.Join(home, "logs");
+        string Slot(int n) => Path.Join(logs, $"last-minute-{n}.log");
+        Directory.CreateDirectory(logs);
+        File.WriteAllText(Slot(1), error);
+        File.WriteAllText(Slot(2), error.Replace("0.002 map load", "0.002 map load\nfixture-only"));
+        File.CreateSymbolicLink(Slot(3), Slot(1));
+        File.WriteAllText(Slot(4), crash + new string('x', 50000));
+        File.WriteAllText(Slot(5), crash);
+        File.WriteAllText(Slot(6), freeze);
+        File.WriteAllText(Path.Join(logs, "game.log"), error);
+        var report = LinuxProblemReport.Create("0.7.0", new GameSettings(), home: home);
+        Check(Read(report.Gather(now)).Count == 3, "no diagnostics in preview");
+        async Task<Dictionary<string, string>> Save(string name)
+        {
+            string target = Path.Join(sandbox, name);
+            await report.SaveAsync(target, now);
+            return Read(File.ReadAllBytes(target));
+        }
+        var entries = await Save("minutes.zip");
+        const string prefix = "logs/last-minute/last-minute-";
+        Check(entries.Count == 5 && entries[prefix + "1.log"] == error && entries[prefix + "5.log"] == crash &&
+            entries[ProblemReportWords.AboutName].Contains("2 of up to 5", StringComparison.Ordinal) &&
+            entries.Values.All(text => !text.Contains("fixture-only", StringComparison.Ordinal)),
+            "save includes only complete, bounded form-1 files from slots 1 to 5");
+        Check(HardLink(Slot(1), Path.Join(sandbox, "copy")) == 0, "synthetic hard link");
+        File.WriteAllText(Slot(5), freeze);
+        entries = await Save("changed.zip");
+        Check(entries.Count == 4 && entries[prefix + "5.log"] == freeze, "fresh save excludes linked files");
+        string moved = Path.Join(sandbox, "moved");
+        Directory.Move(logs, moved);
+        Directory.CreateSymbolicLink(logs, moved);
+        Check((await Save("linked.zip")).Count == 3, "no linked logs folder");
+        Console.WriteLine("PASS Linux opt-in last-minute diagnostics, strict format, size and link checks");
     }
 
     private static Dictionary<string, string> Read(byte[] data)

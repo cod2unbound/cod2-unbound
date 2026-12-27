@@ -16,6 +16,9 @@ was called CoD2 Silicon, and the entries from before then still use that name.
 - The Linux launcher explains how to add each package to Steam and saves
   artwork for the shortcut. In Gaming Mode it offers keyboard help for
   text fields.
+- The Linux Library can replay a match on the map, follow a player, show
+  heat maps and open the recording in the game at the selected time.
+  Saved problem reports can include up to five recent game diagnostics.
 
 ### Changed
 

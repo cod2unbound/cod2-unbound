@@ -469,7 +469,9 @@ internal sealed partial class Window
         ];
         if (settingsReportOpen)
             body.Add(Card(Text("Local problem report", "heading"), Text(report.Details, "code"),
-                Text("The ZIP also includes selected launcher settings and the last game file check, if available. It excludes logs, credentials, folder paths, player names and extra launch options.", "muted"),
+                Text("The ZIP also includes selected launcher settings and the last game file check, if available.", "muted"),
+                Text("When you save, the launcher includes up to five records of the last minute before a game error, crash or freeze. They show the game start time (UTC), game state, frame and network statistics, and error categories.", "muted"),
+                Text("No session logs, chat, credentials, folder paths, player names or extra launch options are included.", "muted"),
                 Text("Choose a new file name. Nothing is uploaded."),
                 Row(Button(ProblemReportWords.Action, async () =>
                 {

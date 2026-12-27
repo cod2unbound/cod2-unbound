@@ -83,7 +83,7 @@ internal sealed class LinuxLauncher : IAsyncDisposable
     }
 
     internal LinuxProblemReport ProblemReport(string? adapter = null) =>
-        LinuxProblemReport.Create(version, Session.Settings, Session.Check.Result, adapter);
+        LinuxProblemReport.Create(version, Session.Settings, Session.Check.Result, adapter, home: Session.Home);
 
     internal async Task<GameStartState> LaunchAsync(CancellationToken token = default) =>
         await StartAsync(Session.Settings.Engine, token);

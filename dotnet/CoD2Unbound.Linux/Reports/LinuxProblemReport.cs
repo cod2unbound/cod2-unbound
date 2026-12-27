@@ -6,30 +6,32 @@ using CoD2Unbound.Core;
 
 namespace CoD2Unbound.Linux;
 
-/// <summary>A local snapshot built from the launcher's existing state. It retains neither the settings
-/// object nor the game folder, and has no access to logs, credentials or a submission service.</summary>
+/// <summary>A local snapshot. Only an explicit save reads structured game diagnostics.
+/// There is no submission service.</summary>
 internal sealed class LinuxProblemReport
 {
     private const string Editions = "CoD2x 1.4.6.8 · Original 1.3";
     private const string Renderer = "DXVK Native · Vulkan";
     private const string SettingsName = "settings/launcher.txt";
     private readonly string settingsText, archiveText;
+    private readonly string? home;
 
     internal string Details { get; }
     internal ImmutableDictionary<ReportFact, string> Facts { get; }
     internal PlayerReport Draft => new() { Facts = Facts };
 
-    private LinuxProblemReport(ImmutableDictionary<ReportFact, string> facts, string settings, string archives)
+    private LinuxProblemReport(ImmutableDictionary<ReportFact, string> facts, string settings, string archives, string? home)
     {
         Facts = facts;
         settingsText = settings;
         archiveText = archives;
+        this.home = home;
         Details = string.Join('\n', Enum.GetValues<ReportFact>().Where(facts.ContainsKey)
             .Select(fact => $"{PlayerReport.Title(fact)} {facts[fact]}"));
     }
 
     internal static LinuxProblemReport Create(string version, GameSettings settings, GameFilesResult? check = null,
-        string? adapter = null, Version? kernel = null, Architecture? architecture = null)
+        string? adapter = null, Version? kernel = null, Architecture? architecture = null, string? home = null)
     {
         kernel ??= Environment.OSVersion.Version;
         string processor = (architecture ?? RuntimeInformation.ProcessArchitecture).ToString().ToLowerInvariant();
@@ -47,7 +49,7 @@ internal sealed class LinuxProblemReport
         Add(ReportFact.System, system);
         Add(ReportFact.Graphics, gpu == "unknown" ? Renderer : $"{Renderer} · {gpu}");
         Add(ReportFact.Window, $"{resolution} {mode}");
-        return new(facts.ToImmutable(), SelectedSettings(settings), Archives(check));
+        return new(facts.ToImmutable(), SelectedSettings(settings), Archives(check), home);
 
         void Add(ReportFact fact, string value)
         {
@@ -97,7 +99,9 @@ internal sealed class LinuxProblemReport
         return string.Join('\n', lines) + "\n";
     }
 
-    internal byte[] Gather(DateTimeOffset now)
+    internal byte[] Gather(DateTimeOffset now) => Gather(now, []);
+
+    private byte[] Gather(DateTimeOffset now, IReadOnlyList<(string Name, string Text)> minutes)
     {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -106,9 +110,12 @@ internal sealed class LinuxProblemReport
                 $"CoD2 Unbound problem report, {ProblemReportWords.Stamp(now)}\n{ProblemReportWords.Message}\n\n" +
                 "facts.txt contains versions, requested display settings and the last game file check, if available.\n" +
                 $"{SettingsName} lists selected launcher settings.\n" +
-                "The report excludes logs, credentials, local folder paths, player names, custom options and your written description.\n");
+                $"Included {minutes.Count} of up to 5 last-minute records in logs/last-minute/.\n" +
+                "These cover game start time (UTC), state, frame and network statistics, and error categories.\n" +
+                "The report excludes session logs, credentials, local folder paths, player names, custom options and your written description.\n");
             Add("facts.txt", Details + "\n\n" + archiveText);
             Add(SettingsName, settingsText);
+            foreach (var (name, text) in minutes) Add(name, text);
 
             void Add(string name, string text)
             {
@@ -135,7 +142,8 @@ internal sealed class LinuxProblemReport
         string folder = LinuxGameFiles.Descriptor(parent);
         string leaf = $".problem-report-{Guid.NewGuid():N}.partial";
         string pending = Path.Join(folder, leaf);
-        byte[] archive = Gather(now);
+        byte[] archive = await Task.Run(() => Gather(now, LinuxLastMinute.Read(home, cancellationToken)),
+            cancellationToken).ConfigureAwait(false);
         bool owned = false;
         try
         {

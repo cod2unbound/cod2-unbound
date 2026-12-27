@@ -68,6 +68,18 @@ controller settings and choose a Steam Input gamepad layout. Use touch or
 map a trackpad to mouse movement and click for the launcher. Focus a text
 field and press **Steam + X** for the on-screen keyboard.
 
+## Watch a match on the map
+
+In **Library → Demos**, open the recording's details and choose **Map**.
+Use **Play** to follow the action or select **Heat Map** to compare
+positions, kills and deaths. The launcher draws the terrain from your
+local map files. A recording only shows what the recorder knew. A hollow
+marker shows a player's last known position.
+
+With the map focused, press Space to play or pause and Left or Right to
+move five seconds. Press **0** for the whole map. Choose **Watch From Here**
+to continue in the game.
+
 ## Your files
 
 Outside Flatpak, the launcher uses the `cod2-unbound` directories under
@@ -85,3 +97,10 @@ license covers the project's original contributions. Upstream opencod2
 has no declared license. Call of Duty is a trademark of Activision. This
 independent project is unaffiliated with Activision, Infinity Ward or Aspyr.
 Retail game files are not included.
+
+
+When you save a local problem report, the ZIP can include up to five
+short records of the moments before a game error, crash or freeze. They
+describe connection quality, loading and frame timing. The launcher skips
+unrecognized records and keeps the ZIP on your computer. Review it before
+sharing it.
