@@ -97,7 +97,36 @@ with a made-up delay on the way.
 
 ## The finished packages
 
-<!-- PACKAGES -->
+All three are built from commit `1e7947bd9`, which carries the tag `v0.6.3`.
+
+**Mac.** The app and the disk image are signed and accepted by Apple. The zip and the disk
+image hold the same app, and no file in it names a personal path. The update code built
+from the source of 0.6.2 took it from a list on this Mac, and refused a file with one
+changed byte. From the disk image both dedicated servers answered, and all four games (both
+editions, OpenGL and Metal) loaded mp_toujane with the original shaders and quit cleanly.
+From the finished launcher a local server was joined in both editions, and a recording's
+map and heat map were opened.
+
+**Browser.** The final package was set up in two browsers from a game folder. In both
+editions one hosted a match and the other joined it, and both were still connected after
+the line had been cut for ten seconds. A recording's map was looked at in dark and light.
+
+**Windows.** All 345 signatures in the package are valid and time-stamped. A fresh install
+said 0.6.3, both editions reached the menu with Direct3D 9 and loaded mp_toujane, and
+uninstalling left no program folder and no entry. Over the released 0.6.2 all 16 files of
+a made-up player and the stored key stayed unchanged, and setup was not asked again. From
+the button, a launcher made from the source of 0.6.2 installed the signed 0.6.3 and it
+opened again by itself after 32 seconds. A 0.6.3 Setup with one changed byte, in the
+middle or at the very end, was refused by the launcher's update code, although its
+checksum was in the list.
+
+In the installed Original 1.3 the wall in the south of mp_toujane and the posters in
+mp_downtown were looked at with Direct3D 9 and with DirectX 7. A server that went silent
+and a made-up crash each left their record in a saved problem report, without names, chat,
+addresses, the key or folders. A recording's map was drawn in about a second, played, and
+opened the game at the chosen moment. A second copy on the same profile ended by itself.
+At 200 percent on 1920x1080 the window and its pages fit. All of this ran on a virtual
+machine with Windows 11, without a graphics card.
 
 ## Automated checks
 
