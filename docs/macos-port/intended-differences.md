@@ -1063,6 +1063,16 @@ The 25 December review at `4bfefaea` covers one more browser part of `common.c` 
 
 The 26 December review at `80824e4e` covers one more browser part, of `match_summary.c` (`src/web/seams/match_summary/01.inc`). The question whether the window is on screen, which the Mac already answers, gets the page's own answer: the line now says how many of its samples were taken while the tab was out of view. The keyboard is not asked, so the third number stays 0. Mac, Windows and Linux compile the same as before. The page reads the numbers from the player's own file and sends them nowhere.
 
+## The last minute of a game
+
+The original game keeps nothing of what led up to an error. `src/PC/qcommon/last_minute.c` keeps 256 lines of at most 159 letters in memory of a fixed size (44 KB): the client's state, map loads, players joined and left as counts, downloads as sizes, slow frames, and one line about the connection every ten seconds of a match. The lines are fixed words and numbers. A text of a server, a script or an error is compared with a list of known reasons and goes in as that word, or as `other`. No name, chat, address, path, key or setting reaches the record.
+
+The lines of the last 60 seconds go to one of five files, `last-minute-1.log` to `-5.log`, beside the player's logs: when a script, the server or the connection ends the game with an error, when the program crashes, and when CoD2x's watch finds that it hangs. A player's own leaving writes nothing. The folder is opened at the start and a line is formed when it happens, so a crash handler only copies bytes: no formatting, no memory asked for, no lock. Each line carries a number that is set before and after it is written; a reader that finds it changed leaves the line out. Dedicated servers and the original's own build have none of it.
+
+`tests/matches/last_minute.py` plays matches with telling words in every place that holds a private one, checks each line against the few forms there are, lists what the code may call, and reads the record from a second thread while the game writes it. A frame pays about 3 ns on an Apple M-series processor.
+
+In the browser the page keeps the text (`src/web/last_minute.c`, `src/web/launcher/src/game-record.ts`): at an error the game hands it over, and after a crash the page asks the stopped program for it. The 27 December review at `e08e07e5` covers this. The shared files got one call each beside the match summary's, `match_summary.c` lets the record ask whether the window is on screen, and `cod2_host.h` names the new host call. None of them changes a value that the engine reads, so the other reviews that depend on these files stand.
+
 ## Mac multiplayer menu parity
 
 Original multiplayer identifies itself as 1.3 and CoD2x as 1.4.6.8. The
@@ -1110,13 +1120,13 @@ and their reviewed commit.
 ```json
 {
   "upstream": "410342a82da1b2e8286c290274aeb0f1731a6859",
-  "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
-  "wasm_reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+  "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
+  "wasm_reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
   "wasm_source_reviews": [
     {
       "label": "Browser whole view at odd display sizes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/gfx_d3d/r_scene.c",
@@ -1129,7 +1139,7 @@ and their reviewed commit.
     {
       "label": "Browser icons at odd display sizes and the menu over a recording",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/gfx_d3d/rb_state.c",
@@ -1145,7 +1155,7 @@ and their reviewed commit.
     {
       "label": "Browser stream playback and Web Audio",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/snd_driver.c",
@@ -1165,7 +1175,7 @@ and their reviewed commit.
     {
       "label": "Browser archive installation",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_feature_config.h",
         "src/web/web_download.c",
@@ -1182,7 +1192,7 @@ and their reviewed commit.
     {
       "label": "Browser legacy effect channel scale",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/EffectsCore/FxTemplate.c",
@@ -1196,7 +1206,7 @@ and their reviewed commit.
     {
       "label": "Browser player profile storage",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/web/dvar_register.h",
         "src/Mac/Main/mac_common.c",
@@ -1212,7 +1222,7 @@ and their reviewed commit.
     {
       "label": "Browser executable and library random seed initialization",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/universal/com_math.c",
         "src/PC/client_mp/cl_main_mp.c",
@@ -1227,7 +1237,7 @@ and their reviewed commit.
     {
       "label": "Browser confirmation of recommended settings changes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1239,7 +1249,7 @@ and their reviewed commit.
     {
       "label": "Browser GPU and memory detection for recommended settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/Mac/Main/mac_main.c",
         "src/PC/qcommon/common.c"
@@ -1252,7 +1262,7 @@ and their reviewed commit.
     {
       "label": "Browser server brush and entity collision",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/qcommon/cm_trace.c",
@@ -1274,7 +1284,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer use selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/game_mp/g_utils_mp.c",
@@ -1288,7 +1298,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x shotgun spread",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/game_mp/g_active_mp.c",
@@ -1302,7 +1312,7 @@ and their reviewed commit.
     {
       "label": "Browser player end-frame state",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/game_mp/player_use_mp.c",
@@ -1316,7 +1326,7 @@ and their reviewed commit.
     {
       "label": "Browser game links and startup arguments",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1338,7 +1348,7 @@ and their reviewed commit.
     {
       "label": "Browser retail menu controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1356,7 +1366,7 @@ and their reviewed commit.
     {
       "label": "Browser menu field declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/ui_mp/ui_shared_mp.c",
@@ -1369,7 +1379,7 @@ and their reviewed commit.
     {
       "label": "Browser voice settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/snd.c",
         "src/web/dvar_register.h",
@@ -1385,7 +1395,7 @@ and their reviewed commit.
     {
       "label": "Browser speech codec",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/com_random.h",
@@ -1414,7 +1424,7 @@ and their reviewed commit.
     {
       "label": "Browser voice capture and relay",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/win32/win_voice.c",
@@ -1436,7 +1446,7 @@ and their reviewed commit.
     {
       "label": "Browser scripted HUD drawing",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/universal/win_sort.h",
@@ -1452,7 +1462,7 @@ and their reviewed commit.
     {
       "label": "Browser host scripted HUD fields",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/script/scr_vm.c",
@@ -1465,7 +1475,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer loading stages",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/cgame_mp/cg_main_mp.c",
         "src/PC/cgame_mp/cg_registergraphics_new.c",
@@ -1480,7 +1490,7 @@ and their reviewed commit.
     {
       "label": "Browser host chat recipients and status replies",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/game_mp/g_main_mp.c",
         "src/PC/qcommon/files.c",
@@ -1500,7 +1510,7 @@ and their reviewed commit.
     {
       "label": "Browser display modes and archived graphics settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/gfx_d3d/r_init.c",
         "src/web/shell.html",
@@ -1523,7 +1533,7 @@ and their reviewed commit.
     {
       "label": "Browser arena game modes",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/ui_mp/ui_main_mp.c",
         "src/headers/cod2_platform.h",
@@ -1538,7 +1548,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x map-change callbacks",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/sv_ccmds_mp/01.inc",
@@ -1558,7 +1568,7 @@ and their reviewed commit.
     {
       "label": "Browser world vertex colors",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -1579,7 +1589,7 @@ and their reviewed commit.
     {
       "label": "Browser pixel centers and R32F texture mapping",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/Mac/DirectX_9/CDirect3DDevice.c",
         "src/PC/gfx_d3d/rb_backend.c",
@@ -1593,7 +1603,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x film controls",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/gfx_d3d/r_cod2x_film.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -1610,7 +1620,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x profile and archive selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/qcommon/cod2x_policy.h",
         "src/PC/universal/com_files.c",
@@ -1633,7 +1643,7 @@ and their reviewed commit.
     {
       "label": "Browser DX7 light-grid lookup and directional lighting",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/PC/gfx_d3d/r_bsp.c",
@@ -1648,7 +1658,7 @@ and their reviewed commit.
     {
       "label": "Browser Gaussian and glow pass construction",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
@@ -1663,7 +1673,7 @@ and their reviewed commit.
     {
       "label": "Browser rotation around an axis",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/EffectsCore/FxUtil.c",
         "src/PC/EffectsCore/FxScheduler.c",
@@ -1676,7 +1686,7 @@ and their reviewed commit.
     {
       "label": "Browser visibility-plane caches",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -1689,7 +1699,7 @@ and their reviewed commit.
     {
       "label": "Browser DX9 outdoor height map",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/rb_shade/01.inc",
@@ -1709,7 +1719,7 @@ and their reviewed commit.
     {
       "label": "Browser program images and automatic texture detail",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/gfx_d3d/r_rendertarget.c",
         "src/PC/gfx_d3d/r_texturemem.c",
@@ -1725,7 +1735,7 @@ and their reviewed commit.
     {
       "label": "Browser post-sun and saved-screen image ownership",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/web/seams/r_rendertarget/01.inc",
@@ -1740,7 +1750,7 @@ and their reviewed commit.
     {
       "label": "Browser screen text callbacks, renderer export slots and recording label",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/gfx_d3d/r_font.c",
         "src/PC/gfx_d3d/r_init.c",
@@ -1755,7 +1765,7 @@ and their reviewed commit.
     {
       "label": "Browser font drawing uses the typed command submission call",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/qcommon/cod2x.h"
       ],
@@ -1766,7 +1776,7 @@ and their reviewed commit.
     {
       "label": "Browser static 2D textures",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_host.h",
@@ -1794,7 +1804,7 @@ and their reviewed commit.
     {
       "label": "Browser volume image mip and slice upload dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [],
       "sources": [
         "src/PC/gfx_d3d/r_image_load_common.c"
@@ -1803,7 +1813,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x HUD settings and chat placeholder handling",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/qcommon/cod2x.h"
       ],
@@ -1815,7 +1825,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer event dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1833,7 +1843,7 @@ and their reviewed commit.
     {
       "label": "Browser moving platforms and looped effect dispatch",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/common_types.h",
         "src/headers/cod2_platform.h",
@@ -1853,7 +1863,7 @@ and their reviewed commit.
     {
       "label": "Browser server item movement and attachment points",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/universal/com_math.c"
       ],
@@ -1865,7 +1875,7 @@ and their reviewed commit.
     {
       "label": "Browser graphics device and texture memory",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/Mac/Tools/MacDisplay.c",
@@ -1885,7 +1895,7 @@ and their reviewed commit.
     {
       "label": "Browser skinned vertices and sprite projection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [],
       "sources": [
         "src/Mac/DirectX_9/CDirect3DVertexBuffer.c",
@@ -1895,7 +1905,7 @@ and their reviewed commit.
     {
       "label": "Browser player and corpse animation",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/cgame_mp/cg_view_mp.c",
         "src/PC/cgame_mp/cg_ents_mp.c"
@@ -1909,7 +1919,7 @@ and their reviewed commit.
     {
       "label": "Browser mover collision masks",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [],
       "sources": [
         "src/PC/game_mp/g_mover_mp.c"
@@ -1918,7 +1928,7 @@ and their reviewed commit.
     {
       "label": "Browser JPEG capture and texture decoding",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/win32/win_jpeg.h",
         "src/PC/jpeg-6/jpeglib.h",
@@ -1932,7 +1942,7 @@ and their reviewed commit.
     {
       "label": "Browser player prediction",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/PC/cgame_mp/cg_ents_mp.c"
       ],
@@ -1944,7 +1954,7 @@ and their reviewed commit.
     {
       "label": "Browser movement and weapon state",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [],
       "sources": [
         "src/PC/bgame/bg_pmove.c",
@@ -1955,7 +1965,7 @@ and their reviewed commit.
     {
       "label": "Browser console toggle and menu keyboard input",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/platform/macos_input_policy.h",
         "src/platform/macos_system.c",
@@ -1981,7 +1991,7 @@ and their reviewed commit.
     {
       "label": "Browser console viewport height",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [],
       "sources": [
         "src/PC/client_mp/screen_placement_mp.c"
@@ -1990,7 +2000,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer compass markers",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h"
       ],
@@ -2001,7 +2011,7 @@ and their reviewed commit.
     {
       "label": "Browser multiplayer scoreboard",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h"
       ],
@@ -2012,7 +2022,7 @@ and their reviewed commit.
     {
       "label": "Browser renderer commands and sun settings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2031,7 +2041,7 @@ and their reviewed commit.
     {
       "label": "Browser sun sprites and flares",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/common_types.h",
@@ -2050,7 +2060,7 @@ and their reviewed commit.
     {
       "label": "Browser shared registration declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2073,7 +2083,7 @@ and their reviewed commit.
     {
       "label": "Browser language selection",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2090,7 +2100,7 @@ and their reviewed commit.
     {
       "label": "Browser game memory reservation",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2106,7 +2116,7 @@ and their reviewed commit.
     {
       "label": "Browser local automatic recordings",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/client_mp/cl_main_mp.c",
@@ -2120,7 +2130,7 @@ and their reviewed commit.
     {
       "label": "Browser dvar declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/dvar_register.h",
@@ -2136,7 +2146,7 @@ and their reviewed commit.
     {
       "label": "Browser offhand HUD opacity",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/cgame_mp/cg_newDraw_mp.c",
@@ -2149,7 +2159,7 @@ and their reviewed commit.
     {
       "label": "Browser server list and cached flags",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/headers/cod2_feature_config.h",
@@ -2173,7 +2183,7 @@ and their reviewed commit.
     {
       "label": "Browser menu macro expansion",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_platform.h",
         "src/PC/botlib/l_script.c",
@@ -2186,7 +2196,7 @@ and their reviewed commit.
     {
       "label": "Browser function declarations",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [],
       "sources": [
         "src/PC/qcommon/msg_mp.c",
@@ -2212,7 +2222,7 @@ and their reviewed commit.
     {
       "label": "Browser CoD2x client controls, identity and match host",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/web/seams/cod2x_runtime/01.inc",
         "src/web/seams/linux_input/01.inc",
@@ -2256,7 +2266,7 @@ and their reviewed commit.
     {
       "label": "Browser match summaries",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/web/match_history.c",
         "src/web/seams/common/10.inc",
@@ -2272,9 +2282,24 @@ and their reviewed commit.
       ]
     },
     {
+      "label": "Browser last minute of a game",
+      "base": "80d4c83f5cbe397e5587920f5703c61376dc0736",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
+      "dependencies": [
+        "src/web/last_minute.c",
+        "src/PC/qcommon/last_minute.c",
+        "src/PC/qcommon/last_minute.h",
+        "src/PC/qcommon/common.c"
+      ],
+      "sources": [
+        "src/PC/qcommon/match_summary.c",
+        "src/headers/cod2_host.h"
+      ]
+    },
+    {
       "label": "Browser recording player",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/headers/cod2_host.h",
         "src/web/seams/cl_demo_seek/01.inc",
@@ -2300,7 +2325,7 @@ and their reviewed commit.
     {
       "label": "Browser render scale",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/web/seams/r_rendertarget/03.inc",
         "src/web/seams/rb_backend/01.inc",
@@ -2321,7 +2346,7 @@ and their reviewed commit.
     {
       "label": "Browser fixed drawing programs",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [
         "src/web/webgl2_compat.c"
       ],
@@ -2332,7 +2357,7 @@ and their reviewed commit.
     {
       "label": "Browser script compiler and script memory",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [],
       "sources": [
         "src/PC/script/scr_compiler.c",
@@ -2346,7 +2371,7 @@ and their reviewed commit.
     {
       "label": "Browser corrections the Mac and Windows builds already had",
       "base": "9acb33f78b713491d7a1572e1ae179ba659086a5",
-      "reviewed": "09e9f3e865648785e32c9db1b65c18cc6cb84539",
+      "reviewed": "e08e07e5dab138b0b730dbe7b7bc25e3bf6d309c",
       "dependencies": [],
       "sources": [
         "src/PC/EffectsCore/FxArchive.c",
