@@ -1,6 +1,6 @@
 # CoD2 Unbound 0.7.0 verification
 
-**Linux candidate, 26 December 2026. Release checks are incomplete.**
+**Linux candidate, 27 December 2026. Release checks are incomplete.**
 Both editions reached local play through the launcher in three Linux
 guests. CoD2x needed a test environment with firmware information.
 Physical Linux PC and Steam Deck checks remain open.
@@ -8,9 +8,48 @@ Physical Linux PC and Steam Deck checks remain open.
 The tests used x86-64 Linux containers on an Apple silicon Mac. Xvfb or
 Weston provided the display and Mesa lavapipe rendered in software.
 Each match used a private server on the same loopback interface, a
-made-up player key and local replacements for network services. No
-public server, real account or online update was involved. See the
-[build and test instructions](../linux.md) for the commands and inputs.
+made-up player key and local replacements for network services. The
+[package checks](../linux.md#check-the-packages) describe how to run
+the local sessions. A separate launcher check used the public list.
+
+## Candidate after the 0.6.3 merge
+
+Revision `eef26a555` produced these four x86-64 packages twice. The
+SHA-256 digests matched on the second packaging run.
+
+| Package | SHA-256 |
+| --- | --- |
+| Desktop archive | `80d3d42a58981bd2805d908d7ddbfbf086406dc1eb90271c3b33b8fc600ab4c2` |
+| Server archive | `2f34b2f5d20468dff1ca4a5229a8c807b588280009290a77b8844302747b4bb6` |
+| AppImage | `e152f3792137243fa1f0a6471578b262a5f4986cee3903372ab9eef3d1e0ab77` |
+| Flatpak | `019ee07523dd574e2713f0936ad7a9e07396c2feeab0e864503c01055916821b` |
+
+The [launcher match test](../../tests/linux/desktop_match.py) reached
+active play in all 18 cases. Each pair shows snapshots received and
+frames sampled before disconnect. Both clients and servers shut down
+cleanly. The AppImage and Flatpak columns cover extracted files.
+
+| Guest and edition | Archive | AppImage | Flatpak |
+| --- | ---: | ---: | ---: |
+| Ubuntu 24.04, Original 1.3 | 85 / 3 | 85 / 4 | 99 / 2 |
+| Ubuntu 24.04, CoD2x | 86 / 2 | 83 / 11 | 83 / 10 |
+| Debian 13.8, Original 1.3 | 85 / 4 | 84 / 4 | 83 / 3 |
+| Debian 13.8, CoD2x | 84 / 10 | 84 / 10 | 83 / 11 |
+| Arch Linux, Original 1.3 | 84 / 3 | 85 / 4 | 83 / 3 |
+| Arch Linux, CoD2x | 83 / 10 | 82 / 10 | 84 / 9 |
+
+On Ubuntu a new CoD2x recording of Toujane played 635 frames. The
+Library imported all 26,261 bytes unchanged. Its map showed a player
+trail, played and paused, and switched between places, kills and deaths.
+After a five-second step, Watch From Here opened the recording in the
+packaged client. The test did not measure the exact seek position.
+
+A separate Ubuntu guest ran only the launcher with a fresh profile and
+no game key. Refresh reported 470 answers and displayed a count of 470
+servers. After hiding passworded and PunkBuster servers, the first
+selected server answered Refresh This Server. Join asked for a CD key.
+Cancel returned to the launcher, which closed normally. Authentication
+and public gameplay remain untested.
 
 ## First desktop archive
 
