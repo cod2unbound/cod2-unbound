@@ -35,6 +35,11 @@ if a.case and 'allocator' in a.case:
     # Keep this opt-in so historical vote baselines can still compile independently.
     flags += ['-DMAIN_VOTES_ALLOCATOR=1', '-fsanitize=function']
     production_text += b'\n_Static_assert(__builtin_types_compatible_p(__typeof__(&Hunk_AllocXAnimServer), Alloc_t), "Hunk_AllocXAnimServer must match Alloc_t");\n'
+if b'Com_SortLikeWindows(level.sortedClients' in production_text:
+    # The ranking uses the original's own sort: read its header first, then send the call to the fixture's.
+    production_text = (b'#include "PC/universal/win_sort.h"\n'
+                       b'void RankSort(void *, size_t, size_t, int (*)(const void *, const void *));\n'
+                       b'#define Com_SortLikeWindows RankSort\n#line 1\n') + production_text
 production.write_bytes(production_text)
 objects = []
 for path in [production, ROOT / 'tests/lp64/game/main_votes.c']:

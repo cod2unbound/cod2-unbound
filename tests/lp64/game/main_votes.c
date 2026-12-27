@@ -106,13 +106,18 @@ int FS_Write(const void *buffer, int length, fileHandle_t handle)
     ++logCount;
     return length;
 }
-/* qsort is a seam so the exact production static comparator can be exercised. */
-void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
+/* The sort is a seam so the exact production static comparator can be exercised. Revisions
+ * before the original's own sort call qsort instead (--baseline). */
+void RankSort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
 {
     assert(base == level.sortedClients && count == (size_t)level.numConnectedClients);
     assert(size == sizeof(int) && level.bUpdateScoresForIntermission == 0);
     rankCompare = compare;
     ++sortCount;
+}
+void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
+{
+    RankSort(base, count, size, compare);
 }
 static void Reset(void)
 {
