@@ -186,6 +186,7 @@ int Cod2x_GameVersion(void) { return 6; }
 void CG_Cod2xHeadEvent(const centity_t *cent, int event) { (void)cent; (void)event; }
 void SND_SetListener(int entnum, const vec_t *origin, vec3_t *axis) { (void)entnum; (void)origin; (void)axis; }
 void SND_FadeAllSounds(float volume, int duration) { (void)volume; (void)duration; }
+int CL_DemoSeekReturned(void) { return 0; }
 void AnglesToAxis(const vec_t *angles, vec3_t *axis) { (void)angles; memset(axis, 0, 9 * sizeof(float)); }
 void AngleVectors(const vec_t *a, vec_t *f, vec_t *r, vec_t *u) { (void)a; (void)r; memset(f, 0, 12); memset(u, 0, 12); }
 void ByteToDir(const int b, vec_t *dir) { (void)b; memset(dir, 0, sizeof(vec3_t)); }

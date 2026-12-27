@@ -23,6 +23,7 @@ static int snapshot_number, reads, interpolations, number_checks;
 static snapshot_t incoming_snapshot;
 static jmp_buf process_error;
 static int expect_time_error, expect_initial, initializations, clears;
+static int returned, full_volumes; /* a jump in a recording went back to a place that has its own loudness */
 static int legacy_hacks[3];
 static void *legacy_hacks_ptr = legacy_hacks;
 static unsigned source_tree = 1234, corpse_tree = 5678;
@@ -107,7 +108,8 @@ void CG_InitView(void) { assert(expect_initial); ++initializations; }
 void SND_SetListener(int entnum, const vec_t *origin, vec3_t *axis)
 { (void)origin; (void)axis; assert(expect_initial && entnum == 0); }
 void SND_FadeAllSounds(float volume, int duration)
-{ assert(expect_initial && volume == 1.0f && duration == 0); }
+{ assert(expect_initial && volume == 1.0f && duration == 0); ++full_volumes; }
+int CL_DemoSeekReturned(void) { return returned; }
 void AnglesToAxis(const vec_t *angles, vec3_t *axis)
 { (void)angles; assert(expect_initial); memset(axis, 0, sizeof(vec3_t) * 3); }
 void Com_Error(int level, const char *format, ...)
@@ -135,6 +137,8 @@ static void process_case(const char *which)
         memset(&old_snapshot, 0, sizeof(old_snapshot));
         memset(&new_snapshot, 0, sizeof(new_snapshot));
         memset(&incoming_snapshot, 0, sizeof(incoming_snapshot));
+        returned = strstr(which, "returned") != NULL;
+        full_volumes = 0;
         reads = interpolations = solid_lists = initializations = clears = number_checks = 0;
         expect_initial = restart && !replace;
         imp_legacyHacks = &legacy_hacks_ptr;
@@ -167,6 +171,7 @@ static void process_case(const char *which)
         assert(cg->nextSnap == pending);
         assert(reads == incoming && cgs->processedSnapshotNum == snapshot_number);
         assert(solid_lists == incoming && number_checks == incoming + expect_initial);
+        assert(full_volumes == (expect_initial && !returned));
         assert(initializations == expect_initial && clears == expect_initial);
         assert(interpolations == 1 + incoming);
         assert(cg->bgs.latestSnapshotTime == 1200);
