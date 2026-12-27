@@ -17,6 +17,25 @@ the local sessions. A separate launcher check used the public list.
 The figures below belong to the named development revisions. Verify
 each new download against the SHA256SUMS shipped with that build.
 
+On `edd50440c` the three desktop formats passed the 18 same-edition
+joins again. From Hosting, CoD2x also joined a local Original 1.3
+server. The dashboard went from zero players to one and the client
+received 74 snapshots. The same path delivered 78 snapshots for
+Original to Original and 69 for CoD2x to CoD2x. In two separate
+two-player tests the servers rotated to Carentan after 129.1 and
+129.2 seconds. Both clients resumed play on the next map each time.
+
+The two packaged editions produced identical images at five frames
+of a 1920 × 1080 Toujane replay. Against the Windows reference, mean
+absolute RGB error ranged from 0.4305 to 2.0786 on a 0–255 scale.
+Frame 801 showed the largest difference. Turning off glow reduced
+the error there to 0.5905. The reference glow setting is unknown.
+
+The launcher has since changed. Repeat the walkthroughs on the new
+packages, including restoring a file after restart, cancelling a
+file check, comparing player settings and switching loadouts with
+an unsaved bind.
+
 On `5fc5f194f` the archive, extracted AppImage and Flatpak checkout
 again passed all 18 same-edition private joins on Ubuntu, Debian and
 Arch. A second packaging run reproduced all four files byte for byte.
@@ -28,10 +47,9 @@ lists showed 246 Original 1.3 and 66 CoD2x entries. A selected server
 answered in each edition. Both Join actions stopped at the key prompt.
 This did not test authentication or public gameplay.
 
-Those private matches did not cover using the default CoD2x client to
-join a locally hosted Original server from Hosting. Review found that
-the launcher could reject this combination as a server change. Retest
-that path separately from same-edition matches.
+The `5fc5f194f` tests missed the mixed-edition Hosting path. The
+launcher could reject that combination as a server change. The
+`edd50440c` test above covers the fix.
 
 ## Earlier candidate after the 0.6.3 merge
 

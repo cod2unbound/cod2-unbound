@@ -38,6 +38,31 @@ the game. Keep your key out of chat, screenshots and reports.
 **Ctrl+K** searches actions, servers and loadouts. In **Library → Screenshots**,
 open **View** to zoom, step between images or copy the picture with **Ctrl+C**.
 
+## Check the game files
+
+Open **Settings → Game Data → Verify Game Files**. The launcher shows the
+archive it’s reading and pauses the check while the game runs. **Stop Checking**
+keeps the previous result. The check leaves your game files unchanged.
+
+If Home flags missing or damaged files, choose **Game Data…** to see which
+archives need attention. For a Steam copy, open the game’s **Properties →
+Installed Files** in Steam and choose **Verify integrity of game files**.
+For a disc copy, follow the instructions for the affected files. Some came
+with the official 1.3 update. Run **Verify Game Files** again after repairs.
+
+## Compare player setups and edit binds
+
+In **Configs**, choose a loadout and select **Use for Next Game** if it isn’t
+already active. Open **Player Setups**, select a player and choose **Compare**.
+This downloads the setup, checks it against the directory listing and shows
+the differences in **Expert**. Comparing leaves your loadout unchanged.
+Choose **Take Theirs** to copy one setting. **History** keeps the previous value.
+
+In **Configs → Binds → Advanced**, choose **Preview Bind** and then **Save Bind**
+to keep your edits. If the launcher asks whether to discard an unfinished
+bind, choose **Cancel** to keep editing. When assigning a key, switching to
+another window cancels the key capture.
+
 ## Optional desktop integration
 
 Run `./install-desktop.sh` from the extracted archive to register an application
@@ -106,7 +131,13 @@ unchanged. If your Flatpak version is older, the controller still doesn’t
 work or you’d prefer to skip this test, try the extracted archive with
 `./bin/cod2-unbound`.
 
-## Watch a match on the map
+## Review matches and recordings
+
+On Home, **All Matches** opens **Library → Matches**, even if you last
+viewed screenshots or demos. For a recording, choose **Preview** in
+**Library → Demos** to see its date and size. The preview also shows the map
+and length when available. Choose **Watch** to play the recording in the
+game or **Done** to return to the list.
 
 In **Library → Demos**, open the recording's details and choose **Map**.
 Use **Play** to follow the action or select **Heat Map** to compare
@@ -127,6 +158,20 @@ private. The game key and saved server passwords use owner-only files in the
 configuration directory. The state directory contains logs. To upgrade an
 archive, quit the game, launcher and hosted servers and extract the replacement
 into a new directory. You can reuse the same data and settings.
+
+### Restore files or free disk space
+
+Close the game before moving, restoring or deleting files. Media and
+downloads go to separate Trash lists in the launcher.
+
+- **Library → Trash** holds recordings and screenshots.
+- **Settings → Game Data → Server Downloads… → Trash** holds maps and mods
+  the game downloaded from servers. Joining a server may download them again.
+
+Files in these lists still use disk space, even after you empty your desktop
+Trash. Choose **Restore** to put a file back. If its name is already in use,
+the original stays in Trash. To free space, choose **Delete Permanently…**
+and confirm the individual file. You can’t undo permanent deletion.
 
 ## Report a problem
 

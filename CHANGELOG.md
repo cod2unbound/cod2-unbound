@@ -27,11 +27,25 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   server is still running after review.
 - The Linux launcher adds more Jump actions, a screenshot viewer with
   zoom and image copying, and a local preview for written problem reports.
+- In the Linux Library, Demo Preview shows a recording’s date, size, map
+  and length when available. All Matches on Home opens the match history.
+- On Linux, Library and Server Downloads each have a Trash list. You can
+  restore files after reopening the launcher or confirm permanent deletion
+  one file at a time to free space.
+- In Linux Player Setups, Compare shows how a player’s settings differ from
+  your active loadout. Take Theirs copies one setting at a time in Expert.
 
 ### Changed
 
 - When a vote expires, Linux and Windows hosts round the abstention weight
   as their original servers did. Mac hosts keep the original Mac rounding.
+
+### Fixed
+
+- On Linux, Verify Game Files shows progress, names missing or damaged
+  archives and explains how to repair them. Stopping keeps the last result.
+- The Linux launcher asks before discarding edits to an advanced bind when
+  you switch loadouts. Switching windows cancels key capture.
 
 ## [0.6.3] - 2026-12-27
 
