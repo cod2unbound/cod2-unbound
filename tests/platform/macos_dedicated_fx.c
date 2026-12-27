@@ -11,6 +11,9 @@ extern void FxMem_Init(void);
 
 extern void FX_InitTemplates(void);
 extern EffectTemplate *FX_RegisterEffect(const char *fileName);
+#ifndef DEDICATED
+int cl_demoSeekStage; /* no recording jumps here */
+#endif
 extern float FxScheduler_GetEffectLength(const FxScheduler *scheduler, EffectTemplate *fx);
 extern void FxScheduler_Clean(const FxScheduler *scheduler, unsigned char removeTemplates, EffectTemplate *preserve);
 extern void MediaHandles_AddHandle(const MediaHandles *media, TMediaElement item);

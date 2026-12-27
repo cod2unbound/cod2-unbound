@@ -11,7 +11,7 @@
 
 typedef enum {
     DEMO_SEEK_NONE,
-    DEMO_SEEK_QUIET,  /* state only: no effects, marks, lines or menus */
+    DEMO_SEEK_QUIET,  /* state only: no effects, lines or menus; marks are noted and come with the next stage */
     DEMO_SEEK_EFFECTS /* the last seconds: everything but sound and drawing */
 } demoSeekStage_t;
 
@@ -83,6 +83,11 @@ const char *CL_DemoSavedValue(const char *name, const char *now); /* for the pla
 void CL_DemoSeekAmbient(void);
 int CL_DemoSeekReturned(void); /* 1, once: this first snapshot follows a place that has its own loudness */
 void CL_DemoSeekMusic(const char *alias);
+/* 1: left out for now. A bullet hole or another mark is noted once, with the snapshot it came with, and made
+ * again when a jump gets close to its target. */
+int CL_DemoMark(MaterialHandle material, const vec_t *origin, const vec_t *dir, float orientation, const vec_t *color,
+                float radius);
+void CL_DemoMarksGone(void); /* a new round took them all away */
 #else
 #define cl_demoSeekStage DEMO_SEEK_NONE
 #define cl_demoSeekStepping 0
@@ -103,6 +108,13 @@ static inline const char *CL_DemoSavedValue(const char *name, const char *now) {
 static inline void CL_DemoSeekAmbient(void) {}
 static inline int CL_DemoSeekReturned(void) { return 0; }
 static inline void CL_DemoSeekMusic(const char *alias) { (void)alias; }
+static inline int CL_DemoMark(MaterialHandle material, const vec_t *origin, const vec_t *dir, float orientation,
+                              const vec_t *color, float radius)
+{
+    (void)material, (void)origin, (void)dir, (void)orientation, (void)color, (void)radius;
+    return 0;
+}
+static inline void CL_DemoMarksGone(void) {}
 #endif
 
 #endif

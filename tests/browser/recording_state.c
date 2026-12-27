@@ -198,6 +198,9 @@ qboolean CG_DrawActiveFrame(int time, DemoType type, CubemapShot shot, int size,
     return 1;
 }
 #define NOTHING(name, args) void name args {}
+static FxHelper *effects = &(FxHelper){ 0 };
+void *imp_theFxHelper = &effects;
+NOTHING(CG_ImpactMark, (MaterialHandle a, const vec_t *b, const vec_t *c, float d, const vec_t *e, float f))
 NOTHING(CL_ClearConfigStringParts, (void)) NOTHING(CL_ResetSkeletonCache, (int a)) NOTHING(CL_SetADS, (int a))
 NOTHING(CG_SafeDObjFree, (int a)) NOTHING(CG_InitLocalEntities, (void)) NOTHING(CG_InitMarkPolys, (void))
 NOTHING(CG_ResetLowHealthOverlay, (void)) NOTHING(CG_StepHealthDisplay, (void)) NOTHING(CG_ParseCodinfo, (void))

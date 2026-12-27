@@ -1,4 +1,5 @@
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "PC/EffectsCore/fx_memory.h"
 extern void FxMem_Init(void);
 #include <assert.h>
@@ -12,6 +13,7 @@ static FxHelper *helperPtr = &helper;
 static dvar_t enable = { .current.enabled = 1 }, freeze, count;
 static dvar_t *enablePtr = &enable, *freezePtr = &freeze, *countPtr = &count;
 void *imp_theFxHelper = &helperPtr;
+demoSeekStage_t cl_demoSeekStage; /* no recording jumps here */
 void *imp_fx_enable = &enablePtr, *imp_fx_freeze = &freezePtr, *imp_fx_count = &countPtr;
 void *imp_colorYellow;
 refexport_t re;

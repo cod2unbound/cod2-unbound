@@ -2,6 +2,7 @@
 #include "crt_vectors.h"
 /* Native primitive creation/update/draw uses the real FX implementations. */
 #include "common_types.h"
+#include "PC/client_mp/cl_demo_seek.h"
 #include "PC/EffectsCore/fx_memory.h"
 extern void FxMem_Init(void);
 #include <assert.h>
@@ -59,6 +60,7 @@ void StatMon_Warning(int type, int duration, const char *materialName)
 static dvar_t *enabledPtr = &enabled, *disabledPtr = &disabled;
 static int cameraValid = 1;
 void *imp_theFxHelper = &theFxHelper;
+demoSeekStage_t cl_demoSeekStage; /* no recording jumps here */
 void *imp_fx_camera_valid = &cameraValid;
 void *imp_fx_cull = &enabledPtr, *imp_fx_sort = &disabledPtr;
 void *imp_fx_draw = &enabledPtr, *imp_fx_enable = &enabledPtr;
