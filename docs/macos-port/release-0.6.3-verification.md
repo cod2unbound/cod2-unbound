@@ -69,6 +69,18 @@ the game asked about safe mode. CoD2x leaves both out itself.
 **Equal players.** Checked with a running server on the Mac, and with the sort of the
 Windows game in the test.
 
+## The first visit to a map, on the Mac
+
+Eight first visits to four maps in both looks, and two in CoD2x, were compared with 0.6.2,
+each as if the Mac had never seen the map. In 0.6.2, 6 to 19 pictures of a visit waited for
+the graphics card's programs, together 78 to 732 ms. Now at most one did, for under 1 ms.
+Loading took 0.03 to 0.35 seconds longer on that first visit. 61 recorded pictures in each
+look are the same byte for byte. A damaged or older store of these programs did no harm in
+ten cases.
+
+**Not checked:** a custom map or a mod, a whole match, full screen, and another Mac than the
+one used, which has 12 cores.
+
 ## The Windows launcher
 
 It was looked at on the virtual machine at 200 percent on 1920 by 1080 and at 150 percent

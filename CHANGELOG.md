@@ -42,6 +42,9 @@ posters as in the original game. For Mac, Windows and the browser.
 - In a recording's kills, "Weapon not recorded" is no longer cut off.
 - In the browser, Connect to Address shows a server's own time from the first answer.
 - On the Mac, the game no longer pauses for a moment half a minute after it starts.
+- On the Mac, the first time you play a map, the picture no longer stops for a moment at
+  the first shot, scope, grenade or smoke. The map takes up to 0.4 seconds longer to
+  load that first time.
 - On the Mac, Original 1.3 no longer asks about safe mode when you start it from the
   launcher.
 - On Windows, a second copy of Original 1.3 on the same profile ends at once. Two
