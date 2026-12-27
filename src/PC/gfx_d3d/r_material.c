@@ -139,7 +139,12 @@ extern void R_Error(int errorLevel, const char *msg, ...);
 
 void *Material_Alloc(int size);
 const float *Material_RegisterLiteral(const vec_t *literal);
+#if COD2_RECONCILED
+#include "r_material_order.h"
+#else
 static Bool Material_Compare(const Material *mtl0, const Material *mtl1);
+#endif
+
 void Material_SetTechnique(const char *name, MaterialTechnique *technique);
 void Material_SetTechniqueSet(const char *name, MaterialTechniqueSet *techniqueSet);
 void Material_SetStateMap(const char *name, MaterialStateMap *stateMap);
@@ -259,24 +264,18 @@ const float *Material_RegisterLiteral(const vec_t *literal)
     return dest;
 }
 
+#if !COD2_RECONCILED
 static Bool Material_Compare(const Material *mtl0, const Material *mtl1)
 {
     int diff = (int)mtl0->info.sortKey - (int)mtl1->info.sortKey;
     if (diff != 0)
         return (unsigned int)diff >> 31;
-#if COD2_RECONCILED
-    diff = ((uintptr_t)mtl0->techniqueSet > (uintptr_t)mtl1->techniqueSet) -
-           ((uintptr_t)mtl0->techniqueSet < (uintptr_t)mtl1->techniqueSet);
-#else
     diff = (int)((unsigned int)mtl0->techniqueSet - (unsigned int)mtl1->techniqueSet);
-#endif
-    /* The sort is not stable and runs again after every frame that loaded something, so two materials that are equal
-     * here changed places from one start to the next: of two posters on a wall, either could be on top. The one that
-     * was loaded first is now drawn first, in the order the map names them. The hunk hands out memory downwards. */
     if (diff == 0)
-        return mtl0 > mtl1;
+        return 0;
     return (unsigned int)diff >> 31;
 }
+#endif
 
 void Material_SetTechnique(const char *name, MaterialTechnique *technique)
 {
@@ -382,7 +381,23 @@ Bool R_IsMaterialRefractive(MaterialHandle handle)
 
 void Material_FinishLoading(void)
 {
+#if COD2_RECONCILED
+    drawOrder.loaded = 1;
+    rgp.materialLoaded = 1;
+#endif
 }
+
+#if COD2_RECONCILED
+void Material_LoadForServer(Bool forServer)
+{
+    drawOrder.forServer = forServer;
+}
+
+void Material_AskAgain(MaterialHandle material)
+{
+    Material_Asked(material);
+}
+#endif
 
 extern void RB_ReleaseVertexDecl(void);
 
@@ -500,12 +515,16 @@ int R_GetMaterialSubimageCount(MaterialHandle handle)
     return handle->info.textureAtlasColumnCount * handle->info.textureAtlasRowCount;
 }
 
+#if COD2_RECONCILED
 void Material_Sort(void)
 {
-#if COD2_RECONCILED
     extern void R_SyncRenderThread(void);
     R_SyncRenderThread();
-#endif
+    MaterialDraw_Update();
+}
+#else
+void Material_Sort(void)
+{
     r_global_permanent_t *rgpPtr = (r_global_permanent_t *)imp_rgp;
     int count = rgpPtr->materialCount;
     Material **first = rgpPtr->sortedMaterials;
@@ -567,6 +586,7 @@ void Material_Sort(void)
         rgpPtr->sortedMaterials[i]->info.sortedIndex = (unsigned short)i;
     }
 }
+#endif
 
 extern int R_HashString(const char *string);
 extern void R_Error(int level, const char *msg, ...);
@@ -1113,6 +1133,8 @@ MaterialHandle Material_Duplicate(MaterialHandle mtlCopy, const char *name)
             memcpy(existing, (void *)mtlCopy, sizeof(Material));
 #if COD2_RECONCILED
             ((Material *)existing)->info.name = existingName;
+            ((Material *)existing)->info.hashIndex = (unsigned short)hash;
+            Material_Asked((Material *)existing);
 #endif
             rgpg->materialLoaded = 1;
             return (MaterialHandle)existing;
@@ -1135,6 +1157,9 @@ MaterialHandle Material_Duplicate(MaterialHandle mtlCopy, const char *name)
         r_global_permanent_t *rgpPtr = (r_global_permanent_t *)imp_rgp;
         rgpPtr->materialLoaded = 1;
         ((Material *)material)->info.hashIndex = (unsigned short)hash;
+#if COD2_RECONCILED
+        Material_New((Material *)material);
+#endif
         count = rgpPtr->materialCount;
         ((Material *)material)->info.sortedIndex = (unsigned short)count;
         rgpPtr->sortedMaterials[count] = (Material *)material;
@@ -1166,6 +1191,9 @@ MaterialHandle Material_Register(const char *name, int imageTrack)
     while (existing) {
         if (strcmp(*(const char **)existing, name) == 0) {
 
+#if COD2_RECONCILED
+            Material_Asked((Material *)existing);
+#endif
             return (MaterialHandle)rgg->materialHashTable[hash];
         }
         hash = (hash + 1) & 0x3ff;
@@ -1184,6 +1212,9 @@ MaterialHandle Material_Register(const char *name, int imageTrack)
     r_global_permanent_t *rgpPtr = (r_global_permanent_t *)imp_rgp;
     rgpPtr->materialLoaded = 1;
     material->info.hashIndex = (unsigned short)hash;
+#if COD2_RECONCILED
+    Material_New(material);
+#endif
     count = rgpPtr->materialCount;
     material->info.sortedIndex = (unsigned short)count;
     rgpPtr->sortedMaterials[count] = material;

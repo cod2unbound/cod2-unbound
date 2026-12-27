@@ -2,7 +2,11 @@
 #include "imports.h"
 #include "cod2_feature_config.h"
 
+#if COD2_RECONCILED
+static char buf[128];
+#else
 extern char buf[128];
+#endif
 
 char *getBuildNumber(void)
 {
