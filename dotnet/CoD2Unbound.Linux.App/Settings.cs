@@ -95,6 +95,7 @@ internal sealed partial class Window
                 Separator(),
                 Toggle("Refresh the server list when Servers opens", value.RefreshServersOnOpen,
                     on => SettingsSaveAsync(app.Settings with { RefreshServersOnOpen = on }))),
+            SteamLibraryGuide(),
             SettingsConfigs("Mouse, brightness, network, HUD and sound settings belong to each loadout."));
     }
 

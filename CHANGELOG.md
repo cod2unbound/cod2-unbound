@@ -13,6 +13,9 @@ was called CoD2 Silicon, and the entries from before then still use that name.
   integration for links, configs and recordings. The [Linux build guide](docs/linux.md)
   covers the archive, AppImage, Flatpak and separate dedicated servers.
   [Both editions ran in guests. Hardware testing remains open](docs/macos-port/release-0.7.0-verification.md).
+- The Linux launcher explains how to add each package to Steam and saves
+  artwork for the shortcut. In Gaming Mode it offers keyboard help for
+  text fields.
 
 ### Changed
 

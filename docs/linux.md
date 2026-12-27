@@ -264,6 +264,30 @@ Check game folder access, desktop link and file activation, sound and input,
 and both game editions in each installed format. Extracted files alone
 cannot demonstrate FUSE mounting, sandbox permissions or GPU compatibility.
 
+### Verify Steam Deck on retail hardware
+
+Physical Deck checks remain open. Follow the [Steam shortcut and artwork
+instructions](../scripts/linux/README.md#add-to-steam-on-steam-deck) on a
+retail Steam Deck. Keep a separate result for each package, mode and edition.
+Record the commit, package SHA-256, Deck model, SteamOS and Steam versions,
+GPU driver, resolution, scale and Steam Input layout.
+
+1. In Desktop Mode, test the extracted archive, mounted AppImage and installed
+   Flatpak in turn. Confirm the shortcut opens the correct launcher, the game
+   folder stays accessible after restart and all four artwork slots render.
+   Record whether desktop mappings turn the controls into mouse or key events.
+2. In Gaming Mode, reopen each shortcut. Check the launcher fits at 1280×800.
+   Use touch or a trackpad, focus a text field, type sample text with
+   **Steam + X** and cancel. Check the gamepad layout sends stick and button
+   input in game.
+3. In both modes run Original 1.3 and CoD2x on a local map with licensed data.
+   Check movement, aim, menus, sound, brightness, fullscreen, focus, frame
+   pacing and return to Steam. Record failures and skipped checks separately.
+   Keep captures private and exclude account details, keys and passwords.
+
+A virtual controller or a desktop session alone cannot verify the handheld
+controls or Gaming Mode. These instructions imply no Steam Deck Verified rating.
+
 ## Smoke test the build directory
 
 Run inside an isolated Linux environment with only loopback networking, an

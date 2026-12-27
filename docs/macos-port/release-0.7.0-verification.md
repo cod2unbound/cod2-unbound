@@ -165,6 +165,20 @@ The [server comparison](parity.md#comparing-with-the-original-linux-13-server)
 records differences in voting, shotgun impacts, tied scores and keypad
 input. Expiring votes use the rounding of the original host platform.
 
+## Steam shortcut guide
+
+On 27 December a self-contained x86-64 launcher ran under Xvfb with
+environment variables set to simulate a Steam Gamescope session.
+In **Settings → General → Add to Steam**, the folder picker saved four
+PNGs. The cover measured 600 × 900 pixels, the recent game tile 920 × 430,
+the background 3840 × 1240 and the icon 256 × 256. Choosing the same
+destination again left all four checksums unchanged. Closing the guide
+returned to Settings.
+
+Tests covered when the launcher offers a keyboard button. Steam was
+closed throughout the trial. Adding a shortcut, opening the keyboard
+and playing with Steam Input still need a Steam Deck.
+
 ## Before release
 
 Repeat the [package checks](../linux.md#check-the-packages) for both

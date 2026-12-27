@@ -36,6 +36,38 @@ deleting the image. Install only one copy’s desktop integration at a time.
 Flatpak handles registration when you install the bundle. Opening a link
 asks you to review it.
 
+## Add to Steam on Steam Deck
+
+In [Desktop Mode](https://help.steampowered.com/en/faqs/view/671A-4453-E8D2-323C),
+finish setup and open **Settings → General → Add to Steam…**. Choose **Save
+Artwork…** and select a folder. The launcher creates a new `CoD2 Unbound Artwork`
+subfolder. Choose another location if it already exists. The guide leaves
+your Steam account and shortcut settings alone.
+
+In Steam, choose **Games → [Add a Non-Steam Game…](https://help.steampowered.com/en/faqs/view/4B8B-9697-2338-40EC)**.
+Select the registered CoD2 Unbound application or use **Browse**.
+
+- **Archive** — Choose `bin/cod2-unbound` inside the extracted folder.
+- **AppImage** — Choose the executable `.AppImage` in its permanent location.
+- **Flatpak** — Choose the installed application. If missing, browse to
+  `/usr/bin/flatpak` and set **Properties → Launch Options** to
+  `run com.cod2unbound.App` after adding it.
+
+Choose **Add Selected Programs**. Keep Proton off for this native Linux
+shortcut. If you move the package, update the shortcut target.
+
+In the Steam Library, right-click the upright tile and choose **Manage →
+Set custom artwork** for `Cover.png`. After playing, repeat on the wide
+Recent Games tile with `Recent.png`. Right-click the banner on the game's
+page to set `Background.png` as the custom background. Select the icon in
+**Properties** to use `Icon.png`.
+
+Desktop Mode can map sticks and buttons to mouse and keyboard input, even
+when the game expects a controller. Return to Gaming Mode, open the shortcut's
+controller settings and choose a Steam Input gamepad layout. Use touch or
+map a trackpad to mouse movement and click for the launcher. Focus a text
+field and press **Steam + X** for the on-screen keyboard.
+
 ## Your files
 
 Outside Flatpak, the launcher uses the `cod2-unbound` directories under
