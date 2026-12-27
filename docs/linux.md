@@ -267,6 +267,15 @@ Check game folder access, desktop link and file activation, sound and input,
 and both game editions in each installed format. Extracted files alone
 cannot demonstrate FUSE mounting, sandbox permissions or GPU compatibility.
 
+For the installed Flatpak, record the host Flatpak version and test a
+normal launch first. If controller input fails, follow the [one-launch
+controller test](../scripts/linux/README.md#test-a-controller-in-flatpak)
+on Flatpak 1.16 or later. The optional `--device=input` exposes all input
+devices under `/dev/input`, including keyboards, subject to host permissions.
+Record movement, aim, button presses and reconnect separately for each run.
+Keep the default result even if the second run succeeds. Use the extracted
+archive for comparison with the same controller and Steam Input layout.
+
 ### Verify Steam Deck on retail hardware
 
 Physical Deck checks remain open. Follow the [Steam shortcut and artwork

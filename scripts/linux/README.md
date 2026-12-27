@@ -84,6 +84,28 @@ controller settings and choose a Steam Input gamepad layout. Use touch or
 map a trackpad to mouse movement and click for the launcher. Focus a text
 field and press **Steam + X** for the on-screen keyboard.
 
+## Test a controller in Flatpak
+
+Try a normal launch first. The bundle does not request direct access to
+input devices. If the game misses stick or button input, check your host
+version with `flatpak --version`. On Flatpak 1.16 or later, quit the game
+and launcher before trying the optional command below.
+
+The optional [input permission](https://docs.flatpak.org/en/latest/sandbox-permissions.html#device-access)
+exposes all devices under `/dev/input` to the app for that run. Depending on
+your account’s permissions, this can include keyboard events even when
+another window has focus. Avoid typing private information during the test.
+
+```sh
+flatpak run --device=input com.cod2unbound.App
+```
+
+Test movement and aim on a local map. Stop any servers you started during
+the test and quit the game and launcher. Your normal launch settings stay
+unchanged. If your Flatpak version is older, the controller still doesn’t
+work or you’d prefer to skip this test, try the extracted archive with
+`./bin/cod2-unbound`.
+
 ## Watch a match on the map
 
 In **Library → Demos**, open the recording's details and choose **Map**.
