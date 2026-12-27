@@ -4,6 +4,57 @@ All notable changes to CoD2 Unbound are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 0.3.6 the app
 was called CoD2 Silicon, and the entries from before then still use that name.
 
+## [0.6.3] - 2026-12-27
+
+Your recorded matches seen from above, quick jumps back in a recording, and walls and
+posters as in the original game. For Mac, Windows and the browser.
+[What was tested and what was not](docs/macos-port/release-0.6.3-verification.md)
+
+### New
+
+- Library: a recording has a third view, Map. It shows the match from above, with
+  players, their paths, grenades, kills and the bomb. You can play it at half to eight
+  times the speed, go from round to round, follow a player and watch the recording
+  from that moment.
+- Heat maps show where a player, a team or everyone was, killed or died.
+- The map says where the recording doesn't know. A hollow mark is the last place a
+  player was seen.
+- A saved problem report now also says what led up to the game's last five errors,
+  crashes or freezes: how the connection did, map loads, slow frames and downloads,
+  without names, chat or addresses.
+
+### Changed
+
+- Going back in a recording is quick at any point, also near the end of a long match.
+
+### Fixed
+
+- Walls and posters that lie on each other are drawn in the order of the Windows game.
+  A dark patch on a wall in Toujane is gone, and in Downtown other posters are on top
+  than in 0.6.2.
+- Recordings: bullet holes stay when you jump, and players keep their shadows after a
+  long jump.
+- Recordings: a player who never fired is no longer given a shot when a round starts in
+  a gap of the recording.
+- A server you host lists players with the same score and deaths in the original
+  game's order, and of two weapons at the same distance you pick up the same one as
+  there.
+- In a recording's kills, "Weapon not recorded" is no longer cut off.
+- In the browser, Connect to Address shows a server's own time from the first answer.
+- On the Mac, the game no longer pauses for a moment half a minute after it starts.
+- On the Mac, Original 1.3 no longer asks about safe mode when you start it from the
+  launcher.
+- On Windows, a second copy of Original 1.3 on the same profile ends at once. Two
+  copies saved to the same settings file.
+- On Windows, Original 1.3 asks about safe mode after it ended badly when you start it
+  directly, as the original does.
+- On Windows, the launcher fits small and strongly scaled screens.
+- On Windows, Add Map opens at once when a mod brings hundreds of maps.
+- On Windows, a recording's table of players keeps the names with large text.
+- On Windows, a hosted server no longer says Running in the list after you stopped it.
+- On Mac and Windows, the keyboard stays on a hosted server's page after Start, Stop
+  and Edit, and a screen reader hears what each copy button copies.
+
 ## [0.6.2] - 2026-12-26
 
 A join code for your friends, a look at whether your public server is seen, and every

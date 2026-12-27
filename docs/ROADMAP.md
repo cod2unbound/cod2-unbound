@@ -16,8 +16,9 @@ evidence is in the [port reports](macos-port/README.md).
   browser versions come out together again.
 
 The [0.6.0](macos-port/release-0.6.0-verification.md),
-[0.6.1](macos-port/release-0.6.1-verification.md) and
-[0.6.2](macos-port/release-0.6.2-verification.md) verifications say what was
+[0.6.1](macos-port/release-0.6.1-verification.md),
+[0.6.2](macos-port/release-0.6.2-verification.md) and
+[0.6.3](macos-port/release-0.6.3-verification.md) verifications say what was
 tested and what was not.
 
 ## 0.5 — Windows (released 0.5.0)
