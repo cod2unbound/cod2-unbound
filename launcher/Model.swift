@@ -1002,6 +1002,7 @@ struct MediaEntry: Identifiable {
             if configLaunch?.profileID != nil { environment["COD2_PROFILE_CHOSEN"] = "1" } else { environment.removeValue(forKey: "COD2_PROFILE_CHOSEN") }
             // The graphics settings the loadout sets survive the original's first recommended settings.
             environment[GameLaunchPlan.configureKeepVariable] = plan.configureKeep
+            environment[GameLaunchPlan.safeModeQuestionVariable] = "0"
             // CoD2x's own reports go to CoD2x only with the player's agreement (Settings › Privacy), and only from CoD2x.
             CrashReporting.applyConsent(to: &environment, engine: gameEngine, cod2xReports: settings.sendCoD2xReports)
             process.environment = environment

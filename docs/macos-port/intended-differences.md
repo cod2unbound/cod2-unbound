@@ -1091,6 +1091,7 @@ recording the current hardware without prompting.
 | Entry | Source | Mac behavior |
 | --- | --- | --- |
 | Quit from the launcher or Dock | [`macos_window.m`](../../src/platform/macos_window.m), `MacGameApplication` | macOS quit requests run the game's normal shutdown at the next available frame. That lets the game tell the server it has left and prevents Original 1.3 from asking about Safe Mode after a normal quit. [Issue 1149](https://github.com/cod2unbound/cod2-unbound/issues/1149) |
+| Safe mode question, Original 1.3 | [`mac_main.c`](../../src/Mac/Main/mac_main.c), `WinMain` | After an unclean end the original asks at the next start whether to run in safe mode. A start from the launcher, whose Home says when a game ended badly, leaves the question out and goes on as its No does, as on Windows. The game asks as before when it is started directly. |
 
 ## Checking the record
 

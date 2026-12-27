@@ -589,7 +589,9 @@ int WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int n
     int previousExit = MacSystem_BeginSession();
     if (previousExit == -2) return 0; /* The previous process is still alive. */
     if (previousExit < 0) Sys_Error("Could not create the game session marker");
-    if (previousExit) {
+    /* A start from the launcher, whose Home says it already, goes on as "No" does. */
+    const char *question = getenv("COD2_UNBOUND_SAFE_MODE_QUESTION");
+    if (previousExit && !(question && !strcmp(question, "0"))) {
         const char *title = Win_LocalizeRef("WIN_IMPROPER_QUIT_TITLE");
         const char *body = Win_LocalizeRef("WIN_IMPROPER_QUIT_BODY");
         int answer = MessageBoxA(NULL, body, title, 0x33);
