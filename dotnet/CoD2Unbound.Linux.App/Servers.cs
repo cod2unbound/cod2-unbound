@@ -13,7 +13,7 @@ internal sealed partial class Window
     private Func<bool>? finishWhileTyping;
     private string? VisibleSelection => serverSelection is null ? null :
         LinuxServerSelection.Resolve(launcher.Servers.Visible(), serverSelection, serverOffset).Row?.Address;
-    private bool serverFilters, serverConnect;
+    private bool serverFilters, serverConnect, showHomeServer;
     private int serverOffset;
     private string? serverSelection, serverStatus;
     private ServerReadyWords? serverReadiness;
@@ -55,7 +55,7 @@ internal sealed partial class Window
     {
         launcher.Servers.Scope = scope;
         serverOffset = 0;
-        serverFilters = serverConnect = false;
+        serverFilters = serverConnect = showHomeServer = false;
         serverDraft = null;
         checkedAddress = keyboardRow = null;
         serverReadiness = null;
@@ -84,7 +84,9 @@ internal sealed partial class Window
         var rows = browser.Visible();
         var selection = LinuxServerSelection.Resolve(rows, serverSelection, serverOffset);
         serverOffset = selection.Offset;
-        if (selection.Row is null)
+        var selectedServer = LinuxServerSelection.Details(browser.Library, selection.Row, serverSelection, showHomeServer);
+        showHomeServer = selection.Row is null && selectedServer is not null;
+        if (selectedServer is null)
         {
             keyboardRow = null;
             serverSelection = null;
@@ -92,7 +94,7 @@ internal sealed partial class Window
         }
         if (launcher.Hosting.LoopbackOnly)
             content.Add(Text("Offline mode. Only servers at 127.0.0.1 can be checked or joined.", "muted"));
-        Task Search() { serverOffset = 0; return Task.CompletedTask; }
+        Task Search() { serverOffset = 0; showHomeServer = false; return Task.CompletedTask; }
         var search = Entry(browser.Search, "Search servers, maps or mods", value => browser.Search = value);
         On(search, "activate", (Click)((_, _) => Queue(Search)));
         content.Add(Row(search, Button("Search", Search),
@@ -118,6 +120,7 @@ internal sealed partial class Window
             {
                 await browser.SetFiltersAsync(new());
                 browser.Search = "";
+                showHomeServer = false;
                 serverOffset = 0;
             }, "quiet"));
         if (browser.Scope == ServerScope.Recent && browser.ScopedCount != 0)
@@ -132,7 +135,9 @@ internal sealed partial class Window
         }
         if (browser.Library.CachedAt is { } updated)
             content.Add(Text($"Last list refresh · {updated.ToLocalTime():g}", "muted"));
-        if (selection.Row is { } selectedServer)
+        if (showHomeServer)
+            content.Add(Text("Opened from Home. This server is outside the current results.", "muted"));
+        if (selectedServer is not null)
             content.Add(ServerDetails(selectedServer, busy));
         if (rows.IsEmpty)
         {
@@ -195,6 +200,7 @@ internal sealed partial class Window
     private Task SelectServer(string? address)
     {
         serverSelection = address;
+        showHomeServer = false;
         serverReadiness = null;
         return Task.CompletedTask;
     }
@@ -357,6 +363,7 @@ internal sealed partial class Window
         Task Save(ServerFilters filters)
         {
             serverOffset = 0;
+            showHomeServer = false;
             return browser.SetFiltersAsync(filters);
         }
         var modes = new[] { "sd", "tdm", "dm", "ctf", "hq" }
@@ -381,12 +388,8 @@ internal sealed partial class Window
     {
         var parts = new List<nint>
         {
-            Row(Text(ServerShort(QuakeColors.Plain(server.Name), 38), "heading"), Space(), Button("Close details", () =>
-            {
-                serverSelection = null;
-                serverReadiness = null;
-                return Task.CompletedTask;
-            }, "quiet")),
+            Row(Text(ServerShort(QuakeColors.Plain(server.Name), 38), "heading"), Space(),
+                Button("Close details", () => SelectServer(null), "quiet")),
             Text(server.Address, "code")
         };
         var library = launcher.Servers.Library;

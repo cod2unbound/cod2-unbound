@@ -38,7 +38,18 @@ internal static class ServerSelectionCases
             LinuxServerSelection.Resolve([], address, 8).Row is null, "removed or filtered selection has no actions");
         Check(LinuxServerSelection.Resolve(rows.Reverse().ToImmutableArray(), address, 0).Offset == 8,
             "selection follows the same address after sorting");
-        Console.WriteLine("PASS Linux Connect edition, code and safe redraw, visible server selection and keyboard paging");
+        var library = new LauncherLibrary { Cache = rows, Recent = [address] };
+        var searched = ServerBrowser.Visible(library, rows, ServerScope.All, new(), "absent", ServerSort.Name, true);
+        var hidden = LinuxServerSelection.Resolve(searched, address, 0).Row;
+        Check(hidden is null && LinuxServerSelection.Details(library, hidden, address, fromHome: true) == rows[1] &&
+            LinuxServerSelection.Details(library, hidden, address, fromHome: false) is null &&
+            LinuxServerSelection.Details(library.ClearRecent(), hidden, address, fromHome: true) is null,
+            "Only Show from Home can reveal a hidden recent server, and only while it is still recent");
+        var silent = library with { Cache = [], SilentAddresses = library.SilentAddresses.Add(address) };
+        var results = ServerBrowser.Visible(silent, [], ServerScope.Recent, new(MaxPing: 50), "", ServerSort.Ping, true);
+        Check(results.IsEmpty && LinuxServerSelection.Details(silent, null, address, fromHome: true) is
+            { HasReply: false, Address: address }, "Show an unanswered recent server without bypassing the list filter");
+        Console.WriteLine("PASS Linux Connect edition, code and safe redraw, visible server selection, Home details and keyboard paging");
     }
 
     private static void Check(bool success, string scenario)

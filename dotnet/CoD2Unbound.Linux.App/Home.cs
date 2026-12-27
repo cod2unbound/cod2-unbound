@@ -211,6 +211,7 @@ internal sealed partial class Window
     {
         ServerScopeChanged(scope);
         serverSelection = address;
+        showHomeServer = address is not null;
         return HomeNavigate(LinuxPage.Servers);
     }
 }

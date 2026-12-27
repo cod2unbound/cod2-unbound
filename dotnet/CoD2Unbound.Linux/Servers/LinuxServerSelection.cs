@@ -26,6 +26,12 @@ internal static class LinuxServerSelection
 {
     internal const int PageSize = 8;
 
+    // Home can show a recent server outside the results without changing the saved
+    // filters or making a hidden row eligible for keyboard commands.
+    internal static GameServer? Details(LauncherLibrary library, GameServer? visible, string? address, bool fromHome) =>
+        visible ?? (fromHome && address is not null && library.Recent.Contains(address)
+            ? ServerBrowser.SavedServer(library, address) : null);
+
     // Always resolve against the same filtered rows as the list. A refresh
     // can reorder them, and a Home link can point beyond the first page.
     internal static (GameServer? Row, int Offset) Resolve(ImmutableArray<GameServer> rows,
