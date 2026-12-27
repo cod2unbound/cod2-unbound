@@ -50,3 +50,24 @@ trXSkin_t *R_LoadXSkins(struct XModel *model)
 
     return skins;
 }
+
+#if COD2_RECONCILED
+extern void Material_AskAgain(MaterialHandle material);
+
+/* The model is loaded already, by the server on this computer or for another use. Its materials take the place in the
+ * drawing order that they would have if they were loaded now. */
+void R_AskForModelMaterials(const struct XModel *model)
+{
+    XSurface **surfaces;
+    int *partBits;
+    int lod, i;
+
+    if (model->bad || !model->xskins)
+        return;
+    for (lod = 0; lod < XModelGetNumLods(model); lod++) {
+        int count = XModelGetSurfaces(model, &surfaces, lod, &partBits);
+        for (i = 0; i < count; i++)
+            Material_AskAgain((*(MaterialHandle **)&model->xskins[lod])[i]);
+    }
+}
+#endif

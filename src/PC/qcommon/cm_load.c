@@ -29,6 +29,9 @@ extern void *imp_g_traceThreadInfo;
 extern struct clipMap_t cm;
 
 void CM_LoadMap(const char *name, int *checksum);
+#if COD2_RECONCILED && !defined(DEDICATED)
+extern void R_AskForModelMaterials(const struct XModel *model);
+#endif
 void CM_Shutdown(void);
 int CM_NumInlineModels(void);
 const char *CM_EntityString(void);
@@ -59,6 +62,10 @@ void CM_LoadMap(const char *name, int *checksum)
     if (cm_base->name != NULL) {
         if (stricmp(cm_base->name, name) == 0) {
             *checksum = cm_base->checksum;
+#if COD2_RECONCILED && !defined(DEDICATED)
+            for (int i = 0; i < cm_base->numStaticModels; i++)
+                R_AskForModelMaterials(cm_base->staticModelList[i].xmodel);
+#endif
             return;
         }
     }
