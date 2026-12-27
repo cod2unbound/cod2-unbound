@@ -13,7 +13,8 @@ internal sealed partial class Window
         uint modifiers = state & 13;
         if (modifiers == 4 && key is "C" or "c" && media.Selected is { } copy)
         {
-            Queue(() => CopyMediaFileAsync(copy.Name));
+            Queue(() => media.Kind == MediaKind.Screenshot
+                ? CopyScreenshotAsync(copy.Name) : CopyMediaFileAsync(copy.Name));
             return true;
         }
         if (modifiers != 0) return false;
@@ -87,12 +88,16 @@ internal sealed partial class Window
 
     private async Task CopyScreenshotAsync(string name)
     {
-        nint clipboard = gtk_clipboard_get(gdk_atom_intern("CLIPBOARD", 0));
-        if (clipboard == 0) throw new IOException("Clipboard unavailable.");
-        nint image = await launcher.Library.ReadScreenshotAsync<nint>(name, FromTga, ReadOriginalImage, 8192);
-        if (image == 0) throw new IOException("Can’t copy this image.");
-        try { gtk_clipboard_set_image(clipboard, image); }
+        nint image = await ReadScreenshotPixelsAsync(name);
+        try { Notice(CopyScreenshotPixels(image) ? "Image copied." : "Clipboard unavailable."); }
         finally { g_object_unref(image); }
-        Notice("Image copied.");
+    }
+
+    private static bool CopyScreenshotPixels(nint image)
+    {
+        nint clipboard = gtk_clipboard_get(gdk_atom_intern("CLIPBOARD", 0));
+        if (clipboard == 0) return false;
+        gtk_clipboard_set_image(clipboard, image);
+        return true;
     }
 }

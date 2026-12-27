@@ -64,18 +64,30 @@ internal sealed partial class Window
         if (media.Selected is { } selected)
             body.Add(LibrarySelected(selected, demos));
         if (media.Rows.IsEmpty)
-            body.Add(Card(Text(media.Unavailable ? "This folder couldn’t be read." :
-                media.Search.Length > 0 ? "No files match your search." :
-                demos ? "Record a match in the game or open a .dm_1 file." : "Take a screenshot in the game to see it here.", "muted")));
+        {
+            if (demos && !media.Unavailable && media.Search.Length == 0)
+                body.Add(Card(Text("Record a match in the game or open a .dm_1 file.", "heading"),
+                    Row(Text("1   In a match, open the console with the tilde key."), Text("~", "code")),
+                    Row(Text("2   Start recording."), Text("/record", "code")),
+                    Row(Text("3   Stop recording when you’re done."), Text("/stoprecord", "code")),
+                    Text("Choose Refresh to see the new demo here.", "muted")));
+            else
+                body.Add(Card(Text(media.Unavailable ? "This folder couldn’t be read." :
+                    media.Search.Length > 0 ? "No files match your search." :
+                    "Take a screenshot in the game to see it here.", "muted")));
+        }
         else
         {
             body.Add(LibraryPages(media.Rows.Length, false));
             List<nint> rows = [];
             foreach (var item in media.Rows.Skip(libraryPage * 10).Take(10))
-                rows.Add(Row(Stack(Text(demos ? item.DemoDetail : item.ScreenshotTitle, "heading"),
-                        Text(item.Name, "code"), Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "muted")),
-                    Space(), Button(demos ? "Details" : "View", () => LibraryOpenAsync(item.Name),
+            {
+                var info = Stack(Text(demos ? item.DemoDetail : item.ScreenshotTitle, "heading"),
+                    Text(item.Name, "code"), Text($"{item.Facts.ReadableStamp}  ·  {item.Facts.Size}", "muted"));
+                rows.Add(Row(demos ? info : Row(ScreenshotThumbnail(item.Name), info), Space(),
+                    Button(demos ? "Details" : "View", () => LibraryOpenAsync(item.Name),
                         media.Selected == item ? "selected" : "button")));
+            }
             body.Add(Card([.. rows]));
         }
         return Stack([.. body]);

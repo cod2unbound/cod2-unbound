@@ -95,10 +95,36 @@ internal static class LibrarySessionCases
             int pixel = await session.ReadScreenshotAsync("mp_toujane.TGA", image => (int)image.Bgra[0], (_, _) => -1);
             int codec = await session.ReadScreenshotAsync("fixture.jpg", _ => -1, (stream, size) => stream.ReadByte() + size, 900);
             Check(pixel == 5 && codec == 942, "Core TGA and host image decoder");
+            CheckScreenshotBounds();
             CheckMatches(home);
         }
         finally { sandbox.Delete(recursive: true); }
         Console.WriteLine("PASS Linux Library ordering, search, headers, recording details, watch, gallery and match history");
+    }
+
+    private static void CheckScreenshotBounds()
+    {
+        const int original = LinuxScreenshot.Original;
+        Check(LinuxScreenshot.Fit(16, 9, original, original) == (16, 9) &&
+            LinuxScreenshot.Fit(3840, 2160, original, original) == (3840, 2160) &&
+            LinuxScreenshot.Fit(9000, 1000, original, original) == (9000, 1000),
+            "image copy preserves native dimensions without resampling");
+        Check(LinuxScreenshot.Fit(3840, 2160, 96, 96) == (96, 54) &&
+            LinuxScreenshot.Fit(1080, 1920, 320, 160) == (90, 160) &&
+            LinuxScreenshot.Fit(1, 2000, 96, 96) == (1, 96) &&
+            LinuxScreenshot.Fit(1, 1, 96, 96) == (1, 1), "thumbnail bounds and aspect");
+        Check(LinuxScreenshot.Fit(8192, 4096, 96, 96) == (96, 48) &&
+            LinuxScreenshot.Fit(8192, 4097, original, original) == (0, 0) &&
+            LinuxScreenshot.Fit(int.MaxValue, 2, 96, 96) == (0, 0) &&
+            LinuxScreenshot.Fit(1, 0, 96, 96) == (0, 0), "invalid or excessive pixel counts rejected");
+        Check(LinuxScreenshot.Codec(Convert.FromHexString("89504E470D0A1A0A0000000D49484452")) == "png" &&
+            LinuxScreenshot.Codec([255, 216, 255, 224]) == "jpeg", "specific raster codecs");
+        foreach (byte[] bytes in new byte[][] { [], [255, 216], "<svg/>"u8.ToArray(), "GIF89a"u8.ToArray() })
+        {
+            try { LinuxScreenshot.Codec(bytes); }
+            catch (IOException) { continue; }
+            throw new InvalidOperationException("Unexpected file accepted as a screenshot.");
+        }
     }
 
     private static void CheckMatches(string home)
