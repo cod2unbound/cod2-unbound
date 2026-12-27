@@ -356,7 +356,13 @@
         const record = new CoD2GameRecord(gameLaunch.scope);
         early.forEach(line => record.line(line));
         Module.gameWrote = line => record.line(line);
-        Module.gameStopped = reason => record.stopped(reason, !!Module._cod2_set_local_identity);
+        Module.gameMinute = text => record.minute(text);
+        Module.gameStopped = reason => {
+          let minute = '';
+          // A game that broke down may not answer any more.
+          try { minute = Module.ccall('cod2_last_minute', 'string', [], []); } catch { /* The report goes without it. */ }
+          record.stopped(reason, !!Module._cod2_set_local_identity, minute);
+        };
         Module.gameClosed = () => record.closed();
         return mounted.then(() => record.open());
       }).catch(() => { Module.gameWrote = null; });

@@ -57,6 +57,7 @@ internal static partial class Program
 
         """;
 
+    private const string ReportLastMinute = "The last minute of the game, form 1\nedition cod2x\n12.345 connection seconds=10.000 snapshots=200 rate=20.0 late=1 dropped=0 clock=2 ping=40 players=12\n19.158 error server reason=server-closed\n";
     private const string ReportServerLog = "Client 3 connecting with 50 challenge ping from 203.0.113.7:28960\nrcon from 203.0.113.7\n" +
         "Bad rcon: adminword\nsaid letmein aloud\nnyx: gg\n";
     private const string NewestLog = "engine-20261219-120000-0000000-aaaa.log", OlderLog = "engine-20261218-120000-0000000-bbbb.log";
@@ -71,6 +72,9 @@ internal static partial class Program
         Put("launcher/logs/" + NewestLog, ReportGameLog, Encoding.Latin1);
         Put("launcher/logs/" + OlderLog, "older session\n");
         Put("launcher/logs/updates/update.log", "0.5.1 offered\nRunning C:\\Users\\alice\\AppData\\Local\\CoD2 Unbound\\launcher\\updates\\setup.exe\n");
+        // The second is not one that the game writes: it shows that the record passes the blanking like every log.
+        Put("launcher/logs/last-minute-1.log", ReportLastMinute);
+        Put("launcher/logs/last-minute-2.log", "joinword 198.51.100.20:28960 C:\\Users\\alice\\x vargr\n");
         Put("hosting/hosted-servers.json", """
             [{"id":"one","name":"Iron Larks","joinPassword":"let me in","adminPassword":"adminword","port":28960,
               "downloadAddress":"https://host:hunter2@files.example/maps?token=hunter2","friendlyFire":true},
@@ -201,6 +205,9 @@ internal static partial class Program
             Check("Crash reports, the graphics start record and the update log go in", () =>
             {
                 Equal(WindowsCrashReport.Example, files["logs/crash/" + CrashName]);
+                Equal(ReportLastMinute, files["logs/last-minute/last-minute-1.log"]);
+                Equal(true, files.ContainsKey("logs/last-minute/last-minute-2.log"));
+                Equal(false, WindowsCrashReport.IsReportName("last-minute-1.log")); // Only a crash report can be sent.
                 string old = files["logs/crash/" + OldCrashName];
                 Equal(true, old.Contains("Reason: 0xC0000005", StringComparison.Ordinal) && old.Contains(@"Path: ~\x", StringComparison.Ordinal) && old.Contains("frame 0 main", StringComparison.Ordinal));
                 Equal(GraphicsRecord, files["graphics/graphics-start-cod2x.txt"]);

@@ -17,7 +17,7 @@ enum ProblemReportWords {
     static let save = "Save…"
     /// `release` and `system` are this copy's own: “CoD2 Unbound 0.5.2 (512)” and “macOS 27.0”.
     static func inRows(release: String, system: String) -> [(title: String, detail: String)] {
-        [("Logs", "The game’s last 10 sessions, your hosted servers’ last sessions, and any crash or freeze reports."),
+        [("Logs", "The game’s last 10 sessions, what led up to its last 5 errors, crashes or freezes, your hosted servers’ last sessions, and any crash or freeze reports."),
          ("Settings", "Launcher settings, each loadout’s game config, and the settings of servers you host."),
          ("Graphics", "Metal or OpenGL, render scale, whether the shaders are original or approximate, and your display."),
          ("Game files", "Checked as you save: which of the 16 game archives are there, and their sizes."),
@@ -454,7 +454,9 @@ enum ProblemReportBuilder {
         let gameLogs = GameSessionLog.files(home: home).prefix(GameSessionLog.sessionLimit)
         let serverLogs = servers.map { GameSessionLog.files(folder: home.appendingPathComponent("hosting/servers/\($0.id)/logs"), prefix: "server").prefix(GameSessionLog.sessionLimit) }
         let otherLogs = (CrashReports.all(in: home, since: .distantPast) + [home.appendingPathComponent("main/console_mp.log")]).filter(exists)
-        for file in gameLogs + serverLogs.joined() + otherLogs {
+        // What the game kept of the minute before an error, a crash or a freeze (src/PC/qcommon/last_minute.c).
+        let lastMinutes = GameSessionLog.files(folder: home.appendingPathComponent("logs"), prefix: "last-minute")
+        for file in gameLogs + lastMinutes + serverLogs.joined() + otherLogs {
             try Task.checkCancellation()
             if let (text, _) = logText(file) { secrets.formUnion(try ProblemReportBlanker.passwords(inLog: text)) }
         }
@@ -485,6 +487,7 @@ enum ProblemReportBuilder {
             folders[server.id] = folder
             logs += files.map { Log(path: "logs/servers/\(folder)/" + $0.lastPathComponent, file: $0) }
         }
+        logs += lastMinutes.map { Log(path: "logs/last-minute/" + $0.lastPathComponent, file: $0) }
         logs += otherLogs.map { Log(path: "logs/crash/" + $0.lastPathComponent, file: $0) }
         try Task.checkCancellation()
 

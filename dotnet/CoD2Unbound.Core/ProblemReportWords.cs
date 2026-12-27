@@ -46,8 +46,8 @@ public static class ProblemReportWords
         bool mac = platform == ProblemReportPlatform.Mac;
         return
         [
-            new("Logs", mac ? "The game’s last 10 sessions, your hosted servers’ last sessions, and any crash or freeze reports."
-                : "The game’s last 10 sessions, your hosted servers’ last sessions, crash reports and the launcher’s update logs."),
+            new("Logs", mac ? "The game’s last 10 sessions, what led up to its last 5 errors, crashes or freezes, your hosted servers’ last sessions, and any crash or freeze reports."
+                : "The game’s last 10 sessions, what led up to its last 5 errors, crashes or freezes, your hosted servers’ last sessions, crash reports and the launcher’s update logs."),
             new("Settings", "Launcher settings, each loadout’s game config, and the settings of servers you host."),
             new("Graphics", mac ? "Metal or OpenGL, render scale, whether the shaders are original or approximate, and your display."
                 : "Direct3D 9 or DirectX 7, your graphics adapters and display, and the game’s last graphics start record."),

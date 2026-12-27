@@ -39,6 +39,8 @@ export interface ReportInput {
   readonly launchOptions: string
   /** Newest first. */
   readonly logs: readonly ReportFile[]
+  /** What the game kept of the minutes before an error or a crash. */
+  readonly lastMinutes: readonly ReportFile[]
   readonly crashes: readonly ReportFile[]
   readonly servers: readonly ReportServer[]
   readonly loadouts: readonly { readonly name: string; readonly config: ReportFile }[]
@@ -84,7 +86,7 @@ const small = (file: ReportFile | null): Uint8Array | null => (file?.data && fil
 function blankerFor(input: ReportInput): ReportBlanker {
   const configs = [...input.loadouts.map(loadout => small(loadout.config)).filter(data => data !== null).map(configText), input.launchOptions]
   const serverConfigs = input.servers.map(server => small(server.config)).filter(data => data !== null).map(configText)
-  const logs = [...input.logs, ...input.crashes, ...input.servers.flatMap(server => server.logs)].flatMap(file => (file.data ? [endOf(file.data).text] : []))
+  const logs = [...input.logs, ...input.lastMinutes, ...input.crashes, ...input.servers.flatMap(server => server.logs)].flatMap(file => (file.data ? [endOf(file.data).text] : []))
   // The config holds a password without its spaces and quotes, so both forms are looked for.
   const saved = input.servers.flatMap(server => [server.joinPassword, server.adminPassword]).flatMap(password => [password, safePassword(password)])
   return new ReportBlanker(
@@ -180,6 +182,7 @@ export async function problemReport(input: ReportInput, { now = new Date(), prog
   const logs = [
     ...newest(input.logs).map(file => ({ folder: "logs/game/", file })),
     ...servers.flatMap(server => newest(server.logs).map(file => ({ folder: `logs/servers/${server.folder}/`, file }))),
+    ...input.lastMinutes.map(file => ({ folder: "logs/last-minute/", file })),
     ...input.crashes.map(file => ({ folder: "logs/crash/", file })),
   ]
   for (const { folder, file } of logs) {

@@ -3,6 +3,7 @@
 #include "imports.h"
 #include "cl_demo_control.h"
 #include "cl_demo_seek.h"
+#include "../qcommon/last_minute.h"
 
 #if !COD2_SYSTEM_SDK
 #    include <mmintrin.h>
@@ -599,6 +600,9 @@ restart:
         if (argc - 1 <= 0) {
             Com_Error(ERR_SERVERDISCONNECT, "EXE_DISCONNECTED");
         }
+#endif
+#if COD2_RECONCILED
+        LastMinute_ServerReason(Cmd_Argv(1));
 #endif
         {
             const char *reason = SEH_SafeTranslateString(Cmd_Argv(1));

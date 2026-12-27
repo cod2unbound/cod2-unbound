@@ -7,8 +7,10 @@ import { filterLogLine, passwordsIn } from "../core/log-filter.ts"
 export const logFolder = "logs"
 export const logName = "game.log"
 export const crashFiles = /^crash-(?:\d|[TZ.-]){1,30}\.txt$/
-/** How many reports of games that stopped by themselves are kept. */
-export const crashesKept = 5
+/** The game's own record of the minute before an error or a crash (src/PC/qcommon/last_minute.c). */
+export const lastMinuteFiles = /^last-minute-(?:\d|[TZ.-]){1,30}\.log$/
+/** How many reports of games that stopped by themselves are kept, and how many last minutes. */
+export const reportsKept = 5
 
 export const logLimit = 4 * 1024 * 1024
 const longestLine = 16 * 1024

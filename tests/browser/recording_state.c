@@ -95,6 +95,9 @@ const dvar_t *Dvar_FindVar(const char *name) { (void)name; return NULL; }
 void Dvar_SetInt(const dvar_t *dvar, int value) { (void)dvar, (void)value; }
 void Con_Close(void) {}
 void MatchSummary_Finish(const char *reason) { (void)reason; } /* leaves recordings out itself */
+void LastMinute_MapLoad(void) {}
+void LastMinute_Snapshot(int ping, int measured) { (void)ping, (void)measured; }
+void LastMinute_ServerReason(const char *reason) { (void)reason; }
 void MatchSummary_Snapshot(int ping, int measured, int intermission) { (void)ping, (void)measured, (void)intermission; }
 /* The recording's system info holds the server's number and nothing else that matters here. */
 char *Info_ValueForKey(const char *info, const char *key) { return strcmp(key, "sv_serverid") ? "" : (char *)strrchr(info, '\\') + 1; }

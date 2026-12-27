@@ -12,7 +12,7 @@ const pairs = rows => rows.map(({title, detail}) => [title, detail]);
 // The page has no Finder and no account name, keeps one log, and has other graphics than a Mac.
 const page = words.reportRows(reference.release, 'Safari 27 on macOS');
 const own = {
-  Logs: 'The last game’s log, your hosted servers’ last sessions, and any crash reports.',
+  Logs: 'The last game’s log, what led up to the game’s last 5 errors or crashes, your hosted servers’ last sessions, and any crash reports.',
   Settings: 'The settings of this page, each loadout’s game config, and the settings of servers you host.',
   Graphics: 'Direct3D 9 or DirectX 7, render scale, the size of your display, how the game is opened, and what the browser says about your graphics.',
   'Game files': 'Checked as you save: which of the 16 game archives are in this browser, and their sizes.',
@@ -56,6 +56,7 @@ const input = {
     'sniper.example:28960 resolved to 198.51.100.20:28960', 'Connected to 198.51.100.20:28960', 'Command line: +connect 198.51.100.20',
     'Loading C:\\Users\\alice\\CoD2\\main\\iw_00.iwd', 'Loading /home/bob/CoD2/main/iw_01.iwd', 'Loading /home/web_user/.cod2/main/iw_02.iwd',
     '^3Var^1gr^7: hello from me', 'vargrson joined the game', 'jörg^7 joined the game', 'Mako: nice shot, ^2rook', 'tried ^1launch^7word', 'said let me in', 'last whole line', ''].join('\n')))],
+  lastMinutes: [file('last-minute-1.log', 'connection rate=20.0\n'), file('last-minute-2.log', 'joinword vargr clientword /Users/alice/x 198.51.100.20:28960\n')],
   crashes: [file('crash.txt', 'Reason: 11\nconsole: vargr dropped by 192.0.2.44:28960\n]set g_password word two; map mp_dawnville\n')],
   servers: [
     {name: 'Iron Larks', joinPassword: 'let me in', adminPassword: 'adminword', logs: [file('engine-1.log', 'Client 3 from 203.0.113.7:28960\nBad rcon: adminword\nsaid letmein aloud\nnyx: gg\n')],
@@ -92,6 +93,8 @@ check('A problem report holds no key, password, address or name of the player, a
   for (const line of ['CoD2 MP 1.3 build', 'IP: [address omitted]', '[address omitted] resolved to [address omitted]', 'Loading ~\\CoD2\\main\\iw_00.iwd', 'Loading ~/CoD2/main/iw_01.iwd',
     'Loading /home/web_user/.cod2/main/iw_02.iwd', '[name omitted]: hello from me', 'vargrson joined the game', 'Mako: nice shot, ^2rook', 'last whole line'])
     assert.ok(log.includes(line), line);
+  assert.equal(files.get('logs/last-minute/last-minute-1.log'), 'connection rate=20.0\n');
+  assert.ok(files.has('logs/last-minute/last-minute-2.log'));
   assert.match(files.get('logs/servers/Iron Larks/engine-1.log'), /^Client 3 from \[address omitted\]\n.*\n.*\nnyx: gg\n$/);
   assert.equal(files.get('logs/servers/Iron Larks 2/engine-1.log'), 'second server\n');
   assert.ok([...files].some(([name, content]) => content === 'third server\n' && !name.includes('..') && name.split('/').length === 4));
