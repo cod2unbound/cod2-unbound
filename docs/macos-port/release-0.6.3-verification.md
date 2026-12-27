@@ -103,7 +103,18 @@ with a made-up delay on the way.
 
 All of these ran on 27 December on the release's source, without a failure:
 
-<!-- CHECKS -->
+- 278 engine test commands for both editions, memory and address checks among them.
+- The platform tests that open windows, 38 with memory checks and 40 without.
+- Menus, sound, water, 62 model and 128 image files, damaged ones included, in both
+  editions.
+- 1,708 tests of the browser version's pages, its 79 small C tests, and 15 test pages that
+  draw on the graphics chip.
+- 1,872 tests of the Windows core. The shared cases hold it and the browser version to
+  the Mac's answers.
+- All of the Mac launcher's tests that need no window, and 384 pictures of its
+  Library, Servers and Settings pages, light and dark, each at full and at the smallest
+  size.
+- 156 tests of the build tools.
 
 ## Not checked
 
