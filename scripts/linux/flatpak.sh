@@ -83,7 +83,11 @@ SUMS
 fi
 flatpak build-export "${options[@]}" --arch=x86_64 --timestamp="$timestamp" --subject="CoD2 Unbound $2" \
     --no-update-summary "$work/repo" "$app" stable
-flatpak build-bundle --arch=x86_64 "$work/repo" "$work/$name" "$id" stable
+flatpak build-bundle --arch=x86_64 "$work/repo" "$work/unsigned.flatpak" "$id" stable
+# Use GLib to read the typed delta, so a format change fails the build.
+read -r -a glib_flags <<< "$(pkg-config --cflags --libs glib-2.0)"
+"${CC:-cc}" -std=c11 -O2 -Wall -o "$work/bundle-time" "$(dirname "$0")/bundle-time.c" "${glib_flags[@]}"
+"$work/bundle-time" "$work/unsigned.flatpak" "$work/$name" "$SOURCE_DATE_EPOCH"
 (cd "$work" && sha256sum "$name" | tee "$name.sha256")
 ln -T -- "$work/$name" "$out/$name"
 ln -T -- "$work/$name.sha256" "$out/$name.sha256"
