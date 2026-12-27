@@ -1,6 +1,7 @@
 using CoD2Unbound.Core;
 using System.IO.Compression;
 using System.Text;
+using System.Threading.Channels;
 
 namespace CoD2Unbound.Linux.Tests;
 
@@ -28,6 +29,7 @@ internal static class DataRepairCases
 
         CreateCopy(first);
         CreateCopy(other);
+        await VerifyFeedbackAsync(root, first);
         var app = Open();
         await app.InitializeAsync(false);
         await Refused(() => app.Repair.ProposeAsync(first));
@@ -113,6 +115,62 @@ internal static class DataRepairCases
         await reopened.InitializeAsync(false);
         Check(reopened.Ready && reopened.Setup.DataPath == other && !reopened.Repair.CanRetry,
             "Persist folder only, without retrying on restart");
+    }
+
+    private static async Task VerifyFeedbackAsync(string root, string game)
+    {
+        // Drain the worker's posts in order, just as GTK would, without relying
+        // on the fixture being large enough to catch a progress callback in time.
+        var updates = Channel.CreateUnbounded<Action>();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var check = new GameFilesChecker(new LinuxGameFiles(), new LinuxSettingsFolder(Path.Join(root, "verify")),
+            TimeProvider.System, action => updates.Writer.TryWrite(action));
+        await check.RefreshAsync(game);
+        LinuxGameFilesStatus Read() => LinuxGameFilesStatus.Read(check);
+        async Task<LinuxGameFilesStatus> Verify()
+        {
+            check.Verify();
+            while (check.IsChecking) (await updates.Reader.ReadAsync(timeout.Token))();
+            return Read();
+        }
+
+        Check(Read().Status is null, "Unchecked files are not marked complete");
+        bool advanced = false;
+        check.Changed += () =>
+        {
+            if (Read().Fraction is > 0 and < 1) advanced = true;
+        };
+        Check((await Verify()).Status == "Complete" && advanced, "Full check reports progress and completion");
+        string newest = Path.Join(game, GameArchives.Required[^1]);
+        var original = File.ReadAllBytes(newest);
+        File.Delete(newest);
+        var missing = await Verify();
+        Check(missing is { Status: "1 missing", Attention: not null } &&
+            missing.Detail.Contains("iw_15.iwd", StringComparison.Ordinal), "A missing patch cannot report complete");
+        var damaged = original.ToArray();
+        int index = damaged.AsSpan().IndexOf("fictional contents"u8);
+        Check(index >= 0, "Test payload is stored uncompressed");
+        damaged[index] ^= 1;
+        File.WriteAllBytes(newest, damaged);
+        var broken = await Verify();
+        Check(broken.Status == "1 damaged" && broken.Warning?.Contains("iw_15.iwd", StringComparison.Ordinal) == true &&
+            broken.Repair?.Contains("1.3", StringComparison.Ordinal) == true, "Identify damage and give repair steps");
+        check.SetGameRuns(true);
+        check.Verify();
+        Check(Read() is { Fraction: 0, Status: null, Detail: "Waits while the game runs." },
+            "A paused check must not repeat the last result as current progress");
+        check.Cancel();
+        (await updates.Reader.ReadAsync(timeout.Token))(); // Late Finish from the cancelled worker.
+        Check(!check.IsChecking && Read() == broken, "Cancel keeps the prior report");
+        check.SetGameRuns(false);
+        File.WriteAllBytes(newest, original);
+        Check(await Verify() is { Status: "Complete", Warning: null, Repair: null, Attention: null },
+            "A successful recheck clears the warning");
+        string detached = Path.Join(root, "detached-verify");
+        Directory.Move(game, detached);
+        try { Check((await Verify()).Status == "Check stopped", "Unreadable drive hides the old Complete label"); }
+        finally { Directory.Move(detached, game); }
+        Console.WriteLine("PASS: game file verification progress, missing and damaged files, paused cancellation and repair");
     }
 
     private static async Task Settled(LinuxLauncherSession app)

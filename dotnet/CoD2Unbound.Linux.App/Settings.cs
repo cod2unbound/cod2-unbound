@@ -1,4 +1,5 @@
 using CoD2Unbound.Core;
+using static Gtk;
 
 namespace CoD2Unbound.Linux;
 
@@ -139,6 +140,63 @@ internal sealed partial class Window
             Text("Restoring defaults resets the launcher’s display mode and any resolution it controls. Loadout settings stay unchanged.", "muted"));
     }
 
+    // GameFilesChecker delivers updates on the GTK thread. Keep the Stop button
+    // and keyboard focus in place as progress arrives, including while paused.
+    private Action? updateFileProgress;
+
+    private void GameFilesChanged()
+    {
+        if (closed || !app.Ready) return;
+        if (app.Check.IsChecking)
+        {
+            updateFileProgress?.Invoke();
+            return;
+        }
+        if (launcher.Desktop.Page == LinuxPage.Home ||
+            launcher.Desktop.Page == LinuxPage.Settings && app.Settings.LastSettingsPane == 2)
+            Invalidate();
+    }
+
+    private nint GameFilesRow()
+    {
+        var check = app.Check;
+        if (check.IsChecking)
+        {
+            nint bar = gtk_progress_bar_new();
+            nint text = Text("", "muted");
+            RecordingAccessible(bar, "Game files check");
+            void Progress()
+            {
+                var current = LinuxGameFilesStatus.Read(check);
+                gtk_progress_bar_set_fraction(bar, current.Fraction ?? 0);
+                gtk_label_set_text(text, current.Detail);
+            }
+            updateFileProgress = Progress;
+            On(bar, "destroy", (Click)((_, _) => updateFileProgress = null));
+            Progress();
+            return Stack(Row(Text("Game files"), Space(), Button("Stop Checking", () =>
+            {
+                check.Cancel();
+                return Task.CompletedTask;
+            })), bar, text);
+        }
+
+        var result = LinuxGameFilesStatus.Read(check);
+        List<nint> actions = [Text("Game files"), Space()];
+        if (result.Status is { } status)
+            actions.Add(Text(status, check.Stopped is null && result.Warning is null && result.Attention is null
+                ? "success" : "warning"));
+        actions.Add(Button("Verify Game Files", () =>
+        {
+            check.Verify();
+            return Task.CompletedTask;
+        }, enabled: check.Folder.Length != 0));
+        List<nint> rows = [Row([.. actions]), Text(result.Detail, check.Stopped is null ? "muted" : "warning")];
+        if (result.Warning is { } warning) rows.Add(Text(warning, "warning"));
+        if (result.Repair is { } repair) rows.Add(Text(repair));
+        return Stack([.. rows]);
+    }
+
     private nint SettingsData()
     {
         if (repairOpen) return RepairPanel();
@@ -154,13 +212,7 @@ internal sealed partial class Window
                 Text(launcher.Game.Running ? "Close the game to change its folder." :
                     "Change the game folder without repeating setup. Your loadouts, demos and screenshots stay in place.", "muted"),
                 Separator(),
-                Row(Text("Game files"), Space(), Button(check.IsChecking ? "Stop Checking" : "Verify Game Files", () =>
-                {
-                    if (check.IsChecking) check.Cancel();
-                    else check.Verify();
-                    return Task.CompletedTask;
-                }, enabled: check.IsChecking || check.Folder.Length != 0)),
-                Text(check.Detail, check.Damaged > 0 || check.Stopped is not null ? "warning" : "muted")),
+                GameFilesRow()),
             KeyActions(),
             Text("Your files", "heading"),
             Card(Row(Text("Loadouts, demos and screenshots"), Space(),

@@ -113,7 +113,7 @@ internal sealed partial class Window
             choices.Add(Button("Edit loadouts in Configs", () => { homeLoadouts = null; return HomeNavigate(LinuxPage.Configs); }, "quiet"));
             content.Add(Card([.. choices]));
         }
-        if (state.DataAttention is { } attention)
+        if ((state.DataAttention ?? LinuxGameFilesStatus.Read(app.Check).Attention) is { } attention)
             content.Add(Row(Text(attention, "warning"), Button("Game Data…", () => HomeSettings(2), enabled: activity.Game is null)));
         if (state.NeedsKey)
             content.Add(Row(Text("No CD key", "warning"), Button("Game Data…", () => HomeSettings(2), enabled: activity.Game is null)));
@@ -139,17 +139,21 @@ internal sealed partial class Window
 
     private nint HomeMatch(LinuxHomeState state)
     {
+        var heading = Row(Text("Last match", "heading"), Space(), Button("All Matches", async () =>
+        {
+            await LibraryTabAsync(null);
+            Navigate(LinuxPage.Library);
+        }, "quiet"));
         if (state.LastMatch is { } match)
-            return Card(Row(Text("Last match", "heading"), Space(), Text(match.Played, "code")),
-                Text(match.Title), Row(Text("Ping", "muted"), Text(match.Ping), Text("Connection", "muted"),
-                    Text(match.Connection), Space(), Button("Open Library", () => HomeNavigate(LinuxPage.Library), "quiet")));
+            return Card(heading, Row(Text(match.Title), Space(), Text(match.Played, "code")),
+                Row(Text("Ping", "muted"), Text(match.Ping), Text("Connection", "muted"), Text(match.Connection)));
         if (state.MatchState is MatchLibraryState.Off or MatchLibraryState.OffWithHistory)
-            return Card(Text("Last match", "heading"), Text("Match summaries are off.", "muted"),
+            return Card(heading, Text("Match summaries are off.", "muted"),
                 Row(Button("Privacy settings…", () => HomeSettings(3))));
         if (state.MatchState == MatchLibraryState.Unavailable)
-            return Card(Text("Last match", "heading"), Text("Couldn’t read your match summaries.", "warning"),
+            return Card(heading, Text("Couldn’t read your match summaries.", "warning"),
                 Row(Button("Try again", async () => { home = await launcher.ReadHomeAsync(); })));
-        return Card(Text("Last match", "heading"), Text("After your first match, its ping and connection show up here.", "muted"));
+        return Card(heading, Text("After your first match, its ping and connection show up here.", "muted"));
     }
 
     private nint HomeNews(LinuxHomeState state)
@@ -202,6 +206,11 @@ internal sealed partial class Window
 
     private async Task HomeSettings(int pane)
     {
+        if (pane == 2)
+        {
+            downloadReview = null;
+            if (repairOpen) RepairClose();
+        }
         launcher.Preferences.Replace(launcher.Preferences.Working with { LastSettingsPane = pane });
         await launcher.Preferences.FlushAsync();
         Navigate(LinuxPage.Settings);

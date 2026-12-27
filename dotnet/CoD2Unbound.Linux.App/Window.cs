@@ -64,7 +64,7 @@ internal sealed partial class Window
         gtk_container_add(area,art);
         launcher.Desktop.Notice+=Notice;
         launcher.Library.Changed+=()=>{if(launcher.Desktop.Page==LinuxPage.Library)Invalidate();};
-        app.Check.Changed+=()=>{if(app.Ready && launcher.Desktop.Page==LinuxPage.Settings && !app.Check.IsChecking)Invalidate();};
+        app.Check.Changed+=GameFilesChanged;
         launcher.Desktop.RaiseWindow+=()=>gtk_window_present(win);
         On(win,"destroy",(Click)((_,_)=>gtk_main_quit()),true);
         Source pulse=_=>{
