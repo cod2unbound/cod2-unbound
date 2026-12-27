@@ -2,6 +2,7 @@
  * message reader, decoder, list of facts and jump run on a made-up recording of two maps. Only the game module is
  * a model: it takes each snapshot and each server command once, and folds them into a sum kept in its own state,
  * so a snapshot left out, taken twice or read against the wrong one before it changes the sum.
+ * Back goes to a place kept on the way, whatever fits of them, and without one to the start of the map: the same.
  * Also: the list is read in slices with the picture kept, Escape stops the wait, and a time in the launch words
  * that is not one changes nothing. */
 #undef NDEBUG
@@ -15,6 +16,7 @@
 #include "PC/qcommon/huffman.c"
 #undef Huff_addRef
 #include "PC/qcommon/demo_facts.c"
+#include "PC/client_mp/cl_demo_places.c"
 #include "PC/client_mp/cl_demo_seek.c"
 #include "tests/hardening/made_recording.h"
 #include <stdarg.h>
@@ -138,6 +140,15 @@ static unsigned int fold(unsigned int sum, const void *data, size_t size)
     return sum;
 }
 
+/* The same for much of it: whole words. */
+static unsigned int fold_words(unsigned int sum, const void *data, size_t size)
+{
+    const unsigned int *at = data;
+    for (; size; size -= sizeof(*at))
+        sum = (sum ^ *at++) * 16777619u;
+    return sum;
+}
+
 static void take_one(const clSnapshot_t *now)
 {
     clientActive_t *cl = &clients[0];
@@ -192,13 +203,17 @@ NOTHING(CG_SafeDObjFree, (int a)) NOTHING(CG_InitLocalEntities, (void)) NOTHING(
 NOTHING(CG_ResetLowHealthOverlay, (void)) NOTHING(CG_StepHealthDisplay, (void)) NOTHING(CG_ParseCodinfo, (void))
 NOTHING(CG_ParseFog, (void)) NOTHING(CG_PlaySmokeGrenadesAtTime, (int a)) NOTHING(CG_StartAmbient, (void))
 NOTHING(Com_ClientDObjClearAllSkel, (void)) NOTHING(Con_ClearNotify, (void)) NOTHING(Con_ClearSubtitles, (void))
-NOTHING(FX_FreeActive, (void)) NOTHING(SND_FadeAllSounds, (float a, int b)) NOTHING(XAnimClearTree, (XAnimTree *a))
-NOTHING(SND_StopSounds, (snd_stopsounds_arg_t a)) NOTHING(SND_DeactivateChannelVolumes, (int a, int b))
-NOTHING(SND_DeactivateEnvironmentEffects, (int a, int b)) NOTHING(CG_StopAllRumbles, (void))
+NOTHING(FX_FreeActive, (void)) NOTHING(R_ResetShadowCookies, (void)) NOTHING(SND_KeepLevels, (sndLevels_t *a)) NOTHING(XAnimClearTree, (XAnimTree *a))
+NOTHING(SND_StopSounds, (snd_stopsounds_arg_t a)) NOTHING(SND_ReturnToLevels, (const sndLevels_t *a))
+NOTHING(CG_StopAllRumbles, (void)) NOTHING(CG_KeepViewWeapons, (viewWeapon_t *a))
+NOTHING(CG_ReturnToViewWeapons, (const viewWeapon_t *a)) NOTHING(CG_SkipViewWeapons, (playerState_t *a, int b))
 
 /* ---- The recording: 40 and 20 seconds, twenty snapshots a second, everything moving ---------------------- */
 
-enum { FIRST = 800, SECOND = 400, TOTAL = FIRST + SECOND, SNAPSHOT = 50, LENGTH = (TOTAL - 2) * SNAPSHOT };
+enum { SECOND = 400, SNAPSHOT = 50, LONGEST = 4000 };
+static int FIRST = 800; /* and once five times as long */
+#define TOTAL (FIRST + SECOND)
+#define LENGTH ((TOTAL - 2) * SNAPSHOT)
 
 /* A restart with the scores, or a round won; `starts` holds where rounds begin. */
 static void round_commands(int i, const int *starts, int rounds)
@@ -265,7 +280,7 @@ static void make(void)
 /* ---- Straight through, and by jumping --------------------------------------------------------------------- */
 
 typedef struct { unsigned int module, client; int file; } moment_t;
-static moment_t straight[TOTAL];
+static moment_t straight[LONGEST + SECOND];
 
 static moment_t moment(void)
 {
@@ -273,14 +288,14 @@ static moment_t moment(void)
     const clientConnection_t *conn = &clientConnections[0];
     unsigned int sum = fold(1, &cl->snap, sizeof(cl->snap));
 
-    sum = fold(sum, &cl->gameState, sizeof(cl->gameState));
-    sum = fold(sum, cl->snapshots, sizeof(cl->snapshots));
-    sum = fold(sum, cl->parseEntities, sizeof(cl->parseEntities));
-    sum = fold(sum, cl->parseClients, sizeof(cl->parseClients));
+    sum = fold_words(sum, &cl->gameState, sizeof(cl->gameState));
+    sum = fold_words(sum, cl->snapshots, sizeof(cl->snapshots));
+    sum = fold_words(sum, cl->parseEntities, sizeof(cl->parseEntities));
+    sum = fold_words(sum, cl->parseClients, sizeof(cl->parseClients));
     sum = fold(sum, &cl->serverId, sizeof(cl->serverId));
     /* This map's commands: a jump into it drops the texts of the one before. */
     for (int i = cl->snap.messageNum > second_message ? second_command : 0; ++i <= conn->serverCommandSequence;)
-        sum = fold(sum, conn->serverCommands[i & 127], sizeof(conn->serverCommands[0]));
+        sum = fold_words(sum, conn->serverCommands[i & 127], sizeof(conn->serverCommands[0]));
     sum = fold(sum, &conn->serverCommandSequence, sizeof(int));
     sum = fold(sum, &conn->lastExecutedServerCommand, sizeof(int));
     return (moment_t){ (unsigned int)cg->weaponSelectTime, sum, FS_FTell(PLAYING) };
@@ -384,6 +399,53 @@ static void test_state(void)
     /* And playback goes on from a jump as if there had been none. */
     play(100);
     assert(same(moment(), straight[141]));
+}
+
+/* A recording of nearly four minutes, with room for all places, for a few, and for none. */
+static void test_places(void)
+{
+    static const int room[] = { 16 << 20, 0, 1 };
+    unsigned int random = 11;
+    int all = 0;
+
+    made.size = 0;
+    message_number = command_number = 0;
+    FIRST = LONGEST;
+    make();
+    play_straight();
+    for (int k = 0; k < 3; ++k) {
+        demoPlaces_t *places = &seek.places;
+        begin();
+        play(2); /* the limit is set with the first message after the start */
+        places->limit = k == 1 ? all / 3 : room[k];
+        for (int i = 0; i < 40; ++i) {
+            random = random * 1103515245u + 12345u;
+            jump((int)((random >> 8) % ((FIRST - 2) * SNAPSHOT)));
+            assert(places->bytes <= places->limit);
+        }
+        jump(195000);
+        if (k == 0) {
+            all = places->bytes;
+            assert(places->count == 6 && places->spacing == PLACES_MSEC);
+            /* Back reads little more than the frames need, and no more at the end than at the start. */
+            for (int target = 180000; target > 70000; target -= 20000) {
+                const demoKept_t *kept = DemoPlaces_Find(places, seek.start->time + target - FRAMES_MSEC - PLACE_AHEAD_MSEC);
+                assert(kept && seek.start->time + target - kept->time < FRAMES_MSEC + PLACE_AHEAD_MSEC + PLACES_MSEC + SNAPSHOT);
+            }
+        } else {
+            assert(k == 1 ? places->count >= 1 && places->count <= 3 && places->spacing > PLACES_MSEC : !places->count);
+        }
+        /* Kept while it plays, too, and playback goes on from a place as if nothing had been. */
+        jump(100000);
+        play(1500);
+        assert(same(moment(), straight[3501]));
+        jump(149999);
+        jump(150);
+        /* The other map's places are not this one's. */
+        jump((FIRST - 1) * SNAPSHOT + 5000);
+        assert(!places->count);
+        jump(150000);
+    }
 }
 
 /* The list is not there yet. */
@@ -597,6 +659,7 @@ int main(void)
     test_waiting();
     test_rounds();
     test_start();
+    test_places();
     CL_DemoSeekReset();
     assert(!lists_open);
     return 0;
