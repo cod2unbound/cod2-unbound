@@ -49,6 +49,7 @@ src/platform/cod2x_native_setup.h
 src/platform/cod2x_native_shaders.*
 src/platform/macos_shader_choice.h
 src/PC/gfx_d3d/rb_fxlayer.c
+src/PC/gfx_d3d/rb_prepare.c
 src/PC/gfx_d3d/rb_scenetarget.c
 src/win32/win_launcher_crash.*
 src/win32/win_launcher_join.*

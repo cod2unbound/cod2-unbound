@@ -848,6 +848,12 @@ static void RB_TouchAllImagesCmd(GfxRenderCommandExecState *execState)
     const GfxCmdHeader *cmd;
 
     RB_TouchAllImages();
+#if COD2_MAC_D3D9
+    {
+        extern void RB_PreparePipelines(void);
+        RB_PreparePipelines(); /* rb_prepare.c */
+    }
+#endif
     cmd = (const GfxCmdHeader *)execState->cmd;
     execState->cmd = (const void *)((byte *)cmd + cmd->byteCount);
 }
@@ -2174,6 +2180,15 @@ static void RB_SceneTargetBind(int scene)
         ((HRESULT (*)(void *, unsigned, const void *, unsigned, unsigned, float, unsigned))(*(void ***)device)[43])(
             device, 0, NULL, 7, 0xff000000u, 1.0f, 0);
     }
+}
+
+/* The target the scene is drawn into, for rb_prepare.c, which draws nothing into it. The
+ * frame goes on as if the scene had not begun. */
+void RB_PrepareSceneTarget(int scene)
+{
+    int resolved = rb_sceneResolved;
+    RB_SceneTargetBind(scene);
+    rb_sceneResolved = resolved;
 }
 
 /* The scene is over and nothing more will read it apart: its picture goes into the back
