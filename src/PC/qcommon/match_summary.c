@@ -74,9 +74,7 @@ static uint64_t MatchSummary_Milliseconds(void)
     return (uint64_t)now.tv_sec * 1000 + (uint64_t)now.tv_nsec / 1000000;
 }
 
-/* Bit 0: the game's window is on screen; bit 1: it has the keyboard. -1 where the
- * platform does not say. */
-static int MatchSummary_Window(void)
+int MatchSummary_Window(void)
 {
 #if defined(__APPLE__)
     extern int MacDisplay_WindowState(void);

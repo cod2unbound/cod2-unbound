@@ -43,6 +43,9 @@ void Host_Quit(int exitCode);
  * none) and the new file, and answers whether the new one is complete. */
 void Host_RewriteMatchHistory(const char *home, int (*writeHistory)(FILE *, FILE *, const char *), const char *reason);
 
+/* The record of the last minute (src/PC/qcommon/last_minute.c) is ready to be kept. */
+void Host_KeepLastMinute(void);
+
 /* The player for recordings (src/web/recording_player.c). */
 int Host_RecordingPlays(void);
 int Host_RecordingWantsMouse(void);

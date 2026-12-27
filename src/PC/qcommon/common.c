@@ -2,6 +2,7 @@
 #if defined(COD2_X64)
 #if !defined(DEDICATED)
 #include "match_summary.h"
+#include "last_minute.h"
 #endif
 #endif
 #if defined(COD2_CODX) && COD2_CODX
@@ -515,6 +516,9 @@ void Com_Error(errorParm_t code, const char *fmt, ...)
     vsnprintf(com_errorMessage, sizeof(com_errorMessage), fmt, argptr);
     va_end(argptr);
     com_errorMessage[4095] = '\0';
+#if COD2_RECONCILED && !defined(DEDICATED)
+    LastMinute_Error(code, com_errorMessage);
+#endif
 
     if (code == 4 || code == 6) {
 
@@ -2372,6 +2376,7 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #endif
 #if defined(COD2_X64) && !defined(DEDICATED)
     MatchSummary_Frame(rawMsec, minMsec, matchFrameCap);
+    LastMinute_Frame(com_frameTime, rawMsec);
 #elif COD2_HOSTED
 #include "common/10.inc"
 #endif
