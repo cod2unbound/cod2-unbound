@@ -1,4 +1,5 @@
 #include "crash_handler.h"
+#include "last_minute.h"
 #if defined(COD2_X64) && COD2_X64 && defined(COD2_CODX) && COD2_CODX
 #    include "cod2x.h"
 #endif
@@ -581,6 +582,10 @@ static void cr_win_do(EXCEPTION_POINTERS *ep, const char *descIn)
     if (cr_inHandler)
         return;
     cr_inHandler = 1;
+#if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
+    /* A file of its own: this report can go to somebody else (last_minute.c). */
+    LastMinute_Crash();
+#endif
 
 #if COD2_WINDOWS_NATIVE && !defined(DEDICATED) && !defined(COD2_ENGINE_ONLY)
 #    if defined(CR_COD2X_DIALOG)
@@ -925,6 +930,9 @@ void Sys_CrashFreezeReport(void *context)
 {
     char path[1200];
     int fd;
+#            if !defined(DEDICATED)
+    LastMinute_Freeze();
+#            endif
     snprintf(path, sizeof(path), "%s/cod2_freeze_%d.txt", cr_reportDirectory, (int)getpid());
     fd = open(path, O_CREAT | O_TRUNC | O_WRONLY, 0600);
     cr_emit_common(fd, "main thread heartbeat stopped for more than 12 seconds (process still running)");
@@ -1956,6 +1964,9 @@ void Sys_CrashFreezeReport(void *context)
         return;
     }
     ++reports;
+#                if !defined(DEDICATED)
+    LastMinute_Freeze();
+#                endif
     char path[1200];
     int fd;
     cr_cod2x_path(path, sizeof(path), "freeze");
@@ -2060,6 +2071,10 @@ static void cr_posix_handler(int sig, siginfo_t *info, void *ucontext)
         return;
     }
     cr_inHandler = 1;
+#if defined(COD2_X64) && COD2_X64 && !defined(DEDICATED)
+    /* A file of its own: this report can go to somebody else (last_minute.c). */
+    LastMinute_Crash();
+#endif
 
     if ((sig == SIGSEGV || sig == SIGBUS) && info)
         snprintf(desc, sizeof(desc), "%s, fault address 0x%lx",

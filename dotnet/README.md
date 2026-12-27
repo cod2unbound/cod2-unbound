@@ -352,7 +352,9 @@ together by `tests/launcher/core_parity.sh`), with
   and in-game name first, blanks each file in memory, looks for a key once
   more in every file, writes beside the chosen place, reads the file back,
   compares and unpacks it, and only then renames it. `ProblemReportBlanker`
-  works line by line. Neither the credential store nor a running game's
+  works line by line. The game's own record of its last minutes
+  (`launcher/logs/last-minute-N.log`, `src/PC/qcommon/last_minute.c`) goes in
+  as a log, under `logs/last-minute`. Neither the credential store nor a running game's
   launch file is on its list of what to read.
 - Windows' save dialog leaves an empty file under the chosen name. A save
   that fails or is cancelled removes it with its own unfinished file.

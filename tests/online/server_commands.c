@@ -74,6 +74,7 @@ void CL_ConfigstringModified(void)
 void Con_ClearNotify(void) { ++cleared; }
 void Con_ClearSubtitles(void) { }
 static void clearFlares(void) { }
+void LastMinute_ServerReason(const char *reason) { (void)reason; }
 #include "server_commands_source.h"
 static qboolean command(const char *text)
 {

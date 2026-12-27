@@ -10,6 +10,7 @@
 #endif
 #include "common_types.h"
 #include "../qcommon/match_summary.h"
+#include "../qcommon/last_minute.h"
 #include "cl_demo_control.h"
 #include "cl_demo_seek.h"
 #if COD2_RECONCILED
@@ -1359,6 +1360,7 @@ void CL_InitOnceForAllClients(void)
     CL_InitInput();
 #if COD2_RECONCILED
     MatchSummary_Init();
+    LastMinute_Init();
 #endif
 
 #if COD2_RECONCILED
@@ -2824,6 +2826,7 @@ CL_PacketEvent_real(netadr_t from, msg_t *msg, int time)
         return 0;
 #if COD2_RECONCILED
     MatchSummary_Packet(conn->netchan.dropped);
+    LastMinute_Packet(conn->netchan.dropped);
 #endif
 
     headerBytes = msg->readcount;

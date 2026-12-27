@@ -231,7 +231,8 @@ Mac and open Check-up for that match. Check-up shows freezes over 0.1 s,
 the longest and the recorded times; older summaries still show the worst frame.
 Each game session also keeps a private, filtered output log under `logs` beside
 `main`: the last 10 sessions, at most 4 MiB each and 20 MiB total. Passwords and
-CD keys are filtered before writing. **Settings → Advanced → Logs → Show in
+CD keys are filtered before writing. Beside them the game keeps what led up to
+its last 5 errors, crashes or freezes. **Settings → Advanced → Logs → Show in
 Finder** selects the latest session. These logs are never sent automatically.
 A demo opens with its rounds, kills and last scoreboard, and you watch from any
 of them; in the game, a bar lets you pause, go back or forward, follow another
@@ -303,10 +304,17 @@ it offers GitHub's own form with what you wrote, for people with an account.
 
 - **Save Problem Report…** (in **Settings → About**, the **Help** menu and
   wherever a problem is already on screen) saves one ZIP where you choose:
-  the logs of the game's last 10 sessions and of servers you host, crash and
-  freeze reports, the launcher's settings, each loadout's config, graphics
-  and version details, and which game archives are there. Attach it to the
-  issue, or give it to whoever is helping you. The app sends it nowhere.
+  the logs of the game's last 10 sessions and of servers you host, what led up
+  to the game's last 5 errors, crashes or freezes, crash and freeze reports,
+  the launcher's settings, each loadout's config, graphics and version
+  details, and which game archives are there. Attach it to the issue, or give
+  it to whoever is helping you. The app sends it nowhere.
+- What led up to an error is a small text file (`last-minute-1.log` to
+  `last-minute-5.log`) with the game's last minute: map loads, how many
+  players came and went, slow frames, downloads, and how the connection did.
+  It holds fixed words and numbers only: no names, chat, servers or settings.
+  The game writes one when a connection or a script ends with an error, when
+  it crashes and when it hangs. Dedicated servers write none.
 - The report never holds your CD key. Passwords, your name in the game, your
   account name in folder paths and the addresses in logs are blanked, and
   `about-this-report.txt` inside says how much was. The names and chat of

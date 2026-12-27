@@ -10,6 +10,7 @@
 #endif
 #include "common_types.h"
 #include "../qcommon/match_summary.h"
+#include "../qcommon/last_minute.h"
 #include "cl_demo_control.h"
 #include "imports.h"
 #include "www_download.h"
@@ -246,6 +247,7 @@ void CL_ParseGamestate(msg_t *msg)
 
 #if COD2_RECONCILED
     MatchSummary_Finish("map");
+    LastMinute_MapLoad();
 #endif
 #if ((COD2_APPLE_SDK && COD2_X64) || COD2_WINDOWS_NATIVE) && !defined(DEDICATED)
     if (((clientActive_t *)cl)->snap.valid && ((clientActive_t *)cl)->snap.ps.pm_type != 5)
@@ -1532,6 +1534,7 @@ void CL_ParseSnapshot(msg_t *msg)
     cla->newSnapshots = 1;
 
 #if COD2_RECONCILED
+    LastMinute_Snapshot(cla->snap.ping, pingMeasured);
     MatchSummary_Snapshot(cla->snap.ping, pingMeasured, cla->snap.ps.pm_type == 5);
 #endif
     ZN10LargeLocalD1Ev(&newSnap_large_local);

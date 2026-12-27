@@ -50,9 +50,15 @@ export class GameRecord {
     if (this.#worker !== null) this.#timer ||= window.setTimeout(() => this.#flush(), pause)
   }
 
+  /** What the game kept of its last minute, at an error or after a crash. It stays in this browser. */
+  minute(text: string): void {
+    if (!this.#over && text !== "") this.#ask({ minute: { name: `last-minute-${new Date().toISOString().replaceAll(":", "-")}.log`, text } })
+  }
+
   /** The game stopped by itself. */
-  stopped(reason: unknown, extended: boolean): void {
+  stopped(reason: unknown, extended: boolean, minute = ""): void {
     if (this.#over) return
+    this.minute(minute)
     const now = new Date()
     this.#end("crashed", now)
     const name = crashName(now)

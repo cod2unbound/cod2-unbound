@@ -92,7 +92,7 @@ if(NOT COD2_X64)
     PROPERTIES HEADER_FILE_ONLY TRUE)
   if(NOT EMSCRIPTEN)
     set_source_files_properties(src/PC/universal/com_random.c PROPERTIES HEADER_FILE_ONLY TRUE)
-    set_source_files_properties(src/PC/qcommon/match_summary.c PROPERTIES HEADER_FILE_ONLY TRUE)
+    set_source_files_properties(src/PC/qcommon/match_summary.c src/PC/qcommon/last_minute.c PROPERTIES HEADER_FILE_ONLY TRUE)
     set_source_files_properties(src/PC/qcommon/demo_facts.c PROPERTIES HEADER_FILE_ONLY TRUE)
   endif()
 endif()
@@ -182,7 +182,7 @@ list(APPEND WEB_C
   src/web/web_download.c src/web/webgl2_compat.c src/web/wasm_aliases.c src/web/cod2_wasmfs_mount.c
   src/web/host_main_loop.c src/web/host_system.c src/web/match_history.c src/web/voice_input.c
   src/web/recording_player.c src/web/hosted_server.c src/web/goodbye.c src/web/fit_display.c
-  src/web/match_files.c)
+  src/web/match_files.c src/web/last_minute.c)
 
 # export-begin: codx
 if(COD2_FEATURE_CFLAGS MATCHES "(^| )-DCOD2_CODX=1( |$)")

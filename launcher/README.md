@@ -313,7 +313,8 @@ Copy Version Info copies (app version, game versions, macOS, Mac model, shaders,
 CD key or player name). Logs leave only as the file Save Problem Report… saves.
 
 Save Problem Report… (`ProblemReport.swift`, `ProblemReportView.swift`) gathers the game's and the
-hosted servers' session logs, crash and freeze reports, `launcher-settings.json`, each loadout's
+hosted servers' session logs, the game's own record of its last minutes (`logs/last-minute-N.log`,
+`src/PC/qcommon/last_minute.c`), crash and freeze reports, `launcher-settings.json`, each loadout's
 `config_mp.cfg`, `servers.json`, each `unbound_server.cfg` and a `facts.txt` off the main actor. Each
 file is blanked in memory: logs go through the session log's filter again, then every password the
 configs and hosted servers hold and every in-game name a loadout sets are looked for; the launcher's
