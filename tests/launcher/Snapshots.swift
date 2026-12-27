@@ -837,7 +837,8 @@ final class Watchdog: @unchecked Sendable {
                     out.append("\(describe(item)) in \(describe(container)): radius \(fmt(inner)) is not concentric (\(fmt(outer)) − \(fmt(a)) = \(fmt(outer - a)))")
                 }
             }
-            if !inCorner, abs(top - bottom) <= tolerance {
+            // In the middle of a page, far from its top and bottom, a shape stands in no row.
+            if !inCorner, abs(top - bottom) <= tolerance, k.height <= 4 * f.height {
                 for (side, inset) in [("leading", leading), ("trailing", trailing)] where inset < 2 * top && abs(inset - top) > tolerance {
                     out.append("\(describe(item)) in \(describe(container)): \(side) inset \(fmt(inset)) but vertical inset \(fmt(top))")
                 }

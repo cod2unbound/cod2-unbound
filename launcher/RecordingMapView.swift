@@ -4,6 +4,9 @@ import SwiftUI
 // Who is where and every word about it come from RecordingPlaces.swift and RecordingMap.swift, the drawing from
 // RecordingMapCanvas.swift.
 
+/// What lies on the map keeps clear of the panel's round corners (radius 20), and in line with the time line below.
+private enum MapMetrics { static let inset: CGFloat = 20 }
+
 struct RecordingMapView: View {
     @ObservedObject var map: RecordingMapModel
     /// Only the parts that follow the time look at it.
@@ -54,13 +57,13 @@ struct RecordingMapView: View {
                     .focusable(interactions: .edit).focused(focus, equals: .map).focusEffectDisabled()
                     // The page asks for the keyboard while the map is still read.
                     .onAppear { Task { focus.wrappedValue = .map } }
-                    .overlay(alignment: .topLeading) { top.padding(12) }
-                    .overlay(alignment: .bottomTrailing) { sizes.padding(12) }
-                    .overlay(alignment: .bottomLeading) { if map.heat == nil { MapFeed(map: map, clock: clock).padding(.leading, 16).padding(.bottom, 12) } }
+                    .overlay(alignment: .topLeading) { top.padding(MapMetrics.inset) }
+                    .overlay(alignment: .bottomTrailing) { sizes.padding(MapMetrics.inset) }
+                    .overlay(alignment: .bottomLeading) { if map.heat == nil { MapFeed(map: map, clock: clock).padding(.leading, MapMetrics.inset).padding(.bottom, 16) } }
                     .overlay(alignment: .bottom) { note.padding(.horizontal, 64).padding(.bottom, 14) }
                 Divider().overlay(palette.separator)
-                if map.heat != nil { MapLegend(map: map, compact: compact) } else {
-                    MapControls(map: map, clock: clock, compact: compact, watch: watch).padding(.horizontal, compact ? 14 : 20).padding(.vertical, 8)
+                if map.heat != nil { MapLegend(map: map) } else {
+                    MapControls(map: map, clock: clock, compact: compact, watch: watch).padding(.horizontal, MapMetrics.inset).padding(.vertical, 8)
                 }
             }
         }
@@ -355,7 +358,6 @@ private struct MapTimeLine: View {
 /// What the colours of a heat map say, and what they can't.
 private struct MapLegend: View {
     @ObservedObject var map: RecordingMapModel
-    var compact: Bool
     @Environment(\.palette) private var palette
     var body: some View {
         if let heat = map.heat, let moment = map.moment, let word = map.word {
@@ -372,7 +374,7 @@ private struct MapLegend: View {
                 .font(.system(size: 13))
                 Text(lacks).font(.system(size: 12)).foregroundStyle(palette.tertiary).lineLimit(1)
             }
-            .padding(.horizontal, compact ? 14 : 20).frame(maxWidth: .infinity, alignment: .leading).frame(height: 76)
+            .padding(.horizontal, MapMetrics.inset).frame(maxWidth: .infinity, alignment: .leading).frame(height: 76)
             .accessibilityElement(children: .combine)
         }
     }
