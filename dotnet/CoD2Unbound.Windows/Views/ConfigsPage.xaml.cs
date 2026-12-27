@@ -353,7 +353,11 @@ public sealed partial class ConfigsPage : Page
         studioHeaderActions.Children.Add(bindModes);
         studioHeaderExtra = new ContentPresenter { VerticalAlignment = VerticalAlignment.Center };
         studioHeaderActions.Children.Add(studioHeaderExtra);
-        Detail.Children.Add(CheckPair(identity, studioHeaderActions, LargeText ? 1050 : 590, rightAuto: true));
+        var header = CheckPair(identity, studioHeaderActions, LargeText ? 1050 : 590, rightAuto: true);
+        // On a small screen the count takes two or three short lines, and the choice beside it stays whole.
+        var changedCount = studioChangedCount;
+        header.SizeChanged += (_, args) => changedCount.MaxWidth = args.NewSize.Width < 510 ? 100 : double.PositiveInfinity;
+        Detail.Children.Add(header);
         var readOnly = CheckNotice(InfoBarSeverity.Informational, "Read-only while playing", ConfigProfileException.ReadOnlyWhilePlaying);
         HideClosedNotice(readOnly);
         readOnly.IsOpen = state.ReadOnly;

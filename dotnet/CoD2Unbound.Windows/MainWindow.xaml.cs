@@ -26,7 +26,7 @@ public sealed partial class MainWindow : Window
     private Func<Task>? pendingNavigation;
     private bool dispatchingNavigation;
     private bool loaded;
-    private double sizedAtScale;
+    private (double Scale, int Width, int Height) sizedFor;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer gameWatcher;
     private GameSessionState? lastGame;
     private string? lastMigrationProblem;
@@ -112,6 +112,12 @@ public sealed partial class MainWindow : Window
         loaded = true;
         StartupTrace.Mark("root loaded");
         ResizeForDisplay(startup: true);
+        // Another screen, or this one with other room.
+        AppWindow.Changed += (_, change) =>
+        {
+            if (change.DidPositionChange)
+                ResizeForDisplay();
+        };
         session.Reports.Facts.Window = WinRT.Interop.WindowNative.GetWindowHandle(this);
         sessionEnd = new(session.Reports.Facts.Window, EndWindowsSession);
         UpdateShellTheme();
@@ -253,24 +259,25 @@ public sealed partial class MainWindow : Window
             ApplyCaptionTheme(AppWindow.TitleBar, theme, contrast);
     }
 
-    // WinRules: the smallest window is 1100 x 700.
+    // WinRules: the smallest window is 1100 x 700, and never larger than the room its screen has: at 200 percent
+    // a 1920 wide one has 960. The list at the left folds to its symbols there, so a page keeps its width.
     private const int MinimumWidth = 1100, MinimumHeight = 700;
 
     private void ResizeForDisplay(bool startup = false)
     {
         double scale = Root.XamlRoot?.RasterizationScale ?? 1;
-        if (AppWindow.Presenter is not OverlappedPresenter presenter || (!startup && sizedAtScale == scale))
+        if (AppWindow.Presenter is not OverlappedPresenter presenter)
             return;
-        sizedAtScale = scale;
-        presenter.PreferredMinimumWidth = Pixels(MinimumWidth);
-        presenter.PreferredMinimumHeight = Pixels(MinimumHeight);
+        var work = DisplayArea.GetFromWindowId(AppWindow.Id, startup ? DisplayAreaFallback.Primary : DisplayAreaFallback.Nearest).WorkArea;
+        if (!startup && sizedFor == (scale, work.Width, work.Height))
+            return;
+        sizedFor = (scale, work.Width, work.Height);
+        presenter.PreferredMinimumWidth = Math.Min(Pixels(MinimumWidth), work.Width);
+        presenter.PreferredMinimumHeight = Math.Min(Pixels(MinimumHeight), work.Height);
         if (startup)
         {
-            var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-            int width = Math.Max(Pixels(MinimumWidth), Math.Min(Pixels(1440), work.Width));
-            int height = Math.Max(Pixels(MinimumHeight), Math.Min(Pixels(900), work.Height));
-            AppWindow.MoveAndResize(new RectInt32(work.X + Math.Max(0, (work.Width - width) / 2),
-                work.Y + Math.Max(0, (work.Height - height) / 2), width, height));
+            int width = Math.Min(Pixels(1440), work.Width), height = Math.Min(Pixels(900), work.Height);
+            AppWindow.MoveAndResize(new RectInt32(work.X + (work.Width - width) / 2, work.Y + (work.Height - height) / 2, width, height));
         }
 
         int Pixels(int effectivePixels) => (int)Math.Ceiling(effectivePixels * scale);
@@ -280,7 +287,7 @@ public sealed partial class MainWindow : Window
     {
         AppWindow.SetPresenter(AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen
             ? AppWindowPresenterKind.Default : AppWindowPresenterKind.FullScreen);
-        sizedAtScale = 0;
+        sizedFor = default;
         ResizeForDisplay();
         args.Handled = true;
     }
