@@ -103,5 +103,6 @@ internal sealed partial class Window
         Row(Button("Open Display Settings", () => SettingsPaneAsync(1))),
         Separator(),
         Text("Reporting a problem", "heading"),
-        Text("Use Review Problem Report in About to inspect the report and choose where to save it."));
+        Text("Describe the problem and review the text before copying it. Use Review Problem Report in About to save a separate diagnostics ZIP."),
+        Row(Button("Describe Problem…", OpenReportFormAsync)));
 }

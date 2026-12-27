@@ -461,6 +461,12 @@ internal sealed partial class Window
             Card(Text("CoD2 Unbound", "heading"), Text($"Version {version}", "muted"),
                 Text("Call of Duty 2 multiplayer for Linux. You bring your own copy of the game."),
                 Row(Button("Updates", () => SettingsPaneAsync(4)),
+                    Button("Copy Version Info", async () =>
+                    {
+                        var details = await CurrentReportAsync();
+                        Notice(CopyReportText(details.Details) ? "Version information copied." : "Couldn’t copy version information.");
+                    })),
+                Row(Button("Report a Problem…", OpenReportFormAsync),
                     Button(settingsReportOpen ? "Hide Report" : "Review Problem Report…", () =>
                     {
                         settingsReportOpen = !settingsReportOpen;
@@ -472,7 +478,7 @@ internal sealed partial class Window
                 Text("The ZIP also includes selected launcher settings and the last game file check, if available.", "muted"),
                 Text("When you save, the launcher includes up to five records of the last minute before a game error, crash or freeze. They show the game start time (UTC), game state, frame and network statistics, and error categories.", "muted"),
                 Text("No session logs, chat, credentials, folder paths, player names or extra launch options are included.", "muted"),
-                Text("Choose a new file name. Nothing is uploaded."),
+                Text("The ZIP is separate from your written description. Choose a new file name. Nothing is uploaded."),
                 Row(Button(ProblemReportWords.Action, async () =>
                 {
                     var now = DateTimeOffset.Now;

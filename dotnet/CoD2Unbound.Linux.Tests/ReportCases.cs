@@ -37,6 +37,27 @@ internal static class ReportCases
             !preview.Facts.ContainsKey(ReportFact.Graphics) && preview.Facts[ReportFact.System] == report.Facts[ReportFact.System],
             "Core preview cleaning and fact selections");
         Check(report.Preview(report.Draft).Problems.ContainsKey(ReportWords.What), "empty written report");
+        var reviewed = report.ReviewDescription(draft with
+        {
+            Expected = "Stay open\r\nContact person@example.invalid", Often = ReportOften.Sometimes
+        });
+        Check(reviewed.Text is { } copy && reviewed.Problems.IsEmpty &&
+            copy.Contains("Where: In the game", StringComparison.Ordinal) &&
+            copy.Contains("How often: Sometimes", StringComparison.Ordinal) &&
+            copy.Contains("Stay open\nContact [e-mail address omitted]", StringComparison.Ordinal) &&
+            copy.Contains(report.Facts[ReportFact.System], StringComparison.Ordinal) &&
+            !copy.Contains("fixture-only", StringComparison.Ordinal) &&
+            !copy.Contains("192.0.2.7", StringComparison.Ordinal) &&
+            !copy.Contains("example.invalid", StringComparison.Ordinal) &&
+            !copy.Contains("Radeon", StringComparison.Ordinal) && !copy.Contains("GitHub", StringComparison.Ordinal) &&
+            report.ReviewDescription(reviewed.Clean).Text == copy, "only reviewed, selected text can be copied");
+        var minimal = report.ReviewDescription(new() { What = "Window closed" });
+        Check(minimal.Text == "What happened\nWindow closed", "optional description fields and facts can all be omitted");
+        Check(report.ReviewDescription(report.Draft).Text is null, "empty descriptions cannot be copied");
+        var longText = report.ReviewDescription(draft with { Expected = new string('a', PlayerReport.Limit(ReportWords.Expected) + 1) });
+        Check(longText.Text is null && longText.Problems.ContainsKey(ReportWords.Expected), "overlong description blocked");
+        var expanded = report.ReviewDescription(draft with { Before = string.Concat(Enumerable.Repeat("a@b.co ", 150)) });
+        Check(expanded.Text is null && expanded.Problems.ContainsKey(ReportWords.Before), "recheck length after cleaning");
         var entries = Read(report.Gather(now));
         Check(entries.Count == 3 && entries.ContainsKey(ProblemReportWords.AboutName) &&
             entries["facts.txt"].Contains("main/iw_00.iwd  123 bytes · damaged", StringComparison.Ordinal) &&

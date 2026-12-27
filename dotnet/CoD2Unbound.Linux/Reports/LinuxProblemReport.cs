@@ -65,6 +65,19 @@ internal sealed class LinuxProblemReport
         return (draft with { Facts = selected }).Cleaned();
     }
 
+    // This text is the entire clipboard payload. Exclude the online issue's
+    // service-specific title and introduction. A local preview is never posted.
+    internal (PlayerReport Clean, string? Text, ImmutableDictionary<ReportWords, string> Problems) ReviewDescription(PlayerReport draft)
+    {
+        var (clean, problems) = Preview(draft);
+        if (!problems.IsEmpty) return (clean, null, problems);
+        var parts = clean.Issue().Parts.Select(part => $"{part.Title}\n{part.Text}");
+        string text = string.Join("\n\n", parts);
+        if (ProblemReportBlanker.CarriesKey(text))
+            return (Draft, null, problems.Add(ReportWords.What, "Remove private information before continuing."));
+        return (clean, text, problems);
+    }
+
     private static string SelectedSettings(GameSettings settings)
     {
         string edition = settings.Engine switch
