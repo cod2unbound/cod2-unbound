@@ -171,7 +171,7 @@ function ReadyMap({ facts, page, stopsEarly, clock, followed, onFollow, chooser,
             clock={clock} index={index} names={plain} plan={plan} isUpper={isUpper && plan?.upstairs != null} hidden={hidden} followed={heat ? null : followed} heat={heat} about={about}
             size={size} onFollow={follow}
           />
-          <div className="absolute start-3 top-3 flex items-center gap-2">
+          <div className="absolute start-5 top-5 flex items-center gap-2">
             <div className={cn(plate, "p-0.75")}>
               <Segments
                 isPlain label="What the map shows" value={heat ? "heat" : "match"} options={[{ value: "match", label: "Match" }, { value: "heat", label: "Heat Map" }]}
@@ -186,14 +186,14 @@ function ReadyMap({ facts, page, stopsEarly, clock, followed, onFollow, chooser,
               : <Now facts={facts} page={page} part={part} round={round} isWide={isWide} />}
           </div>
           {plan?.upstairs && (
-            <div className={cn(plate, "absolute end-3 top-3 p-0.75")}>
+            <div className={cn(plate, "absolute end-5 top-5 p-0.75")}>
               <Segments
                 isPlain label="Floor" value={isUpper ? "upper" : "ground"} options={[{ value: "ground", label: "Ground" }, { value: "upper", label: "Upstairs" }]}
                 onPick={picked => setIsUpper(picked === "upper")}
               />
             </div>
           )}
-          <div role="group" aria-label="Size of the map" className={cn(plate, "absolute end-3 bottom-3 flex flex-col p-0.5")}>
+          <div role="group" aria-label="Size of the map" className={cn(plate, "absolute end-5 bottom-5 flex flex-col p-0.5")}>
             <Button variant="icon" size="icon" aria-label="Larger" title="Larger" onClick={() => resize("larger")}><PlusIcon aria-hidden /></Button>
             <Button variant="icon" size="icon" aria-label="Smaller" title="Smaller" onClick={() => resize("smaller")}><MinusIcon aria-hidden /></Button>
             <Button variant="icon" size="icon" aria-label="Whole map" title="Whole Map" onClick={() => resize("whole")}><MaximizeIcon aria-hidden /></Button>
@@ -202,7 +202,7 @@ function ReadyMap({ facts, page, stopsEarly, clock, followed, onFollow, chooser,
           <MapNote text={plans.has(part) && plan === null ? mapWords.noPicture : heat && about ? heatNote(heatAbout(heat, index, names, facts, part), about) : null} />
         </div>
         {heat ? <Legend index={index} heat={heat} about={about} words={heatAbout(heat, index, names, facts, part)} /> : (
-          <div className="flex shrink-0 flex-col gap-1 border-bs border-separator px-5 py-2 max-xl:px-3.5">
+          <div className="flex shrink-0 flex-col gap-1 border-bs border-separator px-5 py-2">
             <TimeLine pieces={pieces} parts={parts} clock={clock} time={time} said={spokenMoment(places, marks, time, round)} />
             <div className="flex h-9.5 items-center">
               <span className="flex-1 basis-0 text-control whitespace-nowrap tabular-nums">
@@ -503,7 +503,7 @@ function Feed({ index, page, part, time }: { index: PlaceIndex; page: RecordingP
   const recent = index.recent(time, placeRules.feed).slice(-3)
   if (recent.length === 0) return null
   return (
-    <ul className="pointer-events-none absolute start-4 bottom-3 m-0 flex list-none flex-col gap-0.75 p-0 text-xs">
+    <ul className="pointer-events-none absolute start-5 bottom-4 m-0 flex list-none flex-col gap-0.75 p-0 text-xs">
       {recent.map(kill => {
         const place = index.part.kills.indexOf(kill), words = kills[place]
         return words && (
@@ -696,7 +696,7 @@ function Legend({ index, heat, about, words }: { index: PlaceIndex; heat: HeatCh
   const added = useMemo(() => heatMap(index.part, heat.kind, heat.of, heat.round === null ? undefined : index.part.rounds[heat.round - 1]), [index, heat])
   const [shows, lacks] = about ? heatWords(words, added, about) : ["", ""]
   return (
-    <div role="status" className="flex h-19 shrink-0 flex-col justify-center gap-1.5 border-bs border-separator px-5 max-xl:px-3.5">
+    <div role="status" className="flex h-19 shrink-0 flex-col justify-center gap-1.5 border-bs border-separator px-5">
       <p className="m-0 flex items-center gap-2.5 text-control">
         <span className="text-muted-foreground">Less</span>
         <span aria-hidden className="heat-ramp h-2.5 w-30 shrink-0 rounded-capsule" />
