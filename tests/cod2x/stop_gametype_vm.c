@@ -264,6 +264,7 @@ void ExitLevel(void) {
 void Hunk_ClearToMark(int mark) { (void)mark; for (size_t i = 0; i < permanentCount; ++i) free(permanent[i]); permanentCount = 0; }
 extern void Scr_EndLoadScripts(void);
 extern void Scr_EndLoadAnimTrees(void);
+void LastMinute_Error(int code, const char *message) { (void)code; (void)message; }
 #include "stop_vm_errors.h"
 
 static void ClearRequest(void)

@@ -2,7 +2,6 @@
 #if defined(COD2_X64)
 #if !defined(DEDICATED)
 #include "match_summary.h"
-#include "last_minute.h"
 #endif
 #endif
 #if defined(COD2_CODX) && COD2_CODX
@@ -13,6 +12,7 @@
 #include "common/01.inc"
 #endif
 #include "imports.h"
+#include "last_minute.h"
 #include "bytematch.h"
 #include "cod2_feature_config.h"
 #include "pb_public.h"
@@ -2376,9 +2376,11 @@ BM_NOINLINE void Com_Frame_Try_Block_Function(void)
 #endif
 #if defined(COD2_X64) && !defined(DEDICATED)
     MatchSummary_Frame(rawMsec, minMsec, matchFrameCap);
-    LastMinute_Frame(com_frameTime, rawMsec);
 #elif COD2_HOSTED
 #include "common/10.inc"
+#endif
+#if COD2_RECONCILED && !defined(DEDICATED)
+    LastMinute_Frame(com_frameTime, rawMsec);
 #endif
     Cbuf_Execute();
     com_lastFrameTime = com_frameTime;

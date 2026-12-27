@@ -53,6 +53,7 @@ byte *CM_ClusterPVS(int cluster) { (void)cluster; return visible; }
 int CM_BoxLeafnums(byte *mins, byte *maxs, int *list, int size, int *last) { (void)mins; (void)maxs; (void)size; *list = *last = 0; return 1; }
 void HudElem_UpdateClient(gclient_t *client, int number, byte which) { (void)client; (void)number; (void)which; }
 void StopFollowing(gentity_t *ent) { ent->client->ps.clientNum = (int)(ent - entities); ent->client->ps.origin[0] = -999; }
+void LastMinute_Snapshot(int ping, int measured) { (void)ping; (void)measured; }
 void MatchSummary_Snapshot(int ping, int measured, int ended) { (void)ping; (void)measured; (void)ended; }
 void Cmd_FollowCycle_f(gentity_t *ent, int step) { (void)ent; (void)step; abort(); }
 unsigned int kbitmask[33];
