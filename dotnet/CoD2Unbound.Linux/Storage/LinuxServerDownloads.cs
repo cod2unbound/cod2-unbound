@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using CoD2Unbound.Core;
 using Microsoft.Win32.SafeHandles;
+using static CoD2Unbound.Linux.LinuxTrash;
 
 namespace CoD2Unbound.Linux;
 
@@ -50,7 +51,13 @@ internal sealed class LinuxServerDownloads(string homePath, Func<string> dataPat
         }, true, token);
     }
 
-    internal Task RestoreAsync(ServerDownloadItem item, CancellationToken token = default) => RunAsync(() =>
+    internal Task RestoreAsync(ServerDownloadItem item, CancellationToken token = default) =>
+        ChangeTrashAsync(item, restore: true, token);
+
+    internal Task DeleteAsync(ServerDownloadItem item, CancellationToken token = default) =>
+        ChangeTrashAsync(item, restore: false, token);
+
+    private Task ChangeTrashAsync(ServerDownloadItem item, bool restore, CancellationToken token) => RunAsync(() =>
     {
         if (!Trash.Any(entry => ReferenceEquals(entry, item)) || data != dataPath())
             throw new IOException(Changed);
@@ -59,21 +66,62 @@ internal sealed class LinuxServerDownloads(string homePath, Func<string> dataPat
         string root = item.Path[..^(item.Id.Length + 1)];
         using var bin = Private(Path.Join(home, Bin));
         using var receipt = Private(root);
-        if (!HasRecord(root) || !downloads.List(root, "").Any(entry => entry.Path == item.Path && entry.Bytes == item.Bytes))
+        var record = Inspect(receipt, Record);
+        if (downloads.List(root, "", limit: 2) is not [var checkedItem] ||
+            checkedItem.Path != item.Path || checkedItem.Bytes != item.Bytes || record != Inspect(receipt, Record))
             throw new IOException(Changed);
         using var source = LinuxGameFiles.OpenDirectory(root, LinuxGameFiles.RelativeNames(item.Folder));
-        string destination = Path.Join(home, item.Folder);
-        if (UnderData(destination)) throw new IOException("The original folder now contains game data.");
-        using var parent = LinuxGameFiles.CreatePrivateDirectory(destination);
-        if (Directory.EnumerateFileSystemEntries(LinuxGameFiles.Descriptor(parent)).Any(path =>
-            item.Name.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)))
-            throw new IOException("A file with this name is already in the game home. The download stays in Trash.");
-        Move(source, parent, item);
+        if (restore)
+        {
+            string destination = Path.Join(home, item.Folder);
+            if (UnderData(destination)) throw new IOException("The original folder now contains game data.");
+            using var parent = LinuxGameFiles.CreatePrivateDirectory(destination);
+            if (Directory.EnumerateFileSystemEntries(LinuxGameFiles.Descriptor(parent)).Any(path =>
+                item.Name.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)))
+                throw new IOException("A file with this name is already in the game home. The download stays in Trash.");
+            Move(source, parent, item);
+        }
+        else
+        {
+            CheckIdle();
+            DeleteReviewed(source, item.Name, files[item], Changed);
+        }
         Trash = Trash.Remove(item);
         files.Remove(item);
         latest = null;
+        CleanReceipt(bin, receipt, root, record, item);
         return true;
     }, true, token);
+
+    private static byte[] ReceiptBytes(ServerDownloadItem item) =>
+        Encoding.UTF8.GetBytes(FormattableString.Invariant($"cod2-unbound-downloads 1\n{item.Bytes} {item.Id}\n"));
+
+    private static void CleanReceipt(SafeFileHandle bin, SafeFileHandle receipt, string root, Stamp record, ServerDownloadItem item)
+    {
+        // The payload is already gone. Remove only our exact receipt and empty directories.
+        try
+        {
+            byte[] expected = ReceiptBytes(item);
+            if (record.Size != expected.Length) return;
+            using var file = LinuxGameFiles.Open(receipt, Record);
+            byte[] bytes = new byte[expected.Length];
+            file.ReadExactly(bytes);
+            if (!bytes.AsSpan().SequenceEqual(expected)) return;
+            DeleteReviewed(receipt, Record, record, Changed);
+            const int removeDir = 0x200;
+            string[] names = LinuxGameFiles.RelativeNames(item.Folder);
+            for (int i = names.Length - 1; i >= 0; --i)
+            {
+                using var parent = LinuxGameFiles.OpenDirectory(root, names[..i]);
+                if (RemoveAt(parent, names[i], removeDir) != 0) return;
+            }
+            _ = RemoveAt(bin, Path.GetFileName(root), removeDir);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    [DllImport("libc", EntryPoint = "unlinkat", SetLastError = true)]
+    private static extern int RemoveAt(SafeFileHandle directory, string name, int flags);
 
     private async Task<T> RunAsync<T>(Func<T> work, bool writing, CancellationToken token)
     {
@@ -179,10 +227,18 @@ internal sealed class LinuxServerDownloads(string homePath, Func<string> dataPat
         // and folder exclusions on restart. The game's own ledger is never rewritten.
         using (var record = LinuxGameFiles.CreatePrivateFile(Path.Join(LinuxGameFiles.Descriptor(receipt), Record), FileShare.None))
         {
-            record.Write(Encoding.UTF8.GetBytes(FormattableString.Invariant($"cod2-unbound-downloads 1\n{item.Bytes} {item.Id}\n")));
+            record.Write(ReceiptBytes(item));
             record.Flush(flushToDisk: true);
         }
-        Move(parent, target, item);
+        var saved = Inspect(receipt, Record);
+        try { Move(parent, target, item); }
+        catch (IOException)
+        {
+            // A failed rollback may have left the payload here. Keep its receipt.
+            if (!Directory.EnumerateFileSystemEntries(LinuxGameFiles.Descriptor(target)).Any())
+                CleanReceipt(bin, receipt, root, saved, item);
+            throw;
+        }
     }
 
     private void Move(SafeFileHandle source, SafeFileHandle target, ServerDownloadItem item)
@@ -205,53 +261,8 @@ internal sealed class LinuxServerDownloads(string homePath, Func<string> dataPat
         }
     }
 
-    private static SafeFileHandle Private(string path, bool create = false)
-    {
-        var directory = create ? LinuxGameFiles.CreatePrivateDirectory(path) : LinuxGameFiles.OpenDirectory(path);
-        const int emptyPath = 0x1000;
-        const uint modeUid = 2 | 8;
-        if (StatxAt(directory, "", emptyPath, modeUid, out var entry) == 0 && (entry.Mask & modeUid) == modeUid &&
-            (entry.Mode & 0x1ff) == 0x1c0 && entry.Uid == EffectiveUser()) return directory;
-        directory.Dispose();
-        throw new IOException("Server download Trash needs a private folder.");
-    }
-
-    private readonly record struct Stamp(ulong Device, ulong Inode, long Size, long Modified, uint Nanos, long ChangedAt, uint ChangedNanos)
-    {
-        internal string Identity => $"{Device:x}-{Inode:x}-{Size:x}-{Modified:x}-{Nanos:x}";
-    }
-
-    private static Stamp Inspect(SafeFileHandle directory, string name)
-    {
-        const int noFollow = 0x100;
-        const uint fields = 1 | 4 | 8 | 0x40 | 0x80 | 0x100 | 0x200;
-        if (StatxAt(directory, name, noFollow, fields, out var entry) != 0 || (entry.Mask & fields) != fields ||
-            (entry.Mode & 0xf000) != 0x8000 || entry.Links != 1 || entry.Uid != EffectiveUser()) throw new IOException(Changed);
-        return new(entry.Device, entry.Inode, entry.Size, entry.Modified, entry.Nanos, entry.ChangedAt, entry.ChangedNanos);
-    }
-
-    [StructLayout(LayoutKind.Explicit, Size = 256)]
-    private struct Statx
-    {
-        [FieldOffset(0)] internal uint Mask;
-        [FieldOffset(16)] internal uint Links;
-        [FieldOffset(20)] internal uint Uid;
-        [FieldOffset(28)] internal ushort Mode;
-        [FieldOffset(32)] internal ulong Inode;
-        [FieldOffset(40)] internal long Size;
-        [FieldOffset(96)] internal long ChangedAt;
-        [FieldOffset(104)] internal uint ChangedNanos;
-        [FieldOffset(112)] internal long Modified;
-        [FieldOffset(120)] internal uint Nanos;
-        [FieldOffset(136)] internal ulong Device;
-    }
-
-    [DllImport("libc", EntryPoint = "statx", SetLastError = true)]
-    private static extern int StatxAt(SafeFileHandle directory, string name, int flags, uint mask, out Statx entry);
+    private static Stamp Inspect(SafeFileHandle directory, string name) => LinuxTrash.Inspect(directory, name, Changed);
 
     [DllImport("libc", EntryPoint = "renameat2", SetLastError = true)]
     private static extern int RenameAt(SafeFileHandle from, string source, SafeFileHandle to, string target, uint flags);
-
-    [DllImport("libc", EntryPoint = "geteuid")]
-    private static extern uint EffectiveUser();
 }

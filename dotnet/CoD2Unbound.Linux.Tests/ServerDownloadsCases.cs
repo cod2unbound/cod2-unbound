@@ -54,6 +54,14 @@ internal static class ServerDownloadsCases
             }
             Check((await pending).Review.GameRunning && File.Exists(map) && File.Exists(mod), "game started while waiting");
             running = false;
+            string bin = Path.Join(home, ".server-trash");
+            bool interrupted = false;
+            var racing = new LinuxServerDownloads(home, () => data, () =>
+                interrupted |= Directory.Exists(bin) && Directory.EnumerateFiles(bin, "server-downloads.txt", SearchOption.AllDirectories).Any());
+            var before = await racing.ReviewAsync();
+            await racing.RemoveAsync(before, [before.Items[0]]);
+            Check(interrupted && File.Exists(map) && !Directory.EnumerateFileSystemEntries(bin).Any(),
+                "game started after receipt write leaves no empty entry");
             review = await service.ReviewAsync();
             File.Move(map, Path.Join(root, "original"));
             Write("main/map.iwd", "new");
@@ -92,6 +100,37 @@ internal static class ServerDownloadsCases
             await service.ReviewAsync();
             await service.RestoreAsync(service.Trash.Single());
             Check(service.Trash.IsEmpty && File.ReadAllText(mod) == "gear", "restore to original location");
+            Check(!Directory.EnumerateFileSystemEntries(Path.Join(home, ".server-trash")).Any(),
+                "restore removed the private receipt");
+
+            var restored = await service.ReviewAsync();
+            await service.RemoveAsync(restored, [restored.Items.Single(i => i.Path == mod)]);
+            var previous = service.Trash.Single();
+            await service.ReviewAsync();
+            await Refused(() => service.DeleteAsync(previous));
+            var remove = service.Trash.Single();
+            await Refused(() => service.DeleteAsync(remove with { Path = local }));
+            Task purge;
+            await using (await LinuxGameSession.OpenLeaseAsync(home, ".launcher-start.lock", default))
+            {
+                purge = service.DeleteAsync(remove);
+                Check(!purge.IsCompleted, "deletion waits for the launch reservation");
+                running = true;
+            }
+            await Refused(() => purge);
+            running = false;
+            data = Path.Join(home, ".server-trash");
+            await service.ReviewAsync();
+            await Refused(() => service.DeleteAsync(service.Trash.Single()));
+            data = Path.Join(home, "installed");
+            await service.ReviewAsync();
+            Check(File.ReadAllText(remove.Path) == "gear", "stale and busy deletions preserve the download");
+            Write("mods/team/gear.iwd", "gear");
+            await service.DeleteAsync(service.Trash.Single());
+            Check(service.Trash.IsEmpty && !File.Exists(remove.Path) &&
+                !Directory.EnumerateFileSystemEntries(Path.Join(home, ".server-trash")).Any() &&
+                File.ReadAllText(mod) == "gear" && File.ReadAllText(ledger) == records,
+                "permanent deletion frees the reviewed copy only");
 
             service = Open();
             review = await service.ReviewAsync();
@@ -100,7 +139,6 @@ internal static class ServerDownloadsCases
             File.CreateSymbolicLink(map, local);
             var linked = await service.RemoveAsync(review, [review.Items[0]]);
             Check(linked.Notice is not null && File.ReadAllText(local) == "own", "replacement link refused");
-            string bin = Path.Join(home, ".server-trash");
             Directory.Move(bin, Path.Join(root, "old-trash"));
             string outside = Directory.CreateDirectory(Path.Join(root, "outside")).FullName;
             Directory.CreateSymbolicLink(bin, outside);
@@ -114,6 +152,8 @@ internal static class ServerDownloadsCases
             File.Move(trashed.Path, Path.Join(root, "preserved"));
             File.WriteAllText(trashed.Path, "edit");
             await Refused(() => service.RestoreAsync(trashed));
+            await Refused(() => service.DeleteAsync(trashed));
+            Check(File.ReadAllText(trashed.Path) == "edit", "do not permanently delete a replacement");
             service = Open();
             await service.ReviewAsync();
             Check(service.Trash.IsEmpty && !File.Exists(mod), "replacement in Trash ignored after restart");
@@ -137,6 +177,6 @@ internal static class ServerDownloadsCases
     {
         try { await action(); }
         catch (IOException) { return; }
-        throw new InvalidOperationException("Expected restore to be refused.");
+        throw new InvalidOperationException("Expected Trash operation to be refused.");
     }
 }

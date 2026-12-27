@@ -27,6 +27,22 @@ internal sealed partial class Window
         if (result.Notice != null) Notice(result.Notice);
     }
 
+    static string TrashDate(ServerDownloadItem file) => file.Date.ToLocalTime().ToString("G");
+
+    async Task DeleteDownloadAsync(ServerDownloadItem file)
+    {
+        if (launcher.Game.Running || !await AskAsync($"Permanently delete {file.Id}?",
+            $"This removes the {file.Size} copy dated {TrashDate(file)} from Server Downloads Trash. You can’t undo this.",
+            "Delete Permanently")) return;
+        try { await downloads!.DeleteAsync(file); }
+        catch (LinuxTrash.RecoveryRequired error) { Notice(error.Message); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Notice("Couldn’t delete this download. Check that the game is closed and review Trash again.");
+        }
+        await ReadDownloadsAsync();
+    }
+
     nint DownloadPanel(ServerDownloadsReview review)
     {
         var bin = downloads!.Trash;
@@ -45,7 +61,9 @@ internal sealed partial class Window
                 Button("Trash", () => Switch(true), showTrash ? "selected" : "quiet"), Space(),
                 Text($"{HostingCustom.FileCount(items.Length)}  ·  {HostingCustom.Size(items.Sum(item => item.Bytes))}", "muted"))
         };
-        if (busy) body.Add(Text("Close the game and refresh to move or restore files.", "warning"));
+        if (busy) body.Add(Text("Close the game and refresh to change these files.", "warning"));
+        if (showTrash && !items.IsEmpty)
+            body.Add(Text("Server Downloads keeps its own Trash. These files still use disk space.", "muted"));
         if (items.IsEmpty) body.Add(Card(Text(showTrash ? "Trash is empty." : review.Summary, "muted")));
         foreach (var file in items.Skip(downloadPage * pageSize).Take(pageSize))
         {
@@ -55,7 +73,11 @@ internal sealed partial class Window
                 catch (IOException) { Notice("Couldn’t restore this file. Check the original folder and refresh."); }
                 await ReadDownloadsAsync();
             }, enabled: !busy) : Button("Move to Trash", () => MoveDownloadsAsync(review, file), enabled: !busy);
-            body.Add(Card(Row(Text(file.Id, "code"), Space(), Text(file.Size), Text(file.Downloaded, "muted"), action)));
+            var actions = showTrash
+                ? Row(action, Button("Delete Permanently…", () => DeleteDownloadAsync(file), "danger", !busy))
+                : action;
+            string date = showTrash ? TrashDate(file) : file.Downloaded;
+            body.Add(Card(Text(file.Id, "code"), Row(Text(file.Size), Text(date, "muted"), Space(), actions)));
         }
         if (pages > 1)
             body.Add(Row(Button("Previous", () => { --downloadPage; return Task.CompletedTask; }, enabled: downloadPage > 0),
